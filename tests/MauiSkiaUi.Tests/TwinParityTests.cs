@@ -822,7 +822,7 @@ public partial class TwinParityTests
     }
 
     /// <summary>What the fluent setter does with <paramref name="value"/>: takes it, rejects it (an argument exception), or throws.</summary>
-    private static string Rejects(MethodInfo setter, object target, object? value)
+    private static string Rejects(FluentSetter setter, object target, object? value)
     {
         try
         {
@@ -873,7 +873,7 @@ public partial class TwinParityTests
     /// value (or its items, for a <c>params</c> array or span of a list property), returning the type or a base of it.
     /// </summary>
     private static bool HasSetter(Type type, string name) =>
-        Property(type, name) is { } property && FluentSetters(type, name).Any(m => m.GetParameters()[0].ParameterType is var parameter
+        Property(type, name) is { } property && FluentSetters(type, name).Any(m => m.Parameters[0].ParameterType is var parameter
             && (parameter.IsAssignableFrom(property.PropertyType)
                 || (ItemType(property.PropertyType) is { } item && (parameter.IsArray ? parameter.GetElementType() == item : ItemType(parameter) == item || parameter == typeof(ReadOnlySpan<>).MakeGenericType(item)))));
 
@@ -889,12 +889,13 @@ public partial class TwinParityTests
     }
 
     /// <summary>The fluent setter that takes a <paramref name="valueType"/> value, as the value tests call it.</summary>
-    private static MethodInfo? Setter(Type type, string name, Type valueType) =>
-        FluentSetters(type, name).FirstOrDefault(m => m.GetParameters()[0].ParameterType.IsAssignableFrom(valueType));
+    private static FluentSetter? Setter(Type type, string name, Type valueType) =>
+        FluentSetters(type, name).FirstOrDefault(m => m.Parameters[0].ParameterType.IsAssignableFrom(valueType));
 
-    private static IEnumerable<MethodInfo> FluentSetters(Type type, string name) =>
-        type.GetMethods(BindingFlags.Public | BindingFlags.Instance).Where(m =>
-            m.Name == "Set" + name && m.DeclaringType != typeof(BindableObject) && m.GetParameters().Length == 1
+    /// <summary>The one-value <c>SetX</c> of the type: an instance method, or a generic extension member (D13 pilot).</summary>
+    private static IEnumerable<FluentSetter> FluentSetters(Type type, string name) =>
+        FluentSetter.Of(type).Where(m =>
+            m.Name == "Set" + name && m.Method.DeclaringType != typeof(BindableObject) && m.Parameters.Length == 1
             && m.ReturnType != typeof(void) && m.ReturnType.IsAssignableFrom(type));
 
     /// <summary>A generic type closed with <c>double</c> (so NaN and infinity are probed), else <c>int</c>.</summary>
@@ -942,6 +943,13 @@ public partial class TwinParityTests
             if (declaredOnly && method.GetBaseDefinition().DeclaringType != method.DeclaringType)
                 continue;
             members.Add($"{LayerName(method.Name)}({string.Join(", ", method.GetParameters().Select(p => ParameterName(p.ParameterType)))})");
+        }
+        // Generic extension setters (D13 pilot) count as the type's methods, as the instance ones they replace did.
+        foreach (var setter in FluentSetter.Of(closed, declaredOnly).Where(s => s.IsExtension))
+        {
+            if (declaredOnly && setter.Parameters.Length == 1 && Property(closed, setter.Name[3..]) is not null)
+                continue;
+            members.Add($"{LayerName(setter.Name)}({string.Join(", ", setter.Parameters.Select(p => ParameterName(p.ParameterType)))})");
         }
         foreach (var e in type.GetEvents(flags))
             members.Add($"event {LayerName(e.Name)}");

@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using SkiaSharp;
 
 namespace MauiSkiaUi.Core;
@@ -9,9 +10,9 @@ namespace MauiSkiaUi.Core;
 /// The text properties of <see cref="SkUiLabel"/> (one shared engine): <see cref="LineBreakMode"/>, a custom
 /// <see cref="LineBreaker"/>, <see cref="MaxLines"/>, <see cref="LineHeight"/>, <see cref="CharacterSpacing"/>,
 /// <see cref="TextDecorations"/>, <see cref="TextTransform"/> and <see cref="FontAttributes"/>; and spans
-/// (<see cref="SetSpans(IEnumerable{SkUiCoreSpan}?)"/>, MAUI's <c>FormattedText</c>) with their own styles and taps.
+/// (<see cref="SkUiCoreLabelExtensions.SetSpans{T}(T, IEnumerable{SkUiCoreSpan})"/>, MAUI's <c>FormattedText</c>) with their own styles and taps.
 /// Optional rounded chrome (a badge, a chip): <see cref="FillColor"/> (or a <see cref="SkUiCoreNode.Background"/>, solid or
-/// gradient, which replaces it), <see cref="CornerRadii"/> (<see cref="SetCornerRadius"/>
+/// gradient, which replaces it), <see cref="CornerRadii"/> (<see cref="SkUiCoreLabelExtensions.SetCornerRadius{T}(T, double)"/>
 /// sets all four), <see cref="BorderColor"/> and <see cref="BorderWidth"/>, drawn unless a <see cref="SkUiCoreNode.PaintBackground"/>
 /// painter replaces it. Text fits the label on request: <see cref="ShrinkToFit"/> (down to <see cref="MinimumFontScale"/>),
 /// <see cref="AllowsTightening"/> and <see cref="GrowToFill"/> (up to <see cref="MaximumFontScale"/>).
@@ -66,10 +67,10 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement
         _lookDefaultsFrom = SkUiLook.Current;
     }
 
-    /// <summary>Text inset used until <see cref="SetPadding"/> (none; buttons use the look's).</summary>
+    /// <summary>Text inset used until <see cref="Padding"/> is set (none; buttons use the look's).</summary>
     protected virtual Thickness DefaultPadding => default;
 
-    /// <summary>Border width used until <see cref="SetBorderWidth"/> (0; buttons use the look's).</summary>
+    /// <summary>Border width used until <see cref="BorderWidth"/> is set (0; buttons use the look's).</summary>
     protected virtual double DefaultBorderWidth => 0;
 
     private bool _paddingExplicit;
@@ -97,25 +98,45 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement
         _richText = null; // a look changed in place may have another default font size or family
     }
 
-    /// <summary>Displayed text.</summary>
+    /// <summary>Displayed text (<c>null</c> is stored as empty). Setting it clears <see cref="Spans"/> (text replaces formatted text, as on MAUI's Label).</summary>
+    [AllowNull]
     public string Text
     {
         get => _text;
-        set => SetText(value);
+        set
+        {
+            value ??= string.Empty;
+            ClearSpans();
+            if (!SetProperty(ref _text, value, nameof(Text))) return;
+            _htmlRuns = null;
+            if (IsHtml) InvalidateText();
+            UpdateDisplayText();
+        }
     }
 
     /// <summary>Foreground color.</summary>
     public Color TextColor
     {
         get => _textColor;
-        set => SetTextColor(value);
+        set
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            if (!SetProperty(ref _textColor, value, nameof(TextColor))) return;
+            _richText = null;
+            InvalidatePaint();
+        }
     }
 
     /// <summary>Font size in DIPs (default: the look's <see cref="SkUiLook.DefaultFontSize"/>).</summary>
     public double FontSize
     {
         get => EffectiveFontSize;
-        set => SetFontSize(value);
+        set
+        {
+            if (!double.IsFinite(value) || value <= 0) throw new ArgumentOutOfRangeException(nameof(value));
+            if (!SetProperty(ref _fontSize, value, nameof(FontSize))) return;
+            InvalidateText();
+        }
     }
 
     /// <summary>
@@ -125,63 +146,108 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement
     public bool FontAutoScalingEnabled
     {
         get => _fontAutoScalingEnabled;
-        set => SetFontAutoScalingEnabled(value);
+        set
+        {
+            if (!SetProperty(ref _fontAutoScalingEnabled, value, nameof(FontAutoScalingEnabled))) return;
+            InvalidateText();
+        }
     }
 
     /// <summary>Font family (registry or system name).</summary>
     public string? FontFamily
     {
         get => _fontFamily;
-        set => SetFontFamily(value);
+        set
+        {
+            if (!SetProperty(ref _fontFamily, value, nameof(FontFamily))) return;
+            InvalidateText();
+        }
     }
 
     /// <summary>Bold and italic flags.</summary>
     public FontAttributes FontAttributes
     {
         get => _fontAttributes;
-        set => SetFontAttributes(value);
+        set
+        {
+            SkUiValidate.ThrowIfNotFlags(value, nameof(value));
+            if (!SetProperty(ref _fontAttributes, value, nameof(FontAttributes))) return;
+            InvalidateText();
+        }
     }
 
     /// <summary>The most lines drawn; -1 (default), 0 or less: no limit (see <see cref="SkUiLabel.MaxLines"/>).</summary>
     public int MaxLines
     {
         get => _maxLines;
-        set => SetMaxLines(value);
+        set
+        {
+            if (!SetProperty(ref _maxLines, value, nameof(MaxLines))) return;
+            InvalidateText();
+        }
     }
 
     /// <summary>Multiplier of the font's line spacing; -1 (default), 0 or less: the font's (see <see cref="SkUiLabel.LineHeight"/>).</summary>
     public double LineHeight
     {
         get => _lineHeight;
-        set => SetLineHeight(value);
+        set
+        {
+            SkUiValidate.ThrowIfNotFinite(value, nameof(value));
+            if (!SetProperty(ref _lineHeight, value, nameof(LineHeight))) return;
+            InvalidateText();
+        }
     }
 
     /// <summary>DIPs added after each character (negative: tighter).</summary>
     public double CharacterSpacing
     {
         get => _characterSpacing;
-        set => SetCharacterSpacing(value);
+        set
+        {
+            SkUiValidate.ThrowIfNotFinite(value, nameof(value));
+            if (!SetProperty(ref _characterSpacing, value, nameof(CharacterSpacing))) return;
+            InvalidateText();
+        }
     }
 
     /// <summary>OpenType features the text is shaped with (<c>[SkUiFontFeature.TabularFigures]</c>); <c>null</c>: the font's defaults (see <see cref="SkUiLabel.FontFeatures"/>).</summary>
     public SkUiFontFeatures? FontFeatures
     {
         get => _fontFeatures;
-        set => SetFontFeatures(value);
+        set
+        {
+            var shaped = SkUiFontFeatures.OrNull(_fontFeatures);
+            if (!SetProperty(ref _fontFeatures, value, nameof(FontFeatures))) return;
+            if (Equals(SkUiFontFeatures.OrNull(value), shaped)) return;
+            InvalidateText();
+        }
     }
 
     /// <summary>Underline and / or strikethrough, in the text color.</summary>
     public TextDecorations TextDecorations
     {
         get => _textDecorations;
-        set => SetTextDecorations(value);
+        set
+        {
+            SkUiValidate.ThrowIfNotFlags(value, nameof(value));
+            if (!SetProperty(ref _textDecorations, value, nameof(TextDecorations))) return;
+            _richText = null;
+            InvalidatePaint();
+        }
     }
 
     /// <summary>Displays <see cref="Text"/> in upper or lower case (invariant culture); <see cref="Text"/> keeps its value.</summary>
     public TextTransform TextTransform
     {
         get => _textTransform;
-        set => SetTextTransform(value);
+        set
+        {
+            SkUiValidate.ThrowIfNotDefined(value, nameof(value));
+            if (!SetProperty(ref _textTransform, value, nameof(TextTransform))) return;
+            if (UsesRichText) InvalidateText(); // spans inherit it; the (empty) plain text would not change
+            UpdateDisplayText();
+        }
     }
 
     /// <summary>
@@ -191,14 +257,23 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement
     public bool ShrinkToFit
     {
         get => _shrinkToFit;
-        set => SetShrinkToFit(value);
+        set
+        {
+            if (!SetProperty(ref _shrinkToFit, value, nameof(ShrinkToFit))) return;
+            InvalidateText();
+        }
     }
 
     /// <summary>The smallest scale <see cref="ShrinkToFit"/> shrinks the text to, more than 0 and at most 1 (default 0.5).</summary>
     public double MinimumFontScale
     {
         get => _minimumFontScale;
-        set => SetMinimumFontScale(value);
+        set
+        {
+            SkUiValidate.ThrowIfNotFraction(value, nameof(value));
+            if (!SetProperty(ref _minimumFontScale, value, nameof(MinimumFontScale))) return;
+            if (_shrinkToFit) InvalidateText();
+        }
     }
 
     /// <summary>
@@ -208,14 +283,23 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement
     public bool GrowToFill
     {
         get => _growToFill;
-        set => SetGrowToFill(value);
+        set
+        {
+            if (!SetProperty(ref _growToFill, value, nameof(GrowToFill))) return;
+            InvalidateText();
+        }
     }
 
     /// <summary>The largest scale <see cref="GrowToFill"/> grows the text to, finite and at least 1 (default 2).</summary>
     public double MaximumFontScale
     {
         get => _maximumFontScale;
-        set => SetMaximumFontScale(value);
+        set
+        {
+            SkUiValidate.ThrowIfNotAtLeastOne(value, nameof(value));
+            if (!SetProperty(ref _maximumFontScale, value, nameof(MaximumFontScale))) return;
+            if (_growToFill) InvalidateText();
+        }
     }
 
     /// <summary>
@@ -225,28 +309,50 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement
     public bool AllowsTightening
     {
         get => _allowsTightening;
-        set => SetAllowsTightening(value);
+        set
+        {
+            if (!SetProperty(ref _allowsTightening, value, nameof(AllowsTightening))) return;
+            InvalidateText();
+        }
     }
 
     /// <summary>Background fill of the rounded chrome (transparent by default); a set <see cref="SkUiCoreNode.Background"/> replaces it.</summary>
     public Color FillColor
     {
         get => _fillColor;
-        set => SetFillColor(value);
+        set
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            IsFillColorSet = true;
+            if (!SetProperty(ref _fillColor, value, nameof(FillColor))) return;
+            InvalidatePaint();
+        }
     }
 
     /// <summary>Border color (drawn inside the bounds; <see cref="Padding"/> is not adjusted).</summary>
     public Color BorderColor
     {
         get => _chrome.BorderColor;
-        set => SetBorderColor(value);
+        set
+        {
+            if (!_chrome.SetBorderColor(value)) return;
+            OnPropertyChanged(nameof(BorderColor));
+            InvalidatePaint();
+        }
     }
 
     /// <summary>Border width in DIPs.</summary>
     public double BorderWidth
     {
         get => _chrome.BorderWidth;
-        set => SetBorderWidth(value);
+        set
+        {
+            SkUiValidate.ThrowIfNegativeOrNotFinite(value, nameof(value));
+            _borderWidthExplicit = true;
+            if (!_chrome.SetBorderWidth(value)) return;
+            OnPropertyChanged(nameof(BorderWidth));
+            InvalidatePaint();
+        }
     }
 
     /// <summary>
@@ -257,7 +363,13 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement
     public Microsoft.Maui.CornerRadius CornerRadii
     {
         get => EffectiveCornerRadii;
-        set => SetCornerRadii(value);
+        set
+        {
+            // Also a change from the default radii to the same stored value: they are explicit from now on.
+            if (!_chrome.SetRadii(value)) return;
+            OnPropertyChanged(nameof(CornerRadii));
+            InvalidatePaint();
+        }
     }
 
     /// <summary>Uniform corner radius used until the radii are set (0; buttons use the look's).</summary>
@@ -272,28 +384,50 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement
     public Thickness Padding
     {
         get => _padding;
-        set => SetPadding(value);
+        set
+        {
+            _paddingExplicit = true;
+            if (!SetProperty(ref _padding, value, nameof(Padding))) return;
+            InvalidateText();
+        }
     }
 
     /// <summary>Horizontal text alignment within the arranged slot.</summary>
     public TextAlignment HorizontalTextAlignment
     {
         get => _horizontal;
-        set => SetHorizontalTextAlignment(value);
+        set
+        {
+            SkUiValidate.ThrowIfNotDefined(value, nameof(value));
+            var relayout = value == TextAlignment.Justify || _horizontal == TextAlignment.Justify;
+            if (!SetProperty(ref _horizontal, value, nameof(HorizontalTextAlignment))) return;
+            // Justified lines are stretched by the layout (and measure as wide as the label); other alignments only paint.
+            if (relayout) InvalidateText(); else InvalidatePaint();
+        }
     }
 
     /// <summary>Vertical text alignment within the arranged slot.</summary>
     public TextAlignment VerticalTextAlignment
     {
         get => _vertical;
-        set => SetVerticalTextAlignment(value);
+        set
+        {
+            SkUiValidate.ThrowIfNotDefined(value, nameof(value));
+            if (!SetProperty(ref _vertical, value, nameof(VerticalTextAlignment))) return;
+            InvalidatePaint();
+        }
     }
 
     /// <summary>Wrapping / truncation (default <see cref="Microsoft.Maui.LineBreakMode.WordWrap"/>); a custom <see cref="LineBreaker"/> replaces it and can still apply it.</summary>
     public Microsoft.Maui.LineBreakMode LineBreakMode
     {
         get => _lineBreakMode;
-        set => SetLineBreakMode(value);
+        set
+        {
+            SkUiValidate.ThrowIfNotDefined(value, nameof(value));
+            if (!SetProperty(ref _lineBreakMode, value, nameof(LineBreakMode))) return;
+            InvalidateText();
+        }
     }
 
     /// <summary>
@@ -303,7 +437,11 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement
     public SkUiTextLineBreaker? LineBreaker
     {
         get => _lineBreaker;
-        set => SetLineBreaker(value);
+        set
+        {
+            if (!SetProperty(ref _lineBreaker, value, nameof(LineBreaker))) return;
+            InvalidateText();
+        }
     }
 
     /// <summary>
@@ -313,7 +451,12 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement
     public SkUiTextDirection TextDirection
     {
         get => _textDirection;
-        set => SetTextDirection(value);
+        set
+        {
+            SkUiValidate.ThrowIfNotDefined(value, nameof(value));
+            if (!SetProperty(ref _textDirection, value, nameof(TextDirection))) return;
+            InvalidateText();
+        }
     }
 
     /// <summary>Explicit <see cref="TextDirection"/>, else the inherited layout direction (<see cref="SkUiCoreNode.FlowDirection"/>).</summary>
@@ -330,37 +473,12 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement
     public SkUiTextRendering TextRendering
     {
         get => _textRendering;
-        set => SetTextRendering(value);
-    }
-
-    /// <summary>Sets <see cref="TextRendering"/>.</summary>
-    public SkUiCoreLabel SetTextRendering(SkUiTextRendering value)
-    {
-        SkUiValidate.ThrowIfNotDefined(value, nameof(value));
-        if (!SetProperty(ref _textRendering, value, nameof(TextRendering))) return this;
-        InvalidateText();
-        return this;
-    }
-
-    /// <summary>Sets <see cref="TextDirection"/>.</summary>
-    public SkUiCoreLabel SetTextDirection(SkUiTextDirection value)
-    {
-        SkUiValidate.ThrowIfNotDefined(value, nameof(value));
-        if (!SetProperty(ref _textDirection, value, nameof(TextDirection))) return this;
-        InvalidateText();
-        return this;
-    }
-
-    /// <summary>Sets text and invalidates measure. Clears <see cref="Spans"/> (text replaces formatted text, as on MAUI's Label).</summary>
-    public SkUiCoreLabel SetText(string? value)
-    {
-        value ??= string.Empty;
-        ClearSpans();
-        if (!SetProperty(ref _text, value, nameof(Text))) return this;
-        _htmlRuns = null;
-        if (IsHtml) InvalidateText();
-        UpdateDisplayText();
-        return this;
+        set
+        {
+            SkUiValidate.ThrowIfNotDefined(value, nameof(value));
+            if (!SetProperty(ref _textRendering, value, nameof(TextRendering))) return;
+            InvalidateText();
+        }
     }
 
     /// <summary>
@@ -371,18 +489,14 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement
     public TextType TextType
     {
         get => _textType;
-        set => SetTextType(value);
-    }
-
-    /// <summary>Sets <see cref="TextType"/>.</summary>
-    public SkUiCoreLabel SetTextType(TextType value)
-    {
-        SkUiValidate.ThrowIfNotDefined(value, nameof(value));
-        if (!SetProperty(ref _textType, value, nameof(TextType))) return this;
-        _htmlRuns = null;
-        _spanTap?.Cancel();
-        InvalidateText();
-        return this;
+        set
+        {
+            SkUiValidate.ThrowIfNotDefined(value, nameof(value));
+            if (!SetProperty(ref _textType, value, nameof(TextType))) return;
+            _htmlRuns = null;
+            _spanTap?.Cancel();
+            InvalidateText();
+        }
     }
 
     /// <summary>A link (<c>&lt;a href&gt;</c>) of HTML text was tapped; nothing opens by itself.</summary>
@@ -407,12 +521,8 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement
     /// </summary>
     public IReadOnlyList<SkUiCoreSpan> Spans => _spans;
 
-    /// <summary>
-    /// Shows <paramref name="spans"/> instead of <see cref="Text"/>, which is cleared (as on MAUI's Label); <c>null</c> or
-    /// none: back to <see cref="Text"/>. A span belongs to one label at a time.
-    /// </summary>
-    /// <exception cref="InvalidOperationException">A span is shown by another label, or appears twice.</exception>
-    public SkUiCoreLabel SetSpans(params IEnumerable<SkUiCoreSpan>? spans)
+    /// <summary>Replaces <see cref="Spans"/> (<see cref="SkUiCoreLabelExtensions.SetSpans{T}(T, IEnumerable{SkUiCoreSpan})"/>).</summary>
+    internal void ReplaceSpans(IEnumerable<SkUiCoreSpan>? spans)
     {
         var next = spans?.ToArray() ?? [];
         for (var index = 0; index < next.Length; index++)
@@ -433,14 +543,14 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement
         _spanTap?.Cancel();
         OnPropertyChanged(nameof(Spans));
         InvalidateText();
-        return this;
     }
 
-    /// <summary>Appends <paramref name="span"/> to <see cref="Spans"/> (see <see cref="SetSpans(IEnumerable{SkUiCoreSpan}?)"/>).</summary>
+    /// <summary>Appends <paramref name="span"/> to <see cref="Spans"/> (see <see cref="SkUiCoreLabelExtensions.SetSpans{T}(T, IEnumerable{SkUiCoreSpan})"/>).</summary>
     public SkUiCoreLabel AddSpan(SkUiCoreSpan span)
     {
         ArgumentNullException.ThrowIfNull(span);
-        return SetSpans([.. _spans, span]);
+        ReplaceSpans([.. _spans, span]);
+        return this;
     }
 
     /// <summary>The spans are gone for good. Plain text builds no rich text, so nothing else would let their objects go, and the rich layout's lines still hold them.</summary>
@@ -454,7 +564,7 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement
 
     private void ClearSpans()
     {
-        if (_spans.Length > 0) SetSpans(null);
+        if (_spans.Length > 0) ReplaceSpans(null);
     }
 
     /// <summary>A span changed: lay out again, or only repaint for colors, backgrounds and decorations.</summary>
@@ -570,201 +680,11 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement
         return index < HtmlRuns.Count && HtmlRuns[index].Style.Href is not null ? index : -1;
     }
 
-    /// <summary>Sets bold and italic flags.</summary>
-    public SkUiCoreLabel SetFontAttributes(FontAttributes value)
-    {
-        SkUiValidate.ThrowIfNotFlags(value, nameof(value));
-        if (!SetProperty(ref _fontAttributes, value, nameof(FontAttributes))) return this;
-        InvalidateText();
-        return this;
-    }
-
-    /// <summary>Sets the maximum number of lines (-1, 0 or less: no limit).</summary>
-    public SkUiCoreLabel SetMaxLines(int value)
-    {
-        if (!SetProperty(ref _maxLines, value, nameof(MaxLines))) return this;
-        InvalidateText();
-        return this;
-    }
-
-    /// <summary>Sets the line height multiplier (-1, 0 or less: the font's).</summary>
-    public SkUiCoreLabel SetLineHeight(double value)
-    {
-        SkUiValidate.ThrowIfNotFinite(value, nameof(value));
-        if (!SetProperty(ref _lineHeight, value, nameof(LineHeight))) return this;
-        InvalidateText();
-        return this;
-    }
-
-    /// <summary>Sets the spacing between characters in DIPs.</summary>
-    public SkUiCoreLabel SetCharacterSpacing(double value)
-    {
-        SkUiValidate.ThrowIfNotFinite(value, nameof(value));
-        if (!SetProperty(ref _characterSpacing, value, nameof(CharacterSpacing))) return this;
-        InvalidateText();
-        return this;
-    }
-
-    /// <summary>Sets <see cref="FontFeatures"/>.</summary>
-    public SkUiCoreLabel SetFontFeatures(SkUiFontFeatures? value)
-    {
-        var shaped = SkUiFontFeatures.OrNull(_fontFeatures);
-        if (!SetProperty(ref _fontFeatures, value, nameof(FontFeatures))) return this;
-        if (Equals(SkUiFontFeatures.OrNull(value), shaped)) return this;
-        InvalidateText();
-        return this;
-    }
-
-    /// <summary>Sets underline / strikethrough.</summary>
-    public SkUiCoreLabel SetTextDecorations(TextDecorations value)
-    {
-        SkUiValidate.ThrowIfNotFlags(value, nameof(value));
-        if (!SetProperty(ref _textDecorations, value, nameof(TextDecorations))) return this;
-        _richText = null;
-        InvalidatePaint();
-        return this;
-    }
-
-    /// <summary>Sets the case transform of the displayed text.</summary>
-    public SkUiCoreLabel SetTextTransform(TextTransform value)
-    {
-        SkUiValidate.ThrowIfNotDefined(value, nameof(value));
-        if (!SetProperty(ref _textTransform, value, nameof(TextTransform))) return this;
-        if (UsesRichText) InvalidateText(); // spans inherit it; the (empty) plain text would not change
-        UpdateDisplayText();
-        return this;
-    }
-
-    /// <summary>Sets <see cref="ShrinkToFit"/>.</summary>
-    public SkUiCoreLabel SetShrinkToFit(bool value)
-    {
-        if (!SetProperty(ref _shrinkToFit, value, nameof(ShrinkToFit))) return this;
-        InvalidateText();
-        return this;
-    }
-
-    /// <summary>Sets <see cref="MinimumFontScale"/> (more than 0, at most 1).</summary>
-    public SkUiCoreLabel SetMinimumFontScale(double value)
-    {
-        SkUiValidate.ThrowIfNotFraction(value, nameof(value));
-        if (!SetProperty(ref _minimumFontScale, value, nameof(MinimumFontScale))) return this;
-        if (_shrinkToFit) InvalidateText();
-        return this;
-    }
-
-    /// <summary>Sets <see cref="GrowToFill"/>.</summary>
-    public SkUiCoreLabel SetGrowToFill(bool value)
-    {
-        if (!SetProperty(ref _growToFill, value, nameof(GrowToFill))) return this;
-        InvalidateText();
-        return this;
-    }
-
-    /// <summary>Sets <see cref="MaximumFontScale"/> (finite, at least 1).</summary>
-    public SkUiCoreLabel SetMaximumFontScale(double value)
-    {
-        SkUiValidate.ThrowIfNotAtLeastOne(value, nameof(value));
-        if (!SetProperty(ref _maximumFontScale, value, nameof(MaximumFontScale))) return this;
-        if (_growToFill) InvalidateText();
-        return this;
-    }
-
-    /// <summary>Sets <see cref="AllowsTightening"/>.</summary>
-    public SkUiCoreLabel SetAllowsTightening(bool value)
-    {
-        if (!SetProperty(ref _allowsTightening, value, nameof(AllowsTightening))) return this;
-        InvalidateText();
-        return this;
-    }
-
-    /// <summary>Sets foreground color.</summary>
-    public SkUiCoreLabel SetTextColor(Color value)
-    {
-        ArgumentNullException.ThrowIfNull(value);
-        if (!SetProperty(ref _textColor, value, nameof(TextColor))) return this;
-        _richText = null;
-        InvalidatePaint();
-        return this;
-    }
-
-    /// <summary>Sets font size in DIPs.</summary>
-    public SkUiCoreLabel SetFontSize(double value)
-    {
-        if (!double.IsFinite(value) || value <= 0) throw new ArgumentOutOfRangeException(nameof(value));
-        if (!SetProperty(ref _fontSize, value, nameof(FontSize))) return this;
-        InvalidateText();
-        return this;
-    }
-
-    /// <summary>Sets <see cref="FontAutoScalingEnabled"/>.</summary>
-    public SkUiCoreLabel SetFontAutoScalingEnabled(bool value)
-    {
-        if (!SetProperty(ref _fontAutoScalingEnabled, value, nameof(FontAutoScalingEnabled))) return this;
-        InvalidateText();
-        return this;
-    }
-
-    /// <summary>Sets font family (registry or system name).</summary>
-    public SkUiCoreLabel SetFontFamily(string? value)
-    {
-        if (!SetProperty(ref _fontFamily, value, nameof(FontFamily))) return this;
-        InvalidateText();
-        return this;
-    }
-
     /// <summary>Whether <see cref="FillColor"/> was set (a control's default from <see cref="InitFillColor"/> is not).</summary>
     private protected bool IsFillColorSet { get; private set; }
 
     /// <summary>Gives a control its default fill color without marking it set (buttons: the scheme's button background).</summary>
     private protected void InitFillColor(Color value) => _fillColor = value;
-
-    /// <summary>Sets the chrome fill color.</summary>
-    public SkUiCoreLabel SetFillColor(Color value)
-    {
-        ArgumentNullException.ThrowIfNull(value);
-        IsFillColorSet = true;
-        if (!SetProperty(ref _fillColor, value, nameof(FillColor))) return this;
-        InvalidatePaint();
-        return this;
-    }
-
-    /// <summary>Sets border color.</summary>
-    public SkUiCoreLabel SetBorderColor(Color value)
-    {
-        if (!_chrome.SetBorderColor(value)) return this;
-        OnPropertyChanged(nameof(BorderColor));
-        InvalidatePaint();
-        return this;
-    }
-
-    /// <summary>Sets border width in DIPs.</summary>
-    public SkUiCoreLabel SetBorderWidth(double value)
-    {
-        SkUiValidate.ThrowIfNegativeOrNotFinite(value, nameof(value));
-        _borderWidthExplicit = true;
-        if (!_chrome.SetBorderWidth(value)) return this;
-        OnPropertyChanged(nameof(BorderWidth));
-        InvalidatePaint();
-        return this;
-    }
-
-    /// <summary>Sets the per-corner radii in DIPs (marks them as app-explicit so look swaps do not replace them).</summary>
-    public SkUiCoreLabel SetCornerRadii(Microsoft.Maui.CornerRadius value)
-    {
-        // Also a change from the default radii to the same stored value: they are explicit from now on.
-        if (!_chrome.SetRadii(value)) return this;
-        OnPropertyChanged(nameof(CornerRadii));
-        InvalidatePaint();
-        return this;
-    }
-
-    /// <summary>Sets all four <see cref="CornerRadii"/> to <paramref name="value"/> DIPs (app-explicit, like <see cref="SetCornerRadii"/>).</summary>
-    public SkUiCoreLabel SetCornerRadius(double value)
-    {
-        if (!double.IsFinite(value) || value < 0)
-            throw new ArgumentOutOfRangeException(nameof(value), value, "The corner radius must be finite and non-negative.");
-        return SetCornerRadii(new Microsoft.Maui.CornerRadius(value));
-    }
 
     /// <summary>Draws the rounded fill (<paramref name="fill"/>) and border through <see cref="SkUiLook.DrawRoundedBox(SKCanvas, SKRect, Microsoft.Maui.CornerRadius, SKColor, SKColor, float)"/>.</summary>
     protected void PaintChrome(SKCanvas canvas, Color fill) =>
@@ -795,52 +715,6 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement
     /// <summary>The shadow silhouette of the rounded chrome filled with <paramref name="fill"/> (<c>null</c> unless opaque).</summary>
     private protected SKPath? ChromeShadowOutline(float width, float height, Microsoft.Maui.CornerRadius radii, Paint? fill) =>
         _chrome.ShadowOutline(width, height, radii, fill);
-
-    /// <summary>Sets text inset in DIPs.</summary>
-    public SkUiCoreLabel SetPadding(Thickness value)
-    {
-        _paddingExplicit = true;
-        if (!SetProperty(ref _padding, value, nameof(Padding))) return this;
-        InvalidateText();
-        return this;
-    }
-
-    /// <summary>Sets horizontal text alignment within the arranged slot.</summary>
-    public SkUiCoreLabel SetHorizontalTextAlignment(TextAlignment value)
-    {
-        SkUiValidate.ThrowIfNotDefined(value, nameof(value));
-        var relayout = value == TextAlignment.Justify || _horizontal == TextAlignment.Justify;
-        if (!SetProperty(ref _horizontal, value, nameof(HorizontalTextAlignment))) return this;
-        // Justified lines are stretched by the layout (and measure as wide as the label); other alignments only paint.
-        if (relayout) InvalidateText(); else InvalidatePaint();
-        return this;
-    }
-
-    /// <summary>Sets vertical text alignment within the arranged slot.</summary>
-    public SkUiCoreLabel SetVerticalTextAlignment(TextAlignment value)
-    {
-        SkUiValidate.ThrowIfNotDefined(value, nameof(value));
-        if (!SetProperty(ref _vertical, value, nameof(VerticalTextAlignment))) return this;
-        InvalidatePaint();
-        return this;
-    }
-
-    /// <summary>Sets wrapping / truncation (same semantics as <see cref="SkUiLabel.LineBreakMode"/>).</summary>
-    public SkUiCoreLabel SetLineBreakMode(Microsoft.Maui.LineBreakMode mode)
-    {
-        SkUiValidate.ThrowIfNotDefined(mode, nameof(mode));
-        if (!SetProperty(ref _lineBreakMode, mode, nameof(LineBreakMode))) return this;
-        InvalidateText();
-        return this;
-    }
-
-    /// <summary>Sets the custom line breaker (<c>null</c>: <see cref="LineBreakMode"/>).</summary>
-    public SkUiCoreLabel SetLineBreaker(SkUiTextLineBreaker? value)
-    {
-        if (!SetProperty(ref _lineBreaker, value, nameof(LineBreaker))) return this;
-        InvalidateText();
-        return this;
-    }
 
     /// <summary>Breaks the text again at the next measure, e.g. when what a custom <see cref="LineBreaker"/> reads has changed.</summary>
     public void InvalidateTextLayout() => InvalidateText();

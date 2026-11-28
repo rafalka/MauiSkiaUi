@@ -13,7 +13,6 @@ public class SkUiCoreButton : SkUiCoreLabel, SkUiButtonImageLayout.IText
     private SkUiImageSource? _imageSource;
     private SkUiImageSlot? _image;
     private Button.ButtonContentLayout _contentLayout = SkUiButton.DefaultContentLayout;
-    private bool _minimumHeightExplicit;
     private SkUiPressAnimator? _press;
     private SkUiCommandSlot<SkUiCoreButton>? _command;
     private Color? _disabledFillColor;
@@ -21,12 +20,12 @@ public class SkUiCoreButton : SkUiCoreLabel, SkUiButtonImageLayout.IText
     /// <summary>Creates a centered button in the color scheme's button colors (white on the accent by default) whose text does not wrap (as MAUI's Button).</summary>
     public SkUiCoreButton()
     {
-        SetLineBreakMode(Microsoft.Maui.LineBreakMode.NoWrap);
-        SetTextColor(SkUiColors.ButtonForeground);
-        SetHorizontalTextAlignment(TextAlignment.Center);
-        SetVerticalTextAlignment(TextAlignment.Center);
+        LineBreakMode = Microsoft.Maui.LineBreakMode.NoWrap;
+        TextColor = SkUiColors.ButtonForeground;
+        HorizontalTextAlignment = TextAlignment.Center;
+        VerticalTextAlignment = TextAlignment.Center;
         InitFillColor(SkUiColors.ButtonBackground);
-        SetBorderColor(SkUiColors.ButtonBorder);
+        BorderColor = SkUiColors.ButtonBorder;
         _buttonPainter = PaintButtonBackground;
         SetPaintBackground(_buttonPainter);
     }
@@ -42,25 +41,43 @@ public class SkUiCoreButton : SkUiCoreLabel, SkUiButtonImageLayout.IText
     /// <summary>Raised when a press ends: released, cancelled (e.g. a scroll took over) or moved out.</summary>
     public event EventHandler? Released;
 
-    /// <summary>Optional command executed on a completed tap.</summary>
+    /// <summary>
+    /// Optional command executed on a completed tap. While it cannot execute, the button is disabled as with
+    /// <see cref="SkUiCoreNode.IsEnabled"/> <c>false</c> (it takes taps without acting, draws disabled, is not focusable).
+    /// CanExecuteChanged is listened to weakly, so long-lived commands do not retain this node.
+    /// </summary>
     public ICommand? Command
     {
         get => _command?.Command;
-        set => SetCommand(value);
+        set
+        {
+            if (ReferenceEquals(Command, value)) return;
+            CommandSlot.SetCommand(value);
+            OnPropertyChanged(nameof(Command));
+        }
     }
 
     /// <summary>Parameter passed to <see cref="Command"/>.</summary>
     public object? CommandParameter
     {
         get => _command?.Parameter;
-        set => SetCommandParameter(value);
+        set
+        {
+            if (SkUiCommandParameter.IsSame(CommandParameter, value)) return; // an Equals row can be another instance (issue #114)
+            CommandSlot.SetParameter(value);
+            OnPropertyChanged(nameof(CommandParameter));
+        }
     }
 
     /// <summary>The fill while the button is disabled (or its command cannot execute); see <see cref="SkUiButton.DisabledFillColor"/>.</summary>
     public Color? DisabledFillColor
     {
         get => _disabledFillColor;
-        set => SetDisabledFillColor(value);
+        set
+        {
+            if (!SetProperty(ref _disabledFillColor, value, nameof(DisabledFillColor))) return;
+            InvalidatePaint();
+        }
     }
 
     /// <summary>
@@ -70,7 +87,12 @@ public class SkUiCoreButton : SkUiCoreLabel, SkUiButtonImageLayout.IText
     public SkUiImageSource? ImageSource
     {
         get => _imageSource;
-        set => SetImageSource(value);
+        set
+        {
+            if (!SetProperty(ref _imageSource, value, nameof(ImageSource))) return;
+            if (value is not null || _image is not null)
+                (_image ??= new SkUiImageSlot(this, InvalidateMeasure)).Load(value, default);
+        }
     }
 
     /// <summary>
@@ -80,25 +102,12 @@ public class SkUiCoreButton : SkUiCoreLabel, SkUiButtonImageLayout.IText
     public Button.ButtonContentLayout ContentLayout
     {
         get => _contentLayout;
-        set => SetContentLayout(value);
-    }
-
-    /// <summary>Sets <see cref="ImageSource"/> (<c>null</c>: no image).</summary>
-    public SkUiCoreButton SetImageSource(SkUiImageSource? value)
-    {
-        if (!SetProperty(ref _imageSource, value, nameof(ImageSource))) return this;
-        if (value is not null || _image is not null)
-            (_image ??= new SkUiImageSlot(this, InvalidateMeasure)).Load(value, default);
-        return this;
-    }
-
-    /// <summary>Sets <see cref="ContentLayout"/>.</summary>
-    public SkUiCoreButton SetContentLayout(Button.ButtonContentLayout value)
-    {
-        ArgumentNullException.ThrowIfNull(value);
-        if (!SetProperty(ref _contentLayout, value, nameof(ContentLayout))) return this;
-        if (ImageSize.Width > 0) InvalidateMeasure();
-        return this;
+        set
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            if (!SetProperty(ref _contentLayout, value, nameof(ContentLayout))) return;
+            if (ImageSize.Width > 0) InvalidateMeasure();
+        }
     }
 
     /// <summary>The loaded image's size in DIPs (zero without one or while it loads).</summary>
@@ -149,69 +158,7 @@ public class SkUiCoreButton : SkUiCoreLabel, SkUiButtonImageLayout.IText
     /// <summary>A button's bone is its chrome's shape, with or without a fill.</summary>
     protected internal override void AddSkeletonBones(SkUiSkeletonBuilder bones) => bones.AddShape(bones.Bounds, PressEffectCornerRadii);
 
-    /// <summary>Sets fill color.</summary>
-    public new SkUiCoreButton SetFillColor(Color value) { base.SetFillColor(value); return this; }
-
-    /// <summary>Sets <see cref="DisabledFillColor"/> (<c>null</c>: the default rule).</summary>
-    public SkUiCoreButton SetDisabledFillColor(Color? value)
-    {
-        if (!SetProperty(ref _disabledFillColor, value, nameof(DisabledFillColor))) return this;
-        InvalidatePaint();
-        return this;
-    }
-
-    /// <summary>Sets border color.</summary>
-    public new SkUiCoreButton SetBorderColor(Color value) { base.SetBorderColor(value); return this; }
-
-    /// <summary>Sets border width in DIPs.</summary>
-    public new SkUiCoreButton SetBorderWidth(double value) { base.SetBorderWidth(value); return this; }
-
-    /// <summary>Sets all four corner radii in DIPs (app-explicit, so look swaps do not replace them).</summary>
-    public new SkUiCoreButton SetCornerRadius(double value) { base.SetCornerRadius(value); return this; }
-
-    /// <summary>Sets the per-corner radii in DIPs (app-explicit, so look swaps do not replace them).</summary>
-    public new SkUiCoreButton SetCornerRadii(CornerRadius value) { base.SetCornerRadii(value); return this; }
-
-    /// <inheritdoc />
-    public override SkUiCoreNode SetMinimumHeight(double value)
-    {
-        _minimumHeightExplicit = true;
-        return base.SetMinimumHeight(value);
-    }
-
-    /// <summary>
-    /// Sets the tap command. While it cannot execute, the button is disabled as with <see cref="SkUiCoreNode.IsEnabled"/>
-    /// <c>false</c> (it takes taps without acting, draws disabled, is not focusable). CanExecuteChanged is listened to weakly,
-    /// so long-lived commands do not retain this node.
-    /// </summary>
-    public SkUiCoreButton SetCommand(ICommand? value)
-    {
-        if (ReferenceEquals(Command, value)) return this;
-        CommandSlot.SetCommand(value);
-        OnPropertyChanged(nameof(Command));
-        return this;
-    }
-
-    /// <summary>Sets the command parameter.</summary>
-    public SkUiCoreButton SetCommandParameter(object? value)
-    {
-        if (SkUiCommandParameter.IsSame(CommandParameter, value)) return this; // an Equals row can be another instance (issue #114)
-        CommandSlot.SetParameter(value);
-        OnPropertyChanged(nameof(CommandParameter));
-        return this;
-    }
-
     private SkUiCommandSlot<SkUiCoreButton> CommandSlot => _command ??= new(this, static button => button.OnTapStateChanged());
-
-    /// <summary>
-    /// Convenience: assigns a <see cref="SkUiCoreCommand"/> that invokes <paramref name="execute"/>.
-    /// Prefer <see cref="SetCommand"/> when the caller already owns an <see cref="ICommand"/>.
-    /// </summary>
-    public SkUiCoreButton SetClicked(Action? execute)
-    {
-        SetCommand(execute is null ? null : new SkUiCoreCommand(execute));
-        return this;
-    }
 
     /// <summary>Whether there is no command or it can execute (as of its last change).</summary>
     private bool CanExecuteCommand => _command is not { Command: not null, CanExecute: false };
@@ -222,7 +169,7 @@ public class SkUiCoreButton : SkUiCoreLabel, SkUiButtonImageLayout.IText
         var size = ImageSize is { Width: > 0 } image
             ? SkUiButtonImageLayout.Measure(this, image, _contentLayout, ContentPadding, widthConstraint, heightConstraint)
             : base.MeasureContent(widthConstraint, heightConstraint);
-        if (!_minimumHeightExplicit)
+        if (!HasMinimumHeight)
             size = new Size(size.Width, Math.Max(size.Height, DefaultMinimumHeight));
         return size;
     }

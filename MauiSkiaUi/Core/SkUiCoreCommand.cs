@@ -4,7 +4,7 @@ namespace MauiSkiaUi.Core;
 
 /// <summary>
 /// Minimal always-executable <see cref="ICommand"/> used by Core button helpers such as
-/// <see cref="SkUiCoreButton.SetClicked"/>. Prefer supplying your own <see cref="ICommand"/> when
+/// <see cref="SkUiCoreButtonExtensions.SetClicked{T}(T, Action)"/>. Prefer supplying your own <see cref="ICommand"/> when
 /// CanExecute or reuse matters.
 /// </summary>
 public sealed class SkUiCoreCommand : ICommand

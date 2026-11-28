@@ -29,153 +29,158 @@ public class SkUiCoreChip : SkUiCoreButton, ISkUiKeyHandler
     /// <summary>Creates an action chip in the color scheme's text color, outlined.</summary>
     public SkUiCoreChip()
     {
-        SetTextColor(SkUiColors.DefaultForeground);
+        TextColor = SkUiColors.DefaultForeground;
         _chipPainter = PaintChip;
         SetPaintBackground(_chipPainter);
     }
 
     /// <summary>What the chip is for (default <see cref="SkUiChipKind.Action"/>).</summary>
-    public SkUiChipKind Kind { get => _kind; set => SetKind(value); }
+    public SkUiChipKind Kind
+    {
+        get => _kind;
+        set
+        {
+            if (!Enum.IsDefined(value))
+                throw new ArgumentOutOfRangeException(nameof(value), value, "Not a defined chip kind.");
+            if (SetProperty(ref _kind, value, nameof(Kind)))
+                ChromeChanged();
+        }
+    }
 
     /// <summary>Whether the chip is selected; a tap on a filter chip toggles it.</summary>
-    public bool IsSelected { get => _isSelected; set => SetIsSelected(value); }
+    public bool IsSelected
+    {
+        get => _isSelected;
+        set
+        {
+            if (!SetProperty(ref _isSelected, value, nameof(IsSelected)))
+                return;
+            ChromeChanged();
+            Group?.OnChipSelectedChanged(this);
+        }
+    }
 
     /// <summary>
     /// Whether the × shows, as set (default <c>false</c>), as <c>SkUiChip.ShowsRemoveButton</c>; until it is set, the × shows for
     /// <see cref="SkUiChipKind.Input"/> chips and not for the others.
     /// </summary>
-    public bool ShowsRemoveButton { get => _showsRemoveButton ?? false; set => SetShowsRemoveButton(value); }
+    public bool ShowsRemoveButton
+    {
+        get => _showsRemoveButton ?? false;
+        set
+        {
+            if (_showsRemoveButton == value)
+                return;
+            _showsRemoveButton = value;
+            OnPropertyChanged(nameof(ShowsRemoveButton));
+            ChromeChanged();
+        }
+    }
 
     /// <summary>A count or short text in a pill at the end (default <c>null</c>: none).</summary>
-    public string? BadgeText { get => _badgeText; set => SetBadgeText(value); }
+    public string? BadgeText
+    {
+        get => _badgeText;
+        set
+        {
+            if (SetProperty(ref _badgeText, value, nameof(BadgeText)))
+                ChromeChanged();
+        }
+    }
 
     /// <summary>The badge's pill (default <c>null</c>: the color scheme's button background).</summary>
-    public Color? BadgeColor { get => _badgeColor; set => SetBadgeColor(value); }
+    public Color? BadgeColor
+    {
+        get => _badgeColor;
+        set
+        {
+            if (SetProperty(ref _badgeColor, value, nameof(BadgeColor)))
+                InvalidatePaint();
+        }
+    }
 
     /// <summary>The badge's text color (default <c>null</c>: the color scheme's button foreground).</summary>
-    public Color? BadgeTextColor { get => _badgeTextColor; set => SetBadgeTextColor(value); }
+    public Color? BadgeTextColor
+    {
+        get => _badgeTextColor;
+        set
+        {
+            if (SetProperty(ref _badgeTextColor, value, nameof(BadgeTextColor)))
+                InvalidatePaint();
+        }
+    }
 
     /// <summary>The badge's font size in DIPs (default -1: the look's <see cref="SkUiLook.ChipBadgeFontSize"/>).</summary>
-    public double BadgeFontSize { get => _badgeFont.FontSize; set => SetBadgeFontSize(value); }
+    public double BadgeFontSize
+    {
+        get => _badgeFont.FontSize;
+        set
+        {
+            SkUiChipChrome.ThrowIfNotBadgeFontSize(value, nameof(value));
+            SetBadgeFont(_badgeFont with { FontSize = value }, nameof(BadgeFontSize));
+        }
+    }
 
     /// <summary>The badge's font family (default <c>null</c>: the default font).</summary>
-    public string? BadgeFontFamily { get => _badgeFont.FontFamily; set => SetBadgeFontFamily(value); }
+    public string? BadgeFontFamily
+    {
+        get => _badgeFont.FontFamily;
+        set
+        {
+            SetBadgeFont(_badgeFont with { FontFamily = value }, nameof(BadgeFontFamily));
+        }
+    }
 
     /// <summary>The badge's font attributes (default <see cref="FontAttributes.Bold"/>).</summary>
-    public FontAttributes BadgeFontAttributes { get => _badgeFont.Attributes; set => SetBadgeFontAttributes(value); }
+    public FontAttributes BadgeFontAttributes
+    {
+        get => _badgeFont.Attributes;
+        set
+        {
+            SkUiValidate.ThrowIfNotFlags(value, nameof(value));
+            SetBadgeFont(_badgeFont with { Attributes = value }, nameof(BadgeFontAttributes));
+        }
+    }
 
     /// <summary>The background while selected (default <c>null</c>: the accent, light).</summary>
-    public Color? SelectedColor { get => _selectedColor; set => SetSelectedColor(value); }
+    public Color? SelectedColor
+    {
+        get => _selectedColor;
+        set
+        {
+            if (SetProperty(ref _selectedColor, value, nameof(SelectedColor)))
+                InvalidatePaint();
+        }
+    }
 
     /// <summary>The outline (default <c>null</c>: a muted line while not selected, none while selected).</summary>
-    public Color? StrokeColor { get => _strokeColor; set => SetStrokeColor(value); }
+    public Color? StrokeColor
+    {
+        get => _strokeColor;
+        set
+        {
+            if (SetProperty(ref _strokeColor, value, nameof(StrokeColor)))
+                InvalidatePaint();
+        }
+    }
 
     /// <summary>Run with <see cref="SkUiCoreButton.CommandParameter"/> when the chip is removed.</summary>
-    public ICommand? RemoveCommand { get => _removeCommand; set => SetRemoveCommand(value); }
+    public ICommand? RemoveCommand
+    {
+        get => _removeCommand;
+        set
+        {
+            SetProperty(ref _removeCommand, value, nameof(RemoveCommand));
+        }
+    }
 
     /// <summary>Raised when the chip is removed (its ×, a screen reader's action, Delete / Backspace).</summary>
     public event EventHandler? Removed;
 
-    /// <summary>Sets <see cref="Kind"/>.</summary>
-    public SkUiCoreChip SetKind(SkUiChipKind value)
-    {
-        if (!Enum.IsDefined(value))
-            throw new ArgumentOutOfRangeException(nameof(value), value, "Not a defined chip kind.");
-        if (SetProperty(ref _kind, value, nameof(Kind)))
-            ChromeChanged();
-        return this;
-    }
-
-    /// <summary>Sets <see cref="IsSelected"/>.</summary>
-    public SkUiCoreChip SetIsSelected(bool value)
-    {
-        if (!SetProperty(ref _isSelected, value, nameof(IsSelected)))
-            return this;
-        ChromeChanged();
-        Group?.OnChipSelectedChanged(this);
-        return this;
-    }
-
-    /// <summary>Sets <see cref="ShowsRemoveButton"/>.</summary>
-    public SkUiCoreChip SetShowsRemoveButton(bool value)
-    {
-        if (_showsRemoveButton == value)
-            return this;
-        _showsRemoveButton = value;
-        OnPropertyChanged(nameof(ShowsRemoveButton));
-        ChromeChanged();
-        return this;
-    }
-
-    /// <summary>Sets <see cref="BadgeText"/>.</summary>
-    public SkUiCoreChip SetBadgeText(string? value)
-    {
-        if (SetProperty(ref _badgeText, value, nameof(BadgeText)))
-            ChromeChanged();
-        return this;
-    }
-
-    /// <summary>Sets <see cref="BadgeColor"/>.</summary>
-    public SkUiCoreChip SetBadgeColor(Color? value)
-    {
-        if (SetProperty(ref _badgeColor, value, nameof(BadgeColor)))
-            InvalidatePaint();
-        return this;
-    }
-
-    /// <summary>Sets <see cref="BadgeTextColor"/>.</summary>
-    public SkUiCoreChip SetBadgeTextColor(Color? value)
-    {
-        if (SetProperty(ref _badgeTextColor, value, nameof(BadgeTextColor)))
-            InvalidatePaint();
-        return this;
-    }
-
-    /// <summary>Sets <see cref="BadgeFontSize"/>: DIPs, or -1 for the look's.</summary>
-    public SkUiCoreChip SetBadgeFontSize(double value)
-    {
-        SkUiChipChrome.ThrowIfNotBadgeFontSize(value, nameof(value));
-        return SetBadgeFont(_badgeFont with { FontSize = value }, nameof(BadgeFontSize));
-    }
-
-    /// <summary>Sets <see cref="BadgeFontFamily"/>.</summary>
-    public SkUiCoreChip SetBadgeFontFamily(string? value) => SetBadgeFont(_badgeFont with { FontFamily = value }, nameof(BadgeFontFamily));
-
-    /// <summary>Sets <see cref="BadgeFontAttributes"/>.</summary>
-    public SkUiCoreChip SetBadgeFontAttributes(FontAttributes value)
-    {
-        SkUiValidate.ThrowIfNotFlags(value, nameof(value));
-        return SetBadgeFont(_badgeFont with { Attributes = value }, nameof(BadgeFontAttributes));
-    }
-
-    private SkUiCoreChip SetBadgeFont(SkUiChipChrome.BadgeFont value, string propertyName)
+    private void SetBadgeFont(SkUiChipChrome.BadgeFont value, string propertyName)
     {
         if (SetProperty(ref _badgeFont, value, propertyName))
             ChromeChanged();
-        return this;
-    }
-
-    /// <summary>Sets <see cref="SelectedColor"/>.</summary>
-    public SkUiCoreChip SetSelectedColor(Color? value)
-    {
-        if (SetProperty(ref _selectedColor, value, nameof(SelectedColor)))
-            InvalidatePaint();
-        return this;
-    }
-
-    /// <summary>Sets <see cref="StrokeColor"/>.</summary>
-    public SkUiCoreChip SetStrokeColor(Color? value)
-    {
-        if (SetProperty(ref _strokeColor, value, nameof(StrokeColor)))
-            InvalidatePaint();
-        return this;
-    }
-
-    /// <summary>Sets <see cref="RemoveCommand"/>.</summary>
-    public SkUiCoreChip SetRemoveCommand(ICommand? value)
-    {
-        SetProperty(ref _removeCommand, value, nameof(RemoveCommand));
-        return this;
     }
 
     /// <summary>The group the chip belongs to, when a <see cref="SkUiCoreChipGroup"/> made it.</summary>
@@ -241,7 +246,7 @@ public class SkUiCoreChip : SkUiCoreButton, ISkUiKeyHandler
         if (Group is { } group)
             group.OnChipTapped(this);
         else if (_kind == SkUiChipKind.Filter)
-            SetIsSelected(!_isSelected);
+            IsSelected = !_isSelected;
         base.OnIntrinsicTap(args);
     }
 

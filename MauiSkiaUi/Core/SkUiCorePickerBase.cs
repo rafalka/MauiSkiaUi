@@ -19,7 +19,6 @@ public abstract class SkUiCorePickerBase : SkUiCoreNode, ISkUiFontElement, ISkUi
     /// <summary>The field and popup engine the derived pickers fill.</summary>
     private protected SkUiPickerModel Model { get; }
     private bool _isOpen;
-    private bool _minimumHeightExplicit;
     private SkUiCoreNode? _leadingView;
 
     /// <summary>
@@ -436,13 +435,6 @@ public abstract class SkUiCorePickerBase : SkUiCoreNode, ISkUiFontElement, ISkUi
         return this;
     }
 
-    /// <inheritdoc />
-    public override SkUiCoreNode SetMinimumHeight(double value)
-    {
-        _minimumHeightExplicit = true;
-        return base.SetMinimumHeight(value);
-    }
-
     private protected SkUiCorePickerBase Update<T>(ref T field, T value, string name, bool measure = false, bool paint = true)
     {
         if (!SetProperty(ref field, value, name))
@@ -543,7 +535,7 @@ public abstract class SkUiCorePickerBase : SkUiCoreNode, ISkUiFontElement, ISkUi
     /// <inheritdoc />
     protected override Size MeasureContent(double widthConstraint, double heightConstraint)
     {
-        Model.HasExplicitMinimumHeight = _minimumHeightExplicit;
+        Model.HasExplicitMinimumHeight = HasMinimumHeight;
         Model.LeadingSize = _leadingView is { IsVisible: true } leading ? leading.Measure(widthConstraint, heightConstraint) : Size.Zero;
         return Model.Measure(widthConstraint, heightConstraint);
     }

@@ -185,11 +185,11 @@ public class EnumValidationTests
         var probed = new HashSet<string>(StringComparer.Ordinal);
         var types = Assemblies.SelectMany(a => a.GetTypes()).Select(t => Closed(t)).OfType<Type>().ToList();
         foreach (var type in types.Where(t => t.IsPublic || t.IsNestedPublic))
-        foreach (var setter in type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
+        foreach (var setter in FluentSetter.Of(type, declaredOnly: true)) // instance setters and generic extension members (D13 pilot)
         {
-            if (!setter.Name.StartsWith("Set", StringComparison.Ordinal) || setter.IsSpecialName || setter.ContainsGenericParameters)
+            if (setter.Method.ContainsGenericParameters)
                 continue;
-            var parameters = setter.GetParameters();
+            var parameters = setter.Parameters;
             var enums = parameters.Where(p => (Nullable.GetUnderlyingType(p.ParameterType) ?? p.ParameterType).IsEnum).ToList();
             if (enums.Count != 1 || parameters.Any(p => p != enums[0] && !p.IsOptional))
                 continue;
@@ -246,6 +246,7 @@ public class EnumValidationTests
         [
             "SkUiCoreNode.SetHorizontalAlignment(LayoutAlignment)", "SkUiCoreLabel.SetFontAttributes(FontAttributes)",
             "SkUiCoreSpan.SetFontAttributes(Nullable`1)", "SkUiLabel.SetTextType(TextType)", "SkUiCoreScrollBar.SetVisibility(ScrollBarVisibility)",
+            "SkUiCoreChip.SetKind(SkUiChipKind)", // an extension member (D13 pilot)
         ];
         failures.AddRange(expected.Except(probed).Select(k => $"{k} was not probed"));
         if (failures.Count > 0)

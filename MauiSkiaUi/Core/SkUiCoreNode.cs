@@ -89,7 +89,13 @@ public partial class SkUiCoreNode : ISkUiCoreNode, INotifyPropertyChanged, ISkUi
     public double MinimumHeight
     {
         get => _minimumHeight;
-        set => SetMinimumHeight(value);
+        set
+        {
+            SkUiValidate.ThrowIfNegativeOrNotFinite(value, nameof(value));
+            HasMinimumHeight = true;
+            if (!SetProperty(ref _minimumHeight, value, nameof(MinimumHeight))) return;
+            InvalidateMeasure();
+        }
     }
 
     /// <summary>Maximum width in DIPs.</summary>
@@ -662,14 +668,11 @@ public partial class SkUiCoreNode : ISkUiCoreNode, INotifyPropertyChanged, ISkUi
         return this;
     }
 
-    /// <summary>Sets minimum height in DIPs.</summary>
-    public virtual SkUiCoreNode SetMinimumHeight(double value)
-    {
-        SkUiValidate.ThrowIfNegativeOrNotFinite(value, nameof(value));
-        if (!SetProperty(ref _minimumHeight, value, nameof(MinimumHeight))) return this;
-        InvalidateMeasure();
-        return this;
-    }
+    /// <summary>
+    /// Whether <see cref="MinimumHeight"/> was set, also to 0: it then replaces a control's default minimum height (buttons,
+    /// text fields and pickers have the look's).
+    /// </summary>
+    private protected bool HasMinimumHeight { get; private set; }
 
     /// <summary>Sets maximum width in DIPs.</summary>
     public SkUiCoreNode SetMaximumWidth(double value)

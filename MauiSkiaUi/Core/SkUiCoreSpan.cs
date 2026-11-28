@@ -5,7 +5,7 @@ namespace MauiSkiaUi.Core;
 
 /// <summary>
 /// A run of text with its own style in a <see cref="SkUiCoreLabel"/> (MAUI's <c>Span</c>, see
-/// <see cref="SkUiCoreLabel.SetSpans(IEnumerable{SkUiCoreSpan}?)"/>). Unset values (<c>null</c>) are the label's; set ones
+/// <see cref="SkUiCoreLabelExtensions.SetSpans{T}(T, IEnumerable{SkUiCoreSpan})"/>). Unset values (<c>null</c>) are the label's; set ones
 /// override them for this span. Changes redraw the label (colors, background, decorations) or lay it out again. A span
 /// belongs to one label at a time.
 /// </summary>

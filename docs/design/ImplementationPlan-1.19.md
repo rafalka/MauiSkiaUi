@@ -93,6 +93,59 @@
   - **Hardware:** the open 1.16–1.18 checks on the [verification backlog](Roadmap.md#verification-backlog), run with DevFlow's dev.skiaui extension on the Galaxy S9, the iPhone 8, Mac Catalyst and Windows.
   - **What is checked:** the sheet's drag and Back; live regions, chips, tab headers and segments with TalkBack, VoiceOver and Narrator; press scale and hit slop under a finger; scroll-linked recipes; font features.
   - **Timing:** it runs as phase 0, alongside phase A. Bugs it finds are fixed first, each with a headless repro where one is possible. Checks that pass leave the backlog.
+- **D13 Fluent setters as generic extension members (proposed: a pilot, not decided).** Today every `SetX` is an instance method returning its declaring type; a derived type gets its own return type only through `public new SkUiFoo SetX(…) { base.SetX(…); return this; }` (about 2,190 setters and 690 such wrappers, 24 of which do more than forward; 4 `SetMinimumHeight` are virtual). An app's subclass gets the base type back, so its chains break. The proposal: one generic extension member per property, `extension<T>(T label) where T : SkUiCoreLabel { public T SetText(string? value) { label.Text = value; return label; } }`, so every setter returns the receiver's own type.
+  - **Pilot (this PR):** the Core label family, `SkUiCoreLabel` → `SkUiCoreButton` → `SkUiCoreChip` (50 setters: 31, 6 and 12, plus the node's virtual `SetMinimumHeight`), in `MauiSkiaUi/Core/SkUiCoreFluentSetters.cs`, namespace `MauiSkiaUi`, one static class per declaring type (`SkUiCoreLabelExtensions`, …).
+    - **Where the behaviour went:** each setter's body moved into its property's `set` (Core properties called `SetX` before; now `SetX` assigns the property), so an extension only assigns and returns. Validation stays in the property, so the property and the setter throw alike.
+    - **Wrappers:** the button's 5 forwarding `new` wrappers are gone (the label's extension serves the button).
+    - **Virtual setter:** `SetMinimumHeight`'s three overrides only noted an explicit minimum; the node now notes it in the property (`HasMinimumHeight`, as `HasMinimumWidth` already was), and the overrides are gone.
+    - **Setters without a property:** `SetCornerRadius` validates and assigns `CornerRadii`; `SetClicked` assigns `Command`; `SetSpans` calls an internal `ReplaceSpans` (`Spans` is read-only).
+    - **Conversion:** [`scripts/fluent_extensions.py`](../../scripts/fluent_extensions.py) did 46 of the 50 and deleted the wrappers; 4 by hand (the ones above, and the chip's badge-font helper that returned `this`).
+  - **What the pilot found:**
+
+    | Question | Result (checked how) |
+    | --- | --- |
+    | Same name on unrelated hierarchies (`SetTextColor` for labels and for another type) | Resolves: a candidate whose constraint fails is dropped (C# 7.3+), so each call picks the right one (`FluentExtensionSetterTests`). Two in **one** static class clash, CS0111, also as two extension blocks: the implementations have the same signature. One static class per declaring type. |
+    | Interface and class constraints on the same name (`where T : ISkUiFontElement` and `where T : SkUiCoreLabel`, both `SetFontSize`) | **Ambiguous, CS0121**, for any type meeting both: constraints are not a tie-breaker. So no interface-constrained setters next to class-constrained ones of the same name (the tempting "one `SetFontSize` for every `ISkUiFontElement`" cannot coexist with per-type ones). An interface-only one is fine when no class one exists. (Scratch project; does not compile, so not a test.) |
+    | Instance method vs extension | An instance method always wins, also one on a base class. A leftover `new` wrapper or instance setter returns its declaring type and the chain breaks again at the next derived-only setter (CS0311). Consequence for a step-by-step migration below; `PilotTypesDeclareNoInstanceSetters` guards the pilot types. |
+    | Calls inside the class | An extension needs a receiver: `SetText(x)` inside the label is CS0103. The pilot had 9 such calls (constructors, the chip's toggle, `AddSpan`); they now assign the property. Library-wide there are roughly 1,300 unqualified `Set*(` calls (some are not fluent setters). **App subclasses break the same way:** the demo's `OverflowCount : SkUiCoreLabel` called `SetText(…)` in its own method and stopped compiling (now `Text = …`). |
+    | Sealed types | A sealed class cannot be a constraint (CS0701), so its setters cannot be `extension<T>(T x) where T : Sealed`; they would be non-generic `extension(Sealed x)` members (same call syntax, nothing derives anyway). The library has 9 public sealed types with 58 setters. |
+    | Chains | Base then derived (`new SkUiCoreChip().SetText(…).SetMinimumHeight(40).SetCommand(…).SetKind(…)`) and an app subclass (`BrandButton`) keep their own type. A setter still on the node (`SetMargin`, …) returns `SkUiCoreNode` mid-chain, as before, until the node moves too. |
+    | Method groups, static form, `dynamic` | `Func<string?, SkUiCoreButton> f = button.SetText` and `SkUiCoreLabelExtensions.SetText(button, "a")` work. `dynamic` receivers do not see extensions (`RuntimeBinderException`); `dynamic` use of the fluent API is not expected. |
+    | IntelliSense and XML docs | Extension members list with the type's members and show their `<summary>`; the receiver and `T` take `<param>` / `<typeparam>` on the block. Crefs to a moved setter need the classic form (`SkUiCoreLabelExtensions.SetSpans{T}(T, IEnumerable{SkUiCoreSpan})`); 4 crefs broke (CS1574) and now name that form or the property. |
+    | Namespace | The classes are in `MauiSkiaUi`; every file in the repo that uses `MauiSkiaUi.Core` also has `using MauiSkiaUi` or lives under it. An app file with only `using MauiSkiaUi.Core;` would not see the setters (CS1061 with the "missing using" hint). Putting each class in its type's namespace avoids that and is what a full migration should do. |
+    | Reflection tests | `EnumValidationTests` and `TwinParityTests` looked up instance `Set{Name}` methods. A test helper, `FluentSetter`, finds both forms (instance, and static generic `[Extension]` methods whose receiver constraint is the type, closed with `MakeGenericMethod`) and invokes either; the extension-block implementations look exactly like classic `this T` methods in metadata. |
+    | Binary compatibility | Source-compatible for callers that use a receiver (same call syntax, a more derived return type), not for subclasses that call a setter unqualified (above); **binary-breaking**: the instance methods are gone, so an app compiled against 1.18 fails with `MissingMethodException` until it recompiles. API compat (`scripts/api_compat.sh`) reports each removed method: RESULT_APICOMPAT. In 1.x that needs either a 2.0 or keeping the instance methods (below). |
+    | Trim / AOT | Library builds with 0 warnings on every TFM (trim and AOT analyzers on); extension members are plain static generic methods over reference types, nothing for the trimmer to keep. |
+    | Perf | No change: `scripts/bench.sh --baseline HEAD -S core-stress-buttons,core-labels-update` (1,000 Core buttons built with setters; 1,000 labels' text set each update): 0 faster, 0 slower, 14 metrics within noise, allocations equal (4,505 vs 4,513 KB; 4,807 KB). The extension is a static generic call over a reference type, inlined like the instance one. |
+  - **Pros:**
+    - Every chain keeps its type, also for app subclasses, with no wrappers (690 fewer members to keep in sync; the 24 non-forwarding ones become explicit property code).
+    - One rule: property setters hold behaviour and validation, `SetX` is sugar. Core properties already routed through `SetX`, so behaviour does not change.
+    - Removes a class of bugs: a wrapper that forgets a derived type, or a `new` wrapper that hides a virtual and is skipped through a base reference.
+    - The conversion is mechanical (pilot: 46 of 50 by script).
+  - **Cons:**
+    - Binary break of about 2,190 public methods (and the virtuals), so not in 1.x without the compatibility shims below.
+    - Instance methods shadow extensions: during a migration any type left with instance setters (or an app that adds its own `SetX` on a subclass) cuts the chain; a guard test is needed.
+    - No interface-constrained setters next to class ones (CS0121).
+    - ~1,300 unqualified internal calls to rewrite, and crefs; an app subclass that calls `SetX(…)` without `this.` stops compiling (a source break, not only a binary one).
+    - Sealed types need a second, non-generic form.
+    - SkUi layer: the property setter (bindable, `validateValue`) ignores invalid values while `SetX` throws, so there the extension must validate itself (`SkUiValidate.ThrowIfX(value); view.X = value; return view;`), two places per property instead of one.
+  - **Migration plan, if accepted:**
+    1. **Whole hierarchies at a time, roots first.** Because an instance method wins, a type's setters move together with every `new` wrapper of them in derived types; moving a base while a derived type keeps a wrapper silently keeps the old return type there. Order: `SkUiCoreNode`, then the Core families; `SkUiView` (its `SetX` live on many derived types), then the SkUi families.
+    2. **Per family:** script (properties absorb the bodies, wrappers deleted, extension classes generated), then by hand the setters without a property, virtual setters (into a protected hook or the property), and the unqualified calls the compiler lists (CS0103).
+    3. **Guards:** extend `PilotTypesDeclareNoInstanceSetters` to "no public type declares an instance `Set*` that a generic extension also provides" (or a Roslyn analyzer in the repo), and keep the `FluentSetter` reflection helper in the parity tests.
+    4. **Compatibility.** Forwarding shims (`[EditorBrowsable(Never)]`, `[Obsolete]`) do not work: a public instance method is still bound before any extension, so the shims would give every recompiled caller the old return types again. The options:
+       - (a) **Do it in 2.0**, family by family on the 2.0 branch; 1.x keeps instance setters, and new 1.x controls keep the current pattern.
+       - (b) A reference assembly without the instance setters and an implementation assembly that keeps them (callers compile against the extensions; old binaries still find the methods; package validation allows a `lib` with more than its `ref`). It needs a second compilation of the library with the setters left out (`#if`), per TFM: a large build and packaging cost for a 1.x nicety.
+       - (c) Extensions under other names: two fluent APIs side by side; rejected.
+
+       Recommendation: **(a)**.
+  - **Mechanical conversion at scale (sketch):** a Roslyn console tool (MSBuildWorkspace over `SkiaUi.slnx`) rather than the pilot's regex script:
+    1. For each public class, find methods `Set{P}` returning the class with one parameter, where `P` is a property of the class (or a base) whose setter is `=> Set{P}(value)` (Core) or `SetValue({P}Property, value)` (SkUi).
+    2. Core: move the method body into the property's `set` (rewrite `return this;` → `return;`, rename the parameter to `value`). SkUi: keep the property, take the method's validation statements into the extension.
+    3. Delete `new` methods whose body is `base.Set{P}(x); return this;`; list the others (24) for hand review.
+    4. Emit `public static class {Type}Extensions` with one `extension<T>(T {name}) where T : {Type}` block, copying the XML doc (crefs requalified with the semantic model).
+    5. Use `SymbolFinder.FindReferencesAsync` on each removed method to rewrite unqualified calls to `this.Set{P}(…)` or a property assignment, and crefs to the classic form.
+    6. Build, run the guards; the remainder is the compiler's list.
 
 ## Phase 0: device pass (D12, M)
 

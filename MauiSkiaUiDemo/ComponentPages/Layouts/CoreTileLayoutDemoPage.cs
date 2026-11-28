@@ -92,6 +92,6 @@ public sealed class CoreTileLayoutDemoPage : ComponentDemoPage
             Update();
         }
 
-        private void Update() => SetText($"+{_overflow.HiddenCount}");
+        private void Update() => Text = $"+{_overflow.HiddenCount}";
     }
 }
