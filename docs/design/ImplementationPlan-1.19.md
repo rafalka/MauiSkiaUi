@@ -93,6 +93,12 @@
   - **Hardware:** the open 1.16–1.18 checks on the [verification backlog](Roadmap.md#verification-backlog), run with DevFlow's dev.skiaui extension on the Galaxy S9, the iPhone 8, Mac Catalyst and Windows.
   - **What is checked:** the sheet's drag and Back; live regions, chips, tab headers and segments with TalkBack, VoiceOver and Narrator; press scale and hit slop under a finger; scroll-linked recipes; font features.
   - **Timing:** it runs as phase 0, alongside phase A. Bugs it finds are fixed first, each with a headless repro where one is possible. Checks that pass leave the backlog.
+- **D13 Fluent setters as generic extension members: accepted for 2.0, not in 1.19.**
+  - **The change:** each `SetX` becomes a generic extension member (`extension<T>(T label) where T : SkUiCoreLabel { public T SetText(…) }`) that returns the receiver's own type, also on an app's subclass. The ~840 `public new` wrappers and the virtual setters go; the behaviour of a setter lives in its property.
+  - **Why 2.0:** it removes every instance setter (~2,190), a binary break, and forwarding shims cannot soften it: an instance method is bound before any extension, so a shim would bring the old return types back. Subclasses that call `SetX(…)` without `this.` also stop compiling.
+  - **1.x until then:** today's pattern, new controls included, so 2.0 converts one shape.
+  - **Evidence:** a pilot converted the Core label family ([#152](https://github.com/rafalka/MauiSkiaUi/pull/152), closed unmerged): chains keep their types, no perf change, 0 trim/AOT warnings, 55 removed members per framework in the API check.
+  - **Plan, rules and pitfalls:** [ImplementationPlan-2.0-FluentSetters.md](ImplementationPlan-2.0-FluentSetters.md).
 
 ## Phase 0: device pass (D12, M)
 

@@ -297,6 +297,8 @@ For MAUI parity; until then, [Migration.md](../Migration.md#lists-collectionview
 - `SkUiCollectionView.SelectionChanged` raises MAUI's `SelectionChangedEventArgs` (its constructors are internal: raised through an accessor) instead of `SkUiSelectionChangedEventArgs`; `PreviousItem` / `CurrentItem` move elsewhere or go.
 - `SkUiCollectionView.SelectionMode` takes MAUI's `SelectionMode`; `SingleDeselect` moves elsewhere (for example a separate property).
 
+Fluent API: every `SetX` becomes a generic extension member that returns the receiver's own type, so chains keep the type on derived controls and app subclasses, and the `public new` wrappers go ([D13 of the 1.19 plan](ImplementationPlan-1.19.md#decisions); plan, rules and pitfalls from the pilot: [ImplementationPlan-2.0-FluentSetters.md](ImplementationPlan-2.0-FluentSetters.md)).
+
 Core API that stretches [FR-C1](Requirements.md#core-layer-fr-c): MAUI Controls classes that `CoreLayerContractTests` allows in 1.x, replaced in 2.0.
 
 - `SkUiCoreSegment.Icon` and `SkUiCoreTabItem.Icon` take an `SkUiImageSource` instead of MAUI's `ImageSource`.
