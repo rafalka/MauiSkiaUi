@@ -32,8 +32,8 @@ public static class SkUiCoreNodeExtensions
 
 /// <summary>
 /// The fluent setters of <see cref="SkUiCoreLabel"/>, for it and the types derived from it (buttons, chips). Each one is an
-/// extension member generic in the receiver, so it returns the receiver's own type: <c>new SkUiCoreChip().SetText("Tag").SetIsSelected(true)</c> chains,
-/// and so does an app's subclass.
+/// extension member generic in the receiver, so it returns the receiver's own type:
+/// <c>new SkUiCoreChip().SetText("Tag").SetIsSelected(true)</c> chains, and so does an app's subclass.
 /// </summary>
 /// <remarks>
 /// A setter assigns the property, which validates (an invalid value throws, as the property setter does) and invalidates.
@@ -278,8 +278,8 @@ public static class SkUiCoreLabelExtensions
 
 /// <summary>
 /// The fluent setters of <see cref="SkUiCoreButton"/>, for it and the types derived from it (chips). Each one is an extension
-/// member generic in the receiver, so it returns the receiver's own type: <c>new SkUiCoreChip().SetText("Tag").SetIsSelected(true)</c> chains,
-/// and so does an app's subclass.
+/// member generic in the receiver, so it returns the receiver's own type:
+/// <c>new SkUiCoreChip().SetText("Tag").SetIsSelected(true)</c> chains, and so does an app's subclass.
 /// </summary>
 /// <remarks>
 /// A setter assigns the property, which validates (an invalid value throws, as the property setter does) and invalidates.

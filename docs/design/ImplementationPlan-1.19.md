@@ -97,9 +97,9 @@
   - **Pilot (this PR):** the Core label family, `SkUiCoreLabel` → `SkUiCoreButton` → `SkUiCoreChip` (50 setters: 31, 6 and 12, plus the node's virtual `SetMinimumHeight`), in `MauiSkiaUi/Core/SkUiCoreFluentSetters.cs`, namespace `MauiSkiaUi`, one static class per declaring type (`SkUiCoreLabelExtensions`, …).
     - **Where the behaviour went:** each setter's body moved into its property's `set` (Core properties called `SetX` before; now `SetX` assigns the property), so an extension only assigns and returns. Validation stays in the property, so the property and the setter throw alike.
     - **Wrappers:** the button's 5 forwarding `new` wrappers are gone (the label's extension serves the button).
-    - **Virtual setter:** `SetMinimumHeight`'s three overrides only noted an explicit minimum; the node now notes it in the property (`HasMinimumHeight`, as `HasMinimumWidth` already was), and the overrides are gone.
+    - **Virtual setter:** `SetMinimumHeight`'s three overrides only noted an explicit minimum; the node now notes it in the property (`HasMinimumHeight`, as `HasMinimumWidth` already was), and the overrides are gone. The first set re-measures also when the value stays (0 → 0 on a measured button kept the look's minimum before; `MinimumWidth` still does, a separate fix).
     - **Setters without a property:** `SetCornerRadius` validates and assigns `CornerRadii`; `SetClicked` assigns `Command`; `SetSpans` calls an internal `ReplaceSpans` (`Spans` is read-only).
-    - **Conversion:** [`scripts/fluent_extensions.py`](../../scripts/fluent_extensions.py) converts 43 of the 50 and deletes the wrappers. It leaves 7: the 3 setters without a property above, `SetMinimumHeight`, and the chip's 3 badge-font setters, which returned a private helper's result (`return SetBadgeFont(…)`); those converted once the helper returned nothing.
+    - **Conversion:** [`scripts/fluent_extensions.py`](../../scripts/fluent_extensions.py) converts 43 of the 50 and deletes the wrappers. It leaves 7: the 3 setters without a property above, `SetMinimumHeight`, and the chip's 3 badge-font setters, which returned a private helper's result (`return SetBadgeFont(…)`, one expression-bodied); the script converted them after the helper was made `void` and their bodies rewritten to call it and `return this;`.
   - **What the pilot found:**
 
     | Question | Result (checked how) |
@@ -121,7 +121,7 @@
     - Every chain keeps its type, also for app subclasses, with no wrappers (840 fewer members to keep in sync; the 24 non-forwarding ones become explicit property code).
     - One rule: property setters hold behaviour and validation, `SetX` is sugar. Core properties already routed through `SetX`, so behaviour does not change.
     - Removes a class of bugs: a wrapper that forgets a derived type, or a `new` wrapper that hides a virtual and is skipped through a base reference.
-    - The conversion is mechanical (pilot: 43 of 50 by script, 3 more after a one-line change).
+    - The conversion is mechanical (pilot: 43 of 50 by script, 3 more after a small rewrite).
   - **Cons:**
     - Binary break of about 2,190 public methods (and the virtuals), so not in 1.x without the compatibility shims below.
     - Instance methods shadow extensions: during a migration any type left with instance setters (or an app that adds its own `SetX` on a subclass) cuts the chain; a guard test is needed.

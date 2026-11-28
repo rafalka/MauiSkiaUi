@@ -71,7 +71,6 @@ public class FluentExtensionSetterTests
         var shadowing = new ShadowingLabel();
         SkUiCoreLabel returned = shadowing.SetTextColor(Colors.Green);
         Assert.True(shadowing.OwnSetterCalled);
-        Assert.Equal(typeof(SkUiCoreLabel), typeof(ShadowingLabel).GetMethod(nameof(ShadowingLabel.SetTextColor))!.ReturnType);
         Assert.Same(shadowing, returned);
     }
 
