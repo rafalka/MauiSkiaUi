@@ -20,7 +20,7 @@ internal sealed record FluentSetter(MethodInfo Method, bool IsExtension)
     /// <summary>What the setter returns (for an extension closed over a type: that type).</summary>
     public Type ReturnType => Method.ReturnType;
 
-    /// <summary>Calls the setter on <paramref name="target"/>; exceptions come wrapped in <see cref="TargetInvocationException"/>.</summary>
+    /// <summary>Calls the setter on <paramref name="target"/>; it throws a <see cref="TargetInvocationException"/>.</summary>
     public object? Invoke(object target, object?[] arguments) =>
         IsExtension ? Method.Invoke(null, [target, .. arguments]) : Method.Invoke(target, arguments);
 
@@ -62,11 +62,12 @@ internal sealed record FluentSetter(MethodInfo Method, bool IsExtension)
             if (Cache.TryGetValue(assembly, out var found))
                 return found;
             found = [.. assembly.GetExportedTypes()
-                .Where(t => t is { IsAbstract: true, IsSealed: true, IsGenericType: false } && t.IsDefined(typeof(ExtensionAttribute), false))
+                .Where(t => t is { IsAbstract: true, IsSealed: true, IsGenericType: false }
+                    && t.IsDefined(typeof(ExtensionAttribute), false))
                 .SelectMany(t => t.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly))
                 .Where(m => m.Name.StartsWith("Set", StringComparison.Ordinal) && m.IsDefined(typeof(ExtensionAttribute), false)
-                    && m.IsGenericMethodDefinition && m.GetGenericArguments() is [var t] && m.GetParameters() is [{ ParameterType: var receiver }, ..]
-                    && receiver == t && m.ReturnType == t)];
+                    && m.IsGenericMethodDefinition && m.GetGenericArguments() is [var t]
+                    && m.GetParameters() is [{ ParameterType: var receiver }, ..] && receiver == t && m.ReturnType == t)];
             Cache[assembly] = found;
             return found;
         }

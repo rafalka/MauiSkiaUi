@@ -51,7 +51,8 @@ def main() -> None:
         if lines and lines[-1].strip() == "return this;":
             lines.pop()
         body = "\n".join(lines).replace("return this;", "return;")
-        if not body.strip():
+        # `return Other(...);` (a helper returning this) cannot go into a void setter: by hand.
+        if not body.strip() or re.search(r"\breturn [^;]", body):
             manual.append(name)
             continue
         block = "\n".join(("    " + line) if line.strip() else line for line in body.split("\n"))

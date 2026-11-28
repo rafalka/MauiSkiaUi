@@ -10,7 +10,8 @@ namespace MauiSkiaUi.Core;
 /// The text properties of <see cref="SkUiLabel"/> (one shared engine): <see cref="LineBreakMode"/>, a custom
 /// <see cref="LineBreaker"/>, <see cref="MaxLines"/>, <see cref="LineHeight"/>, <see cref="CharacterSpacing"/>,
 /// <see cref="TextDecorations"/>, <see cref="TextTransform"/> and <see cref="FontAttributes"/>; and spans
-/// (<see cref="SkUiCoreLabelExtensions.SetSpans{T}(T, IEnumerable{SkUiCoreSpan})"/>, MAUI's <c>FormattedText</c>) with their own styles and taps.
+/// (<see cref="SkUiCoreLabelExtensions.SetSpans{T}(T, IEnumerable{SkUiCoreSpan})"/>, MAUI's <c>FormattedText</c>) with their own
+/// styles and taps.
 /// Optional rounded chrome (a badge, a chip): <see cref="FillColor"/> (or a <see cref="SkUiCoreNode.Background"/>, solid or
 /// gradient, which replaces it), <see cref="CornerRadii"/> (<see cref="SkUiCoreLabelExtensions.SetCornerRadius{T}(T, double)"/>
 /// sets all four), <see cref="BorderColor"/> and <see cref="BorderWidth"/>, drawn unless a <see cref="SkUiCoreNode.PaintBackground"/>
@@ -98,7 +99,10 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement
         _richText = null; // a look changed in place may have another default font size or family
     }
 
-    /// <summary>Displayed text (<c>null</c> is stored as empty). Setting it clears <see cref="Spans"/> (text replaces formatted text, as on MAUI's Label).</summary>
+    /// <summary>
+    /// Displayed text (<c>null</c> is stored as empty). Setting it clears <see cref="Spans"/> (text replaces formatted text, as on
+    /// MAUI's Label).
+    /// </summary>
     [AllowNull]
     public string Text
     {
@@ -545,7 +549,10 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement
         InvalidateText();
     }
 
-    /// <summary>Appends <paramref name="span"/> to <see cref="Spans"/> (see <see cref="SkUiCoreLabelExtensions.SetSpans{T}(T, IEnumerable{SkUiCoreSpan})"/>).</summary>
+    /// <summary>
+    /// Appends <paramref name="span"/> to <see cref="Spans"/> (see
+    /// <see cref="SkUiCoreLabelExtensions.SetSpans{T}(T, IEnumerable{SkUiCoreSpan})"/>).
+    /// </summary>
     public SkUiCoreLabel AddSpan(SkUiCoreSpan span)
     {
         ArgumentNullException.ThrowIfNull(span);

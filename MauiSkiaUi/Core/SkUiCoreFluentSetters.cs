@@ -31,8 +31,8 @@ public static class SkUiCoreNodeExtensions
 }
 
 /// <summary>
-/// The fluent setters of <see cref="SkUiCoreLabel"/>, for it and the types derived from it (buttons, chips). Each one is an extension member generic in
-/// the receiver, so it returns the receiver's own type: <c>new SkUiCoreChip().SetText("Tag").SetIsSelected(true)</c> chains,
+/// The fluent setters of <see cref="SkUiCoreLabel"/>, for it and the types derived from it (buttons, chips). Each one is an
+/// extension member generic in the receiver, so it returns the receiver's own type: <c>new SkUiCoreChip().SetText("Tag").SetIsSelected(true)</c> chains,
 /// and so does an app's subclass.
 /// </summary>
 /// <remarks>
@@ -59,7 +59,10 @@ public static class SkUiCoreLabelExtensions
             return label;
         }
 
-        /// <summary>Sets text and invalidates measure. Clears <see cref="SkUiCoreLabel.Spans"/> (text replaces formatted text, as on MAUI's Label).</summary>
+        /// <summary>
+        /// Sets <see cref="SkUiCoreLabel.Text"/> (<c>null</c>: empty). Clears <see cref="SkUiCoreLabel.Spans"/> (text replaces
+        /// formatted text, as on MAUI's Label).
+        /// </summary>
         public T SetText(string? value)
         {
             label.Text = value;
@@ -259,7 +262,10 @@ public static class SkUiCoreLabelExtensions
             return label;
         }
 
-        /// <summary>Sets all four <see cref="SkUiCoreLabel.CornerRadii"/> to <paramref name="value"/> DIPs (app-explicit, so look swaps do not replace them).</summary>
+        /// <summary>
+        /// Sets all four <see cref="SkUiCoreLabel.CornerRadii"/> to <paramref name="value"/> DIPs (app-explicit, so look swaps do
+        /// not replace them).
+        /// </summary>
         public T SetCornerRadius(double value)
         {
             if (!double.IsFinite(value) || value < 0)
@@ -271,8 +277,8 @@ public static class SkUiCoreLabelExtensions
 }
 
 /// <summary>
-/// The fluent setters of <see cref="SkUiCoreButton"/>, for it and the types derived from it (chips). Each one is an extension member generic in
-/// the receiver, so it returns the receiver's own type: <c>new SkUiCoreChip().SetText("Tag").SetIsSelected(true)</c> chains,
+/// The fluent setters of <see cref="SkUiCoreButton"/>, for it and the types derived from it (chips). Each one is an extension
+/// member generic in the receiver, so it returns the receiver's own type: <c>new SkUiCoreChip().SetText("Tag").SetIsSelected(true)</c> chains,
 /// and so does an app's subclass.
 /// </summary>
 /// <remarks>

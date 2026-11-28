@@ -92,8 +92,10 @@ public partial class SkUiCoreNode : ISkUiCoreNode, INotifyPropertyChanged, ISkUi
         set
         {
             SkUiValidate.ThrowIfNegativeOrNotFinite(value, nameof(value));
+            var wasSet = HasMinimumHeight;
             HasMinimumHeight = true;
-            if (!SetProperty(ref _minimumHeight, value, nameof(MinimumHeight))) return;
+            // The first set replaces a control's default minimum, so it measures again also when the value stays (0 → 0).
+            if (!SetProperty(ref _minimumHeight, value, nameof(MinimumHeight)) && wasSet) return;
             InvalidateMeasure();
         }
     }

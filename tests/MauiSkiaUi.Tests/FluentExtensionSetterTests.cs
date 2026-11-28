@@ -33,7 +33,8 @@ public class FluentExtensionSetterTests
     {
         // Label's SetText, node's SetMinimumHeight, button's SetCommand, chip's SetKind: each returns SkUiCoreChip.
         var command = new SkUiCoreCommand(() => { });
-        SkUiCoreChip chip = new SkUiCoreChip().SetText("Tag").SetMinimumHeight(40).SetCommand(command).SetKind(SkUiChipKind.Filter).SetCornerRadius(4);
+        SkUiCoreChip chip = new SkUiCoreChip().SetText("Tag").SetMinimumHeight(40).SetCommand(command).SetKind(SkUiChipKind.Filter)
+            .SetCornerRadius(4);
         Assert.Equal("Tag", chip.Text);
         Assert.Equal(40, chip.MinimumHeight);
         Assert.Same(command, chip.Command);
@@ -65,9 +66,26 @@ public class FluentExtensionSetterTests
         Assert.Equal(Colors.Red, label.TextColor);
         Assert.Equal(Colors.Blue, swatch.TextColor);
 
-        // An instance method wins over any extension: the entry's own SetTextColor is called (it returns the entry).
-        SkUiCoreEntry entry = new SkUiCoreEntry().SetTextColor(Colors.Green);
-        Assert.Equal(Colors.Green, entry.TextColor);
+        // An instance method wins over an applicable extension: a subclass's own SetTextColor shadows the label's, and the
+        // chain continues from the type that method returns (a leftover `new` wrapper does the same to a migration).
+        var shadowing = new ShadowingLabel();
+        SkUiCoreLabel returned = shadowing.SetTextColor(Colors.Green);
+        Assert.True(shadowing.OwnSetterCalled);
+        Assert.Equal(typeof(SkUiCoreLabel), typeof(ShadowingLabel).GetMethod(nameof(ShadowingLabel.SetTextColor))!.ReturnType);
+        Assert.Same(shadowing, returned);
+    }
+
+    /// <summary>A subclass with an instance <c>SetTextColor</c> returning the base type, as a leftover wrapper would.</summary>
+    private sealed class ShadowingLabel : SkUiCoreLabel
+    {
+        public bool OwnSetterCalled { get; private set; }
+
+        public SkUiCoreLabel SetTextColor(Color value)
+        {
+            OwnSetterCalled = true;
+            TextColor = value;
+            return this;
+        }
     }
 
     [Fact]
@@ -118,11 +136,12 @@ public class FluentExtensionSetterTests
     public void AnExplicitMinimumHeightReplacesTheControlsDefaultOnEveryPath()
     {
         using var _ = SkUiTestHelpers.UseBundledFont();
+        const string Family = SkUiTestHelpers.BundledFontFamily;
         foreach (var make in (Func<SkUiCoreNode>[])[
                      // Small text, so the control's default minimum is what gives the height.
-                     () => new SkUiCoreButton().SetText("Save").SetFontFamily(SkUiTestHelpers.BundledFontFamily).SetFontSize(4).SetPadding(new Thickness(1)),
-                     () => new SkUiCoreEntry().SetText("Save").SetFontFamily(SkUiTestHelpers.BundledFontFamily).SetFontSize(4),
-                     () => new SkUiCorePicker().SetFontFamily(SkUiTestHelpers.BundledFontFamily).SetFontSize(4),
+                     () => new SkUiCoreButton().SetText("Save").SetFontFamily(Family).SetFontSize(4).SetPadding(new Thickness(1)),
+                     () => new SkUiCoreEntry().SetText("Save").SetFontFamily(Family).SetFontSize(4),
+                     () => new SkUiCorePicker().SetFontFamily(Family).SetFontSize(4),
                  ])
         {
             var byDefault = Height(make());
@@ -132,6 +151,17 @@ public class FluentExtensionSetterTests
             var name = make().GetType().Name;
             Assert.True(Height(viaSetter) < byDefault, $"{name}: {Height(viaSetter)} < {byDefault}");
             Assert.Equal(Height(viaSetter), Height(viaProperty), 3);
+
+            // Measured first, then set to the value it already has (0): the default goes, so it measures again.
+            var measured = make();
+            Assert.Equal(byDefault, Height(measured), 3);
+            measured.SetMinimumHeight(0);
+            Assert.Equal(Height(viaSetter), Height(measured), 3);
+
+            // An invalid value throws and leaves the default in place.
+            var rejected = make();
+            Assert.Throws<ArgumentOutOfRangeException>(() => rejected.SetMinimumHeight(double.NaN));
+            Assert.Equal(byDefault, Height(rejected), 3);
         }
 
         static double Height(SkUiCoreNode node)
