@@ -1764,12 +1764,23 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
 
     /// <summary>
     /// Color used to clear the platform/backing surface before painting a frame: the root's resolved background when it is
-    /// an opaque color; otherwise transparent (gradients, translucent colors, none) so rounded or translucent roots show
+    /// an opaque color that the root draws over its whole rectangle; otherwise transparent (gradients, translucent colors,
+    /// none, a shaped fill such as a rounded button, box or border, a clipped root) so rounded or translucent roots show
     /// host content underneath (FR-8 / FR-11), and a gradient never shows a <see cref="VisualElement.BackgroundColor"/> it
     /// replaces. The root draws its own background over the clear in every case.
     /// </summary>
     internal SKColor SurfaceClearColor =>
-        ResolveBackgroundFill() is { Gradient: null, Color.Alpha: 255 } fill ? fill.Color : SKColors.Transparent;
+        ResolveBackgroundFill() is { Gradient: null, Color.Alpha: 255 } fill && Clip is null && FillsItsRectangle()
+            ? fill.Color
+            : SKColors.Transparent;
+
+    /// <summary>Whether the view's own opaque fill (<see cref="CreateShadowOutline"/>) is its whole rectangle.</summary>
+    private bool FillsItsRectangle()
+    {
+        float width = (float)Width, height = (float)Height;
+        using var outline = CreateShadowOutline(width, height);
+        return outline is { IsRect: true, Bounds: var rect } && rect.Left <= 0 && rect.Top <= 0 && rect.Right >= width && rect.Bottom >= height;
+    }
 
     /// <summary>
     /// For a surface root: the edge its content stays against while the surface is resized ahead of the root's new layout (a frame

@@ -25,6 +25,8 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 
 ### Fixes
 
+- A surface whose root has an opaque background color no longer fills the whole surface with it when the root draws a shaped fill or is clipped: a root button, image button, box, border or shape with rounded corners (`CornerRadius`, `StrokeShape`) drew square, its corners in the background color. The surface is cleared with the root's color only when the root's fill covers its whole rectangle (its shadow outline, `CreateShadowOutline`, is that rectangle) and it sets no `Clip`; otherwise it is cleared transparent and the root draws its own shape.
+- `IosSkUiLook` and `MacSkUiLook` give text that sets no font size 14 pt, as MAUI's native labels on iOS and Mac Catalyst (`UIFont.SystemFontSize`); they used UIKit's 17 pt body size, so drawn default text was about 1.2 times as large as the native text beside it. Text with a font size, and the other looks, are unchanged.
 - `SkUiFlexLayout` and `SkUiDockLayout` lay out a child whose attached `AlignSelf` / `DockPosition` holds an undefined value (MAUI's and the Toolkit's properties take any) as `Auto` / `None`; layout threw `InvalidOperationException` / `NotSupportedException`. `SkUiFlexLayout.SetAlignSelf`, `SkUiDockLayout.SetDockPosition` and `SkUiDockLayout.Add(view, position)` throw on an undefined value.
 - `SkUiCoreEntry`, `SkUiCoreEditor` and the other Core input views start with `TextTransform.Default`, as MAUI and the SkUi\* input views do (they reported `None`; both draw the text as typed).
 - `PanAxis` and `SwipeDirections` reject undefined values on both layers: the bindable properties ignore them, and `SetPanAxis` / `SetSwipeDirections` on views and Core nodes throw. They took any value before.

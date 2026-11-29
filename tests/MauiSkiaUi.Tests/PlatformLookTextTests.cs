@@ -12,8 +12,8 @@ public class PlatformLookTextTests
     {
         Assert.Equal(16, DefaultSkUiLook.Instance.DefaultFontSize);
         Assert.Equal(14, AndroidSkUiLook.Instance.DefaultFontSize);
-        Assert.Equal(17, IosSkUiLook.Instance.DefaultFontSize);
-        Assert.Equal(17, MacSkUiLook.Instance.DefaultFontSize); // scaled to 77% by Mac Catalyst's iPad idiom, as MAUI's labels
+        Assert.Equal(14, IosSkUiLook.Instance.DefaultFontSize); // MAUI's native default (UIFont.SystemFontSize), not UIKit's 17 pt body
+        Assert.Equal(14, MacSkUiLook.Instance.DefaultFontSize); // scaled to 77% by Mac Catalyst's iPad idiom, as MAUI's labels
         Assert.Equal(14, AndroidMaterial3SkUiLook.Instance.DefaultFontSize);
         Assert.True(AndroidSkUiLook.Instance.TextIncludesFontPadding);
         Assert.True(IosSkUiLook.Instance.AppliesFontTracking);
@@ -64,14 +64,14 @@ public class PlatformLookTextTests
         try
         {
             SkUiLook.Current = IosSkUiLook.Instance;
-            Assert.Equal(17, new SkUiLabel().FontSize);
-            Assert.Equal(17, new SkUiButton().FontSize);
-            Assert.Equal(17, new SkUiCoreLabel().FontSize);
-            Assert.Equal(17, new SkUiRadioButton().FontSize);
-            Assert.Equal(17, new SkUiEntry().FontSize);
-            Assert.Equal(20, new SkUiLabel { FontSize = 20 }.FontSize);
-            SkUiLook.Current = AndroidSkUiLook.Instance;
             Assert.Equal(14, new SkUiLabel().FontSize);
+            Assert.Equal(14, new SkUiButton().FontSize);
+            Assert.Equal(14, new SkUiCoreLabel().FontSize);
+            Assert.Equal(14, new SkUiRadioButton().FontSize);
+            Assert.Equal(14, new SkUiEntry().FontSize);
+            Assert.Equal(20, new SkUiLabel { FontSize = 20 }.FontSize);
+            SkUiLook.Current = DefaultSkUiLook.Instance;
+            Assert.Equal(16, new SkUiLabel().FontSize);
         }
         finally
         {
