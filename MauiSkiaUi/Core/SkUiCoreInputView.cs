@@ -18,7 +18,6 @@ public abstract class SkUiCoreInputView : SkUiCoreNode, ISkUiFontElement, ISkUiF
     private string? _text;
     private int _cursorPosition;
     private int _selectionLength;
-    private bool _minimumHeightExplicit;
     private SkUiCoreNode? _leadingView;
     private SkUiCoreNode? _trailingView;
 
@@ -480,13 +479,6 @@ public abstract class SkUiCoreInputView : SkUiCoreNode, ISkUiFontElement, ISkUiF
             SetText(shown);
     }
 
-    /// <inheritdoc />
-    public override SkUiCoreNode SetMinimumHeight(double value)
-    {
-        _minimumHeightExplicit = true;
-        return base.SetMinimumHeight(value);
-    }
-
     private protected SkUiCoreInputView Update<T>(ref T field, T value, string name, bool measure = false)
     {
         if (!SetProperty(ref field, value, name))
@@ -522,7 +514,7 @@ public abstract class SkUiCoreInputView : SkUiCoreNode, ISkUiFontElement, ISkUiF
     /// <inheritdoc />
     protected override Size MeasureContent(double widthConstraint, double heightConstraint)
     {
-        Model.HasExplicitMinimumHeight = _minimumHeightExplicit;
+        Model.HasExplicitMinimumHeight = HasMinimumHeight;
         Model.LeadingSize = _leadingView is { IsVisible: true } leading ? leading.Measure(widthConstraint, heightConstraint) : Size.Zero;
         Model.TrailingSize = _trailingView is { IsVisible: true } trailing ? trailing.Measure(widthConstraint, heightConstraint) : Size.Zero;
         return Model.Measure(widthConstraint, heightConstraint);

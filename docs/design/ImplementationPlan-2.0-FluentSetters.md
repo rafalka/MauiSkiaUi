@@ -21,7 +21,7 @@
 | --- | --- | --- |
 | Instance fluent setters returning a `SkUi*` type, wrappers included | 2,357 (2,189 without the generic types such as `SkUiNumericEntry<T>`) | `git grep -cP "public (new \|virtual \|override )?SkUi[\w<>]* Set[A-Z]\w*\(" -- MauiSkiaUi` (sum) |
 | `public new` setter wrappers | 841: 817 one-line forwards, 24 that do more | `git grep -cP "^\s*public new [\w.<>]+ Set[A-Z]\w*\(" -- MauiSkiaUi` |
-| Virtual / override setters | 4 (`SetMinimumHeight` on the node, input view, button, picker base); the pilot removed them | `git grep -n "virtual SkUiCoreNode Set\|override SkUiCoreNode Set"` |
+| Virtual / override setters | 1, `SkUiCoreNode.SetMinimumHeight` (its 3 overrides went in 1.19, when the node took over `HasMinimumHeight`) | `git grep -n "virtual SkUiCoreNode Set\|override SkUiCoreNode Set"` |
 | Public sealed types with setters | 8 types, 57 setters | see [Sealed types](#target-shape) |
 | Unqualified `Set*(` calls in the library | ~1,300 (some are not fluent setters) | the compiler's CS0103 list after a family moves |
 
@@ -142,8 +142,8 @@ The pilot's [regex script](https://github.com/rafalka/MauiSkiaUi/blob/claude/pil
 
 ## Pitfalls the pilot hit
 
-- **Measure cache:** a flag that changes `MeasureContent` (`HasMinimumHeight`) set without a measure invalidation. Setting `MinimumHeight` 0 → 0 on a measured button kept the look's minimum. The pilot fixed it; 1.x still has it, and `SetMinimumWidth` / `HasMinimumWidth` have the same gap (check boxes, radio buttons).
-- **Validation order:** the old `SetMinimumHeight` overrides set their flag before the base validated, so `SetMinimumHeight(NaN)` threw but still dropped the default. The new property validates first.
+- **Measure cache:** a flag that changes `MeasureContent` (`HasMinimumHeight`) set without a measure invalidation. Setting `MinimumHeight` 0 → 0 on a measured button kept the look's minimum. Fixed in 1.19 for both `SetMinimumHeight` and `SetMinimumWidth` (`ExplicitMinimumSizeTests`); the node now owns `HasMinimumHeight` and the three overrides are gone, so the 2.0 conversion only moves that code into the property.
+- **Validation order:** the old `SetMinimumHeight` overrides set their flag before the base validated, so `SetMinimumHeight(NaN)` threw but still dropped the default (also fixed in 1.19). Moved bodies keep validation first.
 - **`[AllowNull]`:** a property whose setter maps `null` (`Text`: `null` → empty) needs `[AllowNull]` on the property so the extension's `string?` parameter assigns without a nullable warning.
 - **Internal callers:** constructors that set defaults through setters (`SetLineBreakMode(…)` in the button) become property assignments. Mind the property pattern on the SkUi layer: constructors never overwrite applied styles (CLAUDE.md).
 - **Docs:** the class summaries and control pages that list "`SetX` methods" change wording. Each control page in `docs/controls/` and the migration skills mention fluent setters; update them per family.

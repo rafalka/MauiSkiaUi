@@ -25,6 +25,7 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 
 ### Fixes
 
+- Core minimum sizes set to the value they already had: `SetMinimumHeight(0)` on a `SkUiCoreButton`, text field or picker that was already measured kept the look's default minimum height until something else re-measured it, and `SetMinimumWidth(0)` did the same with Windows' radio button and check box widths. The first set now always re-measures. An invalid value that throws (`SetMinimumHeight(double.NaN)`) no longer drops the default minimum height either.
 - `SkUiFlexLayout` and `SkUiDockLayout` lay out a child whose attached `AlignSelf` / `DockPosition` holds an undefined value (MAUI's and the Toolkit's properties take any) as `Auto` / `None`; layout threw `InvalidOperationException` / `NotSupportedException`. `SkUiFlexLayout.SetAlignSelf`, `SkUiDockLayout.SetDockPosition` and `SkUiDockLayout.Add(view, position)` throw on an undefined value.
 - `SkUiCoreEntry`, `SkUiCoreEditor` and the other Core input views start with `TextTransform.Default`, as MAUI and the SkUi\* input views do (they reported `None`; both draw the text as typed).
 - `PanAxis` and `SwipeDirections` reject undefined values on both layers: the bindable properties ignore them, and `SetPanAxis` / `SetSwipeDirections` on views and Core nodes throw. They took any value before.

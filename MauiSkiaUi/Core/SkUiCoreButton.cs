@@ -13,7 +13,6 @@ public class SkUiCoreButton : SkUiCoreLabel, SkUiButtonImageLayout.IText
     private SkUiImageSource? _imageSource;
     private SkUiImageSlot? _image;
     private Button.ButtonContentLayout _contentLayout = SkUiButton.DefaultContentLayout;
-    private bool _minimumHeightExplicit;
     private SkUiPressAnimator? _press;
     private SkUiCommandSlot<SkUiCoreButton>? _command;
     private Color? _disabledFillColor;
@@ -172,13 +171,6 @@ public class SkUiCoreButton : SkUiCoreLabel, SkUiButtonImageLayout.IText
     /// <summary>Sets the per-corner radii in DIPs (app-explicit, so look swaps do not replace them).</summary>
     public new SkUiCoreButton SetCornerRadii(CornerRadius value) { base.SetCornerRadii(value); return this; }
 
-    /// <inheritdoc />
-    public override SkUiCoreNode SetMinimumHeight(double value)
-    {
-        _minimumHeightExplicit = true;
-        return base.SetMinimumHeight(value);
-    }
-
     /// <summary>
     /// Sets the tap command. While it cannot execute, the button is disabled as with <see cref="SkUiCoreNode.IsEnabled"/>
     /// <c>false</c> (it takes taps without acting, draws disabled, is not focusable). CanExecuteChanged is listened to weakly,
@@ -222,7 +214,7 @@ public class SkUiCoreButton : SkUiCoreLabel, SkUiButtonImageLayout.IText
         var size = ImageSize is { Width: > 0 } image
             ? SkUiButtonImageLayout.Measure(this, image, _contentLayout, ContentPadding, widthConstraint, heightConstraint)
             : base.MeasureContent(widthConstraint, heightConstraint);
-        if (!_minimumHeightExplicit)
+        if (!HasMinimumHeight)
             size = new Size(size.Width, Math.Max(size.Height, DefaultMinimumHeight));
         return size;
     }

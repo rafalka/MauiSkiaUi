@@ -656,17 +656,28 @@ public partial class SkUiCoreNode : ISkUiCoreNode, INotifyPropertyChanged, ISkUi
     public SkUiCoreNode SetMinimumWidth(double value)
     {
         SkUiValidate.ThrowIfNegativeOrNotFinite(value, nameof(value));
+        var wasSet = HasMinimumWidth;
         HasMinimumWidth = true;
-        if (!SetProperty(ref _minimumWidth, value, nameof(MinimumWidth))) return this;
+        // The first set replaces a look's minimum, so it measures again also when the value stays (0 → 0).
+        if (!SetProperty(ref _minimumWidth, value, nameof(MinimumWidth)) && wasSet) return this;
         InvalidateMeasure();
         return this;
     }
+
+    /// <summary>
+    /// Whether <see cref="SetMinimumHeight"/> was called, also with 0: it then replaces a control's default minimum height
+    /// (buttons, text fields and pickers have the look's).
+    /// </summary>
+    private protected bool HasMinimumHeight { get; private set; }
 
     /// <summary>Sets minimum height in DIPs.</summary>
     public virtual SkUiCoreNode SetMinimumHeight(double value)
     {
         SkUiValidate.ThrowIfNegativeOrNotFinite(value, nameof(value));
-        if (!SetProperty(ref _minimumHeight, value, nameof(MinimumHeight))) return this;
+        var wasSet = HasMinimumHeight;
+        HasMinimumHeight = true;
+        // The first set replaces a control's default minimum, so it measures again also when the value stays (0 → 0).
+        if (!SetProperty(ref _minimumHeight, value, nameof(MinimumHeight)) && wasSet) return this;
         InvalidateMeasure();
         return this;
     }
