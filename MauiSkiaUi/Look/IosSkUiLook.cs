@@ -187,8 +187,11 @@ public class IosSkUiLook : DefaultSkUiLook
     public override bool AppliesOpticalSize => true;
 
     /// <inheritdoc />
-    /// <remarks>iOS's body text style, 17 pt, in the system font (SF).</remarks>
-    public override double DefaultFontSize => 17;
+    /// <remarks>
+    /// 14 pt in the system font (SF), as MAUI's native controls with no font size (<c>UIFont.SystemFontSize</c>), not UIKit's
+    /// 17 pt body text style. The Mac look inherits it, drawn at 77% by Mac Catalyst's iPad idiom as MAUI's labels are.
+    /// </remarks>
+    public override double DefaultFontSize => 14;
 
     /// <inheritdoc />
     public override SkUiColorScheme GetColorScheme(bool isDark) => isDark ? IosSkUiColorScheme.Dark : IosSkUiColorScheme.Light;
