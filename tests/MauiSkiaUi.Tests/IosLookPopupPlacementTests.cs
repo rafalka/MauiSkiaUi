@@ -96,9 +96,12 @@ public sealed class IosLookPopupPlacementTests : IDisposable
             new SkUiTimePicker(),
             new SkUiMultiColumnPicker().AddColumn(new SkUiPickerColumn { ItemsSource = Fruits })
         ];
-        foreach (var picker in pickers)
+        for (var index = 0; index < pickers.Length; index++)
         {
+            var picker = pickers[index];
             Open(picker);
+            // A request of this picker's, not the previous one's.
+            Assert.Equal(index + 1, _presenter.Requests.Count);
             Assert.Equal(SkUiPopupPlacement.BottomPane, _presenter.Current!.Placement);
             picker.IsOpen = false;
         }
