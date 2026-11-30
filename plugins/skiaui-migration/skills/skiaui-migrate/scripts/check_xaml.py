@@ -56,7 +56,7 @@ REPLACE = {
     "Grid": "SkUiGrid",
     "VerticalStackLayout": "SkUiVerticalStackLayout",
     "HorizontalStackLayout": "SkUiHorizontalStackLayout",
-    "StackLayout": "SkUiVerticalStackLayout or SkUiHorizontalStackLayout (by Orientation)",
+    "StackLayout": "SkUiStackLayout (Orientation and Spacing as MAUI's; SkUiVerticalStackLayout / SkUiHorizontalStackLayout when the orientation never changes)",
     "AbsoluteLayout": "SkUiAbsoluteLayout",
     "FlexLayout": "SkUiFlexLayout",
     "ScrollView": "SkUiScrollView",
@@ -150,7 +150,7 @@ DRAWN_VALUE_PROPERTIES = {"ControlTemplate", "ItemTemplate", "EmptyView", "Empty
                           "ContentTemplate", "AlternateContent", "AlternateContentTemplate"}
 # Drawn views that make good surface roots: a region of the page. Any other drawn view directly in MAUI content is a
 # surface of its own.
-REGION_ROOTS = {"SkUiContentView", "SkUiLayout", "SkUiGrid", "SkUiVerticalStackLayout", "SkUiHorizontalStackLayout",
+REGION_ROOTS = {"SkUiContentView", "SkUiLayout", "SkUiGrid", "SkUiVerticalStackLayout", "SkUiHorizontalStackLayout", "SkUiStackLayout",
                 "SkUiAbsoluteLayout", "SkUiFlexLayout", "SkUiWrapLayout", "SkUiTileLayout", "SkUiHorizontalShrinkLayout",
                 "SkUiVerticalShrinkLayout", "SkUiHorizontalAlignStackLayout", "SkUiScrollView", "SkUiBorder", "SkUiCoreHost",
                 "SkUiDockLayout", "SkUiUniformItemsLayout"}

@@ -10,8 +10,9 @@
 - **Lists:** the virtual stack's public horizontal layout, prefetch in DIPs, item sizes from the app, load-more at the engine, `VirtualScrollMode`, and a Core twin.
 - **The sheet finished:** a platform pane title, overlay masks so drawn popups can cover hosted native views, and a Core sheet.
 - **Verification:** a device pass over what 1.16 to 1.18 left open, before the new features pile on.
+- **Gallery findings** ([Review-Gallery-2026-11.md](Review-Gallery-2026-11.md), added 30 November 2026): date and time text as the platform formats it, `RotationX` / `RotationY`, a stack whose orientation changes, `null` colors meaning the look's default, and the two fixes already made (MAUI's 14 pt default text on Apple, rounded surface roots).
 
-**Status:** proposed 28 November 2026. The decisions below are to be agreed before their phase starts. Current state of each area: surveyed in the code on 28 November 2026 (sizes and touch points under each phase).
+**Status:** proposed 28 November 2026; the gallery findings (D14) added 30 November 2026. The decisions below are to be agreed before their phase starts. Current state of each area: surveyed in the code on 28 November 2026 (sizes and touch points under each phase).
 
 ## Decisions
 
@@ -100,12 +101,29 @@
   - **Evidence:** a pilot converted the Core label family ([#152](https://github.com/rafalka/MauiSkiaUi/pull/152), closed unmerged): chains keep their types, no perf change, 0 trim/AOT warnings, 55 removed members per framework in the API check.
   - **Plan, rules and pitfalls:** [ImplementationPlan-2.0-FluentSetters.md](ImplementationPlan-2.0-FluentSetters.md).
 
+- **D14 The gallery findings** ([Review-Gallery-2026-11.md](Review-Gallery-2026-11.md); assessed against the code on 30 November 2026). Every finding holds; two details of the review are corrected below.
+  - **Fixed (G1, G2, G13):** `IosSkUiLook.DefaultFontSize` is 14, as MAUI's native text (`UIFont.SystemFontSize`); a surface root is cleared with its color only when its fill is its whole rectangle and it sets no `Clip`. The check builds the root's outline, so `SkUiFrameRenderer` runs it only on frames that change the root's own content or props, not on every frame (a scroll). G13's two cases (a brush set in code on a rounded box root, borders sharing a `RoundRectangle`) have headless tests; the gallery's own check runs in phase 0.
+  - **In 1.19:**
+    - **A4, date and time text from the platform (G3, M):** the culture's standard formats are formatted by the platform where .NET ignores the user's settings: Apple's region override and 24-hour setting, Android's 24-hour setting. Custom formats stay .NET's.
+    - **A5, `RotationX` / `RotationY` (G6, S–M):** the renderer already draws the tilt for the carousel; views and Core nodes pass theirs on.
+    - **A6, `SkUiStackLayout` (G7, S–M):** a stack with a bindable `Orientation`, and a Core twin; the migration map gives `StackLayout → SkUiStackLayout`.
+    - **C1 takes `null` colors (G4):** the color properties whose default is a scheme token take `null` as "not set" instead of rejecting it with a warning (24 bindable properties, not the review's 18: `SkUiActivityIndicator.Color`, `SkUiButton.FillColor`, `SkUiCheckBox.Color`, `SkUiRadioButton.Color` and `TextColor`, and `SkUiSwitch.OnColor` also reject it; Core setters checked alike), and the paint-time default comes from the look where platforms differ (the iOS and Mac slider thumb is white).
+    - **C3 reads the Android app theme's `colorPrimary` (G9)** when the OS has no dynamic color, as native controls do.
+    - **Phase 0 adds the gallery's checks (G1, G9, G13).**
+  - **Not in 1.19:**
+    - **G5, collection view selection types:** MAUI's `SelectionChangedEventArgs` constructors are internal, so the review's "derive from MAUI's args" cannot work; the 2.0 change is already [held](Roadmap.md#held-for-20). A 1.x converter for bindings goes to the backlog.
+    - **G8, an empty optional date:** SkiaUi shows `Placeholder` (else `Title`) by design; what MAUI 11 shows per platform is checked and the migration guide says how to get today instead (backlog).
+    - **G10, shadows past the surface edge:** a design question (the native view would grow by the shadow's extent); backlog.
+    - **Demo ideas D1 to D7:** backlog, except D7's culture switch, which A4's gallery check needs.
+    - **G11, G12 (tooling):** fixed outside the release: the audit script reads .NET 11 XAML without `xmlns` declarations, and the DevFlow asset's reflection carries its trim suppression.
+
 ## Phase 0: device pass (D12, M)
 
 - **01** Android (Galaxy S9): the sheet (drag, fling, list hand-off, Back, keyboard), chips and tab headers by touch, press scale and hit slop, live regions with TalkBack, scroll-linked recipes.
 - **02** iPhone 8: the same with VoiceOver.
 - **03** Mac Catalyst and Windows: keyboards (Ctrl+Tab, arrows in chip groups and segments), Narrator on the 1.18 controls.
 - **04** Fixes, and the backlog updated: each passed item leaves it, with the date and device.
+- **05** Gallery checks (D14): buttons, entries, pickers and steppers with no font size against MAUI's 14 pt on iOS and Mac Catalyst (G1 measured labels only); the Mac entry's dark-mode chrome and Android's label text color against native (G9); the Brushes page's solid box and the `SkiaSubtlePanel` borders with round corners (G13), once a package has G2.
 
 ## Phase A: parity and guards (parallel, in worktrees)
 
@@ -118,19 +136,37 @@
 - **A2 Enum validation (D6, S–M).**
   - `Defined<TEnum>` / `Flags<TEnum>`; the 46 properties; the setters.
   - The reflection guard; `ImplicitStyleTests` still pass (styles set only defined values).
+- **A4 Date and time text from the platform (D14, G3, M). Done 30 November 2026:** `SkUiDateTimeCulture` (Apple: the `yMd` template and the full style for dates as MAUI's picker, the time styles, the first weekday; Android: the 24-hour setting); checked on Mac Catalyst and the iOS 27.2 simulator with `en_US@rg=plzzzz`. Android's 24-hour setting is not checked on a device yet.
+  - **Seam:** a formatter interface behind `SkUiDateTimeModel.FieldText`, the wheels' order and 12 / 24 hours (`SkUiDateTimeWheels.Create`); .NET's formatting stays the default and the headless implementation.
+  - **Apple:** the standard formats (`"d"`, `"D"`, `"t"`, `"T"`, and `WheelFormat` `null`) through `NSDateFormatter` (`DateStyle` / `TimeStyle`, `NSLocale.CurrentLocale`) and `dateFormat(fromTemplate:)` for the wheels. Read MAUI's `DatePickerExtensions` / `TimePickerExtensions` first and follow how its iOS pickers treat their default formats.
+  - **Android:** `DateFormat.is24HourFormat` decides 12 / 24 hours for `"t"` / `"T"` and the time wheels.
+  - **Also:** the calendar's first day of week (`SkUiCalendarModel.WeekCulture`), the date range picker's text, `SkUiDateTimePicker`. Windows needs nothing (.NET applies the user's overrides).
+  - **Demo:** a culture switch on the date and time comparison pages (the review's D7).
+  - *Check:* headless tests of the seam (standard formats go to the platform, custom ones do not); device checks with a region override (`defaults write -g AppleLocale en_US@rg=plzzzz` on the simulator) and 24-hour time on and off, on iOS, Mac Catalyst and Android.
+- **A5 `RotationX` / `RotationY` (D14, G6, S–M). Done 30 November 2026:** `SkUiViewTransform` (the turn after scale and rotation, the eye 400 DIPs away, taps mapped through the drawn matrix); directions checked against MAUI's native view on an Android 37 emulator. MAUI's iOS and Mac views turn without visible perspective, Android's perspective depends on the screen density, so no platform matches exactly.
+  - `SkUiView.GetRenderProps` copies both next to `Rotation`, and a change requests a frame; `SkUiCoreNode` gains the pair (`SetRotationX` / `SetRotationY`, validated as `Rotation`).
+  - **Camera distance:** matched by eye to MAUI's native tilt on each platform, then fixed in the code with a comment.
+  - **Hit testing:** a point is mapped through the inverse of the tilted matrix, or the docs say taps use the untilted rectangle; decided in the step.
+  - *Check:* render tests (a view tilted about Y draws its far edge shorter), a frame requested on change, `TwinParityTests`; the gallery's Transforms page next to the native card.
+- **A6 `SkUiStackLayout` (D14, G7, S–M). Done 30 November 2026:** both layers; the Core stacks share one layout (`SkUiCoreStack`).
+  - `SkUiStackLayout : SkUiLayout, IStackLayout` with a bindable `Orientation` (MAUI's `StackOrientation`, validated) and `Spacing`, on the existing stack measure code; a change re-measures. `SkUiCoreStackLayout` with `SetOrientation`.
+  - **Migration:** [Migration.md](../Migration.md) and the migration skills map `StackLayout` to it (the fixed stacks stay the advice where the orientation never changes).
+  - *Check:* layout tests in both orientations and across a change, `TwinParityTests`, `ImplicitStyleTests`, a leak scenario, a gallery page next to MAUI's `StackLayout`.
 - **A3 FR-C1 test (D7, S).** `CoreLayerTests` (or a new `CoreLayerContractTests`), with the allow-list and reasons; Requirements.md's FR-C1 status loses "a test that guards it is open".
 
 ## Phase C: colors (D8, D9)
 
 - **C1 Paint-time defaults (M):**
   - Both layers, control by control, in one PR so the twins stay at parity.
+  - `null` is "not set" on the color properties that reject it today (D14, G4): their `validateValue` takes `null` and the fluent setters keep throwing on it (as `SetX` always does); a reflection test over every `Color` bindable property, as A2's enum guard, keeps new ones in line.
+  - Look defaults where platforms differ: the default is asked from the look (`IosSkUiLook` and `MacSkUiLook`: a white slider thumb; the switch thumb and progress track checked against the platforms).
   - The scheme's instance `Changed` invalidates surfaces.
   - *Check:*
     - A Core tree and an SkUi\* tree made before `SkUiColorScheme.Current` changes draw the new scheme's pixels after it, and keep set colors.
     - `TwinParityTests` (defaults read the same on both layers).
     - Benches `core-labels`, `skui-labels`, `skui-chips` within noise (a `??` per paint).
 - **C2 Follow the OS theme (S):** `FollowSystemTheme`, through `Application.RequestedThemeChanged`; a headless test with a fake theme source.
-- **C3 Platform accent (S–M):** `SkUiPlatformColors.Accent` on Android, Windows and Mac Catalyst (listeners for the system's changes), `UseSystemAccent`. Headless tests cover the plumbing; the colors themselves are a device check.
+- **C3 Platform accent (S–M):** `SkUiPlatformColors.Accent` on Android, Windows and Mac Catalyst (listeners for the system's changes), `UseSystemAccent`. On Android without dynamic color, the app theme's `colorPrimary` (D14, G9). Headless tests cover the plumbing; the colors themselves are a device check.
 - **C4 Per-tree schemes (M, cut line):** `ColorScheme` on views and nodes, scoped like looks; a gallery page with a light card in a dark page.
 
 ## Phase R: range slider and rating (F6, D2, S each)
@@ -190,7 +226,7 @@ Each phase updates:
 | Order | Work | Size | Parallel |
 | --- | --- | --- | --- |
 | 1 | Phase 0 (device pass), A1, A2, A3 | M, M, S–M, S | Yes: the device pass by hand, A in worktrees |
-| 2 | C1, R, L1–L2 | M, S + S, S–M | Yes: they share only the look and the gallery |
+| 2 | C1, R, L1–L2, A4, A5, A6 | M, S + S, S–M, M, S–M, S–M | Yes: they share only the look and the gallery (A5 and A6 touch `SkUiView.cs` and the stack layouts, nothing C1 changes) |
 | 3 | C2, C3, U, T1, S1, L3 | S, S–M, M, M, S–M, M | Yes, except U and T1 (both in the picker popup code: one after the other) |
 | 4 | S2, C4, T2 | M, M, M | Yes |
 | 5 | L4, L5, S3 | L, L, M+ | Cut line: what is not done by the release goes to 1.20 |

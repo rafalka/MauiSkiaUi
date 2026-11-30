@@ -36,7 +36,7 @@ public static class LeakScenarios
         new("ImagesReloaded", Controls, "Images decoded from streams, sources swapped, reloaded, aspect changed; cached sources shared by several views (both layers), transformations, placeholders and load events, an animated GIF playing at close, a slider thumb image; a long-lived icon source shared by images that are never disposed, edited while shown.", () => new ImagesRun()),
         new("VectorIconsSwitched", Controls, "SVG icons on both layers: a long-lived SkUiVectorImageSource shared by images, an image button, a button and a slider thumb, recolored and resized while shown; views growing and shrinking so the icons are drawn again; Core images switching colors and text sources; a file the reader rejects.", () => new VectorIconsRun()),
         new("AvatarsShown", Controls, "SkUiAvatarView rows in a SkUiCollectionView over a long-lived collection (initials from bound names, colors by name, badges), avatars with a cached photo and the long-lived shared icon, a Core avatar: the list flung so rows recycle, a name replaced, an avatar enlarged (decoded again while the smaller image stays), photos swapped and cleared; closed mid-fling.", () => new AvatarsRun()),
-        new("LayoutsRelayout", Layouts, "Grid, stacks, absolute, flex, wrap and shrink layouts (drawn and Core) and a border with many children; resized, children added / removed / reordered, hidden, definitions changed.", () => new LayoutsRun()),
+        new("LayoutsRelayout", Layouts, "Grid, stacks, absolute, flex, wrap and shrink layouts (drawn and Core) and a border with many children; resized, children added / removed / reordered, hidden, definitions changed; stacks (drawn and Core) turned horizontal.", () => new LayoutsRun()),
         new("GridSplittersDragged", Layouts, "SkUiGridSplitter between star rows and between columns of a nested grid (track limits on the definitions), a 1 DIP SkUiCoreGridSplitter at the end of a Core table's header cell (line shown, touch area and grip over the cells), a SkUiDragger resizing a box through its events: dragged both ways, moved by the keyboard; closed mid-drag.", () => new GridSplittersRun()),
         new("TilesOverflowed", Layouts, "Tile layouts on both layers with a row limit and an overflow tile (from a template, a long-lived command): the overflow tapped, photos added and removed across the limit, the limit lifted and set again so children leave and rejoin the drawn tiles, the template replaced and removed; a removed child tracked.", () => new TilesRun()),
         new("BindableLayoutItems", Layouts, "MAUI BindableLayout on a wrap layout bound to a long-lived collection and on a stack with a template selector and an empty view: items added, inserted, replaced, moved and removed, the collection cleared to the empty view and refilled, the items source swapped.", () => new BindableLayoutRun()),
@@ -1261,6 +1261,8 @@ public static class LeakScenarios
         private SkUiHorizontalShrinkLayout? _shrink;
         private SkUiCoreWrapLayout? _coreWrap;
         private SkUiCoreHorizontalShrinkLayout? _coreShrink;
+        private SkUiStackLayout? _turning;
+        private SkUiCoreStackLayout? _coreTurning;
 
         public override View Build(LeakScenarioContext context)
         {
@@ -1313,11 +1315,18 @@ public static class LeakScenarios
             for (var index = 0; index < 3; index++)
                 _coreShrink.Add(new SkUiCoreLabel().SetText($"A Core shrinkable label that is too long {index}").SetFontSize(12)
                     .SetLineBreakMode(LineBreakMode.TailTruncation), index > 0 ? SkUiShrinkFactor.Auto : SkUiShrinkFactor.None);
-            var core = new SkUiCoreVerticalStackLayout().SetSpacing(4).Add(_coreWrap).Add(_coreShrink);
+            _turning = new SkUiStackLayout { Spacing = 4 };
+            _coreTurning = new SkUiCoreStackLayout().SetSpacing(4);
+            for (var index = 0; index < 3; index++)
+            {
+                _turning.Children.Add(Text($"Stack {index}", 12));
+                _coreTurning.Add(new SkUiCoreLabel().SetText($"Core stack {index}").SetFontSize(12));
+            }
+            var core = new SkUiCoreVerticalStackLayout().SetSpacing(4).Add(_coreWrap).Add(_coreShrink).Add(_coreTurning);
             _stack = new SkUiVerticalStackLayout
             {
                 Spacing = 8, Padding = new Thickness(12),
-                Children = { _grid, _row, _absolute, _border, _flex, _wrap, _shrink, new SkUiCoreHost().SetContent(core) }
+                Children = { _grid, _row, _absolute, _border, _flex, _wrap, _shrink, _turning, new SkUiCoreHost().SetContent(core) }
             };
             return _root = Root(_stack);
         }
@@ -1349,6 +1358,9 @@ public static class LeakScenarios
             _row.Children.Add(first);
             ((SkUiView)_row.Children[2]).IsVisible = false;
             _row.Spacing = 10;
+            // Stacks that change direction: laid out again with the other layout manager.
+            _turning!.Orientation = StackOrientation.Horizontal;
+            _coreTurning!.SetOrientation(StackOrientation.Horizontal);
             _grid!.ColumnDefinitions = [new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto)];
             _grid.RowSpacing = 6;
             await context.SettleAsync();
@@ -1387,8 +1399,11 @@ public static class LeakScenarios
 
         public override string? CheckInteraction()
         {
-            if (_stack!.Children.Count != 8)
-                return $"The stack has {_stack.Children.Count} children after adding and removing, expected 8.";
+            if (_stack!.Children.Count != 9)
+                return $"The stack has {_stack.Children.Count} children after adding and removing, expected 9.";
+            if (_turning!.Orientation != StackOrientation.Horizontal || _coreTurning!.Orientation != StackOrientation.Horizontal
+                || _turning.Children[1].Frame.X <= 0 || _coreTurning.Children[1].Frame.X <= 0)
+                return "The stacks did not turn horizontal.";
             if (_flex!.Children.Count != 7 || _wrap!.Children.Count != 7 || _shrink!.Children.Count != 3
                 || _coreWrap!.Children.Count != 5 || _coreShrink!.Children.Count != 2)
                 return "The flex / wrap / shrink changes were not applied.";

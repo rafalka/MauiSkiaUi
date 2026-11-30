@@ -8,7 +8,7 @@ A drawn date picker with **MAUI's `DatePicker` API**: change the XAML prefix of 
 
 - `Date` (`DateTime?`, two-way) is **today** by default, a day without its time (a time set with it is dropped), and `null` for none: the field then shows `Placeholder` (else `Title`).
 - It is kept between `MinimumDate` (default 1 January 1900) and `MaximumDate` (default 31 December 2100); moving them moves it. A minimum after the maximum (or the reverse) is ignored with a warning (`SetMinimumDate` / `SetMaximumDate` throw). `null` means no limit (the year wheel then shows the 200 years before and after the date, else today).
-- `Format` (default `"d"`, the culture's short date) is the field's .NET date format, in the current culture (a format it cannot use falls back to `"d"`).
+- `Format` (default `"d"`, the culture's short date) is the field's .NET date format, in the current culture (a format it cannot use falls back to `"d"`). Standard formats follow the device's date settings where .NET leaves them out, as the native picker: Apple's region override, Android's 24-hour setting ([Localization](../design/Localization.md)).
 - `DateSelected` (MAUI's `DateChangedEventArgs`: `OldDate`, `NewDate`) is raised on every change, by the user or the app; `SelectionChangedCommand` runs before it.
 - `IsOpen` (two-way) with `Opened` / `Closed` of MAUI's types (`DatePickerOpenedEventArgs`, `DatePickerClosedEventArgs`); the base picker's `Opened` / `Closed` are raised too.
 

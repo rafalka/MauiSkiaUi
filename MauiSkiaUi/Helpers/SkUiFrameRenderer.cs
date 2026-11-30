@@ -27,6 +27,7 @@ internal sealed class SkUiFrameRenderer : IDisposable
     private int _repaintPending;
     private int _gate;
     private bool _committedOnce;
+    private SKColor _clearColor;
     private long _frameStarted;
     private volatile bool _disposed;
 
@@ -97,8 +98,12 @@ internal sealed class SkUiFrameRenderer : IDisposable
 #if SKUI_DIAGNOSTICS
             var recordStarted = Stopwatch.GetTimestamp();
 #endif
+            // The clear color depends only on the root's own content (its fill and shape) and props (size, clip): checking it
+            // builds the root's outline, so frames that change only descendants (a scroll) reuse the last one.
+            if (!_committedOnce || (_root.RenderState.Dirty & (SkUiRenderDirty.Content | SkUiRenderDirty.Props)) != 0)
+                _clearColor = _root.SurfaceClearColor;
             var batch = Compositor.RentBatch();
-            var changed = _recorder.Sync(batch, _root, (float)_root.Width, (float)_root.Height, _root.SurfaceClearColor, forceRoot: !_committedOnce,
+            var changed = _recorder.Sync(batch, _root, (float)_root.Width, (float)_root.Height, _clearColor, forceRoot: !_committedOnce,
                 _root.SurfaceKeepsBottom);
 #if SKUI_DIAGNOSTICS
             // UI-thread cost of recording this frame (stress harness metric).

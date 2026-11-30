@@ -167,6 +167,22 @@ Days left out: every day can be chosen, today and later only (`MinimumDate`), or
 Days left out inside the range: every day can be chosen, weekdays only (`DateEnabled`, a function of the date), or every
 day but the 1st and 15th of each month (`BlackoutDates`, a list). Days left out are dimmed on the wheels.
 
+## DatePickerDemoPage.Formatting culture
+
+The culture both pickers write and order dates and times with. "Device" keeps the culture .NET made from the device's
+locale: the drawn picker then also takes the platform's date and time settings .NET leaves out (an Apple region
+override, the 24-hour setting), as the native picker does. A culture from the list is set as an app with its own
+language sets one (`CultureInfo.CurrentCulture`): both pickers use that culture's own patterns. Leaving the page puts
+the device's culture back.
+
+## TimePickerDemoPage.Formatting culture
+
+The culture both pickers write and order dates and times with. "Device" keeps the culture .NET made from the device's
+locale: the drawn picker then also takes the platform's date and time settings .NET leaves out (an Apple region
+override, the 24-hour setting), as the native picker does. A culture from the list is set as an app with its own
+language sets one (`CultureInfo.CurrentCulture`): both pickers use that culture's own patterns. Leaving the page puts
+the device's culture back.
+
 ## TimePickerDemoPage.Range (MinimumTime / MaximumTime)
 
 The times that can be chosen, from `MinimumTime` to `MaximumTime`: the whole day, or opening hours (9:00 to 17:30).

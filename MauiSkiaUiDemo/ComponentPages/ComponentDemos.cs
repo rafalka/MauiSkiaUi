@@ -93,6 +93,7 @@ public static class ComponentDemos
         new(typeof(SkUiGridSplitter), typeof(GridSplitterDemoPage), ComponentDemo.SkUiOnlyCounterpart, ComponentCategory.Layouts, () => new GridSplitterDemoPage()),
         new(typeof(SkUiVerticalStackLayout), typeof(VerticalStackLayoutDemoPage), nameof(VerticalStackLayout), ComponentCategory.Layouts, () => new VerticalStackLayoutDemoPage()),
         new(typeof(SkUiHorizontalStackLayout), typeof(HorizontalStackLayoutDemoPage), nameof(HorizontalStackLayout), ComponentCategory.Layouts, () => new HorizontalStackLayoutDemoPage()),
+        new(typeof(SkUiStackLayout), typeof(StackLayoutDemoPage), nameof(StackLayout), ComponentCategory.Layouts, () => new StackLayoutDemoPage()),
         new(typeof(SkUiAbsoluteLayout), typeof(AbsoluteLayoutDemoPage), nameof(AbsoluteLayout), ComponentCategory.Layouts, () => new AbsoluteLayoutDemoPage()),
         new(typeof(SkUiFlexLayout), typeof(FlexLayoutDemoPage), nameof(FlexLayout), ComponentCategory.Layouts, () => new FlexLayoutDemoPage()),
         new(typeof(SkUiDockLayout), typeof(DockLayoutDemoPage), "Community Toolkit DockLayout", ComponentCategory.Layouts, () => new DockLayoutDemoPage()),

@@ -10,7 +10,7 @@ Namespace: `xmlns:sk="clr-namespace:MauiSkiaUi;assembly=MauiSkiaUi"`. Drawn cont
 | `Grid` | `sk:SkUiGrid` | `RowDefinitions`, `ColumnDefinitions`, spacing, `Grid.Row` / `Grid.Column` / spans as in MAUI; code-behind `grid.Add(view, column, row)`, `AddWithSpan`, `SetRow` / `SetColumn` and `AddRowDefinition` / `AddColumnDefinition` unchanged |
 | `VerticalStackLayout` | `sk:SkUiVerticalStackLayout` | |
 | `HorizontalStackLayout` | `sk:SkUiHorizontalStackLayout` | |
-| `StackLayout` | `sk:SkUiVerticalStackLayout` / `sk:SkUiHorizontalStackLayout` | Choose by `Orientation` (default vertical); drop `Orientation`; keep `Spacing` |
+| `StackLayout` | `sk:SkUiStackLayout` | `Orientation` (also bound or changed at run time) and `Spacing` stay; when the orientation never changes, `sk:SkUiVerticalStackLayout` / `sk:SkUiHorizontalStackLayout` (drop `Orientation`) say so |
 | `AbsoluteLayout` | `sk:SkUiAbsoluteLayout` | MAUI's `AbsoluteLayout.LayoutBounds` / `LayoutFlags` |
 | `FlexLayout` | `sk:SkUiFlexLayout` | MAUI's attached `FlexLayout.*` properties |
 | — | `sk:SkUiWrapLayout` | Chips and tags (wrapping rows) |

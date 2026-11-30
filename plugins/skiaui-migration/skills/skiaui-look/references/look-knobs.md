@@ -6,7 +6,7 @@ Override these in a `DefaultSkUiLook` subclass (or a stock platform look's). Siz
 
 | Member | What |
 | --- | --- |
-| `DefaultFontSize` (base) | Size of text that sets none: labels, buttons, radio buttons, fields, pickers, steppers [17 / 17 / 14 / 14 / 14] |
+| `DefaultFontSize` (base) | Size of text that sets none: labels, buttons, radio buttons, fields, pickers, steppers [14 / 14 / 14 / 14 / 14] |
 | `DefaultFontFamily` (base) | Family of text that sets none; `null` = the system font (SF, Roboto) [– / – / – / – / Segoe UI Variable] |
 | `TextIncludesFontPadding` (base) | Android's TextView font padding above the first line and below the last [false / false / true / true / false] |
 | `AppliesFontTracking` (base) | Apply the font's `trak` table, as CoreText does [true / true / false / false / false] |

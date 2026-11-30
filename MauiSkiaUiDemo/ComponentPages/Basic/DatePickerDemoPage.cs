@@ -43,6 +43,7 @@ public sealed class DatePickerDemoPage : ComponentDemoPage
         _skia.Opened += (_, _) => { _opened++; Status(); };
         _skia.Closed += (_, _) => { _closed++; Status(); };
 
+        Choice("Formatting culture", DemoCultures.Names, DemoCultures.Device, value => DemoCultures.Apply(value, RewriteFields), () => DemoCultures.Current);
         Choice(nameof(DatePicker.Format), [ShortFormat, LongFormat, CustomFormat, Expiry], ShortFormat,
             value => { _skia.Format = value; _native.Format = value; }, () => _skia.Format, () => _native.Format);
         Choice("Range (MinimumDate / MaximumDate)", [NoRange, ThisYear, NextNinetyDays], NoRange, SetRange, RangeName);
@@ -112,6 +113,22 @@ public sealed class DatePickerDemoPage : ComponentDemoPage
     }
 
     private string DaysName() => _skia.DateEnabled is not null ? Weekdays : _skia.BlackoutDates is { Count: > 0 } ? Holidays : EveryDay;
+
+    /// <summary>Both fields write their text again in the new culture (a format set again; the controls don't follow a culture change).</summary>
+    private void RewriteFields()
+    {
+        var format = _skia.Format;
+        _skia.Format = "o";
+        _native.Format = "o";
+        _skia.Format = format;
+        _native.Format = format;
+    }
+
+    protected override void OnDisappearing()
+    {
+        DemoCultures.Restore();
+        base.OnDisappearing();
+    }
 
     private void Status() => Feedback($"Date {_skia.Date?.ToString("d") ?? "null"} · opened {_opened}, closed {_closed}", $"Date {_native.Date?.ToString("d") ?? "null"}");
 }

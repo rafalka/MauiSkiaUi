@@ -133,6 +133,9 @@ Shadow, clip and drawable changes are `Props` changes: no re-record. The composi
 
 ## Composite-time effects
 
+**A view's 3D turn (1.19).** MAUI's `RotationX` / `RotationY` on an SkUi\* view or a Core node go into the same props as the carousel's tilt, with `TiltsLast` set: MAUI applies the turn after the scale and `Rotation` (`SkUiViewTransform`). A positive `RotationY` turns the right edge away and a positive `RotationX` the top edge, as on MAUI's native views (the renderer's own `RotationX` is the carousel's, the other way: a view's goes in negated). The eye is 400 DIPs in front (at least the view's size), the value MAUI's iOS code sets. Natives differ here: on iOS and Mac Catalyst MAUI's views turn without visible perspective (the turns are applied after the layer's `M34`), on Android the eye is a fixed 576 px (about 220 DIPs on a 420 dpi screen, stronger on denser ones). The view's hit-test matrix is the drawn one, so taps land on the turned view where it is drawn. Native views hosted below a turned drawn view are not turned.
+
+
 Three generic render props let controls draw what changes every frame on the render thread, with nothing recorded or committed per frame. The engine knows no control that uses them.
 
 | Prop | What the compositor does |

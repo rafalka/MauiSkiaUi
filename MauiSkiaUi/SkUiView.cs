@@ -1157,6 +1157,8 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
             case nameof(ClipToBounds):
             case nameof(Opacity):
             case nameof(Rotation):
+            case nameof(RotationX):
+            case nameof(RotationY):
             case nameof(Scale):
             case nameof(ScaleX):
             case nameof(ScaleY):
@@ -1231,6 +1233,8 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
         props.TranslationX = (float)TranslationX;
         props.TranslationY = (float)TranslationY;
         props.Rotation = (float)Rotation;
+        if (RotationX != 0 || RotationY != 0)
+            SkUiViewTransform.SetTilt(ref props, RotationX, RotationY);
         var scale = Scale;
         props.ScaleX = (float)(scale * ScaleX);
         props.ScaleY = (float)(scale * ScaleY);
@@ -1763,13 +1767,35 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
     }
 
     /// <summary>
+    /// A surface root's properties the compositor draws inside the surface (its background, opacity and transforms) instead of the
+    /// native view: the handler maps them to a frame, not to MAUI's native mapping, which would apply them a second time.
+    /// </summary>
+    internal static readonly string[] SurfaceDrawnProperties =
+    [
+        nameof(IView.Background), nameof(IView.Opacity), nameof(IView.TranslationX), nameof(IView.TranslationY), nameof(IView.Rotation),
+        nameof(IView.RotationX), nameof(IView.RotationY), nameof(IView.Scale), nameof(IView.ScaleX), nameof(IView.ScaleY), nameof(IView.AnchorX),
+        nameof(IView.AnchorY)
+    ];
+
+    /// <summary>
     /// Color used to clear the platform/backing surface before painting a frame: the root's resolved background when it is
-    /// an opaque color; otherwise transparent (gradients, translucent colors, none) so rounded or translucent roots show
+    /// an opaque color that the root draws over its whole rectangle; otherwise transparent (gradients, translucent colors,
+    /// none, a shaped fill such as a rounded button, box or border, a clipped root) so rounded or translucent roots show
     /// host content underneath (FR-8 / FR-11), and a gradient never shows a <see cref="VisualElement.BackgroundColor"/> it
     /// replaces. The root draws its own background over the clear in every case.
     /// </summary>
     internal SKColor SurfaceClearColor =>
-        ResolveBackgroundFill() is { Gradient: null, Color.Alpha: 255 } fill ? fill.Color : SKColors.Transparent;
+        ResolveBackgroundFill() is { Gradient: null, Color.Alpha: 255 } fill && Clip is null && FillsItsRectangle()
+            ? fill.Color
+            : SKColors.Transparent;
+
+    /// <summary>Whether the view's own opaque fill (<see cref="CreateShadowOutline"/>) is its whole rectangle.</summary>
+    private bool FillsItsRectangle()
+    {
+        float width = (float)Width, height = (float)Height;
+        using var outline = CreateShadowOutline(width, height);
+        return outline is { IsRect: true, Bounds: var rect } && rect.Left <= 0 && rect.Top <= 0 && rect.Right >= width && rect.Bottom >= height;
+    }
 
     /// <summary>
     /// For a surface root: the edge its content stays against while the surface is resized ahead of the root's new layout (a frame
@@ -1803,18 +1829,9 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
         (byte)(color.Red * 255), (byte)(color.Green * 255),
         (byte)(color.Blue * 255), (byte)(color.Alpha * 255));
 
-    private SKMatrix RenderMatrix
-    {
-        get
-        {
-            var anchorX = (float)(Width * AnchorX);
-            var anchorY = (float)(Height * AnchorY);
-            return SKMatrix.CreateTranslation((float)TranslationX + anchorX, (float)TranslationY + anchorY)
-                .PreConcat(SKMatrix.CreateRotationDegrees((float)Rotation))
-                .PreConcat(SKMatrix.CreateScale((float)(Scale * ScaleX), (float)(Scale * ScaleY)))
-                .PreConcat(SKMatrix.CreateTranslation(-anchorX, -anchorY));
-        }
-    }
+    /// <summary>The render transform (translation, scale, rotation and tilt about the anchor) without the frame's offset, as drawn.</summary>
+    private SKMatrix RenderMatrix => SkUiViewTransform.Matrix(Width, Height, AnchorX, AnchorY, TranslationX, TranslationY, Rotation, Scale * ScaleX,
+        Scale * ScaleY, RotationX, RotationY);
 
     internal static bool MapPoint(ISkUiView child, Point position, out Point local)
     {

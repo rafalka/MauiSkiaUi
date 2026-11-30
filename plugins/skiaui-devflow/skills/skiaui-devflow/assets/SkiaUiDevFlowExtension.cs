@@ -7,6 +7,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Linq;
 using System.Reflection;
@@ -265,9 +266,13 @@ internal static class SkiaUiDevFlowExtension
 
     private static readonly ConcurrentDictionary<Type, PropertyInfo?> TextProperties = new();
 
-    private static string? Text(IVisualTreeElement element) =>
-        TextProperties.GetOrAdd(element.GetType(), type => type.GetProperty("Text", BindingFlags.Instance | BindingFlags.Public) is { PropertyType: var t } p && t == typeof(string) ? p : null)
-            ?.GetValue(element) as string;
+    private static string? Text(IVisualTreeElement element) => TextProperties.GetOrAdd(element.GetType(), TextProperty)?.GetValue(element) as string;
+
+    // The element's runtime type (GetType) carries no trim annotations. The extension runs in Debug builds only (DevFlow), where
+    // nothing is trimmed, and a type whose Text property was trimmed away just reports no text.
+    [UnconditionalSuppressMessage("Trimming", "IL2070", Justification = "Debug-only diagnostics; a trimmed Text property reports no text.")]
+    private static PropertyInfo? TextProperty(Type type) =>
+        type.GetProperty("Text", BindingFlags.Instance | BindingFlags.Public) is { PropertyType: var t } property && t == typeof(string) ? property : null;
 
     private static Dictionary<string, string> Parameters(HttpRequest request)
     {
