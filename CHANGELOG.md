@@ -11,6 +11,9 @@ Add entries under `## Unreleased`, grouped under these subsections (only the one
 
 Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) renames `## Unreleased` to the new version. The package's `PackageReleaseNotes`, shown on nuget.org as plain text, gets a link to the version's section, the titles of its new features and its breaking changes; the GitHub release gets the whole section. Newest section first; headings are exactly `## <version>`. Sections up to 1.0.0-Prerelease07 predate the subsections.
 
+### Other
+
+- Migration skill (`skiaui-migrate`): a rule never to put a drawn surface root inside a native MAUI `ScrollView` (one surface as tall as its content, kept whole in GPU memory and drawn at a lower resolution past the GPU's texture limit, #155), and `check_xaml.py` warns where one is.
 ## Unreleased
 
 ### New features

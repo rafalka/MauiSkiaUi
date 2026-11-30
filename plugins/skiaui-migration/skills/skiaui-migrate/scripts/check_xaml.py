@@ -20,6 +20,8 @@ What it cannot convert stays reported.
 
 A drawn tree is everything inside a SkiaUi view (an element from the MauiSkiaUi XAML namespace). Inside one, it reports:
 - native MAUI views that are not wrapped in SkUiMauiContentView, with the drawn replacement;
+- (outside drawn trees) a drawn surface root inside a native ScrollView: one surface as tall as its content, drawn at a
+  lower resolution past the GPU's texture limit;
 - custom controls that do not derive from a SkiaUi view;
 - gesture recognizers drawn views do not run (drag and drop, pans with TouchPoints other than 1, taps without a count or a
   primary or secondary button);
@@ -363,6 +365,16 @@ def is_skia_uri(uri):
     return "MauiSkiaUi" in uri
 
 
+def in_native_scroll_view(node):
+    """Whether a MAUI ScrollView (not a drawn one) contains this node."""
+    current = node.parent
+    while current is not None:
+        if not current.is_property_element and current.name == "ScrollView" and not is_skia_uri(current.uri):
+            return True
+        current = current.parent
+    return False
+
+
 def in_refresh_view(node):
     """Whether an SkUiRefreshView encloses the element."""
     parent = node.parent
@@ -592,6 +604,8 @@ class Checker:
             owner = node.owner()
             if not drawn and owner is not None and not is_skia_uri(owner.uri) and node.name not in REGION_ROOTS:
                 self.report(path, node, "warning", f"{node.name} directly in MAUI content is a surface of its own: put the drawn region under one SkUiContentView or drawn layout instead of many single drawn views")
+            if not drawn and in_native_scroll_view(node):
+                self.report(path, node, "warning", f"{node.name} inside a native ScrollView is one surface as tall (or wide) as its content: past the GPU's texture limit (16384 px; 8192 in the iOS Simulator; about 5,400 pt at 3x) it is drawn at a lower resolution, and the whole surface is kept in GPU memory; put the surface root outside and scroll inside it with sk:SkUiScrollView (or SkUiCollectionView for long lists)")
             self.check_attributes(path, node)
             self.check_implicit_styles(path, node)
             if node.name == "SkUiMauiContentView":
