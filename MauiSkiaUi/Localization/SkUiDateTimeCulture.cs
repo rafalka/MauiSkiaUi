@@ -55,15 +55,7 @@ internal static class SkUiDateTimeCulture
     internal static Func<CultureInfo, SkUiPlatformDateTimePatterns?> PlatformPatterns { get; set; } = ReadPlatformPatterns;
 
     /// <summary>The culture for date and time text now (the same instance while nothing changes, so caches keyed by it hold).</summary>
-    public static CultureInfo Current
-    {
-        get
-        {
-            var source = CultureInfo.CurrentCulture;
-            var version = Version();
-            return CurrentEntry().Culture;
-        }
-    }
+    public static CultureInfo Current => CurrentEntry().Culture;
 
     /// <summary>
     /// <see cref="Current"/> in the Gregorian calendar the calendar's pages and the date range picker use
@@ -77,8 +69,9 @@ internal static class SkUiDateTimeCulture
             var entry = CurrentEntry();
             if (Volatile.Read(ref entry.Gregorian) is { } cached)
                 return cached;
-            var gregorian = SkUiCalendarGrid.Gregorian(entry.Source);
-            if (entry.Patterns is { } patterns)
+            // Already Gregorian (the common case): the culture itself, not another copy of it.
+            var gregorian = entry.Source.DateTimeFormat.Calendar is GregorianCalendar ? entry.Culture : SkUiCalendarGrid.Gregorian(entry.Source);
+            if (!ReferenceEquals(gregorian, entry.Culture) && entry.Patterns is { } patterns)
                 gregorian = Apply(gregorian, patterns);
             Volatile.Write(ref entry.Gregorian, gregorian);
             return gregorian;

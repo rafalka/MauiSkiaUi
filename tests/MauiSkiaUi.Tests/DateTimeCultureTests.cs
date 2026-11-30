@@ -88,12 +88,21 @@ public sealed class DateTimeCultureTests : IDisposable
         UsePlatform(PolishRegion);
         var gregorian = SkUiDateTimeCulture.Gregorian;
         Assert.IsType<GregorianCalendar>(gregorian.DateTimeFormat.Calendar);
-        Assert.Equal("29/11/2026", Morning.ToString("d", gregorian));
+        Assert.Equal(@"dd\/MM\/yyyy", gregorian.DateTimeFormat.ShortDatePattern); // th-TH's own: d/M/yyyy
+        Assert.Equal("05/01/2026", new DateTime(2026, 1, 5).ToString("d", gregorian));
+        Assert.Equal("d MMMM yyyy", gregorian.DateTimeFormat.LongDatePattern); // the month names stay the language's
         Assert.Equal(DayOfWeek.Monday, gregorian.DateTimeFormat.FirstDayOfWeek);
         Assert.Same(gregorian, SkUiDateTimeCulture.Gregorian);
 
         UsePlatform(null);
         Assert.Same(SkUiCalendarGrid.Gregorian(CultureInfo.CurrentCulture), SkUiDateTimeCulture.Gregorian);
+    }
+
+    [Fact]
+    public void AGregorianCultureIsItsOwnGregorianVariant()
+    {
+        UsePlatform(PolishRegion);
+        Assert.Same(SkUiDateTimeCulture.Current, SkUiDateTimeCulture.Gregorian);
     }
 
     [Fact]
