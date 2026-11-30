@@ -1157,6 +1157,8 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
             case nameof(ClipToBounds):
             case nameof(Opacity):
             case nameof(Rotation):
+            case nameof(RotationX):
+            case nameof(RotationY):
             case nameof(Scale):
             case nameof(ScaleX):
             case nameof(ScaleY):
@@ -1231,6 +1233,8 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
         props.TranslationX = (float)TranslationX;
         props.TranslationY = (float)TranslationY;
         props.Rotation = (float)Rotation;
+        if (RotationX != 0 || RotationY != 0)
+            SkUiViewTransform.SetTilt(ref props, RotationX, RotationY);
         var scale = Scale;
         props.ScaleX = (float)(scale * ScaleX);
         props.ScaleY = (float)(scale * ScaleY);
@@ -1814,18 +1818,9 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
         (byte)(color.Red * 255), (byte)(color.Green * 255),
         (byte)(color.Blue * 255), (byte)(color.Alpha * 255));
 
-    private SKMatrix RenderMatrix
-    {
-        get
-        {
-            var anchorX = (float)(Width * AnchorX);
-            var anchorY = (float)(Height * AnchorY);
-            return SKMatrix.CreateTranslation((float)TranslationX + anchorX, (float)TranslationY + anchorY)
-                .PreConcat(SKMatrix.CreateRotationDegrees((float)Rotation))
-                .PreConcat(SKMatrix.CreateScale((float)(Scale * ScaleX), (float)(Scale * ScaleY)))
-                .PreConcat(SKMatrix.CreateTranslation(-anchorX, -anchorY));
-        }
-    }
+    /// <summary>The render transform (translation, scale, rotation and tilt about the anchor) without the frame's offset, as drawn.</summary>
+    private SKMatrix RenderMatrix => SkUiViewTransform.Matrix(Width, Height, AnchorX, AnchorY, TranslationX, TranslationY, Rotation, Scale * ScaleX,
+        Scale * ScaleY, RotationX, RotationY);
 
     internal static bool MapPoint(ISkUiView child, Point position, out Point local)
     {
