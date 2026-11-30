@@ -67,9 +67,9 @@ internal static class SkUiImageDiskCache
                 }
                 TrimIfNeeded();
             }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            catch (Exception)
             {
-                // Cache folder unavailable or full: the image still shows, it is only not cached.
+                // Cache folder unavailable, full or invalid: the image still shows, it is only not cached.
             }
         });
     }

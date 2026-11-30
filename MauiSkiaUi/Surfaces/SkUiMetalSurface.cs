@@ -36,7 +36,7 @@ internal sealed class SkUiMetalView : UIView
         Opaque = false;
         MultipleTouchEnabled = true;
         ContentMode = UIViewContentMode.TopLeft;
-        _surface = new SkUiMetalSurface(layer);
+        _surface = new SkUiMetalSurface(layer, this);
         // Weak: the view retains the recognizer natively, and a strong callback would root this view (and its layer).
         var weak = new WeakReference<SkUiMetalView>(this);
         AddGestureRecognizer(SkUiWheelRecognizer.Create(
@@ -81,6 +81,38 @@ internal sealed class SkUiMetalView : UIView
     public override void LayoutSubviews()
     {
         base.LayoutSubviews();
+        UpdateDrawableSize();
+    }
+
+    // Core Animation resizes the drawable with the layer's bounds at once: limit it right after, not only in the next layout pass.
+    public override CGRect Frame
+    {
+        get => base.Frame;
+        set
+        {
+            base.Frame = value;
+            UpdateDrawableSize();
+        }
+    }
+
+    public override CGRect Bounds
+    {
+        get => base.Bounds;
+        set
+        {
+            base.Bounds = value;
+            UpdateDrawableSize();
+        }
+    }
+
+    /// <summary>UI thread: the drawable for the view's size and scale, within the GPU's texture limit.</summary>
+    internal void UpdateDrawableSize()
+    {
+        // UIKit can set the frame while the base constructor runs, before this view's fields are.
+        // ReSharper disable once ConditionIsAlwaysTrueOrFalseAccordingToNullableAPIContract
+        if (_surface is null)
+            return;
+        _surface.LayoutDone();
         var scale = Window?.Screen.Scale ?? UIScreen.MainScreen.Scale;
         var layer = (CAMetalLayer)Layer;
         layer.ContentsScale = scale;
@@ -93,6 +125,7 @@ internal sealed class SkUiMetalView : UIView
             // Reduced: the layer stretches the fewer pixels over the view. Otherwise top-left, as the compositor expects while the
             // root's layout and the view's size disagree for a frame (it keeps the root's scale instead of stretching it).
             ContentMode = pixels.Reduced ? UIViewContentMode.ScaleToFill : UIViewContentMode.TopLeft;
+            _surface.Stretched = pixels.Reduced;
             if (pixels.Reduced)
                 ReportReduced(scale, max, pixels);
         }
@@ -674,7 +707,46 @@ internal sealed class SkUiMetalSurface : IDisposable
     private volatile bool _disposed;
     private volatile bool _attached;
 
-    internal SkUiMetalSurface(CAMetalLayer layer) => _layer = layer;
+    // Weak, as the renderer: the view retains this surface.
+    private readonly WeakReference<SkUiMetalView> _view;
+    private int _layoutRequested;
+    private volatile bool _stretched;
+
+    internal SkUiMetalSurface(CAMetalLayer layer, SkUiMetalView view)
+    {
+        _layer = layer;
+        _view = new WeakReference<SkUiMetalView>(view);
+    }
+
+    /// <summary>
+    /// UI thread: whether the layer stretches the drawable over the view (it is reduced to the GPU's limit). The compositor then
+    /// fills the drawable with a root laid out ahead of its pixels, as on Android's texture view, instead of keeping its scale.
+    /// </summary>
+    internal bool Stretched
+    {
+        get => _stretched;
+        set
+        {
+            _stretched = value;
+            if (Renderer is { } renderer)
+                renderer.Compositor.ScalesFrameToView = value;
+        }
+    }
+
+    /// <summary>UI thread: the view limited its drawable; a frame skipped for its size may ask for a layout again.</summary>
+    internal void LayoutDone() => Volatile.Write(ref _layoutRequested, 0);
+
+    /// <summary>Render thread: the drawable is past the limit; the view's layout limits it (asked once until it runs).</summary>
+    private void RequestLayout()
+    {
+        if (Interlocked.Exchange(ref _layoutRequested, 1) != 0 || !_view.TryGetTarget(out var view))
+            return;
+        view.BeginInvokeOnMainThread(() =>
+        {
+            if (_view.TryGetTarget(out var target))
+                target.UpdateDrawableSize();
+        });
+    }
 
     /// <summary>
     /// UI thread: the view entered or left a window. The render loop holds only surfaces in a window that have a renderer,
@@ -700,6 +772,7 @@ internal sealed class SkUiMetalSurface : IDisposable
             else
             {
                 _renderer = new WeakReference<SkUiFrameRenderer>(value);
+                value.Compositor.ScalesFrameToView = _stretched;
             }
             UpdateRegistration();
             RequestRender();
@@ -744,6 +817,7 @@ internal sealed class SkUiMetalSurface : IDisposable
         if (drawableSize.Width > max || drawableSize.Height > max)
         {
             Interlocked.Exchange(ref _needsFrame, 1);
+            RequestLayout(); // a drawable resized without a layout (the display's scale changed) is limited too
             return false;
         }
         // Acquired outside the frame lock: it can block for a vsync, and detaching must not wait for that.

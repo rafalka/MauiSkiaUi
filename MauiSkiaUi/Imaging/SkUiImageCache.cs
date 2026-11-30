@@ -107,7 +107,8 @@ public static class SkUiImageCache
     /// <item><see cref="SkUiImageCacheType.All"/>: both, the decode reading the downloaded file.</item>
     /// <item><see cref="SkUiImageCacheType.None"/>: nothing.</item>
     /// </list>
-    /// A view with its own <c>CacheKey</c> caches under that key instead. Download and decode errors fault the task, and nothing
+    /// A view with its own <c>CacheKey</c> caches under that key instead. A view loading the same URI at the same time downloads it
+    /// once more (the preload does not join its load). Download and decode errors fault the task, and nothing
     /// is cached; <paramref name="token"/> cancels the work.
     /// </summary>
     public static Task PreloadAsync(SkUiImageSource source, SkUiImageCacheType caches = SkUiImageCacheType.Disk, CancellationToken token = default)
