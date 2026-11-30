@@ -11,8 +11,8 @@ namespace MauiSkiaUi;
 /// iOS 26's switch (63 × 28 with a capsule thumb) and slider (a 6 pt track under a 37 × 24 capsule thumb), MAUI's round
 /// 18 pt check box and 21 pt radio button, 20 pt spoke activity indicators, square button corners (a native button's
 /// corners are square unless it sets a radius), outlined fields with 5 pt corners (a rounded text field's), bounce
-/// overscroll, an inline pull-to-refresh indicator, 17 pt text and, on phones, the picker's list in a sheet at the bottom of
-/// the window (<see cref="SkUiPopupPlacement.Window"/> popups fill the width and align to the bottom of the safe area).
+/// overscroll, an inline pull-to-refresh indicator, 14 pt text (MAUI's default size) and, on phones, the picker's list in a sheet
+/// at the bottom of the window (<see cref="SkUiPopupPlacement.Window"/> popups fill the width and align to the bottom of the safe area).
 /// </remarks>
 public class IosSkUiLook : DefaultSkUiLook
 {

@@ -100,6 +100,63 @@ public class SurfaceResizeTests
         }
     }
 
+    [Fact]
+    public void ARoundedBoxRootWithABrushSetInCodeLeavesItsCornersClear()
+    {
+        var root = new SkUiBox { CornerRadius = 22 };
+        SkUiTestHelpers.Arrange(root, Width, Height);
+        root.Background = new SolidColorBrush(Colors.Lime);
+        AssertCornersClear(root);
+    }
+
+    [Fact]
+    public void BorderRootsSharingARoundRectangleLeaveTheirCornersClear()
+    {
+        var shape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 22 };
+        var first = new SkUiBorder { BackgroundColor = Colors.Lime, StrokeShape = shape, StrokeThickness = 0 };
+        var second = new SkUiBorder { BackgroundColor = Colors.Lime, StrokeShape = shape, StrokeThickness = 0 };
+        SkUiTestHelpers.Arrange(first, Width, Height);
+        SkUiTestHelpers.Arrange(second, Width, Height);
+        AssertCornersClear(first);
+        AssertCornersClear(second);
+    }
+
+    [Fact]
+    public void TheClearFollowsARootThatBecomesRoundedAndSquareAgain()
+    {
+        var root = new SkUiBox { BackgroundColor = Colors.Lime };
+        SkUiTestHelpers.Arrange(root, Width, Height);
+        var queue = new Queue<Action>();
+        using var renderer = Present(root, queue);
+        Assert.Equal(SKColors.Lime, CornerPixel(renderer));
+
+        root.CornerRadius = 22;
+        RunQueued(queue);
+        Assert.Equal(0, CornerPixel(renderer).Alpha);
+
+        root.CornerRadius = 0;
+        RunQueued(queue);
+        Assert.Equal(SKColors.Lime, CornerPixel(renderer));
+    }
+
+    private static void RunQueued(Queue<Action> queue)
+    {
+        Assert.NotEmpty(queue);
+        while (queue.TryDequeue(out var action))
+            action();
+    }
+
+    /// <summary>The top left pixel of a frame drawn over a transparent surface.</summary>
+    private static SKColor CornerPixel(SkUiFrameRenderer renderer)
+    {
+        using var surface = SKSurface.Create(new SKImageInfo(Width, Height, SKColorType.Rgba8888, SKAlphaType.Premul));
+        renderer.Render(surface.Canvas, new SKImageInfo(Width, Height));
+        surface.Canvas.Flush();
+        using var image = surface.Snapshot();
+        using var bitmap = SKBitmap.FromImage(image);
+        return bitmap.GetPixel(1, 1);
+    }
+
     /// <summary>The surface's clear leaves the root's corners transparent, and its fill is drawn in the middle.</summary>
     private static void AssertCornersClear(SkUiView root)
     {
