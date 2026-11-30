@@ -44,6 +44,7 @@ public class MauiApiParityTests
         (typeof(Grid), typeof(SkUiGrid), typeof(SkUiCoreGrid)),
         (typeof(VerticalStackLayout), typeof(SkUiVerticalStackLayout), typeof(SkUiCoreVerticalStackLayout)),
         (typeof(HorizontalStackLayout), typeof(SkUiHorizontalStackLayout), typeof(SkUiCoreHorizontalStackLayout)),
+        (typeof(StackLayout), typeof(SkUiStackLayout), typeof(SkUiCoreStackLayout)),
         (typeof(AbsoluteLayout), typeof(SkUiAbsoluteLayout), typeof(SkUiCoreAbsoluteLayout)),
         (typeof(FlexLayout), typeof(SkUiFlexLayout), null),
         (typeof(global::CommunityToolkit.Maui.Layouts.DockLayout), typeof(MauiSkiaUi.CommunityToolkit.SkUiDockLayout), null),
@@ -73,7 +74,7 @@ public class MauiApiParityTests
     private const string CoreChildren = "MAUI's layouts are an IList<IView>; Core containers expose Children and Add / Insert / Remove";
     private const string CoreNotTemplated = "Core nodes are not templated";
 
-    private static readonly string[] CoreLayouts = ["SkUiCoreAbsoluteLayout", "SkUiCoreGrid", "SkUiCoreHorizontalStackLayout", "SkUiCoreVerticalStackLayout"];
+    private static readonly string[] CoreLayouts = ["SkUiCoreAbsoluteLayout", "SkUiCoreGrid", "SkUiCoreHorizontalStackLayout", "SkUiCoreStackLayout", "SkUiCoreVerticalStackLayout"];
 
     /// <summary>Handler and bindable-property plumbing that MAUI does not hide, compared by member name on every type.</summary>
     private static readonly Dictionary<string, string> PlumbingEverywhere = new(StringComparer.Ordinal)
@@ -95,7 +96,7 @@ public class MauiApiParityTests
     /// <summary>Differences kept on purpose, keyed by <c>DrawnType.Member</c>, with the reason.</summary>
     private static readonly Dictionary<string, string> Excluded = Entries(
         (DrawnContent, ["SkUiBorder", "SkUiContentPresenter", "SkUiContentView", "SkUiRefreshView", "SkUiScrollView", "SkUiSwipeItemView", "SkUiSwipeView"], ["Content"]),
-        (DrawnContent, ["SkUiAbsoluteLayout", "SkUiDockLayout", "SkUiFlexLayout", "SkUiGrid", "SkUiHorizontalStackLayout", "SkUiUniformItemsLayout", "SkUiVerticalStackLayout"], ["Children"]),
+        (DrawnContent, ["SkUiAbsoluteLayout", "SkUiDockLayout", "SkUiFlexLayout", "SkUiGrid", "SkUiHorizontalStackLayout", "SkUiStackLayout", "SkUiUniformItemsLayout", "SkUiVerticalStackLayout"], ["Children"]),
         (MauiAttached, ["SkUiGrid"], ["RowProperty", "RowSpanProperty", "ColumnProperty", "ColumnSpanProperty"]),
         (MauiAttached, ["SkUiAbsoluteLayout"], ["LayoutBoundsProperty", "LayoutFlagsProperty", "GetLayoutBounds", "GetLayoutFlags", "SetLayoutBounds", "SetLayoutFlags"]),
         (MauiAttached, ["SkUiFlexLayout"], ["GetAlignSelf", "GetBasis", "GetGrow", "GetOrder", "GetShrink", "SetAlignSelf", "SetBasis", "SetGrow", "SetOrder", "SetShrink"]),
@@ -112,7 +113,7 @@ public class MauiApiParityTests
         ("A drawn view (D5): text in XAML converts to a centered label; data converts to a template bound through the carousel's context",
             ["SkUiCarouselView"], ["EmptyView"]),
         ("Core nodes are never a surface root, the only place SkiaUi applies the safe area (S1)",
-            ["SkUiCoreAbsoluteLayout", "SkUiCoreBorder", "SkUiCoreContentView", "SkUiCoreGrid", "SkUiCoreHorizontalStackLayout", "SkUiCoreScrollView", "SkUiCoreVerticalStackLayout"],
+            ["SkUiCoreAbsoluteLayout", "SkUiCoreBorder", "SkUiCoreContentView", "SkUiCoreGrid", "SkUiCoreHorizontalStackLayout", "SkUiCoreScrollView", "SkUiCoreStackLayout", "SkUiCoreVerticalStackLayout"],
             ["SafeAreaEdges"]),
         (CoreChildren, CoreLayouts, ["Count", "IsReadOnly", "Item"]),
         ("Filled in place: SetRowDefinitions / AddRowDefinition, SetColumnDefinitions / AddColumnDefinition", ["SkUiCoreGrid"], ["RowDefinitions", "ColumnDefinitions"]),

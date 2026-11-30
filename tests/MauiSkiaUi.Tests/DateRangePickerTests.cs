@@ -142,10 +142,11 @@ public sealed class DateRangePickerTests : IDisposable
         Assert.Equal(Range(20, 24), picker.Value);
         Assert.False(picker.IsOpen);
 
-        // Cancel drops the draft; the arrow keys move the calendar's focus.
+        // Cancel drops the draft; the arrow keys move the calendar's focus. Left, not Right: the focus starts on today while it is
+        // on the page, and Right from 30 November 2026 turns the page to December.
         content = Open(picker, out request);
         var popup = (ISkUiKeyHandler)request.Content!;
-        Assert.True(popup.OnKeyDown(new SkUiKeyEvent(SkUiKey.Right, SkUiKeyModifiers.None, false)));
+        Assert.True(popup.OnKeyDown(new SkUiKeyEvent(SkUiKey.Left, SkUiKeyModifiers.None, false)));
         Assert.NotNull(content.Calendar!.FocusDate);
         Choose(content, 2);
         Assert.True(popup.OnKeyDown(new SkUiKeyEvent(SkUiKey.Escape, SkUiKeyModifiers.None, false)));

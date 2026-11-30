@@ -22,6 +22,8 @@ public partial class SkUiCoreNode : ISkUiCoreNode, INotifyPropertyChanged, ISkUi
     private double _translationX;
     private double _translationY;
     private double _rotation;
+    private double _rotationX;
+    private double _rotationY;
     private double _scale = 1;
     private double _scaleX = 1;
     private double _scaleY = 1;
@@ -150,6 +152,18 @@ public partial class SkUiCoreNode : ISkUiCoreNode, INotifyPropertyChanged, ISkUi
     /// <summary>Render-time rotation in degrees about the anchor (<see cref="AnchorX"/>, <see cref="AnchorY"/>; the center by default).</summary>
     public double Rotation { get => _rotation; set => SetRotation(value); }
 
+    /// <summary>
+    /// Render-time turn about the horizontal axis through the anchor, in perspective, in degrees (positive: the top edge goes away),
+    /// as MAUI's <c>VisualElement.RotationX</c>.
+    /// </summary>
+    public double RotationX { get => _rotationX; set => SetRotationX(value); }
+
+    /// <summary>
+    /// Render-time turn about the vertical axis through the anchor, in perspective, in degrees (positive: the right edge goes away),
+    /// as MAUI's <c>VisualElement.RotationY</c>.
+    /// </summary>
+    public double RotationY { get => _rotationY; set => SetRotationY(value); }
+
     /// <summary>Render-time scale of both axes about the anchor; multiplies <see cref="ScaleX"/> and <see cref="ScaleY"/>, as in MAUI.</summary>
     public double Scale { get => _scale; set => SetScale(value); }
 
@@ -260,6 +274,20 @@ public partial class SkUiCoreNode : ISkUiCoreNode, INotifyPropertyChanged, ISkUi
     public SkUiCoreNode SetRotation(double value)
     {
         if (SetProperty(ref _rotation, value, nameof(Rotation))) InvalidateRender(SkUiRenderDirty.Props);
+        return this;
+    }
+
+    /// <summary>Sets <see cref="RotationX"/>.</summary>
+    public SkUiCoreNode SetRotationX(double value)
+    {
+        if (SetProperty(ref _rotationX, value, nameof(RotationX))) InvalidateRender(SkUiRenderDirty.Props);
+        return this;
+    }
+
+    /// <summary>Sets <see cref="RotationY"/>.</summary>
+    public SkUiCoreNode SetRotationY(double value)
+    {
+        if (SetProperty(ref _rotationY, value, nameof(RotationY))) InvalidateRender(SkUiRenderDirty.Props);
         return this;
     }
 
@@ -987,6 +1015,8 @@ public partial class SkUiCoreNode : ISkUiCoreNode, INotifyPropertyChanged, ISkUi
         props.TranslationX = (float)_translationX;
         props.TranslationY = (float)_translationY;
         props.Rotation = (float)_rotation;
+        if (_rotationX != 0 || _rotationY != 0)
+            SkUiViewTransform.SetTilt(ref props, _rotationX, _rotationY);
         props.ScaleX = (float)(_scale * _scaleX);
         props.ScaleY = (float)(_scale * _scaleY);
         props.AnchorX = (float)_anchorX;
@@ -1155,22 +1185,9 @@ public partial class SkUiCoreNode : ISkUiCoreNode, INotifyPropertyChanged, ISkUi
             PaintInvalidated?.Invoke(this, EventArgs.Empty);
     }
 
-    /// <summary>Render transform (translation, rotation, scale about the anchor) excluding the frame offset.</summary>
-    internal SKMatrix RenderMatrix
-    {
-        get
-        {
-            // Sentinels: the identity transform needs no matrix.
-            if (_translationX == 0 && _translationY == 0 && _rotation == 0 && _scale == 1 && _scaleX == 1 && _scaleY == 1)
-                return SKMatrix.Identity;
-            var anchorX = (float)(_frame.Width * _anchorX);
-            var anchorY = (float)(_frame.Height * _anchorY);
-            return SKMatrix.CreateTranslation((float)_translationX + anchorX, (float)_translationY + anchorY)
-                .PreConcat(SKMatrix.CreateRotationDegrees((float)_rotation))
-                .PreConcat(SKMatrix.CreateScale((float)(_scale * _scaleX), (float)(_scale * _scaleY)))
-                .PreConcat(SKMatrix.CreateTranslation(-anchorX, -anchorY));
-        }
-    }
+    /// <summary>Render transform (translation, scale, rotation and tilt about the anchor) excluding the frame offset, as drawn.</summary>
+    internal SKMatrix RenderMatrix => SkUiViewTransform.Matrix(_frame.Width, _frame.Height, _anchorX, _anchorY, _translationX, _translationY, _rotation,
+        _scale * _scaleX, _scale * _scaleY, _rotationX, _rotationY);
 
     /// <summary>Maps a point in the parent's children space into this node's local space (inverse transform).</summary>
     internal static bool TryMapFromParent(ISkUiCoreNode node, Point parentPoint, out Point local)

@@ -39,6 +39,12 @@ internal record struct SkUiRenderProps
     public float CameraDistance;
 
     /// <summary>
+    /// Whether the tilt (<see cref="RotationX"/> / <see cref="RotationY"/>) applies after the scale and <see cref="Rotation"/>, as MAUI
+    /// turns views (<see cref="SkUiViewTransform"/>); <c>false</c>: before them (a carousel's item transforms).
+    /// </summary>
+    public bool TiltsLast;
+
+    /// <summary>
     /// A transform of the node from an ancestor scroller's offset, evaluated on the render thread every frame (a carousel's
     /// item effect); <c>null</c> = none. The UI side writes the same placement (not the opacity) into the node's transform
     /// for hit-testing and immediate painting. Immutable once committed.
@@ -265,10 +271,12 @@ internal record struct SkUiRenderProps
             return SKMatrix.CreateTranslation(X, Y);
         var anchorX = Width * AnchorX;
         var anchorY = Height * AnchorY;
-        var matrix = SKMatrix.CreateTranslation(X + translationX + anchorX, Y + translationY + anchorY)
-            .PreConcat(SKMatrix.CreateRotationDegrees(Rotation))
-            .PreConcat(SKMatrix.CreateScale(scaleX, scaleY));
-        if (RotationX != 0 || RotationY != 0)
+        var matrix = SKMatrix.CreateTranslation(X + translationX + anchorX, Y + translationY + anchorY);
+        var tilts = RotationX != 0 || RotationY != 0;
+        if (tilts && TiltsLast)
+            matrix = matrix.PreConcat(Perspective(RotationX, RotationY, Math.Max(CameraDistance, Math.Max(Width, Height))));
+        matrix = matrix.PreConcat(SKMatrix.CreateRotationDegrees(Rotation)).PreConcat(SKMatrix.CreateScale(scaleX, scaleY));
+        if (tilts && !TiltsLast)
             matrix = matrix.PreConcat(Perspective(RotationX, RotationY, Math.Max(CameraDistance, Math.Max(Width, Height))));
         return matrix.PreConcat(SKMatrix.CreateTranslation(-anchorX, -anchorY));
     }

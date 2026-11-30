@@ -40,40 +40,9 @@ public class SkUiCoreHorizontalStackLayout : SkUiCorePanel
     }
 
     /// <inheritdoc />
-    protected override Size MeasureContent(double widthConstraint, double heightConstraint)
-    {
-        var contentHeight = Math.Max(0, heightConstraint - Padding.VerticalThickness);
-        var totalWidth = 0.0;
-        var maxHeight = 0.0;
-        var visible = 0;
-        foreach (var child in Children)
-        {
-            if (!child.IsVisible) continue;
-            child.Measure(double.PositiveInfinity, contentHeight);
-            maxHeight = Math.Max(maxHeight, child.DesiredSize.Height);
-            totalWidth += child.DesiredSize.Width;
-            visible++;
-        }
-        if (visible > 1)
-            totalWidth += _spacing * (visible - 1);
-        return new Size(totalWidth + Padding.HorizontalThickness, maxHeight + Padding.VerticalThickness);
-    }
+    protected override Size MeasureContent(double widthConstraint, double heightConstraint) =>
+        SkUiCoreStack.Measure(Children, Padding, _spacing, horizontal: true, widthConstraint, heightConstraint);
 
     /// <inheritdoc />
-    protected override void ArrangeContent(Size size)
-    {
-        var contentHeight = Math.Max(0, size.Height - Padding.VerticalThickness);
-        var x = Padding.Left;
-        foreach (var child in Children)
-        {
-            if (!child.IsVisible)
-            {
-                child.Arrange(Rect.Zero);
-                continue;
-            }
-            var width = child.DesiredSize.Width;
-            child.Arrange(new Rect(x, Padding.Top, width, contentHeight));
-            x += width + _spacing;
-        }
-    }
+    protected override void ArrangeContent(Size size) => SkUiCoreStack.Arrange(Children, Padding, _spacing, horizontal: true, size);
 }

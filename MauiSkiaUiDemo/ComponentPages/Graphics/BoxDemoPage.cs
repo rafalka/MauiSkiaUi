@@ -33,6 +33,9 @@ public sealed class BoxDemoPage : ComponentDemoPage
         Number(nameof(SkUiBox.CornerRadius), 0, 60, 0, value => { skia.CornerRadius = value; native.CornerRadius = value; },
             () => skia.CornerRadius.TopLeft, () => native.CornerRadius.TopLeft);
         Number(nameof(VisualElement.Rotation), -45, 45, 0, value => { skia.Rotation = value; native.Rotation = value; }, () => skia.Rotation, () => native.Rotation);
+        // A 3D turn in perspective, as MAUI's native views (iOS and Mac Catalyst: an eye 400 points away).
+        Number(nameof(VisualElement.RotationX), -60, 60, 0, value => { skia.RotationX = value; native.RotationX = value; }, () => skia.RotationX, () => native.RotationX);
+        Number(nameof(VisualElement.RotationY), -60, 60, 0, value => { skia.RotationY = value; native.RotationY = value; }, () => skia.RotationY, () => native.RotationY);
         // A gradient fills the box through its Background once Color is cleared, as MAUI's BoxView.
         EffectEditors(skia, native, (view, brush) =>
         {

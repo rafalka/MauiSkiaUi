@@ -168,7 +168,7 @@ internal sealed class SkUiDateTimeCalendarPopup : SkUiContentView, ISkUiKeyHandl
     /// </summary>
     private void Show(DateTime value)
     {
-        _time = SkUiDateTimeWheels.Create(_timeSettings with { Value = value, Highlighted = value }, System.Globalization.CultureInfo.CurrentCulture,
+        _time = SkUiDateTimeWheels.Create(_timeSettings with { Value = value, Highlighted = value }, SkUiDateTimeCulture.Current,
             SkUiStrings.Current);
         _draft = _time.Coerce(value);
         _timeIndices = _time.IndicesOf(_draft);
