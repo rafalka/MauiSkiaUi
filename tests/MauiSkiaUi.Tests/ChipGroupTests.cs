@@ -286,4 +286,35 @@ public class ChipGroupTests
         SkUiTestHelpers.Arrange(host, 300, 200);
         Assert.Equal(3, group.Chips.Count);
     }
+
+    [Fact]
+    public void ShowsChecksTurnsTheChecksOffForChipsThatDoNotSetTheirOwn()
+    {
+        using var _ = SkUiTestHelpers.UseBundledFont();
+        var group = new SkUiChipGroup { ItemsSource = new List<string> { "Mon", "Tue" }, ShowsChecks = false };
+        SkUiTestHelpers.Arrange(group, 300, 400);
+        var widths = group.Chips.Select(chip => chip.Width).ToArray();
+        group.Chips[1].ShowsCheck = true; // the chip's own setting wins
+
+        Tap(group, group.Chips[0]);
+        Tap(group, group.Chips[1]);
+        Assert.Equal(["Mon", "Tue"], group.SelectedItems);
+        SkUiTestHelpers.Arrange(group, 300, 400);
+        var room = SkUiLook.Current.ChipIconSize + SkUiLook.Current.ChipIconSpacing;
+        Assert.Equal(widths[0], group.Chips[0].Width, 1);
+        Assert.Equal(widths[1] + room, group.Chips[1].Width, 1);
+
+        group.ShowsChecks = true;
+        SkUiTestHelpers.Arrange(group, 300, 400);
+        Assert.Equal(widths[0] + room, group.Chips[0].Width, 1);
+
+        var core = new SkUiCoreChipGroup().SetItemsSource(new List<string> { "Mon" }).SetShowsChecks(false).SetSelectedItems(["Mon"]);
+        var host = new SkUiCoreHost().SetContent(core);
+        SkUiTestHelpers.Arrange(host, 300, 400);
+        var coreWidth = core.Chips[0].Frame.Width;
+        Assert.True(core.Chips[0].IsSelected);
+        core.SetShowsChecks(true);
+        SkUiTestHelpers.Arrange(host, 300, 400);
+        Assert.Equal(coreWidth + room, core.Chips[0].Frame.Width, 1);
+    }
 }

@@ -15,6 +15,7 @@ public class SkUiCoreChip : SkUiCoreButton, ISkUiKeyHandler
     private SkUiChipKind _kind;
     private bool _isSelected;
     private bool? _showsRemoveButton;
+    private bool? _showsCheck;
     private string? _badgeText;
     private Color? _selectedColor;
     private Color? _strokeColor;
@@ -45,6 +46,13 @@ public class SkUiCoreChip : SkUiCoreButton, ISkUiKeyHandler
     /// <see cref="SkUiChipKind.Input"/> chips and not for the others.
     /// </summary>
     public bool ShowsRemoveButton { get => _showsRemoveButton ?? false; set => SetShowsRemoveButton(value); }
+
+    /// <summary>
+    /// Whether a selected toggle chip shows a check before its text and leaves room for it (default <c>null</c>: yes, or as its
+    /// <see cref="SkUiCoreChipGroup.ShowsChecks"/>), as <c>SkUiChip.ShowsCheck</c>; with <c>false</c> the selection shows only by
+    /// its colors, and the chip still toggles and is read as a check box.
+    /// </summary>
+    public bool? ShowsCheck { get => _showsCheck; set => SetShowsCheck(value); }
 
     /// <summary>A count or short text in a pill at the end (default <c>null</c>: none).</summary>
     public string? BadgeText { get => _badgeText; set => SetBadgeText(value); }
@@ -104,6 +112,14 @@ public class SkUiCoreChip : SkUiCoreButton, ISkUiKeyHandler
         _showsRemoveButton = value;
         OnPropertyChanged(nameof(ShowsRemoveButton));
         ChromeChanged();
+        return this;
+    }
+
+    /// <summary>Sets <see cref="ShowsCheck"/>.</summary>
+    public SkUiCoreChip SetShowsCheck(bool? value)
+    {
+        if (SetProperty(ref _showsCheck, value, nameof(ShowsCheck)))
+            ChromeChanged();
         return this;
     }
 
@@ -190,6 +206,9 @@ public class SkUiCoreChip : SkUiCoreButton, ISkUiKeyHandler
 
     internal bool EffectiveShowsRemoveButton => _showsRemoveButton ?? _kind == SkUiChipKind.Input;
 
+    /// <summary>Whether a selected toggle shows its check: the chip's own setting, else its group's.</summary>
+    internal bool EffectiveShowsCheck => _showsCheck ?? Group?.ShowsChecks ?? true;
+
     internal bool IsToggle => Group is { } group ? group.SelectionMode != SkUiChipSelectionMode.None : _kind == SkUiChipKind.Filter;
 
     private void ChromeChanged()
@@ -199,7 +218,7 @@ public class SkUiCoreChip : SkUiCoreButton, ISkUiKeyHandler
     }
 
     private SkUiChipChrome.State ChromeState => new(_kind, IsToggle, _isSelected, ImageSize.Width > 0, EffectiveShowsRemoveButton, _badgeText,
-        IsRightToLeft, FontAutoScalingEnabled, _badgeFont);
+        IsRightToLeft, FontAutoScalingEnabled, _badgeFont, EffectiveShowsCheck);
 
     /// <inheritdoc />
     private protected override Thickness ChromeInset => ChipChrome.Inset(ChromeState);

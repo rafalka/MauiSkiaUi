@@ -94,6 +94,35 @@ public static class SkUiImageCache
     public static Task<long> GetDiskCacheBytesAsync() => SkUiImageDiskCache.MeasureAsync();
 
     /// <summary>
+    /// Loads <paramref name="source"/> into the caches in <paramref name="caches"/> before any view shows it, e.g. the signed-in
+    /// user's avatar while the app is online, so a drawn image of the same source shows it later offline (FFImageLoading's
+    /// <c>Preload</c>). It uses a view's key (<see cref="CacheKeyFactory"/>, else the source's own), <see cref="HttpClient"/> and
+    /// the source's caching settings:
+    /// <list type="bullet">
+    /// <item><see cref="SkUiImageCacheType.Disk"/> (default): an HTTP(S) source with caching enabled is downloaded into the disk
+    /// cache, unless a file younger than its <c>CacheValidity</c> is there; the task ends once the file is written. Only bytes
+    /// that decode as an image are kept. Other sources have nothing to keep on disk.</item>
+    /// <item><see cref="SkUiImageCacheType.Memory"/>: the image is decoded at full size into the memory cache, which views that
+    /// set no <c>DownsampleWidth</c> / <c>DownsampleHeight</c> or transformations use. A URI is downloaded for it.</item>
+    /// <item><see cref="SkUiImageCacheType.All"/>: both, the decode reading the downloaded file.</item>
+    /// <item><see cref="SkUiImageCacheType.None"/>: nothing.</item>
+    /// </list>
+    /// A view with its own <c>CacheKey</c> caches under that key instead. A view loading the same URI at the same time downloads it
+    /// once more (the preload does not join its load). Download and decode errors fault the task, and nothing
+    /// is cached; <paramref name="token"/> cancels the work.
+    /// </summary>
+    public static Task PreloadAsync(SkUiImageSource source, SkUiImageCacheType caches = SkUiImageCacheType.Disk, CancellationToken token = default)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        SkUiValidate.ThrowIfNotDefined(caches, nameof(caches));
+        return caches == SkUiImageCacheType.None ? Task.CompletedTask : SkUiImageLoader.PreloadAsync(source, caches, token);
+    }
+
+    /// <summary>Preloads the image at <paramref name="uri"/> (see <see cref="PreloadAsync(SkUiImageSource, SkUiImageCacheType, CancellationToken)"/>).</summary>
+    public static Task PreloadAsync(Uri uri, SkUiImageCacheType caches = SkUiImageCacheType.Disk, CancellationToken token = default) =>
+        PreloadAsync(SkUiImageSource.FromUri(uri), caches, token);
+
+    /// <summary>
     /// Forgets <paramref name="source"/> (by its key, so with a <see cref="CacheKeyFactory"/> every source sharing that
     /// key): its decoded images in memory (every decode size and transformation) and, for a URI, its downloaded file,
     /// so the next load fetches it again. Views showing it keep their image until reloaded.

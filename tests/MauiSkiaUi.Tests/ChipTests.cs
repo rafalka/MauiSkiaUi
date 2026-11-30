@@ -362,4 +362,81 @@ public class ChipTests
         Assert.Equal(1, removed);
         Assert.Throws<ArgumentOutOfRangeException>(() => filter.SetKind((SkUiChipKind)9));
     }
+
+    /// <summary>Pixels in the chip's start that are not its fill: the check, when drawn (#154).</summary>
+    private static int MarksAtTheStart(SkUiView chip)
+    {
+        chip.WidthRequest = 120;
+        chip.HeightRequest = 32;
+        using var surface = new SkUiTestSurface(new SkUiContentView { Content = chip, Background = Colors.White }, 120, 32);
+        var frame = surface.Frame();
+        var fill = frame.GetPixel(60, 16);
+        var marks = 0;
+        for (var y = 8; y < 24; y++)
+        for (var x = 8; x < 36; x++)
+            marks += frame.GetPixel(x, y) == fill ? 0 : 1;
+        return marks;
+    }
+
+    [Fact]
+    public void AFilterChipWithoutTheCheckTogglesWithoutItsRoom()
+    {
+        using var _ = SkUiTestHelpers.UseBundledFont();
+        var chip = Chip("Approved", SkUiChipKind.Filter).SetShowsCheck(false);
+        var root = Root(chip);
+        var unselected = chip.Width;
+
+        Tap(root, Middle(chip));
+        Assert.True(chip.IsSelected); // still a toggle
+        SkUiTestHelpers.Arrange(root, 300, 100);
+        Assert.Equal(unselected, chip.Width, 1); // no room for a check
+        var node = new SkUiSemanticsOwner(root).Tree.Flatten().First();
+        Assert.Equal(SkUiSemanticsRole.CheckBox, node.Role);
+        Assert.Equal(SkUiCheckState.Checked, node.CheckState);
+
+        chip.ShowsCheck = null; // back to the kind's: the check and its room
+        SkUiTestHelpers.Arrange(root, 300, 100);
+        Assert.Equal(unselected + SkUiLook.Current.ChipIconSize + SkUiLook.Current.ChipIconSpacing, chip.Width, 1);
+    }
+
+    [Fact]
+    public void ChipsWithoutTheCheckDrawNone()
+    {
+        using var _ = SkUiTestHelpers.UseBundledFont();
+        SkUiChip Selected(bool? showsCheck) => new SkUiChip { Kind = SkUiChipKind.Filter, IsSelected = true, ShowsCheck = showsCheck, SelectedColor = Colors.LightBlue };
+        Assert.True(MarksAtTheStart(Selected(null)) > 10);
+        Assert.Equal(0, MarksAtTheStart(Selected(false)));
+
+        var core = new SkUiCoreChip().SetKind(SkUiChipKind.Filter).SetIsSelected(true).SetSelectedColor(Colors.LightBlue).SetShowsCheck(false);
+        core.SetWidth(120).SetHeight(32);
+        using var surface = new SkUiTestSurface(new SkUiCoreHost { Background = Colors.White }.SetContent(core), 120, 32);
+        var frame = surface.Frame();
+        var fill = frame.GetPixel(60, 16);
+        for (var y = 8; y < 24; y++)
+        for (var x = 8; x < 36; x++)
+            Assert.Equal(fill, frame.GetPixel(x, y));
+    }
+
+    [Fact]
+    public void CoreChipsWithoutTheCheckKeepTheirWidth()
+    {
+        using var _ = SkUiTestHelpers.UseBundledFont();
+        var chip = new SkUiCoreChip().SetKind(SkUiChipKind.Filter).SetShowsCheck(false);
+        chip.SetText("Late").SetFontFamily(SkUiTestHelpers.BundledFontFamily).SetHorizontalAlignment(LayoutAlignment.Start);
+        var changed = new List<string?>();
+        chip.PropertyChanged += (_, args) => changed.Add(args.PropertyName);
+        var host = new SkUiCoreHost().SetContent(chip);
+        SkUiTestHelpers.Arrange(host, 300, 100);
+        var unselected = chip.Frame.Width;
+
+        Tap(host, new Point(chip.Frame.Width / 2 - 4, chip.Frame.Height / 2));
+        Assert.True(chip.IsSelected);
+        SkUiTestHelpers.Arrange(host, 300, 100);
+        Assert.Equal(unselected, chip.Frame.Width, 1);
+
+        chip.SetShowsCheck(null);
+        Assert.Contains(nameof(SkUiCoreChip.ShowsCheck), changed);
+        SkUiTestHelpers.Arrange(host, 300, 100);
+        Assert.Equal(unselected + SkUiLook.Current.ChipIconSize + SkUiLook.Current.ChipIconSpacing, chip.Frame.Width, 1);
+    }
 }

@@ -36,7 +36,7 @@ internal sealed class SkUiMetalView : UIView
         Opaque = false;
         MultipleTouchEnabled = true;
         ContentMode = UIViewContentMode.TopLeft;
-        _surface = new SkUiMetalSurface(layer);
+        _surface = new SkUiMetalSurface(layer, this);
         // Weak: the view retains the recognizer natively, and a strong callback would root this view (and its layer).
         var weak = new WeakReference<SkUiMetalView>(this);
         AddGestureRecognizer(SkUiWheelRecognizer.Create(
@@ -81,15 +81,72 @@ internal sealed class SkUiMetalView : UIView
     public override void LayoutSubviews()
     {
         base.LayoutSubviews();
+        UpdateDrawableSize();
+    }
+
+    // Core Animation resizes the drawable with the layer's bounds at once: limit it right after, not only in the next layout pass.
+    // Setters only: overriding the getters too would route every native read of the frame through managed code.
+    public override CGRect Frame
+    {
+        set
+        {
+            base.Frame = value;
+            UpdateDrawableSize();
+        }
+    }
+
+    public override CGRect Bounds
+    {
+        set
+        {
+            base.Bounds = value;
+            UpdateDrawableSize();
+        }
+    }
+
+    /// <summary>UI thread: the drawable for the view's size and scale, within the GPU's texture limit.</summary>
+    internal void UpdateDrawableSize()
+    {
+        // UIKit can set the frame while the base constructor runs, before this view's fields are; a layout the render thread
+        // asked for can arrive after the handler disposed the view.
+        // ReSharper disable once ConditionIsAlwaysTrueOrFalseAccordingToNullableAPIContract
+        if (_surface is null || Handle == NativeHandle.Zero)
+            return;
+        _surface.LayoutDone();
         var scale = Window?.Screen.Scale ?? UIScreen.MainScreen.Scale;
         var layer = (CAMetalLayer)Layer;
         layer.ContentsScale = scale;
-        var size = new CGSize(Math.Max(1, Math.Round(Bounds.Width * scale)), Math.Max(1, Math.Round(Bounds.Height * scale)));
+        // Within the GPU's texture limit: past it Core Animation aborts (iOS 26) or hands out no drawable (iOS 27), #155.
+        var max = SkUiMetalRenderLoop.MaxDrawableSize;
+        var pixels = SkUiDrawableLimit.Fit(Bounds.Width, Bounds.Height, scale, max);
+        if (pixels.Reduced != _reduced)
+        {
+            _reduced = pixels.Reduced;
+            // Reduced: the layer stretches the fewer pixels over the view. Otherwise top-left, as the compositor expects while the
+            // root's layout and the view's size disagree for a frame (it keeps the root's scale instead of stretching it).
+            ContentMode = pixels.Reduced ? UIViewContentMode.ScaleToFill : UIViewContentMode.TopLeft;
+            _surface.Stretched = pixels.Reduced;
+            if (pixels.Reduced)
+                ReportReduced(scale, max, pixels);
+        }
+        var size = new CGSize(pixels.Width, pixels.Height);
         if (layer.DrawableSize != size)
         {
             layer.DrawableSize = size;
             _surface.RequestRender();
         }
+    }
+
+    private bool _reduced;
+
+    /// <summary>Once each time the view grows past the limit: the content is drawn softer, and how to avoid it.</summary>
+    private void ReportReduced(nfloat scale, int max, SkUiDrawableLimit.Pixels pixels)
+    {
+        var message = $"SkiaUi: a drawn view of {Bounds.Width:0}×{Bounds.Height:0} pt needs {Bounds.Width * scale:0}×{Bounds.Height * scale:0} px at {scale:0.##}x, "
+                      + $"past the GPU's {max} px limit: it is drawn at {pixels.Width}×{pixels.Height} px, softer. Scroll long drawn content in "
+                      + "SkUiScrollView or SkUiCollectionView (a viewport-sized surface), not in a MAUI ScrollView.";
+        Trace.WriteLine(message);
+        SkUiDiagnostics.Write(message);
     }
 
     public override void MovedToWindow()
@@ -650,7 +707,46 @@ internal sealed class SkUiMetalSurface : IDisposable
     private volatile bool _disposed;
     private volatile bool _attached;
 
-    internal SkUiMetalSurface(CAMetalLayer layer) => _layer = layer;
+    // Weak, as the renderer: the view retains this surface.
+    private readonly WeakReference<SkUiMetalView> _view;
+    private int _layoutRequested;
+    private volatile bool _stretched;
+
+    internal SkUiMetalSurface(CAMetalLayer layer, SkUiMetalView view)
+    {
+        _layer = layer;
+        _view = new WeakReference<SkUiMetalView>(view);
+    }
+
+    /// <summary>
+    /// UI thread: whether the layer stretches the drawable over the view (it is reduced to the GPU's limit). The compositor then
+    /// fills the drawable with a root laid out ahead of its pixels, as on Android's texture view, instead of keeping its scale.
+    /// </summary>
+    internal bool Stretched
+    {
+        get => _stretched;
+        set
+        {
+            _stretched = value;
+            if (Renderer is { } renderer)
+                renderer.Compositor.ScalesFrameToView = value;
+        }
+    }
+
+    /// <summary>UI thread: the view limited its drawable; a frame skipped for its size may ask for a layout again.</summary>
+    internal void LayoutDone() => Volatile.Write(ref _layoutRequested, 0);
+
+    /// <summary>Render thread: the drawable is past the limit; the view's layout limits it (asked once until it runs).</summary>
+    private void RequestLayout()
+    {
+        if (Interlocked.Exchange(ref _layoutRequested, 1) != 0 || !_view.TryGetTarget(out var view))
+            return;
+        view.BeginInvokeOnMainThread(() =>
+        {
+            if (!_disposed && _view.TryGetTarget(out var target))
+                target.UpdateDrawableSize();
+        });
+    }
 
     /// <summary>
     /// UI thread: the view entered or left a window. The render loop holds only surfaces in a window that have a renderer,
@@ -676,6 +772,7 @@ internal sealed class SkUiMetalSurface : IDisposable
             else
             {
                 _renderer = new WeakReference<SkUiFrameRenderer>(value);
+                value.Compositor.ScalesFrameToView = _stretched;
             }
             UpdateRegistration();
             RequestRender();
@@ -713,6 +810,16 @@ internal sealed class SkUiMetalSurface : IDisposable
         if (_renderer is null || _disposed)
             return false;
         Interlocked.Exchange(ref _needsFrame, 0);
+        // Core Animation resizes the drawable with the layer's bounds before the view's layout limits it (SkUiMetalView.LayoutSubviews):
+        // a drawable past the GPU's limit would abort the app (iOS 26) or come back nil, so this frame waits for that layout (#155).
+        var drawableSize = _layer.DrawableSize;
+        var max = SkUiMetalRenderLoop.MaxDrawableSize;
+        if (drawableSize.Width > max || drawableSize.Height > max)
+        {
+            Interlocked.Exchange(ref _needsFrame, 1);
+            RequestLayout(); // a drawable resized without a layout (the display's scale changed) is limited too
+            return false;
+        }
         // Acquired outside the frame lock: it can block for a vsync, and detaching must not wait for that.
         using var drawable = _layer.NextDrawable();
         if (drawable is null)
@@ -789,6 +896,20 @@ internal static class SkUiMetalRenderLoop
     private static NSObject? _foregroundObserver;
 
     internal static IMTLDevice Device => LazyDevice.Value;
+
+    // Core Animation's drawable limit: 8192 px per side in the iOS Simulator ("device limit 8192") and on Apple1 / Apple2 GPUs
+    // (A7, A8); 16384 on Apple3 and later and on Macs.
+    // Mac Catalyst first: its build defines only MACCATALYST (and __IOS__), not IOS, but the order keeps that from mattering.
+#if MACCATALYST
+    private static readonly Lazy<int> LazyMaxDrawableSize = new(() =>
+        Device.SupportsFamily(MTLGpuFamily.Apple3) || Device.SupportsFamily(MTLGpuFamily.Mac2) ? 16384 : 8192);
+#else
+    private static readonly Lazy<int> LazyMaxDrawableSize = new(() =>
+        Runtime.Arch == Arch.SIMULATOR ? 8192 : Device.SupportsFamily(MTLGpuFamily.Apple3) ? 16384 : 8192);
+#endif
+
+    /// <summary>The largest drawable side, in pixels, Core Animation allocates on this device.</summary>
+    internal static int MaxDrawableSize => LazyMaxDrawableSize.Value;
 
     internal static void Register(SkUiMetalSurface surface)
     {

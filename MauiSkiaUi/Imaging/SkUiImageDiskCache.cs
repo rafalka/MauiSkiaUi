@@ -40,12 +40,15 @@ internal static class SkUiImageDiskCache
         }
     }
 
-    /// <summary>Stores <paramref name="bytes"/> for <paramref name="key"/> in the background; failures only skip caching.</summary>
-    internal static void Write(string key, byte[] bytes)
+    /// <summary>
+    /// Stores <paramref name="bytes"/> for <paramref name="key"/> in the background; failures only skip caching. The task ends
+    /// when the file is in place (or skipped) and never faults; views do not wait for it, a preload does.
+    /// </summary>
+    internal static Task Write(string key, byte[] bytes)
     {
         if (SkUiImageCache.DiskCacheMaxBytes <= 0)
-            return;
-        _ = Task.Run(() =>
+            return Task.CompletedTask;
+        return Task.Run(() =>
         {
             try
             {
@@ -64,9 +67,9 @@ internal static class SkUiImageDiskCache
                 }
                 TrimIfNeeded();
             }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            catch (Exception)
             {
-                // Cache folder unavailable or full: the image still shows, it is only not cached.
+                // Cache folder unavailable, full or invalid: the image still shows, it is only not cached.
             }
         });
     }

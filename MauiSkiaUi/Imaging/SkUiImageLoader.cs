@@ -50,6 +50,9 @@ internal sealed class SkUiImageLoadContext(float displayScale, bool useDiskCache
     /// <summary>The vector source this load is for, once it has started: its color and size when the bytes turn out to be an SVG.</summary>
     public SkUiVectorSource? Vector { get; set; }
 
+    /// <summary>The download being written to the disk cache, once the source started writing it (a preload waits for it).</summary>
+    public Task? DiskWrite { get; set; }
+
     /// <summary>Told the bytes received and the total (<c>null</c>: unknown) while a download runs, on its thread.</summary>
     public Action<long, long?>? Progress { get; set; }
 
@@ -174,6 +177,38 @@ internal static class SkUiImageLoader
         if (key is not null)
             hit = SkUiImageMemoryCache.TryGet(key);
         return true;
+    }
+
+    /// <summary>
+    /// <see cref="SkUiImageCache.PreloadAsync(SkUiImageSource, SkUiImageCacheType, CancellationToken)"/>: a URI's download into the disk cache (decoded at 1×1 only to check it is an
+    /// image, as a view's load keeps only bytes that decode), then a full-size decode into the memory cache.
+    /// </summary>
+    internal static async Task PreloadAsync(SkUiImageSource source, SkUiImageCacheType caches, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (caches is SkUiImageCacheType.All or SkUiImageCacheType.Disk && source.BytesSource is SkUiUriImageSource { CachingEnabled: true } uri
+            && SkUiImageCache.DiskCacheMaxBytes > 0)
+        {
+            string? sourceKey;
+            try
+            {
+                sourceKey = SourceKey(source);
+            }
+            catch (Exception error)
+            {
+                throw new InvalidOperationException("SkUiImageCache.CacheKeyFactory failed.", error);
+            }
+            var context = new SkUiImageLoadContext(DisplayScale, useDiskCache: true, new SKSizeI(1, 1), sourceKey);
+            var decoded = await uri.LoadAsync(context, token).ConfigureAwait(false);
+            Dispose(decoded.Frames);
+            if (context.DiskWrite is { } write)
+                await write.ConfigureAwait(false);
+        }
+        if (caches is SkUiImageCacheType.All or SkUiImageCacheType.Memory)
+        {
+            var load = await LoadAsync(source, new SkUiImageOptions(caches), token).ConfigureAwait(false);
+            load.Image.Release(); // the memory cache keeps its own reference (unless the image alone exceeds the budget)
+        }
     }
 
     // Not an async method: a cancelled load passes through without being thrown (each await of one throws, and replaced

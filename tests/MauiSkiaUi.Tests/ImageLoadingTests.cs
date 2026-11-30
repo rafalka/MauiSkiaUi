@@ -1530,6 +1530,82 @@ public sealed class ImageLoadingTests : IDisposable
     }
 
     [Fact]
+    public async Task PreloadKeepsADownloadOnDiskForViewsShownLaterOffline()
+    {
+        var handler = new StubHandler(Png(SKColors.Red));
+        SkUiImageCache.HttpClient = new HttpClient(handler);
+        var uri = new Uri($"https://images.test/{Key()}.png");
+
+        await SkUiImageCache.PreloadAsync(uri);
+        Assert.Equal(1, handler.Requests);
+        Assert.Single(Directory.GetFiles(SkUiImageCache.DiskCacheDirectory, "*.img")); // written when the task ends (#153)
+        Assert.Equal(0, SkUiImageCache.MemoryCacheCount); // disk only: nothing decoded for views
+
+        await SkUiImageCache.PreloadAsync(uri);
+        Assert.Equal(1, handler.Requests); // a file within its validity is kept
+
+        SkUiImageCache.HttpClient = new HttpClient(new StubHandler([], status: HttpStatusCode.ServiceUnavailable)); // offline
+        var image = new SkUiCoreImage().SetSourceUri(uri);
+        await image.LoadingTask;
+        Assert.Null(image.LoadError);
+        Assert.NotNull(image.CachedImage);
+        image.Clear();
+    }
+
+    [Fact]
+    public async Task PreloadIntoMemoryGivesViewsTheDecodedImage()
+    {
+        var handler = new StubHandler(Png(SKColors.Blue));
+        SkUiImageCache.HttpClient = new HttpClient(handler);
+        SkUiImageCache.CacheKeyFactory = SkUiImageCacheKeys.IgnoreQueryParameters("token");
+        var path = $"https://images.test/{Key()}.png";
+
+        await SkUiImageCache.PreloadAsync(SkUiImageSource.FromUri(new Uri(path + "?token=a")), SkUiImageCacheType.All);
+        Assert.Equal(1, handler.Requests); // the decode read the downloaded file
+        Assert.Equal(1, SkUiImageCache.MemoryCacheCount);
+        Assert.Single(Directory.GetFiles(SkUiImageCache.DiskCacheDirectory, "*.img"));
+        var loads = SkUiImageLoader.LoadCount;
+
+        var image = new SkUiCoreImage().SetSourceUri(new Uri(path + "?token=b")); // the app's key: another token, the same entry
+        await image.LoadingTask;
+        Assert.Equal(1, handler.Requests);
+        Assert.Equal(loads, SkUiImageLoader.LoadCount); // a memory hit: nothing decoded
+        image.Clear();
+
+        var memoryOnly = new Uri($"https://images.test/{Key()}.png");
+        await SkUiImageCache.PreloadAsync(memoryOnly, SkUiImageCacheType.Memory);
+        Assert.Equal(2, handler.Requests);
+        Assert.Equal(2, SkUiImageCache.MemoryCacheCount);
+        await Task.Delay(100);
+        Assert.Single(Directory.GetFiles(SkUiImageCache.DiskCacheDirectory, "*.img")); // memory only: not written
+    }
+
+    [Fact]
+    public async Task PreloadFailsWithoutCachingWhatDoesNotDecode()
+    {
+        var handler = new StubHandler("<html></html>"u8.ToArray(), "text/html");
+        SkUiImageCache.HttpClient = new HttpClient(handler);
+        await Assert.ThrowsAsync<InvalidDataException>(() => SkUiImageCache.PreloadAsync(new Uri($"https://images.test/{Key()}.png")));
+        await Task.Delay(100);
+        Assert.False(Directory.Exists(SkUiImageCache.DiskCacheDirectory) && Directory.GetFiles(SkUiImageCache.DiskCacheDirectory, "*.img").Length > 0);
+
+        using var cancelled = new CancellationTokenSource();
+        await cancelled.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            SkUiImageCache.PreloadAsync(new Uri($"https://images.test/{Key()}.png"), token: cancelled.Token));
+
+        // Nothing to do: no caches, a source with no disk cache, or a download the source does not cache.
+        await SkUiImageCache.PreloadAsync(new Uri($"https://images.test/{Key()}.png"), SkUiImageCacheType.None);
+        var opens = 0;
+        await SkUiImageCache.PreloadAsync(SkUiImageSource.FromStream(Open(Png(SKColors.Red), () => opens++), Key()));
+        Assert.Equal(0, opens);
+        await SkUiImageCache.PreloadAsync(SkUiImageSource.FromUri(new Uri($"https://images.test/{Key()}.png"), cachingEnabled: false));
+        Assert.Equal(1, handler.Requests);
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => SkUiImageCache.PreloadAsync(new Uri("https://images.test/a.png"), (SkUiImageCacheType)9));
+        await Assert.ThrowsAsync<ArgumentNullException>(() => SkUiImageCache.PreloadAsync((SkUiImageSource)null!));
+    }
+
+    [Fact]
     public async Task NonImageResponsesAndHttpErrorsFail()
     {
         var handler = new StubHandler("<html></html>"u8.ToArray(), "text/html");

@@ -22,9 +22,9 @@ internal sealed class SkUiChipChrome(object owner)
     /// <summary>The badge's font: a family (<c>null</c>: the default), a size (-1: the look's <see cref="SkUiLook.ChipBadgeFontSize"/>) and attributes.</summary>
     public readonly record struct BadgeFont(string? FontFamily, double FontSize, FontAttributes Attributes);
 
-    /// <summary>What the chip's chrome depends on.</summary>
+    /// <summary>What the chip's chrome depends on; <c>ShowsCheck</c>: whether a selected toggle shows its check (the chip's, else its group's).</summary>
     public readonly record struct State(SkUiChipKind Kind, bool IsToggle, bool IsSelected, bool HasImage, bool ShowsRemove, string? Badge,
-        bool RightToLeft, bool FontAutoScaling, BadgeFont Font);
+        bool RightToLeft, bool FontAutoScaling, BadgeFont Font, bool ShowsCheck = true);
 
     /// <summary>The parts' rectangles in a chip of a size (empty when a part is not shown); <see cref="RemoveHit"/> is where a tap removes.</summary>
     public readonly record struct Parts(SKRect Check, SKRect Badge, SKRect Remove, SKRect RemoveHit);
@@ -90,8 +90,8 @@ internal sealed class SkUiChipChrome(object owner)
         return state.RightToLeft ? new Thickness(end, 0, start, 0) : new Thickness(start, 0, end, 0);
     }
 
-    /// <summary>A selected toggle chip without an image shows a check where the image would be.</summary>
-    private static bool ShowsCheck(in State state) => state is { IsToggle: true, IsSelected: true, HasImage: false };
+    /// <summary>A selected toggle chip without an image shows a check where the image would be, unless the app turned the check off.</summary>
+    private static bool ShowsCheck(in State state) => state is { ShowsCheck: true, IsToggle: true, IsSelected: true, HasImage: false };
 
     /// <summary>Where the parts go in a chip of <paramref name="width"/> × <paramref name="height"/> with <paramref name="padding"/> (the chip's own).</summary>
     public Parts Layout(in State state, float width, float height, Thickness padding)
