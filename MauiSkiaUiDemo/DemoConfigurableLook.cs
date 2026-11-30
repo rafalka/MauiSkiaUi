@@ -48,13 +48,17 @@ internal sealed class DemoConfigurableLook : DefaultSkUiLook
     public double TransitionScale { get; set; } = 1;
 
     /// <summary>
-    /// A platform look whose picker defaults (field style, popup alignment, a bottom pane's wheel) this look takes; <c>null</c>: the default look's,
+    /// A platform look whose picker defaults (field style, popup placement and alignment, a bottom pane's wheel) this look takes; <c>null</c>: the default look's,
     /// the same on every platform.
     /// </summary>
     public DefaultSkUiLook? PlatformLook { get; set; }
 
     /// <inheritdoc />
     public override SkUiPickerFieldStyle DefaultPickerFieldStyle => PlatformLook?.DefaultPickerFieldStyle ?? base.DefaultPickerFieldStyle;
+
+    /// <inheritdoc />
+    public override SkUiPopupPlacement DefaultPopupPlacement =>
+        PopupPlacement == SkUiPopupPlacement.Default && PlatformLook is { } platform ? platform.DefaultPopupPlacement : base.DefaultPopupPlacement;
 
     /// <inheritdoc />
     public override LayoutOptions PopupHorizontalOptions => PlatformLook?.PopupHorizontalOptions ?? base.PopupHorizontalOptions;

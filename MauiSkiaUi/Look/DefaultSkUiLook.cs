@@ -95,7 +95,7 @@ public partial class DefaultSkUiLook : SkUiLook
 
     /// <summary>
     /// Where pickers that do not set their own placement open their list (default <see cref="SkUiPopupPlacement.Default"/>: the
-    /// device's, <see cref="DevicePopupPlacement"/>).
+    /// device's, <see cref="DevicePopupPlacement"/>; <see cref="IosSkUiLook"/> on phones: <see cref="SkUiPopupPlacement.BottomPane"/>).
     /// </summary>
     public SkUiPopupPlacement PopupPlacement { get; set; }
 
@@ -108,9 +108,12 @@ public partial class DefaultSkUiLook : SkUiLook
     /// <inheritdoc />
     public override SkUiPopupPlacement DefaultPopupPlacement => PopupPlacement == SkUiPopupPlacement.Default ? DevicePopupPlacement : PopupPlacement;
 
+    /// <summary>For tests: <see cref="IsPhone"/> in the calling flow (<c>null</c>: the device's), so a headless run can be a phone.</summary>
+    internal static readonly AsyncLocal<bool?> PhoneOverride = new();
+
     /// <summary>Whether the app runs on a phone (Android or iOS; headless runs, without a device, are not).</summary>
-    protected static bool IsPhone =>
-        (OperatingSystem.IsAndroid() || (OperatingSystem.IsIOS() && !OperatingSystem.IsMacCatalyst())) && DeviceInfo.Current.Idiom == DeviceIdiom.Phone;
+    protected static bool IsPhone => PhoneOverride.Value ??
+        ((OperatingSystem.IsAndroid() || (OperatingSystem.IsIOS() && !OperatingSystem.IsMacCatalyst())) && DeviceInfo.Current.Idiom == DeviceIdiom.Phone);
 
     /// <summary>
     /// How indicator views draw (default <see cref="SkUiIndicatorStyle.Default"/>: the look's, <see cref="BaseIndicatorStyle"/>).

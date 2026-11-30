@@ -9,7 +9,7 @@ namespace MauiSkiaUi;
 /// <see cref="DefaultSkUiLook.ForCurrentPlatform"/> picks it on Mac Catalyst.
 /// </summary>
 /// <remarks>
-/// Popups open centered as on an iPad (no bottom sheet: Mac Catalyst is not a phone). Apps that switch to the Mac idiom
+/// Popups open centered as on an iPad (no bottom pane: Mac Catalyst is not a phone). Apps that switch to the Mac idiom
 /// (<c>UIDeviceFamily</c> 6, no scaling, AppKit-like controls) need their own look with AppKit's sizes.
 /// </remarks>
 public class MacSkUiLook : IosSkUiLook

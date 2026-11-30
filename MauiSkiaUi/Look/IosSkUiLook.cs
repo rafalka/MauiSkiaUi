@@ -11,8 +11,9 @@ namespace MauiSkiaUi;
 /// iOS 26's switch (63 × 28 with a capsule thumb) and slider (a 6 pt track under a 37 × 24 capsule thumb), MAUI's round
 /// 18 pt check box and 21 pt radio button, 20 pt spoke activity indicators, square button corners (a native button's
 /// corners are square unless it sets a radius), outlined fields with 5 pt corners (a rounded text field's), bounce
-/// overscroll, an inline pull-to-refresh indicator, 14 pt text (MAUI's default size) and, on phones, the picker's list in a sheet
-/// at the bottom of the window (<see cref="SkUiPopupPlacement.Window"/> popups fill the width and align to the bottom of the safe area).
+/// overscroll, an inline pull-to-refresh indicator, 14 pt text (MAUI's default size) and, on phones, pickers docked at the bottom
+/// of the window (<see cref="SkUiPopupPlacement.BottomPane"/> by default, with a wheel to choose one item from; a
+/// <see cref="SkUiPopupPlacement.Window"/> popup is a dialog centered in the window, as on every look).
 /// </remarks>
 public class IosSkUiLook : DefaultSkUiLook
 {
@@ -20,12 +21,13 @@ public class IosSkUiLook : DefaultSkUiLook
     public new static IosSkUiLook Instance { get; } = new();
 
     /// <inheritdoc />
-    /// <remarks>Full width on phones (a sheet), centered elsewhere.</remarks>
-    public override LayoutOptions PopupHorizontalOptions => IsPhone ? LayoutOptions.Fill : base.PopupHorizontalOptions;
-
-    /// <inheritdoc />
-    /// <remarks>At the bottom on phones (a sheet), centered elsewhere.</remarks>
-    public override LayoutOptions PopupVerticalOptions => IsPhone ? LayoutOptions.End : base.PopupVerticalOptions;
+    /// <remarks>
+    /// On phones a <see cref="SkUiPopupPlacement.BottomPane"/>, as iOS's picker (a wheel docked at the bottom of the window);
+    /// elsewhere the device's (<see cref="DefaultSkUiLook.DevicePopupPlacement"/>). <see cref="DefaultSkUiLook.PopupPlacement"/>
+    /// still chooses another.
+    /// </remarks>
+    public override SkUiPopupPlacement DefaultPopupPlacement =>
+        PopupPlacement == SkUiPopupPlacement.Default && IsPhone ? SkUiPopupPlacement.BottomPane : base.DefaultPopupPlacement;
 
     /// <inheritdoc />
     /// <remarks>A wheel, as iOS's picker (<c>UIPickerView</c>).</remarks>
