@@ -26,6 +26,14 @@ SkiaUi shows or reads out only a few texts of its own; everything else (labels, 
 
 A calendar with a `CalendarSystem` (1.15) writes its titles, month and day names with the current culture when it offers that calendar, else with the calendar's own culture ([SkUiCalendar](../controls/SkUiCalendar.md#how-it-works)). The date and time pickers' month names, AM / PM, the order of their wheels and their fields' texts come from `CultureInfo.CurrentCulture` (read when the field's value changes and at each opening), not from `SkUiStrings`.
 
+**The platform's date and time settings (1.19).** While `CultureInfo.CurrentCulture` is the culture .NET made from the device's locale (the app has not set its own), the pickers and the calendar take the date and time patterns .NET leaves out from the platform, as the native pickers do:
+
+- **iOS and Mac Catalyst:** .NET builds the culture from the locale's language and region only, so a region override (System Settings' region when it differs from the language's: `en_US@rg=plzzzz` is English with Poland's formats), the 24-hour setting and the first day of the week were lost. The short date comes from Apple's `yMd` template and the long date from the full style, as MAUI's own picker writes `"d"` and `"D"`; the short and long times from Apple's short and medium time styles; the first day of the week from the current calendar. A short date format the user typed in System Settings is not used (the native picker does not use it either).
+- **Android:** the 24-hour setting decides the short and long time patterns (`DateFormat.is24HourFormat`; .NET reads the locale but not that setting).
+- **Windows:** nothing changes; .NET already applies the user's format overrides.
+
+Standard formats (`"d"`, `"D"`, `"t"`, `"T"`, `"g"`, …), the default wheels (their order, a 24-hour clock) and the calendar's first day follow these patterns; custom formats (`"dd MMM yyyy"`) are the app's. A settings change shows in the next text or popup. An app that sets `CultureInfo.CurrentCulture` itself keeps that culture's own patterns.
+
 ## How to translate
 
 **Set the texts** of an instance and make it current, at startup or on a language switch:

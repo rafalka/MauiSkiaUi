@@ -36,6 +36,7 @@ public sealed class TimePickerDemoPage : ComponentDemoPage
         _skia.Opened += (_, _) => { _opened++; Status(); };
         _skia.Closed += (_, _) => { _closed++; Status(); };
 
+        Choice("Formatting culture", DemoCultures.Names, DemoCultures.Device, value => DemoCultures.Apply(value, RewriteFields), () => DemoCultures.Current);
         Choice(nameof(TimePicker.Format), [ShortFormat, LongFormat, TwentyFour, Twelve], ShortFormat,
             value => { _skia.Format = value; _native.Format = value; }, () => _skia.Format, () => _native.Format);
         Choice(nameof(SkUiTimePicker.WheelFormat), [CultureWheels, TwentyFour, Twelve, Seconds], CultureWheels,
@@ -77,6 +78,22 @@ public sealed class TimePickerDemoPage : ComponentDemoPage
         _skia.MinimumTime = TimeSpan.Zero;
         _skia.MaximumTime = maximum;
         _skia.MinimumTime = minimum;
+    }
+
+    /// <summary>Both fields write their text again in the new culture (a format set again; the controls don't follow a culture change).</summary>
+    private void RewriteFields()
+    {
+        var format = _skia.Format;
+        _skia.Format = "o";
+        _native.Format = "o";
+        _skia.Format = format;
+        _native.Format = format;
+    }
+
+    protected override void OnDisappearing()
+    {
+        DemoCultures.Restore();
+        base.OnDisappearing();
     }
 
     private void Status() => Feedback($"Time {_skia.Time?.ToString(@"hh\:mm\:ss") ?? "null"} · opened {_opened}, closed {_closed}",

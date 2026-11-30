@@ -7,7 +7,7 @@ A drawn time picker with **MAUI's `TimePicker` API**: change the XAML prefix of 
 ## MAUI's rules
 
 - `Time` (`TimeSpan?`, two-way) is **midnight** by default, a time of a day (0 to less than 24 hours; other values are ignored with a warning, `SetTime` throws), and `null` for none (the field shows `Placeholder`, else `Title`).
-- `Format` (default `"t"`, the culture's short time) is the field's .NET time format, applied to the time of a day as MAUI's (`"T"`, `"HH:mm"`, `"h:mm tt"`).
+- `Format` (default `"t"`, the culture's short time) is the field's .NET time format, applied to the time of a day as MAUI's (`"T"`, `"HH:mm"`, `"h:mm tt"`). `"t"`, `"T"` and the default wheels follow the device's 24-hour setting on iOS, Mac Catalyst and Android, and Apple's region override ([Localization](../design/Localization.md)).
 - `TimeSelected` (MAUI's `TimeChangedEventArgs`: `OldTime`, `NewTime`) on every change; `IsOpen` with `Opened` / `Closed` of MAUI's types (`TimePickerOpenedEventArgs`, `TimePickerClosedEventArgs`).
 - SkiaUi keeps `Time` between `MinimumTime` (default 0:00) and `MaximumTime` (default 23:59:59), as the date picker keeps its date. A time between the wheels' steps stays as the app set it; the wheels show the step before it.
 

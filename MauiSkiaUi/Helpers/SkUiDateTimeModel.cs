@@ -122,12 +122,15 @@ internal sealed class SkUiDateTimeModel
     /// <summary>What the wheels are built from changed: an open popup closes (the next one has the change).</summary>
     public void WheelsChanged() => _model.Close();
 
-    /// <summary>The value in <see cref="Format"/> and the current culture (a format it cannot use: the default one); <c>null</c> without a value.</summary>
+    /// <summary>
+    /// The value in <see cref="Format"/> and the current culture with the platform's date and time settings
+    /// (<see cref="SkUiDateTimeCulture"/>; a format it cannot use: the default one); <c>null</c> without a value.
+    /// </summary>
     private string? FieldText()
     {
         if (Value is not { } value)
             return null;
-        var culture = CultureInfo.CurrentCulture;
+        var culture = SkUiDateTimeCulture.Current;
         try
         {
             return value.ToString(Format, culture);
@@ -142,7 +145,7 @@ internal sealed class SkUiDateTimeModel
     {
         var settings = new SkUiDateTimeSettings(Kind, WheelFormat, Minimum, Maximum, Value, Highlighted, HourInterval, MinuteInterval,
             SecondInterval, BlackoutDates, DateEnabled, Loop, ShowsHeaders);
-        var wheels = SkUiDateTimeWheels.Create(settings, CultureInfo.CurrentCulture, SkUiStrings.Current);
+        var wheels = SkUiDateTimeWheels.Create(settings, SkUiDateTimeCulture.Current, SkUiStrings.Current);
         // Weak: a request kept by a presenter (a popup still shown after its page went) keeps no picker alive.
         var weak = new WeakReference<SkUiDateTimeModel>(this);
         if (ShowsCalendar && Kind == SkUiDateTimeKind.DateAndTime)
