@@ -23,6 +23,7 @@ public sealed class ChipGroupDemoPage : ComponentDemoPage
         Toggle(nameof(SkUiChipGroup.Wraps), true, value => filters.Wraps = value, () => filters.Wraps);
         Choice(nameof(SkUiChipGroup.SelectionMode), Enum.GetValues<SkUiChipSelectionMode>(), SkUiChipSelectionMode.Multiple, value => filters.SelectionMode = value,
             () => filters.SelectionMode);
+        Toggle(nameof(SkUiChipGroup.ShowsChecks), true, value => filters.ShowsChecks = value, () => filters.ShowsChecks);
         Choice(nameof(SkUiChipGroup.ChipKind), Enum.GetValues<SkUiChipKind>(), SkUiChipKind.Filter, value => filters.ChipKind = value, () => filters.ChipKind);
         Number(nameof(SkUiChipGroup.Spacing), 0, 24, 8, value => filters.Spacing = value, () => filters.Spacing);
         AddEditor("Recipients (input chips, ×)", recipients, property: false);

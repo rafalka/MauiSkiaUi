@@ -269,7 +269,7 @@ public sealed record SkUiUriImageSource : SkUiImageSource
         }
         // Only bytes that decode are kept: a corrupt response must not stay in the cache for its validity.
         if (useDisk && !fromDisk)
-            SkUiImageDiskCache.Write(diskKey, bytes);
+            context.DiskWrite = SkUiImageDiskCache.Write(diskKey, bytes);
         return decoded;
     }
 }

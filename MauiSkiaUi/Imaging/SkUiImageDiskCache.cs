@@ -40,12 +40,15 @@ internal static class SkUiImageDiskCache
         }
     }
 
-    /// <summary>Stores <paramref name="bytes"/> for <paramref name="key"/> in the background; failures only skip caching.</summary>
-    internal static void Write(string key, byte[] bytes)
+    /// <summary>
+    /// Stores <paramref name="bytes"/> for <paramref name="key"/> in the background; failures only skip caching. The task ends
+    /// when the file is in place (or skipped) and never faults; views do not wait for it, a preload does.
+    /// </summary>
+    internal static Task Write(string key, byte[] bytes)
     {
         if (SkUiImageCache.DiskCacheMaxBytes <= 0)
-            return;
-        _ = Task.Run(() =>
+            return Task.CompletedTask;
+        return Task.Run(() =>
         {
             try
             {

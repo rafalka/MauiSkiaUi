@@ -12,6 +12,7 @@ public sealed class ChipsDemoPage : ComponentDemoPage
         chip.Removed += (_, _) => Feedback("Removed");
         Choice(nameof(SkUiChip.Kind), Enum.GetValues<SkUiChipKind>(), SkUiChipKind.Filter, value => chip.Kind = value, () => chip.Kind);
         Toggle(nameof(SkUiChip.IsSelected), false, value => chip.IsSelected = value, () => chip.IsSelected);
+        Toggle(nameof(SkUiChip.ShowsCheck), true, value => chip.ShowsCheck = value ? null : false, () => chip.ShowsCheck ?? true);
         Toggle(nameof(SkUiChip.ShowsRemoveButton), false, value => chip.ShowsRemoveButton = value, () => chip.ShowsRemoveButton);
         Text(nameof(SkUiChip.BadgeText), "", value => chip.BadgeText = string.IsNullOrEmpty(value) ? null : value, () => chip.BadgeText ?? "");
         ColorEditor(nameof(SkUiChip.BadgeColor), SkUiColors.ButtonBackground, value => chip.BadgeColor = value, () => chip.BadgeColor ?? SkUiColors.ButtonBackground);

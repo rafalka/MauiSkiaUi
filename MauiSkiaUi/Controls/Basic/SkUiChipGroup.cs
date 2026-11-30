@@ -28,6 +28,7 @@ public class SkUiChipGroup : SkUiView, ISkUiKeyHandler
     private bool _wraps = true;
     private double _spacing = 8;
     private double _rowSpacing = 8;
+    private bool _showsChecks = true;
     private Thickness _padding;
     private bool _syncing;
     private IReadOnlyList<object> _lastSelection = [];
@@ -83,6 +84,10 @@ public class SkUiChipGroup : SkUiView, ISkUiKeyHandler
         validateValue: SkUiValidate.NonNegative,
         propertyChanged: (view, _, value) => ((SkUiChipGroup)view).OnRowSpacingChanged((double)value));
 
+    /// <summary>Bindable <see cref="ShowsChecks"/>.</summary>
+    public static readonly BindableProperty ShowsChecksProperty = BindableProperty.Create(nameof(ShowsChecks), typeof(bool), typeof(SkUiChipGroup), true,
+        propertyChanged: (view, _, value) => ((SkUiChipGroup)view).OnShowsChecksChanged((bool)value));
+
     /// <summary>Bindable <see cref="Padding"/>.</summary>
     public static readonly BindableProperty PaddingProperty = BindableProperty.Create(nameof(Padding), typeof(Thickness), typeof(SkUiChipGroup), default(Thickness),
         validateValue: SkUiValidate.ThicknessValue,
@@ -130,6 +135,12 @@ public class SkUiChipGroup : SkUiView, ISkUiKeyHandler
 
     /// <summary>The gap between rows, in DIPs (default 8).</summary>
     public double RowSpacing { get => (double)GetValue(RowSpacingProperty); set => SetValue(RowSpacingProperty, value); }
+
+    /// <summary>
+    /// Whether selected chips show a check before their text (default <c>true</c>); <c>false</c>: the selection shows only by the
+    /// chips' colors (<see cref="SkUiChip.ShowsCheck"/> for the chips that do not set their own, e.g. from an implicit style).
+    /// </summary>
+    public bool ShowsChecks { get => (bool)GetValue(ShowsChecksProperty); set => SetValue(ShowsChecksProperty, value); }
 
     /// <summary>Space around the chips; in a scrolling row it scrolls with them (the row's edge insets).</summary>
     public Thickness Padding { get => (Thickness)GetValue(PaddingProperty); set => SetValue(PaddingProperty, value); }
@@ -182,6 +193,9 @@ public class SkUiChipGroup : SkUiView, ISkUiKeyHandler
     /// <summary>Sets <see cref="RowSpacing"/>.</summary>
     public SkUiChipGroup SetRowSpacing(double value) { SkUiValidate.ThrowIfNegativeOrNotFinite(value, nameof(value)); RowSpacing = value; return this; }
 
+    /// <summary>Sets <see cref="ShowsChecks"/> (same as the property setter).</summary>
+    public SkUiChipGroup SetShowsChecks(bool value) { ShowsChecks = value; return this; }
+
     /// <summary>Sets <see cref="Padding"/>.</summary>
     public SkUiChipGroup SetPadding(Thickness value) { SkUiValidate.ThrowIfNotThickness(value, nameof(value)); Padding = value; return this; }
 
@@ -216,6 +230,16 @@ public class SkUiChipGroup : SkUiView, ISkUiKeyHandler
         foreach (var chip in _chips)
             chip.OnGroupModeChanged(); // a check shows or goes; read as a toggle or a button
         InvalidateSemantics();
+    }
+
+    /// <summary>Read by the chips while measured and drawn (<see cref="SkUiChip.EffectiveShowsCheck"/>).</summary>
+    internal bool ShowsChecksValue => _showsChecks;
+
+    private void OnShowsChecksChanged(bool value)
+    {
+        _showsChecks = value;
+        foreach (var chip in _chips)
+            chip.OnGroupModeChanged(); // a check shows or goes, with its room
     }
 
     private void OnSelectedItemChanged(object? old, object? value)

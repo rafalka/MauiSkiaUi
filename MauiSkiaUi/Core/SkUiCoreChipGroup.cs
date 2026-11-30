@@ -29,6 +29,7 @@ public class SkUiCoreChipGroup : SkUiCoreNode, ISkUiKeyHandler
     private bool _wraps = true;
     private double _spacing = 8;
     private double _rowSpacing = 8;
+    private bool _showsChecks = true;
     private Thickness _padding;
     private bool _syncing;
 
@@ -61,6 +62,9 @@ public class SkUiCoreChipGroup : SkUiCoreNode, ISkUiKeyHandler
 
     /// <summary>The gap between rows, in DIPs (default 8).</summary>
     public double RowSpacing { get => _rowSpacing; set => SetRowSpacing(value); }
+
+    /// <summary>Whether selected chips show a check (default <c>true</c>), for the chips that do not set <see cref="SkUiCoreChip.ShowsCheck"/>.</summary>
+    public bool ShowsChecks { get => _showsChecks; set => SetShowsChecks(value); }
 
     /// <summary>Space around the chips; in a scrolling row it scrolls with them.</summary>
     public Thickness Padding { get => _padding; set => SetPadding(value); }
@@ -123,6 +127,15 @@ public class SkUiCoreChipGroup : SkUiCoreNode, ISkUiKeyHandler
         foreach (var chip in _chips)
             chip.OnGroupModeChanged(); // a check shows or goes; read as a toggle or a button
         InvalidateSemantics();
+        return this;
+    }
+
+    /// <summary>Sets <see cref="ShowsChecks"/>.</summary>
+    public SkUiCoreChipGroup SetShowsChecks(bool value)
+    {
+        if (SetProperty(ref _showsChecks, value, nameof(ShowsChecks)))
+            foreach (var chip in _chips)
+                chip.OnGroupModeChanged(); // a check shows or goes, with its room
         return this;
     }
 

@@ -84,12 +84,36 @@ internal sealed class SkUiMetalView : UIView
         var scale = Window?.Screen.Scale ?? UIScreen.MainScreen.Scale;
         var layer = (CAMetalLayer)Layer;
         layer.ContentsScale = scale;
-        var size = new CGSize(Math.Max(1, Math.Round(Bounds.Width * scale)), Math.Max(1, Math.Round(Bounds.Height * scale)));
+        // Within the GPU's texture limit: past it Core Animation aborts (iOS 26) or hands out no drawable (iOS 27), #155.
+        var max = SkUiMetalRenderLoop.MaxDrawableSize;
+        var pixels = SkUiDrawableLimit.Fit(Bounds.Width, Bounds.Height, scale, max);
+        if (pixels.Reduced != _reduced)
+        {
+            _reduced = pixels.Reduced;
+            // Reduced: the layer stretches the fewer pixels over the view. Otherwise top-left, as the compositor expects while the
+            // root's layout and the view's size disagree for a frame (it keeps the root's scale instead of stretching it).
+            ContentMode = pixels.Reduced ? UIViewContentMode.ScaleToFill : UIViewContentMode.TopLeft;
+            if (pixels.Reduced)
+                ReportReduced(scale, max, pixels);
+        }
+        var size = new CGSize(pixels.Width, pixels.Height);
         if (layer.DrawableSize != size)
         {
             layer.DrawableSize = size;
             _surface.RequestRender();
         }
+    }
+
+    private bool _reduced;
+
+    /// <summary>Once each time the view grows past the limit: the content is drawn softer, and how to avoid it.</summary>
+    private void ReportReduced(nfloat scale, int max, SkUiDrawableLimit.Pixels pixels)
+    {
+        var message = $"SkiaUi: a drawn view of {Bounds.Width:0}×{Bounds.Height:0} pt needs {Bounds.Width * scale:0}×{Bounds.Height * scale:0} px at {scale:0.##}x, "
+                      + $"past the GPU's {max} px limit: it is drawn at {pixels.Width}×{pixels.Height} px, softer. Scroll long drawn content in "
+                      + "SkUiScrollView or SkUiCollectionView (a viewport-sized surface), not in a MAUI ScrollView.";
+        Trace.WriteLine(message);
+        SkUiDiagnostics.Write(message);
     }
 
     public override void MovedToWindow()
@@ -713,6 +737,15 @@ internal sealed class SkUiMetalSurface : IDisposable
         if (_renderer is null || _disposed)
             return false;
         Interlocked.Exchange(ref _needsFrame, 0);
+        // Core Animation resizes the drawable with the layer's bounds before the view's layout limits it (SkUiMetalView.LayoutSubviews):
+        // a drawable past the GPU's limit would abort the app (iOS 26) or come back nil, so this frame waits for that layout (#155).
+        var drawableSize = _layer.DrawableSize;
+        var max = SkUiMetalRenderLoop.MaxDrawableSize;
+        if (drawableSize.Width > max || drawableSize.Height > max)
+        {
+            Interlocked.Exchange(ref _needsFrame, 1);
+            return false;
+        }
         // Acquired outside the frame lock: it can block for a vsync, and detaching must not wait for that.
         using var drawable = _layer.NextDrawable();
         if (drawable is null)
@@ -789,6 +822,19 @@ internal static class SkUiMetalRenderLoop
     private static NSObject? _foregroundObserver;
 
     internal static IMTLDevice Device => LazyDevice.Value;
+
+    // Core Animation's drawable limit: 8192 px per side in the iOS Simulator ("device limit 8192") and on Apple1 / Apple2 GPUs
+    // (A7, A8); 16384 on Apple3 and later and on Macs.
+#if IOS
+    private static readonly Lazy<int> LazyMaxDrawableSize = new(() =>
+        Runtime.Arch == Arch.SIMULATOR ? 8192 : Device.SupportsFamily(MTLGpuFamily.Apple3) ? 16384 : 8192);
+#else
+    private static readonly Lazy<int> LazyMaxDrawableSize = new(() =>
+        Device.SupportsFamily(MTLGpuFamily.Apple3) || Device.SupportsFamily(MTLGpuFamily.Mac2) ? 16384 : 8192);
+#endif
+
+    /// <summary>The largest drawable side, in pixels, Core Animation allocates on this device.</summary>
+    internal static int MaxDrawableSize => LazyMaxDrawableSize.Value;
 
     internal static void Register(SkUiMetalSurface surface)
     {
