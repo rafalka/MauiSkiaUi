@@ -81,9 +81,30 @@ public sealed class IosLookPopupPlacementTests : IDisposable
         Assert.Equal(SkUiPopupPlacement.BottomPane, request.Placement);
         Assert.Equal(400, request.Bounds.Width, 3);
         Assert.Equal(800, request.Bounds.Bottom, 3);
+        // The list shows as iOS's wheel.
+        Assert.IsType<SkUiColumnsPopup>(request.Content);
     }
 
-    private static void Open(SkUiPicker picker)
+    [Fact]
+    public void EveryKindOfPickerKeepingTheDefaultIsDockedAtTheBottomOnAnIPhone()
+    {
+        DefaultSkUiLook.PhoneOverride.Value = true;
+        SkUiLook.Current = new IosSkUiLook();
+        SkUiPickerBase[] pickers =
+        [
+            new SkUiDatePicker(),
+            new SkUiTimePicker(),
+            new SkUiMultiColumnPicker().AddColumn(new SkUiPickerColumn { ItemsSource = Fruits })
+        ];
+        foreach (var picker in pickers)
+        {
+            Open(picker);
+            Assert.Equal(SkUiPopupPlacement.BottomPane, _presenter.Current!.Placement);
+            picker.IsOpen = false;
+        }
+    }
+
+    private static void Open(SkUiPickerBase picker)
     {
         var stack = new SkUiVerticalStackLayout { Padding = new Thickness(10, 20) };
         stack.Children.Add(picker);

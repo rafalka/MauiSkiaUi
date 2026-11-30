@@ -262,7 +262,7 @@ public sealed class LookAndColorSchemePage : ContentPage
                     "Android: underlined fields; iOS: a wheel in a bottom pane, the default on phones), how picker " +
                     "fields draw (Default: the platform look's, an outline in the common look) and where pickers that do not set " +
                     "PopupPlacement open their list (Default: anchored on desktops and tablets, in the window on phones, a bottom pane " +
-                    "with the iOS look; BottomPane: " +
+                    "on phones with the iOS look; BottomPane: " +
                     "docked to the window's bottom edge with a close button)."),
                 _platformLookPicker,
                 _pickerFieldPicker,
