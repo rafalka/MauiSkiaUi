@@ -242,6 +242,20 @@ public sealed class SkUiCalendarMarker
     /// </summary>
     public double Size { get; init; }
 
+    /// <summary>
+    /// What screen readers say for the mark, after the day's date and state (#159), for any kind: a bar's "Shift", a dot's "Time off".
+    /// Nothing is drawn for it. <c>null</c>: a caption reads its <see cref="Text"/>, other kinds are silent; an empty string silences a
+    /// caption too.
+    /// </summary>
+    public string? Description { get; init; }
+
+    /// <summary>
+    /// A copy of this mark that screen readers read as <paramref name="description"/> (<see cref="Description"/>, #159), for the
+    /// factories: <c>SkUiCalendarMarker.Bar(shiftColor).WithDescription("Shift")</c>.
+    /// </summary>
+    public SkUiCalendarMarker WithDescription(string? description) =>
+        new() { Kind = Kind, Color = Color, Text = Text, FontFamily = FontFamily, Source = Source, Size = Size, Description = description };
+
     /// <summary>A dot of <paramref name="color"/>.</summary>
     public static SkUiCalendarMarker Dot(Color? color = null) => new() { Kind = SkUiCalendarMarkerKind.Dot, Color = color };
 
@@ -289,6 +303,12 @@ public sealed class SkUiCalendarDayStyle
 
     /// <summary>Marks in the area under the number (dots, bars, icons, captions), or <c>null</c>.</summary>
     public IReadOnlyList<SkUiCalendarMarker>? Markers { get; init; }
+
+    /// <summary>
+    /// What screen readers say for the whole day, after its date and state and before its markers' descriptions (#159), without
+    /// drawing anything: "Public holiday", "Fully booked". <c>null</c> or empty: nothing.
+    /// </summary>
+    public string? Description { get; init; }
 }
 
 /// <summary>

@@ -207,17 +207,18 @@ public sealed class CalendarDemoPage : ComponentDemoPage
 
     /// <summary>
     /// Sample events keyed on the day of the month: shifts, time off and vacation as bars (a legend under a month), birthdays as
-    /// a glyph, holidays as a caption and a tint, a cancelled day struck through.
+    /// a glyph, holidays as a caption and a tint, a cancelled day struck through. Descriptions (#159) tell screen readers what the
+    /// bars, dots, the glyph and the struck-through day mean.
     /// </summary>
     private static SkUiCalendarDayStyle? EventStyle(DateTime day) => day.Day switch
     {
-        2 or 9 or 16 or 23 or 30 or 4 => new SkUiCalendarDayStyle { Markers = [SkUiCalendarMarker.Bar(Shift)] },
-        5 or 12 => new SkUiCalendarDayStyle { Markers = [SkUiCalendarMarker.Bar(TimeOff)] },
-        26 or 27 => new SkUiCalendarDayStyle { Markers = [SkUiCalendarMarker.Bar(Vacation)] },
-        7 => new SkUiCalendarDayStyle { Markers = [SkUiCalendarMarker.Glyph("★", color: Vacation), SkUiCalendarMarker.Dot(Shift)] },
+        2 or 9 or 16 or 23 or 30 or 4 => new SkUiCalendarDayStyle { Markers = [SkUiCalendarMarker.Bar(Shift).WithDescription("Shift")] },
+        5 or 12 => new SkUiCalendarDayStyle { Markers = [SkUiCalendarMarker.Bar(TimeOff).WithDescription("Time off")] },
+        26 or 27 => new SkUiCalendarDayStyle { Markers = [SkUiCalendarMarker.Bar(Vacation).WithDescription("Vacation")] },
+        7 => new SkUiCalendarDayStyle { Markers = [SkUiCalendarMarker.Glyph("★", color: Vacation).WithDescription("Birthday"), SkUiCalendarMarker.Dot(Shift).WithDescription("Shift")] },
         14 => new SkUiCalendarDayStyle { Markers = [SkUiCalendarMarker.Caption("Holiday", Colors.Crimson)], BackgroundColor = Color.FromArgb("#FEE2E2") },
-        19 => new SkUiCalendarDayStyle { Markers = [SkUiCalendarMarker.Dot(Shift), SkUiCalendarMarker.Dot(TimeOff), SkUiCalendarMarker.Dot(Vacation)] },
-        21 => new SkUiCalendarDayStyle { IsStrikethrough = true, TextColor = Colors.Gray },
+        19 => new SkUiCalendarDayStyle { Markers = [SkUiCalendarMarker.Dot(Shift).WithDescription("Shift"), SkUiCalendarMarker.Dot(TimeOff).WithDescription("Time off"), SkUiCalendarMarker.Dot(Vacation).WithDescription("Vacation")] },
+        21 => new SkUiCalendarDayStyle { IsStrikethrough = true, TextColor = Colors.Gray, Description = "Cancelled" },
         _ => null
     };
 
@@ -236,9 +237,9 @@ public sealed class CalendarDemoPage : ComponentDemoPage
     };
     private static readonly SkUiCalendarDayStyle Birthday = new()
     {
-        Markers = [SkUiCalendarMarker.Caption("Standup", Shift), SkUiCalendarMarker.Image(Avatar), SkUiCalendarMarker.Dot(Vacation)]
+        Markers = [SkUiCalendarMarker.Caption("Standup", Shift), SkUiCalendarMarker.Image(Avatar).WithDescription("Birthday"), SkUiCalendarMarker.Dot(Vacation).WithDescription("Vacation")]
     };
-    private static readonly SkUiCalendarDayStyle Offsite = new() { Markers = [SkUiCalendarMarker.Bar(Vacation), SkUiCalendarMarker.Caption("Offsite", Vacation)] };
+    private static readonly SkUiCalendarDayStyle Offsite = new() { Markers = [SkUiCalendarMarker.Bar(Vacation).WithDescription("Vacation"), SkUiCalendarMarker.Caption("Offsite", Vacation)] };
 
     /// <summary>A month of a team's events for the event lines: standups on weekdays, a busy Thursday, birthdays with an avatar.</summary>
     private static SkUiCalendarDayStyle? MonthViewStyle(DateTime day) => day.Day switch

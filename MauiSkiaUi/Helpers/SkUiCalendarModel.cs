@@ -1743,20 +1743,29 @@ internal sealed class SkUiCalendarModel(ISkUiCalendarHost host)
             (false, true) => strings.SelectedStateText,
             _ => null
         };
-        return Captions(date) is { } captions ? state is null ? captions : string.Concat(state, ", ", captions) : state;
+        return Spoken(date) is { } spoken ? state is null ? spoken : string.Concat(state, ", ", spoken) : state;
     }
 
-    /// <summary>The captions of a day's markers (its events), as screen readers read them after its state, or <c>null</c> (1.15).</summary>
-    private string? Captions(DateTime date)
+    /// <summary>
+    /// What screen readers read for a day's style after its state, or <c>null</c>: the day's <see cref="SkUiCalendarDayStyle.Description"/>,
+    /// then each marker's <see cref="SkUiCalendarMarker.Description"/>, or a caption's text when it has none (1.15; descriptions #159).
+    /// </summary>
+    private string? Spoken(DateTime date)
     {
-        if (StyleOf(date)?.Markers is not { Count: > 0 } markers)
+        if (StyleOf(date) is not { } style)
             return null;
-        string? captions = null;
+        var spoken = style.Description is { Length: > 0 } description ? description : null;
+        if (style.Markers is not { Count: > 0 } markers)
+            return spoken;
         foreach (var marker in markers)
-            if (marker.Kind == SkUiCalendarMarkerKind.Caption && marker.Text is { Length: > 0 } text)
-                captions = captions is null ? text : string.Concat(captions, ", ", text);
-        return captions;
+            if (SpokenText(marker) is { Length: > 0 } text)
+                spoken = spoken is null ? text : string.Concat(spoken, ", ", text);
+        return spoken;
     }
+
+    /// <summary>A marker's spoken text: its description when set (an empty one silences a caption), else a caption's text.</summary>
+    private static string? SpokenText(SkUiCalendarMarker marker) =>
+        marker.Description ?? (marker.Kind == SkUiCalendarMarkerKind.Caption ? marker.Text : null);
 
     /// <summary>A screen reader activated a part (<see cref="AddParts"/>); returns whether it acted.</summary>
     public bool OnSemanticsPartAction(int part, SkUiSemanticsActions action)
@@ -1800,8 +1809,8 @@ internal sealed class SkUiCalendarModel(ISkUiCalendarHost host)
             parts.Add(strings.SelectedStateText);
         if (!IsChoosable(date))
             parts.Add(strings.UnavailableStateText);
-        if (Captions(date) is { } captions)
-            parts.Add(captions);
+        if (Spoken(date) is { } spoken)
+            parts.Add(spoken);
         return string.Join(", ", parts);
     }
 

@@ -154,15 +154,16 @@ public sealed class TeamCalendarSample : SamplePage, ISample
         else
         {
             if (away)
-                markers.Add(SkUiCalendarMarker.Bar(OutOfOfficeColor));
+                markers.Add(SkUiCalendarMarker.Bar(OutOfOfficeColor).WithDescription("Out of office")); // read by screen readers, not drawn
             if (appointments is not null)
-                markers.AddRange(appointments.Take(3).Select(appointment => SkUiCalendarMarker.Dot(ColorOf(appointment.Category))));
+                markers.AddRange(appointments.Take(3).Select(appointment => SkUiCalendarMarker.Dot(ColorOf(appointment.Category)).WithDescription(appointment.Title)));
         }
         return new SkUiCalendarDayStyle
         {
             TextColor = holiday is not null ? HolidayColor : null,
             FontAttributes = holiday is not null ? FontAttributes.Bold : null,
             BackgroundColor = away ? OutOfOfficeBackground : null,
+            Description = away && holiday is not null ? "Out of office" : null, // the holiday drew no bar to say it
             Markers = markers
         };
     }

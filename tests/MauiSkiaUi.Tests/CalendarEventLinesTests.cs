@@ -163,6 +163,122 @@ public sealed class CalendarEventLinesTests : IDisposable
         Assert.Null(parts.Single(part => part.Label == "Thursday, November 12, 2026").Value);
     }
 
+    private static readonly Color ShiftColor = Colors.Green;
+
+    /// <summary>Days marked with bars and dots that say what they are (#159), a day described as a whole, a caption read otherwise.</summary>
+    private static SkUiCalendarDayStyle? Described(DateTime day) => day.Day switch
+    {
+        3 => new SkUiCalendarDayStyle
+        {
+            Markers =
+            [
+                new SkUiCalendarMarker { Kind = SkUiCalendarMarkerKind.Bar, Color = ShiftColor, Description = "Shift" },
+                SkUiCalendarMarker.Bar(Colors.Orange).WithDescription("Time off"),
+                SkUiCalendarMarker.Dot(Colors.Red), // no description: silent
+            ]
+        },
+        4 => new SkUiCalendarDayStyle
+        {
+            Description = "Public holiday",
+            Markers = [new SkUiCalendarMarker { Kind = SkUiCalendarMarkerKind.Caption, Text = "Xmas", Description = "Christmas" }]
+        },
+        5 => new SkUiCalendarDayStyle { Description = "", Markers = [new SkUiCalendarMarker { Kind = SkUiCalendarMarkerKind.Caption, Text = "Off", Description = "" }] },
+        6 => new SkUiCalendarDayStyle { Description = "Fully booked" },
+        _ => null
+    };
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ScreenReadersReadMarkerAndDayDescriptionsWithoutDrawingThem(bool core)
+    {
+        SkUiView root;
+        ISkUiAccessibleNode accessible;
+        if (core)
+        {
+            var calendar = new SkUiCoreCalendar().SetDisplayDate(November).SetFirstDayOfWeek(DayOfWeek.Monday).SetSelectedDate(new DateTime(2026, 11, 3))
+                .SetDayStyle(Described);
+            root = new SkUiCoreHost().SetContent(calendar);
+            accessible = calendar;
+        }
+        else
+        {
+            var calendar = new SkUiCalendar { DisplayDate = November, FirstDayOfWeek = DayOfWeek.Monday, SelectedDate = new DateTime(2026, 11, 3), DayStyle = Described };
+            var stack = new SkUiVerticalStackLayout();
+            stack.Children.Add(calendar);
+            root = stack;
+            accessible = calendar;
+        }
+        SkUiTestHelpers.Arrange(root, Width, 600);
+        var parts = SkUiSemanticsTree.Build(root).Flatten().Where(node => ReferenceEquals(node.Source, accessible) && node.PartIndex >= 0).ToList();
+        string? Value(string label) => parts.Single(part => part.Label == label).Value;
+        Assert.Equal("Selected, Shift, Time off", Value("Tuesday, November 3, 2026"));
+        Assert.Equal("Public holiday, Christmas", Value("Wednesday, November 4, 2026")); // the description replaces the caption's text
+        Assert.Null(Value("Thursday, November 5, 2026")); // empty descriptions silence the day and its caption
+        Assert.Equal("Fully booked", Value("Friday, November 6, 2026"));
+
+        // The focused day, as the calendar element reads it.
+        var info = new SkUiSemanticsInfo();
+        accessible.GetSemantics(info);
+        Assert.Equal("Tuesday, November 3, 2026, Selected, Shift, Time off", info.Value);
+    }
+
+    [Fact]
+    public void WithDescriptionCopiesTheMarker()
+    {
+        var source = SkUiImageSource.FromVectorText("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1'/>");
+        var marker = new SkUiCalendarMarker
+        {
+            Kind = SkUiCalendarMarkerKind.Image, Color = Colors.Red, Text = "T", FontFamily = "F", Source = source, Size = 12, Description = "Old"
+        };
+        var described = marker.WithDescription("Avatar");
+        Assert.NotSame(marker, described);
+        Assert.Equal("Old", marker.Description);
+        Assert.Equal((SkUiCalendarMarkerKind.Image, Colors.Red, "T", "F", source, 12d, "Avatar"),
+            (described.Kind, described.Color, described.Text, described.FontFamily, described.Source, described.Size, described.Description));
+        Assert.Null(described.WithDescription(null).Description);
+        Assert.Equal("Shift", SkUiCalendarMarker.Bar(ShiftColor).WithDescription("Shift").Description);
+        // Every property but the description is copied, including ones added later.
+        var properties = typeof(SkUiCalendarMarker).GetProperties();
+        Assert.Equal(7, properties.Length); // a new property: give it a non-default value above
+        foreach (var property in properties.Where(property => property.Name != nameof(SkUiCalendarMarker.Description)))
+        {
+            Assert.NotEqual(property.PropertyType.IsValueType ? Activator.CreateInstance(property.PropertyType) : null, property.GetValue(marker));
+            Assert.Equal(property.GetValue(marker), property.GetValue(described));
+        }
+    }
+
+    [Fact]
+    public void DescriptionsDrawNothing()
+    {
+        static SkUiCalendarDayStyle? Plain(DateTime day) => day.Day == 3
+            ? new SkUiCalendarDayStyle { Markers = [SkUiCalendarMarker.Bar(ShiftColor), SkUiCalendarMarker.Caption("Off", Colors.Blue)] }
+            : null;
+        static SkUiCalendarDayStyle? Spoken(DateTime day) => day.Day == 3
+            ? new SkUiCalendarDayStyle
+            {
+                Description = "Busy",
+                Markers =
+                [
+                    new SkUiCalendarMarker { Kind = SkUiCalendarMarkerKind.Bar, Color = ShiftColor, Description = "Shift" },
+                    new SkUiCalendarMarker { Kind = SkUiCalendarMarkerKind.Caption, Text = "Off", Color = Colors.Blue, Description = "Day off" },
+                ]
+            }
+            : null;
+        SKBitmap Draw(Func<DateTime, SkUiCalendarDayStyle?> style)
+        {
+            var calendar = new SkUiCalendar { DisplayDate = November, FirstDayOfWeek = DayOfWeek.Monday, FontFamily = SkUiTestHelpers.BundledFontFamily, DayStyle = style };
+            using var surface = new SkUiTestSurface(calendar, Width, 400);
+            surface.Frame(0);
+            return surface.Bitmap.Copy();
+        }
+        using var plain = Draw(Plain);
+        using var spoken = Draw(Spoken);
+        Assert.Equal(plain.Bytes, spoken.Bytes);
+        using var unmarked = Draw(_ => null);
+        Assert.NotEqual(plain.Bytes, unmarked.Bytes); // the markers themselves are drawn
+    }
+
     private static bool InkIn(SKBitmap bitmap, SKRect rect)
     {
         var background = bitmap.GetPixel((int)rect.Right - 1, (int)rect.Bottom - 1);
