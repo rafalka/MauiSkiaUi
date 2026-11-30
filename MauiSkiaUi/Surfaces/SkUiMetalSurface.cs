@@ -899,12 +899,13 @@ internal static class SkUiMetalRenderLoop
 
     // Core Animation's drawable limit: 8192 px per side in the iOS Simulator ("device limit 8192") and on Apple1 / Apple2 GPUs
     // (A7, A8); 16384 on Apple3 and later and on Macs.
-#if IOS
-    private static readonly Lazy<int> LazyMaxDrawableSize = new(() =>
-        Runtime.Arch == Arch.SIMULATOR ? 8192 : Device.SupportsFamily(MTLGpuFamily.Apple3) ? 16384 : 8192);
-#else
+    // Mac Catalyst first: its build defines only MACCATALYST (and __IOS__), not IOS, but the order keeps that from mattering.
+#if MACCATALYST
     private static readonly Lazy<int> LazyMaxDrawableSize = new(() =>
         Device.SupportsFamily(MTLGpuFamily.Apple3) || Device.SupportsFamily(MTLGpuFamily.Mac2) ? 16384 : 8192);
+#else
+    private static readonly Lazy<int> LazyMaxDrawableSize = new(() =>
+        Runtime.Arch == Arch.SIMULATOR ? 8192 : Device.SupportsFamily(MTLGpuFamily.Apple3) ? 16384 : 8192);
 #endif
 
     /// <summary>The largest drawable side, in pixels, Core Animation allocates on this device.</summary>
