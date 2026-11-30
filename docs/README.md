@@ -25,6 +25,7 @@
 | [Requirements](design/Requirements.md) | Goals, scope, principles, requirement status |
 | [Roadmap](design/Roadmap.md) | What shipped in each release, the next releases (1.16: scroll-linked effects; 1.17: carousel parity, segmented control and tab view) and the backlog |
 | [Review, November 2026](design/Review-2026-11.md) | A review of the architecture, the implementation and the .NET 10 / 11 and C# 14 / 15 feature use at 1.12.0, with ten proposed additions; its work packages are in the [review plan](design/ImplementationPlan-PerformanceAndControls.md) |
+| [Gallery findings, November 2026](design/Review-Gallery-2026-11.md) | What showing SkiaUi next to native controls in the .NET MAUI Gallery found at 1.18.0: fixes (two done, eleven open), and demo ideas taken from the gallery; input for the roadmap |
 
 Design docs, by mechanism:
 
