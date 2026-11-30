@@ -85,9 +85,9 @@ internal sealed class SkUiMetalView : UIView
     }
 
     // Core Animation resizes the drawable with the layer's bounds at once: limit it right after, not only in the next layout pass.
+    // Setters only: overriding the getters too would route every native read of the frame through managed code.
     public override CGRect Frame
     {
-        get => base.Frame;
         set
         {
             base.Frame = value;
@@ -97,7 +97,6 @@ internal sealed class SkUiMetalView : UIView
 
     public override CGRect Bounds
     {
-        get => base.Bounds;
         set
         {
             base.Bounds = value;
@@ -108,9 +107,10 @@ internal sealed class SkUiMetalView : UIView
     /// <summary>UI thread: the drawable for the view's size and scale, within the GPU's texture limit.</summary>
     internal void UpdateDrawableSize()
     {
-        // UIKit can set the frame while the base constructor runs, before this view's fields are.
+        // UIKit can set the frame while the base constructor runs, before this view's fields are; a layout the render thread
+        // asked for can arrive after the handler disposed the view.
         // ReSharper disable once ConditionIsAlwaysTrueOrFalseAccordingToNullableAPIContract
-        if (_surface is null)
+        if (_surface is null || Handle == NativeHandle.Zero)
             return;
         _surface.LayoutDone();
         var scale = Window?.Screen.Scale ?? UIScreen.MainScreen.Scale;
@@ -743,7 +743,7 @@ internal sealed class SkUiMetalSurface : IDisposable
             return;
         view.BeginInvokeOnMainThread(() =>
         {
-            if (_view.TryGetTarget(out var target))
+            if (!_disposed && _view.TryGetTarget(out var target))
                 target.UpdateDrawableSize();
         });
     }
