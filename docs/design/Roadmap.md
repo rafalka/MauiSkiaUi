@@ -200,6 +200,7 @@ Additive only. Picked on 28 November 2026: everything suggested for 1.19 except 
 - **Phase R, U, T, new controls:** range slider and rating (F6), autocomplete (F7, both layers), the pickers' tokens drawn as chips (and a token template, cut line inside the phase).
 - **Phase L, the virtual stack:** a public horizontal layout, `PrefetchDistance`, `QueryItemSize`, load-more in the engine; `VirtualScrollMode` and a Core twin (cut line).
 - **Phase S, the sheet finished:** a platform pane title, overlay masks (covered native views frozen while a drawn overlay covers them); a Core sheet (cut line).
+- **Gallery findings** ([Review-Gallery-2026-11.md](Review-Gallery-2026-11.md), D14 of the plan): MAUI's 14 pt default text on iOS and Mac and rounded surface roots (fixed); date and time text formatted by the platform (Apple's region override, 24-hour settings), `RotationX` / `RotationY`, `SkUiStackLayout` with a changing `Orientation` (phase A); `null` colors meaning the look's default and the Android app theme's primary color (phase C).
 
 ## Backlog (1.x)
 
@@ -221,6 +222,8 @@ Taken up when a real app needs it, roughly in this order within each area. Items
 ### MAUI parity
 
 - **MAUI 11 members:** built for [1.19](#1190-value-inputs-colors-that-follow-the-system-lists-and-the-sheet-finished-planned) (step A1): `BoxView.Fill`, `Editor.ReturnCommand` / `ReturnCommandParameter` (both layers, both frameworks), `LongPressGestureRecognizer` on drawn views (net11), `CancellationToken` overloads of the render-thread `AnimateAsync` / `SkUiViewAnimation.RunAsync`, and tests that controls follow `InvalidateStyle` / `InvalidateVisualStates` and a style taken off and put back. The parity test has no MAUI 11 gaps left.
+- **Collection view selection in 1.x** (the [gallery findings](Review-Gallery-2026-11.md#g5-collection-view-selection-types), G5; MAUI's own types are [held for 2.0](#held-for-20)): a public value converter between MAUI's `SelectionMode` and `SkUiSelectionMode` for bindings (their values differ, so a cast is wrong), and the migration checker inserting it.
+- **An empty optional date or time** (gallery G8): what MAUI 11's pickers show for a `null` `Date` / `Time` on each platform; the migration guide then says how to get it (SkiaUi shows `Placeholder`, else `Title`).
 - **Gesture recognizers on drawn views:** `PanGestureRecognizer` with `TouchPoints` other than 1 (reported and not run since 1.2).
 - **Labels:** span press feedback, HTML images, block indents; one fitted size for a group of labels.
 - **Templates:** button image tint.
@@ -259,7 +262,17 @@ Taken up when a real app needs it, roughly in this order within each area. Items
 - Recording Core-only subtrees off the UI thread (the look, the color scheme and the text and image caches would have to be safe to read from it); hit-testing against render-thread transforms while animations run.
 - Overlay masks, so drawn popups can cover hosted native controls (mostly WebView, media and maps now that text fields are drawn). (Overlay bookkeeping on Android: measured and fixed in 1.14, [Benchmarks.md](Benchmarks.md#114-overlay-bookkeeping-on-android-17-november-2026).) A first form (covered native views frozen while a drawn overlay covers them) is planned for [1.19](#1190-value-inputs-colors-that-follow-the-system-lists-and-the-sheet-finished-planned).
 - Windows GPU surfaces can still flash the window's backdrop for a frame when their swap chain panel changes size (rare since `SkUiSurfaceSlack`). `SKSwapChainPanel` handles a size change by presenting an empty buffer before the real frame (`pendingSizeChange` in SkiaSharp's `AngleSwapChainPanel`), and that blank can reach the screen. The fix needs a way around that swap: our own ANGLE panel, or a SkiaSharp change.
+- Shadows past the surface's edge (gallery G10): a surface root's shadow, and descendants' shadows reaching past the root, are cut where the native view ends. Whether a surface should grow by the shadow's extent and offset its drawing, as native shadows draw outside their view on iOS; touches hit testing and the native container's layout, so a design question first.
 - From the November 2026 review: a way for optional packages to take part in the look (today a package carries its own style object, as Markdown does).
+
+### Demo
+
+Ideas from the MAUI Gallery side-by-side spike ([gallery findings](Review-Gallery-2026-11.md#ideas-for-the-skiaui-demo); the culture switch, D7, is in 1.19's step A4):
+
+- Code for each comparison, MAUI and SkiaUi side by side, with the example's current option values filled in; the SkiaUi snippet generated from the MAUI one by the migration plugin's rules, which also tests them (D1).
+- Twins that follow each other two-way with an event log, so behavior parity shows, not only looks (D2); a Default / Styled switch that applies the same implicit styles to native and drawn controls (D3).
+- Smaller examples with option panels, several per control (D4); one snippet drawn in every look next to its code (D5).
+- A drawn-against-native check per example: text bounds compared within a tolerance (`maui devflow ui query --fields bounds`), and reference images per look diffed across releases (D6).
 
 ## Verification backlog
 
@@ -276,6 +289,7 @@ Device runs that are still open. How to run them: [Testing.md](Testing.md#device
 - **Hosted controls:** the manual checklist (soft keyboard, IME, WebView nesting) on devices and Windows.
 - **Controls:** the feel under a finger (a drag of the refresh view, the swipe view and the carousel; scroll bars and overscroll) and the avatar view on devices; frame times of the collection view (with memory at 10,000 items), virtual lists, swipe view, refresh view, carousel, expanders and a scrolling list of shimmering rows were measured in 1.14 ([Performance.md](../Performance.md#list-controls-on-devices)), which left two leads: the iPhone 8's heap rising across a bench run (a leak of surfaces removed from a live layout on iOS and Mac Catalyst, fixed in 1.14), and the S9 counting more frames than its screen shows; the pickers' presenters on Windows (the toolkit's anchored list was checked on 29 October 2026: frame, keyboard, dismissal), in landscape, on rotation and window resize, with screen readers; tooltips on Windows and iPad.
 - **Demo gallery:** a full pass on Android and an Apple device.
+- **MAUI Gallery side by side** ([findings](Review-Gallery-2026-11.md#device-coverage)): the 31 pages checked on Mac Catalyst only, on iOS and Android; Windows through the gallery's hosted crawl.
 - **Calendar (1.13):** frame times of a slide were measured on the Galaxy S9 and the iPhone 8 in 1.15 ([Performance.md](../Performance.md#calendar-on-devices)). Still open, by hand on both phones: the swipe's feel and settle, the pinch, a calendar inside a scroll view; TalkBack and VoiceOver on the calendar's element, each day's element and the header's; the keyboard on Mac Catalyst and Windows; the date pickers' calendar popup, the date and time popup and the range picker on each presenter (anchored, window, bottom pane).
 - **Inline picker wheels (1.12):** the feel of `SkUiPickerWheels` on a phone (a drag inside a scrolling page and a sheet, haptics), TalkBack and VoiceOver on each column; run with the calendar's checks.
 - **.NET 11 on devices (1.14 A7 step 4):** [Performance.md](../Performance.md) measured again on the Galaxy S9 and the iPhone 8 with the net11 build (CoreCLR on Android and iOS, cached interface dispatch on iOS), in the same session as the controls' frame-time checks above (B4).

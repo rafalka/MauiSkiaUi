@@ -18,7 +18,7 @@ The Mac used for the checks has the locale `en_US@rg=plzzzz` (English, region Po
 
 ## Summary
 
-Two bugs were found and fixed on the branch `apple-text-size-and-shaped-roots` (commit `17c5c47c`, in the changelog
+Two bugs were found and fixed on the branch `apple-text-size-and-shaped-roots` (commit `d4555f2c`, in the changelog
 under Unreleased); they need merging and a release. The rest is open. Most open items are parity details that a MAUI app
 moving to SkiaUi runs into on its first screen: dates in the wrong format, a slider thumb in the wrong color, a selection
 mode that does not bind.
