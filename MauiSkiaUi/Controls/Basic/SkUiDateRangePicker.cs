@@ -162,7 +162,7 @@ public class SkUiDateRangePicker : SkUiValuePicker<SkUiDateRange?>
     internal static string FormatRange(SkUiDateRange range, string? format)
     {
         // In the Gregorian calendar the popup's pages and titles use (Thai Buddhist and Hijri cultures).
-        var culture = SkUiCalendarGrid.Gregorian(SkUiDateTimeCulture.Current);
+        var culture = SkUiDateTimeCulture.Gregorian;
         object?[] parts = range.IsComplete ? [range.Start, range.LastDay, range.Days] : [range.Start, null, null];
         string text;
         try

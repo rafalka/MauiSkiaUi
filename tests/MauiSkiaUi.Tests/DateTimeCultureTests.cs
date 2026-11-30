@@ -60,7 +60,41 @@ public sealed class DateTimeCultureTests : IDisposable
     [InlineData("hh 'o''clock' a", "09 o'clock AM")]
     [InlineData("HH.mm.ss", "09.30.05")]
     public void UnicodePatternsBecomeDotNetFormats(string unicode, string expected) =>
-        Assert.Equal(expected, Morning.ToString(SkUiDateTimeCulture.FromUnicodePattern(unicode), CultureInfo.InvariantCulture));
+        Assert.Equal(expected, Morning.ToString(SkUiDateTimeCulture.FromUnicodePattern(unicode)!, CultureInfo.InvariantCulture));
+
+    [Theory]
+    [InlineData("aK:mm")] // Japanese 12-hour time: 午前0:30, hours 0 to 11
+    [InlineData("kk:mm")] // hours 1 to 24
+    public void HoursDotNetCannotWriteKeepTheCulturesPattern(string unicode) => Assert.Null(SkUiDateTimeCulture.FromUnicodePattern(unicode));
+
+    [Fact]
+    public void QuotedLettersAreNotFields() =>
+        Assert.Equal("09 k", Morning.ToString(SkUiDateTimeCulture.FromUnicodePattern("HH 'k'")!, CultureInfo.InvariantCulture));
+
+    [Theory]
+    [InlineData("gregorian", true)]
+    [InlineData(null, true)]
+    [InlineData("buddhist", false)] // 2569 BE: .NET's Gregorian culture would write 2026 A.D. with Apple's pattern
+    [InlineData("japanese", false)]
+    [InlineData("islamic-umalqura", false)]
+    public void ThePlatformsDatePatternsNeedTheGregorianCalendar(string? calendar, bool expected) =>
+        Assert.Equal(expected, SkUiDateTimeCulture.UsesPlatformDates(calendar));
+
+    [Fact]
+    public void TheGregorianVariantKeepsThePlatformsPatterns()
+    {
+        // A culture whose own calendar is another: switching to the Gregorian calendar resets .NET's date patterns.
+        using var _ = DateTimeWheelsTests.UseCulture("th-TH");
+        UsePlatform(PolishRegion);
+        var gregorian = SkUiDateTimeCulture.Gregorian;
+        Assert.IsType<GregorianCalendar>(gregorian.DateTimeFormat.Calendar);
+        Assert.Equal("29/11/2026", Morning.ToString("d", gregorian));
+        Assert.Equal(DayOfWeek.Monday, gregorian.DateTimeFormat.FirstDayOfWeek);
+        Assert.Same(gregorian, SkUiDateTimeCulture.Gregorian);
+
+        UsePlatform(null);
+        Assert.Same(SkUiCalendarGrid.Gregorian(CultureInfo.CurrentCulture), SkUiDateTimeCulture.Gregorian);
+    }
 
     [Fact]
     public void SeparatorsStayAsThePlatformWritesThem()

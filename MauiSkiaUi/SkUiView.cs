@@ -1767,6 +1767,17 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
     }
 
     /// <summary>
+    /// A surface root's properties the compositor draws inside the surface (its background, opacity and transforms) instead of the
+    /// native view: the handler maps them to a frame, not to MAUI's native mapping, which would apply them a second time.
+    /// </summary>
+    internal static readonly string[] SurfaceDrawnProperties =
+    [
+        nameof(IView.Background), nameof(IView.Opacity), nameof(IView.TranslationX), nameof(IView.TranslationY), nameof(IView.Rotation),
+        nameof(IView.RotationX), nameof(IView.RotationY), nameof(IView.Scale), nameof(IView.ScaleX), nameof(IView.ScaleY), nameof(IView.AnchorX),
+        nameof(IView.AnchorY)
+    ];
+
+    /// <summary>
     /// Color used to clear the platform/backing surface before painting a frame: the root's resolved background when it is
     /// an opaque color that the root draws over its whole rectangle; otherwise transparent (gradients, translucent colors,
     /// none, a shaped fill such as a rounded button, box or border, a clipped root) so rounded or translucent roots show

@@ -136,6 +136,21 @@ public sealed class ViewTiltTests
         Assert.InRange(inside.X, BoxSize - 10, BoxSize);
     }
 
+    [Theory]
+    [InlineData(nameof(IView.RotationX))]
+    [InlineData(nameof(IView.RotationY))]
+    public void ASurfaceRootsTiltIsDrawnNotAppliedToItsNativeView(string property)
+    {
+        // The compositor draws a root's transforms (GetRenderProps keeps them for the root); the handler maps these properties to a
+        // frame instead of MAUI's native mapping, which would turn the native view a second time.
+        Assert.Contains(property, SkUiView.SurfaceDrawnProperties);
+        var root = new SkUiBox { RotationX = 10, RotationY = 20 };
+        SkUiTestHelpers.Arrange(root, Size, Size);
+        var props = SkUiRenderProps.Default;
+        ((ISkUiRenderable)root).GetRenderProps(ref props);
+        Assert.NotEqual(0, property == nameof(IView.RotationX) ? props.RotationX : props.RotationY);
+    }
+
     [Fact]
     public void AChangeAsksForAFrameWithoutRecording()
     {

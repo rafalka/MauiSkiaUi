@@ -39,7 +39,11 @@ internal readonly record struct SkUiPlatformDateTimePatterns(
 /// </remarks>
 internal static class SkUiDateTimeCulture
 {
-    private sealed record Entry(CultureInfo Source, int Version, CultureInfo Culture);
+    private sealed record Entry(CultureInfo Source, int Version, CultureInfo Culture, SkUiPlatformDateTimePatterns? Patterns)
+    {
+        /// <summary><see cref="Culture"/> in the Gregorian calendar, made on first use.</summary>
+        public CultureInfo? Gregorian;
+    }
 
     private static Entry? _entry;
     private static int _version;
@@ -57,12 +61,40 @@ internal static class SkUiDateTimeCulture
         {
             var source = CultureInfo.CurrentCulture;
             var version = Version();
-            if (Volatile.Read(ref _entry) is { } entry && ReferenceEquals(entry.Source, source) && entry.Version == version)
-                return entry.Culture;
-            var culture = PlatformPatterns(source) is { } patterns ? Apply(source, patterns) : source;
-            Volatile.Write(ref _entry, new Entry(source, version, culture));
-            return culture;
+            return CurrentEntry().Culture;
         }
+    }
+
+    /// <summary>
+    /// <see cref="Current"/> in the Gregorian calendar the calendar's pages and the date range picker use
+    /// (<see cref="SkUiCalendarGrid.Gregorian"/>), with the platform's patterns kept: setting a culture's calendar resets its date
+    /// patterns to the culture's own.
+    /// </summary>
+    public static CultureInfo Gregorian
+    {
+        get
+        {
+            var entry = CurrentEntry();
+            if (Volatile.Read(ref entry.Gregorian) is { } cached)
+                return cached;
+            var gregorian = SkUiCalendarGrid.Gregorian(entry.Source);
+            if (entry.Patterns is { } patterns)
+                gregorian = Apply(gregorian, patterns);
+            Volatile.Write(ref entry.Gregorian, gregorian);
+            return gregorian;
+        }
+    }
+
+    private static Entry CurrentEntry()
+    {
+        var source = CultureInfo.CurrentCulture;
+        var version = Version();
+        if (Volatile.Read(ref _entry) is { } entry && ReferenceEquals(entry.Source, source) && entry.Version == version)
+            return entry;
+        var patterns = PlatformPatterns(source);
+        var created = new Entry(source, version, patterns is { } set ? Apply(source, set) : source, patterns);
+        Volatile.Write(ref _entry, created);
+        return created;
     }
 
     /// <summary>Forgets the culture built last: the next <see cref="Current"/> reads the platform's settings again.</summary>
@@ -93,9 +125,11 @@ internal static class SkUiDateTimeCulture
     /// <summary>
     /// A Unicode (CLDR, UTS #35) date pattern, as Apple's and Android's formatters give them, as a .NET custom format: <c>y</c> is the
     /// whole year (<c>yyyy</c>), <c>a</c> the day period (<c>tt</c>), <c>E</c> the weekday (<c>ddd</c> / <c>dddd</c>); separators are
-    /// literal, not the culture's (<c>/</c> and <c>:</c> are escaped); fields .NET has no counterpart for are dropped.
+    /// literal, not the culture's (<c>/</c> and <c>:</c> are escaped); fields .NET has no counterpart for are dropped. <c>null</c> when
+    /// the pattern counts hours from 0 to 11 (<c>K</c>, Japanese 12-hour time: 午前0:30) or from 1 to 24 (<c>k</c>), which .NET cannot
+    /// write: the culture's own pattern is kept then.
     /// </summary>
-    internal static string FromUnicodePattern(string pattern)
+    internal static string? FromUnicodePattern(string pattern)
     {
         var result = new StringBuilder(pattern.Length + 4);
         for (var i = 0; i < pattern.Length;)
@@ -130,6 +164,8 @@ internal static class SkUiDateTimeCulture
                 AppendLiteral(result, literal.ToString());
                 continue;
             }
+            if (c is 'K' or 'k')
+                return null;
             if (c is >= 'a' and <= 'z' or >= 'A' and <= 'Z')
             {
                 var start = i;
@@ -150,8 +186,8 @@ internal static class SkUiDateTimeCulture
         'M' or 'L' => count switch { 1 => "M", 2 => "MM", 4 => "MMMM", _ => "MMM" },
         'd' => count == 1 ? "d" : "dd",
         'E' or 'c' or 'e' => count == 4 ? "dddd" : "ddd",
-        'H' or 'k' => count == 1 ? "H" : "HH",
-        'h' or 'K' => count == 1 ? "h" : "hh",
+        'H' => count == 1 ? "H" : "HH",
+        'h' => count == 1 ? "h" : "hh",
         'm' => count == 1 ? "m" : "mm",
         's' => count == 1 ? "s" : "ss",
         'S' => new string('f', Math.Min(count, 7)),
@@ -207,10 +243,12 @@ internal static class SkUiDateTimeCulture
                 return null;
             // The dates as MAUI's own iOS and Mac Catalyst picker writes them: "d" from the "yMd" template (the region's order and
             // separators with a four-digit year; a short date format the user set in System Settings is not used, as the native
-            // picker does not use it), "D" in the full style.
+            // picker does not use it), "D" in the full style. Only in the Gregorian calendar: under another (Buddhist, Japanese)
+            // Apple's patterns count years and eras that .NET's Gregorian culture would write as Gregorian ones.
+            var gregorian = UsesPlatformDates(locale.CalendarIdentifier);
             return new SkUiPlatformDateTimePatterns(
-                NSDateFormatter.GetDateFormatFromTemplate("yMd", 0, locale) is { Length: > 0 } shortDate ? FromUnicodePattern(shortDate) : null,
-                AppleDatePattern(locale, NSDateFormatterStyle.Full, NSDateFormatterStyle.None),
+                gregorian && NSDateFormatter.GetDateFormatFromTemplate("yMd", 0, locale) is { Length: > 0 } shortDate ? FromUnicodePattern(shortDate) : null,
+                gregorian ? AppleDatePattern(locale, NSDateFormatterStyle.Full, NSDateFormatterStyle.None) : null,
                 AppleDatePattern(locale, NSDateFormatterStyle.None, NSDateFormatterStyle.Short),
                 AppleDatePattern(locale, NSDateFormatterStyle.None, NSDateFormatterStyle.Medium),
                 (DayOfWeek)(((int)NSCalendar.CurrentCalendar.FirstWeekDay + 6) % 7)); // NSCalendar: 1 is Sunday
@@ -273,6 +311,9 @@ internal static class SkUiDateTimeCulture
 #else
     private static SkUiPlatformDateTimePatterns? ReadPlatformPatterns(CultureInfo culture) => null;
 #endif
+
+    /// <summary>Whether the platform's date patterns apply: its calendar is the Gregorian one (or unknown).</summary>
+    internal static bool UsesPlatformDates(string? calendarIdentifier) => calendarIdentifier is null or "" or "gregorian";
 
     /// <summary>
     /// Whether <paramref name="culture"/> is the one .NET made from the platform's locale identifier (<c>en_US@rg=plzzzz</c>,

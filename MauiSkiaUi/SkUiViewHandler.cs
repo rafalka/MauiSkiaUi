@@ -118,12 +118,7 @@ public sealed class SkUiViewHandler : ViewHandler<SkUiView, PlatformView>
         var mapper = new PropertyMapper<SkUiView, SkUiViewHandler>(ViewMapper);
         // Background / opacity / transforms of the root are drawn inside the surface by the compositor,
         // not applied to the native container. The view already requests a frame when they change.
-        foreach (var property in new[]
-        {
-            nameof(IView.Background), nameof(IView.Opacity), nameof(IView.TranslationX), nameof(IView.TranslationY),
-            nameof(IView.Rotation), nameof(IView.Scale), nameof(IView.ScaleX), nameof(IView.ScaleY),
-            nameof(IView.AnchorX), nameof(IView.AnchorY)
-        })
+        foreach (var property in SkUiView.SurfaceDrawnProperties)
             mapper[property] = static (handler, _) => handler.QueueFrame();
         // The root's semantics are part of the drawn tree's (SkUiSemanticsTree). Mapped onto the native container, they would
         // make it a single element (iOS) hiding the drawn elements.

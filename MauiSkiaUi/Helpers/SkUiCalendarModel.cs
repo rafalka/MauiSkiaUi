@@ -383,10 +383,10 @@ internal sealed class SkUiCalendarModel(ISkUiCalendarHost host)
     public IReadOnlyList<SkUiDateRange> SelectedRanges => _rangesSnapshot;
 
     /// <summary>The current culture formatting in the Gregorian calendar the pages are laid out in.</summary>
-    private CultureInfo Culture => _system?.Culture(SkUiDateTimeCulture.Current) ?? SkUiCalendarGrid.Gregorian(SkUiDateTimeCulture.Current);
+    private CultureInfo Culture => _system?.Culture(SkUiDateTimeCulture.Current) ?? SkUiDateTimeCulture.Gregorian;
 
     /// <summary>The culture week numbers are counted by: the current one in the Gregorian calendar, whatever calendar the pages use.</summary>
-    private static CultureInfo WeekCulture => SkUiCalendarGrid.Gregorian(SkUiDateTimeCulture.Current);
+    private static CultureInfo WeekCulture => SkUiDateTimeCulture.Gregorian;
 
     /// <summary>The first day of the week in effect.</summary>
     public DayOfWeek EffectiveFirstDayOfWeek => SkUiCalendarGrid.FirstDayOfWeek(FirstDayOfWeek, WeekCulture); // the user's, whatever culture writes the texts
