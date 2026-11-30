@@ -17,6 +17,7 @@ The counts are textual (XAML elements, C# patterns): a starting point for readin
 
 import argparse
 import collections
+import io
 import os
 import re
 import sys
@@ -91,13 +92,51 @@ class TreeBuilder(xml.sax.ContentHandler):
         self.stack.pop()
 
 
-def parse(path):
+def parse_source(source):
     handler = TreeBuilder()
     parser = xml.sax.make_parser()
     parser.setFeature(feature_namespaces, True)
     parser.setContentHandler(handler)
-    parser.parse(path)
+    parser.parse(source)
     return handler.root, handler.namespaces
+
+
+def declare_implicit_namespaces(text):
+    """.NET 11 XAML may leave out its xmlns declarations (implicit namespaces): declares MAUI's default namespace, x: and any
+    other prefix the file uses without declaring it (as a placeholder URI) on the root element."""
+    root = re.search(r"<(?![?!])[\w.:-]+", text)
+    if root is None:
+        return text
+    end = root.end()
+    tag = text[end:text.find(">", end)]
+    declared = set(re.findall(r"xmlns:([\w.-]+)\s*=", text))
+    used = set(re.findall(r"[<\s/]([A-Za-z_][\w.-]*):[A-Za-z_]", text)) - declared - {"xmlns", "xml"}
+    declarations = ""
+    if not re.search(r"\sxmlns\s*=", tag):
+        declarations += f' xmlns="{MAUI_NS}"'
+    for prefix in sorted(used):
+        declarations += f' xmlns:{prefix}="{X_NS if prefix == "x" else "clr-namespace:" + prefix}"'
+    return text[:end] + declarations + text[end:]
+
+
+def parse(path):
+    """The file's element tree, its namespace URIs, and whether implicit namespaces (.NET 11) were assumed."""
+    try:
+        tree, namespaces = parse_source(path)
+    except xml.sax.SAXParseException as error:
+        if "unbound prefix" not in str(error):
+            raise
+        with open(path, encoding="utf-8-sig") as file:
+            text = declare_implicit_namespaces(file.read())
+        tree, namespaces = parse_source(io.BytesIO(text.encode("utf-8")))
+        return tree, namespaces, True
+    if tree is not None and tree.uri == "":
+        # No default namespace and no prefixes: implicit namespaces, so unqualified elements are MAUI's.
+        for node in walk(tree):
+            if node.uri == "":
+                node.uri = MAUI_NS
+        return tree, namespaces, True
+    return tree, namespaces, False
 
 
 def walk(node):
@@ -224,6 +263,7 @@ def main():
     effects = 0
     infos = []
     unparsed = []
+    implicit_namespaces = []
     uses_skiaui = False
 
     index = ClassIndex()
@@ -237,12 +277,14 @@ def main():
     trees = []
     for path in files(root, ".xaml"):
         try:
-            tree, namespaces = parse(path)
+            tree, namespaces, implicit = parse(path)
         except Exception as error:
             unparsed.append((path, str(error)))
             continue
         if tree is None:
             continue
+        if implicit:
+            implicit_namespaces.append(path)
         index.add_xaml(tree.attrs.get((X_NS, "Class")), tree.name)
         trees.append((path, tree, namespaces))
 
@@ -393,6 +435,10 @@ def main():
     clean = [info for info in ranked if not info.blockers and (info.root_name in PAGES or index.derives(info.root_name, PAGES))]
     if clean:
         out.append("Pages without blockers, largest first: " + ", ".join(f"{info.path} ({info.views})" for info in clean[:10]) + ".\n")
+
+    if implicit_namespaces:
+        out.append(f"{len(implicit_namespaces)} XAML file(s) declare no XAML namespaces (.NET 11 implicit namespaces): read with MAUI's "
+                   "default namespace and x: assumed; elements under other undeclared prefixes count as custom controls.\n")
 
     if unparsed:
         out.append("## Not parsed\n")
