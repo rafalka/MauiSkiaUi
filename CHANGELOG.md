@@ -13,6 +13,8 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 
 ## Unreleased
 
+## 1.19.0-Prerelease01
+
 ### New features
 
 - **Calendar markers read by screen readers without drawing text (#159):** `SkUiCalendarMarker.Description` (`string?`) is what screen readers say for a marker of any kind, after the day's date and state: bars, dots, glyphs and images that were silent can say "Shift" or "Time off", and a caption's description is read instead of its text (an empty one silences it). `marker.WithDescription(text)` adds one to a factory-made marker (`SkUiCalendarMarker.Bar(color).WithDescription("Shift")`). `SkUiCalendarDayStyle.Description` describes the whole day, read before its markers. `null` keeps the old reading (captions read their text). Both calendars (`SkUiCalendar`, `SkUiCoreCalendar`) share it.
