@@ -85,19 +85,20 @@ public class SurfaceResizeTests
     [Fact]
     public void ARoundedButtonInTheMacLookDrawsRoundCorners()
     {
-        var previous = SkUiLook.Current;
-        try
-        {
-            SkUiLook.Current = MacSkUiLook.Instance;
-            var button = new SkUiButton { BackgroundColor = Colors.Lime, CornerRadius = 22 };
-            var root = new SkUiContentView { Content = button };
-            SkUiTestHelpers.Arrange(root, Width, Height);
-            AssertCornersClear(root);
-        }
-        finally
-        {
-            SkUiLook.Current = previous;
-        }
+        // The tree's own look, not SkUiLook.Current: this class runs in parallel with others, which a global look would change.
+        var button = new SkUiButton { BackgroundColor = Colors.Lime, CornerRadius = 22 };
+        var root = new SkUiContentView { Look = MacSkUiLook.Instance, Content = button };
+        SkUiTestHelpers.Arrange(root, Width, Height);
+        AssertCornersClear(root);
+    }
+
+    [Fact]
+    public void ARoundedImageButtonRootLeavesItsCornersClear()
+    {
+        // The image button's outline comes from its own chrome (SkUiImageButton.CreateShadowOutline), not the button's.
+        var root = new SkUiImageButton { BackgroundColor = Colors.Lime, CornerRadius = 22 };
+        SkUiTestHelpers.Arrange(root, Width, Height);
+        AssertCornersClear(root);
     }
 
     [Fact]
