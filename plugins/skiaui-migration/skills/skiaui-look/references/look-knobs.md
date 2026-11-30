@@ -105,7 +105,7 @@ Nothing native to match in MAUI (iOS's `UISegmentedControl` and the platforms' o
 
 ## Scrolling, focus, popups and motion
 
-`BaseOverscroll`, `BaseRefreshStyle`, `ScrollBarThickness`, `ScrollBarExpandedThickness` (base), `FocusRingStyle`, `FocusRingThickness`, `PopupItemHeight`, `PopupItemPadding`, `PopupHorizontalOptions`, `PopupVerticalOptions` (base), `BaseIndicatorStyle`, and `GetTransitionCore(kind)` for durations and easings (`SkUiEasings`).
+`BaseOverscroll`, `BaseRefreshStyle`, `ScrollBarThickness`, `ScrollBarExpandedThickness` (base), `FocusRingStyle`, `FocusRingThickness`, `PopupItemHeight`, `PopupItemPadding`, `DefaultPopupPlacement` (`Default` pickers' placement: the device's, a bottom pane on iOS phones), `PopupHorizontalOptions`, `PopupVerticalOptions` (base; window popups, centered on every built-in look), `BaseIndicatorStyle`, and `GetTransitionCore(kind)` for durations and easings (`SkUiEasings`).
 
 ## Colors
 

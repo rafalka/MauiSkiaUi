@@ -259,9 +259,10 @@ public sealed class LookAndColorSchemePage : ContentPage
                 _indicatorPicker,
                 Section("Pickers"),
                 Caption("The platform look whose picker defaults apply (Common: the default look, the same on every platform; " +
-                    "Android: underlined fields; iOS: lists in a sheet at the bottom on phones, a wheel in a bottom pane), how picker " +
+                    "Android: underlined fields; iOS: a wheel in a bottom pane, the default on phones), how picker " +
                     "fields draw (Default: the platform look's, an outline in the common look) and where pickers that do not set " +
-                    "PopupPlacement open their list (Default: anchored on desktops and tablets, in the window on phones; BottomPane: " +
+                    "PopupPlacement open their list (Default: anchored on desktops and tablets, in the window on phones, a bottom pane " +
+                    "with the iOS look; BottomPane: " +
                     "docked to the window's bottom edge with a close button)."),
                 _platformLookPicker,
                 _pickerFieldPicker,
