@@ -76,6 +76,7 @@ Shared pipelines: [Architecture.md](../design/Architecture.md) · [LayoutSystem.
 | `SkUiGridSplitter` | [SkUiGridSplitter.md](SkUiGridSplitter.md) | — (drag or arrow keys to resize a `SkUiGrid`'s or MAUI `Grid`'s rows or columns) |
 | `SkUiVerticalStackLayout` | [SkUiVerticalStackLayout.md](SkUiVerticalStackLayout.md) | VerticalStackLayout |
 | `SkUiHorizontalStackLayout` | [SkUiHorizontalStackLayout.md](SkUiHorizontalStackLayout.md) | HorizontalStackLayout |
+| `SkUiStackLayout` / `SkUiCoreStackLayout` | [SkUiStackLayout.md](SkUiStackLayout.md) | StackLayout (an orientation that changes at run time) |
 | `SkUiAbsoluteLayout` | [SkUiAbsoluteLayout.md](SkUiAbsoluteLayout.md) | AbsoluteLayout |
 | `SkUiFlexLayout` | [SkUiFlexLayout.md](SkUiFlexLayout.md) | FlexLayout |
 | `SkUiWrapLayout` | [SkUiWrapLayout.md](SkUiWrapLayout.md) | — (chips / tags) |

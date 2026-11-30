@@ -45,7 +45,7 @@ Checked against .NET MAUI 10.0.130 (`MauiApiParityTests` compares every drawn co
 | Toolkit StateContainer | `SkUiStateContainer` / `SkUiStateView` attached properties on every drawn layout; Core: `SkUiCoreStateContainer` with keyed states | Done, plus animations before and after each state change |
 | Toolkit AvatarView | `SkUiAvatarView` + Core | Done, plus initials of the text, colors by the text, a status badge |
 | Toolkit DockLayout, UniformItemsLayout | `SkUiDockLayout`, `SkUiUniformItemsLayout` (SkiaUi.Maui.CommunityToolkit; SkUi\* only) | Done, on the toolkit's layout managers |
-| StackLayout | Stacks | Map |
+| StackLayout | SkUi* + Core | Done (`SkUiStackLayout`, 1.19) |
 | BindableLayout | Every `SkUiLayout` (grid, stacks, absolute, flex, wrap, shrink) | Done: MAUI's controller over `IBindableLayout`; templates and empty views must be drawn (a string `EmptyView` throws); no virtualization (use the collection view) |
 | Every view: visual states | MAUI's states per control, `PointerOver` from hover, `Focused` from keyboard focus, state triggers | Done; `Selected` on collection items |
 | Every view: `Shadow`, gradient `Background`, `Clip` | SkUi* + Core | Done (MAUI's `ImageBrush` is internal: an `SkUiImage` behind the content) |
@@ -213,7 +213,7 @@ Attached properties stay MAUI's (`Grid.Row`, `AbsoluteLayout.LayoutBounds`, `Fle
 | `ContentView` | `SkUiContentView` | Also the base class for drawn custom controls; `ControlTemplate` of drawn views ([templated controls](#templated-controls)) |
 | `Grid` | `SkUiGrid` | Prefix swap, also in code: `grid.Add(view, column, row)`, `AddWithSpan`, `SetRow` / `SetColumn` / spans for a view and `AddRowDefinition` / `AddColumnDefinition` work as on MAUI's `Grid`; children must be drawn views. `SkUiGridSplitter` lets users resize its rows or columns (also in a MAUI `Grid`) |
 | `VerticalStackLayout` / `HorizontalStackLayout` | `SkUiVerticalStackLayout` / `SkUiHorizontalStackLayout` | Prefix swap, also in code: every drawn layout has MAUI `Layout`'s `Add` / `Insert` / `Remove` / `Clear` and collection initializers; `AddRange` adds many children with one re-measure |
-| `StackLayout` | `SkUiVerticalStackLayout` / `SkUiHorizontalStackLayout` | Pick by `Orientation`; keep `Spacing` |
+| `StackLayout` | `SkUiStackLayout` | Prefix swap: `Orientation` (also bound or changed at run time) and `Spacing` stay. Where the orientation never changes, `SkUiVerticalStackLayout` / `SkUiHorizontalStackLayout` say so |
 | `AbsoluteLayout` | `SkUiAbsoluteLayout` | |
 | `FlexLayout` | `SkUiFlexLayout` | Also `SkUiWrapLayout` for chips and tags |
 | A `Grid` of equal tiles rebuilt in `SizeChanged` (photo galleries, attachment strips) | `SkUiTileLayout` | See [equal tiles](#equal-tiles) |

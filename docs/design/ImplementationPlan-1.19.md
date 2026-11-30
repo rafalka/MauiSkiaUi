@@ -136,19 +136,19 @@
 - **A2 Enum validation (D6, S–M).**
   - `Defined<TEnum>` / `Flags<TEnum>`; the 46 properties; the setters.
   - The reflection guard; `ImplicitStyleTests` still pass (styles set only defined values).
-- **A4 Date and time text from the platform (D14, G3, M).**
+- **A4 Date and time text from the platform (D14, G3, M). Done 30 November 2026:** `SkUiDateTimeCulture` (Apple: the `yMd` template and the full style for dates as MAUI's picker, the time styles, the first weekday; Android: the 24-hour setting); checked on Mac Catalyst and the iOS 27.2 simulator with `en_US@rg=plzzzz`. Android's 24-hour setting is not checked on a device yet.
   - **Seam:** a formatter interface behind `SkUiDateTimeModel.FieldText`, the wheels' order and 12 / 24 hours (`SkUiDateTimeWheels.Create`); .NET's formatting stays the default and the headless implementation.
   - **Apple:** the standard formats (`"d"`, `"D"`, `"t"`, `"T"`, and `WheelFormat` `null`) through `NSDateFormatter` (`DateStyle` / `TimeStyle`, `NSLocale.CurrentLocale`) and `dateFormat(fromTemplate:)` for the wheels. Read MAUI's `DatePickerExtensions` / `TimePickerExtensions` first and follow how its iOS pickers treat their default formats.
   - **Android:** `DateFormat.is24HourFormat` decides 12 / 24 hours for `"t"` / `"T"` and the time wheels.
   - **Also:** the calendar's first day of week (`SkUiCalendarModel.WeekCulture`), the date range picker's text, `SkUiDateTimePicker`. Windows needs nothing (.NET applies the user's overrides).
   - **Demo:** a culture switch on the date and time comparison pages (the review's D7).
   - *Check:* headless tests of the seam (standard formats go to the platform, custom ones do not); device checks with a region override (`defaults write -g AppleLocale en_US@rg=plzzzz` on the simulator) and 24-hour time on and off, on iOS, Mac Catalyst and Android.
-- **A5 `RotationX` / `RotationY` (D14, G6, S–M).**
+- **A5 `RotationX` / `RotationY` (D14, G6, S–M). Done 30 November 2026:** `SkUiViewTransform` (the turn after scale and rotation, the eye 400 DIPs away, taps mapped through the drawn matrix); directions checked against MAUI's native view on an Android 37 emulator. MAUI's iOS and Mac views turn without visible perspective, Android's perspective depends on the screen density, so no platform matches exactly.
   - `SkUiView.GetRenderProps` copies both next to `Rotation`, and a change requests a frame; `SkUiCoreNode` gains the pair (`SetRotationX` / `SetRotationY`, validated as `Rotation`).
   - **Camera distance:** matched by eye to MAUI's native tilt on each platform, then fixed in the code with a comment.
   - **Hit testing:** a point is mapped through the inverse of the tilted matrix, or the docs say taps use the untilted rectangle; decided in the step.
   - *Check:* render tests (a view tilted about Y draws its far edge shorter), a frame requested on change, `TwinParityTests`; the gallery's Transforms page next to the native card.
-- **A6 `SkUiStackLayout` (D14, G7, S–M).**
+- **A6 `SkUiStackLayout` (D14, G7, S–M). Done 30 November 2026:** both layers; the Core stacks share one layout (`SkUiCoreStack`).
   - `SkUiStackLayout : SkUiLayout, IStackLayout` with a bindable `Orientation` (MAUI's `StackOrientation`, validated) and `Spacing`, on the existing stack measure code; a change re-measures. `SkUiCoreStackLayout` with `SetOrientation`.
   - **Migration:** [Migration.md](../Migration.md) and the migration skills map `StackLayout` to it (the fixed stacks stay the advice where the orientation never changes).
   - *Check:* layout tests in both orientations and across a change, `TwinParityTests`, `ImplicitStyleTests`, a leak scenario, a gallery page next to MAUI's `StackLayout`.

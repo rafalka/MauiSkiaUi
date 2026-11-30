@@ -23,7 +23,7 @@ MAUI-compatible controls keep the existing names (`SkUiLabel`, `SkUiButton`, `Sk
 | `SkUiCoreAttachedProperty<T>` | Typed per-child value a layout reads (grid row, absolute bounds, shrink factor); `node.GetValue` / `SetValue` / `ClearValue` / `IsSet`. See [Attached properties](#attached-properties) |
 | `SkUiCoreAbsoluteLayout` | Absolute (+ optional proportional) layout; MAUI-compatible proportional X/Y and child alignment |
 | `SkUiCoreAbsoluteLayoutFlags` | Same idea as MAUI `AbsoluteLayoutFlags` |
-| `SkUiCoreVerticalStackLayout` / `SkUiCoreHorizontalStackLayout` | Stack layouts (owned algorithms; no MAUI managers); children align on the cross axis by `HorizontalAlignment` / `VerticalAlignment`, as MAUI's stacks (every Core container places nodes as MAUI's `ComputeFrame`, so Core and SkUi* frames match) |
+| `SkUiCoreVerticalStackLayout` / `SkUiCoreHorizontalStackLayout` / `SkUiCoreStackLayout` (`Orientation`, 1.19) | Stack layouts (owned algorithms; no MAUI managers); children align on the cross axis by `HorizontalAlignment` / `VerticalAlignment`, as MAUI's stacks (every Core container places nodes as MAUI's `ComputeFrame`, so Core and SkUi* frames match) |
 | `SkUiCoreOverlayLayout` | Children share one slot (like `SkUiLayout`) |
 | `SkUiCoreWrapLayout` | Children wrap onto new rows (`Spacing`, `RowSpacing`); same engine as `SkUiWrapLayout`, see [SkUiWrapLayout.md](SkUiWrapLayout.md) |
 | `SkUiCoreTileLayout` | Equal tiles in as many columns as fit (`TileSize`, `MaximumRows`, an overflow tile); same engine as `SkUiTileLayout`, see [SkUiTileLayout.md](SkUiTileLayout.md) |

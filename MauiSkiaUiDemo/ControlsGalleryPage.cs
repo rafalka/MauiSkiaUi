@@ -237,6 +237,7 @@ public sealed class ControlsGalleryPage : ContentPage
         _ when type == typeof(SkUiGridSplitter) => Framed(GridSplitterDemoPage.CreatePreview(out _, out _, out _, out _), 280, 160),
         _ when type == typeof(SkUiVerticalStackLayout) => new SkUiVerticalStackLayout { Spacing = 4, Children = { Chip(Words[0], 0), Chip(Words[1], 1), Chip(Words[2], 2) } },
         _ when type == typeof(SkUiHorizontalStackLayout) => new SkUiHorizontalStackLayout { Spacing = 4, Children = { Chip(Words[0], 0), Chip(Words[1], 1), Chip(Words[2], 2) } },
+        _ when type == typeof(SkUiStackLayout) => new SkUiStackLayout { Orientation = StackOrientation.Horizontal, Spacing = 4, Children = { Chip(Words[0], 0), Chip(Words[1], 1), Chip(Words[2], 2) } },
         _ when type == typeof(SkUiAbsoluteLayout) => AbsoluteSample(),
         _ when type == typeof(SkUiFlexLayout) => Chips(new SkUiFlexLayout { Wrap = FlexWrap.Wrap, WidthRequest = 240 }, 6),
         _ when type == typeof(SkUiDockLayout) => DockSample(),
