@@ -269,6 +269,13 @@ public sealed class SkUiCustomPopupRequest : SkUiPopupRequest
 /// </summary>
 internal sealed class SkUiCustomPopup : SkUiContentView, ISkUiKeyHandler, ISkUiPickerPopupContent
 {
+    /// <summary>The popup's surface is the color scheme's background: its color again when the scheme changes.</summary>
+    private protected override void ForgetLookDefaults()
+    {
+        base.ForgetLookDefaults();
+        BackgroundColor = SkUiColors.DefaultBackground;
+    }
+
     private readonly WeakReference<ISkUiPickerOwner> _owner;
     private readonly SkUiLabel? _title;
     private readonly SkUiView? _footer;

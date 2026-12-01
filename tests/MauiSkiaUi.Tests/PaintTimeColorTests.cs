@@ -191,6 +191,39 @@ public class PaintTimeColorTests
     }
 
     [Fact]
+    public void AnOpenPopupTakesTheNewSchemesBackground()
+    {
+        using var ui = TestUiContext.Install();
+        var presenter = new RecordingPopupPresenter();
+        var (previousPresenter, scheme) = (SkUiPopups.Presenter, SkUiColorScheme.Current);
+        SkUiPopups.Presenter = presenter;
+        try
+        {
+            SkUiColorScheme.Current = new LightSkUiColorScheme();
+            var picker = new SkUiPicker { ItemsSource = new[] { "One", "Two" } };
+            var columns = new SkUiMultiColumnPicker().AddColumn(new SkUiPickerColumn { ItemsSource = new[] { "A", "B" } });
+            var root = new SkUiVerticalStackLayout { picker, columns };
+            SkUiTestHelpers.Arrange(root, 360, 700);
+            picker.IsOpen = true;
+            var list = Assert.IsType<SkUiPickerPopup>(presenter.Current!.Content);
+            columns.IsOpen = true;
+            var wheels = Assert.IsType<SkUiColumnsPopup>(presenter.Current!.Content);
+
+            var dark = new DarkSkUiColorScheme();
+            SkUiColorScheme.Current = dark;
+            SkUiRenderInvalidation.MarkLookChanged(list); // what the popup's surface does on CurrentChanged
+            SkUiRenderInvalidation.MarkLookChanged(wheels);
+            Assert.Equal(dark.DefaultBackground, list.BackgroundColor);
+            Assert.Equal(dark.DefaultBackground, wheels.BackgroundColor);
+        }
+        finally
+        {
+            SkUiPopups.Presenter = previousPresenter;
+            SkUiColorScheme.Current = scheme;
+        }
+    }
+
+    [Fact]
     public void ATokenOfTheCurrentSchemeRaisesCurrentTokenChanged()
     {
         var previous = SkUiColorScheme.Current;

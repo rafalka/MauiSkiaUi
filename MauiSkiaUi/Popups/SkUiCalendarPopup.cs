@@ -11,6 +11,13 @@ namespace MauiSkiaUi;
 /// </summary>
 internal sealed class SkUiCalendarPopup : SkUiContentView, ISkUiKeyHandler, ISkUiPickerPopupContent
 {
+    /// <summary>The popup's surface is the color scheme's background: its color again when the scheme changes.</summary>
+    private protected override void ForgetLookDefaults()
+    {
+        base.ForgetLookDefaults();
+        BackgroundColor = SkUiColors.DefaultBackground;
+    }
+
     private readonly SkUiDateTimeWheels _wheels;
     private readonly Action<IReadOnlyList<int>> _apply;
     private readonly Func<DateTime?> _current;
