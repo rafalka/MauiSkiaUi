@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+
 namespace MauiSkiaUi;
 
 /// <summary>
@@ -11,7 +13,9 @@ namespace MauiSkiaUi;
 public static class SkUiFontScaling
 {
     private static readonly SkUiWeakEvent _changed = new();
-    private static readonly Dictionary<double, double> _systemSizes = [];
+    // Read on every text style build, from any thread: lock-free lookups. A change swaps in a new dictionary instead of
+    // clearing this one, so a size read before the change and stored after it lands in the dropped dictionary.
+    private static volatile ConcurrentDictionary<double, double> _systemSizes = new();
     private static double? _factor;
     private static int _version;
 #if ANDROID
@@ -79,15 +83,19 @@ public static class SkUiFontScaling
     {
         if (_factor is { } factor)
             return fontSize * factor;
-        lock (_systemSizes)
-        {
-            if (_systemSizes.TryGetValue(fontSize, out var cached))
-                return cached;
-        }
+#if !(ANDROID || IOS || MACCATALYST || WINDOWS)
+        // No system text size on this platform (headless, tests): nothing to look up or cache.
+        if (SystemScaleForTests is null)
+            return fontSize;
+#endif
+        // Read the dictionary before the system size: a change between the two drops what this call stores.
+        var sizes = _systemSizes;
+        if (sizes.TryGetValue(fontSize, out var cached))
+            return cached;
+        // Not cached when null: on iOS / Mac Catalyst that only means "not on the main thread", which a later call may be.
         if (SystemScale(fontSize) is not { } scaled)
             return fontSize;
-        lock (_systemSizes)
-            _systemSizes[fontSize] = scaled;
+        sizes[fontSize] = scaled;
         return scaled;
     }
 
@@ -96,8 +104,7 @@ public static class SkUiFontScaling
 
     private static void NotifyChanged()
     {
-        lock (_systemSizes)
-            _systemSizes.Clear();
+        _systemSizes = new ConcurrentDictionary<double, double>();
         Interlocked.Increment(ref _version);
         _changed.Raise(null, EventArgs.Empty);
     }
@@ -140,9 +147,22 @@ public static class SkUiFontScaling
             return null;
         }
 #else
-        return null;
+        return SystemScaleForTests?.Invoke(fontSize);
 #endif
     }
+
+#if !(ANDROID || IOS || MACCATALYST || WINDOWS)
+    /// <summary>Tests: stands in for the platform's text size (<c>null</c>: none, as headless). Setting it is a change.</summary>
+    internal static Func<double, double?>? SystemScaleForTests
+    {
+        get;
+        set
+        {
+            field = value;
+            NotifyChanged();
+        }
+    }
+#endif
 
 #if ANDROID
     /// <summary>Clears the cached sizes when the font scale changes (the activity may also be recreated).</summary>

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using MauiSkiaUi.Core;
 using Xunit;
 
@@ -15,6 +16,7 @@ public sealed class FontScalingTests : IDisposable
     public void Dispose()
     {
         SkUiFontScaling.Factor = null;
+        SkUiFontScaling.SystemScaleForTests = null;
         SkUiLook.Current.FontScale = 1;
         _font.Dispose();
     }
@@ -190,5 +192,99 @@ public sealed class FontScalingTests : IDisposable
         {
             SkUiFontScaling.Changed -= handler;
         }
+    }
+
+    [Fact]
+    public void SystemSizesAreCachedUntilAChange()
+    {
+        var scale = 1.5;
+        var reads = 0;
+        SkUiFontScaling.SystemScaleForTests = size =>
+        {
+            reads++;
+            return size * scale;
+        };
+
+        Assert.Equal(24, SkUiFontScaling.ScaleFontSize(16));
+        Assert.Equal(24, SkUiFontScaling.ScaleFontSize(16));
+        Assert.Equal(1, reads);
+        Assert.Equal(16, SkUiFontScaling.ScaleFontSize(16, autoScalingEnabled: false));
+
+        scale = 2;
+        SkUiFontScaling.SystemScaleForTests = SkUiFontScaling.SystemScaleForTests; // a change (as the system's): the cached sizes go
+        Assert.Equal(32, SkUiFontScaling.ScaleFontSize(16));
+        Assert.Equal(2, reads);
+    }
+
+    [Fact]
+    public void NoSystemSizeIsNotCached()
+    {
+        // iOS / Mac Catalyst read the size on the main thread only: a null elsewhere must not stick for later calls.
+        var available = false;
+        SkUiFontScaling.SystemScaleForTests = size => available ? size * 2 : null;
+
+        Assert.Equal(16, SkUiFontScaling.ScaleFontSize(16));
+        available = true;
+        Assert.Equal(32, SkUiFontScaling.ScaleFontSize(16));
+    }
+
+    [Fact]
+    public void ASizeReadBeforeAChangeIsNotKeptAfterIt()
+    {
+        // The system size changes while a call is reading the old one: what that call stores must not outlive the change.
+        var scale = 1.5;
+        SkUiFontScaling.SystemScaleForTests = size =>
+        {
+            var read = size * scale;
+            if (scale < 2)
+            {
+                scale = 2;
+                SkUiFontScaling.SystemScaleForTests = SkUiFontScaling.SystemScaleForTests;
+            }
+            return read;
+        };
+
+        Assert.Equal(24, SkUiFontScaling.ScaleFontSize(16));
+        Assert.Equal(32, SkUiFontScaling.ScaleFontSize(16));
+    }
+
+    [Fact]
+    public async Task SizesAreReadFromManyThreadsWhileTheScaleChanges()
+    {
+        var scale = new[] { 1.25 };
+        SkUiFontScaling.SystemScaleForTests = size => size * Volatile.Read(ref scale[0]);
+        var sizes = Enumerable.Range(1, 64).Select(i => (double)i).ToArray();
+        var wrong = new ConcurrentQueue<string>();
+        using var readersStarted = new CountdownEvent(4);
+
+        var writer = Task.Run(() =>
+        {
+            readersStarted.Wait(TimeSpan.FromSeconds(10));
+            for (var i = 0; i < 2000; i++)
+            {
+                Volatile.Write(ref scale[0], i % 2 == 0 ? 2 : 1.25);
+                SkUiFontScaling.SystemScaleForTests = SkUiFontScaling.SystemScaleForTests;
+            }
+            Volatile.Write(ref scale[0], 2);
+            SkUiFontScaling.SystemScaleForTests = SkUiFontScaling.SystemScaleForTests;
+        });
+        var readers = Enumerable.Range(0, 4).Select(_ => Task.Run(() =>
+        {
+            readersStarted.Signal();
+            do
+                foreach (var size in sizes)
+                {
+                    var scaled = SkUiFontScaling.ScaleFontSize(size); // the same product either way: exact
+                    if (scaled != size * 1.25 && scaled != size * 2)
+                        wrong.Enqueue($"{size} read as {scaled}");
+                }
+            while (!writer.IsCompleted);
+        }));
+        await Task.WhenAll([writer, .. readers]);
+
+        Assert.Empty(wrong);
+        // A size read at the old scale and stored after the last change would read back here.
+        foreach (var size in sizes)
+            Assert.Equal(size * 2, SkUiFontScaling.ScaleFontSize(size));
     }
 }
