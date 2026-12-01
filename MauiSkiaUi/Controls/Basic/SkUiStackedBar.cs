@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.ComponentModel;
@@ -25,7 +26,7 @@ public class SkUiStackedBar : SkUiView
     private double _maximum = -1;
     private double _segmentSpacing = -1;
     private double _cornerRadius = -1;
-    private Color _trackColor = SkUiColors.TrackOff;
+    private Color? _trackColor;
 
     /// <summary>Created on first use: property callbacks can run before the constructor (see <see cref="SkUiView.StyledOr{T}"/>).</summary>
     private SkUiStackedBarModel Model => _model ??= new SkUiStackedBarModel(this);
@@ -47,8 +48,7 @@ public class SkUiStackedBar : SkUiView
 
     /// <summary>Bindable <see cref="TrackColor"/>.</summary>
     public static readonly BindableProperty TrackColorProperty = BindableProperty.Create(nameof(TrackColor), typeof(Color), typeof(SkUiStackedBar), null,
-        defaultValueCreator: _ => SkUiColors.TrackOff, validateValue: SkUiValidate.NotNull,
-        propertyChanged: (view, _, value) => ((SkUiStackedBar)view).OnTrackColorChanged((Color)value));
+        propertyChanged: (view, _, value) => ((SkUiStackedBar)view).OnTrackColorChanged((Color?)value));
 
     /// <summary>The parts, in order from the start. Each takes the bar's binding context, so its properties can bind.</summary>
     public IList<SkUiBarSegment> Segments => _segments ??= CreateSegments();
@@ -66,7 +66,8 @@ public class SkUiStackedBar : SkUiView
     public double CornerRadius { get => (double)GetValue(CornerRadiusProperty); set => SetValue(CornerRadiusProperty, value); }
 
     /// <summary>Color after the last part, up to <see cref="Maximum"/>.</summary>
-    public Color TrackColor { get => (Color)GetValue(TrackColorProperty); set => SetValue(TrackColorProperty, value); }
+    [AllowNull]
+    public Color TrackColor { get => (Color?)GetValue(TrackColorProperty) ?? SkUiColors.TrackOff; set => SetValue(TrackColorProperty, value); }
 
     /// <summary>Replaces <see cref="Segments"/>.</summary>
     public SkUiStackedBar SetSegments(params IEnumerable<SkUiBarSegment> segments)
@@ -120,7 +121,7 @@ public class SkUiStackedBar : SkUiView
     private void OnMaximumChanged(double value) { _maximum = value; Update(); }
     private void OnSegmentSpacingChanged(double value) { _segmentSpacing = value; InvalidatePaint(); }
     private void OnCornerRadiusChanged(double value) { _cornerRadius = value; InvalidatePaint(); }
-    private void OnTrackColorChanged(Color value) { _trackColor = value; InvalidatePaint(); }
+    private void OnTrackColorChanged(Color? value) { _trackColor = value; InvalidatePaint(); }
 
     private ObservableCollection<SkUiBarSegment> CreateSegments()
     {
@@ -196,7 +197,7 @@ public class SkUiStackedBar : SkUiView
 
     /// <inheritdoc />
     protected override void OnPaintContent(SKCanvas canvas) =>
-        Model.Draw(canvas, (float)Width, (float)Height, IsRightToLeft, IsEnabled, _trackColor, _segmentSpacing, _cornerRadius);
+        Model.Draw(canvas, (float)Width, (float)Height, IsRightToLeft, IsEnabled, _trackColor ?? SkUiColors.TrackOff, _segmentSpacing, _cornerRadius);
 
     /// <inheritdoc />
     protected override void OnPopulateSemantics(SkUiSemanticsInfo info)

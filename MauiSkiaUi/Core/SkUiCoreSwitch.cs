@@ -8,9 +8,9 @@ namespace MauiSkiaUi.Core;
 /// </summary>
 public class SkUiCoreSwitch : SkUiCoreToggleControl
 {
-    private Color _onColor = SkUiColors.Accent;
+    private Color? _onColor;
     private Color? _offColor;
-    private Color _thumbColor = Colors.White;
+    private Color? _thumbColor;
 
     /// <summary>Whether the switch is on (MAUI's name for <see cref="SkUiCoreToggleControl.IsChecked"/>).</summary>
     public bool IsToggled
@@ -25,7 +25,7 @@ public class SkUiCoreSwitch : SkUiCoreToggleControl
     /// <summary>Track color while toggled on.</summary>
     public Color OnColor
     {
-        get => _onColor;
+        get => _onColor ?? SkUiColors.Accent;
         set => SetOnColor(value);
     }
 
@@ -42,7 +42,7 @@ public class SkUiCoreSwitch : SkUiCoreToggleControl
     /// <summary>Thumb (knob) color.</summary>
     public Color ThumbColor
     {
-        get => _thumbColor;
+        get => _thumbColor ?? Colors.White;
         set => SetThumbColor(value);
     }
 
@@ -100,7 +100,7 @@ public class SkUiCoreSwitch : SkUiCoreToggleControl
 
     /// <inheritdoc />
     protected override void OnPaintContent(SKCanvas canvas) =>
-        SkUiToggleDrawing.DrawSwitch(canvas, (float)Frame.Width, (float)Frame.Height, IsRightToLeft, ToggleVisual, _onColor, _offColor, _thumbColor, IsEnabled);
+        SkUiToggleDrawing.DrawSwitch(canvas, (float)Frame.Width, (float)Frame.Height, IsRightToLeft, ToggleVisual, _onColor ?? SkUiColors.Accent, _offColor, _thumbColor ?? Colors.White, IsEnabled);
 
     /// <inheritdoc />
     protected internal override void AddSkeletonBones(SkUiSkeletonBuilder bones) => bones.Add(SkUiSkeletonPartKind.Switch, bones.Bounds);

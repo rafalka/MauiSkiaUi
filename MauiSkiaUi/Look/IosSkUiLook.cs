@@ -125,6 +125,9 @@ public class IosSkUiLook : DefaultSkUiLook
     public override float SliderThumbRadius => 12;
 
     /// <inheritdoc />
+    public override Color DefaultSliderThumbColor => Colors.White;
+
+    /// <inheritdoc />
     public override float SliderThumbWidth => 37;
 
     /// <inheritdoc />

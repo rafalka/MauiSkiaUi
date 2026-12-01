@@ -144,6 +144,13 @@ public partial class SkUiSheet
         private SkUiVerticalStackLayout? _header;
         private SkUiLabel? _title;
         private SkUiLabel? _description;
+
+        private protected override void ForgetLookDefaults()
+        {
+            base.ForgetLookDefaults();
+            if (_description is not null)
+                _description.TextColor = SkUiColors.Muted;
+        }
         private SkUiContentView? _actions;
         private View? _content;
         private Thickness _padding;

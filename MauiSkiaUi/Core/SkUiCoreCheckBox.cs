@@ -6,7 +6,7 @@ namespace MauiSkiaUi.Core;
 /// <summary>Drawn checkbox (Core analogue of <c>SkUiCheckBox</c>).</summary>
 public class SkUiCoreCheckBox : SkUiCoreToggleControl
 {
-    private Color _color = SkUiColors.Accent;
+    private Color? _color;
     private SkUiCommandSlot<SkUiCoreCheckBox>? _command;
 
     /// <summary>
@@ -59,7 +59,7 @@ public class SkUiCoreCheckBox : SkUiCoreToggleControl
     /// <summary>Fill/checkmark color while checked; unchecked draws a neutral outline.</summary>
     public Color Color
     {
-        get => _color;
+        get => _color ?? SkUiColors.Accent;
         set => SetColor(value);
     }
 
@@ -82,7 +82,7 @@ public class SkUiCoreCheckBox : SkUiCoreToggleControl
 
     /// <inheritdoc />
     protected override void OnPaintContent(SKCanvas canvas) =>
-        SkUiToggleDrawing.DrawCheckBox(canvas, (float)Frame.Width, (float)Frame.Height, IsRightToLeft, ToggleVisual, _color, IsInteractionEnabled);
+        SkUiToggleDrawing.DrawCheckBox(canvas, (float)Frame.Width, (float)Frame.Height, IsRightToLeft, ToggleVisual, _color ?? SkUiColors.Accent, IsInteractionEnabled);
 
     /// <summary>The box: as large as the control's smaller side, at its start, from the top.</summary>
     protected internal override void AddSkeletonBones(SkUiSkeletonBuilder bones)

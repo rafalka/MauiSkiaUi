@@ -38,8 +38,7 @@ public class SkUiCoreIndicatorView : SkUiCoreNode, ISkUiKeyHandler
     private readonly SkUiIndicatorModel _model;
 
     /// <summary>Creates an indicator view without items.</summary>
-    public SkUiCoreIndicatorView() =>
-        _model = new SkUiIndicatorModel(this) { IndicatorColor = SkUiColors.TrackOff, SelectedColor = SkUiColors.Accent };
+    public SkUiCoreIndicatorView() => _model = new SkUiIndicatorModel(this);
 
     /// <summary>
     /// The selected item (0 = the first; default 0). A tap on an indicator sets it. Within the items: beyond the last it becomes
@@ -50,11 +49,11 @@ public class SkUiCoreIndicatorView : SkUiCoreNode, ISkUiKeyHandler
     /// <summary>How many indicators there are (default 0).</summary>
     public int Count { get => _model.Count; set => SetCount(value); }
 
-    /// <summary>Unselected indicators' color (default: the color scheme's <see cref="SkUiColorScheme.TrackOff"/> when created).</summary>
-    public Color IndicatorColor { get => _model.IndicatorColor; set => SetIndicatorColor(value); }
+    /// <summary>Unselected indicators' color (default: the color scheme's <see cref="SkUiColorScheme.TrackOff"/>).</summary>
+    public Color IndicatorColor { get => _model.IndicatorColor ?? SkUiColors.TrackOff; set => SetIndicatorColor(value); }
 
-    /// <summary>The selected indicator's color (default: the color scheme's accent when created).</summary>
-    public Color SelectedIndicatorColor { get => _model.SelectedColor; set => SetSelectedIndicatorColor(value); }
+    /// <summary>The selected indicator's color (default: the color scheme's accent).</summary>
+    public Color SelectedIndicatorColor { get => _model.SelectedColor ?? SkUiColors.Accent; set => SetSelectedIndicatorColor(value); }
 
     /// <summary>An indicator's size in DIPs (default 6).</summary>
     public double IndicatorSize { get => _model.IndicatorSize; set => SetIndicatorSize(value); }

@@ -25,12 +25,14 @@ public class SkUiCoreChip : SkUiCoreButton, ISkUiKeyHandler
     private SkUiChipChrome.BadgeFont _badgeFont = new(null, -1, FontAttributes.Bold);
     private readonly Action<SKCanvas> _chipPainter;
 
+    /// <inheritdoc />
+    protected override Color DefaultTextColor => SkUiColors.DefaultForeground;
+
     private SkUiChipChrome ChipChrome => _chipChrome ??= new SkUiChipChrome(this);
 
     /// <summary>Creates an action chip in the color scheme's text color, outlined.</summary>
     public SkUiCoreChip()
     {
-        SetTextColor(SkUiColors.DefaultForeground);
         _chipPainter = PaintChip;
         SetPaintBackground(_chipPainter);
     }

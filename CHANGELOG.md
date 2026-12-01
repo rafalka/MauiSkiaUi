@@ -13,6 +13,18 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 
 ## Unreleased
 
+### New features
+
+- **Colors that follow the color scheme after a dark-mode switch (1.19 step C1):** scheme defaults are resolved when painting, on both layers, so a tree made before `SkUiColorScheme.Current` changes (or before a token of the current scheme changes in place, `SkUiColorScheme.Current.Accent = …`) draws the new colors, and keeps the ones the app set. This covers labels, buttons, chips, check boxes, radio buttons, switches, sliders, progress bars and rings, activity indicators, stacked bars, indicator views, draggers, HTML links and the parts of sheets, swipe items and wheel pickers that take scheme colors.
+  - `null` means "not set" on the color properties that rejected it (`SkUiActivityIndicator.Color`, `SkUiButton.FillColor`, `SkUiCheckBox.Color`, `SkUiRadioButton.Color` and `TextColor`, `SkUiSwitch.OnColor` and `ThumbColor`, the slider's, progress bar's, ring's, dragger's and indicator view's colors, `SkUiAvatarView.BorderColor`, `SkUiImageButton.BorderColor`, …): setting one to `null` (XAML `{x:Null}`, a binding) brings back the default, as MAUI does. The fluent `SetX` setters still throw on `null`.
+  - `SkUiLook.DefaultSliderThumbColor`: the slider thumb's color until one is set (the accent; `IosSkUiLook` and `MacSkUiLook`: white, as UIKit's).
+- **Color scheme following the app theme (1.19 step C2):** `SkUiColorScheme.FollowSystemTheme = true`, or `UseSkiaUi(options => options.FollowSystemTheme = true)`, makes `SkUiColorScheme.Current` the look's light or dark scheme (`GetColorScheme(isDark)`) for MAUI's `Application.RequestedTheme`, and switches it when the OS theme or `UserAppTheme` changes (`RequestedThemeChanged`) or the look is replaced. Off by default ([ColorScheme.md](docs/design/ColorScheme.md#following-the-app-theme)).
+- **The system accent color (1.19 step C3):** `SkUiPlatformColors.GetAccent(isDark)` reads the accent the user chose: Android 12+'s dynamic color (`system_accent1_600` / `_200`; earlier versions: the app theme's `colorPrimary`), the Windows accent (`AccentDark1` / `AccentLight2`) and the Mac Catalyst accent; `null` on iOS. `SkUiPlatformColors.Changed` reports the system's changes. `SkUiColorScheme.UseSystemAccent = true` (or `options.UseSystemAccent`) gives the scheme `FollowSystemTheme` picks that accent, on a copy, so the shared platform schemes keep theirs ([ColorScheme.md](docs/design/ColorScheme.md#the-system-accent)).
+
+### Other
+
+- **`GetValue` on an unset SkUi\* color property returns `null`** instead of the scheme's color at creation; the CLR getters still return the current scheme's color ([ColorScheme.md](docs/design/ColorScheme.md#resolution)).
+
 ## 1.19.0-Prerelease01
 
 ### New features

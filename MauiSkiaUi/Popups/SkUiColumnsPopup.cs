@@ -12,6 +12,13 @@ namespace MauiSkiaUi;
 /// </summary>
 internal sealed class SkUiColumnsPopup : SkUiContentView, ISkUiKeyHandler, ISkUiPickerPopupContent
 {
+    /// <summary>The popup's surface is the color scheme's background: its color again when the scheme changes.</summary>
+    private protected override void ForgetLookDefaults()
+    {
+        base.ForgetLookDefaults();
+        BackgroundColor = SkUiColors.DefaultBackground;
+    }
+
     private readonly string[][] _texts;
     private readonly bool[] _loops;
     private readonly int[] _initial;

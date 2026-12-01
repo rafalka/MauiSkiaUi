@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using MauiSkiaUi.Rendering;
 using SkiaSharp;
 
@@ -11,7 +12,7 @@ namespace MauiSkiaUi;
 public class SkUiActivityIndicator : SkUiView
 {
     private bool _isRunning;
-    private Color _color = SkUiColors.ActivityIndicator;
+    private Color? _color;
     private SKPaint? _strokePaint;
 
     /// <summary>Bindable running state; animates only while true.</summary>
@@ -19,14 +20,13 @@ public class SkUiActivityIndicator : SkUiView
         propertyChanged: (view, _, value) => ((SkUiActivityIndicator)view).OnIsRunningChanged((bool)value));
     /// <summary>Bindable spinner color (default: the color scheme's <see cref="SkUiColorScheme.ActivityIndicator"/>).</summary>
     public static readonly BindableProperty ColorProperty = BindableProperty.Create(nameof(Color), typeof(Color), typeof(SkUiActivityIndicator), null,
-        defaultValueCreator: _ => SkUiColors.ActivityIndicator,
-        validateValue: SkUiValidate.NotNull,
-        propertyChanged: (view, _, value) => ((SkUiActivityIndicator)view).OnColorChanged((Color)value));
+        propertyChanged: (view, _, value) => ((SkUiActivityIndicator)view).OnColorChanged((Color?)value));
 
     /// <summary>Whether the spinner is animating.</summary>
     public bool IsRunning { get => (bool)GetValue(IsRunningProperty); set => SetValue(IsRunningProperty, value); }
     /// <summary>Spinner stroke color.</summary>
-    public Color Color { get => (Color)GetValue(ColorProperty); set => SetValue(ColorProperty, value); }
+    [AllowNull]
+    public Color Color { get => (Color?)GetValue(ColorProperty) ?? SkUiColors.ActivityIndicator; set => SetValue(ColorProperty, value); }
 
     /// <summary>Sets running state (same as the property setter).</summary>
     public SkUiActivityIndicator SetIsRunning(bool value)
@@ -49,11 +49,9 @@ public class SkUiActivityIndicator : SkUiView
         return this;
     }
 
-    private void OnColorChanged(Color value)
+    private void OnColorChanged(Color? value)
     {
         _color = value;
-        if (_strokePaint is not null)
-            _strokePaint.Color = ToSkColor(value);
         InvalidatePaint();
     }
 
@@ -76,9 +74,9 @@ public class SkUiActivityIndicator : SkUiView
         {
             Style = SKPaintStyle.Stroke,
             StrokeCap = SKStrokeCap.Round,
-            IsAntialias = true,
-            Color = ToSkColor(_color)
+            IsAntialias = true
         };
+        paint.Color = ToSkColor(_color ?? SkUiColors.ActivityIndicator); // the scheme's now, not when the paint was made
         SkUiLook.Current.DrawActivityIndicator(canvas, (float)Width, (float)Height, 0, paint);
     }
 

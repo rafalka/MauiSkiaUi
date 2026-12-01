@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using MauiSkiaUi.Rendering;
 using Microsoft.Maui.Controls.Shapes;
 using SkiaSharp;
@@ -15,8 +16,8 @@ public class SkUiProgressRing : SkUiContentView
 {
     private double _progress;
     private bool _isIndeterminate;
-    private Color _progressColor = SkUiColors.Accent;
-    private Color _trackColor = SkUiColors.TrackOff;
+    private Color? _progressColor;
+    private Color? _trackColor;
     private double _thickness = -1;
     private double _startAngle = -90;
     private bool _isClockwise = true;
@@ -35,13 +36,11 @@ public class SkUiProgressRing : SkUiContentView
 
     /// <summary>Bindable <see cref="ProgressColor"/>.</summary>
     public static readonly BindableProperty ProgressColorProperty = BindableProperty.Create(nameof(ProgressColor), typeof(Color), typeof(SkUiProgressRing), null,
-        defaultValueCreator: _ => SkUiColors.Accent, validateValue: SkUiValidate.NotNull,
-        propertyChanged: (view, _, value) => ((SkUiProgressRing)view).OnProgressColorChanged((Color)value));
+        propertyChanged: (view, _, value) => ((SkUiProgressRing)view).OnProgressColorChanged((Color?)value));
 
     /// <summary>Bindable <see cref="TrackColor"/>.</summary>
     public static readonly BindableProperty TrackColorProperty = BindableProperty.Create(nameof(TrackColor), typeof(Color), typeof(SkUiProgressRing), null,
-        defaultValueCreator: _ => SkUiColors.TrackOff, validateValue: SkUiValidate.NotNull,
-        propertyChanged: (view, _, value) => ((SkUiProgressRing)view).OnTrackColorChanged((Color)value));
+        propertyChanged: (view, _, value) => ((SkUiProgressRing)view).OnTrackColorChanged((Color?)value));
 
     /// <summary>Bindable <see cref="Thickness"/>.</summary>
     public static readonly BindableProperty ThicknessProperty = BindableProperty.Create(nameof(Thickness), typeof(double), typeof(SkUiProgressRing), -1d,
@@ -69,10 +68,12 @@ public class SkUiProgressRing : SkUiContentView
     public bool IsIndeterminate { get => (bool)GetValue(IsIndeterminateProperty); set => SetValue(IsIndeterminateProperty, value); }
 
     /// <summary>Arc color.</summary>
-    public Color ProgressColor { get => (Color)GetValue(ProgressColorProperty); set => SetValue(ProgressColorProperty, value); }
+    [AllowNull]
+    public Color ProgressColor { get => (Color?)GetValue(ProgressColorProperty) ?? SkUiColors.Accent; set => SetValue(ProgressColorProperty, value); }
 
     /// <summary>Track color around the rest of the circle (transparent: no track).</summary>
-    public Color TrackColor { get => (Color)GetValue(TrackColorProperty); set => SetValue(TrackColorProperty, value); }
+    [AllowNull]
+    public Color TrackColor { get => (Color?)GetValue(TrackColorProperty) ?? SkUiColors.TrackOff; set => SetValue(TrackColorProperty, value); }
 
     /// <summary>Stroke thickness in DIPs (default -1: the look's <see cref="SkUiLook.ProgressRingThickness"/>).</summary>
     public double Thickness { get => (double)GetValue(ThicknessProperty); set => SetValue(ThicknessProperty, value); }
@@ -149,8 +150,8 @@ public class SkUiProgressRing : SkUiContentView
         InvalidateRender(SkUiRenderDirty.Props);
     }
 
-    private void OnProgressColorChanged(Color value) { _progressColor = value; InvalidatePaint(); }
-    private void OnTrackColorChanged(Color value) { _trackColor = value; InvalidatePaint(); }
+    private void OnProgressColorChanged(Color? value) { _progressColor = value; InvalidatePaint(); }
+    private void OnTrackColorChanged(Color? value) { _trackColor = value; InvalidatePaint(); }
     private void OnThicknessChanged(double value) { _thickness = value; InvalidateMeasureOverride(); InvalidatePaint(); }
     private void OnStartAngleChanged(double value) { _startAngle = value; InvalidatePaint(); }
     private void OnIsClockwiseChanged(bool value) { _isClockwise = value; InvalidatePaint(); }
@@ -198,7 +199,7 @@ public class SkUiProgressRing : SkUiContentView
         base.OnPaintContent(canvas);
         var enabled = IsEnabled;
         SkUiProgressRingDrawing.Draw(canvas, (float)Width, (float)Height, SkUiProgressBarDrawing.Drawn(_fill, _progress), _isIndeterminate,
-            ToSkColor(SkUiColors.EnabledTint(_trackColor, enabled)), ToSkColor(SkUiColors.EnabledTint(_progressColor, enabled)),
+            ToSkColor(SkUiColors.EnabledTint(_trackColor ?? SkUiColors.TrackOff, enabled)), ToSkColor(SkUiColors.EnabledTint(_progressColor ?? SkUiColors.Accent, enabled)),
             StrokeThickness, (float)_startAngle, _isClockwise, _lineCap, enabled);
     }
 

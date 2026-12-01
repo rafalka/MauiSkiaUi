@@ -37,6 +37,13 @@ internal readonly record struct SkUiPickerRowStyle(string? FontFamily, double Fo
 /// </remarks>
 internal sealed class SkUiPickerPopup : SkUiContentView, ISkUiKeyHandler, ISkUiPickerPopupContent
 {
+    /// <summary>The popup's surface is the color scheme's background: its color again when the scheme changes.</summary>
+    private protected override void ForgetLookDefaults()
+    {
+        base.ForgetLookDefaults();
+        BackgroundColor = SkUiColors.DefaultBackground;
+    }
+
     /// <summary>Items whose texts are measured for the popup's width (more would cost too much on a long list).</summary>
     private const int MeasuredItems = 200;
 

@@ -7,7 +7,7 @@ namespace MauiSkiaUi.Core;
 public class SkUiCoreActivityIndicator : SkUiCoreNode
 {
     private bool _isRunning;
-    private Color _color = SkUiColors.ActivityIndicator;
+    private Color? _color;
     private SKPaint? _strokePaint;
 
     /// <summary>Whether the spinner is animating.</summary>
@@ -20,7 +20,7 @@ public class SkUiCoreActivityIndicator : SkUiCoreNode
     /// <summary>Spinner stroke color.</summary>
     public Color Color
     {
-        get => _color;
+        get => _color ?? SkUiColors.ActivityIndicator;
         set => SetColor(value);
     }
 
@@ -37,8 +37,6 @@ public class SkUiCoreActivityIndicator : SkUiCoreNode
     {
         ArgumentNullException.ThrowIfNull(value);
         if (!SetProperty(ref _color, value, nameof(Color))) return this;
-        if (_strokePaint is not null)
-            _strokePaint.Color = ToSkColor(value);
         InvalidatePaint();
         return this;
     }
@@ -62,9 +60,9 @@ public class SkUiCoreActivityIndicator : SkUiCoreNode
         {
             Style = SKPaintStyle.Stroke,
             StrokeCap = SKStrokeCap.Round,
-            IsAntialias = true,
-            Color = ToSkColor(_color)
+            IsAntialias = true
         };
+        paint.Color = ToSkColor(_color ?? SkUiColors.ActivityIndicator); // the scheme's now, not when the paint was made
         SkUiLook.Current.DrawActivityIndicator(canvas, (float)Frame.Width, (float)Frame.Height, 0, paint);
     }
 

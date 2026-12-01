@@ -667,6 +667,9 @@ public partial class SkUiLook
     /// </summary>
     public virtual float SliderThumbRadius => 10;
 
+    /// <summary>A slider's thumb color until one is set: the color scheme's accent (iOS and the Mac: white, as UIKit's).</summary>
+    public virtual Color DefaultSliderThumbColor => SkUiColors.Accent;
+
     /// <summary>
     /// Where the thumb's center travels: from this inset to the length minus it, in DIPs (default
     /// <see cref="SliderThumbRadius"/>; a capsule thumb's half width, Android's track padding). Input maps a touch to the value

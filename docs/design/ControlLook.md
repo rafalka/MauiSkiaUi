@@ -287,13 +287,15 @@ Looks do **not** replace `PaintBackground` / `OnPaintContent` hooks; they are wh
 | Platform looks: `AndroidSkUiLook`, `AndroidMaterial3SkUiLook`, `IosSkUiLook`, `MacSkUiLook`, `WindowsSkUiLook` | Subclasses of `DefaultSkUiLook` that mimic MAUI's native controls on one platform each, measured on devices with `SkUiLookComparisonPage` (below); they draw the same wherever they run. `DefaultSkUiLook.ForCurrentPlatform()` returns the one for the platform the app runs on (shared instances; `UseSkiaUi(options => options.Look = …)` or `SkUiLook.Current` makes it current). iOS: iOS 26. Mac: Mac Catalyst in the iPad idiom (MAUI's default), where Catalyst draws the iOS controls at 77%, so `MacSkUiLook` derives from `IosSkUiLook`. Android: Material 2 as MAUI ships it; `AndroidMaterial3SkUiLook` (derived from it) for `<UseMaterial3>true</UseMaterial3>`, which `ForCurrentPlatform` detects. Windows: MAUI on Windows 11 (WinUI 3, Fluent) |
 | App / library packs | Brand-specific subclasses (of the default look or a platform look) or delegate replacements |
 
-A look owns shapes, sizes and motion; the colors are the color scheme's. For the platform's appearance, set both: the platform look, and its scheme before the first page's controls are created (the platform schemes also carry the native button and activity indicator colors):
+A look owns shapes, sizes and motion; the colors are the color scheme's. For the platform's appearance, set both: the platform look, and its scheme (the platform schemes also carry the native button and activity indicator colors). `FollowSystemTheme` picks the look's light or dark scheme from the app theme and switches it with the OS theme or `UserAppTheme` ([ColorScheme.md](ColorScheme.md#following-the-app-theme)):
 
 ```csharp
-var look = DefaultSkUiLook.ForCurrentPlatform();
-builder.UseSkiaUi(options => options.Look = look);
-// In the App constructor, before MainPage / the shell is created:
-SkUiColorScheme.Current = look.GetColorScheme(RequestedTheme == AppTheme.Dark);
+builder.UseSkiaUi(options =>
+{
+    options.Look = DefaultSkUiLook.ForCurrentPlatform();
+    options.FollowSystemTheme = true; // or set SkUiColorScheme.Current yourself
+    options.UseSystemAccent = true;   // optional: the accent the user chose (Android, Windows, Mac)
+});
 ```
 
 Platform-specific choices belong in the platform looks, not in `DefaultSkUiLook`: an option of the default look (such as `PickerFieldStyle`) resolves its `Default` value through a virtual (`DefaultPickerFieldStyle`) the platform looks override. Choices that depend on the device rather than the platform (a phone, a tablet, a desktop) can stay in the default look (`DevicePopupPlacement`). The overscroll (`BaseOverscroll`) and pull-to-refresh style (`BaseRefreshStyle`) follow the same pattern: the default look stops at the edge and shows an overlay badge everywhere; the Apple looks bounce with an inline indicator, Android's stretches.

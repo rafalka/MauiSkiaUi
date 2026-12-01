@@ -14,8 +14,8 @@ public class SkUiCoreProgressRing : SkUiCoreContentView
 {
     private double _progress;
     private bool _isIndeterminate;
-    private Color _progressColor = SkUiColors.Accent;
-    private Color _trackColor = SkUiColors.TrackOff;
+    private Color? _progressColor;
+    private Color? _trackColor;
     private double _thickness = -1;
     private double _startAngle = -90;
     private bool _isClockwise = true;
@@ -30,10 +30,10 @@ public class SkUiCoreProgressRing : SkUiCoreContentView
     public bool IsIndeterminate { get => _isIndeterminate; set => SetIsIndeterminate(value); }
 
     /// <summary>Arc color.</summary>
-    public Color ProgressColor { get => _progressColor; set => SetProgressColor(value); }
+    public Color ProgressColor { get => _progressColor ?? SkUiColors.Accent; set => SetProgressColor(value); }
 
     /// <summary>Track color around the rest of the circle (transparent: no track).</summary>
-    public Color TrackColor { get => _trackColor; set => SetTrackColor(value); }
+    public Color TrackColor { get => _trackColor ?? SkUiColors.TrackOff; set => SetTrackColor(value); }
 
     /// <summary>Stroke thickness in DIPs (default -1: the look's <see cref="SkUiLook.ProgressRingThickness"/>).</summary>
     public double Thickness { get => _thickness; set => SetThickness(value); }
@@ -172,7 +172,7 @@ public class SkUiCoreProgressRing : SkUiCoreContentView
         base.OnPaintContent(canvas);
         var enabled = IsEnabled;
         SkUiProgressRingDrawing.Draw(canvas, (float)Frame.Width, (float)Frame.Height, SkUiProgressBarDrawing.Drawn(_fill, _progress), _isIndeterminate,
-            ToSkColor(SkUiColors.EnabledTint(_trackColor, enabled)), ToSkColor(SkUiColors.EnabledTint(_progressColor, enabled)),
+            ToSkColor(SkUiColors.EnabledTint(_trackColor ?? SkUiColors.TrackOff, enabled)), ToSkColor(SkUiColors.EnabledTint(_progressColor ?? SkUiColors.Accent, enabled)),
             StrokeThickness, (float)_startAngle, _isClockwise, _lineCap, enabled);
     }
 

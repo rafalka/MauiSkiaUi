@@ -22,6 +22,20 @@ public sealed class SkUiOptions
     public SkUiStrings? Strings { get; set; }
 
     /// <summary>
+    /// Makes the color scheme follow the app theme (<see cref="SkUiColorScheme.FollowSystemTheme"/>): the look's light or dark
+    /// scheme, switched when the OS theme or <see cref="Application.UserAppTheme"/> changes; <c>null</c>: unchanged (by default
+    /// off).
+    /// </summary>
+    public bool? FollowSystemTheme { get; set; }
+
+    /// <summary>
+    /// Gives the scheme <see cref="FollowSystemTheme"/> picks the system accent (<see cref="SkUiColorScheme.UseSystemAccent"/>:
+    /// Android's dynamic color or the app theme's <c>colorPrimary</c>, the Windows and Mac accent colors); <c>null</c>:
+    /// unchanged (by default off).
+    /// </summary>
+    public bool? UseSystemAccent { get; set; }
+
+    /// <summary>
     /// Exposes every drawn <c>AutomationId</c> to UI-test drivers (<see cref="SkUiAccessibility.ExposeAutomationIds"/>); <c>null</c>:
     /// unchanged (by default off). Turn it on in UI-test builds only.
     /// </summary>

@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using SkiaSharp;
 
 namespace MauiSkiaUi;
@@ -81,9 +82,8 @@ public class SkUiAvatarView : SkUiBorder, ISkUiFontElement
         validateValue: SkUiValidate.Finite,
         propertyChanged: (view, _, value) => ((SkUiAvatarView)view).OnCharacterSpacingChanged((double)value));
     /// <summary>Bindable <see cref="BorderColor"/>.</summary>
-    public static readonly BindableProperty BorderColorProperty = BindableProperty.Create(nameof(BorderColor), typeof(Color), typeof(SkUiAvatarView), Colors.White,
-        validateValue: SkUiValidate.NotNull,
-        propertyChanged: (view, _, value) => ((SkUiAvatarView)view).OnBorderColorChanged((Color)value));
+    public static readonly BindableProperty BorderColorProperty = BindableProperty.Create(nameof(BorderColor), typeof(Color), typeof(SkUiAvatarView), null,
+        propertyChanged: (view, _, value) => ((SkUiAvatarView)view).OnBorderColorChanged((Color?)value));
     /// <summary>Bindable <see cref="BorderWidth"/>.</summary>
     public static readonly BindableProperty BorderWidthProperty = BindableProperty.Create(nameof(BorderWidth), typeof(double), typeof(SkUiAvatarView), 1d,
         validateValue: SkUiValidate.NonNegative,
@@ -151,7 +151,8 @@ public class SkUiAvatarView : SkUiBorder, ISkUiFontElement
     /// <summary>Space added after each character, in DIPs.</summary>
     public double CharacterSpacing { get => (double)GetValue(CharacterSpacingProperty); set => SetValue(CharacterSpacingProperty, value); }
     /// <summary>The border's color (default white) while <see cref="SkUiBorder.Stroke"/> is not set.</summary>
-    public Color BorderColor { get => (Color)GetValue(BorderColorProperty); set => SetValue(BorderColorProperty, value); }
+    [AllowNull]
+    public Color BorderColor { get => (Color?)GetValue(BorderColorProperty) ?? Colors.White; set => SetValue(BorderColorProperty, value); }
     /// <summary>The border's width in DIPs (default 1) while <see cref="SkUiBorder.StrokeThickness"/> is not set.</summary>
     public double BorderWidth { get => (double)GetValue(BorderWidthProperty); set => SetValue(BorderWidthProperty, value); }
     /// <summary>
@@ -283,9 +284,9 @@ public class SkUiAvatarView : SkUiBorder, ISkUiFontElement
             InvalidatePaint();
     }
 
-    private void OnBorderColorChanged(Color value)
+    private void OnBorderColorChanged(Color? value)
     {
-        _borderPaint = new SolidPaint(value);
+        _borderPaint = new SolidPaint(value ?? Colors.White);
         InvalidatePaint();
     }
 

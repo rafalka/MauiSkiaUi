@@ -26,6 +26,9 @@ internal readonly record struct SkUiHtmlStyle(
     string? FontFamily = null,
     string? Href = null)
 {
+    /// <summary>The color drawn: the set one, else the accent for a link (the color scheme's now), else <c>null</c> (the label's).</summary>
+    internal Color? EffectiveTextColor => TextColor ?? (Href is null ? null : SkUiColors.Accent);
+
     /// <summary>Bold / italic the markup turns off (<c>font-weight: normal</c>), also when the label sets them.</summary>
     internal FontAttributes FontAttributesOff { get; init; }
 
@@ -101,7 +104,7 @@ public static class SkUiHtml
             var span = new Span { Text = run.Text };
             if (style.SetsAttributes) span.FontAttributes = style.FontAttributes;
             if (style.SetsDecorations) span.TextDecorations = style.Decorations;
-            if (style.TextColor is { } color) span.TextColor = color;
+            if (style.EffectiveTextColor is { } color) span.TextColor = color;
             if (style.Background is { } background) span.BackgroundColor = background;
             if (style.FontSize is not null || style.SizeScale != 1) span.FontSize = style.Size(fontSize);
             if (style.FontFamily is { } family) span.FontFamily = family;
@@ -124,7 +127,7 @@ public static class SkUiHtml
         {
             var style = run.Style;
             var span = new SkUiCoreSpan(run.Text)
-                .SetTextColor(style.TextColor)
+                .SetTextColor(style.EffectiveTextColor)
                 .SetBackgroundColor(style.Background)
                 .SetFontFamily(style.FontFamily)
                 .SetFontAttributes(style.SetsAttributes ? style.FontAttributes : null)
@@ -178,7 +181,7 @@ public static class SkUiHtml
             var size = SkUiFontScaling.ScaleFontSize(style.Size(fontSize), fontAutoScalingEnabled);
             builder.Add(text,
                 new SkUiTextSpanStyle(SkUiTypefaces.Resolve(style.FontFamily ?? fontFamily, attributes), size, attributes, characterSpacing, lineHeight, style.BaselineShift * size),
-                new SkUiTextSpanPaint(SkUiToggleDrawing.ToSkColor(style.TextColor ?? textColor),
+                new SkUiTextSpanPaint(SkUiToggleDrawing.ToSkColor(style.EffectiveTextColor ?? textColor),
                     style.Background is { } background ? SkUiToggleDrawing.ToSkColor(background) : default, style.DecorationsOver(decorations)));
         }
         return builder.Build();
@@ -525,7 +528,7 @@ public static class SkUiHtml
                     style = Scaled(style, HeadingScales[name[1] - '1']).With(FontAttributes.Bold, on: true);
                     break;
                 case "a" when attributes.TryGetValue("href", out var href):
-                    style = style.With(TextDecorations.Underline) with { Href = href, TextColor = SkUiColors.Accent };
+                    style = style.With(TextDecorations.Underline) with { Href = href, TextColor = null }; // the accent, read when used
                     break;
                 case "font":
                     if (attributes.TryGetValue("color", out var color) && ParseColor(color) is { } fontColor)

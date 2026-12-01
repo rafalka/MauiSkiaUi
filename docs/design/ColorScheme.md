@@ -61,13 +61,13 @@ SkUiColorScheme.Current.Accent = Color.FromArgb("#FF5722");
 var scheme = new LightSkUiColorScheme { Accent = Colors.Purple };
 ```
 
-Controls initialize (or resolve) defaults from the **active** scheme:
+Controls resolve defaults from the **active** scheme when they draw:
 
 ```csharp
-// When a control is created
-_onColor = scheme.Accent;
-_fillColor = scheme.Accent;
-_trackOff = scheme.TrackOff;
+private Color? _onColor; // null until the app sets it
+
+protected override void OnPaintContent(SKCanvas canvas) =>
+    DrawSwitch(canvas, _onColor ?? SkUiColors.Accent, …); // SkUiColors reads SkUiColorScheme.Current
 ```
 
 ## Resolution
@@ -77,7 +77,29 @@ _trackOff = scheme.TrackOff;
 1. A value **set** by the app (CLR setter, fluent `Set*`, XAML attribute, MAUI `Style` / visual state) wins.
 2. Else the active scheme, `SkUiColorScheme.Current` (`LightSkUiColorScheme.Instance` by default).
 
-Controls snapshot the scheme colors they keep in fields (accents, button and indicator tokens) when they are created, so an explicit value simply overwrites the snapshot; tokens read at paint time through `SkUiColors` follow `Current` live. Replacing `Current` raises `CurrentChanged`, and live surfaces re-measure and redraw their drawn trees; controls created earlier keep the colors they snapshotted. Per-control and per-tree schemes are not implemented ([roadmap](Roadmap.md#looks-colors-and-motion)).
+Scheme defaults are resolved when painting, on both layers: a color property whose default is a scheme token stores "not set" (`null`) until the app sets it, and the control reads the token from `Current` each time it draws (`?? SkUiColors.Accent`). Getters keep their non-null types and return the current scheme's color while the property is not set; `GetValue` on an unset SkUi\* color returns `null`. Setting a color property to `null` (CLR setter, XAML `{x:Null}`, a binding) brings back the default; the fluent `SetX` setters still throw on `null`. Where platforms differ the default comes from the look (`SkUiLook.DefaultSliderThumbColor`: white on iOS and the Mac). Replacing `Current` raises `CurrentChanged`, and a token changed in place on the current scheme (`SkUiColorScheme.Current.Accent = …`) raises its instance `Changed`; on both, live surfaces re-measure and redraw their drawn trees, so trees made before a dark-mode switch follow it and keep the colors the app set. Links in HTML take the accent unless their markup colors them. Per-control and per-tree schemes are not implemented ([roadmap](Roadmap.md#looks-colors-and-motion)).
+
+## Following the app theme
+
+`SkUiColorScheme.FollowSystemTheme = true` (or `UseSkiaUi(options => options.FollowSystemTheme = true)`, which applies it after `options.Look`) makes `Current` the app-wide look's `GetColorScheme(isDark)` for MAUI's `Application.RequestedTheme`: the OS theme, or the app's `UserAppTheme` when set. It applies the theme when turned on, again when the first surface connects if the `Application` did not exist yet (`UseSkiaUi` runs before the App is created), and whenever MAUI raises `RequestedThemeChanged` or `SkUiLook.Current` is replaced. Looks that do not derive from `DefaultSkUiLook` get `LightSkUiColorScheme` / `DarkSkUiColorScheme`. Default `false`: apps that decide the scheme themselves keep doing so.
+
+- A scheme the app sets in `Current` while following stays until the next theme or look change (a change of the system accent or of the look's scheme leaves it); turn following off to keep one.
+- Controls read the scheme when they draw (above), so trees made before a switch follow it and keep the colors the app set. `AppThemeBinding` on the app's own colors keeps working as in MAUI.
+- Changing a token of a built-in scheme (`IosSkUiColorScheme.Dark.Accent = …`) changes it for every app-wide use; derive a scheme instead and pick it in a look's `GetColorScheme` override.
+
+### The system accent
+
+`SkUiColorScheme.UseSystemAccent = true` (or `options.UseSystemAccent = true`) gives the scheme `FollowSystemTheme` picks the accent the user chose in the OS, `SkUiPlatformColors.GetAccent(isDark)`, and follows the system's changes of it (`SkUiPlatformColors.Changed`). `Current` is then a copy of the look's scheme with the accent replaced (also when the accents match, so tokens set on `Current` leave the shared scheme as it is), so control tokens that follow the accent (iOS and Mac button text, Android's filled buttons and spinner) follow it too; a token changed later on the look's scheme is copied again. Without `FollowSystemTheme` it does nothing; where the platform has no accent the scheme keeps its own.
+
+| Platform | `GetAccent(isDark)` | Changes noticed |
+| --- | --- | --- |
+| Android 12+ | The dynamic color palette: `system_accent1_600` (light), `system_accent1_200` (dark), Material 3's primary | Configuration changes (a new wallpaper palette) |
+| Android 11 and earlier | The app theme's `colorPrimary` (MAUI's native controls take it) | – |
+| Windows | `UISettings` accent: `AccentDark1` (light), `AccentLight2` (dark), as WinUI's accent fill | `ColorValuesChanged` |
+| Mac Catalyst | The system tint, which Catalyst resolves to the accent chosen in System Settings | `NSSystemColorsDidChangeNotification`, app activation |
+| iOS | `null`: no system accent | – |
+
+Checked on devices (1 December 2026): Mac Catalyst on macOS 26 reads `#0088FF` / `#0091FF` (the default blue), an Android 37 emulator its wallpaper palette. Not yet checked: Windows, Android before 12, and the change notifications on every platform.
 
 ## Relationship to FR-12 and FR-18
 
@@ -99,7 +121,7 @@ MAUI Style/VSM   →  optional per-control property overrides (SkUi* only)
 | Platform packs | `IosSkUiColorScheme`, `MacSkUiColorScheme`, `AndroidSkUiColorScheme`, `AndroidMaterial3SkUiColorScheme`, `WindowsSkUiColorScheme` (`DefaultSkUiLook.GetColorScheme(isDark)`) |
 | App schemes | Brand palettes: subclass or copy a scheme |
 
-**Control tokens.** `ButtonBackground`, `ButtonForeground`, `ButtonBorder` and `ActivityIndicator` give buttons (both layers) and activity indicators the colors MAUI's native controls have on each platform, measured with `SkUiLookComparisonPage`: iOS's (and Mac Catalyst's) system button has no fill and tinted text; Android's buttons fill with the accent and its spinner takes it; Windows' standard button is light (`#B3FFFFFF`, dark `#0FFFFFFF`) with the primary text color and a faint 1 epx border (`#0F000000`, dark `#18FFFFFF`; the look's `DefaultButtonBorderWidth` and `ButtonHasElevationBorder` draw it, darker along the bottom), and its progress ring takes the accent. Until set, a token follows its fallback, so `WithAccent` and later `Accent` changes carry into it; once set, it keeps its value. `CopyFrom` copies the colors they have. Like the other defaults, controls read them when they are created; explicit values win.
+**Control tokens.** `ButtonBackground`, `ButtonForeground`, `ButtonBorder` and `ActivityIndicator` give buttons (both layers) and activity indicators the colors MAUI's native controls have on each platform, measured with `SkUiLookComparisonPage`: iOS's (and Mac Catalyst's) system button has no fill and tinted text; Android's buttons fill with the accent and its spinner takes it; Windows' standard button is light (`#B3FFFFFF`, dark `#0FFFFFFF`) with the primary text color and a faint 1 epx border (`#0F000000`, dark `#18FFFFFF`; the look's `DefaultButtonBorderWidth` and `ButtonHasElevationBorder` draw it, darker along the bottom), and its progress ring takes the accent. Until set, a token follows its fallback, so `WithAccent` and later `Accent` changes carry into it; once set, it keeps its value. `CopyFrom` copies the colors they have. Like the other defaults, controls read them when they draw; explicit values win.
 
 ## Core
 
@@ -109,4 +131,4 @@ Core and MAUI-compatible controls **must** resolve the same scheme so dual-layer
 
 - Replacing MAUI `Style` for per-control customization (FR-12 remains).
 - Implementing full Material / Cupertino token graphs.
-- Automatically mirroring the OS light / dark mode: the app sets the scheme (see [ControlLook.md](ControlLook.md#built-in-looks)).
+- Mirroring the OS light / dark mode by default: it is opt-in ([below](#following-the-app-theme)); otherwise the app sets the scheme.

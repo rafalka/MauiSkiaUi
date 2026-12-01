@@ -719,6 +719,7 @@ public sealed class SkUiViewHandler : ViewHandler<SkUiView, PlatformView>
     protected override void ConnectHandler(PlatformView platformView)
     {
         base.ConnectHandler(platformView);
+        SkUiColorScheme.EnsureFollowingSystemTheme(); // the Application may not have existed when FollowSystemTheme was set
         var focus = VirtualView.FocusManager;
         focus.RequestNativeFocus = RequestNativeFocus;
         focus.ReleaseNativeFocus = ReleaseNativeFocus;
@@ -768,6 +769,7 @@ public sealed class SkUiViewHandler : ViewHandler<SkUiView, PlatformView>
         VirtualView.Loaded += OnLoaded;
         SkUiLook.CurrentChanged += OnLookChanged;
         SkUiColorScheme.CurrentChanged += OnLookChanged;
+        SkUiColorScheme.CurrentTokenChanged += OnLookChanged;
         SkUiFontScaling.Changed += OnLookChanged;
         SkUiTextOptions.Changed += OnLookChanged;
         SkUiStrings.CurrentChanged += OnStringsChanged;
@@ -826,6 +828,7 @@ public sealed class SkUiViewHandler : ViewHandler<SkUiView, PlatformView>
         VirtualView.Loaded -= OnLoaded;
         SkUiLook.CurrentChanged -= OnLookChanged;
         SkUiColorScheme.CurrentChanged -= OnLookChanged;
+        SkUiColorScheme.CurrentTokenChanged -= OnLookChanged;
         SkUiFontScaling.Changed -= OnLookChanged;
         SkUiTextOptions.Changed -= OnLookChanged;
         SkUiStrings.CurrentChanged -= OnStringsChanged;

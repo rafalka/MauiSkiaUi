@@ -8,11 +8,11 @@ namespace MauiSkiaUi;
 /// </summary>
 /// <remarks>
 /// Explicit control property values (fluent <c>Set*</c>, XAML, or MAUI styles) win over scheme
-/// defaults. Instance fields snapshot <see cref="Current"/> at construction; paint-time reads of
-/// tokens via <see cref="SkUiColors"/> or <see cref="Current"/> pick up later scheme changes on the
-/// next paint. After swapping <see cref="Current"/>, invalidate the SkiaUi tree (measure/paint).
+/// defaults. Controls read the defaults from <see cref="Current"/> when they draw, so replacing it, or
+/// changing a token of it in place, redraws live surfaces with the new colors.
+/// <see cref="FollowSystemTheme"/> picks the look's light or dark scheme from the app theme.
 /// </remarks>
-public class SkUiColorScheme
+public partial class SkUiColorScheme
 {
     private static SkUiColorScheme? _current;
     private Color _accent = Color.FromArgb("#087F83");
@@ -29,7 +29,8 @@ public class SkUiColorScheme
     private Color? _activityIndicator;
 
     private static readonly SkUiWeakEvent _currentChanged = new();
-    private readonly SkUiWeakEvent _changed = new();
+    private static readonly SkUiWeakEvent CurrentTokenSet = new();
+    private SkUiWeakEvent _changed = new(); // not readonly: CopyWithAccent gives the copy its own
 
     /// <summary>Raised after <see cref="Current"/> is replaced.</summary>
     /// <remarks>Subscribers are not kept alive by the event (a page that forgets to unsubscribe can still be collected).</remarks>
@@ -38,6 +39,16 @@ public class SkUiColorScheme
         add => _currentChanged.Add(value);
         remove => _currentChanged.Remove(value);
     }
+
+    /// <summary>Raised after a token of <see cref="Current"/> changes in place: surfaces redraw with it.</summary>
+    internal static event EventHandler? CurrentTokenChanged
+    {
+        add => CurrentTokenSet.Add(value);
+        remove => CurrentTokenSet.Remove(value);
+    }
+
+    /// <summary>Counts changes of what the current colors are: <see cref="Current"/> replaced, or a token of it set.</summary>
+    internal static int Version { get; private set; }
 
     /// <summary>Raised after any token on this instance changes.</summary>
     /// <remarks>Subscribers are not kept alive by the event: the built-in schemes live for the whole app.</remarks>
@@ -59,6 +70,7 @@ public class SkUiColorScheme
             ArgumentNullException.ThrowIfNull(value);
             if (ReferenceEquals(_current, value)) return;
             _current = value;
+            Version++;
             _currentChanged.Raise(null, EventArgs.Empty);
         }
     }
@@ -113,7 +125,7 @@ public class SkUiColorScheme
     }
 
     /// <summary>
-    /// A button's fill when it sets none (read when the button is created). Until set, the scheme's
+    /// A button's fill when it sets none (read when the button draws). Until set, the scheme's
     /// (<see cref="Accent"/> by default; iOS and the Mac: transparent, as a system button; Windows: Fluent's light control fill).
     /// </summary>
     public virtual Color ButtonBackground
@@ -123,7 +135,7 @@ public class SkUiColorScheme
     }
 
     /// <summary>
-    /// A button's text color when it sets none (read when the button is created). Until set, the scheme's (white by default;
+    /// A button's text color when it sets none (read when the button draws). Until set, the scheme's (white by default;
     /// iOS and the Mac: <see cref="Accent"/>; Windows: <see cref="DefaultForeground"/>).
     /// </summary>
     public virtual Color ButtonForeground
@@ -134,7 +146,7 @@ public class SkUiColorScheme
 
     /// <summary>
     /// A button's border color when it sets none, drawn <see cref="SkUiLook.DefaultButtonBorderWidth"/> wide (read when the
-    /// button is created). Until set, the scheme's (transparent by default; Windows: Fluent's faint control stroke).
+    /// button draws). Until set, the scheme's (transparent by default; Windows: Fluent's faint control stroke).
     /// </summary>
     public virtual Color ButtonBorder
     {
@@ -143,7 +155,7 @@ public class SkUiColorScheme
     }
 
     /// <summary>
-    /// An activity indicator's color when it sets none (read when it is created). Until set, the scheme's (<see cref="Muted"/>
+    /// An activity indicator's color when it sets none (read when it draws). Until set, the scheme's (<see cref="Muted"/>
     /// by default, as iOS's gray spinner; Android and Windows: <see cref="Accent"/>).
     /// </summary>
     public virtual Color ActivityIndicator
@@ -189,7 +201,28 @@ public class SkUiColorScheme
         ArgumentNullException.ThrowIfNull(value);
         if (Equals(field, value)) return;
         field = value;
+        OnTokenChanged();
+    }
+
+    /// <summary>
+    /// A copy of this scheme of the same type with <paramref name="accent"/> (control tokens that follow the accent follow the
+    /// new one), with its own <see cref="Changed"/> subscribers (none). A shallow copy: fields a subclass adds are shared.
+    /// </summary>
+    internal SkUiColorScheme CopyWithAccent(Color accent)
+    {
+        ArgumentNullException.ThrowIfNull(accent);
+        var copy = (SkUiColorScheme)MemberwiseClone();
+        copy._changed = new SkUiWeakEvent();
+        copy._accent = accent;
+        return copy;
+    }
+
+    private void OnTokenChanged()
+    {
         _changed.Raise(this, EventArgs.Empty);
+        if (!ReferenceEquals(this, _current)) return;
+        Version++;
+        CurrentTokenSet.Raise(null, EventArgs.Empty);
     }
 
     private void SetControlToken(ref Color? field, Color value)
@@ -197,7 +230,7 @@ public class SkUiColorScheme
         ArgumentNullException.ThrowIfNull(value);
         if (Equals(field, value)) return;
         field = value;
-        _changed.Raise(this, EventArgs.Empty);
+        OnTokenChanged();
     }
 }
 

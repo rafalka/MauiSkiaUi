@@ -16,7 +16,7 @@ namespace MauiSkiaUi.Tests;
 /// </summary>
 public class EnumValidationTests
 {
-    private static readonly Assembly[] Assemblies =
+    internal static readonly Assembly[] Assemblies =
     [
         typeof(SkUiView).Assembly,
         typeof(Markdown.SkUiMarkdownView).Assembly,
@@ -382,7 +382,7 @@ public class EnumValidationTests
     };
 
     /// <summary><paramref name="type"/>, or the first type deriving from it, that <see cref="Make"/> can make.</summary>
-    private static Type? Concrete(Type type, IEnumerable<Type> types) =>
+    internal static Type? Concrete(Type type, IEnumerable<Type> types) =>
         new[] { type }.Concat(types.Where(t => t.IsSubclassOf(type)).OrderBy(t => t.FullName, StringComparer.Ordinal))
             .FirstOrDefault(t => Factories.ContainsKey(t) || Constructor(t) is not null);
 
@@ -396,7 +396,7 @@ public class EnumValidationTests
                 .FirstOrDefault();
 
     /// <summary>A fresh <paramref name="type"/> (one <see cref="Concrete"/> returned): optional parameters get their defaults, <c>params</c> arrays are empty.</summary>
-    private static object Make(Type type)
+    internal static object Make(Type type)
     {
         if (Factories.TryGetValue(type, out var factory))
             return factory();
@@ -404,7 +404,7 @@ public class EnumValidationTests
         return constructor.Invoke([.. constructor.GetParameters().Select(p => p.IsOptional ? p.DefaultValue : Array.CreateInstance(p.ParameterType.GetElementType()!, 0))]);
     }
 
-    private static bool DeclaresBindableProperties(Type type) =>
+    internal static bool DeclaresBindableProperties(Type type) =>
         type.GetFields(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.DeclaredOnly)
             .Any(f => f.FieldType == typeof(BindableProperty) || f.FieldType == typeof(BindablePropertyKey));
 
@@ -412,7 +412,7 @@ public class EnumValidationTests
     /// A generic type closed over the first of a few arguments its constraints take (its static fields can only be read and
     /// it can only be made then), the type if it is not generic, or <c>null</c> if no argument fits.
     /// </summary>
-    private static Type? Closed(Type type)
+    internal static Type? Closed(Type type)
     {
         if (!type.IsGenericTypeDefinition)
             return type;

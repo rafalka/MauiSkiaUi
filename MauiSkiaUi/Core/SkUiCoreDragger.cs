@@ -15,11 +15,11 @@ public class SkUiCoreDragger : SkUiCoreNode, ISkUiDraggerOwner, ISkUiKeyHandler
 {
     private SkUiPanAxis _dragAxis;
     private bool _showsGrip = true;
-    private Color _gripColor = SkUiColors.Muted;
+    private Color? _gripColor;
     private LayoutAlignment _gripAlignment = LayoutAlignment.Center;
     private double _gripLength = -1;
     private bool _showsLine;
-    private Color _lineColor = SkUiColors.Muted;
+    private Color? _lineColor;
     private double _keyboardIncrement = SkUiDragger.DefaultKeyboardIncrement;
     private double _touchThickness = -1;
     private SkUiDraggerModel? _model;
@@ -31,7 +31,7 @@ public class SkUiCoreDragger : SkUiCoreNode, ISkUiDraggerOwner, ISkUiKeyHandler
     public bool ShowsGrip { get => _showsGrip; set => SetShowsGrip(value); }
 
     /// <summary>Color of the grip (default: the color scheme's muted color); the background fills the dragger.</summary>
-    public Color GripColor { get => _gripColor; set => SetGripColor(value); }
+    public Color GripColor { get => _gripColor ?? SkUiColors.Muted; set => SetGripColor(value); }
 
     /// <summary>Where the grip sits along the dragger: start, center (default), end, or along all of it (<see cref="LayoutAlignment.Fill"/>).</summary>
     public LayoutAlignment GripAlignment { get => _gripAlignment; set => SetGripAlignment(value); }
@@ -43,7 +43,7 @@ public class SkUiCoreDragger : SkUiCoreNode, ISkUiDraggerOwner, ISkUiKeyHandler
     public bool ShowsLine { get => _showsLine; set => SetShowsLine(value); }
 
     /// <summary>Color of the line (default: the color scheme's muted color).</summary>
-    public Color LineColor { get => _lineColor; set => SetLineColor(value); }
+    public Color LineColor { get => _lineColor ?? SkUiColors.Muted; set => SetLineColor(value); }
 
     /// <summary>DIPs an arrow key moves the dragger (default <see cref="SkUiDragger.DefaultKeyboardIncrement"/>).</summary>
     public double KeyboardIncrement { get => _keyboardIncrement; set => SetKeyboardIncrement(value); }
@@ -162,8 +162,8 @@ public class SkUiCoreDragger : SkUiCoreNode, ISkUiDraggerOwner, ISkUiKeyHandler
     {
         var enabled = IsEnabled;
         SkUiLook.Current.DrawDragger(canvas, SkUiDraggerMath.Paint(Frame.Size, EffectiveDragAxis, _touchThickness, IsRightToLeft, _showsGrip,
-            ToSkColor(SkUiColors.EnabledTint(_gripColor, enabled)), _gripAlignment, _gripLength, _showsLine,
-            ToSkColor(SkUiColors.EnabledTint(_lineColor, enabled)), IsDragging, enabled));
+            ToSkColor(SkUiColors.EnabledTint(_gripColor ?? SkUiColors.Muted, enabled)), _gripAlignment, _gripLength, _showsLine,
+            ToSkColor(SkUiColors.EnabledTint(_lineColor ?? SkUiColors.Muted, enabled)), IsDragging, enabled));
     }
 
     /// <inheritdoc />

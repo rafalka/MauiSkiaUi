@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using MauiSkiaUi.Rendering;
 using SkiaSharp;
 
@@ -19,11 +20,11 @@ public class SkUiDragger : SkUiView, ISkUiDraggerOwner, ISkUiKeyHandler
     // Field initializers, not constructor assignments: an implicit style applies before the constructor body runs.
     private SkUiPanAxis _dragAxis;
     private bool _showsGrip = true;
-    private Color _gripColor = SkUiColors.Muted;
+    private Color? _gripColor;
     private LayoutAlignment _gripAlignment = LayoutAlignment.Center;
     private double _gripLength = -1;
     private bool _showsLine;
-    private Color _lineColor = SkUiColors.Muted;
+    private Color? _lineColor;
     private double _keyboardIncrement = DefaultKeyboardIncrement;
     private double _touchThickness = -1;
 
@@ -41,8 +42,7 @@ public class SkUiDragger : SkUiView, ISkUiDraggerOwner, ISkUiKeyHandler
 
     /// <summary>Bindable <see cref="GripColor"/>.</summary>
     public static readonly BindableProperty GripColorProperty = BindableProperty.Create(nameof(GripColor), typeof(Color), typeof(SkUiDragger), null,
-        defaultValueCreator: _ => SkUiColors.Muted, validateValue: SkUiValidate.NotNull,
-        propertyChanged: (view, _, value) => ((SkUiDragger)view).OnPaintChanged(ref ((SkUiDragger)view)._gripColor, (Color)value));
+        propertyChanged: (view, _, value) => ((SkUiDragger)view).OnPaintChanged(ref ((SkUiDragger)view)._gripColor, (Color?)value));
 
     /// <summary>Bindable <see cref="GripAlignment"/>.</summary>
     public static readonly BindableProperty GripAlignmentProperty = BindableProperty.Create(nameof(GripAlignment), typeof(LayoutAlignment), typeof(SkUiDragger),
@@ -60,8 +60,7 @@ public class SkUiDragger : SkUiView, ISkUiDraggerOwner, ISkUiKeyHandler
 
     /// <summary>Bindable <see cref="LineColor"/>.</summary>
     public static readonly BindableProperty LineColorProperty = BindableProperty.Create(nameof(LineColor), typeof(Color), typeof(SkUiDragger), null,
-        defaultValueCreator: _ => SkUiColors.Muted, validateValue: SkUiValidate.NotNull,
-        propertyChanged: (view, _, value) => ((SkUiDragger)view).OnPaintChanged(ref ((SkUiDragger)view)._lineColor, (Color)value));
+        propertyChanged: (view, _, value) => ((SkUiDragger)view).OnPaintChanged(ref ((SkUiDragger)view)._lineColor, (Color?)value));
 
     /// <summary>Bindable <see cref="KeyboardIncrement"/>.</summary>
     public static readonly BindableProperty KeyboardIncrementProperty = BindableProperty.Create(nameof(KeyboardIncrement), typeof(double),
@@ -84,7 +83,8 @@ public class SkUiDragger : SkUiView, ISkUiDraggerOwner, ISkUiKeyHandler
     public bool ShowsGrip { get => (bool)GetValue(ShowsGripProperty); set => SetValue(ShowsGripProperty, value); }
 
     /// <summary>Color of the grip (default: the color scheme's muted color). <see cref="VisualElement.Background"/> fills the dragger.</summary>
-    public Color GripColor { get => (Color)GetValue(GripColorProperty); set => SetValue(GripColorProperty, value); }
+    [AllowNull]
+    public Color GripColor { get => (Color?)GetValue(GripColorProperty) ?? SkUiColors.Muted; set => SetValue(GripColorProperty, value); }
 
     /// <summary>
     /// Where the grip sits along the dragger (default <see cref="LayoutAlignment.Center"/>): at its start (top, or left in a
@@ -100,7 +100,8 @@ public class SkUiDragger : SkUiView, ISkUiDraggerOwner, ISkUiKeyHandler
     public bool ShowsLine { get => (bool)GetValue(ShowsLineProperty); set => SetValue(ShowsLineProperty, value); }
 
     /// <summary>Color of the line (default: the color scheme's muted color).</summary>
-    public Color LineColor { get => (Color)GetValue(LineColorProperty); set => SetValue(LineColorProperty, value); }
+    [AllowNull]
+    public Color LineColor { get => (Color?)GetValue(LineColorProperty) ?? SkUiColors.Muted; set => SetValue(LineColorProperty, value); }
 
     /// <summary>DIPs an arrow key moves the dragger (default <see cref="DefaultKeyboardIncrement"/>).</summary>
     public double KeyboardIncrement { get => (double)GetValue(KeyboardIncrementProperty); set => SetValue(KeyboardIncrementProperty, value); }
@@ -212,8 +213,8 @@ public class SkUiDragger : SkUiView, ISkUiDraggerOwner, ISkUiKeyHandler
     {
         var enabled = IsEnabled;
         SkUiLook.Current.DrawDragger(canvas, SkUiDraggerMath.Paint(new Size(Width, Height), EffectiveDragAxis, _touchThickness, IsRightToLeft, _showsGrip,
-            ToSkColor(SkUiColors.EnabledTint(_gripColor, enabled)), _gripAlignment, _gripLength, _showsLine,
-            ToSkColor(SkUiColors.EnabledTint(_lineColor, enabled)), IsDragging, enabled));
+            ToSkColor(SkUiColors.EnabledTint(_gripColor ?? SkUiColors.Muted, enabled)), _gripAlignment, _gripLength, _showsLine,
+            ToSkColor(SkUiColors.EnabledTint(_lineColor ?? SkUiColors.Muted, enabled)), IsDragging, enabled));
     }
 
     /// <inheritdoc />

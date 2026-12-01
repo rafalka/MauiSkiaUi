@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Windows.Input;
 using SkiaSharp;
 
@@ -6,7 +7,7 @@ namespace MauiSkiaUi;
 /// <summary>A drawn checkbox, similar to MAUI's CheckBox.</summary>
 public class SkUiCheckBox : SkUiToggleControl
 {
-    private Color _color = SkUiColors.Accent;
+    private Color? _color;
     private SkUiCommandSlot<SkUiCheckBox>? _command;
 
     /// <summary>Bindable <see cref="Command"/>.</summary>
@@ -60,16 +61,15 @@ public class SkUiCheckBox : SkUiToggleControl
 
     /// <summary>Bindable checkmark/fill color while checked.</summary>
     public static readonly BindableProperty ColorProperty = BindableProperty.Create(nameof(Color), typeof(Color), typeof(SkUiCheckBox), null,
-        defaultValueCreator: _ => SkUiColors.Accent,
-        validateValue: SkUiValidate.NotNull,
-        propertyChanged: (view, _, value) => ((SkUiCheckBox)view).OnColorChanged((Color)value));
+        propertyChanged: (view, _, value) => ((SkUiCheckBox)view).OnColorChanged((Color?)value));
 
     /// <summary>Fill/checkmark color while checked; unchecked always draws a neutral outline.</summary>
-    public Color Color { get => (Color)GetValue(ColorProperty); set => SetValue(ColorProperty, value); }
+    [AllowNull]
+    public Color Color { get => (Color?)GetValue(ColorProperty) ?? SkUiColors.Accent; set => SetValue(ColorProperty, value); }
 
     /// <summary>Sets the color (same as the property setter).</summary>
     public SkUiCheckBox SetColor(Color value) { ArgumentNullException.ThrowIfNull(value); Color = value; return this; }
-    private void OnColorChanged(Color value) { _color = value; InvalidatePaint(); }
+    private void OnColorChanged(Color? value) { _color = value; InvalidatePaint(); }
 
     /// <summary>The <c>CommonStates</c> state while checked (MAUI's <c>CheckBox.IsCheckedVisualState</c>).</summary>
     public const string IsCheckedVisualState = "IsChecked";
@@ -112,7 +112,7 @@ public class SkUiCheckBox : SkUiToggleControl
 
     /// <inheritdoc />
     protected override void OnPaintContent(SKCanvas canvas) =>
-        SkUiToggleDrawing.DrawCheckBox(canvas, (float)Width, (float)Height, IsRightToLeft, ToggleVisual, _color, IsVisualStateEnabled);
+        SkUiToggleDrawing.DrawCheckBox(canvas, (float)Width, (float)Height, IsRightToLeft, ToggleVisual, _color ?? SkUiColors.Accent, IsVisualStateEnabled);
 
     /// <summary>The box: as large as the control's smaller side, at its start, from the top.</summary>
     protected internal override void AddSkeletonBones(SkUiSkeletonBuilder bones)

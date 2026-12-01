@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using SkiaSharp;
 
 namespace MauiSkiaUi;
@@ -36,13 +37,13 @@ public class SkUiRadioButton : SkUiToggleControl, ISkUiFontElement, ISkUiTemplat
     /// <summary>MAUI's name for <see cref="SkUiView.ClipToBounds"/>: the same property.</summary>
     public bool IsClippedToBounds { get => ClipToBounds; set => ClipToBounds = value; }
 
-    private Color _color = SkUiColors.Accent;
+    private Color? _color;
     private string? _groupName;
     private object? _value;
     private object? _content;
     private ISkUiView? _hostedContent; // a view Content drawn beside the circle (not while templated)
     private string _text = string.Empty; // string Content after the text transform
-    private Color _textColor = SkUiColors.DefaultForeground;
+    private Color? _textColor;
     private double _fontSize = double.NaN; // NaN: the look's
     private bool _fontAutoScalingEnabled = true;
     private string? _fontFamily;
@@ -58,9 +59,7 @@ public class SkUiRadioButton : SkUiToggleControl, ISkUiFontElement, ISkUiTemplat
 
     /// <summary>Bindable dot/ring color while checked.</summary>
     public static readonly BindableProperty ColorProperty = BindableProperty.Create(nameof(Color), typeof(Color), typeof(SkUiRadioButton), null,
-        defaultValueCreator: _ => SkUiColors.Accent,
-        validateValue: SkUiValidate.NotNull,
-        propertyChanged: (view, _, value) => ((SkUiRadioButton)view).OnColorChanged((Color)value));
+        propertyChanged: (view, _, value) => ((SkUiRadioButton)view).OnColorChanged((Color?)value));
     /// <summary>Bindable <see cref="GroupName"/>.</summary>
     public static readonly BindableProperty GroupNameProperty = BindableProperty.Create(nameof(GroupName), typeof(string), typeof(SkUiRadioButton), null,
         propertyChanged: (view, _, value) => ((SkUiRadioButton)view).OnGroupNameChanged((string?)value));
@@ -79,9 +78,7 @@ public class SkUiRadioButton : SkUiToggleControl, ISkUiFontElement, ISkUiTemplat
         propertyChanged: (view, _, value) => ((SkUiRadioButton)view).OnContentChanged(value));
     /// <summary>Bindable <see cref="TextColor"/>.</summary>
     public static readonly BindableProperty TextColorProperty = BindableProperty.Create(nameof(TextColor), typeof(Color), typeof(SkUiRadioButton), null,
-        defaultValueCreator: _ => SkUiColors.DefaultForeground,
-        validateValue: SkUiValidate.NotNull,
-        propertyChanged: (view, _, value) => ((SkUiRadioButton)view).OnTextColorChanged((Color)value));
+        propertyChanged: (view, _, value) => ((SkUiRadioButton)view).OnTextColorChanged((Color?)value));
     /// <summary>Bindable <see cref="FontSize"/>.</summary>
     public static readonly BindableProperty FontSizeProperty = BindableProperty.Create(nameof(FontSize), typeof(double), typeof(SkUiRadioButton), 0d, defaultValueCreator: _ => SkUiLook.Current.DefaultFontSize,
         validateValue: SkUiValidate.FinitePositive,
@@ -105,9 +102,8 @@ public class SkUiRadioButton : SkUiToggleControl, ISkUiFontElement, ISkUiTemplat
         validateValue: SkUiValidate.Defined<TextTransform>,
         propertyChanged: (view, _, value) => ((SkUiRadioButton)view).OnTextStyleChanged(radio => radio._textTransform = (TextTransform)value));
     /// <summary>Bindable <see cref="BorderColor"/>.</summary>
-    public static readonly BindableProperty BorderColorProperty = BindableProperty.Create(nameof(BorderColor), typeof(Color), typeof(SkUiRadioButton), Colors.Transparent,
-        validateValue: SkUiValidate.NotNull,
-        propertyChanged: (view, _, value) => ((SkUiRadioButton)view).OnBorderColorChanged((Color)value));
+    public static readonly BindableProperty BorderColorProperty = BindableProperty.Create(nameof(BorderColor), typeof(Color), typeof(SkUiRadioButton), null,
+        propertyChanged: (view, _, value) => ((SkUiRadioButton)view).OnBorderColorChanged((Color?)value));
     /// <summary>Bindable <see cref="BorderWidth"/>.</summary>
     public static readonly BindableProperty BorderWidthProperty = BindableProperty.Create(nameof(BorderWidth), typeof(double), typeof(SkUiRadioButton), 0d,
         validateValue: SkUiValidate.NonNegative,
@@ -124,7 +120,8 @@ public class SkUiRadioButton : SkUiToggleControl, ISkUiFontElement, ISkUiTemplat
         propertyChanged: (view, _, value) => ((SkUiRadioButton)view).OnControlTemplateChanged((ControlTemplate?)value));
 
     /// <summary>Ring/dot color while checked.</summary>
-    public Color Color { get => (Color)GetValue(ColorProperty); set => SetValue(ColorProperty, value); }
+    [AllowNull]
+    public Color Color { get => (Color?)GetValue(ColorProperty) ?? SkUiColors.Accent; set => SetValue(ColorProperty, value); }
     /// <summary>
     /// The group whose radio buttons exclude each other across the page; <c>null</c> or empty groups the radio button
     /// with its siblings in the same parent.
@@ -140,7 +137,8 @@ public class SkUiRadioButton : SkUiToggleControl, ISkUiFontElement, ISkUiTemplat
     /// </summary>
     public object? Content { get => GetValue(ContentProperty); set => SetValue(ContentProperty, value); }
     /// <summary>Color of text content (dimmed while disabled).</summary>
-    public Color TextColor { get => (Color)GetValue(TextColorProperty); set => SetValue(TextColorProperty, value); }
+    [AllowNull]
+    public Color TextColor { get => (Color?)GetValue(TextColorProperty) ?? SkUiColors.DefaultForeground; set => SetValue(TextColorProperty, value); }
     /// <summary>Font size of text content in DIPs.</summary>
     public double FontSize { get => (double)GetValue(FontSizeProperty); set => SetValue(FontSizeProperty, value); }
     /// <summary>Whether text content follows the system text size (<see cref="SkUiFontScaling"/>), as MAUI's. Default <c>true</c>.</summary>
@@ -154,7 +152,8 @@ public class SkUiRadioButton : SkUiToggleControl, ISkUiFontElement, ISkUiTemplat
     /// <summary>Displays text content in upper or lower case (invariant culture, as MAUI).</summary>
     public TextTransform TextTransform { get => (TextTransform)GetValue(TextTransformProperty); set => SetValue(TextTransformProperty, value); }
     /// <summary>Color of the border around the whole control (circle and content), drawn inside the bounds.</summary>
-    public Color BorderColor { get => (Color)GetValue(BorderColorProperty); set => SetValue(BorderColorProperty, value); }
+    [AllowNull]
+    public Color BorderColor { get => (Color?)GetValue(BorderColorProperty) ?? Colors.Transparent; set => SetValue(BorderColorProperty, value); }
     /// <summary>Border width in DIPs (0: none); circle and content sit inside it.</summary>
     public double BorderWidth { get => (double)GetValue(BorderWidthProperty); set => SetValue(BorderWidthProperty, value); }
     /// <summary>Corner radius in DIPs of the border and the <see cref="VisualElement.Background"/> (MAUI's <c>int</c>).</summary>
@@ -175,7 +174,7 @@ public class SkUiRadioButton : SkUiToggleControl, ISkUiFontElement, ISkUiTemplat
 
     /// <summary>Sets the color (same as the property setter).</summary>
     public SkUiRadioButton SetColor(Color value) { ArgumentNullException.ThrowIfNull(value); Color = value; return this; }
-    private void OnColorChanged(Color value) { _color = value; InvalidatePaint(); }
+    private void OnColorChanged(Color? value) { _color = value; InvalidatePaint(); }
 
     /// <summary>Sets the group name (same as the property setter).</summary>
     public SkUiRadioButton SetGroupName(string? value)
@@ -244,7 +243,7 @@ public class SkUiRadioButton : SkUiToggleControl, ISkUiFontElement, ISkUiTemplat
 
     /// <summary>Sets the text color (same as the property setter).</summary>
     public SkUiRadioButton SetTextColor(Color value) { ArgumentNullException.ThrowIfNull(value); TextColor = value; return this; }
-    private void OnTextColorChanged(Color value)
+    private void OnTextColorChanged(Color? value)
     {
         _textColor = value;
         StylePresentedText();
@@ -275,7 +274,7 @@ public class SkUiRadioButton : SkUiToggleControl, ISkUiFontElement, ISkUiTemplat
 
     /// <summary>Sets the border color (same as the property setter).</summary>
     public SkUiRadioButton SetBorderColor(Color value) { ArgumentNullException.ThrowIfNull(value); BorderColor = value; return this; }
-    private void OnBorderColorChanged(Color value) { if (_chrome.SetBorderColor(value)) InvalidatePaint(); }
+    private void OnBorderColorChanged(Color? value) { if (_chrome.SetBorderColor(value)) InvalidatePaint(); }
     /// <summary>Sets the border width (same as the property setter).</summary>
     public SkUiRadioButton SetBorderWidth(double value) { SkUiValidate.ThrowIfNegativeOrNotFinite(value, nameof(value)); BorderWidth = value; return this; }
     private void OnBorderWidthChanged(double value) { if (_chrome.SetBorderWidth(value)) InvalidateMeasureOverride(); }
@@ -388,7 +387,10 @@ public class SkUiRadioButton : SkUiToggleControl, ISkUiFontElement, ISkUiTemplat
         label.StartUpdating();
         try
         {
-            label.TextColor = _textColor;
+            if (_textColor is null)
+                label.ClearValue(SkUiLabel.TextColorProperty); // the label's default: the scheme's
+            else
+                label.TextColor = _textColor;
             if (double.IsNaN(_fontSize))
                 label.ClearValue(SkUiLabel.FontSizeProperty);
             else
@@ -540,10 +542,10 @@ public class SkUiRadioButton : SkUiToggleControl, ISkUiFontElement, ISkUiTemplat
         var rightToLeft = IsRightToLeft;
         var placement = SkUiRadioButtonContent.Arrange(Width, Height, ContentInset, HasContent);
         var circle = rightToLeft ? SkUiRadioButtonContent.Mirror(placement.Circle, Width) : placement.Circle;
-        SkUiRadioButtonContent.DrawCircle(canvas, circle, ToggleVisual, _color, IsEnabled);
+        SkUiRadioButtonContent.DrawCircle(canvas, circle, ToggleVisual, _color ?? SkUiColors.Accent, IsEnabled);
         if (_text.Length == 0 || _hostedContent is not null) return;
         var area = rightToLeft ? SkUiRadioButtonContent.Mirror(placement.Content, Width) : placement.Content;
-        TextContent.DrawText(canvas, _text, TextStyle, area, ToSkColor(IsEnabled ? _textColor : _textColor.MultiplyAlpha(0.5f)));
+        TextContent.DrawText(canvas, _text, TextStyle, area, ToSkColor(SkUiColors.EnabledTint(_textColor ?? SkUiColors.DefaultForeground, IsEnabled)));
     }
 
     /// <summary>A templated radio button is a container (the template's views are the bones).</summary>

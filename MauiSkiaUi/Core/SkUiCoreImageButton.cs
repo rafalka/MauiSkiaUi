@@ -130,6 +130,7 @@ public class SkUiCoreImageButton : SkUiCoreImage, ISkUiBorderElement, SkUiImageB
     /// <summary>Sets the border color.</summary>
     public SkUiCoreImageButton SetBorderColor(Color value)
     {
+        ArgumentNullException.ThrowIfNull(value);
         if (!_chrome.SetBorderColor(value)) return this;
         OnPropertyChanged(nameof(BorderColor));
         InvalidatePaint();

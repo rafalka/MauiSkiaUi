@@ -245,7 +245,7 @@ public class SkUiLookComparisonPage : ContentPage
         {
             var native = row.CreateNative();
             SkUiView skia;
-            // Created under the look, so values read at creation (padding, colors) are the look's too.
+            // Created under the look, so values read at creation (padding) are the look's too; colors come from the scheme made current above.
             using (SkUiLookScope.Enter(_look))
                 skia = row.CreateSkia();
             skia.Look = _look;

@@ -156,7 +156,7 @@
 
 ## Phase C: colors (D8, D9)
 
-- **C1 Paint-time defaults (M):**
+- **C1 Paint-time defaults (M). Done 1 December 2026** (`PaintTimeColorTests`; the switch thumb and progress track against the platforms stay a device check):
   - Both layers, control by control, in one PR so the twins stay at parity.
   - `null` is "not set" on the color properties that reject it today (D14, G4): their `validateValue` takes `null` and the fluent setters keep throwing on it (as `SetX` always does); a reflection test over every `Color` bindable property, as A2's enum guard, keeps new ones in line.
   - Look defaults where platforms differ: the default is asked from the look (`IosSkUiLook` and `MacSkUiLook`: a white slider thumb; the switch thumb and progress track checked against the platforms).
@@ -165,8 +165,9 @@
     - A Core tree and an SkUi\* tree made before `SkUiColorScheme.Current` changes draw the new scheme's pixels after it, and keep set colors.
     - `TwinParityTests` (defaults read the same on both layers).
     - Benches `core-labels`, `skui-labels`, `skui-chips` within noise (a `??` per paint).
-- **C2 Follow the OS theme (S):** `FollowSystemTheme`, through `Application.RequestedThemeChanged`; a headless test with a fake theme source.
-- **C3 Platform accent (S–M):** `SkUiPlatformColors.Accent` on Android, Windows and Mac Catalyst (listeners for the system's changes), `UseSystemAccent`. On Android without dynamic color, the app theme's `colorPrimary` (D14, G9). Headless tests cover the plumbing; the colors themselves are a device check.
+- **C2 Follow the OS theme (S). Done 1 December 2026:** `FollowSystemTheme` (and `SkUiOptions.FollowSystemTheme`), through `Application.RequestedThemeChanged`, re-applied when the look is replaced and when the first surface connects after the `Application` appears; `FollowSystemThemeTests` (a fake theme source, and MAUI's `Application` with `UserAppTheme`). An OS dark-mode switch on a device is not checked yet.
+- **C3 Platform accent (S–M). Done 1 December 2026** (Windows, Android before 12 and the change listeners not checked on a device yet): `SkUiPlatformColors.Accent` on Android, Windows and Mac Catalyst (listeners for the system's changes), `UseSystemAccent`. On Android without dynamic color, the app theme's `colorPrimary` (D14, G9). Headless tests cover the plumbing; the colors themselves are a device check.
+  - *As built:* `GetAccent(bool isDark)` instead of one `Accent`, since the platforms give the light and dark themes different shades (Windows' `AccentDark1` / `AccentLight2`, Android's `system_accent1_600` / `_200`). `UseSystemAccent` puts it on a copy of the followed scheme (the shared platform schemes keep their accents) and does nothing without `FollowSystemTheme`. `FollowSystemThemeTests` cover the plumbing; Mac Catalyst (macOS 26, `#0088FF`) and an Android 37 emulator (its wallpaper palette) read it at run time.
 - **C4 Per-tree schemes (M, cut line):** `ColorScheme` on views and nodes, scoped like looks; a gallery page with a light card in a dark page.
 
 ## Phase R: range slider and rating (F6, D2, S each)

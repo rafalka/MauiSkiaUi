@@ -10,12 +10,12 @@ namespace MauiSkiaUi.Core;
 /// </summary>
 public class SkUiCoreRadioButton : SkUiCoreToggleControl
 {
-    private Color _color = SkUiColors.Accent;
+    private Color? _color;
 
     /// <summary>Ring/dot color while checked.</summary>
     public Color Color
     {
-        get => _color;
+        get => _color ?? SkUiColors.Accent;
         set => SetColor(value);
     }
 
@@ -48,7 +48,7 @@ public class SkUiCoreRadioButton : SkUiCoreToggleControl
 
     /// <inheritdoc />
     protected override void OnPaintContent(SKCanvas canvas) =>
-        SkUiToggleDrawing.DrawRadioButton(canvas, (float)Frame.Width, (float)Frame.Height, IsRightToLeft, ToggleVisual, _color, IsEnabled);
+        SkUiToggleDrawing.DrawRadioButton(canvas, (float)Frame.Width, (float)Frame.Height, IsRightToLeft, ToggleVisual, _color ?? SkUiColors.Accent, IsEnabled);
 
     /// <summary>The circle: as large as the control's smaller side, at its start, from the top.</summary>
     protected internal override void AddSkeletonBones(SkUiSkeletonBuilder bones)
