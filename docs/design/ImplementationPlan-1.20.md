@@ -1,0 +1,144 @@
+# SkiaUi 1.20 implementation plan: value inputs, lists and the sheet finished
+
+**Goal:** the parts of the [1.19 plan](ImplementationPlan-1.19.md) moved here on 1 December 2026, when 1.19 was cut down to its colors (phase C, mostly done by then) and badges on any drawn view:
+
+- **New controls** (review [F6 and F7](ImplementationPlan-PerformanceAndControls.md#track-f-features)): range slider and rating; autocomplete; the pickers' tokens drawn as chips.
+- **Lists:** the virtual stack's public horizontal layout, prefetch in DIPs, item sizes from the app, load-more at the engine, `VirtualScrollMode`, and a Core twin.
+- **The sheet finished:** a platform pane title, overlay masks so drawn popups can cover hosted native views, and a Core sheet.
+- **Verification:** a device pass over what 1.16 to 1.19 left open, before the new features pile on.
+
+**Status:** moved from 1.19 on 1 December 2026. The work is as proposed on 28 November 2026; the decisions are still to be agreed before their phase starts. Decisions, phases and steps keep the numbers they had in the 1.19 plan (D2–D4, D10–D12; phases 0, R, U, T, L, S), so references from issues, PRs and other docs still hold. Current state of each area: surveyed in the code on 28 November 2026 (sizes and touch points under each phase); the survey is redone when a phase starts, since 1.19's colors and badges touch the same controls.
+
+## Decisions
+
+- **D1 1.20 scope and cut lines.**
+  - **Scope:** the phases below.
+  - **Size:** a large release, so three parts carry a cut line and move to 1.21 if earlier phases run long:
+    - L4, `VirtualScrollMode` (`Loop` with items of any size is new work);
+    - L5, the Core virtual stack;
+    - S3, the Core sheet.
+  - **Ships together:** the rest.
+  - **Release:** `1.20.0`.
+- **D2 Range slider and rating follow the F6 brief.**
+  - **Rating shape:** `SkUiRating.Shape` is MAUI's `Geometry?` and `SkUiCoreRating.Shape` a `PathF?`: the layers' convention, as `SkUiPath.Data` / `SkUiCorePath.Data` are.
+  - **Precision:** `Exact` reads a fractional value from the point, and is drawn as a clipped partial fill.
+- **D3 Autocomplete derives from the entry.**
+  - **Hierarchy:** `SkUiAutoComplete : SkUiEntry` and `SkUiCoreAutoComplete : SkUiCoreEntry`. Text, placeholder, fonts, field chrome, keyboard, IME and autofill come with them. `SkUiTextFieldModel` gains no members unless step U1 finds it must.
+  - **Suggestions:** shown through the popup presenters (anchored by default; the sheet presenter on phones when the app sets it), as F7 says.
+  - **Core twin:** in this release, not a later step. Since 1.18 the Core side reuses the same presenters through the host, so it costs little.
+  - **Brief otherwise unchanged:** filter modes, provider with debounce and cancellation, `HighlightsMatch` through spans, `AllowsFreeText`.
+- **D4 The pickers' tokens are drawn as input chips.**
+  - **Drawing:** the shared picker model keeps its token layout ("+N", Backspace removal, hit boxes) and draws each token with `SkUiLook.DrawChip` / `MeasureChip` (`SkUiChipKind.Input`), so tokens and chips look the same in every look.
+  - **Compatibility:** `PickerTokenPainter`, `DrawPickerTokenCore` and `SkUiPickerTokenPaint` keep working: a look that overrides them still draws its tokens. They are marked obsolete for 2.0.
+  - **Token template (cut line inside phase T):** a `TokenTemplate` on `SkUiPicker`, hosted the way `SelectedItemTemplate` hosts views (SkUi\* only, like that template).
+- **D10 The virtual stack.**
+  - **Horizontal:** a public `SkUiVirtualHorizontalStackLayout` (MAUI's naming), and `Orientation` on `SkUiVirtualScrollView`. The engine already lays out horizontally for the collection view (`IsHorizontal`, internal). The vertical base class keeps its name; a rename waits for 2.0.
+  - **`PrefetchDistance` (DIPs):** used instead of `PrefetchFactor` when set (`-1` default: the factor).
+  - **`QueryItemSize`:** a `Func<int, object?, double>` returning a size along the stack, or `NaN` to measure. It feeds `SkUiVirtualItemSizes`, so variable-size lists scroll to an index exactly.
+  - **Load-more:** the collection view's load-more (mode, position, command, placeholder template, `IsLoadMoreActive`) moves into the engine, so the virtual stack and the virtual scroll view get it. The collection view's API is unchanged.
+  - **`VirtualScrollMode` (cut line):**
+    - `Normal` (default).
+    - `InfiniteFeed`: load-more at the end automatically, and items far behind are released and re-estimated, so memory stays flat.
+    - `Loop`: the list wraps around. The carousel's copies-and-recentre approach, generalized to items of any size.
+  - **Core twin (cut line):** the realization, prefetch and size logic moves into a view-agnostic `SkUiVirtualStackEngine`, as the carousel's did. `SkUiCoreVirtualStackLayout` runs on it inside `SkUiCoreScrollView`, with an item factory and recycling keys. The SkUi\* stack keeps its behaviour on the same engine, and its 1,198-line test class guards the move. `TwinParityTests`' "unpaired" list loses the stack.
+- **D11 The sheet finished.**
+  - **Pane title:**
+    - **Semantics:** the sheet's panel becomes a container semantics node with a pane title (its `Title`) and a modal flag.
+    - **Android:** `paneTitle` and a pane-changed event.
+    - **Apple:** an `AccessibilityViewIsModal` container and `accessibilityPerformEscape` (VoiceOver's escape gesture closes the topmost sheet).
+    - **Windows:** a dialog landmark on the peer.
+  - **Overlay masks, first form:**
+    - **Freezing:** while a drawn overlay (a sheet, a dialog, a popup on the surface overlay or a modal pane) covers a hosted native view, the native view is frozen. It is captured, hidden and drawn as its snapshot under the overlay, with the snapshot machinery scrolling and animating ancestors already use. It comes back live when nothing covers it.
+    - **Input:** a covered native view does not take input; a focused native field that a sheet covers loses focus. True masks (non-rectangular native clips per platform) stay on the backlog.
+  - **Core sheet (cut line):** `SkUiCoreSheet`, `ShowAsync`-first.
+    - **Hosting:** it opens on the anchor's surface overlay inside an internal `SkUiCoreHost`, so the overlay layer needs no change. Its parts are Core nodes (a `SkUiCoreScrollView` track, panel, scrim, grabber) over the same `SkUiSheetEngine`.
+    - **Back handling:** `SkUiSheetBackHandler` takes an interface instead of `SkUiSheet`.
+    - **Not in 1.20:** Core sheets placed in a Core tree (hoisting).
+- **D12 A device pass first.**
+  - **Hardware:** the open 1.16–1.19 checks on the [verification backlog](Roadmap.md#verification-backlog), run with DevFlow's dev.skiaui extension on the Galaxy S9, the iPhone 8, Mac Catalyst and Windows.
+  - **What is checked:** the sheet's drag and Back; live regions, chips, tab headers and segments with TalkBack, VoiceOver and Narrator; press scale and hit slop under a finger; scroll-linked recipes; font features; the gallery checks of the 1.19 plan's D14 (G1, G9, G13); 1.19's color and badge device checks that its own release did not run.
+  - **Timing:** it runs as phase 0, first. Bugs it finds are fixed first, each with a headless repro where one is possible. Checks that pass leave the backlog.
+
+## Phase 0: device pass (D12, M)
+
+- **01** Android (Galaxy S9): the sheet (drag, fling, list hand-off, Back, keyboard), chips and tab headers by touch, press scale and hit slop, live regions with TalkBack, scroll-linked recipes.
+- **02** iPhone 8: the same with VoiceOver.
+- **03** Mac Catalyst and Windows: keyboards (Ctrl+Tab, arrows in chip groups and segments), Narrator on the 1.18 controls.
+- **04** Fixes, and the backlog updated: each passed item leaves it, with the date and device.
+- **05** Gallery checks (1.19 D14): buttons, entries, pickers and steppers with no font size against MAUI's 14 pt on iOS and Mac Catalyst (G1 measured labels only); the Mac entry's dark-mode chrome and Android's label text color against native (G9); the Brushes page's solid box and the `SkiaSubtlePanel` borders with round corners (G13).
+
+## Phase R: range slider and rating (F6, D2, S each)
+
+The brief's seven steps for each control: page, math in `Helpers` with tests, look members, SkUi\* control, Core twin with pixel comparison, keys and semantics, registrations, leak scenario, gallery page, docs. *Check:* `RangeSliderTests`, `RatingTests` (thumb picking, `MinimumRange`, steps, right to left, each precision); `TwinParityTests` picks the pairs up.
+
+## Phase U: autocomplete (F7, D3, M)
+
+- **U1** Control page; check that deriving from the entry needs nothing from `SkUiTextFieldModel`.
+- **U2** `SkUiAutoCompleteModel` (filtering, debounce, cancellation, highlighted ranges) with a fake clock.
+- **U3** The suggestion list as `SkUiPickerPopupContent`.
+- **U4** `SkUiAutoComplete`.
+- **U5** Keys (Down, Enter, Escape) and semantics (the list's count announced).
+- **U6** `SkUiCoreAutoComplete`.
+- **U7** Leak scenario, gallery page with a slow fake provider, docs and migration notes (how vendor and toolkit autocompletes map onto it).
+
+## Phase T: picker tokens as chips (D4, M)
+
+- **T1** The model draws and measures tokens with the chip painter (Input kind, the remove ×, pressed state, right to left, "+N" as a chip without ×). The token painter members keep working and are marked obsolete.
+- **T2** `TokenTemplate` on `SkUiPicker` (cut line inside the phase).
+- *Check:* the picker token tests (layout, Backspace, removal hit boxes) and pixel goldens per look.
+
+## Phase L: the virtual stack (D10)
+
+- **L1** `SkUiVirtualHorizontalStackLayout`, `SkUiVirtualScrollView.Orientation`, docs (S).
+- **L2** `PrefetchDistance`, `QueryItemSize` (S–M).
+- **L3** Load-more in the engine, shared with the collection view (M).
+- **L4** `VirtualScrollMode` `InfiniteFeed` and `Loop` (L, cut line).
+- **L5** `SkUiVirtualStackEngine` and `SkUiCoreVirtualStackLayout` (L, cut line).
+- *Check:*
+  - `VirtualVerticalStackLayoutTests` unchanged and green through L5's move, plus a horizontal class.
+  - Benches `virtual-fling`, `virtual-stack-fling` and `collection-*` within noise.
+  - Leak scenarios for the horizontal stack and the Core twin.
+  - Frame times of a 10,000-item horizontal list on the S9.
+
+## Phase S: the sheet finished (D11)
+
+- **S1 Pane title (S–M):** the semantics node, the three bridges, the escape gesture. *Check:* headless semantics tests (pane node, modal flag, title); screen readers on the device pass list.
+- **S2 Overlay masks, first form (M):** freeze covered natives while an overlay shows. *Check:*
+  - Headless tests with fake natives (covered then uncovered, focus leaves a covered field).
+  - Device checks: a WebView and a map under a sheet on Android, iOS and Windows.
+- **S3 Core sheet (M+, cut line):** `SkUiCoreSheet` with `ShowAsync`, Core parts, the back handler interface; leak scenario `CoreSheetOpenedAndClosed`; gallery page.
+
+## Docs, demo and release
+
+Each phase updates:
+
+- **Its control pages:** new pages for the range slider, rating, autocomplete and horizontal stack.
+- **Design docs:** [ScrollingAndCollectionViews.md](ScrollingAndCollectionViews.md) (its "Not yet" line), [Accessibility.md](Accessibility.md) (pane title leaves "not done"), [Popups.md](Popups.md) (masks).
+- **Release notes:** the changelog under `## Unreleased`.
+- **Migration:** [Migration.md](../Migration.md) and the migration skills (the toolkit and vendor range sliders, ratings and autocompletes).
+- **Demo:** gallery pages next to the MAUI controls.
+- **Status pages:** [Roadmap.md](Roadmap.md).
+
+## Order and sizes
+
+| Order | Work | Size | Parallel |
+| --- | --- | --- | --- |
+| 1 | Phase 0 (device pass) | M | By hand; fixes first |
+| 2 | R, L1–L2 | S + S, S–M | Yes: they share only the look and the gallery |
+| 3 | U, T1, S1, L3 | M, M, S–M, M | Yes, except U and T1 (both in the picker popup code: one after the other) |
+| 4 | S2, T2 | M, M | Yes |
+| 5 | L4, L5, S3 | L, L, M+ | Cut line: what is not done by the release goes to 1.21 |
+
+`SkUiVirtualVerticalStackLayoutBase.cs`, `SkUiTextFieldModel.cs` and `SkUiViewHandler.cs` are large coordinating classes: never two running packages on the same one (L3 / L4 / L5 one after the other; S2 alone in the handler).
+
+## Not in 1.20
+
+- The charts package (F4), Lottie (F8), the data grid (F9, waits for L1 and the virtual stack's Core twin), backdrop blur (F10), full SVG.
+- True overlay masks (non-rectangular native clips); Core sheets placed in a Core tree.
+- Renaming the vertical virtual stack's base class, and replacing `ImageSource`, `Brush`, `Style` and `ButtonContentLayout` in the Core API: 2.0.
+
+## Verification
+
+- **Tests and build:** headless suite green on net10.0 and net11.0. The library at 0 warnings (trim and AOT analyzers included).
+- **Benches:** within noise where a phase touches a hot path (the virtual stack, chip-drawn tokens).
+- **Device checks:** phase 0 first. The new items (masks over WebView and maps, screen readers on the pane title and the new controls) go on the verification backlog until run.

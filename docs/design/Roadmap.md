@@ -32,6 +32,7 @@ What the next releases bring, and the work after them. What has shipped is in th
 | **1.17.0** | As 1.11.0 | As 1.11.0 | 11.0.100 | As 1.11.0 | `master`, released 25 November 2026 |
 | **1.18.0** | As 1.11.0 | As 1.11.0 | 11.0.100 | As 1.11.0 | `master`, released 27 November 2026 |
 | **1.19.0** | As 1.11.0 | As 1.11.0 | 11.0.100 | As 1.11.0 | `devel`, planned |
+| **1.20.0** | As 1.11.0 | As 1.11.0 | 11.0.100 | As 1.11.0 | `devel`, planned |
 
 SkiaUi up to 1.10 targets MAUI 10.x only; 1.11 adds net11 targets with MAUI 11 next to them ([1.11.0](#1110-net-11-and-maui-11-shipped)). Development happens on `devel`; `master` holds stable releases ([Releasing.md](../Releasing.md#branches-and-versions)).
 
@@ -190,17 +191,23 @@ Additive only. Tab headers placed here on 25 November 2026; on 26 November 2026 
 - **Phase K, chips (F5, #130):** `SkUiChip`, `SkUiChipGroup` and their Core twins, wrapping or in one scrolling row.
 - **Phase T, custom tab headers:** a header template for the whole strip or one tab in `SkUiTabView` (1.17's headers are text, an icon and a badge drawn by the look, not views), bound to the tab item with its selected state and the look's text color for it (`IsSelected`, `CurrentTextColor`, the `Selected` visual state); `SkUiCoreTabView` with a header node per tab or a factory. The open questions were decided in T1 ([SkUiTabView.md](../controls/SkUiTabView.md#custom-header-decisions-118-t1)): a header view measures by its content (no look padding) in content widths, the look keeps the strip and the indicator (sized to the view where it follows the label), and the header stays one element of the tab list, read from `Header`.
 
-### 1.19.0: value inputs, colors that follow the system, lists and the sheet finished (planned)
+### 1.19.0: colors that follow the system, and badges (planned)
 
-Additive only. Picked on 28 November 2026: everything suggested for 1.19 except the charts package (F4 stays on the backlog). Steps, decisions, sizes and cut lines: [ImplementationPlan-1.19.md](ImplementationPlan-1.19.md).
+Additive only. Picked on 28 November 2026; cut down on 1 December 2026 to the work already done, the colors and badges on any drawn view, with the rest moved to [1.20](#1200-value-inputs-lists-and-the-sheet-finished-planned). Steps, decisions, sizes and cut lines: [ImplementationPlan-1.19.md](ImplementationPlan-1.19.md).
 
-- **Phase 0, a device pass:** the 1.16–1.18 checks on the [verification backlog](#verification-backlog), first.
-- **Phase A, parity and guards:** the MAUI 11 members (`BoxView.Fill`, `Editor.ReturnCommand`, `LongPressGestureRecognizer` on drawn views, cancellable `AnimateAsync`); validation of every enum property; a test that keeps the Core layer to FR-C1.
-- **Phase C, colors:** scheme defaults resolved when painting on both layers; following the OS theme and the platform accent (opt-in); color schemes per tree (cut line inside the phase).
+- **Phase A, parity and guards (done, 1.19.0-Prerelease01):** the MAUI 11 members (`BoxView.Fill`, `Editor.ReturnCommand`, `LongPressGestureRecognizer` on drawn views, cancellable `AnimateAsync`); validation of every enum property; a test that keeps the Core layer to FR-C1.
+- **Phase C, colors:** scheme defaults resolved when painting on both layers; following the OS theme and the platform accent (opt-in) (all three done); color schemes per tree (cut line).
+- **Phase E, badges** ([issue #162](https://github.com/rafalka/MauiSkiaUi/issues/162), [Badges.md](Badges.md)): a dot, count or short text on any `SkUiView` (`SkUiBadge` attached properties) or Core node (`SkUiCoreBadge`), placed at one of nine anchors against the view, its content or its image, drawn in a new adornment pass outside the view's clips, and read by screen readers with the view's name.
+- **Gallery findings** ([Review-Gallery-2026-11.md](Review-Gallery-2026-11.md), D14 of the plan): MAUI's 14 pt default text on iOS and Mac and rounded surface roots (fixed); date and time text formatted by the platform (Apple's region override, 24-hour settings), `RotationX` / `RotationY`, `SkUiStackLayout` with a changing `Orientation` (phase A); `null` colors meaning the look's default and the Android app theme's primary color (phase C). The gallery's device checks moved to 1.20's phase 0.
+
+### 1.20.0: value inputs, lists and the sheet finished (planned)
+
+Additive only. Moved from 1.19 on 1 December 2026, decisions and step numbers unchanged. Steps, decisions, sizes and cut lines: [ImplementationPlan-1.20.md](ImplementationPlan-1.20.md).
+
+- **Phase 0, a device pass:** the 1.16–1.19 checks on the [verification backlog](#verification-backlog), first.
 - **Phase R, U, T, new controls:** range slider and rating (F6), autocomplete (F7, both layers), the pickers' tokens drawn as chips (and a token template, cut line inside the phase).
 - **Phase L, the virtual stack:** a public horizontal layout, `PrefetchDistance`, `QueryItemSize`, load-more in the engine; `VirtualScrollMode` and a Core twin (cut line).
 - **Phase S, the sheet finished:** a platform pane title, overlay masks (covered native views frozen while a drawn overlay covers them); a Core sheet (cut line).
-- **Gallery findings** ([Review-Gallery-2026-11.md](Review-Gallery-2026-11.md), D14 of the plan): MAUI's 14 pt default text on iOS and Mac and rounded surface roots (fixed); date and time text formatted by the platform (Apple's region override, 24-hour settings), `RotationX` / `RotationY`, `SkUiStackLayout` with a changing `Orientation` (phase A); `null` colors meaning the look's default and the Android app theme's primary color (phase C).
 
 ## Backlog (1.x)
 
@@ -212,16 +219,17 @@ Taken up when a real app needs it, roughly in this order within each area. Items
 - **Full SVG** in an optional `SkiaUi.Maui.Svg` package on Svg.Skia, for what [1.7's icon reader](../archive/ImplementationPlan-1.7.md) leaves out: gradients, `<use>`, filters and CSS in downloaded files and rich illustrations. Needs a vector entry in the image cache and protection against hostile files (design and a spike's findings: [the full SVG plan](ImplementationPlan-FullSvg.md)).
 - **From the November 2026 review** (briefs, order and open decisions: [ImplementationPlan-PerformanceAndControls.md](ImplementationPlan-PerformanceAndControls.md#track-f-features)), scroll-linked effects in 1.16, the segmented control and tab view (F1) in [1.17](#1170-carousel-parity-segmented-control-and-tab-view-shipped) and the rest after it, roughly in this order. Each is the common pattern on SkiaUi's own API, not a copy of one vendor's control:
   - **Scroll-linked effects** (F2, [1.16](#1160-scroll-linked-effects-shipped)): a public link from a scroller's offset to translation, opacity, scale and a clipped height on the render thread (collapsing headers, parallax); takes in the overscroll-linked effects under [Lists and scrolling](#lists-and-scrolling).
-  - **Sheet** (F3, [1.18](#1180-the-sheet-chips-tab-headers-and-the-time-clock-screen-set-shipped), built): a bottom or side sheet inside a surface, with detents, a scrim and a popup presenter for the pickers. A drawn container, not a window. Later: a Core sheet, overlay masks so it can cover hosted native views, a platform pane title. All three planned for [1.19](#1190-value-inputs-colors-that-follow-the-system-lists-and-the-sheet-finished-planned) (the Core sheet past its cut line).
+  - **Sheet** (F3, [1.18](#1180-the-sheet-chips-tab-headers-and-the-time-clock-screen-set-shipped), built): a bottom or side sheet inside a surface, with detents, a scrim and a popup presenter for the pickers. A drawn container, not a window. Later: a Core sheet, overlay masks so it can cover hosted native views, a platform pane title. All three planned for [1.20](#1200-value-inputs-lists-and-the-sheet-finished-planned) (the Core sheet past its cut line).
   - **Charts** (F4) in an optional `SkiaUi.Maui.Charts` package: sparkline, line, area and bar first; pie, donut, gauges, pan and zoom later.
-  - **Chips** (F5, [1.18](#1180-the-sheet-chips-tab-headers-and-the-time-clock-screen-set-shipped), built), which the pickers' token display can then build on (it still draws its own tokens; planned for [1.19](#1190-value-inputs-colors-that-follow-the-system-lists-and-the-sheet-finished-planned)); **range slider and rating** (F6) and **autocomplete** (F7): planned for [1.19](#1190-value-inputs-colors-that-follow-the-system-lists-and-the-sheet-finished-planned).
+  - **Chips** (F5, [1.18](#1180-the-sheet-chips-tab-headers-and-the-time-clock-screen-set-shipped), built), which the pickers' token display can then build on (it still draws its own tokens; planned for [1.20](#1200-value-inputs-lists-and-the-sheet-finished-planned)); **range slider and rating** (F6) and **autocomplete** (F7): planned for [1.20](#1200-value-inputs-lists-and-the-sheet-finished-planned).
   - **Lottie** (F8) in an optional `SkiaUi.Maui.Lottie` package on Skottie, drawn by the compositor.
   - **Data grid** (F9): virtualized rows, frozen header and columns, sorting, column resize; waits for the virtual stack's horizontal layout.
   - **Backdrop blur** (F10): only if it holds 50 fps on the Galaxy S9.
+- **Badges on any drawn view** ([issue #162](https://github.com/rafalka/MauiSkiaUi/issues/162), design: [Badges.md](Badges.md)). A dot, count or short text, later an icon, set with `SkUiBadge` attached properties on any `SkUiView` or with a `SkUiCoreBadge` on any Core node. It is drawn in a new adornment pass outside the view's clips, so it can stick out past corners. The tab view, chip and avatar keep their badges and later share the drawing. Planned for [1.19](#1190-colors-that-follow-the-system-and-badges-planned) (phase E: text and dot badges); icons, counts and motion later.
 
 ### MAUI parity
 
-- **MAUI 11 members:** built for [1.19](#1190-value-inputs-colors-that-follow-the-system-lists-and-the-sheet-finished-planned) (step A1): `BoxView.Fill`, `Editor.ReturnCommand` / `ReturnCommandParameter` (both layers, both frameworks), `LongPressGestureRecognizer` on drawn views (net11), `CancellationToken` overloads of the render-thread `AnimateAsync` / `SkUiViewAnimation.RunAsync`, and tests that controls follow `InvalidateStyle` / `InvalidateVisualStates` and a style taken off and put back. The parity test has no MAUI 11 gaps left.
+- **MAUI 11 members:** built for [1.19](#1190-colors-that-follow-the-system-and-badges-planned) (step A1): `BoxView.Fill`, `Editor.ReturnCommand` / `ReturnCommandParameter` (both layers, both frameworks), `LongPressGestureRecognizer` on drawn views (net11), `CancellationToken` overloads of the render-thread `AnimateAsync` / `SkUiViewAnimation.RunAsync`, and tests that controls follow `InvalidateStyle` / `InvalidateVisualStates` and a style taken off and put back. The parity test has no MAUI 11 gaps left.
 - **Collection view selection in 1.x** (the [gallery findings](Review-Gallery-2026-11.md#g5-collection-view-selection-types), G5; MAUI's own types are [held for 2.0](#held-for-20)): a public value converter between MAUI's `SelectionMode` and `SkUiSelectionMode` for bindings (their values differ, so a cast is wrong), and the migration checker inserting it.
 - **An empty optional date or time** (gallery G8): what MAUI 11's pickers show for a `null` `Date` / `Time` on each platform; the migration guide then says how to get it (SkiaUi shows `Placeholder`, else `Title`).
 - **Gesture recognizers on drawn views:** `PanGestureRecognizer` with `TouchPoints` other than 1 (reported and not run since 1.2).
@@ -232,21 +240,21 @@ Taken up when a real app needs it, roughly in this order within each area. Items
 ### Text input
 
 - Autofill groups smaller than a surface; keyboard inline suggestions and the autofilled highlight on Android.
-- A token template for pickers (the searchable list shipped: `IsSearchEnabled`). Planned for [1.19](#1190-value-inputs-colors-that-follow-the-system-lists-and-the-sheet-finished-planned) (cut line).
+- A token template for pickers (the searchable list shipped: `IsSearchEnabled`). Planned for [1.20](#1200-value-inputs-lists-and-the-sheet-finished-planned) (cut line).
 - A split caret at bidi boundaries, visual Left / Right through mixed-direction lines; re-shaping per keystroke without the shaping engine's arrays (1.14 reuses the edit layout's own objects: [TextInput.md](TextInput.md); the runs' glyph arrays are the rest).
 - Shrink to fit on the drawn entry (the migration checker reports iOS `Entry.AdjustsFontSizeToFitWidth` with advice until then).
 - Number entries: repeat acceleration. More ideas: [TextInput.md](TextInput.md#possible-future-extensions).
 
 ### Lists and scrolling
 
-- Virtual stack: a public horizontal layout, `VirtualScrollMode` (`InfiniteFeed`, `Loop`), `PrefetchDistance`, `QueryItemSize`, a load-more hook with a placeholder, a Core twin: planned for [1.19](#1190-value-inputs-colors-that-follow-the-system-lists-and-the-sheet-finished-planned) (`VirtualScrollMode` and the Core twin past its cut line).
+- Virtual stack: a public horizontal layout, `VirtualScrollMode` (`InfiniteFeed`, `Loop`), `PrefetchDistance`, `QueryItemSize`, a load-more hook with a placeholder, a Core twin: planned for [1.20](#1200-value-inputs-lists-and-the-sheet-finished-planned) (`VirtualScrollMode` and the Core twin past its cut line).
 - Scroll bars: the thumb shrinking during a bounce (iOS), repeated paging on a held track press; native overlays following a stretch.
 - Pull to refresh from other edges (render-thread effects linked to overscroll: [1.16](#1160-scroll-linked-effects-shipped)).
 - Markdown: long documents as virtualized rows, measuring and recording only the top-level blocks near the viewport (the first frame of a 100 KB document takes about 760 ms on the S9, [Performance.md](../Performance.md#markdown)). Not planned for now. Needs the virtual stack's Core twin or starts on `SkUiMarkdownView` only, and an opt-in way to scroll, since the view is as tall as its document today. Design notes: [1.8 plan, V2](../archive/ImplementationPlan-1.8.md#phase-v--long-documents).
 
 ### Looks, colors and motion
 
-- Per-tree color schemes (looks already work per tree): planned for [1.19](#1190-value-inputs-colors-that-follow-the-system-lists-and-the-sheet-finished-planned).
+- Per-tree color schemes (looks already work per tree): planned for [1.19](#1190-colors-that-follow-the-system-and-badges-planned).
 - Transitions: several ripples at once, opt-in render-thread painters; render-thread animation of shadow properties.
 
 ### Accessibility
@@ -259,7 +267,7 @@ Taken up when a real app needs it, roughly in this order within each area. Items
 - Shadows of rich text (spans, HTML) and of label subclasses on GPU surfaces: still rasterized on the CPU once per item; plain-text labels cast theirs from the glyphs since 1.14 ([Benchmarks.md](Benchmarks.md#114-text-shadow-spike-18-november-2026)).
 - Relayout boundaries below the surface root (the root is one); raster cache of stable subtrees with a per-frame budget, for what is expensive to composite every frame (dashed strokes of complex paths: 33 fps on the S9).
 - Recording Core-only subtrees off the UI thread (the look, the color scheme and the text and image caches would have to be safe to read from it); hit-testing against render-thread transforms while animations run.
-- Overlay masks, so drawn popups can cover hosted native controls (mostly WebView, media and maps now that text fields are drawn). (Overlay bookkeeping on Android: measured and fixed in 1.14, [Benchmarks.md](Benchmarks.md#114-overlay-bookkeeping-on-android-17-november-2026).) A first form (covered native views frozen while a drawn overlay covers them) is planned for [1.19](#1190-value-inputs-colors-that-follow-the-system-lists-and-the-sheet-finished-planned).
+- Overlay masks, so drawn popups can cover hosted native controls (mostly WebView, media and maps now that text fields are drawn). (Overlay bookkeeping on Android: measured and fixed in 1.14, [Benchmarks.md](Benchmarks.md#114-overlay-bookkeeping-on-android-17-november-2026).) A first form (covered native views frozen while a drawn overlay covers them) is planned for [1.20](#1200-value-inputs-lists-and-the-sheet-finished-planned).
 - Windows GPU surfaces can still flash the window's backdrop for a frame when their swap chain panel changes size (rare since `SkUiSurfaceSlack`). `SKSwapChainPanel` handles a size change by presenting an empty buffer before the real frame (`pendingSizeChange` in SkiaSharp's `AngleSwapChainPanel`), and that blank can reach the screen. The fix needs a way around that swap: our own ANGLE panel, or a SkiaSharp change.
 - Shadows past the surface's edge (gallery G10): a surface root's shadow, and descendants' shadows reaching past the root, are cut where the native view ends. Whether a surface should grow by the shadow's extent and offset its drawing, as native shadows draw outside their view on iOS; touches hit testing and the native container's layout, so a design question first.
 - From the November 2026 review: a way for optional packages to take part in the look (today a package carries its own style object, as Markdown does).
