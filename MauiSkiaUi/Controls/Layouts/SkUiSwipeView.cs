@@ -26,7 +26,7 @@ namespace MauiSkiaUi;
 /// </para>
 /// </remarks>
 [ContentProperty(nameof(Content))]
-public partial class SkUiSwipeView : SkUiView
+public partial class SkUiSwipeView : SkUiView, ISkUiPadded
 {
     /// <summary>Bindable property for <see cref="CascadeInputTransparent"/>.</summary>
     public static readonly BindableProperty CascadeInputTransparentProperty = CascadeInputTransparentShared;

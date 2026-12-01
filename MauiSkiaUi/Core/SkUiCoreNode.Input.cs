@@ -198,6 +198,8 @@ public partial class SkUiCoreNode
         if (!value)
             CancelGestures();
         InvalidatePaint();
+        if (_badge is not null)
+            InvalidateRender(SkUiRenderDirty.Adornment); // a look may draw a disabled node's badge dimmed
         OnIsEnabledChanged();
         OnPropertyChanged(nameof(IsEnabled));
         var children = _enabledWalk ??= [];

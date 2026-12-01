@@ -760,3 +760,13 @@ and screen readers still read the tab's `Header`.
 Whether `SkUiCoreTabView.HeaderFactory` makes a header node of the app's for every tab (1.18): the title over its count, colored
 from the tab's `CurrentTextColor` through `PropertyChanged`. Off: the look draws the headers. Turning it on again calls the
 factory again for each tab.
+
+## BadgesDemoPage.Count
+
+The inbox buttons' count on both layers (`SkUiBadge.Text` and `SkUiCoreBadge.Text`), shown as text: `0` removes the badge
+(`null`), and more than 99 shows `99+`. Tapping the drawn inbox button adds one.
+
+## BadgesDemoPage.Right to left
+
+Turns the whole preview right to left: badges at an end or start alignment move to the other side, and their `Offset` is
+mirrored.

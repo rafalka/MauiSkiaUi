@@ -420,6 +420,9 @@ public class SkUiScrollView : SkUiContentView, ISkUiScrollHost, ISkUiViewportIns
         return new Size(Math.Min(widthConstraint, extent.Width + left + right), Math.Min(heightConstraint, extent.Height + bottom));
     }
 
+    /// <summary>Inside what covers the viewport too, as <see cref="ArrangeContent"/> (and the Core scroll view's <c>ContentInset</c>).</summary>
+    private protected override Thickness BadgeContentInset => base.BadgeContentInset + Scroller.FlowCover;
+
     /// <inheritdoc />
     protected override void ArrangeContent(Size size)
     {

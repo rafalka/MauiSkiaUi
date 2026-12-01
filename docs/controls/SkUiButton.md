@@ -101,3 +101,5 @@ A button is disabled while `IsEnabled` is `false` (on it or an ancestor) or its 
 ## Related
 
 Gallery: `ButtonDemoPage`
+
+Badges: a count or a dot on the button, on its image with `Anchor="Image"`: [SkUiBadge.md](SkUiBadge.md).

@@ -40,6 +40,7 @@ Design docs, by mechanism:
 | [ControlLook](design/ControlLook.md) | Looks: painters, default sizes, transitions, platform looks |
 | [ColorScheme](design/ColorScheme.md) | Default palettes |
 | [Popups](design/Popups.md) | The popup presenter contract and integration packages |
+| [Badges](design/Badges.md) | Built for 1.19: a dot, count or text on any drawn view (`SkUiBadge` attached properties, a Core twin), drawn outside the view's clips in an adornment pass |
 | [Accessibility](design/Accessibility.md) | Semantics tree, platform bridges, keyboard focus, font scaling |
 | [Localization](design/Localization.md) | SkiaUi's own texts |
 | [Testing](design/Testing.md) | Test suites, memory-leak scenarios, device checklists and verification |

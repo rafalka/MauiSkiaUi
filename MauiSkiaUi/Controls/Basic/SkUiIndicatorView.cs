@@ -29,7 +29,7 @@ namespace MauiSkiaUi;
 /// </para>
 /// </remarks>
 [ContentProperty(nameof(IndicatorLayout))]
-public class SkUiIndicatorView : SkUiView, ISkUiKeyHandler
+public class SkUiIndicatorView : SkUiView, ISkUiKeyHandler, ISkUiPadded
 {
     /// <summary>Bindable property for <see cref="CascadeInputTransparent"/>.</summary>
     public static readonly BindableProperty CascadeInputTransparentProperty = CascadeInputTransparentShared;

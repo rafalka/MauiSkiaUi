@@ -286,11 +286,13 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
     internal void MarkLookChanged()
     {
         ForgetLookDefaults();
+        _badge?.Invalidate();
         _measureDirty = true;
         _arrangeDirty = true;
         if (_effects is { } effects)
             effects.PaintVersion++;
-        SkUiRenderInvalidation.Mark(this, SkUiRenderDirty.Content);
+        // The badge's colors, sizes and font come from the scheme and the look too.
+        SkUiRenderInvalidation.Mark(this, _badge is null ? SkUiRenderDirty.Content : SkUiRenderDirty.Content | SkUiRenderDirty.Adornment);
     }
 
     SkUiAnimationClock? ISkUiTransitionHost.TransitionClock => _renderState is { HasCommitted: true } ? AnimationClock : null;
@@ -1102,6 +1104,8 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
         if (propertyName == nameof(IsEnabled))
         {
             InvalidatePaint();
+            if (_badge is not null)
+                InvalidateRender(SkUiRenderDirty.Adornment); // a look may draw a disabled view's badge dimmed
             if (_coreRoots is { } coreRoots)
                 for (var index = 0; index < coreRoots.Count; index++)
                     coreRoots[index].RefreshIsEnabled();
@@ -1259,6 +1263,8 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
             if (own is not null && !ReferenceEquals(own, props.Drawable))
                 ReleaseReplacedDrawable(own);
         }
+        if (_badge is not null)
+            props.AdornmentBounds = GetBadgeBounds(); // after the shadow, which leaves the badge out
     }
 
     /// <summary>
@@ -1471,6 +1477,7 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
         _scrollEffects?.Release();
         _effects?.Forget();
         _skeletonState?.Bones.Forget();
+        _badge?.Release();
     }
 
     void ISkUiRenderable.OnRenderRootDirty(bool fromDescendant)

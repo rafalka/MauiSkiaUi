@@ -9,7 +9,7 @@ namespace MauiSkiaUi;
 /// inside <see cref="Padding"/>, is clipped to <see cref="CornerRadii"/> (or the uniform, MAUI-compatible <see cref="CornerRadius"/>), and the border is drawn
 /// inside the bounds.
 /// </summary>
-public class SkUiImageButton : SkUiImage, ISkUiBorderElement, SkUiImageButtonDrawing.IImage
+public class SkUiImageButton : SkUiImage, ISkUiBorderElement, SkUiImageButtonDrawing.IImage, ISkUiPadded
 {
     private ICommand? _command;
     private SkUiChromeState _chrome;
@@ -200,6 +200,9 @@ public class SkUiImageButton : SkUiImage, ISkUiBorderElement, SkUiImageButtonDra
 
     /// <inheritdoc />
     private protected override Size ImageArea(Size size) => SkUiImageButtonDrawing.Inside(size, _padding);
+
+    /// <inheritdoc />
+    private protected override Thickness ImagePadding => _padding;
 
     /// <inheritdoc />
     protected override void OnPaintContent(SKCanvas canvas) =>

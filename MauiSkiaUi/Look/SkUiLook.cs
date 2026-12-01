@@ -2413,6 +2413,105 @@ public partial class SkUiLook
 
     #endregion
 
+    #region Badge
+
+    /// <summary>A badge's font size when it sets none (<see cref="SkUiBadge.FontSizeProperty"/> -1), before font scaling.</summary>
+    public virtual double BadgeFontSize => 11;
+
+    /// <summary>A dot badge's diameter when it sets none (<see cref="SkUiBadge.DotSizeProperty"/> -1).</summary>
+    public virtual double BadgeDotSize => 8;
+
+    /// <summary>A text badge's minimum height when it sets none (<see cref="SkUiBadge.MinHeightProperty"/> -1).</summary>
+    public virtual double BadgeMinHeight => 16;
+
+    /// <summary>The space around a badge's text inside its pill when it sets none (<see cref="SkUiBadge.PaddingProperty"/>).</summary>
+    public virtual Thickness BadgePadding => new(4, 1);
+
+    /// <summary>The width of the ring around a badge when it sets none (<see cref="SkUiBadge.BorderWidthProperty"/> -1): none by default.</summary>
+    public virtual double BadgeBorderWidth => 0;
+
+    /// <summary>
+    /// How far a badge sits outside its anchor's edges when it sets none (<see cref="SkUiBadge.OverhangProperty"/> -1), in badge
+    /// heights: centered on the edge by default.
+    /// </summary>
+    public virtual double BadgeOverhang => 0.5;
+
+    /// <summary>
+    /// Where a badge is drawn, in the view's local DIPs. On an edge, its inner edge sits (1 − overhang) badge heights inside the
+    /// anchor, so a dot and a longer pill start at the same point and the pill grows away from the anchor; below an overhang
+    /// of 0.5 it grows inward too, so at 0 it stays inside. Centered alignments center it. The offset is added last.
+    /// </summary>
+    public virtual SKRect GetBadgeBounds(SkUiBadgeLayout layout)
+    {
+        var (anchor, size) = (layout.Anchor, layout.Size);
+        if (size.Width <= 0 || size.Height <= 0)
+            return SKRect.Empty;
+        var (width, height) = (size.Width, size.Height);
+        var overhang = (float)Math.Clamp(layout.Overhang, 0, 1);
+        // How far in from the edge the badge's inner edge sits, and how much of a pill's extra width goes inward.
+        var inset = (1 - overhang) * height + (width - height) * (1 - Math.Min(1, 2 * overhang));
+        var alignment = (int)layout.Alignment;
+        var column = alignment % 3; // 0 start, 1 center, 2 end
+        if (layout.IsRightToLeft && column != 1)
+            column = 2 - column;
+        var left = column switch
+        {
+            0 => anchor.Left + inset - width,
+            1 => anchor.MidX - width / 2,
+            _ => anchor.Right - inset
+        };
+        var top = (alignment / 3) switch
+        {
+            0 => anchor.Top - overhang * height,
+            1 => anchor.MidY - height / 2,
+            _ => anchor.Bottom + overhang * height - height
+        };
+        left += (float)layout.Offset.X;
+        top += (float)layout.Offset.Y;
+        return new SKRect(left, top, left + width, top + height);
+    }
+
+    /// <summary>Optional badge painter; when set, replaces <see cref="DrawBadgeCore"/> (the badge draws its text over it).</summary>
+    public Action<SKCanvas, SkUiBadgePaint>? BadgePainter { get; set; }
+
+    /// <summary>Draws a badge's shape (delegate or <see cref="DrawBadgeCore"/>) in <see cref="SkUiBadgePaint.Bounds"/>; the badge draws its text over it.</summary>
+    public void DrawBadge(SKCanvas canvas, SkUiBadgePaint paint)
+    {
+        if (BadgePainter is { } painter)
+        {
+            painter(canvas, paint);
+            return;
+        }
+        DrawBadgeCore(canvas, paint);
+    }
+
+    /// <summary>Default badge: a rounded rectangle (a pill or a dot) in the fill, inside a ring of the border color when it has one.</summary>
+    protected virtual void DrawBadgeCore(SKCanvas canvas, SkUiBadgePaint paint)
+    {
+        var bounds = paint.Bounds;
+        if (bounds.IsEmpty)
+            return;
+        using var scratch = SkUiScratchPaint.Rent();
+        var fill = scratch.Paint;
+        fill.IsAntialias = true;
+        var radius = paint.CornerRadius;
+        var ring = Math.Min(paint.BorderWidth, Math.Min(bounds.Width, bounds.Height) / 2);
+        if (ring > 0 && paint.Border.Alpha > 0)
+        {
+            fill.Color = paint.Border;
+            canvas.DrawRoundRect(bounds, radius, radius, fill);
+        }
+        if (ring > 0)
+        {
+            bounds.Inflate(-ring, -ring);
+            radius = Math.Max(0, radius - ring);
+        }
+        fill.Color = paint.Fill;
+        canvas.DrawRoundRect(bounds, radius, radius, fill);
+    }
+
+    #endregion
+
     #region Shimmer
 
     /// <summary>

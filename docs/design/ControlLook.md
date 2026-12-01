@@ -86,6 +86,12 @@ public class SkUiLook
     public virtual SkUiAvatarColors GetAvatarColors(SkUiAvatarColorMode mode, string? key) { … } // Default: TrackOff / DefaultForeground
     public void DrawAvatarBadge(SKCanvas canvas, SkUiAvatarBadgePaint paint) { … } // → AvatarBadgePainter ?? DrawAvatarBadgeCore
                                                            // GetAvatarBadgeBounds(avatar, position, cornerRadius), GetAvatarBadgeRingWidth
+    // Badges on any view (1.19, SkUiBadge / SkUiCoreBadge): default sizes, the placement on the anchor, and the shape; the
+    // badge draws its text over the shape with the shared text engine.
+    public virtual double BadgeFontSize => 11;            // and BadgeDotSize 8, BadgeMinHeight 16, BadgePadding (4, 1),
+                                                          // BadgeBorderWidth 0, BadgeOverhang 0.5
+    public virtual SKRect GetBadgeBounds(SkUiBadgeLayout layout) { … } // the inner edge (1 − overhang) heights inside the anchor
+    public void DrawBadge(SKCanvas canvas, SkUiBadgePaint paint) { … }  // → BadgePainter ?? DrawBadgeCore (a pill or dot, a ring)
     // Shimmers (C9): default colors from the scheme, the default wave's tilt, and the wave band's shader: made once when a
     // shimmer's wave changes (per bone in Bones mode); the band filled with it is moved on the render thread.
     public virtual SkUiShimmerColors GetShimmerColors() { … } // Bone: TrackOff halfway to the background; Highlight: lighter

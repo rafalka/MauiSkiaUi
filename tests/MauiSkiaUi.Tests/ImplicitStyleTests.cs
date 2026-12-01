@@ -98,6 +98,28 @@ public class ImplicitStyleTests
         Assert.Contains(Pixels(button), pixel => pixel.Red > 200 && pixel.Green < 60 && pixel.Blue < 60);
     }
 
+    [Fact]
+    public void AppImplicitStylesSetBadgesWhileTheViewIsBuilt()
+    {
+        // SkUiBadge's callbacks run inside MAUI's View constructor here: the badge state is made there and kept.
+        using var app = new AppScope();
+        app.Resources.Add(new Style(typeof(SkUiButton))
+        {
+            Setters =
+            {
+                new Setter { Property = SkUiBadge.TextProperty, Value = "" },
+                new Setter { Property = SkUiBadge.DotSizeProperty, Value = 10d },
+                new Setter { Property = SkUiBadge.ColorProperty, Value = Colors.Lime },
+            }
+        });
+        var button = new SkUiButton { WidthRequest = 60, HeightRequest = 30, HorizontalOptions = LayoutOptions.Start, VerticalOptions = LayoutOptions.Start };
+        Assert.Equal("", button.BadgeState!.Text);
+        Assert.Equal(10, button.BadgeState.DotSize);
+        using var surface = new SkUiTestSurface(new SkUiContentView { Padding = 20, Content = button }, 120, 80);
+        var dot = surface.Frame().GetPixel(80, 20); // the dot is centered on the button's top end corner
+        Assert.True(dot.Green > 200 && dot.Red < 60 && dot.Blue < 60, $"{dot}");
+    }
+
     [Theory]
     [MemberData(nameof(DrawnViewTypes))]
     public void AStyleTakenOffAndPutBackIsWhatTheControlDraws(Type type)

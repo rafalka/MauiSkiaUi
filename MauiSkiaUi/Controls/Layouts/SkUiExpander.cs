@@ -27,7 +27,7 @@ public sealed class SkUiExpandedChangedEventArgs(bool isExpanded) : EventArgs
 /// height follows it, so the views around it move along; a tap while it animates reverses from where it is.
 /// </summary>
 [ContentProperty(nameof(Content))]
-public class SkUiExpander : SkUiView
+public class SkUiExpander : SkUiView, ISkUiPadded
 {
     /// <summary>Bindable property for <see cref="CascadeInputTransparent"/>.</summary>
     public static readonly BindableProperty CascadeInputTransparentProperty = CascadeInputTransparentShared;

@@ -20,7 +20,7 @@ The Mac used for the checks has the locale `en_US@rg=plzzzz` (English, region Po
 
 Two bugs were found and fixed on the branch `apple-text-size-and-shaped-roots` (commit `d4555f2c`, in the changelog
 under Unreleased). PR [#156](https://github.com/rafalka/MauiSkiaUi/pull/156) then fixed G3, G6, G7, G11 and G12 and added
-headless tests for G13 (1.19 steps A4 to A6); G4 and G9 are planned in 1.19's phases C and 0, and G5, G8 and G10 went to
+headless tests for G13 (1.19 steps A4 to A6); G4 and G9 are planned in 1.19's phase C and 1.20's phase 0 (moved from 1.19 on 1 December 2026), and G5, G8 and G10 went to
 the roadmap's backlog. Most items were parity details that a MAUI app moving to SkiaUi runs into on its first screen:
 dates in the wrong format, a slider thumb in the wrong color, a selection mode that does not bind.
 
@@ -36,11 +36,11 @@ dates in the wrong format, a slider thumb in the wrong color, a selection mode t
 | P2 | G6 | `RotationX` / `RotationY` not drawn on views | Parity | S | Fixed on branch (1.19 A5) |
 | P2 | G7 | No stack whose `Orientation` changes at run time | Parity | S to M | Fixed on branch (1.19 A6) |
 | P2 | G8 | Empty optional date or time shows an empty field | Parity | S | Backlog (check MAUI, document) |
-| P2 | G9 | Look details: Mac entry chrome, Android accent and label color | Look | S each | Planned (1.19 phase 0, C3) |
+| P2 | G9 | Look details: Mac entry chrome, Android accent and label color | Look | S each | Planned (1.19 C3, 1.20 phase 0) |
 | P2 | G10 | Descendants' shadows are cut at the surface edge | Design | M | Backlog (design question) |
 | P3 | G11 | Migration audit script can't read .NET 11 XAML without `xmlns` | Tooling | S | Fixed on branch |
 | P3 | G12 | DevFlow extension asset fails the trim analyzer (IL2070) | Tooling | S | Fixed on branch |
-| P3 | G13 | Two square-corner cases not re-checked after G2 | Verification | S | Headless tests added; gallery re-check open (1.19 phase 0) |
+| P3 | G13 | Two square-corner cases not re-checked after G2 | Verification | S | Headless tests added; gallery re-check open (1.20 phase 0) |
 | P1 | D1 to D7 | Demo ideas from the gallery | Demo | S to M | Backlog; D7 done with A4 |
 
 Sizes follow the release plans: S is one step, M is a few steps in one release, L is a release of its own.

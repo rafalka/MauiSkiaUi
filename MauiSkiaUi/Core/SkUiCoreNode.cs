@@ -1041,6 +1041,8 @@ public partial class SkUiCoreNode : ISkUiCoreNode, INotifyPropertyChanged, ISkUi
             if (own is not null && !ReferenceEquals(own, props.Drawable))
                 ReleaseReplacedDrawable(own);
         }
+        if (_badge is not null)
+            props.AdornmentBounds = GetBadgeBounds(); // after the shadow, which leaves the badge out
     }
 
     /// <summary>
@@ -1177,6 +1179,7 @@ public partial class SkUiCoreNode : ISkUiCoreNode, INotifyPropertyChanged, ISkUi
         _scrollEffects?.Release();
         _effects?.Forget();
         _skeletonState?.Bones.Forget();
+        _badge?.State.Release();
     }
 
     void ISkUiRenderable.OnRenderRootDirty(bool fromDescendant)
@@ -1654,11 +1657,13 @@ public partial class SkUiCoreNode : ISkUiCoreNode, INotifyPropertyChanged, ISkUi
     internal void MarkLookChanged()
     {
         ForgetLookDefaults();
+        _badge?.State.Invalidate();
         _measureDirty = true;
         _arrangeDirty = true;
         if (_effects is { } effects)
             effects.PaintVersion++;
-        SkUiRenderInvalidation.Mark(this, SkUiRenderDirty.Content);
+        // The badge's colors, sizes and font come from the scheme and the look too.
+        SkUiRenderInvalidation.Mark(this, _badge is null ? SkUiRenderDirty.Content : SkUiRenderDirty.Content | SkUiRenderDirty.Adornment);
     }
 
     private void UpdatePressEffect(bool pressed)

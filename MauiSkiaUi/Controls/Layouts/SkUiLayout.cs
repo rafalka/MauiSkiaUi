@@ -8,7 +8,7 @@ namespace MauiSkiaUi;
 
 /// <summary>A minimal overlay layout. Children share its slot and use MAUI margins and alignment.</summary>
 [ContentProperty(nameof(Children))]
-public class SkUiLayout : SkUiView, ILayout, IBindableLayout
+public class SkUiLayout : SkUiView, ILayout, IBindableLayout, ISkUiPadded
 {
     /// <summary>Bindable property for <see cref="CascadeInputTransparent"/>.</summary>
     public static readonly BindableProperty CascadeInputTransparentProperty = CascadeInputTransparentShared;
@@ -71,6 +71,9 @@ public class SkUiLayout : SkUiView, ILayout, IBindableLayout
 
     // MAUI's layout managers read the padding through IPadding.
     Thickness IPadding.Padding => EffectivePadding;
+
+    /// <summary>A badge's <see cref="SkUiBadgeAnchor.Content"/>: inside the padding and a surface root's safe area, as the children.</summary>
+    Thickness ISkUiPadded.ContentInset => EffectivePadding;
 
     private void OnPaddingChanged(Thickness value)
     {

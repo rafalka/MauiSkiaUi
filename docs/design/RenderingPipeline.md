@@ -46,6 +46,7 @@ Every drawn node (`SkUiView`, `SkUiCoreNode`) implements `ISkUiRenderable`. It o
 | --- | --- | --- |
 | `Before` picture | Background + Content phases (`PaintBackground` / `OnPaintBackground`, `OnPaintContent`) | Re-record this node only |
 | `After` picture | Overlay phase | Re-record this node only |
+| `Adornment` picture | Adornment phase (`ISkUiRenderable.RecordAdornment`: a badge), drawn outside the node's own clips | Re-record the adornment only (`SkUiRenderDirty.Adornment`) |
 | Children | `GetRenderChildren` (paint order, ZIndex) | Children list resend, no re-record |
 | `SkUiRenderProps` | Frame offset/size, translation, rotation, perspective tilt, scale, anchor, opacity, `ClipToBounds`, clip path (`Clip`), shadow, children offset, scale and clip, pinned flag, scroll links, item effect and depth order, content spin, children layer, drawable and drawable space, ink overflow | Nothing is recorded; composite-time only |
 
@@ -71,6 +72,7 @@ Children are composited by the engine between the Content and Overlay pictures. 
 | Arrange resizes the node | `Props` | This node (content depends on size) |
 | Transform / opacity / `ClipToBounds` / scroll offset | `Props` | No |
 | Child added, removed or reordered | `Children` | No (new children record once) |
+| A badge changes (`SkUiBadge`, `SkUiCoreBadge`) | `Adornment` | The adornment picture only; a content change records it too when it moved it |
 | Detach from the tree | subtree reset | Re-recorded on reattach; the compositor disposes the old pictures and effects; nodes release what they keep only for drawing (text blobs, recording-only paths) |
 
 The first mark in a frame walks up to the root. Later marks stop at the first ancestor that is already marked. N changes therefore cost O(N + depth), not O(N × depth).
@@ -121,7 +123,17 @@ The GPU surfaces deliver native multi-pointer touches (pointer ids, DIP coordina
 
 Both are render-node properties (`SkUiRenderProps.Shadow`, `ClipPath`), resolved on the UI thread by `SkUiVisualEffects` (one per node that has either) and reused while nothing they depend on changes, so committing the same frame twice commits the same objects.
 
-Per node the compositor draws: transform → cull by `InkBounds` (visual bounds plus the shadow) → opacity layer (`LayerBounds`, which includes the shadow) → **shadow** → body (`ClipToBounds`, `ClipPath`, content, children, overlay). The shadow is outside the node's own clips; a parent's clips apply.
+Per node the compositor draws: transform → cull by `InkBounds` (visual bounds plus the shadow) → opacity layer (`LayerBounds`, which includes the shadow and the adornment) → **shadow** → body (`ClipToBounds`, `ClipPath`, content, children, overlay) → **adornment**. The shadow and the adornment are outside the node's own clips; a parent's clips apply.
+
+### Adornments
+
+A node can draw an adornment (1.19: badges, [SkUiBadge.md](../controls/SkUiBadge.md), [Badges.md](Badges.md)): a third picture after the body, once the body's clips are restored. It is inside the node's transform, opacity layer, press scale and scroll-linked clip, and outside `ClipToBounds` and `ClipPath`, so a badge can stick out of a clipped button or an avatar clipped to a circle.
+
+- **Its own bounds:** where it draws is `SkUiRenderProps.AdornmentBounds`, apart from `Overflow` (what the content draws outside the layout rectangle). `VisualBounds` and `InkBounds` include it for culling and the recording cull rect, and an adorned node's opacity layer takes `InkBounds`. Since `Overflow` doesn't change, a badge that grows from "9" to "10" records only itself.
+- **Its own dirty flag:** `SkUiRenderDirty.Adornment` records the adornment picture alone. A content record keeps the committed adornment unless the node's size or its `AdornmentBounds` changed (an image or text anchor moved), so a press or a transition frame records no badge. Look and scheme changes (`MarkLookChanged`) and `IsEnabled` changes mark the adornment too.
+- **Left out of the shadow and the press veil:** the shadow is drawn from the body, and the veil is part of the overlay. A change of the adornment alone bumps the ancestors' subtree versions, not the node's, so the node's cached shadow raster stays.
+- **Not in skeletons, not hit:** a node drawn as skeleton bones draws no adornment; hit-testing keeps the layout rectangle.
+- **Owned like the other pictures:** the compositor disposes a replaced or removed adornment picture; the immediate painter draws the adornment in the same place.
 
 | Shadow kind | When | How it is drawn |
 | --- | --- | --- |

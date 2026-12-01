@@ -16,7 +16,7 @@ namespace MauiSkiaUi.Core;
 /// painter replaces it. Text fits the label on request: <see cref="ShrinkToFit"/> (down to <see cref="MinimumFontScale"/>),
 /// <see cref="AllowsTightening"/> and <see cref="GrowToFill"/> (up to <see cref="MaximumFontScale"/>).
 /// </summary>
-public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement
+public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement, ISkUiPadded
 {
     private string _text = string.Empty;
     private string _displayText = string.Empty; // _text after _textTransform
@@ -902,10 +902,7 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement
             return;
         }
         var lines = SkUiSkeletonScope.LineScratch();
-        if (UsesRichText)
-            RichLayout.AddLineBoxes(lines, RichText, TextStyle, TextInset, Frame.Width, Frame.Height, _horizontal, _vertical);
-        else
-            _layout.AddLineBoxes(lines, _displayText, TextStyle, TextInset, Frame.Width, Frame.Height, _horizontal, _vertical);
+        AddTextLines(lines);
         bones.AddLines(lines);
     }
 
@@ -937,6 +934,28 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement
     /// <summary>The padding plus the <see cref="ChromeInset"/>: where the text and image go.</summary>
     private protected Thickness ContentPadding => ChromeInset is var chrome && chrome == default ? _padding
         : new Thickness(_padding.Left + chrome.Left, _padding.Top + chrome.Top, _padding.Right + chrome.Right, _padding.Bottom + chrome.Bottom);
+
+    /// <summary>
+    /// The text anchor is the rectangle around the drawn lines; content and image anchors (and the text anchor without text)
+    /// sit inside the text's padding (the look's padding and the border for buttons).
+    /// </summary>
+    protected override Rect GetBadgeAnchor(SkUiBadgeAnchor anchor)
+    {
+        if (anchor == SkUiBadgeAnchor.Bounds)
+            return base.GetBadgeAnchor(anchor);
+        if (anchor == SkUiBadgeAnchor.Text && HasText && SkUiBadgeState.TextBounds(this, static (label, lines) => label.AddTextLines(lines)) is { } text)
+            return text;
+        return SkUiView.Inside(new Rect(0, 0, Math.Max(0, Frame.Width), Math.Max(0, Frame.Height)), ContentPadding, rightToLeft: false);
+    }
+
+    /// <summary>Adds the box of each drawn line of the text, in local coordinates (skeleton bars, a badge's text anchor).</summary>
+    private void AddTextLines(List<SKRect> lines)
+    {
+        if (UsesRichText)
+            RichLayout.AddLineBoxes(lines, RichText, TextStyle, TextInset, Frame.Width, Frame.Height, _horizontal, _vertical);
+        else
+            _layout.AddLineBoxes(lines, _displayText, TextStyle, TextInset, Frame.Width, Frame.Height, _horizontal, _vertical);
+    }
 
     /// <summary>Whether glyphs are clipped to the text's slot (<see cref="TextInset"/>), not only to the bounds: buttons keep text that does not fit out of their padding and image.</summary>
     private protected virtual bool ClipsTextToInset => false;

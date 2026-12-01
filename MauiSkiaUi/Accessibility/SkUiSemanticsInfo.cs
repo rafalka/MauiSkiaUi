@@ -139,6 +139,9 @@ public sealed class SkUiSemanticsInfo
     internal SkUiSemanticsTextField? TextField;
 
     internal string? Description;
+
+    /// <summary>The node's badge as screen readers hear it (<see cref="SkUiBadge"/>), read after its name; <c>null</c>: none.</summary>
+    internal string? Badge;
     internal string? Hint;
     internal SemanticHeadingLevel HeadingLevel;
     internal bool? IsInAccessibleTree;
@@ -177,7 +180,7 @@ public sealed class SkUiSemanticsInfo
     internal void Reset()
     {
         Role = SkUiSemanticsRole.None;
-        Text = Value = Description = Hint = AutomationId = null;
+        Text = Value = Description = Badge = Hint = AutomationId = null;
         AutomationIdRoot = null;
         CheckState = null;
         Range = null;

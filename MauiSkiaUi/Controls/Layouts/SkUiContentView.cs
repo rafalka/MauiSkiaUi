@@ -11,7 +11,7 @@ namespace MauiSkiaUi;
 /// content, shown by an <see cref="SkUiContentPresenter"/> in it; it is created when the content loads.
 /// </summary>
 [ContentProperty(nameof(Content))]
-public class SkUiContentView : SkUiView, ISkUiTemplatedContent
+public class SkUiContentView : SkUiView, ISkUiTemplatedContent, ISkUiPadded
 {
     /// <summary>Bindable property for <see cref="CascadeInputTransparent"/>.</summary>
     public static readonly BindableProperty CascadeInputTransparentProperty = CascadeInputTransparentShared;
@@ -487,6 +487,11 @@ public class SkUiContentView : SkUiView, ISkUiTemplatedContent
 
     /// <summary>The space around the content: the padding (borders add their stroke).</summary>
     private protected virtual Thickness ContentInset => _padding;
+
+    /// <summary>A badge's <see cref="SkUiBadgeAnchor.Content"/>: where <see cref="ArrangeContent"/> puts the content (a scroll view adds its cover).</summary>
+    private protected virtual Thickness BadgeContentInset => ContentInset + SafeAreaInset;
+
+    Thickness ISkUiPadded.ContentInset => BadgeContentInset;
 
     /// <inheritdoc />
     protected override Size MeasureContent(double widthConstraint, double heightConstraint)

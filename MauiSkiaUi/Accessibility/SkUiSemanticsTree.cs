@@ -368,6 +368,7 @@ internal sealed class SkUiSemanticsTree
             var element = parent;
             var childAbsorber = absorber;
             var childrenHidden = false;
+            string? badge = null; // the element's badge, read after its name and what it merged
             List<SkUiSemanticsNode>? parts = null;
             if (node is ISkUiAccessibleNode accessible)
             {
@@ -386,6 +387,7 @@ internal sealed class SkUiSemanticsTree
                     return;
                 }
                 var text = Clean(_info.Description) ?? Clean(_info.Text);
+                var ownBadge = Clean(_info.Badge);
                 if (IsElement(_info, text))
                 {
                     var actionable = (_info.Actions & (SkUiSemanticsActions.Activate | SkUiSemanticsActions.LongPress)) != 0 || _info.HasCustomActions
@@ -394,8 +396,8 @@ internal sealed class SkUiSemanticsTree
                     if (absorber is not null && !actionable && _info.Role != SkUiSemanticsRole.ScrollView)
                     {
                         // Read as part of the actionable (or described) ancestor.
-                        if (absorber.Collects && text is not null)
-                            (absorber.Merged ??= []).Add(text);
+                        if (absorber.Collects && Join(text, ownBadge) is { } read)
+                            (absorber.Merged ??= []).Add(read);
                         // A live text inside a group: the group reads its changes.
                         if (live > absorber.Element.LiveRegion)
                             SetLive(absorber.Element, live);
@@ -407,10 +409,13 @@ internal sealed class SkUiSemanticsTree
                         if (live != SkUiLiveRegion.None)
                             SetLive(element, live);
                         parts = NewPartNodes(accessible, toRoot, visible);
+                        badge = ownBadge;
                         var described = Clean(_info.Description) is not null;
                         childAbsorber = actionable || described ? new Absorber(element, collects: !described) { AutomationIdRoot = _info.AutomationIdRoot } : null;
                     }
                 }
+                else if (ownBadge is not null && absorber is { Collects: true } && _info.IsInAccessibleTree != false)
+                    (absorber.Merged ??= []).Add(ownBadge); // a container's badge, read by the group around it
                 // Not an element of its own (absorbed, decorative, hidden from screen readers): its id would be lost to UI tests.
                 if (ReferenceEquals(element, parent) && !visible.IsEmpty && !ReferenceEquals(node, root)
                     && _info.AutomationId is { } automationId && !string.IsNullOrWhiteSpace(automationId))
@@ -467,6 +472,8 @@ internal sealed class SkUiSemanticsTree
 
             if (!ReferenceEquals(element, parent) && childAbsorber is { Merged: { Count: > 0 } merged } && ReferenceEquals(childAbsorber.Element, element))
                 element.Label = element.Label is { } own ? own + ", " + string.Join(", ", merged) : string.Join(", ", merged);
+            if (badge is not null && !ReferenceEquals(element, parent))
+                element.Label = Join(element.Label, badge);
             // Drawn parts (a clear button) after the control's children: they sit at its end side.
             if (parts is not null)
                 foreach (var part in parts)
@@ -585,6 +592,10 @@ internal sealed class SkUiSemanticsTree
         }
 
         private static string? Clean(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+
+        // A name and what is read after it (a badge): "Messages, 3".
+        private static string? Join(string? first, string? second) =>
+            first is null ? second : second is null ? first : string.Concat(first, ", ", second);
 
         // A text field's message (its helper or error text) is read first in the hint, before the app's own hint.
         private static string? WithMessage(string? hint, string? message) =>

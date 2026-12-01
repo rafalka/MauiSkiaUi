@@ -9,7 +9,7 @@ namespace MauiSkiaUi.Core;
 /// <see cref="SetCarousel"/> (MAUI's <c>IndicatorView</c> link), or drive it from a pager of your own with
 /// <see cref="Position"/> and <see cref="Count"/>.
 /// </summary>
-public class SkUiCoreIndicatorView : SkUiCoreNode, ISkUiKeyHandler
+public class SkUiCoreIndicatorView : SkUiCoreNode, ISkUiKeyHandler, ISkUiPadded
 {
     /// <summary>
     /// Whether <see cref="SkUiCoreNode.InputTransparent"/> covers the children too (<c>true</c>, the default, as MAUI's

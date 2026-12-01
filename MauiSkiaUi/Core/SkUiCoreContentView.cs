@@ -3,7 +3,7 @@ using MauiSkiaUi.Rendering;
 namespace MauiSkiaUi.Core;
 
 /// <summary>Single-child Core host with optional padding (Core analogue of <c>SkUiContentView</c>).</summary>
-public class SkUiCoreContentView : SkUiCoreNode
+public class SkUiCoreContentView : SkUiCoreNode, ISkUiPadded
 {
     /// <summary>
     /// Whether <see cref="SkUiCoreNode.InputTransparent"/> covers the children too (<c>true</c>, the default, as MAUI's
@@ -93,6 +93,9 @@ public class SkUiCoreContentView : SkUiCoreNode
 
     /// <summary>The space around the content: the padding (borders add their stroke).</summary>
     private protected virtual Thickness ContentInset => _padding;
+
+    /// <summary>A badge's <see cref="SkUiBadgeAnchor.Content"/>: where <see cref="ArrangeContent"/> puts the content.</summary>
+    Thickness ISkUiPadded.ContentInset => ContentInset;
 
     /// <inheritdoc />
     protected override Size MeasureContent(double widthConstraint, double heightConstraint)

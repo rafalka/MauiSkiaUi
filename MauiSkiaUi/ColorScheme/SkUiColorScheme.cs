@@ -27,6 +27,8 @@ public partial class SkUiColorScheme
     private Color? _buttonForeground;
     private Color? _buttonBorder;
     private Color? _activityIndicator;
+    private Color? _badgeBackground;
+    private Color? _badgeForeground;
 
     private static readonly SkUiWeakEvent _currentChanged = new();
     private static readonly SkUiWeakEvent CurrentTokenSet = new();
@@ -164,6 +166,33 @@ public partial class SkUiColorScheme
         set => SetControlToken(ref _activityIndicator, value);
     }
 
+    /// <summary>
+    /// A badge's fill when it sets none (<see cref="SkUiBadge.ColorProperty"/>, read when it draws). Until set, the scheme's
+    /// <see cref="Error"/>.
+    /// </summary>
+    public virtual Color BadgeBackground
+    {
+        get => _badgeBackground ?? BadgeBackgroundFallback;
+        set => SetControlToken(ref _badgeBackground, value);
+    }
+
+    /// <summary>
+    /// A badge's text color when it sets none (<see cref="SkUiBadge.TextColorProperty"/>, read when it draws). Until set, white,
+    /// or black on a light <see cref="BadgeBackground"/> (the dark Material schemes' pale error color).
+    /// </summary>
+    public virtual Color BadgeForeground
+    {
+        get => _badgeForeground ?? BadgeForegroundFallback;
+        set => SetControlToken(ref _badgeForeground, value);
+    }
+
+    /// <summary><see cref="BadgeBackground"/> until it is set.</summary>
+    private protected virtual Color BadgeBackgroundFallback => Error;
+
+    /// <summary><see cref="BadgeForeground"/> until it is set: white, or black where white would not stand out from <see cref="BadgeBackground"/>.</summary>
+    private protected virtual Color BadgeForegroundFallback => BadgeBackground is var fill
+        && 0.299f * fill.Red + 0.587f * fill.Green + 0.114f * fill.Blue > 0.6f ? Colors.Black : Colors.White;
+
     /// <summary><see cref="ButtonBackground"/> until it is set: a token it follows, or a fixed color.</summary>
     private protected virtual Color ButtonBackgroundFallback => Accent;
 
@@ -194,6 +223,8 @@ public partial class SkUiColorScheme
         ButtonForeground = source.ButtonForeground;
         ButtonBorder = source.ButtonBorder;
         ActivityIndicator = source.ActivityIndicator;
+        BadgeBackground = source.BadgeBackground;
+        BadgeForeground = source.BadgeForeground;
     }
 
     private void SetToken(ref Color field, Color value)

@@ -43,3 +43,5 @@ All [Image APIs](SkUiImage.md#key-properties) (every source kind, the shared cac
 ## Related
 
 Gallery: `ImageButtonDemoPage`
+
+Badges: a count or a dot on the button, on its image with `Anchor="Image"`: [SkUiBadge.md](SkUiBadge.md).

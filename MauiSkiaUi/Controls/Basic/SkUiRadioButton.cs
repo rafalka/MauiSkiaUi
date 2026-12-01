@@ -17,7 +17,7 @@ namespace MauiSkiaUi;
 /// </para>
 /// </summary>
 [ContentProperty(nameof(Content))]
-public class SkUiRadioButton : SkUiToggleControl, ISkUiFontElement, ISkUiTemplatedContent
+public class SkUiRadioButton : SkUiToggleControl, ISkUiFontElement, ISkUiTemplatedContent, ISkUiPadded
 {
     /// <summary>Bindable property for <see cref="CascadeInputTransparent"/>.</summary>
     public static readonly BindableProperty CascadeInputTransparentProperty = CascadeInputTransparentShared;
@@ -449,6 +449,9 @@ public class SkUiRadioButton : SkUiToggleControl, ISkUiFontElement, ISkUiTemplat
     internal override Microsoft.Maui.CornerRadius PressEffectCornerRadii => _chrome.Radii;
 
     private Thickness ContentInset => SkUiRadioButtonContent.Inset(_padding, _chrome.BorderWidth);
+
+    /// <summary>A badge's <see cref="SkUiBadgeAnchor.Content"/>: inside the look's padding and the border too, as the content.</summary>
+    Thickness ISkUiPadded.ContentInset => ContentInset;
 
     private SkUiRadioButtonContent TextContent => _textContent ??= new SkUiRadioButtonContent(this);
 
