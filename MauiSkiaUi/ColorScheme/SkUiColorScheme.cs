@@ -125,7 +125,7 @@ public partial class SkUiColorScheme
     }
 
     /// <summary>
-    /// A button's fill when it sets none (read when the button is created). Until set, the scheme's
+    /// A button's fill when it sets none (read when the button draws). Until set, the scheme's
     /// (<see cref="Accent"/> by default; iOS and the Mac: transparent, as a system button; Windows: Fluent's light control fill).
     /// </summary>
     public virtual Color ButtonBackground
@@ -135,7 +135,7 @@ public partial class SkUiColorScheme
     }
 
     /// <summary>
-    /// A button's text color when it sets none (read when the button is created). Until set, the scheme's (white by default;
+    /// A button's text color when it sets none (read when the button draws). Until set, the scheme's (white by default;
     /// iOS and the Mac: <see cref="Accent"/>; Windows: <see cref="DefaultForeground"/>).
     /// </summary>
     public virtual Color ButtonForeground
@@ -146,7 +146,7 @@ public partial class SkUiColorScheme
 
     /// <summary>
     /// A button's border color when it sets none, drawn <see cref="SkUiLook.DefaultButtonBorderWidth"/> wide (read when the
-    /// button is created). Until set, the scheme's (transparent by default; Windows: Fluent's faint control stroke).
+    /// button draws). Until set, the scheme's (transparent by default; Windows: Fluent's faint control stroke).
     /// </summary>
     public virtual Color ButtonBorder
     {
@@ -155,7 +155,7 @@ public partial class SkUiColorScheme
     }
 
     /// <summary>
-    /// An activity indicator's color when it sets none (read when it is created). Until set, the scheme's (<see cref="Muted"/>
+    /// An activity indicator's color when it sets none (read when it draws). Until set, the scheme's (<see cref="Muted"/>
     /// by default, as iOS's gray spinner; Android and Windows: <see cref="Accent"/>).
     /// </summary>
     public virtual Color ActivityIndicator

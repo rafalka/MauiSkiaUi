@@ -155,6 +155,42 @@ public class PaintTimeColorTests
     }
 
     [Fact]
+    public void TheShadowOutlineSeesTheSchemesDefaultButtonBorder()
+    {
+        // Windows' button border is the scheme's translucent ButtonBorder: an opaque button with it casts no rounded
+        // silhouette (the shadow follows what is drawn). The outline is made before the first paint, so it must read the
+        // default itself.
+        var (look, scheme) = (SkUiLook.Current, SkUiColorScheme.Current);
+        try
+        {
+            SkUiLook.Current = new WindowsSkUiLook();
+            SkUiColorScheme.Current = WindowsSkUiColorScheme.Light;
+            var button = new SkUiButton { Text = "", FillColor = Colors.Red, WidthRequest = 80, HeightRequest = 30 };
+            SkUiTestHelpers.Arrange(button, 80, 30);
+            var core = new SkUiCoreButton().SetFillColor(Colors.Red);
+            core.SetWidth(80).SetHeight(30);
+            core.Measure(80, 30);
+            core.Arrange(new Rect(0, 0, 80, 30));
+            Assert.True(button.BorderWidth > 0);
+            Assert.True(core.BorderWidth > 0);
+
+            Assert.Null(button.CreateShadowOutline(80, 30));
+            Assert.Null(core.CreateShadowOutline(80, 30));
+
+            SkUiColorScheme.Current = new LightSkUiColorScheme(); // its button border is transparent: the rounded outline
+            using var skUiOutline = button.CreateShadowOutline(80, 30);
+            using var coreOutline = core.CreateShadowOutline(80, 30);
+            Assert.NotNull(skUiOutline);
+            Assert.NotNull(coreOutline);
+        }
+        finally
+        {
+            SkUiLook.Current = look;
+            SkUiColorScheme.Current = scheme;
+        }
+    }
+
+    [Fact]
     public void ATokenOfTheCurrentSchemeRaisesCurrentTokenChanged()
     {
         var previous = SkUiColorScheme.Current;

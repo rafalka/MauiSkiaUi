@@ -814,7 +814,7 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement
 
     /// <summary>The shadow silhouette of the rounded chrome filled with <paramref name="fill"/> (<c>null</c> unless opaque).</summary>
     private protected SKPath? ChromeShadowOutline(float width, float height, Microsoft.Maui.CornerRadius radii, Paint? fill) =>
-        _chrome.ShadowOutline(width, height, radii, fill);
+        DrawnChrome.ShadowOutline(width, height, radii, fill); // with the default border color of now
 
     /// <summary>Sets text inset in DIPs.</summary>
     public SkUiCoreLabel SetPadding(Thickness value)
@@ -891,7 +891,7 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement
     protected internal override void AddSkeletonBones(SkUiSkeletonBuilder bones)
     {
         // A label with a background is a chip: its shape. Otherwise a bar per line, or placeholder lines while empty.
-        if (ChromeFill.IsVisible || _chrome.HasBorder)
+        if (ChromeFill.IsVisible || DrawnChrome.HasBorder)
         {
             bones.AddShape(bones.Bounds, EffectiveCornerRadii);
             return;
@@ -1004,7 +1004,7 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement
     /// (<see cref="SkUiTextLayout.DrawsInside"/>), casts its shadow from its glyphs.
     /// </summary>
     internal override SKPicture? CreateTextShadow(Rendering.SkUiShadowStyle style, float width, float height) =>
-        GetType() == typeof(SkUiCoreLabel) && !UsesRichText && HasText && PaintBackground is null && !ChromeFill.IsVisible && !_chrome.HasBorder
+        GetType() == typeof(SkUiCoreLabel) && !UsesRichText && HasText && PaintBackground is null && !ChromeFill.IsVisible && !DrawnChrome.HasBorder
         && !SkUiCornerRadii.HasAny(EffectiveCornerRadii) && _textDecorations == TextDecorations.None
         && _layout.DrawsInside(_displayText, TextStyle, TextInset, Frame.Width, Frame.Height)
             ? Rendering.SkUiShadowPainter.RecordGlyphs(style, width, height, this, static (canvas, paint, label) => label.PaintPlainText(canvas, paint))

@@ -138,8 +138,9 @@ public partial class SkUiColorScheme
 
     private static void OnAccentedBaseChanged(object? sender, EventArgs args)
     {
+        var shown = _accented is { } last && ReferenceEquals(_current, last.Copy);
         ForgetAccented();
-        if (_followSystemTheme && _useSystemAccent)
+        if (shown && _followSystemTheme && _useSystemAccent) // a scheme the app set since stays
             ApplySystemTheme();
     }
 }

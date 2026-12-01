@@ -119,6 +119,11 @@ public sealed class FollowSystemThemeTests : IDisposable
 
             SkUiColorScheme.Current.Error = Colors.Black; // a token of the copy: not the look's scheme
             Assert.NotEqual(Colors.Black, scheme.Error);
+
+            var mine = new LightSkUiColorScheme(); // the app's own scheme stays when the look's changes
+            SkUiColorScheme.Current = mine;
+            scheme.Muted = Colors.Purple;
+            Assert.Same(mine, SkUiColorScheme.Current);
         }
         finally
         {

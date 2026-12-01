@@ -169,11 +169,11 @@ public class SkUiIndicatorView : SkUiView, ISkUiKeyHandler
     /// </summary>
     public IEnumerable? ItemsSource { get => (IEnumerable?)GetValue(ItemsSourceProperty); set => SetValue(ItemsSourceProperty, value); }
 
-    /// <summary>Unselected indicators' color (default: the color scheme's <see cref="SkUiColorScheme.TrackOff"/> when created).</summary>
+    /// <summary>Unselected indicators' color (default, until set: the current color scheme's <see cref="SkUiColorScheme.TrackOff"/>, read when drawn).</summary>
     [AllowNull]
     public Color IndicatorColor { get => (Color?)GetValue(IndicatorColorProperty) ?? SkUiColors.TrackOff; set => SetValue(IndicatorColorProperty, value); }
 
-    /// <summary>The selected indicator's color (default: the color scheme's accent when created).</summary>
+    /// <summary>The selected indicator's color (default, until set: the current color scheme's accent, read when drawn).</summary>
     [AllowNull]
     public Color SelectedIndicatorColor { get => (Color?)GetValue(SelectedIndicatorColorProperty) ?? SkUiColors.Accent; set => SetValue(SelectedIndicatorColorProperty, value); }
 

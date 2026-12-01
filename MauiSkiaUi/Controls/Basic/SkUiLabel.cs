@@ -585,7 +585,7 @@ public class SkUiLabel : SkUiView, ISkUiFontElement, ISkUiBorderElement
 
     /// <summary>The shadow silhouette of the rounded chrome filled with <paramref name="fill"/> (<c>null</c> unless opaque).</summary>
     private protected SKPath? ChromeShadowOutline(float width, float height, Microsoft.Maui.CornerRadius radii, Paint? fill) =>
-        _chrome.ShadowOutline(width, height, radii, fill);
+        DrawnChrome.ShadowOutline(width, height, radii, fill); // with the default border color of now
 
     private void InvalidateText()
     {
