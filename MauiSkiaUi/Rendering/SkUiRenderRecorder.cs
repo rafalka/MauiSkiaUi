@@ -94,7 +94,7 @@ internal sealed class SkUiRenderRecorder : IDisposable
                     if (adornment)
                     {
                         update.HasAdornment = true;
-                        update.Adornment = node.HasAdornment ? Record(node, props.VisualBounds, Pass.Adornment) : null;
+                        update.Adornment = node.HasAdornment ? Record(node, props.VisualBounds, Pass.Adornment, props.AdornmentBounds) : null;
                     }
                 }
             }
@@ -175,14 +175,14 @@ internal sealed class SkUiRenderRecorder : IDisposable
 
     private enum Pass : byte { Content, Overlay, Adornment }
 
-    private SKPicture? Record(ISkUiRenderable node, SKRect cull, Pass pass)
+    private SKPicture? Record(ISkUiRenderable node, SKRect cull, Pass pass, SKRect adornment = default)
     {
         var canvas = _recorder.BeginRecording(cull);
         using var scope = SkUiLookScope.Enter(node);
         switch (pass)
         {
             case Pass.Overlay: node.RecordOverlay(canvas); break;
-            case Pass.Adornment: node.RecordAdornment(canvas); break;
+            case Pass.Adornment: node.RecordAdornment(canvas, adornment); break;
             default: node.RecordContent(canvas); break;
         }
         var picture = _recorder.EndRecording();
@@ -300,7 +300,7 @@ internal static class SkUiImmediatePainter
             _space = space;
             if (node.HasAdornment)
                 using (SkUiLookScope.Enter(node))
-                    node.RecordAdornment(canvas); // outside the node's clips, inside its transform and opacity
+                    node.RecordAdornment(canvas, props.AdornmentBounds); // outside the node's clips, inside its transform and opacity
             return false;
         }
         finally

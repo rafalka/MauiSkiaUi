@@ -94,6 +94,9 @@ public class SkUiCoreContentView : SkUiCoreNode, ISkUiPadded
     /// <summary>The space around the content: the padding (borders add their stroke).</summary>
     private protected virtual Thickness ContentInset => _padding;
 
+    /// <summary>A badge's <see cref="SkUiBadgeAnchor.Content"/>: where <see cref="ArrangeContent"/> puts the content.</summary>
+    Thickness ISkUiPadded.ContentInset => ContentInset;
+
     /// <inheritdoc />
     protected override Size MeasureContent(double widthConstraint, double heightConstraint)
     {

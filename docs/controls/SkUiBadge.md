@@ -84,7 +84,7 @@ On an edge, the badge's inner edge sits (1 − `Overhang`) badge heights inside 
 
 `Text` is the rectangle around the drawn lines of a label's, button's or chip's text. On a wide button with centered text, `Anchor="Text"` with `Alignment="End"` and `Overhang="1"` puts the badge just after the text instead of at the button's far edge (add an `Offset` x for a gap); `TopEnd` puts it at the text's top end, as a superscript.
 
-`Image` is the drawn image's rectangle on buttons and chips (beside the text, as the content layout puts it), and on image buttons and images (fitted with `Aspect`, cut to the area inside the padding). `Content` is inside the text padding on labels and buttons, and inside `Padding` on layouts and content views. Your own control places badges against its own parts by overriding `protected virtual Rect GetBadgeAnchor(SkUiBadgeAnchor anchor)` (on `SkUiView` and `SkUiCoreNode`).
+`Image` is the drawn image's rectangle on buttons and chips (beside the text, as the content layout puts it), and on image buttons and images (fitted with `Aspect`, cut to the area inside the padding). `Content` is inside the text padding on labels and buttons, and where layouts, content views, borders, scroll views and radio buttons arrange their content: inside `Padding`, a border's stroke, a scroll view's `ViewportInsets`, and a surface root's safe area. Your own control places badges against its own parts by overriding `protected virtual Rect GetBadgeAnchor(SkUiBadgeAnchor anchor)` (on `SkUiView` and `SkUiCoreNode`).
 
 ## Screen readers
 

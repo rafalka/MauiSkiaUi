@@ -111,7 +111,7 @@ Vertically, `Top` puts the badge's top at `A.Top − o·H`, `Bottom` puts its bo
 ## Rendering
 
 **Adornment pass.** Today a node has two pictures: `Before` (content) and `After` (overlay). This adds a third, `Adornment`:
-- `ISkUiRenderable` gets `HasAdornment` / `RecordAdornment(SKCanvas)`. The recorder records the picture, and the compositor applies and disposes it as it does `After`.
+- `ISkUiRenderable` gets `HasAdornment` / `RecordAdornment(SKCanvas, SKRect)`: the node draws in the `AdornmentBounds` it just returned, so a record places the badge once. The recorder records the picture, and the compositor applies and disposes it as it does `After`.
 - `SkUiCompositor` draws it after `DrawBody` restores the node's clips. That puts it inside the node's transform, opacity and press scale, but outside `ClipToBounds` and `ClipPath`. A parent's clips still apply.
 - The order per node becomes: transform → cull → opacity layer → shadow → body (clips, content, children, overlay) → **adornment**.
 

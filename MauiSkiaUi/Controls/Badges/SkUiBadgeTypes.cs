@@ -30,7 +30,7 @@ public enum SkUiBadgeAnchor
 {
     /// <summary>The view's layout rectangle.</summary>
     Bounds,
-    /// <summary>The view's rectangle inside its padding (the layout rectangle for a view without padding).</summary>
+    /// <summary>Where the view's content is: inside its padding, and a border's stroke or a surface root's safe area (the layout rectangle for a view without padding).</summary>
     Content,
     /// <summary>The view's image (buttons, image buttons, chips), else <see cref="Content"/>.</summary>
     Image,

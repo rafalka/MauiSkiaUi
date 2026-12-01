@@ -8,4 +8,10 @@ internal interface ISkUiPadded
 {
     /// <summary>The space between the bounds and the content.</summary>
     Thickness Padding { get; }
+
+    /// <summary>
+    /// What the content is really arranged inside, before right-to-left mirroring: the padding, plus a border's stroke or a
+    /// surface root's safe area where the view adds them.
+    /// </summary>
+    Thickness ContentInset => Padding;
 }

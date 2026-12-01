@@ -72,6 +72,9 @@ public class SkUiLayout : SkUiView, ILayout, IBindableLayout, ISkUiPadded
     // MAUI's layout managers read the padding through IPadding.
     Thickness IPadding.Padding => EffectivePadding;
 
+    /// <summary>A badge's <see cref="SkUiBadgeAnchor.Content"/>: inside the padding and a surface root's safe area, as the children.</summary>
+    Thickness ISkUiPadded.ContentInset => EffectivePadding;
+
     private void OnPaddingChanged(Thickness value)
     {
         if (_padding == value) return;

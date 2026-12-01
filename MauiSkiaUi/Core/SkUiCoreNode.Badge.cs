@@ -10,7 +10,7 @@ public partial class SkUiCoreNode
 
     /// <summary>
     /// A badge (a dot, a count or a short text) drawn at a corner or edge of the node, outside its own clips (default
-    /// <c>null</c>: none). A badge belongs to one node at a time: setting one another node has throws. See
+    /// <c>null</c>: none). A badge belongs to one node at a time: setting it on another node throws. See
     /// <see cref="SkUiCoreBadgeExtensions.SetBadgeText"/> for the common case.
     /// </summary>
     public SkUiCoreBadge? Badge
@@ -53,7 +53,7 @@ public partial class SkUiCoreNode
     protected virtual Rect GetBadgeAnchor(SkUiBadgeAnchor anchor)
     {
         var bounds = new Rect(0, 0, Math.Max(0, _frame.Width), Math.Max(0, _frame.Height));
-        return anchor == SkUiBadgeAnchor.Bounds || this is not ISkUiPadded padded ? bounds : SkUiView.Inside(bounds, padded.Padding, IsRightToLeft);
+        return anchor == SkUiBadgeAnchor.Bounds || this is not ISkUiPadded padded ? bounds : SkUiView.Inside(bounds, padded.ContentInset, IsRightToLeft);
     }
 
     /// <summary>Whether the badge draws: it shows, and the node draws itself (not skeleton bones in its place).</summary>
@@ -72,9 +72,9 @@ public partial class SkUiCoreNode
 
     bool ISkUiRenderable.HasAdornment => DrawsBadge;
 
-    void ISkUiRenderable.RecordAdornment(SKCanvas canvas)
+    void ISkUiRenderable.RecordAdornment(SKCanvas canvas, SKRect bounds)
     {
         if (DrawsBadge)
-            _badge!.State.Draw(canvas, GetBadgeBounds(), IsEnabled);
+            _badge!.State.Draw(canvas, bounds, IsEnabled);
     }
 }

@@ -282,6 +282,38 @@ public sealed class BadgeTests
     }
 
     [Fact]
+    public void TheTextStyleFollowsTheFontSizeAndALookSwap()
+    {
+        using var _ = SkUiTestHelpers.UseBundledFont();
+        var previous = SkUiLook.Current;
+        try
+        {
+            var box = new SkUiBox();
+            SkUiBadge.SetText(box, "88");
+            SkUiBadge.SetFontFamily(box, SkUiTestHelpers.BundledFontFamily);
+            SkUiTestHelpers.Arrange(box, 40, 40);
+            var normal = AdornmentBounds(box);
+            SkUiBadge.SetFontSize(box, 22);
+            var large = AdornmentBounds(box);
+            Assert.True(large.Width > normal.Width + 8, $"{normal} → {large}");
+            SkUiBadge.SetFontSize(box, -1);
+            Assert.Equal(normal, AdornmentBounds(box));
+            // Off any surface (no look change reaches the view): the swap alone rebuilds the style.
+            SkUiLook.Current = new LargeBadgeLook();
+            Assert.Equal(large, AdornmentBounds(box));
+        }
+        finally
+        {
+            SkUiLook.Current = previous;
+        }
+    }
+
+    private sealed class LargeBadgeLook : DefaultSkUiLook
+    {
+        public override double BadgeFontSize => 22;
+    }
+
+    [Fact]
     public void TheSchemesColorsAreReadWhenPaintingAndASetColorIsKept()
     {
         var previous = SkUiColorScheme.Current;
@@ -627,6 +659,91 @@ public sealed class BadgeTests
         Assert.Equal(new Rect(0, 0, 100, 50), Anchor(new SkUiBox { WidthRequest = 100, HeightRequest = 50 }.Also(b => SkUiTestHelpers.Arrange(b, 100, 50)), SkUiBadgeAnchor.Content));
     }
 
+    [Fact]
+    public void ABorderedHostsContentAnchorIsInsideItsStrokeOnBothLayers()
+    {
+        // Padding 6 + stroke 4: the content, and the anchor, start 10 in.
+        var border = new SkUiBorder { Padding = 6, StrokeThickness = 4, Stroke = Colors.Black };
+        SkUiTestHelpers.Arrange(border, 60, 60);
+        Assert.Equal(new Rect(10, 10, 40, 40), Anchor(border, SkUiBadgeAnchor.Content));
+        var core = new SkUiCoreBorder().SetStroke(Colors.Black).SetStrokeThickness(4);
+        core.SetPadding(new Thickness(6));
+        SkUiTestHelpers.Arrange(new SkUiCoreHost().SetContent(core), 60, 60);
+        Assert.Equal(new Rect(10, 10, 40, 40), Anchor(core, SkUiBadgeAnchor.Content));
+    }
+
+    [Fact]
+    public void AScrollViewsContentAnchorIsInsideItsViewportInsetsOnBothLayers()
+    {
+        // A translucent bar over the top 20: the content, and the anchor, start below it on both layers.
+        var scroll = new SkUiScrollView { Padding = 5, ViewportInsets = new Thickness(0, 20, 0, 0), Content = new SkUiBox { HeightRequest = 300 } };
+        SkUiTestHelpers.Arrange(scroll, 100, 100);
+        Assert.Equal(new Rect(5, 25, 90, 70), Anchor(scroll, SkUiBadgeAnchor.Content));
+        var core = new SkUiCoreScrollView().SetViewportInsets(new Thickness(0, 20, 0, 0));
+        core.SetContent(new SkUiCoreBox().SetHeight(300));
+        core.SetPadding(new Thickness(5));
+        SkUiTestHelpers.Arrange(new SkUiCoreHost().SetContent(core), 100, 100);
+        Assert.Equal(new Rect(5, 25, 90, 70), Anchor(core, SkUiBadgeAnchor.Content));
+    }
+
+    [Fact]
+    public void ARadioButtonsContentAnchorIsInsideItsBorder()
+    {
+        var radio = new SkUiRadioButton { Padding = 6, BorderWidth = 4, BorderColor = Colors.Black, WidthRequest = 100, HeightRequest = 40 };
+        SkUiTestHelpers.Arrange(radio, 100, 40);
+        var look = SkUiLook.Current.RadioButtonPadding;
+        Assert.Equal(new Rect(10 + look.Left, 10 + look.Top, 80 - look.HorizontalThickness, 20 - look.VerticalThickness), Anchor(radio, SkUiBadgeAnchor.Content));
+    }
+
+    [Fact]
+    public void AContentAnchoredBadgeFollowsAPaddingChangeOfAHostWhoseFrameStays()
+    {
+        var box = new SkUiBox { Color = Colors.Red, WidthRequest = 40, HeightRequest = 40 };
+        var host = new SkUiContentView { Content = box };
+        SkUiBadge.SetText(host, "");
+        SkUiBadge.SetDotSize(host, 10);
+        SkUiBadge.SetColor(host, Colors.Lime);
+        SkUiBadge.SetAnchor(host, SkUiBadgeAnchor.Content);
+        SkUiBadge.SetOverhang(host, 0);
+        var root = new SkUiContentView { Padding = 20, Content = host }; // the host fills 20..80
+        using var surface = new SkUiTestSurface(root, Size, Size);
+        Assert.True(IsLime(surface.Frame().GetPixel(75, 25)));
+        host.Padding = 10; // the frame stays; the content slot, and the badge, move in
+        SkUiTestHelpers.Arrange(root, Size, Size);
+        var frame = surface.Frame(16);
+        Assert.True(IsLime(frame.GetPixel(65, 35)), $"{frame.GetPixel(65, 35)}");
+        Assert.False(IsLime(frame.GetPixel(75, 25)));
+    }
+
+    [Fact]
+    public void AFlowDirectionChangeMirrorsTheBadgeOfAViewWhoseFrameStays()
+    {
+        // A Fill child keeps its frame right to left: only the badge moves, to the top start corner (the measure invalidation
+        // re-records the content, and the recorder the badge, whose bounds moved).
+        var box = new SkUiBox { Color = Colors.Red };
+        SkUiBadge.SetText(box, "");
+        SkUiBadge.SetDotSize(box, 10);
+        SkUiBadge.SetColor(box, Colors.Lime);
+        var core = new SkUiCoreBox().SetColor(Colors.Red).SetBadgeText("");
+        core.Badge!.SetDotSize(10).SetColor(Colors.Lime);
+        var root = new SkUiGrid { Padding = 30, RowDefinitions = [new RowDefinition(40), new RowDefinition(GridLength.Star)] };
+        root.Add(box);
+        var host = new SkUiCoreHost { ClipToBounds = false, Margin = new Thickness(0, 20, 0, 0) }.SetContent(core);
+        Grid.SetRow(host, 1);
+        root.Add(host);
+        using var surface = new SkUiTestSurface(root, Size, 160);
+        var frame = surface.Frame();
+        Assert.True(IsLime(frame.GetPixel(72, 27)), "the view's badge, left to right");
+        Assert.True(IsLime(frame.GetPixel(72, 87)), "the node's badge, left to right");
+        root.FlowDirection = FlowDirection.RightToLeft;
+        SkUiTestHelpers.Arrange(root, Size, 160);
+        frame = surface.Frame(16);
+        Assert.True(IsLime(frame.GetPixel(28, 27)), $"the view's badge, right to left: {frame.GetPixel(28, 27)}");
+        Assert.False(IsLime(frame.GetPixel(72, 27)));
+        Assert.True(IsLime(frame.GetPixel(28, 87)), $"the node's badge, right to left: {frame.GetPixel(28, 87)}");
+        Assert.False(IsLime(frame.GetPixel(72, 87)));
+    }
+
     // E5: screen readers.
 
     private static string? ButtonLabel(SkUiView root) =>
@@ -653,6 +770,25 @@ public sealed class BadgeTests
         SkUiBadge.SetIsVisible(button, true);
         SemanticProperties.SetDescription(button, "Messages");
         Assert.Equal("Messages, new", ButtonLabel(root));
+    }
+
+    [Fact]
+    public void ASemanticDescriptionChangeRecordsNothingOnBothLayers()
+    {
+        var button = new SkUiButton { Text = "Inbox" };
+        SkUiBadge.SetText(button, "3");
+        var coreButton = new SkUiCoreButton();
+        coreButton.SetText("Core").SetBadgeText("4");
+        var root = new SkUiVerticalStackLayout { button, new SkUiCoreHost { HeightRequest = 50 }.SetContent(coreButton) };
+        using var surface = new SkUiTestSurface(root, 200, 200);
+        surface.Frame();
+        var recorded = surface.RecordedPictures;
+        SkUiBadge.SetSemanticDescription(button, "3 unread");
+        coreButton.Badge!.SetSemanticDescription("4 unread");
+        surface.Frame(16);
+        Assert.Equal(recorded, surface.RecordedPictures);
+        var labels = SkUiSemanticsTree.Build(root).Flatten().Where(node => node.Role == SkUiSemanticsRole.Button).Select(node => node.Label).ToList();
+        Assert.Equal(["Inbox, 3 unread", "Core, 4 unread"], labels);
     }
 
     [Fact]

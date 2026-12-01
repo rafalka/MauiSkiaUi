@@ -33,7 +33,7 @@ public partial class SkUiView
     protected virtual Rect GetBadgeAnchor(SkUiBadgeAnchor anchor)
     {
         var bounds = new Rect(0, 0, Math.Max(0, Width), Math.Max(0, Height));
-        return anchor == SkUiBadgeAnchor.Bounds || this is not ISkUiPadded padded ? bounds : Inside(bounds, padded.Padding, IsRightToLeft);
+        return anchor == SkUiBadgeAnchor.Bounds || this is not ISkUiPadded padded ? bounds : Inside(bounds, padded.ContentInset, IsRightToLeft);
     }
 
     /// <summary><paramref name="bounds"/> inside <paramref name="padding"/> (left and right swapped right to left), never negative.</summary>
@@ -60,9 +60,9 @@ public partial class SkUiView
 
     bool ISkUiRenderable.HasAdornment => DrawsBadge;
 
-    void ISkUiRenderable.RecordAdornment(SKCanvas canvas)
+    void ISkUiRenderable.RecordAdornment(SKCanvas canvas, SKRect bounds)
     {
         if (DrawsBadge)
-            _badge!.Draw(canvas, GetBadgeBounds(), IsEnabled);
+            _badge!.Draw(canvas, bounds, IsEnabled);
     }
 }

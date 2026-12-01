@@ -450,6 +450,9 @@ public class SkUiRadioButton : SkUiToggleControl, ISkUiFontElement, ISkUiTemplat
 
     private Thickness ContentInset => SkUiRadioButtonContent.Inset(_padding, _chrome.BorderWidth);
 
+    /// <summary>A badge's <see cref="SkUiBadgeAnchor.Content"/>: inside the look's padding and the border too, as the content.</summary>
+    Thickness ISkUiPadded.ContentInset => ContentInset;
+
     private SkUiRadioButtonContent TextContent => _textContent ??= new SkUiRadioButtonContent(this);
 
     /// <inheritdoc />

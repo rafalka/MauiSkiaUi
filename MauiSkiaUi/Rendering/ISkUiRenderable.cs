@@ -41,11 +41,12 @@ internal interface ISkUiRenderable
     /// <summary>
     /// Records the Adornment phase in local DIPs: drawn after the overlay, outside the node's own clips
     /// (<see cref="SkUiRenderProps.ClipToBounds"/>, <see cref="SkUiRenderProps.ClipPath"/>) but inside its transform and opacity,
-    /// and left out of its shadow. Where it draws is <see cref="SkUiRenderProps.AdornmentBounds"/>. It is recorded on its own
+    /// and left out of its shadow. It draws in <paramref name="bounds"/>, the <see cref="SkUiRenderProps.AdornmentBounds"/> the node
+    /// just returned (so it is not placed twice per record). It is recorded on its own
     /// (<see cref="SkUiRenderDirty.Adornment"/>), and with the content when that moved it (a new size or new
     /// <see cref="SkUiRenderProps.AdornmentBounds"/>); look, scheme and <c>IsEnabled</c> changes mark it.
     /// </summary>
-    void RecordAdornment(SKCanvas canvas) { }
+    void RecordAdornment(SKCanvas canvas, SKRect bounds) { }
 
     /// <summary>
     /// Records its content even while fully transparent (opacity 0), so that showing it later (a render-thread fade, a
