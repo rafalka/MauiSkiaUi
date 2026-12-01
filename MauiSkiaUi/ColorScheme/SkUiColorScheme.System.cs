@@ -5,6 +5,7 @@ public partial class SkUiColorScheme
     private static bool _followSystemTheme;
     private static bool _useSystemAccent;
     private static (SkUiColorScheme Base, Color Accent, SkUiColorScheme Copy)? _accented; // the last scheme given the system accent
+    private static SkUiColorScheme? _applied; // the scheme following last made current: the app's own replaces it
 
     /// <summary>
     /// Follows the app theme (decision D9 of plan 1.19): while <c>true</c>, <see cref="Current"/> is the app-wide look's
@@ -16,7 +17,8 @@ public partial class SkUiColorScheme
     /// </summary>
     /// <remarks>
     /// Controls read their default colors when they draw, so trees made before a switch follow it and keep the colors the
-    /// app set. A scheme the app sets in <see cref="Current"/> while following stays until the next theme or look change.
+    /// app set. A scheme the app sets in <see cref="Current"/> while following stays until the next theme or look change (a
+    /// change of the system accent or of the look's scheme leaves it).
     /// Looks that do not derive from <see cref="DefaultSkUiLook"/> get <see cref="LightSkUiColorScheme"/> and
     /// <see cref="DarkSkUiColorScheme"/>. Set it on the UI thread.
     /// </remarks>
@@ -52,7 +54,8 @@ public partial class SkUiColorScheme
     /// schemes keep their own accents. Where the platform has no accent (iOS) the scheme keeps its own.
     /// </summary>
     /// <remarks>
-    /// <see cref="Current"/> is then a copy of the look's scheme with the accent replaced (control tokens that follow the
+    /// <see cref="Current"/> is then a copy of the look's scheme with the accent replaced, also when the accents match, so
+    /// tokens set on it leave the shared scheme as it is (control tokens that follow the
     /// accent follow it too); a token changed later on the look's scheme is copied again, which replaces tokens set on the
     /// copy itself (as a theme change does). Set it on the UI thread.
     /// </remarks>
@@ -64,10 +67,10 @@ public partial class SkUiColorScheme
             if (_useSystemAccent == value) return;
             _useSystemAccent = value;
             if (value)
-                SkUiPlatformColors.Changed += OnSystemThemeChanged;
+                SkUiPlatformColors.Changed += OnSystemAccentChanged;
             else
             {
-                SkUiPlatformColors.Changed -= OnSystemThemeChanged;
+                SkUiPlatformColors.Changed -= OnSystemAccentChanged;
                 ForgetAccented();
             }
             if (_followSystemTheme)
@@ -109,12 +112,27 @@ public partial class SkUiColorScheme
             ApplySystemTheme();
     }
 
+    /// <summary>
+    /// The system accent changed: the followed scheme takes it, unless the app set its own scheme since (that stays until the
+    /// next theme or look change).
+    /// </summary>
+    private static void OnSystemAccentChanged(object? sender, EventArgs args)
+    {
+        if (_followSystemTheme && _useSystemAccent && ShowsFollowedScheme)
+            ApplySystemTheme();
+    }
+
+    /// <summary>Whether <see cref="Current"/> is still the scheme following made current (not one the app set since).</summary>
+    private static bool ShowsFollowedScheme => ReferenceEquals(_current, _applied);
+
     private static void ApplySystemTheme()
     {
         var isDark = SystemTheme.IsDark;
         var scheme = ForTheme(SkUiLook.App, isDark);
-        if (_useSystemAccent && SkUiPlatformColors.GetAccent(isDark) is { } accent && !accent.Equals(scheme.Accent))
+        // A copy even when the accents match: tokens set on Current must not change the look's shared scheme.
+        if (_useSystemAccent && SkUiPlatformColors.GetAccent(isDark) is { } accent)
             scheme = WithSystemAccent(scheme, accent);
+        _applied = scheme;
         Current = scheme;
     }
 
@@ -139,7 +157,7 @@ public partial class SkUiColorScheme
 
     private static void OnAccentedBaseChanged(object? sender, EventArgs args)
     {
-        var shown = _accented is { } last && ReferenceEquals(_current, last.Copy);
+        var shown = ShowsFollowedScheme;
         ForgetAccented();
         if (shown && _followSystemTheme && _useSystemAccent) // a scheme the app set since stays
             ApplySystemTheme();

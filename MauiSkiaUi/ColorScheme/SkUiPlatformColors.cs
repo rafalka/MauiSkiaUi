@@ -40,6 +40,21 @@ public static class SkUiPlatformColors
 
     /// <summary>Reports a change of the system's colors (from the platform source, on the UI thread).</summary>
     internal static void NotifyChanged() => ChangedEvent.Raise(null, EventArgs.Empty);
+
+    /// <summary>
+    /// Reports a change noticed on any thread through the UI thread's <paramref name="dispatcher"/> (the app's, resolved when
+    /// the change comes). Without one there is no UI yet: nothing is reported, and following reads the accent afresh when the
+    /// first surface connects.
+    /// </summary>
+    internal static void PostChanged(IDispatcher? dispatcher)
+    {
+        if (dispatcher is null)
+            return;
+        if (dispatcher.IsDispatchRequired)
+            dispatcher.Dispatch(NotifyChanged);
+        else
+            NotifyChanged();
+    }
 }
 
 /// <summary>A source of <see cref="SkUiPlatformColors"/>.</summary>
@@ -179,8 +194,6 @@ internal sealed class SkUiSystemAccent : ISkUiPlatformAccent
     {
         if (_settings is null)
         {
-            // UISettings raises on a background thread: report on the reading (UI) thread, where the scheme is applied.
-            var dispatcher = Microsoft.Maui.Dispatching.Dispatcher.GetForCurrentThread();
             _settings = new Windows.UI.ViewManagement.UISettings();
             var light = Accent(_settings, isDark: false);
             _settings.ColorValuesChanged += (settings, _) =>
@@ -189,10 +202,9 @@ internal sealed class SkUiSystemAccent : ISkUiPlatformAccent
                 if (Equals(now, light))
                     return; // also raised for the light / dark switch, which RequestedThemeChanged reports
                 light = now;
-                if (dispatcher is { IsDispatchRequired: true })
-                    dispatcher.Dispatch(SkUiPlatformColors.NotifyChanged);
-                else
-                    SkUiPlatformColors.NotifyChanged();
+                // Raised on a background thread: report on the app's UI thread (resolved now, not at the first read, which
+                // may have run elsewhere), where the scheme is applied.
+                SkUiPlatformColors.PostChanged(Application.Current?.Dispatcher);
             };
         }
         return Accent(_settings, isDark);

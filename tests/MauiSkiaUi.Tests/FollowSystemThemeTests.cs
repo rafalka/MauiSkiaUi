@@ -132,6 +132,84 @@ public sealed class FollowSystemThemeTests : IDisposable
     }
 
     [Fact]
+    public void AnAccentChangeLeavesASchemeTheAppSet()
+    {
+        var accent = new FakeAccent();
+        SkUiColorScheme.SystemTheme = new FakeTheme();
+        SkUiPlatformColors.Source = accent;
+        SkUiLook.Current = new IosSkUiLook();
+        SkUiColorScheme.UseSystemAccent = true;
+        SkUiColorScheme.FollowSystemTheme = true;
+
+        var mine = new LightSkUiColorScheme();
+        SkUiColorScheme.Current = mine;
+        accent.Light = Colors.Teal;
+        SkUiPlatformColors.NotifyChanged();
+        Assert.Same(mine, SkUiColorScheme.Current); // stays until the next theme or look change
+
+        SkUiLook.Current = new MacSkUiLook();
+        Assert.Equal(Colors.Teal, SkUiColorScheme.Current.Accent);
+        accent.Light = Colors.Navy; // following again: the next accent change is taken
+        SkUiPlatformColors.NotifyChanged();
+        Assert.Equal(Colors.Navy, SkUiColorScheme.Current.Accent);
+    }
+
+    [Fact]
+    public void AMatchingAccentStillGivesACopy()
+    {
+        SkUiColorScheme.SystemTheme = new FakeTheme();
+        SkUiPlatformColors.Source = new FakeAccent { Light = IosSkUiColorScheme.Light.Accent };
+        SkUiLook.Current = new IosSkUiLook();
+        SkUiColorScheme.UseSystemAccent = true;
+        SkUiColorScheme.FollowSystemTheme = true;
+
+        var shared = IosSkUiColorScheme.Light;
+        var accent = shared.Accent;
+        Assert.NotSame(shared, SkUiColorScheme.Current);
+        SkUiColorScheme.Current.Accent = Colors.Red; // the app tints Current: the shared scheme stays as it was
+        Assert.Equal(accent, shared.Accent);
+    }
+
+    private sealed class FakeDispatcher(bool isDispatchRequired) : IDispatcher
+    {
+        public List<Action> Queued { get; } = [];
+        public bool IsDispatchRequired => isDispatchRequired;
+        public bool Dispatch(Action action)
+        {
+            Queued.Add(action);
+            return true;
+        }
+        public bool DispatchDelayed(TimeSpan delay, Action action) => Dispatch(action);
+        public IDispatcherTimer CreateTimer() => throw new NotSupportedException();
+    }
+
+    [Fact]
+    public void AChangeNoticedOffTheUiThreadIsReportedOnIt()
+    {
+        var raised = 0;
+        EventHandler counted = (_, _) => raised++;
+        SkUiPlatformColors.Changed += counted;
+        try
+        {
+            var background = new FakeDispatcher(isDispatchRequired: true); // the Windows listener runs on a background thread
+            SkUiPlatformColors.PostChanged(background);
+            Assert.Equal(0, raised);
+            Assert.Single(background.Queued).Invoke();
+            Assert.Equal(1, raised);
+
+            SkUiPlatformColors.PostChanged(new FakeDispatcher(isDispatchRequired: false)); // already on the UI thread
+            Assert.Equal(2, raised);
+
+            SkUiPlatformColors.PostChanged(null); // no UI yet: nothing to redraw
+            Assert.Equal(2, raised);
+        }
+        finally
+        {
+            SkUiPlatformColors.Changed -= counted;
+        }
+    }
+
+    [Fact]
     public void TheSystemAccentNeedsFollowSystemTheme()
     {
         SkUiPlatformColors.Source = new FakeAccent();
