@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using MauiSkiaUi.Rendering;
 using SkiaSharp;
 
@@ -12,8 +13,8 @@ public class SkUiProgressBar : SkUiView
 {
     private double _progress;
     private bool _isIndeterminate;
-    private Color _progressColor = SkUiColors.Accent;
-    private Color _trackColor = SkUiColors.TrackOff;
+    private Color? _progressColor;
+    private Color? _trackColor;
     private SkUiProgressTween? _tween;
     private SkUiTween? _fill;
     private SKPath? _clip;
@@ -30,13 +31,11 @@ public class SkUiProgressBar : SkUiView
 
     /// <summary>Bindable <see cref="ProgressColor"/>.</summary>
     public static readonly BindableProperty ProgressColorProperty = BindableProperty.Create(nameof(ProgressColor), typeof(Color), typeof(SkUiProgressBar), null,
-        defaultValueCreator: _ => SkUiColors.Accent, validateValue: SkUiValidate.NotNull,
-        propertyChanged: (view, _, value) => ((SkUiProgressBar)view).OnProgressColorChanged((Color)value));
+        propertyChanged: (view, _, value) => ((SkUiProgressBar)view).OnProgressColorChanged((Color?)value));
 
     /// <summary>Bindable <see cref="TrackColor"/>.</summary>
     public static readonly BindableProperty TrackColorProperty = BindableProperty.Create(nameof(TrackColor), typeof(Color), typeof(SkUiProgressBar), null,
-        defaultValueCreator: _ => SkUiColors.TrackOff, validateValue: SkUiValidate.NotNull,
-        propertyChanged: (view, _, value) => ((SkUiProgressBar)view).OnTrackColorChanged((Color)value));
+        propertyChanged: (view, _, value) => ((SkUiProgressBar)view).OnTrackColorChanged((Color?)value));
 
     /// <summary>Completed fraction, 0–1 (clamped; NaN becomes 0).</summary>
     public double Progress { get => (double)GetValue(ProgressProperty); set => SetValue(ProgressProperty, value); }
@@ -45,10 +44,12 @@ public class SkUiProgressBar : SkUiView
     public bool IsIndeterminate { get => (bool)GetValue(IsIndeterminateProperty); set => SetValue(IsIndeterminateProperty, value); }
 
     /// <summary>Fill (and moving segment) color.</summary>
-    public Color ProgressColor { get => (Color)GetValue(ProgressColorProperty); set => SetValue(ProgressColorProperty, value); }
+    [AllowNull]
+    public Color ProgressColor { get => (Color?)GetValue(ProgressColorProperty) ?? SkUiColors.Accent; set => SetValue(ProgressColorProperty, value); }
 
     /// <summary>Track color behind the fill.</summary>
-    public Color TrackColor { get => (Color)GetValue(TrackColorProperty); set => SetValue(TrackColorProperty, value); }
+    [AllowNull]
+    public Color TrackColor { get => (Color?)GetValue(TrackColorProperty) ?? SkUiColors.TrackOff; set => SetValue(TrackColorProperty, value); }
 
     /// <summary>Sets the progress (clamped) (same as the property setter).</summary>
     public SkUiProgressBar SetProgress(double value)
@@ -83,11 +84,11 @@ public class SkUiProgressBar : SkUiView
 
     /// <summary>Sets the progress color (same as the property setter).</summary>
     public SkUiProgressBar SetProgressColor(Color value) { ArgumentNullException.ThrowIfNull(value); ProgressColor = value; return this; }
-    private void OnProgressColorChanged(Color value) { _progressColor = value; InvalidatePaint(); }
+    private void OnProgressColorChanged(Color? value) { _progressColor = value; InvalidatePaint(); }
 
     /// <summary>Sets the track color (same as the property setter).</summary>
     public SkUiProgressBar SetTrackColor(Color value) { ArgumentNullException.ThrowIfNull(value); TrackColor = value; return this; }
-    private void OnTrackColorChanged(Color value) { _trackColor = value; InvalidatePaint(); }
+    private void OnTrackColorChanged(Color? value) { _trackColor = value; InvalidatePaint(); }
 
     /// <summary>
     /// Animates <see cref="Progress"/> to <paramref name="value"/> over <paramref name="length"/> ms, like MAUI's
@@ -124,7 +125,7 @@ public class SkUiProgressBar : SkUiView
     {
         var enabled = IsEnabled;
         SkUiProgressBarDrawing.Draw(canvas, (float)Width, (float)Height, IsRightToLeft, SkUiProgressBarDrawing.Drawn(_fill, _progress), _isIndeterminate,
-            ToSkColor(SkUiColors.EnabledTint(_trackColor, enabled)), ToSkColor(SkUiColors.EnabledTint(_progressColor, enabled)), enabled);
+            ToSkColor(SkUiColors.EnabledTint(_trackColor ?? SkUiColors.TrackOff, enabled)), ToSkColor(SkUiColors.EnabledTint(_progressColor ?? SkUiColors.Accent, enabled)), enabled);
     }
 
     /// <inheritdoc />

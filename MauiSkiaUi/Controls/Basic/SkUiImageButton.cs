@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Windows.Input;
 using SkiaSharp;
 
@@ -39,9 +40,8 @@ public class SkUiImageButton : SkUiImage, ISkUiBorderElement, SkUiImageButtonDra
         validateValue: SkUiValidate.NonNegative,
         propertyChanged: (view, _, value) => ((SkUiImageButton)view).OnCornerRadiusChanged((int)value));
     /// <summary>Bindable <see cref="BorderColor"/>.</summary>
-    public static readonly BindableProperty BorderColorProperty = BindableProperty.Create(nameof(BorderColor), typeof(Color), typeof(SkUiImageButton), Colors.Transparent,
-        validateValue: SkUiValidate.NotNull,
-        propertyChanged: (view, _, value) => ((SkUiImageButton)view).OnBorderColorChanged((Color)value));
+    public static readonly BindableProperty BorderColorProperty = BindableProperty.Create(nameof(BorderColor), typeof(Color), typeof(SkUiImageButton), null,
+        propertyChanged: (view, _, value) => ((SkUiImageButton)view).OnBorderColorChanged((Color?)value));
     /// <summary>Bindable <see cref="BorderWidth"/>.</summary>
     public static readonly BindableProperty BorderWidthProperty = BindableProperty.Create(nameof(BorderWidth), typeof(double), typeof(SkUiImageButton), 0d,
         validateValue: SkUiValidate.NonNegative,
@@ -73,7 +73,8 @@ public class SkUiImageButton : SkUiImage, ISkUiBorderElement, SkUiImageButtonDra
     /// </summary>
     public int CornerRadius { get => (int)GetValue(CornerRadiusProperty); set => SetValue(CornerRadiusProperty, value); }
     /// <summary>Border color; the border is drawn inside the bounds, over the image.</summary>
-    public Color BorderColor { get => (Color)GetValue(BorderColorProperty); set => SetValue(BorderColorProperty, value); }
+    [AllowNull]
+    public Color BorderColor { get => (Color?)GetValue(BorderColorProperty) ?? Colors.Transparent; set => SetValue(BorderColorProperty, value); }
     /// <summary>Border width in DIPs (0: no border).</summary>
     public double BorderWidth { get => (double)GetValue(BorderWidthProperty); set => SetValue(BorderWidthProperty, value); }
     /// <summary>Space between the bounds and the image; adds to the intrinsic size.</summary>
@@ -128,7 +129,7 @@ public class SkUiImageButton : SkUiImage, ISkUiBorderElement, SkUiImageButtonDra
     }
     /// <summary>Sets the border color (same as the property setter).</summary>
     public SkUiImageButton SetBorderColor(Color value) { ArgumentNullException.ThrowIfNull(value); BorderColor = value; return this; }
-    private void OnBorderColorChanged(Color value) { if (_chrome.SetBorderColor(value)) InvalidatePaint(); }
+    private void OnBorderColorChanged(Color? value) { if (_chrome.SetBorderColor(value)) InvalidatePaint(); }
     /// <summary>Sets the border width (same as the property setter).</summary>
     public SkUiImageButton SetBorderWidth(double value) { SkUiValidate.ThrowIfNegativeOrNotFinite(value, nameof(value)); BorderWidth = value; return this; }
     private void OnBorderWidthChanged(double value) { if (_chrome.SetBorderWidth(value)) InvalidatePaint(); }

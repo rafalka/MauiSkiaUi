@@ -12,9 +12,9 @@ public class SkUiCoreSlider : SkUiCoreNode
     private double _maximum = 1;
     private double _value;
     private StackOrientation _orientation = StackOrientation.Horizontal;
-    private Color _minimumTrackColor = SkUiColors.Accent;
-    private Color _maximumTrackColor = SkUiColors.TrackOff;
-    private Color _thumbColor = SkUiColors.Accent;
+    private Color? _minimumTrackColor;
+    private Color? _maximumTrackColor;
+    private Color? _thumbColor;
     private SkUiSliderGestureRecognizer? _gesture;
     private double _requestedValue;
     private SkUiSliderVisual? _visual;
@@ -38,13 +38,13 @@ public class SkUiCoreSlider : SkUiCoreNode
     public StackOrientation Orientation { get => _orientation; set => SetOrientation(value); }
 
     /// <summary>Track color between the minimum and the thumb.</summary>
-    public Color MinimumTrackColor { get => _minimumTrackColor; set => SetMinimumTrackColor(value); }
+    public Color MinimumTrackColor { get => _minimumTrackColor ?? SkUiColors.Accent; set => SetMinimumTrackColor(value); }
 
     /// <summary>Track color between the thumb and the maximum.</summary>
-    public Color MaximumTrackColor { get => _maximumTrackColor; set => SetMaximumTrackColor(value); }
+    public Color MaximumTrackColor { get => _maximumTrackColor ?? SkUiColors.TrackOff; set => SetMaximumTrackColor(value); }
 
     /// <summary>Thumb color.</summary>
-    public Color ThumbColor { get => _thumbColor; set => SetThumbColor(value); }
+    public Color ThumbColor { get => _thumbColor ?? SkUiLookScope.Resolve(this).DefaultSliderThumbColor; set => SetThumbColor(value); }
 
     /// <summary>
     /// Image drawn instead of the look's thumb, at its intrinsic size, upright (MAUI's <c>ThumbImageSource</c>); loaded
@@ -124,7 +124,7 @@ public class SkUiCoreSlider : SkUiCoreNode
         return this;
     }
 
-    private SkUiCoreSlider SetColor(ref Color field, Color value, string name)
+    private SkUiCoreSlider SetColor(ref Color? field, Color value, string name)
     {
         ArgumentNullException.ThrowIfNull(value);
         if (SetProperty(ref field, value, name))
@@ -145,8 +145,8 @@ public class SkUiCoreSlider : SkUiCoreNode
         var enabled = IsEnabled;
         var fraction = SkUiSliderMath.Fraction(_value, _minimum, _maximum);
         SkUiSliderMath.Draw(canvas, (float)Frame.Width, (float)Frame.Height, _orientation, IsRightToLeft, _visual?.Fraction(fraction) ?? fraction,
-            ToSkColor(SkUiColors.EnabledTint(_minimumTrackColor, enabled)), ToSkColor(SkUiColors.EnabledTint(_maximumTrackColor, enabled)),
-            ToSkColor(SkUiColors.EnabledTint(_thumbColor, enabled)), _visual?.Pressed ?? 0, enabled, _thumbImage);
+            ToSkColor(SkUiColors.EnabledTint(_minimumTrackColor ?? SkUiColors.Accent, enabled)), ToSkColor(SkUiColors.EnabledTint(_maximumTrackColor ?? SkUiColors.TrackOff, enabled)),
+            ToSkColor(SkUiColors.EnabledTint(_thumbColor ?? SkUiLook.Current.DefaultSliderThumbColor, enabled)), _visual?.Pressed ?? 0, enabled, _thumbImage);
     }
 
     private SkUiSliderVisual SliderVisual => _visual ??= new SkUiSliderVisual(this);

@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Windows.Input;
 using SkiaSharp;
 
@@ -14,9 +15,9 @@ public class SkUiSlider : SkUiView
     private double _maximum = 1;
     private double _value;
     private StackOrientation _orientation = StackOrientation.Horizontal;
-    private Color _minimumTrackColor = SkUiColors.Accent;
-    private Color _maximumTrackColor = SkUiColors.TrackOff;
-    private Color _thumbColor = SkUiColors.Accent;
+    private Color? _minimumTrackColor;
+    private Color? _maximumTrackColor;
+    private Color? _thumbColor;
     private ICommand? _dragStartedCommand;
     private ICommand? _dragCompletedCommand;
     private SkUiSliderGestureRecognizer? _gesture;
@@ -47,18 +48,15 @@ public class SkUiSlider : SkUiView
 
     /// <summary>Bindable <see cref="MinimumTrackColor"/>.</summary>
     public static readonly BindableProperty MinimumTrackColorProperty = BindableProperty.Create(nameof(MinimumTrackColor), typeof(Color), typeof(SkUiSlider), null,
-        defaultValueCreator: _ => SkUiColors.Accent, validateValue: SkUiValidate.NotNull,
-        propertyChanged: (view, _, value) => ((SkUiSlider)view).OnMinimumTrackColorChanged((Color)value));
+        propertyChanged: (view, _, value) => ((SkUiSlider)view).OnMinimumTrackColorChanged((Color?)value));
 
     /// <summary>Bindable <see cref="MaximumTrackColor"/>.</summary>
     public static readonly BindableProperty MaximumTrackColorProperty = BindableProperty.Create(nameof(MaximumTrackColor), typeof(Color), typeof(SkUiSlider), null,
-        defaultValueCreator: _ => SkUiColors.TrackOff, validateValue: SkUiValidate.NotNull,
-        propertyChanged: (view, _, value) => ((SkUiSlider)view).OnMaximumTrackColorChanged((Color)value));
+        propertyChanged: (view, _, value) => ((SkUiSlider)view).OnMaximumTrackColorChanged((Color?)value));
 
     /// <summary>Bindable <see cref="ThumbColor"/>.</summary>
     public static readonly BindableProperty ThumbColorProperty = BindableProperty.Create(nameof(ThumbColor), typeof(Color), typeof(SkUiSlider), null,
-        defaultValueCreator: _ => SkUiColors.Accent, validateValue: SkUiValidate.NotNull,
-        propertyChanged: (view, _, value) => ((SkUiSlider)view).OnThumbColorChanged((Color)value));
+        propertyChanged: (view, _, value) => ((SkUiSlider)view).OnThumbColorChanged((Color?)value));
 
     /// <summary>Bindable <see cref="ThumbImageSource"/>.</summary>
     public static readonly BindableProperty ThumbImageSourceProperty = BindableProperty.Create(nameof(ThumbImageSource), typeof(ImageSource), typeof(SkUiSlider), null,
@@ -89,13 +87,16 @@ public class SkUiSlider : SkUiView
     public StackOrientation Orientation { get => (StackOrientation)GetValue(OrientationProperty); set => SetValue(OrientationProperty, value); }
 
     /// <summary>Track color between the minimum and the thumb.</summary>
-    public Color MinimumTrackColor { get => (Color)GetValue(MinimumTrackColorProperty); set => SetValue(MinimumTrackColorProperty, value); }
+    [AllowNull]
+    public Color MinimumTrackColor { get => (Color?)GetValue(MinimumTrackColorProperty) ?? SkUiColors.Accent; set => SetValue(MinimumTrackColorProperty, value); }
 
     /// <summary>Track color between the thumb and the maximum.</summary>
-    public Color MaximumTrackColor { get => (Color)GetValue(MaximumTrackColorProperty); set => SetValue(MaximumTrackColorProperty, value); }
+    [AllowNull]
+    public Color MaximumTrackColor { get => (Color?)GetValue(MaximumTrackColorProperty) ?? SkUiColors.TrackOff; set => SetValue(MaximumTrackColorProperty, value); }
 
     /// <summary>Thumb color.</summary>
-    public Color ThumbColor { get => (Color)GetValue(ThumbColorProperty); set => SetValue(ThumbColorProperty, value); }
+    [AllowNull]
+    public Color ThumbColor { get => (Color?)GetValue(ThumbColorProperty) ?? SkUiLookScope.Resolve(this).DefaultSliderThumbColor; set => SetValue(ThumbColorProperty, value); }
 
     /// <summary>
     /// Image drawn instead of the look's thumb, at its intrinsic size, upright (MAUI's <c>ThumbImageSource</c>); loaded
@@ -147,15 +148,15 @@ public class SkUiSlider : SkUiView
 
     /// <summary>Sets the minimum-track color (same as the property setter).</summary>
     public SkUiSlider SetMinimumTrackColor(Color value) { ArgumentNullException.ThrowIfNull(value); MinimumTrackColor = value; return this; }
-    private void OnMinimumTrackColorChanged(Color value) { _minimumTrackColor = value; InvalidatePaint(); }
+    private void OnMinimumTrackColorChanged(Color? value) { _minimumTrackColor = value; InvalidatePaint(); }
 
     /// <summary>Sets the maximum-track color (same as the property setter).</summary>
     public SkUiSlider SetMaximumTrackColor(Color value) { ArgumentNullException.ThrowIfNull(value); MaximumTrackColor = value; return this; }
-    private void OnMaximumTrackColorChanged(Color value) { _maximumTrackColor = value; InvalidatePaint(); }
+    private void OnMaximumTrackColorChanged(Color? value) { _maximumTrackColor = value; InvalidatePaint(); }
 
     /// <summary>Sets the thumb color (same as the property setter).</summary>
     public SkUiSlider SetThumbColor(Color value) { ArgumentNullException.ThrowIfNull(value); ThumbColor = value; return this; }
-    private void OnThumbColorChanged(Color value) { _thumbColor = value; InvalidatePaint(); }
+    private void OnThumbColorChanged(Color? value) { _thumbColor = value; InvalidatePaint(); }
 
     /// <summary>Sets the thumb image (same as the property setter).</summary>
     public SkUiSlider SetThumbImageSource(ImageSource? value) { ThumbImageSource = value; return this; }
@@ -197,8 +198,8 @@ public class SkUiSlider : SkUiView
         var enabled = IsEnabled;
         var fraction = SkUiSliderMath.Fraction(_value, _minimum, _maximum);
         SkUiSliderMath.Draw(canvas, (float)Width, (float)Height, _orientation, IsRightToLeft, _visual?.Fraction(fraction) ?? fraction,
-            ToSkColor(SkUiColors.EnabledTint(_minimumTrackColor, enabled)), ToSkColor(SkUiColors.EnabledTint(_maximumTrackColor, enabled)),
-            ToSkColor(SkUiColors.EnabledTint(_thumbColor, enabled)), _visual?.Pressed ?? 0, enabled, _thumbImage);
+            ToSkColor(SkUiColors.EnabledTint(_minimumTrackColor ?? SkUiColors.Accent, enabled)), ToSkColor(SkUiColors.EnabledTint(_maximumTrackColor ?? SkUiColors.TrackOff, enabled)),
+            ToSkColor(SkUiColors.EnabledTint(_thumbColor ?? SkUiLook.Current.DefaultSliderThumbColor, enabled)), _visual?.Pressed ?? 0, enabled, _thumbImage);
     }
 
     /// <inheritdoc />

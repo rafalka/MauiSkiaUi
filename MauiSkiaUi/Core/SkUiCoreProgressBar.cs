@@ -11,8 +11,8 @@ public class SkUiCoreProgressBar : SkUiCoreNode
 {
     private double _progress;
     private bool _isIndeterminate;
-    private Color _progressColor = SkUiColors.Accent;
-    private Color _trackColor = SkUiColors.TrackOff;
+    private Color? _progressColor;
+    private Color? _trackColor;
     private SkUiProgressTween? _tween;
     private SkUiTween? _fill;
     private SKPath? _clip;
@@ -25,10 +25,10 @@ public class SkUiCoreProgressBar : SkUiCoreNode
     public bool IsIndeterminate { get => _isIndeterminate; set => SetIsIndeterminate(value); }
 
     /// <summary>Fill (and moving segment) color.</summary>
-    public Color ProgressColor { get => _progressColor; set => SetProgressColor(value); }
+    public Color ProgressColor { get => _progressColor ?? SkUiColors.Accent; set => SetProgressColor(value); }
 
     /// <summary>Track color behind the fill.</summary>
-    public Color TrackColor { get => _trackColor; set => SetTrackColor(value); }
+    public Color TrackColor { get => _trackColor ?? SkUiColors.TrackOff; set => SetTrackColor(value); }
 
     /// <summary>Sets the progress (clamped).</summary>
     public SkUiCoreProgressBar SetProgress(double value)
@@ -102,7 +102,7 @@ public class SkUiCoreProgressBar : SkUiCoreNode
     {
         var enabled = IsEnabled;
         SkUiProgressBarDrawing.Draw(canvas, (float)Frame.Width, (float)Frame.Height, IsRightToLeft, SkUiProgressBarDrawing.Drawn(_fill, _progress), _isIndeterminate,
-            ToSkColor(SkUiColors.EnabledTint(_trackColor, enabled)), ToSkColor(SkUiColors.EnabledTint(_progressColor, enabled)), enabled);
+            ToSkColor(SkUiColors.EnabledTint(_trackColor ?? SkUiColors.TrackOff, enabled)), ToSkColor(SkUiColors.EnabledTint(_progressColor ?? SkUiColors.Accent, enabled)), enabled);
     }
 
     /// <inheritdoc />

@@ -81,8 +81,9 @@ internal sealed class SkUiIndicatorModel(ISkUiTransitionHost host)
     public StackOrientation Orientation = StackOrientation.Horizontal;
     /// <summary>Space around the row (MAUI's <c>IndicatorView.Padding</c>): added to the measured size; the row is centered inside it.</summary>
     public Thickness Padding;
-    public Color IndicatorColor = null!;
-    public Color SelectedColor = null!;
+    /// <summary>Unset (<c>null</c>): the color scheme's track-off and accent, read when painting.</summary>
+    public Color? IndicatorColor;
+    public Color? SelectedColor;
 
     /// <summary>The selection wraps from the last item to the first (set by a looping carousel).</summary>
     public bool Wraps;
@@ -175,8 +176,8 @@ internal sealed class SkUiIndicatorModel(ISkUiTransitionHost host)
         var left = (float)Padding.Left + (width - (float)Padding.HorizontalThickness - outerWidth) / 2 + (horizontal ? button : 0);
         var top = (float)Padding.Top + (height - (float)Padding.VerticalThickness - outerHeight) / 2 + (horizontal ? 0 : button);
         var bounds = new SKRect(left, top, left + rowWidth, top + rowHeight);
-        var color = SkUiShapePainter.ToSkColor(IndicatorColor);
-        var selected = SkUiShapePainter.ToSkColor(SelectedColor);
+        var color = SkUiShapePainter.ToSkColor(IndicatorColor ?? SkUiColors.TrackOff);
+        var selected = SkUiShapePainter.ToSkColor(SelectedColor ?? SkUiColors.Accent);
         if (!enabled)
         {
             color = color.WithAlpha((byte)(color.Alpha / 2));

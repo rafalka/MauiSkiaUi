@@ -243,6 +243,15 @@ internal sealed class SkUiWheelsView : SkUiContentView
         return wheel;
     }
 
+    /// <summary>The column headers are muted in the color scheme: its color again when it changes.</summary>
+    private protected override void ForgetLookDefaults()
+    {
+        base.ForgetLookDefaults();
+        foreach (var header in _headers)
+            if (header is not null)
+                header.TextColor = SkUiColors.Muted;
+    }
+
     /// <summary>The relative widths of the columns: the set width, else the widest text (the first items') and its room.</summary>
     private double[] ColumnWidths()
     {
@@ -695,6 +704,13 @@ internal sealed class SkUiWheelsView : SkUiContentView
     /// </summary>
     private sealed class WheelItem : SkUiContentView
     {
+        private protected override void ForgetLookDefaults()
+        {
+            base.ForgetLookDefaults();
+            if (_usesSchemeColor && _label is not null)
+                _label.TextColor = SkUiColors.DefaultForeground;
+        }
+
         /// <summary>How much a disabled item shows (Material's disabled text; the wheel's fade multiplies it).</summary>
         private const double DisabledOpacity = 0.38;
 
@@ -702,6 +718,7 @@ internal sealed class SkUiWheelsView : SkUiContentView
         private readonly int _column;
         private readonly DataTemplate? _template;
         private readonly SkUiLabel? _label;
+        private readonly bool _usesSchemeColor;
         private DataTemplate? _shownTemplate;
         private Entry? _entry;
 
@@ -714,6 +731,7 @@ internal sealed class SkUiWheelsView : SkUiContentView
             owner.WheelPositionChanged += OnWheelPositionChanged;
             if (template is not null)
                 return;
+            _usesSchemeColor = style.TextColor is null;
             _label = new SkUiLabel
             {
                 FontFamily = style.FontFamily,

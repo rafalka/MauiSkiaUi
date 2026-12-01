@@ -21,16 +21,22 @@ public class SkUiCoreButton : SkUiCoreLabel, SkUiButtonImageLayout.IText
     public SkUiCoreButton()
     {
         SetLineBreakMode(Microsoft.Maui.LineBreakMode.NoWrap);
-        SetTextColor(SkUiColors.ButtonForeground);
         SetHorizontalTextAlignment(TextAlignment.Center);
         SetVerticalTextAlignment(TextAlignment.Center);
-        InitFillColor(SkUiColors.ButtonBackground);
-        SetBorderColor(SkUiColors.ButtonBorder);
         _buttonPainter = PaintButtonBackground;
         SetPaintBackground(_buttonPainter);
     }
 
     private readonly Action<SKCanvas> _buttonPainter;
+
+    /// <inheritdoc />
+    protected override Color DefaultTextColor => SkUiColors.ButtonForeground;
+
+    /// <inheritdoc />
+    protected override Color DefaultBorderColor => SkUiColors.ButtonBorder;
+
+    /// <inheritdoc />
+    private protected override Color DefaultFillColor => SkUiColors.ButtonBackground;
 
     /// <summary>Raised on a completed tap inside the button bounds (in addition to <see cref="Command"/>).</summary>
     public event EventHandler? Clicked;

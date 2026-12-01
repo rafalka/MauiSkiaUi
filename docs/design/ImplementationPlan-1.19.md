@@ -156,7 +156,7 @@
 
 ## Phase C: colors (D8, D9)
 
-- **C1 Paint-time defaults (M):**
+- **C1 Paint-time defaults (M). Done 1 December 2026** (`PaintTimeColorTests`; the switch thumb and progress track against the platforms stay a device check):
   - Both layers, control by control, in one PR so the twins stay at parity.
   - `null` is "not set" on the color properties that reject it today (D14, G4): their `validateValue` takes `null` and the fluent setters keep throwing on it (as `SetX` always does); a reflection test over every `Color` bindable property, as A2's enum guard, keeps new ones in line.
   - Look defaults where platforms differ: the default is asked from the look (`IosSkUiLook` and `MacSkUiLook`: a white slider thumb; the switch thumb and progress track checked against the platforms).

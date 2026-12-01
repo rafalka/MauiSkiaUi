@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using SkiaSharp;
 using System.Windows.Input;
 
@@ -19,11 +20,12 @@ public class SkUiLabel : SkUiView, ISkUiFontElement, ISkUiBorderElement
 {
     private string _text = string.Empty;
     private string _displayText = string.Empty; // _text after _textTransform
-    private Color _textColor = SkUiColors.DefaultForeground;
+    private Color? _textColor; // null: DefaultTextColor, read when drawn
     private double _fontSize = double.NaN; // NaN: the look's (EffectiveFontSize)
     private bool _fontAutoScalingEnabled = true;
     private int _fontScaleVersion; // SkUiFontScaling.Version the rich text was built at
     private SkUiLook? _richTextLook; // the look the rich text was built with
+    private int _richTextScheme; // and the color scheme version
     private string? _fontFamily;
     private FontAttributes _fontAttributes;
     private LineBreakMode _lineBreakMode = LineBreakMode.WordWrap;
@@ -58,7 +60,7 @@ public class SkUiLabel : SkUiView, ISkUiFontElement, ISkUiBorderElement
     /// <summary>Bindable text.</summary>
     public static readonly BindableProperty TextProperty = BindableProperty.Create(nameof(Text), typeof(string), typeof(SkUiLabel), string.Empty, propertyChanged: (view, _, value) => ((SkUiLabel)view).OnTextChanged((string?)value));
     /// <summary>Bindable foreground color.</summary>
-    public static readonly BindableProperty TextColorProperty = BindableProperty.Create(nameof(TextColor), typeof(Color), typeof(SkUiLabel), Colors.Black, defaultValueCreator: view => ((SkUiLabel)view).DefaultTextColor, validateValue: SkUiValidate.NotNull, propertyChanged: (view, _, value) => ((SkUiLabel)view).OnTextColorChanged((Color)value));
+    public static readonly BindableProperty TextColorProperty = BindableProperty.Create(nameof(TextColor), typeof(Color), typeof(SkUiLabel), null, propertyChanged: (view, _, value) => ((SkUiLabel)view).OnTextColorChanged((Color?)value));
     /// <summary>Bindable font size in DIPs.</summary>
     public static readonly BindableProperty FontSizeProperty = BindableProperty.Create(nameof(FontSize), typeof(double), typeof(SkUiLabel), 0d, defaultValueCreator: _ => SkUiLook.Current.DefaultFontSize, validateValue: SkUiValidate.FinitePositive, propertyChanged: (view, _, value) => ((SkUiLabel)view).OnFontSizeChanged((double)value));
     /// <summary>Bindable <see cref="FontAutoScalingEnabled"/>.</summary>
@@ -135,7 +137,7 @@ public class SkUiLabel : SkUiView, ISkUiFontElement, ISkUiBorderElement
         validateValue: SkUiValidate.NonNegative,
         propertyChanged: (view, _, value) => ((SkUiLabel)view).OnCornerRadiusChanged((int)value));
     /// <summary>Bindable border color.</summary>
-    public static readonly BindableProperty BorderColorProperty = BindableProperty.Create(nameof(BorderColor), typeof(Color), typeof(SkUiLabel), Colors.Transparent, defaultValueCreator: view => ((SkUiLabel)view).DefaultBorderColor, validateValue: SkUiValidate.NotNull, propertyChanged: (view, _, value) => ((SkUiLabel)view).OnBorderColorChanged((Color)value));
+    public static readonly BindableProperty BorderColorProperty = BindableProperty.Create(nameof(BorderColor), typeof(Color), typeof(SkUiLabel), null, propertyChanged: (view, _, value) => ((SkUiLabel)view).OnBorderColorChanged((Color?)value));
     /// <summary>Bindable border width.</summary>
     public static readonly BindableProperty BorderWidthProperty = BindableProperty.Create(nameof(BorderWidth), typeof(double), typeof(SkUiLabel), 0d, defaultValueCreator: view => ((SkUiLabel)view).DefaultBorderWidth, validateValue: SkUiValidate.NonNegative, propertyChanged: (view, _, value) => ((SkUiLabel)view).OnBorderWidthChanged((double)value));
 
@@ -147,14 +149,14 @@ public class SkUiLabel : SkUiView, ISkUiFontElement, ISkUiBorderElement
     public SkUiLabel()
     {
         _layout.Owner = this;
-        _textColor = StyledOr(TextColorProperty, DefaultTextColor);
+        _textColor = StyledOr<Color?>(TextColorProperty, null);
         _horizontalTextAlignment = StyledOr(HorizontalTextAlignmentProperty, DefaultTextAlignment);
         _verticalTextAlignment = StyledOr(VerticalTextAlignmentProperty, DefaultTextAlignment);
         _padding = StyledOr(PaddingProperty, DefaultPadding);
         _lineBreakMode = StyledOr(LineBreakModeProperty, DefaultLineBreakMode);
         if (!IsSet(CornerRadiiProperty) && !IsSet(CornerRadiusProperty))
             _chrome.SetRadii(new Microsoft.Maui.CornerRadius(DefaultCornerRadius));
-        _chrome.SetBorderColor(StyledOr(BorderColorProperty, DefaultBorderColor));
+        _chrome.SetBorderColor(StyledOr<Color?>(BorderColorProperty, null));
         _chrome.SetBorderWidth(StyledOr(BorderWidthProperty, DefaultBorderWidth));
         _lookDefaultsFrom = SkUiLook.Current;
     }
@@ -210,7 +212,8 @@ public class SkUiLabel : SkUiView, ISkUiFontElement, ISkUiBorderElement
     /// </summary>
     public FormattedString? FormattedText { get => (FormattedString?)GetValue(FormattedTextProperty); set => SetValue(FormattedTextProperty, value); }
     /// <summary>Foreground color.</summary>
-    public Color TextColor { get => (Color)GetValue(TextColorProperty); set => SetValue(TextColorProperty, value); }
+    [AllowNull]
+    public Color TextColor { get => (Color?)GetValue(TextColorProperty) ?? DefaultTextColor; set => SetValue(TextColorProperty, value); }
     /// <summary>Font size in DIPs.</summary>
     public double FontSize { get => (double)GetValue(FontSizeProperty); set => SetValue(FontSizeProperty, value); }
     /// <summary>
@@ -305,7 +308,8 @@ public class SkUiLabel : SkUiView, ISkUiFontElement, ISkUiBorderElement
     /// </summary>
     public int CornerRadius { get => (int)GetValue(CornerRadiusProperty); set => SetValue(CornerRadiusProperty, value); }
     /// <summary>Border color (drawn inside the bounds; <see cref="Padding"/> is not adjusted).</summary>
-    public Color BorderColor { get => (Color)GetValue(BorderColorProperty); set => SetValue(BorderColorProperty, value); }
+    [AllowNull]
+    public Color BorderColor { get => (Color?)GetValue(BorderColorProperty) ?? DefaultBorderColor; set => SetValue(BorderColorProperty, value); }
     /// <summary>Border width in DIPs.</summary>
     public double BorderWidth { get => (double)GetValue(BorderWidthProperty); set => SetValue(BorderWidthProperty, value); }
     /// <inheritdoc cref="TextRenderingProperty" />
@@ -408,7 +412,21 @@ public class SkUiLabel : SkUiView, ISkUiFontElement, ISkUiBorderElement
     }
     /// <summary>Sets text color (same as the property setter).</summary>
     public SkUiLabel SetTextColor(Color value) { ArgumentNullException.ThrowIfNull(value); TextColor = value; return this; }
-    private void OnTextColorChanged(Color value) { if (_textColor == value) return; _textColor = value; _richText = null; InvalidatePaint(); }
+    /// <summary>The color text is drawn with now: the set one, else <see cref="DefaultTextColor"/>.</summary>
+    private Color EffectiveTextColor => _textColor ?? DefaultTextColor;
+
+    /// <summary>The chrome with the default border color of now (a color scheme token), for drawing it.</summary>
+    private ref SkUiChromeState DrawnChrome
+    {
+        get
+        {
+            if (!_chrome.HasExplicitBorderColor)
+                _chrome.SetDefaultBorderColor(DefaultBorderColor);
+            return ref _chrome;
+        }
+    }
+
+    private void OnTextColorChanged(Color? value) { if (Equals(_textColor, value)) return; _textColor = value; _richText = null; InvalidatePaint(); }
     /// <summary>Sets font size (same as the property setter).</summary>
     public SkUiLabel SetFontSize(double value) { if (!double.IsFinite(value) || value <= 0) throw new ArgumentOutOfRangeException(nameof(value)); FontSize = value; return this; }
     private void OnFontSizeChanged(double value)
@@ -530,7 +548,7 @@ public class SkUiLabel : SkUiView, ISkUiFontElement, ISkUiBorderElement
     }
     /// <summary>Sets border color (same as the property setter).</summary>
     public SkUiLabel SetBorderColor(Color value) { ArgumentNullException.ThrowIfNull(value); BorderColor = value; return this; }
-    private void OnBorderColorChanged(Color value) { if (_chrome.SetBorderColor(value)) InvalidatePaint(); }
+    private void OnBorderColorChanged(Color? value) { if (_chrome.SetBorderColor(value)) InvalidatePaint(); }
     /// <summary>Sets border width (same as the property setter).</summary>
     public SkUiLabel SetBorderWidth(double value) { SkUiValidate.ThrowIfNegativeOrNotFinite(value, nameof(value)); BorderWidth = value; return this; }
     private void OnBorderWidthChanged(double value) { if (_chrome.SetBorderWidth(value)) InvalidatePaint(); }
@@ -539,24 +557,24 @@ public class SkUiLabel : SkUiView, ISkUiFontElement, ISkUiBorderElement
     internal override Microsoft.Maui.CornerRadius PressEffectCornerRadii => _chrome.Radii;
 
     /// <summary>Whether the label draws rounded chrome instead of the plain rectangular background.</summary>
-    private bool HasChrome => SkUiCornerRadii.HasAny(_chrome.Radii) || _chrome.HasBorder;
+    private bool HasChrome => SkUiCornerRadii.HasAny(_chrome.Radii) || DrawnChrome.HasBorder;
 
     /// <summary>Draws the rounded fill (<paramref name="fill"/>) and border through <see cref="SkUiLook.DrawRoundedBox(SKCanvas, SKRect, Microsoft.Maui.CornerRadius, SKColor, SKColor, float)"/>.</summary>
     protected void PaintChrome(SKCanvas canvas, Color fill) =>
-        _chrome.Draw(canvas, (float)Width, (float)Height, _chrome.Radii, ToSkColor(fill));
+        DrawnChrome.Draw(canvas, (float)Width, (float)Height, _chrome.Radii, ToSkColor(fill));
 
     /// <summary>
     /// Draws the rounded fill (a solid color or a gradient, <c>null</c>: none) and border through
     /// <see cref="SkUiLook.DrawRoundedBox(SKCanvas, SKRect, Microsoft.Maui.CornerRadius, Paint, SKColor, float)"/>.
     /// </summary>
     protected void PaintChrome(SKCanvas canvas, Paint? fill) =>
-        _chrome.Draw(canvas, (float)Width, (float)Height, _chrome.Radii, fill);
+        DrawnChrome.Draw(canvas, (float)Width, (float)Height, _chrome.Radii, fill);
 
     /// <inheritdoc />
     protected override void OnPaintBackground(SKCanvas canvas)
     {
         if (HasChrome)
-            _chrome.Draw(canvas, (float)Width, (float)Height, _chrome.Radii, ResolveBackgroundFill() ?? default);
+            DrawnChrome.Draw(canvas, (float)Width, (float)Height, _chrome.Radii, ResolveBackgroundFill() ?? default);
         else
             base.OnPaintBackground(canvas);
     }
@@ -632,11 +650,13 @@ public class SkUiLabel : SkUiView, ISkUiFontElement, ISkUiBorderElement
         get
         {
             var version = SkUiFontScaling.Version;
+            var scheme = SkUiColorScheme.Version; // spans without a color, and links, take the scheme's
             var look = SkUiLook.Current; // the spans take its font size and family: the subtree's while it measures and draws
-            if (_richText is null || _fontScaleVersion != version || !ReferenceEquals(_richTextLook, look))
+            if (_richText is null || _fontScaleVersion != version || _richTextScheme != scheme || !ReferenceEquals(_richTextLook, look))
             {
                 _fontScaleVersion = version;
                 _richTextLook = look;
+                _richTextScheme = scheme;
                 _richText = BuildRichText();
             }
             return _richText;
@@ -654,7 +674,7 @@ public class SkUiLabel : SkUiView, ISkUiFontElement, ISkUiBorderElement
                     (inlineObjects ??= []).Add(shownObject);
         SkUiInlineObject.Replace(ref _inlineObjects, inlineObjects);
         if (IsHtml)
-            return SkUiHtml.ToRichText(HtmlRuns, _fontFamily, EffectiveFontSize, _fontAttributes, _characterSpacing, _lineHeight, _textColor, _textDecorations,
+            return SkUiHtml.ToRichText(HtmlRuns, _fontFamily, EffectiveFontSize, _fontAttributes, _characterSpacing, _lineHeight, EffectiveTextColor, _textDecorations,
                 _fontAutoScalingEnabled);
         if (_formattedText is not { Spans.Count: > 0 } formatted) return SkUiRichText.Empty;
         var builder = new SkUiRichText.Builder();
@@ -674,7 +694,7 @@ public class SkUiLabel : SkUiView, ISkUiFontElement, ISkUiBorderElement
             builder.Add(inlineObject is null ? SkUiTextTransform.Apply(span.Text ?? string.Empty, transform) : SkUiInlineObject.ReplacementText,
                 new SkUiTextSpanStyle(SkUiTypefaces.Resolve(family, attributes), scaledSize, attributes, spacing, lineHeight, SkUiSpan.GetBaselineShift(span) * scaledSize, inlineObject,
                     SkUiSpan.GetFontFeatures(span)),
-                new SkUiTextSpanPaint(ToSkColor(span.TextColor ?? _textColor), span.BackgroundColor is { } background ? ToSkColor(background) : default, decorations));
+                new SkUiTextSpanPaint(ToSkColor(span.TextColor ?? EffectiveTextColor), span.BackgroundColor is { } background ? ToSkColor(background) : default, decorations));
         }
         return builder.Build();
     }
@@ -908,7 +928,7 @@ public class SkUiLabel : SkUiView, ISkUiFontElement, ISkUiBorderElement
             RichLayout.Draw(canvas, RichText, TextStyle, inset, Width, Height, _horizontalTextAlignment, _verticalTextAlignment, paint);
             return;
         }
-        paint.Color = ToSkColor(_textColor);
+        paint.Color = ToSkColor(EffectiveTextColor);
         PaintPlainText(canvas, paint);
     }
 

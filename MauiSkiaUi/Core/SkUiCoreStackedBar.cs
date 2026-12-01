@@ -14,7 +14,7 @@ public class SkUiCoreStackedBar : SkUiCoreNode
     private double _maximum = -1;
     private double _segmentSpacing = -1;
     private double _cornerRadius = -1;
-    private Color _trackColor = SkUiColors.TrackOff;
+    private Color? _trackColor;
 
     private SkUiStackedBarModel Model => _model ??= new SkUiStackedBarModel(this);
 
@@ -31,7 +31,7 @@ public class SkUiCoreStackedBar : SkUiCoreNode
     public double CornerRadius { get => _cornerRadius; set => SetCornerRadius(value); }
 
     /// <summary>Color after the last part, up to <see cref="Maximum"/>.</summary>
-    public Color TrackColor { get => _trackColor; set => SetTrackColor(value); }
+    public Color TrackColor { get => _trackColor ?? SkUiColors.TrackOff; set => SetTrackColor(value); }
 
     /// <summary>Replaces <see cref="Segments"/>; the parts move to their new values.</summary>
     public SkUiCoreStackedBar SetSegments(params IEnumerable<SkUiBarValue> segments)
@@ -90,7 +90,7 @@ public class SkUiCoreStackedBar : SkUiCoreNode
 
     /// <inheritdoc />
     protected override void OnPaintContent(SKCanvas canvas) =>
-        Model.Draw(canvas, (float)Frame.Width, (float)Frame.Height, IsRightToLeft, IsEnabled, _trackColor, _segmentSpacing, _cornerRadius);
+        Model.Draw(canvas, (float)Frame.Width, (float)Frame.Height, IsRightToLeft, IsEnabled, _trackColor ?? SkUiColors.TrackOff, _segmentSpacing, _cornerRadius);
 
     /// <inheritdoc />
     protected override void OnPopulateSemantics(SkUiSemanticsInfo info)

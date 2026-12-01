@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Collections;
 using System.Collections.Specialized;
 using SkiaSharp;
@@ -52,8 +53,8 @@ public class SkUiIndicatorView : SkUiView, ISkUiKeyHandler
     /// <summary>Created on first use: property callbacks can run before the constructor (see <see cref="SkUiView.StyledOr{T}"/>).</summary>
     private SkUiIndicatorModel Model => _model ??= new SkUiIndicatorModel(this)
     {
-        IndicatorColor = IndicatorColor,
-        SelectedColor = SelectedIndicatorColor
+        IndicatorColor = (Color?)GetValue(IndicatorColorProperty),
+        SelectedColor = (Color?)GetValue(SelectedIndicatorColorProperty)
     };
     private ItemsCounter? _counter;
     private ItemsCounter Counter => _counter ??= new ItemsCounter(this);
@@ -96,13 +97,11 @@ public class SkUiIndicatorView : SkUiView, ISkUiKeyHandler
 
     /// <summary>Bindable property for <see cref="IndicatorColor"/>.</summary>
     public static readonly BindableProperty IndicatorColorProperty = BindableProperty.Create(nameof(IndicatorColor), typeof(Color), typeof(SkUiIndicatorView), null,
-        defaultValueCreator: _ => SkUiColors.TrackOff, validateValue: SkUiValidate.NotNull,
-        propertyChanged: (view, _, value) => ((SkUiIndicatorView)view).OnLookChanged(model => model.IndicatorColor = (Color)value));
+        propertyChanged: (view, _, value) => ((SkUiIndicatorView)view).OnLookChanged(model => model.IndicatorColor = (Color?)value));
 
     /// <summary>Bindable property for <see cref="SelectedIndicatorColor"/>.</summary>
     public static readonly BindableProperty SelectedIndicatorColorProperty = BindableProperty.Create(nameof(SelectedIndicatorColor), typeof(Color), typeof(SkUiIndicatorView), null,
-        defaultValueCreator: _ => SkUiColors.Accent, validateValue: SkUiValidate.NotNull,
-        propertyChanged: (view, _, value) => ((SkUiIndicatorView)view).OnLookChanged(model => model.SelectedColor = (Color)value));
+        propertyChanged: (view, _, value) => ((SkUiIndicatorView)view).OnLookChanged(model => model.SelectedColor = (Color?)value));
 
     /// <summary>Bindable property for <see cref="IndicatorSize"/>.</summary>
     public static readonly BindableProperty IndicatorSizeProperty = BindableProperty.Create(nameof(IndicatorSize), typeof(double), typeof(SkUiIndicatorView), 6d,
@@ -171,10 +170,12 @@ public class SkUiIndicatorView : SkUiView, ISkUiKeyHandler
     public IEnumerable? ItemsSource { get => (IEnumerable?)GetValue(ItemsSourceProperty); set => SetValue(ItemsSourceProperty, value); }
 
     /// <summary>Unselected indicators' color (default: the color scheme's <see cref="SkUiColorScheme.TrackOff"/> when created).</summary>
-    public Color IndicatorColor { get => (Color)GetValue(IndicatorColorProperty); set => SetValue(IndicatorColorProperty, value); }
+    [AllowNull]
+    public Color IndicatorColor { get => (Color?)GetValue(IndicatorColorProperty) ?? SkUiColors.TrackOff; set => SetValue(IndicatorColorProperty, value); }
 
     /// <summary>The selected indicator's color (default: the color scheme's accent when created).</summary>
-    public Color SelectedIndicatorColor { get => (Color)GetValue(SelectedIndicatorColorProperty); set => SetValue(SelectedIndicatorColorProperty, value); }
+    [AllowNull]
+    public Color SelectedIndicatorColor { get => (Color?)GetValue(SelectedIndicatorColorProperty) ?? SkUiColors.Accent; set => SetValue(SelectedIndicatorColorProperty, value); }
 
     /// <summary>An indicator's size in DIPs (default 6, as MAUI's).</summary>
     public double IndicatorSize { get => (double)GetValue(IndicatorSizeProperty); set => SetValue(IndicatorSizeProperty, value); }
@@ -282,6 +283,13 @@ public class SkUiIndicatorView : SkUiView, ISkUiKeyHandler
         UpdateIndicatorViews();
         InvalidateMeasureOverride();
         InvalidateSemantics();
+    }
+
+    /// <summary>Template items take the indicator colors as their backgrounds: the scheme's again when it changes.</summary>
+    private protected override void ForgetLookDefaults()
+    {
+        base.ForgetLookDefaults();
+        UpdateIndicatorStyles();
     }
 
     private void OnLookChanged(Action<SkUiIndicatorModel> apply)

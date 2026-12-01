@@ -251,13 +251,22 @@ public partial class SkUiSwipeView
             AlignForMode(_execute); // start and end swap sides
         }
 
+        private protected override void ForgetLookDefaults()
+        {
+            base.ForgetLookDefaults();
+            ColorText(_item.BackgroundColor);
+        }
+
+        private void ColorText(Color? background) =>
+            TextColor = background is null ? SkUiColors.DefaultForeground : ContrastingTextColor(background);
+
         private void Update(bool notify)
         {
             Text = _item.Text;
             ImageSource = _item.IconImageSource;
             var background = _item.BackgroundColor;
             FillColor = background ?? Colors.Transparent;
-            TextColor = background is null ? SkUiColors.DefaultForeground : ContrastingTextColor(background);
+            ColorText(background);
             IsEnabled = _item.IsEnabled;
             AutomationId = _item.AutomationId;
             if (IsVisible == _item.IsVisible)

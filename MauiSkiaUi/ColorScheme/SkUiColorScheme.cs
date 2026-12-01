@@ -29,6 +29,7 @@ public class SkUiColorScheme
     private Color? _activityIndicator;
 
     private static readonly SkUiWeakEvent _currentChanged = new();
+    private static readonly SkUiWeakEvent CurrentTokenSet = new();
     private readonly SkUiWeakEvent _changed = new();
 
     /// <summary>Raised after <see cref="Current"/> is replaced.</summary>
@@ -38,6 +39,16 @@ public class SkUiColorScheme
         add => _currentChanged.Add(value);
         remove => _currentChanged.Remove(value);
     }
+
+    /// <summary>Raised after a token of <see cref="Current"/> changes in place: surfaces redraw with it.</summary>
+    internal static event EventHandler? CurrentTokenChanged
+    {
+        add => CurrentTokenSet.Add(value);
+        remove => CurrentTokenSet.Remove(value);
+    }
+
+    /// <summary>Counts changes of what the current colors are: <see cref="Current"/> replaced, or a token of it set.</summary>
+    internal static int Version { get; private set; }
 
     /// <summary>Raised after any token on this instance changes.</summary>
     /// <remarks>Subscribers are not kept alive by the event: the built-in schemes live for the whole app.</remarks>
@@ -59,6 +70,7 @@ public class SkUiColorScheme
             ArgumentNullException.ThrowIfNull(value);
             if (ReferenceEquals(_current, value)) return;
             _current = value;
+            Version++;
             _currentChanged.Raise(null, EventArgs.Empty);
         }
     }
@@ -189,7 +201,15 @@ public class SkUiColorScheme
         ArgumentNullException.ThrowIfNull(value);
         if (Equals(field, value)) return;
         field = value;
+        OnTokenChanged();
+    }
+
+    private void OnTokenChanged()
+    {
         _changed.Raise(this, EventArgs.Empty);
+        if (!ReferenceEquals(this, _current)) return;
+        Version++;
+        CurrentTokenSet.Raise(null, EventArgs.Empty);
     }
 
     private void SetControlToken(ref Color? field, Color value)
@@ -197,7 +217,7 @@ public class SkUiColorScheme
         ArgumentNullException.ThrowIfNull(value);
         if (Equals(field, value)) return;
         field = value;
-        _changed.Raise(this, EventArgs.Empty);
+        OnTokenChanged();
     }
 }
 

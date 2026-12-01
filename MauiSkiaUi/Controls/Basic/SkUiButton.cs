@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Windows.Input;
 using SkiaSharp;
 
@@ -10,7 +11,7 @@ namespace MauiSkiaUi;
 public class SkUiButton : SkUiLabel, SkUiButtonImageLayout.IText
 {
     private ICommand? _command;
-    private Color _fillColor = SkUiColors.ButtonBackground;
+    private Color? _fillColor; // null: the scheme's button fill
     private Color? _disabledFillColor;
     private SkUiPressAnimator? _press;
     private ImageSource? _imageSource;
@@ -35,9 +36,7 @@ public class SkUiButton : SkUiLabel, SkUiButtonImageLayout.IText
     public static readonly BindableProperty CommandParameterProperty = BindableProperty.Create(nameof(CommandParameter), typeof(object), typeof(SkUiButton), null, propertyChanged: (view, _, _) => ((SkUiButton)view).UpdateState());
     /// <summary>Bindable button fill.</summary>
     public static readonly BindableProperty FillColorProperty = BindableProperty.Create(nameof(FillColor), typeof(Color), typeof(SkUiButton), null,
-        defaultValueCreator: _ => SkUiColors.ButtonBackground,
-        validateValue: SkUiValidate.NotNull,
-        propertyChanged: (view, _, value) => ((SkUiButton)view).OnFillColorChanged((Color)value));
+        propertyChanged: (view, _, value) => ((SkUiButton)view).OnFillColorChanged((Color?)value));
     /// <summary>Bindable <see cref="DisabledFillColor"/>.</summary>
     public static readonly BindableProperty DisabledFillColorProperty = BindableProperty.Create(nameof(DisabledFillColor), typeof(Color), typeof(SkUiButton), null,
         propertyChanged: (view, _, value) => ((SkUiButton)view).OnDisabledFillColorChanged((Color?)value));
@@ -113,7 +112,8 @@ public class SkUiButton : SkUiLabel, SkUiButtonImageLayout.IText
     /// <summary>Command argument.</summary>
     public object? CommandParameter { get => GetValue(CommandParameterProperty); set => SetValue(CommandParameterProperty, value); }
     /// <summary>Button background fill.</summary>
-    public Color FillColor { get => (Color)GetValue(FillColorProperty); set => SetValue(FillColorProperty, value); }
+    [AllowNull]
+    public Color FillColor { get => (Color?)GetValue(FillColorProperty) ?? SkUiColors.ButtonBackground; set => SetValue(FillColorProperty, value); }
     /// <summary>
     /// The fill while the button is disabled (or its command cannot execute); <c>null</c> (the default): a <c>Background</c> or
     /// <see cref="FillColor"/> the app set (also from a <c>Disabled</c> visual state) is drawn as set, as MAUI draws a disabled
@@ -162,7 +162,7 @@ public class SkUiButton : SkUiLabel, SkUiButtonImageLayout.IText
     public new SkUiButton SetCornerRadii(CornerRadius value) { base.SetCornerRadii(value); return this; }
     /// <summary>Sets fill (same as the property setter).</summary>
     public SkUiButton SetFillColor(Color value) { ArgumentNullException.ThrowIfNull(value); FillColor = value; return this; }
-    private void OnFillColorChanged(Color value) { _fillColor = value; InvalidatePaint(); }
+    private void OnFillColorChanged(Color? value) { _fillColor = value; InvalidatePaint(); }
     /// <summary>Sets <see cref="DisabledFillColor"/> (same as the property setter; <c>null</c>: the default rule).</summary>
     public SkUiButton SetDisabledFillColor(Color? value) { DisabledFillColor = value; return this; }
     private void OnDisabledFillColorChanged(Color? value) { _disabledFillColor = value; InvalidatePaint(); }
@@ -312,7 +312,7 @@ public class SkUiButton : SkUiLabel, SkUiButtonImageLayout.IText
 
     /// <summary>The fill: a set <see cref="VisualElement.Background"/> (solid or gradient), else <see cref="FillColor"/>; disabled, see <see cref="DisabledFillColor"/>.</summary>
     private SkUiFill ButtonFill(bool enabled) =>
-        SkUiButtonFill.Resolve(enabled, ResolveBackgroundFill(), _fillColor, !IsSet(FillColorProperty), _disabledFillColor);
+        SkUiButtonFill.Resolve(enabled, ResolveBackgroundFill(), _fillColor ?? SkUiColors.ButtonBackground, _fillColor is null, _disabledFillColor);
 
     /// <inheritdoc />
     private protected override double ContentOpacity =>

@@ -61,13 +61,13 @@ SkUiColorScheme.Current.Accent = Color.FromArgb("#FF5722");
 var scheme = new LightSkUiColorScheme { Accent = Colors.Purple };
 ```
 
-Controls initialize (or resolve) defaults from the **active** scheme:
+Controls resolve defaults from the **active** scheme when they draw:
 
 ```csharp
-// When a control is created
-_onColor = scheme.Accent;
-_fillColor = scheme.Accent;
-_trackOff = scheme.TrackOff;
+private Color? _onColor; // null until the app sets it
+
+protected override void OnPaintContent(SKCanvas canvas) =>
+    DrawSwitch(canvas, _onColor ?? SkUiColors.Accent, …); // SkUiColors reads SkUiColorScheme.Current
 ```
 
 ## Resolution
@@ -77,7 +77,7 @@ _trackOff = scheme.TrackOff;
 1. A value **set** by the app (CLR setter, fluent `Set*`, XAML attribute, MAUI `Style` / visual state) wins.
 2. Else the active scheme, `SkUiColorScheme.Current` (`LightSkUiColorScheme.Instance` by default).
 
-Controls snapshot the scheme colors they keep in fields (accents, button and indicator tokens) when they are created, so an explicit value simply overwrites the snapshot; tokens read at paint time through `SkUiColors` follow `Current` live. Replacing `Current` raises `CurrentChanged`, and live surfaces re-measure and redraw their drawn trees; controls created earlier keep the colors they snapshotted. Per-control and per-tree schemes are not implemented ([roadmap](Roadmap.md#looks-colors-and-motion)).
+Scheme defaults are resolved when painting, on both layers: a color property whose default is a scheme token stores "not set" (`null`) until the app sets it, and the control reads the token from `Current` each time it draws (`?? SkUiColors.Accent`). Getters keep their non-null types and return the current scheme's color while the property is not set; `GetValue` on an unset SkUi\* color returns `null`. Setting a color property to `null` (CLR setter, XAML `{x:Null}`, a binding) brings back the default; the fluent `SetX` setters still throw on `null`. Where platforms differ the default comes from the look (`SkUiLook.DefaultSliderThumbColor`: white on iOS and the Mac). Replacing `Current` raises `CurrentChanged`, and a token changed in place on the current scheme (`SkUiColorScheme.Current.Accent = …`) raises its instance `Changed`; on both, live surfaces re-measure and redraw their drawn trees, so trees made before a dark-mode switch follow it and keep the colors the app set. Links in HTML take the accent unless their markup colors them. Per-control and per-tree schemes are not implemented ([roadmap](Roadmap.md#looks-colors-and-motion)).
 
 ## Relationship to FR-12 and FR-18
 
@@ -99,7 +99,7 @@ MAUI Style/VSM   →  optional per-control property overrides (SkUi* only)
 | Platform packs | `IosSkUiColorScheme`, `MacSkUiColorScheme`, `AndroidSkUiColorScheme`, `AndroidMaterial3SkUiColorScheme`, `WindowsSkUiColorScheme` (`DefaultSkUiLook.GetColorScheme(isDark)`) |
 | App schemes | Brand palettes: subclass or copy a scheme |
 
-**Control tokens.** `ButtonBackground`, `ButtonForeground`, `ButtonBorder` and `ActivityIndicator` give buttons (both layers) and activity indicators the colors MAUI's native controls have on each platform, measured with `SkUiLookComparisonPage`: iOS's (and Mac Catalyst's) system button has no fill and tinted text; Android's buttons fill with the accent and its spinner takes it; Windows' standard button is light (`#B3FFFFFF`, dark `#0FFFFFFF`) with the primary text color and a faint 1 epx border (`#0F000000`, dark `#18FFFFFF`; the look's `DefaultButtonBorderWidth` and `ButtonHasElevationBorder` draw it, darker along the bottom), and its progress ring takes the accent. Until set, a token follows its fallback, so `WithAccent` and later `Accent` changes carry into it; once set, it keeps its value. `CopyFrom` copies the colors they have. Like the other defaults, controls read them when they are created; explicit values win.
+**Control tokens.** `ButtonBackground`, `ButtonForeground`, `ButtonBorder` and `ActivityIndicator` give buttons (both layers) and activity indicators the colors MAUI's native controls have on each platform, measured with `SkUiLookComparisonPage`: iOS's (and Mac Catalyst's) system button has no fill and tinted text; Android's buttons fill with the accent and its spinner takes it; Windows' standard button is light (`#B3FFFFFF`, dark `#0FFFFFFF`) with the primary text color and a faint 1 epx border (`#0F000000`, dark `#18FFFFFF`; the look's `DefaultButtonBorderWidth` and `ButtonHasElevationBorder` draw it, darker along the bottom), and its progress ring takes the accent. Until set, a token follows its fallback, so `WithAccent` and later `Accent` changes carry into it; once set, it keeps its value. `CopyFrom` copies the colors they have. Like the other defaults, controls read them when they draw; explicit values win.
 
 ## Core
 

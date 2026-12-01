@@ -10,7 +10,8 @@ namespace MauiSkiaUi;
 internal struct SkUiChromeState
 {
     private CornerRadius _radii;
-    private Color? _borderColor;
+    private Color? _borderColor; // set by the app; null: the control's default
+    private Color? _defaultBorderColor;
     private double _borderWidth;
     private SkUiRoundedClip _clip;
 
@@ -20,8 +21,14 @@ internal struct SkUiChromeState
     /// <summary>Whether the radii were set; until then <see cref="ResolveRadii"/> returns the control's default.</summary>
     public bool HasExplicitRadii { readonly get; private set; }
 
-    /// <summary>Border color; transparent until set.</summary>
-    public readonly Color BorderColor => _borderColor ?? Colors.Transparent;
+    /// <summary>Border color: the set one, else the control's default (<see cref="SetDefaultBorderColor"/>), else transparent.</summary>
+    public readonly Color BorderColor => _borderColor ?? _defaultBorderColor ?? Colors.Transparent;
+
+    /// <summary>Whether a border color was set.</summary>
+    public readonly bool HasExplicitBorderColor => _borderColor is not null;
+
+    /// <summary>The control's default border color now (a color scheme token): refreshed before it is drawn.</summary>
+    public void SetDefaultBorderColor(Color value) => _defaultBorderColor = value;
 
     /// <summary>Border width in DIPs.</summary>
     public readonly double BorderWidth => _borderWidth;
@@ -42,11 +49,10 @@ internal struct SkUiChromeState
         return changed;
     }
 
-    /// <summary>Stores the border color; returns whether it changed.</summary>
-    public bool SetBorderColor(Color value)
+    /// <summary>Stores the border color (<c>null</c>: the control's default); returns whether it changed.</summary>
+    public bool SetBorderColor(Color? value)
     {
-        ArgumentNullException.ThrowIfNull(value);
-        if (BorderColor == value) return false;
+        if (Equals(_borderColor, value)) return false;
         _borderColor = value;
         return true;
     }

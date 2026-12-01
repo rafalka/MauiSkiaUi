@@ -20,11 +20,12 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement
 {
     private string _text = string.Empty;
     private string _displayText = string.Empty; // _text after _textTransform
-    private Color _textColor = SkUiColors.DefaultForeground;
+    private Color? _textColor; // null: DefaultTextColor, read when drawn
     private double _fontSize = double.NaN; // NaN: the look's (EffectiveFontSize)
     private bool _fontAutoScalingEnabled = true;
     private int _fontScaleVersion; // SkUiFontScaling.Version the rich text was built at
     private SkUiLook? _richTextLook; // the look the rich text was built with
+    private int _richTextScheme; // and the color scheme version
     private string? _fontFamily;
     private FontAttributes _fontAttributes;
     private Thickness _padding;
@@ -47,7 +48,7 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement
     private readonly SkUiTextLayout _layout;
     private SkUiTextDirection _textDirection;
     private SkUiTextRendering _textRendering;
-    private Color _fillColor = Colors.Transparent;
+    private Color? _fillColor; // null: DefaultFillColor
     private SkUiChromeState _chrome;
     private SkUiCoreSpan[] _spans = [];
     private SkUiRichTextLayout? _richLayout;
@@ -107,7 +108,7 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement
     /// <summary>Foreground color.</summary>
     public Color TextColor
     {
-        get => _textColor;
+        get => _textColor ?? DefaultTextColor;
         set => SetTextColor(value);
     }
 
@@ -231,14 +232,14 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement
     /// <summary>Background fill of the rounded chrome (transparent by default); a set <see cref="SkUiCoreNode.Background"/> replaces it.</summary>
     public Color FillColor
     {
-        get => _fillColor;
+        get => _fillColor ?? DefaultFillColor;
         set => SetFillColor(value);
     }
 
     /// <summary>Border color (drawn inside the bounds; <see cref="Padding"/> is not adjusted).</summary>
     public Color BorderColor
     {
-        get => _chrome.BorderColor;
+        get => _chrome.HasExplicitBorderColor ? _chrome.BorderColor : DefaultBorderColor;
         set => SetBorderColor(value);
     }
 
@@ -262,6 +263,26 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement
 
     /// <summary>Uniform corner radius used until the radii are set (0; buttons use the look's).</summary>
     protected virtual double DefaultCornerRadius => 0;
+
+    /// <summary>The text color drawn until one is set: the color scheme's foreground (buttons: its button text color).</summary>
+    protected virtual Color DefaultTextColor => SkUiColors.DefaultForeground;
+
+    /// <summary>The border color drawn until one is set (labels: none; buttons: the color scheme's).</summary>
+    protected virtual Color DefaultBorderColor => Colors.Transparent;
+
+    /// <summary>The fill until one is set (labels: none; buttons: the color scheme's).</summary>
+    private protected virtual Color DefaultFillColor => Colors.Transparent;
+
+    /// <summary>The chrome with the default border color of now (a color scheme token), for drawing it.</summary>
+    private ref SkUiChromeState DrawnChrome
+    {
+        get
+        {
+            if (!_chrome.HasExplicitBorderColor)
+                _chrome.SetDefaultBorderColor(DefaultBorderColor);
+            return ref _chrome;
+        }
+    }
 
     /// <inheritdoc />
     internal override Microsoft.Maui.CornerRadius PressEffectCornerRadii => EffectiveCornerRadii;
@@ -470,11 +491,13 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement
         get
         {
             var version = SkUiFontScaling.Version;
+            var scheme = SkUiColorScheme.Version; // spans without a color, and links, take the scheme's
             var look = SkUiLook.Current; // the spans take its font size and family: the subtree's while it measures and draws
-            if (_richText is null || _fontScaleVersion != version || !ReferenceEquals(_richTextLook, look))
+            if (_richText is null || _fontScaleVersion != version || _richTextScheme != scheme || !ReferenceEquals(_richTextLook, look))
             {
                 _fontScaleVersion = version;
                 _richTextLook = look;
+                _richTextScheme = scheme;
                 _richText = BuildRichText();
             }
             return _richText;
@@ -497,7 +520,7 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement
                 (inlineObjects ??= []).Add(inlineObject);
         SkUiInlineObject.Replace(ref _inlineObjects, inlineObjects);
         if (IsHtml)
-            return SkUiHtml.ToRichText(HtmlRuns, _fontFamily, EffectiveFontSize, _fontAttributes, _characterSpacing, _lineHeight, _textColor, _textDecorations,
+            return SkUiHtml.ToRichText(HtmlRuns, _fontFamily, EffectiveFontSize, _fontAttributes, _characterSpacing, _lineHeight, TextColor, _textDecorations,
                 _fontAutoScalingEnabled);
         if (_spans.Length == 0) return SkUiRichText.Empty;
         var builder = new SkUiRichText.Builder();
@@ -510,7 +533,7 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement
                 new SkUiTextSpanStyle(SkUiTypefaces.Resolve(span.FontFamily ?? _fontFamily, attributes), size, attributes,
                     span.CharacterSpacing ?? _characterSpacing, span.LineHeight ?? _lineHeight, span.BaselineShift * size, span.InlineObject,
                     span.FontFeatures),
-                new SkUiTextSpanPaint(ToSkColor(span.TextColor ?? _textColor), span.BackgroundColor is { } background ? ToSkColor(background) : default,
+                new SkUiTextSpanPaint(ToSkColor(span.TextColor ?? TextColor), span.BackgroundColor is { } background ? ToSkColor(background) : default,
                     span.TextDecorations ?? _textDecorations));
         }
         return builder.Build();
@@ -712,17 +735,13 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement
         return this;
     }
 
-    /// <summary>Whether <see cref="FillColor"/> was set (a control's default from <see cref="InitFillColor"/> is not).</summary>
-    private protected bool IsFillColorSet { get; private set; }
-
-    /// <summary>Gives a control its default fill color without marking it set (buttons: the scheme's button background).</summary>
-    private protected void InitFillColor(Color value) => _fillColor = value;
+    /// <summary>Whether <see cref="FillColor"/> was set (a control's default, <see cref="DefaultFillColor"/>, is not).</summary>
+    private protected bool IsFillColorSet => _fillColor is not null;
 
     /// <summary>Sets the chrome fill color.</summary>
     public SkUiCoreLabel SetFillColor(Color value)
     {
         ArgumentNullException.ThrowIfNull(value);
-        IsFillColorSet = true;
         if (!SetProperty(ref _fillColor, value, nameof(FillColor))) return this;
         InvalidatePaint();
         return this;
@@ -731,6 +750,7 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement
     /// <summary>Sets border color.</summary>
     public SkUiCoreLabel SetBorderColor(Color value)
     {
+        ArgumentNullException.ThrowIfNull(value);
         if (!_chrome.SetBorderColor(value)) return this;
         OnPropertyChanged(nameof(BorderColor));
         InvalidatePaint();
@@ -768,24 +788,24 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement
 
     /// <summary>Draws the rounded fill (<paramref name="fill"/>) and border through <see cref="SkUiLook.DrawRoundedBox(SKCanvas, SKRect, Microsoft.Maui.CornerRadius, SKColor, SKColor, float)"/>.</summary>
     protected void PaintChrome(SKCanvas canvas, Color fill) =>
-        _chrome.Draw(canvas, (float)Frame.Width, (float)Frame.Height, EffectiveCornerRadii, ToSkColor(fill));
+        DrawnChrome.Draw(canvas, (float)Frame.Width, (float)Frame.Height, EffectiveCornerRadii, ToSkColor(fill));
 
     /// <summary>
     /// Draws the rounded fill (a solid color or a gradient, <c>null</c>: none) and border through
     /// <see cref="SkUiLook.DrawRoundedBox(SKCanvas, SKRect, Microsoft.Maui.CornerRadius, Paint, SKColor, float)"/>.
     /// </summary>
     protected void PaintChrome(SKCanvas canvas, Paint? fill) =>
-        _chrome.Draw(canvas, (float)Frame.Width, (float)Frame.Height, EffectiveCornerRadii, fill);
+        DrawnChrome.Draw(canvas, (float)Frame.Width, (float)Frame.Height, EffectiveCornerRadii, fill);
 
     /// <summary>The chrome's fill: <see cref="SkUiCoreNode.Background"/>, else <see cref="FillColor"/> (<c>null</c> when transparent).</summary>
-    private SkUiFill ChromeFill => Background is { } background ? SkUiFill.From(background) : SkUiFill.From(_fillColor);
+    private SkUiFill ChromeFill => Background is { } background ? SkUiFill.From(background) : SkUiFill.From(FillColor);
 
     /// <summary>The rounded chrome (fill and border), unless a <see cref="SkUiCoreNode.PaintBackground"/> painter replaces it.</summary>
     protected override void OnPaintBackground(SKCanvas canvas)
     {
         var fill = ChromeFill;
-        if (fill.IsVisible || _chrome.HasBorder)
-            _chrome.Draw(canvas, (float)Frame.Width, (float)Frame.Height, EffectiveCornerRadii, fill);
+        if (fill.IsVisible || DrawnChrome.HasBorder)
+            DrawnChrome.Draw(canvas, (float)Frame.Width, (float)Frame.Height, EffectiveCornerRadii, fill);
     }
 
     /// <inheritdoc />
@@ -971,7 +991,7 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement
             RichLayout.Draw(canvas, RichText, TextStyle, inset, Frame.Width, Frame.Height, _horizontal, _vertical, paint);
             return;
         }
-        paint.Color = ToSkColor(_textColor);
+        paint.Color = ToSkColor(TextColor);
         PaintPlainText(canvas, paint);
     }
 

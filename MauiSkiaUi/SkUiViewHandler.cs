@@ -768,6 +768,7 @@ public sealed class SkUiViewHandler : ViewHandler<SkUiView, PlatformView>
         VirtualView.Loaded += OnLoaded;
         SkUiLook.CurrentChanged += OnLookChanged;
         SkUiColorScheme.CurrentChanged += OnLookChanged;
+        SkUiColorScheme.CurrentTokenChanged += OnLookChanged;
         SkUiFontScaling.Changed += OnLookChanged;
         SkUiTextOptions.Changed += OnLookChanged;
         SkUiStrings.CurrentChanged += OnStringsChanged;
@@ -826,6 +827,7 @@ public sealed class SkUiViewHandler : ViewHandler<SkUiView, PlatformView>
         VirtualView.Loaded -= OnLoaded;
         SkUiLook.CurrentChanged -= OnLookChanged;
         SkUiColorScheme.CurrentChanged -= OnLookChanged;
+        SkUiColorScheme.CurrentTokenChanged -= OnLookChanged;
         SkUiFontScaling.Changed -= OnLookChanged;
         SkUiTextOptions.Changed -= OnLookChanged;
         SkUiStrings.CurrentChanged -= OnStringsChanged;

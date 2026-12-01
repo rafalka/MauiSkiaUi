@@ -103,7 +103,7 @@ On its own, bound to a pager of your own:
 | --- | --- | --- |
 | `Position` | `0` | Two-way; a tap sets it |
 | `Count` / `ItemsSource` | `0` / `null` | `ItemsSource` sets `Count`; a linked carousel sets both |
-| `IndicatorColor` / `SelectedIndicatorColor` | scheme `TrackOff` / accent | Snapshot of the color scheme when created |
+| `IndicatorColor` / `SelectedIndicatorColor` | scheme `TrackOff` / accent | Read from the current color scheme when drawn until set; `null` brings the default back |
 | `IndicatorSize` | `6` | Thickness (and length) of an indicator |
 | `IndicatorsShape` | `Circle` | Or `Square` |
 | `MaximumVisible` | all | A window around the selected one |
