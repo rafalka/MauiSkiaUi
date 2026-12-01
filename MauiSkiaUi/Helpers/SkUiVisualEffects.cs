@@ -86,7 +86,7 @@ internal sealed class SkUiVisualEffects
         }
         if (_style is not { } style)
             return _shadow = null;
-        var source = props.ClipToBounds ? props.Bounds : props.VisualBounds;
+        var source = props.ClipToBounds ? props.Bounds : props.BodyBounds; // the shadow leaves the adornment out
         var key = (style, props.ClipPath, source, props.ClipToBounds, PaintVersion, SkUiLook.Current);
         if (_shadow is not null && key == _shadowKey)
             return _shadow;

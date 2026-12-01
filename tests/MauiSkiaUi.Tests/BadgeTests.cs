@@ -132,6 +132,53 @@ public sealed class BadgeTests
     }
 
     [Fact]
+    public void ABadgeMovedWhileItsViewWasTransparentIsDrawnInItsNewPlace()
+    {
+        var (root, box) = DotScene();
+        using var surface = new SkUiTestSurface(root, Size, Size);
+        Assert.True(IsLime(surface.Frame().GetPixel(70, 30)));
+        box.Opacity = 0;
+        box.WidthRequest = 20; // the dot moves to (50, 30) while nothing is recorded
+        SkUiTestHelpers.Arrange(root, Size, Size);
+        surface.Frame(16);
+        box.Opacity = 1;
+        var frame = surface.Frame(32);
+        Assert.True(IsLime(frame.GetPixel(50, 30)), $"{frame.GetPixel(50, 30)}");
+        Assert.Equal(0, frame.GetPixel(72, 27).Alpha);
+    }
+
+    [Fact]
+    public void ACoreBadgeFollowsSchemeChangesAndIsEnabled()
+    {
+        var previous = SkUiColorScheme.Current;
+        try
+        {
+            var light = new LightSkUiColorScheme();
+            SkUiColorScheme.Current = light;
+            var core = new SkUiCoreBox().SetColor(Colors.Red).SetBadgeText("");
+            core.Badge!.SetDotSize(10);
+            var host = new SkUiCoreHost { WidthRequest = 40, HeightRequest = 40, HorizontalOptions = LayoutOptions.Start, VerticalOptions = LayoutOptions.Start, ClipToBounds = false }
+                .SetContent(core);
+            var root = new SkUiContentView { Padding = 30, Content = host };
+            using var surface = new SkUiTestSurface(root, Size, Size);
+            Assert.Equal(SkUiToggleDrawing.ToSkColor(light.BadgeBackground), surface.Frame().GetPixel(70, 30));
+            var dark = new DarkSkUiColorScheme();
+            SkUiColorScheme.Current = dark;
+            SkUiRenderInvalidation.MarkLookChanged(root); // what a live surface does on CurrentChanged
+            Assert.Equal(SkUiToggleDrawing.ToSkColor(dark.BadgeBackground), surface.Frame(16).GetPixel(70, 30));
+
+            var recorded = surface.RecordedPictures;
+            core.SetIsEnabled(false); // the box's content and its badge
+            surface.Frame(32);
+            Assert.Equal(recorded + 2, surface.RecordedPictures);
+        }
+        finally
+        {
+            SkUiColorScheme.Current = previous;
+        }
+    }
+
+    [Fact]
     public void ABadgeOfAViewThatLeavesIsReleased()
     {
         var (root, box) = DotScene();

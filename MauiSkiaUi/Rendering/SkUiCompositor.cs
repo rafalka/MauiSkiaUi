@@ -74,7 +74,7 @@ internal sealed class SkUiRenderUpdate(SkUiRenderNode node)
     public SKPicture? Before;
     public SKPicture? After;
 
-    /// <summary><see cref="Adornment"/> replaces the node's adornment picture (recorded on its own, or with the content).</summary>
+    /// <summary><see cref="Adornment"/> replaces the node's adornment picture (recorded on its own, or with the content when that moved it).</summary>
     public bool HasAdornment;
     public SKPicture? Adornment;
     public SkUiRenderNode[]? Children;
