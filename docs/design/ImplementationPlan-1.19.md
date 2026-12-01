@@ -165,7 +165,7 @@
     - A Core tree and an SkUi\* tree made before `SkUiColorScheme.Current` changes draw the new scheme's pixels after it, and keep set colors.
     - `TwinParityTests` (defaults read the same on both layers).
     - Benches `core-labels`, `skui-labels`, `skui-chips` within noise (a `??` per paint).
-- **C2 Follow the OS theme (S):** `FollowSystemTheme`, through `Application.RequestedThemeChanged`; a headless test with a fake theme source.
+- **C2 Follow the OS theme (S). Done 1 December 2026:** `FollowSystemTheme` (and `SkUiOptions.FollowSystemTheme`), through `Application.RequestedThemeChanged`, re-applied when the look is replaced and when the first surface connects after the `Application` appears; `FollowSystemThemeTests` (a fake theme source, and MAUI's `Application` with `UserAppTheme`). An OS dark-mode switch on a device is not checked yet.
 - **C3 Platform accent (S–M):** `SkUiPlatformColors.Accent` on Android, Windows and Mac Catalyst (listeners for the system's changes), `UseSystemAccent`. On Android without dynamic color, the app theme's `colorPrimary` (D14, G9). Headless tests cover the plumbing; the colors themselves are a device check.
 - **C4 Per-tree schemes (M, cut line):** `ColorScheme` on views and nodes, scoped like looks; a gallery page with a light card in a dark page.
 

@@ -79,6 +79,14 @@ protected override void OnPaintContent(SKCanvas canvas) =>
 
 Scheme defaults are resolved when painting, on both layers: a color property whose default is a scheme token stores "not set" (`null`) until the app sets it, and the control reads the token from `Current` each time it draws (`?? SkUiColors.Accent`). Getters keep their non-null types and return the current scheme's color while the property is not set; `GetValue` on an unset SkUi\* color returns `null`. Setting a color property to `null` (CLR setter, XAML `{x:Null}`, a binding) brings back the default; the fluent `SetX` setters still throw on `null`. Where platforms differ the default comes from the look (`SkUiLook.DefaultSliderThumbColor`: white on iOS and the Mac). Replacing `Current` raises `CurrentChanged`, and a token changed in place on the current scheme (`SkUiColorScheme.Current.Accent = …`) raises its instance `Changed`; on both, live surfaces re-measure and redraw their drawn trees, so trees made before a dark-mode switch follow it and keep the colors the app set. Links in HTML take the accent unless their markup colors them. Per-control and per-tree schemes are not implemented ([roadmap](Roadmap.md#looks-colors-and-motion)).
 
+## Following the app theme
+
+`SkUiColorScheme.FollowSystemTheme = true` (or `UseSkiaUi(options => options.FollowSystemTheme = true)`, which applies it after `options.Look`) makes `Current` the app-wide look's `GetColorScheme(isDark)` for MAUI's `Application.RequestedTheme`: the OS theme, or the app's `UserAppTheme` when set. It applies the theme when turned on, again when the first surface connects if the `Application` did not exist yet (`UseSkiaUi` runs before the App is created), and whenever MAUI raises `RequestedThemeChanged` or `SkUiLook.Current` is replaced. Looks that do not derive from `DefaultSkUiLook` get `LightSkUiColorScheme` / `DarkSkUiColorScheme`. Default `false`: apps that decide the scheme themselves keep doing so.
+
+- A scheme the app sets in `Current` while following stays until the next theme or look change; turn it off to keep one.
+- Controls read the scheme when they draw (above), so trees made before a switch follow it and keep the colors the app set. `AppThemeBinding` on the app's own colors keeps working as in MAUI.
+- Changing a token of a built-in scheme (`IosSkUiColorScheme.Dark.Accent = …`) changes it for every app-wide use; derive a scheme instead and pick it in a look's `GetColorScheme` override.
+
 ## Relationship to FR-12 and FR-18
 
 ```
@@ -109,4 +117,4 @@ Core and MAUI-compatible controls **must** resolve the same scheme so dual-layer
 
 - Replacing MAUI `Style` for per-control customization (FR-12 remains).
 - Implementing full Material / Cupertino token graphs.
-- Automatically mirroring the OS light / dark mode: the app sets the scheme (see [ControlLook.md](ControlLook.md#built-in-looks)).
+- Mirroring the OS light / dark mode by default: it is opt-in ([below](#following-the-app-theme)); otherwise the app sets the scheme.

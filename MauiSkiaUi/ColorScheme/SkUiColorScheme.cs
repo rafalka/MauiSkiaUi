@@ -8,11 +8,11 @@ namespace MauiSkiaUi;
 /// </summary>
 /// <remarks>
 /// Explicit control property values (fluent <c>Set*</c>, XAML, or MAUI styles) win over scheme
-/// defaults. Instance fields snapshot <see cref="Current"/> at construction; paint-time reads of
-/// tokens via <see cref="SkUiColors"/> or <see cref="Current"/> pick up later scheme changes on the
-/// next paint. After swapping <see cref="Current"/>, invalidate the SkiaUi tree (measure/paint).
+/// defaults. Controls read the defaults from <see cref="Current"/> when they draw, so replacing it, or
+/// changing a token of it in place, redraws live surfaces with the new colors.
+/// <see cref="FollowSystemTheme"/> picks the look's light or dark scheme from the app theme.
 /// </remarks>
-public class SkUiColorScheme
+public partial class SkUiColorScheme
 {
     private static SkUiColorScheme? _current;
     private Color _accent = Color.FromArgb("#087F83");
