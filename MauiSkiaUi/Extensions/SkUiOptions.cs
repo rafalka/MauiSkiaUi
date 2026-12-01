@@ -29,6 +29,13 @@ public sealed class SkUiOptions
     public bool? FollowSystemTheme { get; set; }
 
     /// <summary>
+    /// Gives the scheme <see cref="FollowSystemTheme"/> picks the system accent (<see cref="SkUiColorScheme.UseSystemAccent"/>:
+    /// Android's dynamic color or the app theme's <c>colorPrimary</c>, the Windows and Mac accent colors); <c>null</c>:
+    /// unchanged (by default off).
+    /// </summary>
+    public bool? UseSystemAccent { get; set; }
+
+    /// <summary>
     /// Exposes every drawn <c>AutomationId</c> to UI-test drivers (<see cref="SkUiAccessibility.ExposeAutomationIds"/>); <c>null</c>:
     /// unchanged (by default off). Turn it on in UI-test builds only.
     /// </summary>

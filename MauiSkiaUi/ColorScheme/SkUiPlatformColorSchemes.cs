@@ -47,7 +47,7 @@ public sealed class IosSkUiColorScheme : SkUiColorScheme
 }
 
 /// <summary>macOS's system colors (the default blue accent, the window background and label colors), light and dark.</summary>
-/// <remarks>Mutable tokens as any scheme; the shared <see cref="Light"/> and <see cref="Dark"/> instances are for assigning to <see cref="SkUiColorScheme.Current"/>, new instances (or <see cref="WithAccent"/>) for customizing. The user's accent color choice is not read; pass it to WithAccent.</remarks>
+/// <remarks>Mutable tokens as any scheme; the shared <see cref="Light"/> and <see cref="Dark"/> instances are for assigning to <see cref="SkUiColorScheme.Current"/>, new instances (or <see cref="WithAccent"/>) for customizing. The user's accent color is read only with <see cref="SkUiColorScheme.UseSystemAccent"/> (or pass it to WithAccent).</remarks>
 public sealed class MacSkUiColorScheme : SkUiColorScheme
 {
     /// <summary>Shared light instance.</summary>
@@ -93,7 +93,7 @@ public sealed class MacSkUiColorScheme : SkUiColorScheme
 }
 
 /// <summary>Material 2's baseline colors (the primary purple, white surfaces, black text at Material's opacities), light and dark.</summary>
-/// <remarks>Mutable tokens as any scheme; the shared <see cref="Light"/> and <see cref="Dark"/> instances are for assigning to <see cref="SkUiColorScheme.Current"/>, new instances (or <see cref="WithAccent"/>) for customizing. MAUI's Android controls take the app theme's <c>colorPrimary</c>: pass it to WithAccent.</remarks>
+/// <remarks>Mutable tokens as any scheme; the shared <see cref="Light"/> and <see cref="Dark"/> instances are for assigning to <see cref="SkUiColorScheme.Current"/>, new instances (or <see cref="WithAccent"/>) for customizing. MAUI's Android controls take the app theme's <c>colorPrimary</c>: <see cref="SkUiColorScheme.UseSystemAccent"/> reads it (Android 12+: the dynamic color), or pass it to WithAccent.</remarks>
 public sealed class AndroidSkUiColorScheme : SkUiColorScheme
 {
     /// <summary>Shared light instance.</summary>
@@ -135,7 +135,7 @@ public sealed class AndroidSkUiColorScheme : SkUiColorScheme
 }
 
 /// <summary>Material 3's baseline color roles (primary, surface, on-surface, outline), light and dark.</summary>
-/// <remarks>Mutable tokens as any scheme; the shared <see cref="Light"/> and <see cref="Dark"/> instances are for assigning to <see cref="SkUiColorScheme.Current"/>, new instances (or <see cref="WithAccent"/>) for customizing. Android 12+ dynamic color is not read; pass the system's primary to WithAccent.</remarks>
+/// <remarks>Mutable tokens as any scheme; the shared <see cref="Light"/> and <see cref="Dark"/> instances are for assigning to <see cref="SkUiColorScheme.Current"/>, new instances (or <see cref="WithAccent"/>) for customizing. Android 12+ dynamic color is read only with <see cref="SkUiColorScheme.UseSystemAccent"/> (or pass the system's primary to WithAccent).</remarks>
 public sealed class AndroidMaterial3SkUiColorScheme : SkUiColorScheme
 {
     /// <summary>Shared light instance.</summary>
@@ -177,7 +177,7 @@ public sealed class AndroidMaterial3SkUiColorScheme : SkUiColorScheme
 }
 
 /// <summary>Fluent's colors (the default blue accent, the solid background and text fill colors), light and dark.</summary>
-/// <remarks>Mutable tokens as any scheme; the shared <see cref="Light"/> and <see cref="Dark"/> instances are for assigning to <see cref="SkUiColorScheme.Current"/>, new instances (or <see cref="WithAccent"/>) for customizing. The user's Windows accent color is not read; pass it to WithAccent.</remarks>
+/// <remarks>Mutable tokens as any scheme; the shared <see cref="Light"/> and <see cref="Dark"/> instances are for assigning to <see cref="SkUiColorScheme.Current"/>, new instances (or <see cref="WithAccent"/>) for customizing. The user's Windows accent color is read only with <see cref="SkUiColorScheme.UseSystemAccent"/> (or pass it to WithAccent).</remarks>
 public sealed class WindowsSkUiColorScheme : SkUiColorScheme
 {
     /// <summary>Shared light instance.</summary>

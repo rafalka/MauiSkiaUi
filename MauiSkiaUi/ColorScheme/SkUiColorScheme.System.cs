@@ -3,6 +3,8 @@ namespace MauiSkiaUi;
 public partial class SkUiColorScheme
 {
     private static bool _followSystemTheme;
+    private static bool _useSystemAccent;
+    private static (SkUiColorScheme Base, Color Accent, SkUiColorScheme Copy)? _accented; // the last scheme given the system accent
 
     /// <summary>
     /// Follows the app theme (decision D9 of plan 1.19): while <c>true</c>, <see cref="Current"/> is the app-wide look's
@@ -38,7 +40,37 @@ public partial class SkUiColorScheme
                 theme.Changed -= OnSystemThemeChanged;
                 SkUiLook.CurrentChanged -= OnSystemThemeChanged;
                 theme.Detach();
+                ForgetAccented();
             }
+        }
+    }
+
+    /// <summary>
+    /// While <see cref="FollowSystemTheme"/> is on, gives the scheme it picks the system accent
+    /// (<see cref="SkUiPlatformColors.GetAccent"/>: Android's dynamic color or the app theme's <c>colorPrimary</c>, the Windows
+    /// and Mac accent colors) instead of its own, and follows the system's changes of it. Default <c>false</c>: the platform
+    /// schemes keep their own accents. Where the platform has no accent (iOS) the scheme keeps its own.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="Current"/> is then a copy of the look's scheme with the accent replaced (control tokens that follow the
+    /// accent follow it too); a token changed later on the look's scheme is copied again. Set it on the UI thread.
+    /// </remarks>
+    public static bool UseSystemAccent
+    {
+        get => _useSystemAccent;
+        set
+        {
+            if (_useSystemAccent == value) return;
+            _useSystemAccent = value;
+            if (value)
+                SkUiPlatformColors.Changed += OnSystemThemeChanged;
+            else
+            {
+                SkUiPlatformColors.Changed -= OnSystemThemeChanged;
+                ForgetAccented();
+            }
+            if (_followSystemTheme)
+                ApplySystemTheme();
         }
     }
 
@@ -76,7 +108,40 @@ public partial class SkUiColorScheme
             ApplySystemTheme();
     }
 
-    private static void ApplySystemTheme() => Current = ForTheme(SkUiLook.App, SystemTheme.IsDark);
+    private static void ApplySystemTheme()
+    {
+        var isDark = SystemTheme.IsDark;
+        var scheme = ForTheme(SkUiLook.App, isDark);
+        if (_useSystemAccent && SkUiPlatformColors.GetAccent(isDark) is { } accent && !accent.Equals(scheme.Accent))
+            scheme = WithSystemAccent(scheme, accent);
+        Current = scheme;
+    }
+
+    /// <summary>A copy of <paramref name="scheme"/> with <paramref name="accent"/>: the same copy while neither changes.</summary>
+    private static SkUiColorScheme WithSystemAccent(SkUiColorScheme scheme, Color accent)
+    {
+        if (_accented is { } last && ReferenceEquals(last.Base, scheme) && last.Accent.Equals(accent))
+            return last.Copy;
+        ForgetAccented();
+        var copy = scheme.CopyWithAccent(accent);
+        scheme.Changed += OnAccentedBaseChanged; // a token changed on the look's scheme: copy it again
+        _accented = (scheme, accent, copy);
+        return copy;
+    }
+
+    private static void ForgetAccented()
+    {
+        if (_accented is { } last)
+            last.Base.Changed -= OnAccentedBaseChanged;
+        _accented = null;
+    }
+
+    private static void OnAccentedBaseChanged(object? sender, EventArgs args)
+    {
+        ForgetAccented();
+        if (_followSystemTheme && _useSystemAccent)
+            ApplySystemTheme();
+    }
 }
 
 /// <summary>The theme <see cref="SkUiColorScheme.FollowSystemTheme"/> follows.</summary>

@@ -87,6 +87,20 @@ Scheme defaults are resolved when painting, on both layers: a color property who
 - Controls read the scheme when they draw (above), so trees made before a switch follow it and keep the colors the app set. `AppThemeBinding` on the app's own colors keeps working as in MAUI.
 - Changing a token of a built-in scheme (`IosSkUiColorScheme.Dark.Accent = …`) changes it for every app-wide use; derive a scheme instead and pick it in a look's `GetColorScheme` override.
 
+### The system accent
+
+`SkUiColorScheme.UseSystemAccent = true` (or `options.UseSystemAccent = true`) gives the scheme `FollowSystemTheme` picks the accent the user chose in the OS, `SkUiPlatformColors.GetAccent(isDark)`, and follows the system's changes of it (`SkUiPlatformColors.Changed`). `Current` is then a copy of the look's scheme with the accent replaced, so control tokens that follow the accent (iOS and Mac button text, Android's filled buttons and spinner) follow it too; a token changed later on the look's scheme is copied again. Without `FollowSystemTheme` it does nothing; where the platform has no accent the scheme keeps its own.
+
+| Platform | `GetAccent(isDark)` | Changes noticed |
+| --- | --- | --- |
+| Android 12+ | The dynamic color palette: `system_accent1_600` (light), `system_accent1_200` (dark), Material 3's primary | Configuration changes (a new wallpaper palette) |
+| Android 11 and earlier | The app theme's `colorPrimary` (MAUI's native controls take it) | – |
+| Windows | `UISettings` accent: `AccentDark1` (light), `AccentLight2` (dark), as WinUI's accent fill | `ColorValuesChanged` |
+| Mac Catalyst | The system tint, which Catalyst resolves to the accent chosen in System Settings | `NSSystemColorsDidChangeNotification`, app activation |
+| iOS | `null`: no system accent | – |
+
+Checked on devices (1 December 2026): Mac Catalyst on macOS 26 reads `#0088FF` / `#0091FF` (the default blue), an Android 37 emulator its wallpaper palette. Not yet checked: Windows, Android before 12, and the change notifications on every platform.
+
 ## Relationship to FR-12 and FR-18
 
 ```

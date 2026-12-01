@@ -30,7 +30,7 @@ public partial class SkUiColorScheme
 
     private static readonly SkUiWeakEvent _currentChanged = new();
     private static readonly SkUiWeakEvent CurrentTokenSet = new();
-    private readonly SkUiWeakEvent _changed = new();
+    private SkUiWeakEvent _changed = new(); // not readonly: CopyWithAccent gives the copy its own
 
     /// <summary>Raised after <see cref="Current"/> is replaced.</summary>
     /// <remarks>Subscribers are not kept alive by the event (a page that forgets to unsubscribe can still be collected).</remarks>
@@ -202,6 +202,19 @@ public partial class SkUiColorScheme
         if (Equals(field, value)) return;
         field = value;
         OnTokenChanged();
+    }
+
+    /// <summary>
+    /// A copy of this scheme of the same type with <paramref name="accent"/> (control tokens that follow the accent follow the
+    /// new one), with its own <see cref="Changed"/> subscribers (none). A shallow copy: fields a subclass adds are shared.
+    /// </summary>
+    internal SkUiColorScheme CopyWithAccent(Color accent)
+    {
+        ArgumentNullException.ThrowIfNull(accent);
+        var copy = (SkUiColorScheme)MemberwiseClone();
+        copy._changed = new SkUiWeakEvent();
+        copy._accent = accent;
+        return copy;
     }
 
     private void OnTokenChanged()

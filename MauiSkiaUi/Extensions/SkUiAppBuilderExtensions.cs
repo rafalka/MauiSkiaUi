@@ -20,7 +20,8 @@ public static class SkUiAppBuilderExtensions
     /// (pickers) show their popups with (<see cref="SkUiOptions.PopupPresenter"/>, the same as <see cref="SkUiPopups.Presenter"/>)
     /// the look (<see cref="SkUiOptions.Look"/>, the same as <see cref="SkUiLook.Current"/>) and SkiaUi's own texts
     /// (<see cref="SkUiOptions.Strings"/>, the same as <see cref="SkUiStrings.Current"/>), whether the color scheme follows the
-    /// app theme (<see cref="SkUiOptions.FollowSystemTheme"/>, the same as <see cref="SkUiColorScheme.FollowSystemTheme"/>) and
+    /// app theme (<see cref="SkUiOptions.FollowSystemTheme"/>, the same as <see cref="SkUiColorScheme.FollowSystemTheme"/>) with the
+    /// system accent (<see cref="SkUiOptions.UseSystemAccent"/>), and
     /// whether UI tests find every drawn <c>AutomationId</c> (<see cref="SkUiOptions.ExposeAutomationIds"/>).
     /// </summary>
     public static MauiAppBuilder UseSkiaUi(this MauiAppBuilder builder, Action<SkUiOptions> configure)
@@ -34,6 +35,8 @@ public static class SkUiAppBuilderExtensions
             SkUiLook.Current = look;
         if (options.Strings is { } strings)
             SkUiStrings.Current = strings;
+        if (options.UseSystemAccent is { } useSystemAccent)
+            SkUiColorScheme.UseSystemAccent = useSystemAccent;
         if (options.FollowSystemTheme is { } followSystemTheme)
             SkUiColorScheme.FollowSystemTheme = followSystemTheme; // after the look: it picks that look's scheme
         if (options.ExposeAutomationIds is { } exposeAutomationIds)

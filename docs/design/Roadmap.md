@@ -246,7 +246,7 @@ Taken up when a real app needs it, roughly in this order within each area. Items
 
 ### Looks, colors and motion
 
-- Per-tree color schemes (looks already work per tree); reading the device's dynamic color (Android 12+), the Windows and Mac accent colors into the schemes: planned for [1.19](#1190-value-inputs-colors-that-follow-the-system-lists-and-the-sheet-finished-planned).
+- Per-tree color schemes (looks already work per tree): planned for [1.19](#1190-value-inputs-colors-that-follow-the-system-lists-and-the-sheet-finished-planned).
 - Transitions: several ripples at once, opt-in render-thread painters; render-thread animation of shadow properties.
 
 ### Accessibility

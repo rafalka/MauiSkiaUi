@@ -294,6 +294,7 @@ builder.UseSkiaUi(options =>
 {
     options.Look = DefaultSkUiLook.ForCurrentPlatform();
     options.FollowSystemTheme = true; // or set SkUiColorScheme.Current yourself
+    options.UseSystemAccent = true;   // optional: the accent the user chose (Android, Windows, Mac)
 });
 ```
 

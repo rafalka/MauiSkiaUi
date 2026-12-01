@@ -13,10 +13,13 @@ public sealed class FollowSystemThemeTests : IDisposable
     private readonly SkUiLook _look = SkUiLook.Current;
     private readonly ISkUiSystemTheme _source = SkUiColorScheme.SystemTheme;
     private readonly Application? _app = Application.Current;
+    private readonly ISkUiPlatformAccent _accentSource = SkUiPlatformColors.Source;
 
     public void Dispose()
     {
         SkUiColorScheme.FollowSystemTheme = false;
+        SkUiColorScheme.UseSystemAccent = false;
+        SkUiPlatformColors.Source = _accentSource;
         SkUiColorScheme.SystemTheme = _source;
         SkUiLook.Current = _look;
         SkUiColorScheme.Current = _scheme;
@@ -45,6 +48,99 @@ public sealed class FollowSystemThemeTests : IDisposable
             IsDark = isDark;
             Changed?.Invoke(this, EventArgs.Empty);
         }
+    }
+
+    private sealed class FakeAccent : ISkUiPlatformAccent
+    {
+        public Color? Light { get; set; } = Colors.Orange;
+        public Color? Dark { get; set; } = Colors.Gold;
+        public Color? GetAccent(bool isDark) => isDark ? Dark : Light;
+    }
+
+    [Fact]
+    public void TheSystemAccentReplacesTheFollowedSchemesAccent()
+    {
+        var theme = new FakeTheme();
+        var accent = new FakeAccent();
+        SkUiColorScheme.SystemTheme = theme;
+        SkUiPlatformColors.Source = accent;
+        SkUiLook.Current = new IosSkUiLook();
+        SkUiColorScheme.UseSystemAccent = true;
+        SkUiColorScheme.FollowSystemTheme = true;
+
+        var light = Assert.IsType<IosSkUiColorScheme>(SkUiColorScheme.Current); // a copy of the look's scheme
+        Assert.NotSame(IosSkUiColorScheme.Light, light);
+        Assert.Equal(Colors.Orange, light.Accent);
+        Assert.Equal(Colors.Orange, light.ButtonForeground); // iOS buttons follow the accent
+        Assert.Equal(IosSkUiColorScheme.Light.DefaultBackground, light.DefaultBackground);
+        Assert.Equal(Color.FromArgb("#007AFF"), IosSkUiColorScheme.Light.Accent); // the shared scheme is left as it was
+
+        theme.Switch(isDark: true);
+        Assert.Equal(Colors.Gold, SkUiColorScheme.Current.Accent);
+        Assert.Equal(IosSkUiColorScheme.Dark.DefaultBackground, SkUiColorScheme.Current.DefaultBackground);
+
+        var dark = SkUiColorScheme.Current;
+        theme.Switch(isDark: true); // nothing changed: the same copy, no redraw
+        Assert.Same(dark, SkUiColorScheme.Current);
+
+        accent.Dark = Colors.Teal; // the user picked another accent
+        SkUiPlatformColors.NotifyChanged();
+        Assert.Equal(Colors.Teal, SkUiColorScheme.Current.Accent);
+
+        accent.Dark = null; // none to read: the scheme's own
+        SkUiPlatformColors.NotifyChanged();
+        Assert.Same(IosSkUiColorScheme.Dark, SkUiColorScheme.Current);
+
+        accent.Dark = Colors.Teal;
+        SkUiColorScheme.UseSystemAccent = false;
+        Assert.Same(IosSkUiColorScheme.Dark, SkUiColorScheme.Current);
+    }
+
+    [Fact]
+    public void ATokenChangedOnTheLooksSchemeIsCopiedAgain()
+    {
+        SkUiColorScheme.SystemTheme = new FakeTheme();
+        SkUiPlatformColors.Source = new FakeAccent();
+        var scheme = new LightSkUiColorScheme();
+        SkUiLook.Current = new SchemeLook(scheme);
+        SkUiColorScheme.UseSystemAccent = true;
+        SkUiColorScheme.FollowSystemTheme = true;
+        Assert.Equal(Colors.Orange, SkUiColorScheme.Current.Accent);
+
+        var redraws = 0;
+        EventHandler counted = (_, _) => redraws++;
+        SkUiColorScheme.CurrentChanged += counted;
+        try
+        {
+            scheme.Muted = Colors.Pink;
+            Assert.Equal(Colors.Pink, SkUiColorScheme.Current.Muted);
+            Assert.Equal(Colors.Orange, SkUiColorScheme.Current.Accent);
+            Assert.Equal(1, redraws);
+
+            SkUiColorScheme.Current.Error = Colors.Black; // a token of the copy: not the look's scheme
+            Assert.NotEqual(Colors.Black, scheme.Error);
+        }
+        finally
+        {
+            SkUiColorScheme.CurrentChanged -= counted;
+        }
+    }
+
+    [Fact]
+    public void TheSystemAccentNeedsFollowSystemTheme()
+    {
+        SkUiPlatformColors.Source = new FakeAccent();
+        var mine = new LightSkUiColorScheme();
+        SkUiColorScheme.Current = mine;
+        SkUiColorScheme.UseSystemAccent = true;
+        SkUiPlatformColors.NotifyChanged();
+        Assert.Same(mine, SkUiColorScheme.Current);
+    }
+
+    /// <summary>A look that pairs both themes with one scheme.</summary>
+    private sealed class SchemeLook(SkUiColorScheme scheme) : DefaultSkUiLook
+    {
+        public override SkUiColorScheme GetColorScheme(bool isDark) => scheme;
     }
 
     [Fact]
