@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using MauiSkiaUi.Core;
 using Xunit;
 
@@ -248,14 +249,17 @@ public sealed class FontScalingTests : IDisposable
     }
 
     [Fact]
-    public void SizesAreReadFromManyThreadsWhileTheScaleChanges()
+    public async Task SizesAreReadFromManyThreadsWhileTheScaleChanges()
     {
         var scale = new[] { 1.25 };
         SkUiFontScaling.SystemScaleForTests = size => size * Volatile.Read(ref scale[0]);
         var sizes = Enumerable.Range(1, 64).Select(i => (double)i).ToArray();
+        var wrong = new ConcurrentQueue<string>();
+        using var readersStarted = new CountdownEvent(4);
 
         var writer = Task.Run(() =>
         {
+            readersStarted.Wait(TimeSpan.FromSeconds(10));
             for (var i = 0; i < 2000; i++)
             {
                 Volatile.Write(ref scale[0], i % 2 == 0 ? 2 : 1.25);
@@ -264,17 +268,21 @@ public sealed class FontScalingTests : IDisposable
             Volatile.Write(ref scale[0], 2);
             SkUiFontScaling.SystemScaleForTests = SkUiFontScaling.SystemScaleForTests;
         });
-        Parallel.For(0, 4, _ =>
+        var readers = Enumerable.Range(0, 4).Select(_ => Task.Run(() =>
         {
-            while (!writer.IsCompleted)
+            readersStarted.Signal();
+            do
                 foreach (var size in sizes)
                 {
                     var scaled = SkUiFontScaling.ScaleFontSize(size); // the same product either way: exact
-                    Assert.True(scaled == size * 1.25 || scaled == size * 2, $"{size} read as {scaled}");
+                    if (scaled != size * 1.25 && scaled != size * 2)
+                        wrong.Enqueue($"{size} read as {scaled}");
                 }
-        });
-        writer.Wait();
+            while (!writer.IsCompleted);
+        }));
+        await Task.WhenAll([writer, .. readers]);
 
+        Assert.Empty(wrong);
         // A size read at the old scale and stored after the last change would read back here.
         foreach (var size in sizes)
             Assert.Equal(size * 2, SkUiFontScaling.ScaleFontSize(size));

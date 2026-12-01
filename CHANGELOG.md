@@ -24,7 +24,6 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 ### Other
 
 - Text sizes are scaled without a lock: `SkUiFontScaling.ScaleFontSize`, which every text style build calls (labels, buttons, pickers, steppers, chips, tab strips, badges, on both layers), read its cache of system-scaled sizes under a lock, also for hits. The cache is now a lock-free dictionary, replaced (not cleared) when the text size changes so a size read just before a change is not kept after it; where there is no system text size (headless, tests), nothing is looked up. `scripts/bench.sh` headless: `core-labels-update` updates about 10% faster, the other label scenarios within noise.
-
 - **`GetValue` on an unset SkUi\* color property returns `null`** instead of the scheme's color at creation; the CLR getters still return the current scheme's color ([ColorScheme.md](docs/design/ColorScheme.md#resolution)).
 
 ## 1.19.0-Prerelease01
