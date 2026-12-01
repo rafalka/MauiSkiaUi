@@ -291,7 +291,8 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
         _arrangeDirty = true;
         if (_effects is { } effects)
             effects.PaintVersion++;
-        SkUiRenderInvalidation.Mark(this, SkUiRenderDirty.Content);
+        // The badge's colors, sizes and font come from the scheme and the look too.
+        SkUiRenderInvalidation.Mark(this, _badge is null ? SkUiRenderDirty.Content : SkUiRenderDirty.Content | SkUiRenderDirty.Adornment);
     }
 
     SkUiAnimationClock? ISkUiTransitionHost.TransitionClock => _renderState is { HasCommitted: true } ? AnimationClock : null;
@@ -1103,6 +1104,8 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
         if (propertyName == nameof(IsEnabled))
         {
             InvalidatePaint();
+            if (_badge is not null)
+                InvalidateRender(SkUiRenderDirty.Adornment); // a look may draw a disabled view's badge dimmed
             if (_coreRoots is { } coreRoots)
                 for (var index = 0; index < coreRoots.Count; index++)
                     coreRoots[index].RefreshIsEnabled();

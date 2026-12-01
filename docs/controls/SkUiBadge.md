@@ -88,7 +88,7 @@ On an edge, the badge's inner edge sits (1 − `Overhang`) badge heights inside 
 
 ## Screen readers
 
-While a badge shows, screen readers hear its `SemanticDescription`, or else its text, after the view's name: "Messages, 3". A dot is silent unless it has a `SemanticDescription` ("Messages, new"). A change of the badge updates the name. To announce changes, use a live region ([Accessibility.md](../design/Accessibility.md)).
+While a badge shows, screen readers hear its `SemanticDescription`, or else its text, after the view's name: "Messages, 3". A dot is silent unless it has a `SemanticDescription` ("Messages, new"). A change of the badge updates the name. The badge is read with an element: a view with a name or an action (a button, a label with text, a view with `SemanticProperties.Description`), or a group that reads its children (a tappable card). On a view that is none of these (an image without a description, a plain container on the page) it is not read, and on a view hidden from screen readers (`AutomationProperties.IsInAccessibleTree="False"`) neither. To announce changes, use a live region ([Accessibility.md](../design/Accessibility.md)).
 
 ## Limits
 

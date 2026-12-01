@@ -117,9 +117,18 @@ public sealed class BadgeTests
         Assert.Equal(recorded + 2, surface.RecordedPictures);
         Assert.True(AdornmentBounds(box).Width > narrow.Width);
         Assert.Equal(narrow.Left, AdornmentBounds(box).Left); // it grows away from the view
-        box.Color = Colors.Blue; // the content records the badge with it
+        box.Color = Colors.Blue; // a content change that leaves the badge in place keeps its picture
         surface.Frame(48);
-        Assert.Equal(recorded + 4, surface.RecordedPictures);
+        Assert.Equal(recorded + 3, surface.RecordedPictures);
+        var before = AdornmentBounds(box);
+        box.WidthRequest = 30; // a new size moves it: both record
+        SkUiTestHelpers.Arrange(root, Size, Size);
+        surface.Frame(64);
+        Assert.Equal(recorded + 5, surface.RecordedPictures);
+        Assert.Equal(before.Left - 10, AdornmentBounds(box).Left);
+        root.IsEnabled = false; // IsEnabled reaches the badge (a look may dim it): the root's and the box's content, the badge
+        surface.Frame(96);
+        Assert.Equal(recorded + 8, surface.RecordedPictures);
     }
 
     [Fact]
@@ -597,6 +606,22 @@ public sealed class BadgeTests
         SkUiBadge.SetIsVisible(button, true);
         SemanticProperties.SetDescription(button, "Messages");
         Assert.Equal("Messages, new", ButtonLabel(root));
+    }
+
+    [Fact]
+    public void AHiddenViewsBadgeIsNotReadByTheGroupAroundIt()
+    {
+        var card = new SkUiVerticalStackLayout { new SkUiLabel { Text = "Card" } };
+        card.Tapped += (_, _) => { };
+        var icon = new SkUiBox { WidthRequest = 20, HeightRequest = 20 };
+        SkUiBadge.SetText(icon, "3");
+        card.Children.Add(icon);
+        var root = new SkUiVerticalStackLayout { card };
+        SkUiTestHelpers.Arrange(root, 200, 200);
+        string? CardLabel() => SkUiSemanticsTree.Build(root).Flatten().Single(node => node.Label?.StartsWith("Card", StringComparison.Ordinal) == true).Label;
+        Assert.Equal("Card, 3", CardLabel()); // a container's badge is read by the group around it
+        AutomationProperties.SetIsInAccessibleTree(icon, false);
+        Assert.Equal("Card", CardLabel());
     }
 
     [Fact]

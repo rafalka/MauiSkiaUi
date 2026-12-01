@@ -53,6 +53,8 @@ internal sealed class SkUiRenderRecorder : IDisposable
             var sizeChanged = !state.HasCommitted
                 || props.Width != state.Committed.Width || props.Height != state.Committed.Height
                 || props.Overflow != state.Committed.Overflow;
+            // Exact: the same rectangle draws the same badge (its own changes mark Adornment).
+            var adornmentMoved = !state.HasCommitted || props.AdornmentBounds != state.Committed.AdornmentBounds;
             if (!state.HasCommitted || props != state.Committed)
             {
                 var explicitChanges = state.HasCommitted ? SkUiRenderProps.ChangedAnimatable(state.Committed, props) : 0;
@@ -69,14 +71,16 @@ internal sealed class SkUiRenderRecorder : IDisposable
                 state.HasCommitted = true;
             }
             var content = (dirty & SkUiRenderDirty.Content) != 0 || sizeChanged;
-            // The content's anchor (an image, the padding) may have moved: the adornment records again with it.
-            var adornment = content || (dirty & SkUiRenderDirty.Adornment) != 0;
-            if (adornment)
+            // The adornment records on its own changes, and when the content moved it (an image or text anchor, a new size);
+            // a content change that leaves it in place (a press, a transition frame) keeps its picture.
+            var adornment = (dirty & SkUiRenderDirty.Adornment) != 0 || sizeChanged || adornmentMoved;
+            if (content || adornment)
             {
                 if (props.IsSkipped && !FadesIn(state, props) && !RecordsTransparent(node, props))
                 {
-                    // Nothing visible to record; keep the request until the node can paint again.
-                    state.Dirty |= content ? SkUiRenderDirty.Content : SkUiRenderDirty.Adornment;
+                    // Nothing visible to record; keep the requests until the node can paint again.
+                    state.Dirty |= (content ? SkUiRenderDirty.Content : SkUiRenderDirty.None)
+                        | (adornment ? SkUiRenderDirty.Adornment : SkUiRenderDirty.None);
                 }
                 else
                 {
@@ -87,8 +91,11 @@ internal sealed class SkUiRenderRecorder : IDisposable
                         update.Before = Record(node, props.VisualBounds, Pass.Content);
                         update.After = node.HasOverlay ? Record(node, props.VisualBounds, Pass.Overlay) : null;
                     }
-                    update.HasAdornment = true;
-                    update.Adornment = node.HasAdornment ? Record(node, props.VisualBounds, Pass.Adornment) : null;
+                    if (adornment)
+                    {
+                        update.HasAdornment = true;
+                        update.Adornment = node.HasAdornment ? Record(node, props.VisualBounds, Pass.Adornment) : null;
+                    }
                 }
             }
         }

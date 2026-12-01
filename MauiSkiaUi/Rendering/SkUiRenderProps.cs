@@ -175,10 +175,13 @@ internal record struct SkUiRenderProps
     {
         get
         {
-            var visual = new SKRect(-Overflow.Left, -Overflow.Top, Width + Overflow.Right, Height + Overflow.Bottom);
+            var visual = BodyBounds;
             return AdornmentBounds.IsEmpty ? visual : SKRect.Union(visual, AdornmentBounds);
         }
     }
+
+    /// <summary>What the body draws: the layout rectangle and <see cref="Overflow"/>, without the adornment (the shadow's source).</summary>
+    public readonly SKRect BodyBounds => new(-Overflow.Left, -Overflow.Top, Width + Overflow.Right, Height + Overflow.Bottom);
 
     /// <summary>The node draws an adornment (<see cref="AdornmentBounds"/> is not empty).</summary>
     public readonly bool Adorned => !AdornmentBounds.IsEmpty;
@@ -191,7 +194,6 @@ internal record struct SkUiRenderProps
     /// else everything it draws.
     /// </summary>
     public readonly SKRect LayerBounds => ClipToBounds && Shadow is null && !Adorned ? Bounds : InkBounds;
-
 
     /// <summary>The opacity the node is drawn with: <see cref="Opacity"/> times <see cref="PressOpacity"/>.</summary>
     public readonly float DrawnOpacity => Opacity * PressOpacity;

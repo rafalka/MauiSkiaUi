@@ -414,7 +414,7 @@ internal sealed class SkUiSemanticsTree
                         childAbsorber = actionable || described ? new Absorber(element, collects: !described) { AutomationIdRoot = _info.AutomationIdRoot } : null;
                     }
                 }
-                else if (ownBadge is not null && absorber is { Collects: true })
+                else if (ownBadge is not null && absorber is { Collects: true } && _info.IsInAccessibleTree != false)
                     (absorber.Merged ??= []).Add(ownBadge); // a container's badge, read by the group around it
                 // Not an element of its own (absorbed, decorative, hidden from screen readers): its id would be lost to UI tests.
                 if (ReferenceEquals(element, parent) && !visible.IsEmpty && !ReferenceEquals(node, root)

@@ -1007,7 +1007,7 @@ internal sealed class SkUiCompositor : IDisposable
             }
             return;
         }
-        if (clip.Rect.Contains(node.Props.VisualBounds))
+        if (clip.Rect.Contains(node.Props.BodyBounds)) // the shadow leaves the adornment out
         {
             DrawShadow(canvas, node, shadow); // the clip cuts nothing it draws: the cached shadow serves
             return;
