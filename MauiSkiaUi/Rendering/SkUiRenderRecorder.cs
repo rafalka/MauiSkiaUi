@@ -44,7 +44,7 @@ internal sealed class SkUiRenderRecorder : IDisposable
         state.Dirty = SkUiRenderDirty.None;
         SkUiRenderUpdate? update = null;
 
-        if ((dirty & (SkUiRenderDirty.Props | SkUiRenderDirty.Content)) != 0 || !state.HasCommitted)
+        if ((dirty & (SkUiRenderDirty.Props | SkUiRenderDirty.Content | SkUiRenderDirty.Adornment)) != 0 || !state.HasCommitted)
         {
             var props = SkUiRenderProps.Default;
             node.GetRenderProps(ref props);
@@ -68,19 +68,27 @@ internal sealed class SkUiRenderRecorder : IDisposable
                 state.Committed = props;
                 state.HasCommitted = true;
             }
-            if ((dirty & SkUiRenderDirty.Content) != 0 || sizeChanged)
+            var content = (dirty & SkUiRenderDirty.Content) != 0 || sizeChanged;
+            // The content's anchor (an image, the padding) may have moved: the adornment records again with it.
+            var adornment = content || (dirty & SkUiRenderDirty.Adornment) != 0;
+            if (adornment)
             {
                 if (props.IsSkipped && !FadesIn(state, props) && !RecordsTransparent(node, props))
                 {
                     // Nothing visible to record; keep the request until the node can paint again.
-                    state.Dirty |= SkUiRenderDirty.Content;
+                    state.Dirty |= content ? SkUiRenderDirty.Content : SkUiRenderDirty.Adornment;
                 }
                 else
                 {
                     update ??= batch.NewUpdate(state.Node);
-                    update.HasContent = true;
-                    update.Before = Record(node, props.VisualBounds, overlay: false);
-                    update.After = node.HasOverlay ? Record(node, props.VisualBounds, overlay: true) : null;
+                    if (content)
+                    {
+                        update.HasContent = true;
+                        update.Before = Record(node, props.VisualBounds, Pass.Content);
+                        update.After = node.HasOverlay ? Record(node, props.VisualBounds, Pass.Overlay) : null;
+                    }
+                    update.HasAdornment = true;
+                    update.Adornment = node.HasAdornment ? Record(node, props.VisualBounds, Pass.Adornment) : null;
                 }
             }
         }
@@ -158,14 +166,18 @@ internal sealed class SkUiRenderRecorder : IDisposable
     private static bool RecordsTransparent(ISkUiRenderable node, in SkUiRenderProps props) =>
         props.IsVisible && props.Width > 0 && props.Height > 0 && node.RecordsWhenTransparent;
 
-    private SKPicture? Record(ISkUiRenderable node, SKRect cull, bool overlay)
+    private enum Pass : byte { Content, Overlay, Adornment }
+
+    private SKPicture? Record(ISkUiRenderable node, SKRect cull, Pass pass)
     {
         var canvas = _recorder.BeginRecording(cull);
         using var scope = SkUiLookScope.Enter(node);
-        if (overlay)
-            node.RecordOverlay(canvas);
-        else
-            node.RecordContent(canvas);
+        switch (pass)
+        {
+            case Pass.Overlay: node.RecordOverlay(canvas); break;
+            case Pass.Adornment: node.RecordAdornment(canvas); break;
+            default: node.RecordContent(canvas); break;
+        }
         var picture = _recorder.EndRecording();
         RecordedPictures++;
         if (picture.ApproximateOperationCount == 0)
@@ -279,6 +291,9 @@ internal static class SkUiImmediatePainter
                 _space = canvas.TotalMatrix;
             PaintBody(node, canvas, props);
             _space = space;
+            if (node.HasAdornment)
+                using (SkUiLookScope.Enter(node))
+                    node.RecordAdornment(canvas); // outside the node's clips, inside its transform and opacity
             return false;
         }
         finally

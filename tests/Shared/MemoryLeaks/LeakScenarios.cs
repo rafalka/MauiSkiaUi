@@ -60,6 +60,7 @@ public static class LeakScenarios
         new("CoreCarouselSwiped", Scrolling, "SkUiCoreCarouselView over a long-lived collection with a long-lived shared cover flow effect, an item factory and a linked SkUiCoreIndicatorView: swiped forward past the middle of its looping strip, the indicator set (a tap), the position set, items added and removed, pages of two, the effect switched, looping turned off and the end reached; closed mid-fling.", () => new CoreCarouselRun()),
         new("TabViewSwiped", Scrolling, "SkUiTabView with four tabs (a scrolled list, a template pane, a badge, a disabled tab with a long-lived icon) over a long-lived collection and command, header views from a strip template and one tab's own: swiped and flung across the panes, headers tapped, the selection set by code, a tab added and one removed (with its header view), the strip template replaced, the strip moved to the bottom with content widths; closed mid-fling.", () => new TabViewRun()),
         new("CoreTabViewSwiped", Scrolling, "SkUiCoreTabView with four tabs (a list of buttons with a long-lived command, a factory pane, a badge, a disabled tab with a long-lived icon), header nodes from a factory and one tab's own: swiped and flung across the panes, the selection set by code, a tab added and one removed (with its header node), the factory replaced, the strip moved to the bottom with content widths; closed mid-fling.", () => new CoreTabViewRun()),
+        new("BadgesShown", Controls, "Badges (SkUiBadge attached properties) on buttons with a long-lived icon and command in SkUiCollectionView rows over a long-lived collection (text bound to each item, set by a style), an image button and a Core image button with Core badges anchored to their images: the list flung so rows recycle, items replaced so badges change, a badge hidden and shown, a Core badge moved to another node, a badged button removed while shown; closed mid-fling.", () => new BadgesRun()),
         new("ChipsShown", Controls, "SkUiChipGroup and SkUiCoreChipGroup over a long-lived collection (input chips removed through a long-lived command and ChipRemoved, a filter group selecting several, a single-choice group in a scrolling row with edge padding), and chips with a long-lived icon, a badge and a long-lived command: chips tapped and removed, items added, the selection set by code, a group switched between wrapping and scrolling; closed with chips pressed.", () => new ChipsRun()),
         new("SheetOpenedAndClosed", Controls, "SkUiSheet placed on a page (a scrolled list inside, a title, an action button with a long-lived command, a one-way binding to a long-lived source) and sheets opened by SkUiSheet.ShowAsync over the surface: opened, dragged to the full detent and flung back, the inner list scrolled and handed over, a sheet placed before it opened over it and a dialog from that one's content, closed by the scrim, by Escape and with a result; a dialog shown and closed with a result; a picker opened through SkUiSheetPopupPresenter and dismissed; closed with a sheet open mid-motion.", () => new SheetRun()),
         new("SegmentedControlShown", Controls, "SkUiSegmentedControl and SkUiCoreSegmentedControl with segments (one with a long-lived icon) and a long-lived command, and over a long-lived collection (a long-lived display binding / a display function): segments tapped (the marker sliding), the selection set by code, a segment added, disabled and removed, an item added and one removed, the items replaced; closed while a marker slides.", () => new SegmentedControlRun()),
@@ -989,6 +990,91 @@ public static class LeakScenarios
 
         public override string? CheckInteraction() =>
             !_photoShown ? "The cached photo did not show." : !_photo!.IsShowingImage ? "The swapped photo did not show." : null;
+    }
+
+    private sealed class BadgesRun : LeakScenarioRun
+    {
+        private SkUiCollectionView? _list;
+        private SkUiImageButton? _bell;
+        private SkUiCoreImageButton? _coreBell;
+        private SkUiCoreBox? _coreDot;
+        private SkUiCoreBadge? _coreBadge;
+        private SkUiVerticalStackLayout? _stack;
+        private SkUiButton? _removed;
+        private int _taps;
+
+        public override View Build(LeakScenarioContext context)
+        {
+            LeakItems.Shared.Clear();
+            for (var index = 0; index < 60; index++)
+                LeakItems.Shared.Add((index * 7 % 120).ToString(System.Globalization.CultureInfo.InvariantCulture));
+            var badged = new Style(typeof(SkUiButton))
+            {
+                Setters =
+                {
+                    new Setter { Property = SkUiBadge.AnchorProperty, Value = SkUiBadgeAnchor.Image },
+                    new Setter { Property = SkUiBadge.ColorProperty, Value = LeakColors.Accent },
+                }
+            };
+            _list = context.Track(new SkUiCollectionView
+            {
+                ItemsSource = LeakItems.Shared,
+                HeightRequest = 240,
+                ItemTemplate = new DataTemplate(() =>
+                {
+                    var button = context.Track(new SkUiButton
+                    {
+                        Text = "Inbox", ImageSource = LeakIcons.Shared, Command = LeakCommands.Shared, Style = badged, Margin = new Thickness(12, 8),
+                    }, "badged row");
+                    button.SetBinding(SkUiBadge.TextProperty, static (string count) => count);
+                    return button;
+                })
+            }, "badged list");
+            _bell = context.Track(new SkUiImageButton { Source = LeakIcons.Shared, WidthRequest = 40, HeightRequest = 40, Command = LeakCommands.Shared }, "badged image button");
+            SkUiBadge.SetText(_bell, "");
+            SkUiBadge.SetAnchor(_bell, SkUiBadgeAnchor.Image);
+            _coreBadge = context.Track(new SkUiCoreBadge().SetText("9+").SetAnchor(SkUiBadgeAnchor.Image).SetBorderWidth(1.5), "core badge");
+            _coreBell = context.Track(new SkUiCoreImageButton().SetBadge(_coreBadge), "core badged image button");
+            _coreBell.SetSource(LeakIcons.Shared);
+            _coreBell.SetWidth(40);
+            _coreBell.SetHeight(40);
+            _coreDot = new SkUiCoreBox().SetColor(LeakColors.Ink);
+            _coreDot.SetWidth(24);
+            _coreDot.SetHeight(24);
+            var coreRow = new SkUiCoreHorizontalStackLayout().SetSpacing(16);
+            coreRow.Add(_coreBell);
+            coreRow.Add(_coreDot);
+            _removed = context.Track(new SkUiButton { Text = "Leaving", Command = LeakCommands.Shared }, "removed badged button");
+            SkUiBadge.SetText(_removed, "1");
+            var row = new SkUiHorizontalStackLayout { Spacing = 16, Padding = new Thickness(8), Children = { _bell, new SkUiCoreHost { ClipToBounds = false }.SetContent(coreRow), _removed } };
+            _stack = new SkUiVerticalStackLayout { Spacing = 8, Padding = new Thickness(12), Children = { row, _list } };
+            return Root(_stack);
+        }
+
+        public override async Task InteractAsync(LeakScenarioContext context)
+        {
+            var executions = LeakCommands.Shared.Executions;
+            await context.TapAsync(_bell!);
+            _taps = LeakCommands.Shared.Executions - executions;
+            await context.DragAsync(_list!, 0, -300, durationMs: 80); // fling: rows recycle with their badges
+            await context.WaitAsync(200);
+            LeakItems.Shared[0] = "120";
+            LeakItems.Shared[1] = "";
+            SkUiBadge.SetIsVisible(_bell!, false);
+            await context.SettleAsync();
+            SkUiBadge.SetIsVisible(_bell!, true);
+            _coreBell!.Badge = null;
+            _coreDot!.Badge = _coreBadge; // moved to another node
+            _coreBadge!.SetText("10");
+            ((SkUiHorizontalStackLayout)_removed!.Parent).Children.Remove(_removed);
+            await context.SettleAsync();
+            await context.DragAsync(_list!, 0, -400, durationMs: 60); // closes mid-fling
+        }
+
+        public override string? CheckInteraction() =>
+            _taps == 0 ? "The badged image button was not tapped."
+            : !ReferenceEquals(_coreDot!.Badge, _coreBadge) ? "The Core badge did not move."
+            : _removed!.Parent is not null ? "The badged button was not removed." : null;
     }
 
     private sealed class TextFieldsRun : LeakScenarioRun

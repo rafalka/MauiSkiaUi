@@ -448,6 +448,18 @@ public class SkUiCoreImage : SkUiCoreNode
     /// <summary>The part of the arranged <paramref name="size"/> the image is drawn in.</summary>
     private protected virtual Size ImageArea(Size size) => size;
 
+    /// <summary>The padding around the image (an image button's), in which the image is fitted.</summary>
+    private protected virtual Thickness ImagePadding => default;
+
+    /// <summary>The content anchor is inside the padding; the image anchor where the image is drawn (aspect kept, cut to the area).</summary>
+    protected override Rect GetBadgeAnchor(SkUiBadgeAnchor anchor)
+    {
+        if (anchor == SkUiBadgeAnchor.Bounds)
+            return base.GetBadgeAnchor(anchor);
+        var area = SkUiView.Inside(new Rect(0, 0, Math.Max(0, Frame.Width), Math.Max(0, Frame.Height)), ImagePadding, rightToLeft: false);
+        return anchor == SkUiBadgeAnchor.Image && SkUiBadgeState.FitImage(area, _slot.DisplayedSize, _aspect) is { } image ? image : area;
+    }
+
     private void PublishState()
     {
         if (_fade is { IsActive: true } && !_slot.IsFading)

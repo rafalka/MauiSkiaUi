@@ -35,6 +35,7 @@ public static class Scenarios
         new SkUiLabelsFit(),
         new CoreLabelsGrow(),
         new SkUiAvatars(),
+        new SkUiBadgedButtons(),
         new ImageGrid(core: false, viewSized: false),
         new ImageGrid(core: false, viewSized: true),
         new ImageGrid(core: true, viewSized: false),
@@ -661,6 +662,54 @@ public sealed class SkUiButtons : BenchScenario
         grid.EndUpdating();
         return Scenarios.Scroll(grid);
     }
+}
+
+/// <summary>
+/// 1.19 phase E: <see cref="SkUiButtons"/> with a count badge on each (an attached <c>SkUiBadge.Text</c>); update = new counts,
+/// which record the badges alone (the adornment pass), not the buttons. Libraries without badges build the plain buttons and
+/// change nothing on update, so <c>skui-buttons</c> is the comparison for buttons without badges.
+/// </summary>
+public sealed class SkUiBadgedButtons : BenchScenario
+{
+    // Looked up by name: the scenario compiles against libraries from before badges.
+    private static readonly BindableProperty? BadgeText =
+        typeof(SkUiView).Assembly.GetType("MauiSkiaUi.SkUiBadge")?.GetField("TextProperty")?.GetValue(null) as BindableProperty;
+    private int _round;
+
+    public override string Name => "skui-badged-buttons";
+    public override string Description => "1,000 SkUiButton with a count badge each (SkUiBadge.Text); update = new counts (the badges re-record alone)";
+
+    // Release builds trim: keep the reflected badge's fields.
+    [System.Diagnostics.CodeAnalysis.DynamicDependency(System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicFields, "MauiSkiaUi.SkUiBadge", "MauiSkiaUi")]
+    public override View Build()
+    {
+        var grid = Scenarios.SkUiGrid(Scenarios.Count);
+        grid.StartUpdating();
+        for (var i = 0; i < Scenarios.Count; i++)
+        {
+            var button = new SkUiButton { Text = $"Item {i:0000}", FontSize = 14, Padding = new Thickness(6), Margin = new Thickness(8) };
+            if (BadgeText is not null)
+                button.SetValue(BadgeText, Count(i));
+            Grid.SetRow(button, i / 2);
+            Grid.SetColumn(button, i % 2);
+            grid.Children.Add(button);
+        }
+        grid.EndUpdating();
+        return Scenarios.Scroll(grid);
+    }
+
+    private static string Count(int value) => (value % 120).ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    public override Action<View>? Update => root =>
+    {
+        if (BadgeText is null)
+            return;
+        _round++;
+        var grid = (SkUiGrid)((SkUiScrollView)root).Content!;
+        var index = 0;
+        foreach (var child in grid.Children)
+            ((BindableObject)child).SetValue(BadgeText, Count(index++ + _round));
+    };
 }
 
 /// <summary>The demo's Stress page exactly: <see cref="SkUiButtons"/> with the page's colors, border and a command each.</summary>

@@ -153,6 +153,14 @@ internal record struct SkUiRenderProps
     /// </summary>
     public bool DrawableSpace;
 
+    /// <summary>
+    /// Where the node's adornment (<see cref="ISkUiRenderable.RecordAdornment"/>: a badge) draws, in local DIPs; empty = none.
+    /// Apart from <see cref="Overflow"/> (what the content draws outside the layout rectangle), so an adornment that grows
+    /// re-records only itself. <see cref="VisualBounds"/> includes it, and an adorned node's opacity layer takes
+    /// <see cref="InkBounds"/>, not the layout rectangle.
+    /// </summary>
+    public SKRect AdornmentBounds;
+
     public static SkUiRenderProps Default => new()
     {
         ScaleX = 1, ScaleY = 1, AnchorX = 0.5f, AnchorY = 0.5f, Opacity = 1, PressOpacity = 1, PressScale = 1, IsVisible = true, ClipToBounds = true,
@@ -162,17 +170,28 @@ internal record struct SkUiRenderProps
     /// <summary>Local layout rectangle.</summary>
     public readonly SKRect Bounds => new(0, 0, Width, Height);
 
-    /// <summary>Local ink rectangle including <see cref="Overflow"/>.</summary>
-    public readonly SKRect VisualBounds => new(-Overflow.Left, -Overflow.Top, Width + Overflow.Right, Height + Overflow.Bottom);
+    /// <summary>Local ink rectangle including <see cref="Overflow"/> and <see cref="AdornmentBounds"/>.</summary>
+    public readonly SKRect VisualBounds
+    {
+        get
+        {
+            var visual = new SKRect(-Overflow.Left, -Overflow.Top, Width + Overflow.Right, Height + Overflow.Bottom);
+            return AdornmentBounds.IsEmpty ? visual : SKRect.Union(visual, AdornmentBounds);
+        }
+    }
+
+    /// <summary>The node draws an adornment (<see cref="AdornmentBounds"/> is not empty).</summary>
+    public readonly bool Adorned => !AdornmentBounds.IsEmpty;
 
     /// <summary>Everything the node draws: <see cref="VisualBounds"/> and its <see cref="Shadow"/>.</summary>
     public readonly SKRect InkBounds => Shadow is { } shadow ? SKRect.Union(VisualBounds, shadow.Bounds) : VisualBounds;
 
     /// <summary>
-    /// The bounds of the node's opacity layer: the layout rectangle when it clips to it and casts no shadow, else everything
-    /// it draws.
+    /// The bounds of the node's opacity layer: the layout rectangle when it clips to it, casts no shadow and has no adornment,
+    /// else everything it draws.
     /// </summary>
-    public readonly SKRect LayerBounds => ClipToBounds && Shadow is null ? Bounds : InkBounds;
+    public readonly SKRect LayerBounds => ClipToBounds && Shadow is null && !Adorned ? Bounds : InkBounds;
+
 
     /// <summary>The opacity the node is drawn with: <see cref="Opacity"/> times <see cref="PressOpacity"/>.</summary>
     public readonly float DrawnOpacity => Opacity * PressOpacity;

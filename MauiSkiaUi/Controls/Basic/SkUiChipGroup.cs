@@ -12,7 +12,7 @@ namespace MauiSkiaUi;
 /// out of its items. Left / Right, Home / End move the keyboard focus between the chips. Each chip's binding context and
 /// <c>CommandParameter</c> are its item, so an implicit <see cref="SkUiChip"/> style can bind to it.
 /// </summary>
-public class SkUiChipGroup : SkUiView, ISkUiKeyHandler
+public class SkUiChipGroup : SkUiView, ISkUiKeyHandler, ISkUiPadded
 {
     private readonly List<SkUiChip> _chips = [];
     private readonly List<object?> _items = [];

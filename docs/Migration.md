@@ -44,6 +44,7 @@ Checked against .NET MAUI 10.0.130 (`MauiApiParityTests` compares every drawn co
 | Toolkit Expander | `SkUiExpander`; Core: `SkUiCoreExpander` | Done, plus `ContentTemplate` (SkUi\*), lazy content, animation |
 | Toolkit StateContainer | `SkUiStateContainer` / `SkUiStateView` attached properties on every drawn layout; Core: `SkUiCoreStateContainer` with keyed states | Done, plus animations before and after each state change |
 | Toolkit AvatarView | `SkUiAvatarView` + Core | Done, plus initials of the text, colors by the text, a status badge |
+| Badges (a second view overlaid, vendor badge views) | `SkUiBadge` attached properties + `SkUiCoreBadge` | New in 1.19: on any drawn view ([below](#badges-on-buttons-icons-and-avatars)) |
 | Toolkit DockLayout, UniformItemsLayout | `SkUiDockLayout`, `SkUiUniformItemsLayout` (SkiaUi.Maui.CommunityToolkit; SkUi\* only) | Done, on the toolkit's layout managers |
 | StackLayout | SkUi* + Core | Done (`SkUiStackLayout`, 1.19) |
 | BindableLayout | Every `SkUiLayout` (grid, stacks, absolute, flex, wrap, shrink) | Done: MAUI's controller over `IBindableLayout`; templates and empty views must be drawn (a string `EmptyView` throws); no virtualization (use the collection view) |
@@ -469,6 +470,18 @@ MAUI has none of them; these replace third-party controls and hand-made ones (1.
 - **Chips** (third-party, or `Border` + `Label` pills in a `FlexLayout` or a `BindableLayout`, restyled by triggers when selected) → `sk:SkUiChipGroup`: the items → `ItemsSource` with `ItemDisplayBinding`; one or several selected → `SelectionMode="Single"` with `SelectedItem`, or `"Multiple"` with `SelectedItems`; a horizontally scrolling row → `Wraps="False"`, the page margin as `Padding`; chips with a close button → `ChipKind="Input"`, removing the item in `ChipRemoved`; a count → `BadgeText` on a single `sk:SkUiChip`. The selected look is the look's, so the triggers go.
 - **A circular progress view** (third-party, or an arc drawn in a `GraphicsView`) → `sk:SkUiProgressRing`: the value → `Progress` (0–1) or `ProgressTo`; the text in the middle → its `Content`; the stroke → `Thickness`, `ProgressColor`, `TrackColor`, `LineCap`; spinning → `IsIndeterminate`.
 - **A bar of several parts** (a `Grid` of boxes with star widths computed in the view model) → `sk:SkUiStackedBar` with an `sk:SkUiBarSegment` per part (`Value`, `Color`, `Label` for screen readers); the total → `Maximum` (the sum by default); the legend stays app layout.
+
+## Badges on buttons, icons and avatars
+
+MAUI has no badge. Apps stack a second view over the control, or use a vendor badge view. Both become attached properties on the drawn control itself (1.19, [SkUiBadge.md](controls/SkUiBadge.md)):
+
+- **A `Border` + `Label` overlaid in a `Grid`** (`HorizontalOptions="End"`, `VerticalOptions="Start"`, a negative `Margin`, `IsVisible` bound to the count) → `sk:SkUiBadge.Text="{Binding Count}"` on the control: `null` hides it, `""` is a dot. The `Grid` and the overlay go. The corner → `sk:SkUiBadge.Alignment` (`TopEnd` by default, mirrored right to left); the negative margin → `Overhang` (`0.5`: centered on the edge) and `Offset`; the overlay's colors → `Color` and `TextColor`; its font → `FontSize`, `FontFamily`, `FontAttributes`; a white ring → `BorderWidth` and `BorderColor`.
+- **A vendor badge view** (wrapping the control, or with a `BadgeText` / `BadgeColor` / `BadgePosition` of its own) → the same attached properties. A badge on the icon rather than the whole button → `sk:SkUiBadge.Anchor="Image"`. Next to the text of a wide button → `Anchor="Text"` with `Alignment="End"` and `Overhang="1"`.
+- **"99+"**: format the text in the view model or a converter; a `Count` with a maximum is planned.
+- **Screen readers:** the badge is read after the control's name ("Messages, 3"). An overlaid label read as a separate element goes; a dot needs `SemanticDescription` to be read.
+- **Clipping:** the badge is drawn outside the control's own clips. A parent that clips (a scroll view's edge, a border with `ClipToBounds`) still cuts it: give the control a margin.
+
+Core nodes: `node.SetBadgeText("3")`, or a `SkUiCoreBadge`.
 
 ## Bottom sheets and dialogs
 

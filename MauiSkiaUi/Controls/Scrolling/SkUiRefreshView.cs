@@ -41,7 +41,7 @@ namespace MauiSkiaUi;
 /// </para>
 /// </remarks>
 [ContentProperty(nameof(Content))]
-public class SkUiRefreshView : SkUiView, ISkUiRefreshOwner, ISkUiScrollEffectSource
+public class SkUiRefreshView : SkUiView, ISkUiRefreshOwner, ISkUiScrollEffectSource, ISkUiPadded
 {
     /// <summary>Scroll effects follow the scroller it pulls (its content's first vertical scroller).</summary>
     ISkUiScrollHost? ISkUiScrollEffectSource.ScrollEffectHost => PulledScroller ?? FirstContentScrollHost();

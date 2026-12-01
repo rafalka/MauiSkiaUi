@@ -17,7 +17,7 @@ namespace MauiSkiaUi;
 /// </para>
 /// </summary>
 [ContentProperty(nameof(Content))]
-public class SkUiRadioButton : SkUiToggleControl, ISkUiFontElement, ISkUiTemplatedContent
+public class SkUiRadioButton : SkUiToggleControl, ISkUiFontElement, ISkUiTemplatedContent, ISkUiPadded
 {
     /// <summary>Bindable property for <see cref="CascadeInputTransparent"/>.</summary>
     public static readonly BindableProperty CascadeInputTransparentProperty = CascadeInputTransparentShared;

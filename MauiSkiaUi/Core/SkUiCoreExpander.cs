@@ -10,7 +10,7 @@ namespace MauiSkiaUi.Core;
 /// content grows from the header (scaled vertically) and the expander's height follows it, so the nodes around it move
 /// along; a tap while it animates reverses from where it is. Each frame re-records only the nodes whose size changed.
 /// </summary>
-public class SkUiCoreExpander : SkUiCoreNode
+public class SkUiCoreExpander : SkUiCoreNode, ISkUiPadded
 {
     private readonly HeaderPart _headerPart;
     // The content's host: the expander owns its scale and anchor, so the content's own are never touched.

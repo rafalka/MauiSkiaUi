@@ -15,7 +15,7 @@ namespace MauiSkiaUi.Core;
 /// The nodes that are not shown stay owned by the container, detached from the drawn tree (their drawing resources are
 /// released). A state's node is any Core node: a <see cref="SkUiCoreShimmer"/> makes a skeleton loading state.
 /// </remarks>
-public class SkUiCoreStateContainer : SkUiCoreNode
+public class SkUiCoreStateContainer : SkUiCoreNode, ISkUiPadded
 {
     private const string CanStateChangeName = nameof(CanStateChange);
     private const string CurrentStateName = nameof(CurrentState);

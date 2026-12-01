@@ -6,7 +6,7 @@ namespace MauiSkiaUi.Core;
 /// Multi-child Core layout base: child attach/detach, padding, paint order, and reverse hit-testing.
 /// Layouts such as absolute and stack panels derive from this type.
 /// </summary>
-public abstract class SkUiCorePanel : SkUiCoreNode
+public abstract class SkUiCorePanel : SkUiCoreNode, ISkUiPadded
 {
     /// <summary>
     /// Whether <see cref="SkUiCoreNode.InputTransparent"/> covers the children too (<c>true</c>, the default, as MAUI's

@@ -35,6 +35,17 @@ internal interface ISkUiRenderable
     /// <summary>Records the Overlay phase (after children) in local DIPs.</summary>
     void RecordOverlay(SKCanvas canvas);
 
+    /// <summary>Whether <see cref="RecordAdornment"/> draws anything (a badge).</summary>
+    bool HasAdornment => false;
+
+    /// <summary>
+    /// Records the Adornment phase in local DIPs: drawn after the overlay, outside the node's own clips
+    /// (<see cref="SkUiRenderProps.ClipToBounds"/>, <see cref="SkUiRenderProps.ClipPath"/>) but inside its transform and opacity,
+    /// and left out of its shadow. Where it draws is <see cref="SkUiRenderProps.AdornmentBounds"/>. It is recorded on its own
+    /// (<see cref="SkUiRenderDirty.Adornment"/>), and again whenever the content is.
+    /// </summary>
+    void RecordAdornment(SKCanvas canvas) { }
+
     /// <summary>
     /// Records its content even while fully transparent (opacity 0), so that showing it later (a render-thread fade, a
     /// scroll bar appearing when scrolling starts) records nothing.
@@ -88,7 +99,9 @@ internal enum SkUiRenderDirty : byte
     Children = 4,
     /// <summary>This node or a descendant has pending work (walk needed).</summary>
     Subtree = 8,
-    All = Content | Props | Children | Subtree
+    /// <summary>Only the adornment picture (<see cref="ISkUiRenderable.RecordAdornment"/>) must be re-recorded.</summary>
+    Adornment = 16,
+    All = Content | Props | Children | Subtree | Adornment
 }
 
 /// <summary>UI-thread recording bookkeeping for one node.</summary>

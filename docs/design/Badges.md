@@ -2,7 +2,7 @@
 
 **Goal:** a dot, a count or a short text, later an icon, drawn at a corner or edge of any drawn view, on both layers, so an app doesn't have to subclass a control or stack a second view over it. Requested for buttons in [issue #162](https://github.com/rafalka/MauiSkiaUi/issues/162). This design covers any `SkUiView` and any `SkUiCoreNode`.
 
-**Status:** proposed and planned for 1.19 on 1 December 2026 ([1.19 plan, D15 and phase E](ImplementationPlan-1.19.md#phase-e-badges-d15)): phase 1 below ships in 1.19, phase 2 comes later. B1, attached properties on the SkUi layer, was decided on 1 December 2026. The current state below was surveyed in the code on 1 December 2026.
+**Status:** phase 1 built on 1 December 2026 for 1.19 ([1.19 plan, D15 and phase E](ImplementationPlan-1.19.md#phase-e-badges-d15)); phase 2 comes later. B1, attached properties on the SkUi layer, was decided on 1 December 2026. The current state below was surveyed in the code on 1 December 2026, before the build. Where the build differs from the proposal, this page says what was built (placement, bounds, the text color). User documentation: [SkUiBadge.md](../controls/SkUiBadge.md).
 
 ## Current state
 
@@ -52,7 +52,7 @@ The generic hook, `PaintOverlay` (both layers), can't draw a badge that sticks o
 | `Alignment` | `SkUiBadgeAlignment`, `TopEnd` | One of nine anchors: `TopStart`, `Top`, `TopEnd`, `Start`, `Center`, `End`, `BottomStart`, `Bottom`, `BottomEnd`. Start and end are mirrored right to left |
 | `Overhang` | `double`, `-1` | How far the badge sits outside the anchor's edges, in badge heights: `0` inside, `0.5` centered on the edge, `1` fully outside (`-1`: the look's, 0.5) |
 | `Offset` | `Point`, `0,0` | A shift in DIPs, toward the end and down. x is mirrored right to left |
-| `Anchor` | `SkUiBadgeAnchor`, `Bounds` | What the badge is placed against: `Bounds`, `Content` (inside the padding), or `Image` (the control's image, else its content) |
+| `Anchor` | `SkUiBadgeAnchor`, `Bounds` | What the badge is placed against: `Bounds`, `Content` (inside the padding), `Image` (the control's image, else its content) or `Text` (the control's drawn text, else its content; added during the build, 1 December 2026, for a badge just after a wide button's centered text) |
 | `SemanticDescription` | `string?`, `null` | What screen readers hear after the host's name. `null`: the text. A dot is read only when this is set |
 
 Each property has a `validateValue` from `SkUiValidate`. Enums use `Defined<T>` and join `EnumValidationTests`; sizes take a positive finite value or the `-1` sentinel. Static `SkUiBadge.SetText(view, value)` / `GetText(view)` pairs follow MAUI's attached-property convention.
@@ -88,7 +88,7 @@ inbox.SetBadgeText(count > 0 ? count.ToString() : null);   // shortcut, creates 
 
 ### Anchors
 
-The `protected virtual Rect GetBadgeAnchor(SkUiBadgeAnchor anchor)` method exists on both layers. The base returns the bounds for `Bounds`. For `Content` and `Image` it returns the bounds minus the control's padding where it has one. Controls with an image override `Image`: buttons, image buttons and chips, and the label's image once it has one. An app's own control overrides it the same way, which keeps the badge generic: the engine never asks which control it is on.
+The `protected virtual Rect GetBadgeAnchor(SkUiBadgeAnchor anchor)` method exists on both layers. The base returns the bounds for `Bounds`. For `Content` and `Image` it returns the bounds minus the control's padding where it has one. Controls with an image override `Image`: buttons, image buttons and chips, and the label's image once it has one. Labels, and so buttons and chips, override `Text` with the rectangle around their drawn lines (the line boxes skeletons draw), so `End` with an overhang of 1 places a badge just after a centered text. An app's own control overrides it the same way, which keeps the badge generic: the engine never asks which control it is on.
 
 ## Placement
 
@@ -98,14 +98,15 @@ Inputs:
 - `o`, the overhang.
 
 Horizontally, for `End` (mirrored for `Start` right to left):
-- The badge's inner edge sits at `A.Right − o·H`, and the badge grows outward from there.
+- The badge's inner edge sits at `A.Right − (1 − o)·H − (W − H)·(1 − min(1, 2o))`, and the badge grows outward from there. (The proposal had `A.Right − o·H`, which put a badge with overhang 0 outside the anchor.)
 - The inner edge is measured in heights, not widths, so a dot and a "99+" pill start at the same point. A longer count grows away from the icon instead of over it, as on Material and iOS.
+- The last term moves a pill's extra width inward below an overhang of 0.5: at 0 the pill's outer edge is on the anchor's edge, so it stays inside; from 0.5 up it grows outward only.
 
-For `Start`, the inner edge is at `A.Left + o·H`. For the center, the badge is centered.
+For `Start`, the inner edge mirrors that from `A.Left`. For the center, the badge is centered.
 
 Vertically, `Top` puts the badge's top at `A.Top − o·H`, `Bottom` puts its bottom at `A.Bottom + o·H`, and the center is centered.
 
-`Offset` is added last, with x negated right to left. The result is snapped to device pixels as the other chrome is. The look can replace all of this (`SkUiLook.GetBadgeBounds(SkUiBadgeLayout)`), as `GetAvatarBadgeBounds` does for avatars.
+`Offset` is added last, with x negated right to left. The result is not snapped to device pixels. The look can replace all of this (`SkUiLook.GetBadgeBounds(SkUiBadgeLayout)`), as `GetAvatarBadgeBounds` does for avatars.
 
 ## Rendering
 
@@ -114,11 +115,11 @@ Vertically, `Top` puts the badge's top at `A.Top − o·H`, `Bottom` puts its bo
 - `SkUiCompositor` draws it after `DrawBody` restores the node's clips. That puts it inside the node's transform, opacity and press scale, but outside `ClipToBounds` and `ClipPath`. A parent's clips still apply.
 - The order per node becomes: transform → cull → opacity layer → shadow → body (clips, content, children, overlay) → **adornment**.
 
-**Dirty flag.** `SkUiRenderDirty.Adornment` re-records only the adornment picture. A count that ticks re-shapes and re-records the pill, not the button's text and image. The control's own `Content` change re-records the adornment too, since the anchor may have moved. A change of the badge's size also marks `Props`, because the overflow changes.
+**Dirty flag.** `SkUiRenderDirty.Adornment` re-records only the adornment picture. A count that ticks re-shapes and re-records the pill, not the button's text and image. The control's own `Content` change re-records the adornment too, since the anchor may have moved. The recorder reads the props on an adornment change, so a new size commits new `AdornmentBounds` with it. An adornment-only change bumps the ancestors' subtree versions, not the node's, so the node's cached shadow raster stays.
 
 **Bounds.**
-- The node merges the badge's rectangle into `SkUiRenderProps.Overflow`, taking the larger value as the text field and dragger already do. `VisualBounds` and `InkBounds` then include it for culling and for the recording cull rect.
-- `LayerBounds` (currently `ClipToBounds && Shadow is null ? Bounds : InkBounds`) must also take `InkBounds` when the node has an adornment. Otherwise an opacity layer cuts the badge back to the bounds.
+- The badge's rectangle is `SkUiRenderProps.AdornmentBounds`, apart from `Overflow`. (The proposal merged it into `Overflow`, but the recorder records the content again when `Overflow` changes, so a count from "9" to "10" would have recorded the button too.) `VisualBounds` and `InkBounds` include it for culling and for the recording cull rect.
+- `LayerBounds` takes `InkBounds` when the node has an adornment (`Adorned`). Otherwise an opacity layer would cut the badge back to the bounds.
 
 **What it doesn't take part in:**
 - The shadow: it is drawn from the body only, so a badge casts none.
@@ -140,7 +141,7 @@ Vertically, `Top` puts the badge's top at `A.Top − o·H`, `Bottom` puts its bo
   - the host's `IsEnabled`, so a disabled host can dim its badge.
 
   The look draws the shape. The engine draws the text (and later the icon) through the text engine, centered in the bounds, as the chip does.
-- `SkUiColorScheme` gets `BadgeBackground` (default `Error`) and `BadgeForeground` (default white). That keeps the tab badge's look, and the platform schemes already give red there: `#FF3B30` / `#FF453A` on Apple, Material's error colors. They are read when painting (1.19 C1), so a theme change repaints badges with nothing re-bound.
+- `SkUiColorScheme` gets `BadgeBackground` (default `Error`) and `BadgeForeground`. That keeps the tab badge's look, and the platform schemes already give red there: `#FF3B30` / `#FF453A` on Apple, Material's error colors. `BadgeForeground` defaults to white, or black when the fill is pale (weighted brightness above 0.6): the dark Material and Windows schemes' error colors (`#F2B8B5`, `#FF99A4`) are too light for white text, and Material pairs them with dark text. They are read when painting (1.19 C1), so a theme change repaints badges with nothing re-bound.
 
 ## Accessibility
 

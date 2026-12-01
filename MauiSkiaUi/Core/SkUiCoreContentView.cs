@@ -3,7 +3,7 @@ using MauiSkiaUi.Rendering;
 namespace MauiSkiaUi.Core;
 
 /// <summary>Single-child Core host with optional padding (Core analogue of <c>SkUiContentView</c>).</summary>
-public class SkUiCoreContentView : SkUiCoreNode
+public class SkUiCoreContentView : SkUiCoreNode, ISkUiPadded
 {
     /// <summary>
     /// Whether <see cref="SkUiCoreNode.InputTransparent"/> covers the children too (<c>true</c>, the default, as MAUI's

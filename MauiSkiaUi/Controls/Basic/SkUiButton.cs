@@ -236,6 +236,12 @@ public class SkUiButton : SkUiLabel, SkUiButtonImageLayout.IText
 
     Size SkUiButtonImageLayout.IText.MeasureText(double widthConstraint) => MeasureText(widthConstraint);
 
+    /// <summary>The image anchor is where the image is drawn beside the text (else inside the padding).</summary>
+    protected override Rect GetBadgeAnchor(SkUiBadgeAnchor anchor) =>
+        anchor == SkUiBadgeAnchor.Image && ImageSize.Width > 0 && ImagePlacement.Image is { Width: > 0, Height: > 0 } image
+            ? image
+            : base.GetBadgeAnchor(anchor);
+
     /// <summary>Sets border color (same as the property setter).</summary>
     public new SkUiButton SetBorderColor(Color value) { base.SetBorderColor(value); return this; }
     /// <summary>Sets border width (same as the property setter).</summary>

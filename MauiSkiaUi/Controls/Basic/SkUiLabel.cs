@@ -16,7 +16,7 @@ namespace MauiSkiaUi;
 /// <see cref="GrowToFill"/> makes it larger (up to <see cref="MaximumFontScale"/>) to fill the label.
 /// </summary>
 [ContentProperty(nameof(Text))]
-public class SkUiLabel : SkUiView, ISkUiFontElement, ISkUiBorderElement
+public class SkUiLabel : SkUiView, ISkUiFontElement, ISkUiBorderElement, ISkUiPadded
 {
     private string _text = string.Empty;
     private string _displayText = string.Empty; // _text after _textTransform
@@ -833,10 +833,7 @@ public class SkUiLabel : SkUiView, ISkUiFontElement, ISkUiBorderElement
             return;
         }
         var lines = SkUiSkeletonScope.LineScratch();
-        if (UsesRichText)
-            RichLayout.AddLineBoxes(lines, RichText, TextStyle, TextInset, Width, Height, _horizontalTextAlignment, _verticalTextAlignment);
-        else
-            _layout.AddLineBoxes(lines, _displayText, TextStyle, TextInset, Width, Height, _horizontalTextAlignment, _verticalTextAlignment);
+        AddTextLines(lines);
         bones.AddLines(lines);
     }
 
@@ -871,6 +868,28 @@ public class SkUiLabel : SkUiView, ISkUiFontElement, ISkUiBorderElement
 
     /// <summary>The padding drawn: <see cref="Padding"/>, or the look's default under a subtree's own look when unset.</summary>
     private protected Thickness AppliedPadding => ContentPadding;
+
+    /// <summary>
+    /// The text anchor is the rectangle around the drawn lines; content and image anchors (and the text anchor without text)
+    /// sit inside the text's padding (the look's padding and the border for buttons).
+    /// </summary>
+    protected override Rect GetBadgeAnchor(SkUiBadgeAnchor anchor)
+    {
+        if (anchor == SkUiBadgeAnchor.Bounds)
+            return base.GetBadgeAnchor(anchor);
+        if (anchor == SkUiBadgeAnchor.Text && HasText && SkUiBadgeState.TextBounds(this, static (label, lines) => label.AddTextLines(lines)) is { } text)
+            return text;
+        return Inside(new Rect(0, 0, Math.Max(0, Width), Math.Max(0, Height)), ContentPadding, rightToLeft: false);
+    }
+
+    /// <summary>Adds the box of each drawn line of the text, in local coordinates (skeleton bars, a badge's text anchor).</summary>
+    private void AddTextLines(List<SKRect> lines)
+    {
+        if (UsesRichText)
+            RichLayout.AddLineBoxes(lines, RichText, TextStyle, TextInset, Width, Height, _horizontalTextAlignment, _verticalTextAlignment);
+        else
+            _layout.AddLineBoxes(lines, _displayText, TextStyle, TextInset, Width, Height, _horizontalTextAlignment, _verticalTextAlignment);
+    }
 
     /// <summary>The applied padding without the <see cref="ChromeInset"/> (the look's default until set; the store keeps the app look's).</summary>
     private protected Thickness BasePadding => _padding;

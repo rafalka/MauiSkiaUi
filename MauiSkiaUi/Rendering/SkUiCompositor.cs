@@ -10,6 +10,9 @@ internal sealed class SkUiRenderNode
 
     internal SKPicture? Before;
     internal SKPicture? After;
+
+    /// <summary>Drawn after the body, outside the node's clips (<see cref="ISkUiRenderable.RecordAdornment"/>: a badge).</summary>
+    internal SKPicture? Adornment;
     internal SkUiRenderNode[] Children = [];
     internal SkUiRenderNode? Parent;
     internal int AnimatedMask;
@@ -70,6 +73,10 @@ internal sealed class SkUiRenderUpdate(SkUiRenderNode node)
     public bool HasContent;
     public SKPicture? Before;
     public SKPicture? After;
+
+    /// <summary><see cref="Adornment"/> replaces the node's adornment picture (recorded on its own, or with the content).</summary>
+    public bool HasAdornment;
+    public SKPicture? Adornment;
     public SkUiRenderNode[]? Children;
 
     /// <summary>
@@ -97,6 +104,8 @@ internal sealed class SkUiRenderUpdate(SkUiRenderNode node)
         HasContent = false;
         Before = null;
         After = null;
+        HasAdornment = false;
+        Adornment = null;
         Children = null;
         ScrollShift = default;
         ScrollCorrection = default;
@@ -164,6 +173,7 @@ internal sealed class SkUiRenderBatch
         {
             update.Before?.Dispose();
             update.After?.Dispose();
+            update.Adornment?.Dispose();
             if (update.HasProps)
                 SkUiCompositor.ReleaseEffects(update.Props);
         }
@@ -560,6 +570,7 @@ internal sealed class SkUiCompositor : IDisposable
                 // Recorded before its UI node was reset (detached): nothing commits these objects again.
                 update.Before?.Dispose();
                 update.After?.Dispose();
+                update.Adornment?.Dispose();
                 if (update.HasProps)
                     ReleaseEffects(update.Props);
                 continue;
@@ -600,6 +611,11 @@ internal sealed class SkUiCompositor : IDisposable
                 node.Before = update.Before;
                 node.After = update.After;
             }
+            if (update.HasAdornment)
+            {
+                if (!ReferenceEquals(node.Adornment, update.Adornment)) node.Adornment?.Dispose();
+                node.Adornment = update.Adornment;
+            }
             if (update.Children is { } children)
             {
                 var epoch = ++_epoch;
@@ -618,6 +634,7 @@ internal sealed class SkUiCompositor : IDisposable
                 }
                 node.Children = children;
             }
+            // An adornment alone changes how the node is drawn, not its body (nor so its shadow, which leaves it out).
             Touch(bodyChanged ? node : node.Parent, stamp);
         }
 
@@ -877,18 +894,22 @@ internal sealed class SkUiCompositor : IDisposable
         }
         if (clipped)
             clip.Apply(canvas, _clipRoundRect); // inside this node's save, around its body
+        // With an adornment the body's clips come off before it is drawn; without one they stay inside this node's save.
+        var adornment = node.Adornment;
         if (props.DrawableSpace)
         {
             // The drawables below position themselves in this node's coordinates, wherever it is drawn.
             var space = _space;
             _space = canvas.TotalMatrix;
-            DrawBody(canvas, node, ownSave: false);
+            DrawBody(canvas, node, ownSave: adornment is not null);
             _space = space;
         }
         else
         {
-            DrawBody(canvas, node, ownSave: false); // inside this node's save
+            DrawBody(canvas, node, ownSave: adornment is not null);
         }
+        if (adornment is not null)
+            canvas.DrawPicture(adornment); // outside the node's clips, inside its transform, opacity layer and scroll-linked clip
         canvas.RestoreToCount(save);
     }
 
@@ -1177,7 +1198,8 @@ internal sealed class SkUiCompositor : IDisposable
         node.Disposed = true;
         node.Before?.Dispose();
         node.After?.Dispose();
-        node.Before = node.After = null;
+        node.Adornment?.Dispose();
+        node.Before = node.After = node.Adornment = null;
         ReleaseEffects(node.Props);
         DisposeShadowCache(node);
         foreach (var child in node.Children)

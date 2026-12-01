@@ -74,6 +74,9 @@ public class EnumValidationTests
     {
         ["SkUiAccessibility.LiveRegion"] = "attached: SkUiAccessibility.SetLiveRegion(view, value)",
         ["SkUiShimmer.Skeleton"] = "attached: SkUiShimmer.SetSkeleton(view, value)",
+        ["SkUiBadge.Alignment"] = "attached: SkUiBadge.SetAlignment(view, value); SkUiCoreBadge.SetAlignment on Core",
+        ["SkUiBadge.Anchor"] = "attached: SkUiBadge.SetAnchor(view, value); SkUiCoreBadge.SetAnchor on Core",
+        ["SkUiBadge.FontAttributes"] = "attached: SkUiBadge.SetFontAttributes(view, value); SkUiCoreBadge.SetFontAttributes on Core",
         ["SkUiAvatarView.FontAttributes"] = "set with SetFont(family, size, attributes), as on Core",
         ["SkUiAvatarView.BadgePosition"] = "set with SetBadge(color, position, borderColor), as on Core",
     };

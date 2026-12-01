@@ -286,6 +286,7 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
     internal void MarkLookChanged()
     {
         ForgetLookDefaults();
+        _badge?.Invalidate();
         _measureDirty = true;
         _arrangeDirty = true;
         if (_effects is { } effects)
@@ -1259,6 +1260,8 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
             if (own is not null && !ReferenceEquals(own, props.Drawable))
                 ReleaseReplacedDrawable(own);
         }
+        if (_badge is not null)
+            props.AdornmentBounds = GetBadgeBounds(); // after the shadow, which leaves the badge out
     }
 
     /// <summary>
@@ -1471,6 +1474,7 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
         _scrollEffects?.Release();
         _effects?.Forget();
         _skeletonState?.Bones.Forget();
+        _badge?.Release();
     }
 
     void ISkUiRenderable.OnRenderRootDirty(bool fromDescendant)

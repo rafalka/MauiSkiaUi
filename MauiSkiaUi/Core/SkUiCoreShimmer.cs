@@ -14,7 +14,7 @@ namespace MauiSkiaUi.Core;
 /// skeleton, hosted in an <see cref="SkUiCoreHost"/>. The content that is not shown stays owned by the shimmer, detached
 /// from the drawn tree (its drawing resources are released).
 /// </remarks>
-public class SkUiCoreShimmer : SkUiCoreNode, ISkUiShimmer
+public class SkUiCoreShimmer : SkUiCoreNode, ISkUiShimmer, ISkUiPadded
 {
     private readonly SkUiShimmerStyles _styles;
     private SkUiDrawableSlot<SkUiShimmerStyle> _silhouette;

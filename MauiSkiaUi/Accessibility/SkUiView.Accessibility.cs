@@ -186,6 +186,8 @@ public partial class SkUiView : ISkUiAccessibleNode
         info.LiveRegion = SkUiAccessibility.GetLiveRegion(this);
         info.UpdatesFrequently = SkUiAccessibility.GetUpdatesFrequently(this);
         info.AutomationId = AutomationId;
+        if (_badge is not null && DrawsBadge)
+            info.Badge = _badge.SemanticText;
     }
 
     bool ISkUiAccessibleNode.PerformSemanticsAction(SkUiSemanticsActions action) => IsVisualStateEnabled && OnSemanticsAction(action);

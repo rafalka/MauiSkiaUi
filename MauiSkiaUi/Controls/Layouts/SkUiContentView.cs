@@ -11,7 +11,7 @@ namespace MauiSkiaUi;
 /// content, shown by an <see cref="SkUiContentPresenter"/> in it; it is created when the content loads.
 /// </summary>
 [ContentProperty(nameof(Content))]
-public class SkUiContentView : SkUiView, ISkUiTemplatedContent
+public class SkUiContentView : SkUiView, ISkUiTemplatedContent, ISkUiPadded
 {
     /// <summary>Bindable property for <see cref="CascadeInputTransparent"/>.</summary>
     public static readonly BindableProperty CascadeInputTransparentProperty = CascadeInputTransparentShared;

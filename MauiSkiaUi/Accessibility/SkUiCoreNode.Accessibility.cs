@@ -213,6 +213,8 @@ public partial class SkUiCoreNode : ISkUiAccessibleNode
             info.UpdatesFrequently = semantics.UpdatesFrequently;
         }
         info.AutomationId = AutomationId;
+        if (_badge is not null && DrawsBadge)
+            info.Badge = _badge.State.SemanticText;
     }
 
     bool ISkUiAccessibleNode.PerformSemanticsAction(SkUiSemanticsActions action) => IsInteractionEnabled && OnSemanticsAction(action);

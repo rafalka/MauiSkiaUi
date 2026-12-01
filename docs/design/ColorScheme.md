@@ -44,6 +44,8 @@ public class SkUiColorScheme
     public virtual Color ButtonForeground { get; set; }   // white; iOS / Mac: Accent; Windows: DefaultForeground
     public virtual Color ButtonBorder { get; set; }       // transparent; Windows: Fluent's control stroke
     public virtual Color ActivityIndicator { get; set; }  // Muted (iOS's gray spinner); Android, Windows: Accent
+    public virtual Color BadgeBackground { get; set; }    // Error (1.19: SkUiBadge, SkUiCoreBadge)
+    public virtual Color BadgeForeground { get; set; }    // white, or black on a pale BadgeBackground (dark Material schemes)
     // … additional tokens as controls need them
 }
 
@@ -121,7 +123,7 @@ MAUI Style/VSM   →  optional per-control property overrides (SkUi* only)
 | Platform packs | `IosSkUiColorScheme`, `MacSkUiColorScheme`, `AndroidSkUiColorScheme`, `AndroidMaterial3SkUiColorScheme`, `WindowsSkUiColorScheme` (`DefaultSkUiLook.GetColorScheme(isDark)`) |
 | App schemes | Brand palettes: subclass or copy a scheme |
 
-**Control tokens.** `ButtonBackground`, `ButtonForeground`, `ButtonBorder` and `ActivityIndicator` give buttons (both layers) and activity indicators the colors MAUI's native controls have on each platform, measured with `SkUiLookComparisonPage`: iOS's (and Mac Catalyst's) system button has no fill and tinted text; Android's buttons fill with the accent and its spinner takes it; Windows' standard button is light (`#B3FFFFFF`, dark `#0FFFFFFF`) with the primary text color and a faint 1 epx border (`#0F000000`, dark `#18FFFFFF`; the look's `DefaultButtonBorderWidth` and `ButtonHasElevationBorder` draw it, darker along the bottom), and its progress ring takes the accent. Until set, a token follows its fallback, so `WithAccent` and later `Accent` changes carry into it; once set, it keeps its value. `CopyFrom` copies the colors they have. Like the other defaults, controls read them when they draw; explicit values win.
+**Control tokens.** `BadgeBackground` and `BadgeForeground` (1.19) color badges ([SkUiBadge.md](../controls/SkUiBadge.md)): the scheme's `Error` with white text, as the tab view's badge, which is red on the Apple schemes; on a pale error color (the dark Material and Windows schemes) the text turns black. `ButtonBackground`, `ButtonForeground`, `ButtonBorder` and `ActivityIndicator` give buttons (both layers) and activity indicators the colors MAUI's native controls have on each platform, measured with `SkUiLookComparisonPage`: iOS's (and Mac Catalyst's) system button has no fill and tinted text; Android's buttons fill with the accent and its spinner takes it; Windows' standard button is light (`#B3FFFFFF`, dark `#0FFFFFFF`) with the primary text color and a faint 1 epx border (`#0F000000`, dark `#18FFFFFF`; the look's `DefaultButtonBorderWidth` and `ButtonHasElevationBorder` draw it, darker along the bottom), and its progress ring takes the accent. Until set, a token follows its fallback, so `WithAccent` and later `Accent` changes carry into it; once set, it keeps its value. `CopyFrom` copies the colors they have. Like the other defaults, controls read them when they draw; explicit values win.
 
 ## Core
 

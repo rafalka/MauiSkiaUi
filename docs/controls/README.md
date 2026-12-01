@@ -31,6 +31,7 @@ Shared pipelines: [Architecture.md](../design/Architecture.md) · [LayoutSystem.
 | `SkUiImage` | [SkUiImage.md](SkUiImage.md) | Image |
 | `SkUiImageButton` | [SkUiImageButton.md](SkUiImageButton.md) | ImageButton |
 | `SkUiMarkdownView` / `SkUiCoreMarkdown` | [SkUiMarkdownView.md](SkUiMarkdownView.md) | — (package `SkiaUi.Maui.Markdown`) |
+| `SkUiBadge` (attached) / `SkUiCoreBadge` | [SkUiBadge.md](SkUiBadge.md) | None (1.19; Core twin included): a dot, a count or a short text on any drawn view, drawn outside its clips |
 | `SkUiAvatarView` / `SkUiCoreAvatar` | [SkUiAvatarView.md](SkUiAvatarView.md) | Community Toolkit `AvatarView` (plus initials of the text, colors by the text, a status badge) |
 | `SkUiActivityIndicator` | [SkUiActivityIndicator.md](SkUiActivityIndicator.md) | ActivityIndicator |
 | `SkUiSwitch` | [SkUiSwitch.md](SkUiSwitch.md) | Switch |

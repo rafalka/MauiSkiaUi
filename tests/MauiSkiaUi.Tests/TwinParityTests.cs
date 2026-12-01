@@ -45,6 +45,9 @@ public partial class TwinParityTests
             "SkUiCoreCalendar.ClearTodayStyle()",
             "SkUiCoreCalendar.ClearSelectionShape()",
         ]),
+        ("Badges: SkUiBadge's attached properties on the SkUi layer, a SkUiCoreBadge object on Core (BadgeTests pairs them)", [
+            "SkUiView.Badge",
+        ]),
         ("Core's own store of attached values; SkUi views are bindable objects", [
             "SkUiCoreNode.GetValue(AttachedProperty`1)",
             "SkUiCoreNode.IsSet(AttachedProperty`1)",

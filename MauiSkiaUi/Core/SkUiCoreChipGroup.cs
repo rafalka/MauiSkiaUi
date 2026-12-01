@@ -11,7 +11,7 @@ namespace MauiSkiaUi.Core;
 /// (<see cref="SelectedItem"/>, <see cref="SelectedItems"/>); an input chip's × raises <see cref="ChipRemoved"/>. Left / Right,
 /// Home / End move the keyboard focus between the chips.
 /// </summary>
-public class SkUiCoreChipGroup : SkUiCoreNode, ISkUiKeyHandler
+public class SkUiCoreChipGroup : SkUiCoreNode, ISkUiKeyHandler, ISkUiPadded
 {
     private readonly List<SkUiCoreChip> _chips = [];
     private readonly List<object?> _items = [];

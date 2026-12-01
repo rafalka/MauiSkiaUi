@@ -8,7 +8,7 @@ namespace MauiSkiaUi;
 
 /// <summary>A minimal overlay layout. Children share its slot and use MAUI margins and alignment.</summary>
 [ContentProperty(nameof(Children))]
-public class SkUiLayout : SkUiView, ILayout, IBindableLayout
+public class SkUiLayout : SkUiView, ILayout, IBindableLayout, ISkUiPadded
 {
     /// <summary>Bindable property for <see cref="CascadeInputTransparent"/>.</summary>
     public static readonly BindableProperty CascadeInputTransparentProperty = CascadeInputTransparentShared;

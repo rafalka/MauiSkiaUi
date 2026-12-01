@@ -42,6 +42,12 @@ public static class SkUiColors
     /// <summary>Default activity indicator color from the current color scheme.</summary>
     public static Color ActivityIndicator => SkUiColorScheme.Current.ActivityIndicator;
 
+    /// <summary>Default badge fill from the current color scheme.</summary>
+    public static Color BadgeBackground => SkUiColorScheme.Current.BadgeBackground;
+
+    /// <summary>Default badge text color from the current color scheme.</summary>
+    public static Color BadgeForeground => SkUiColorScheme.Current.BadgeForeground;
+
     /// <summary>Linear mix of two colors (<paramref name="amount"/> 0 = <paramref name="from"/>, 1 = <paramref name="to"/>).</summary>
     internal static Color Mix(Color from, Color to, float amount = 0.5f) => new(
         from.Red + (to.Red - from.Red) * amount,
