@@ -53,7 +53,8 @@ public partial class SkUiColorScheme
     /// </summary>
     /// <remarks>
     /// <see cref="Current"/> is then a copy of the look's scheme with the accent replaced (control tokens that follow the
-    /// accent follow it too); a token changed later on the look's scheme is copied again. Set it on the UI thread.
+    /// accent follow it too); a token changed later on the look's scheme is copied again, which replaces tokens set on the
+    /// copy itself (as a theme change does). Set it on the UI thread.
     /// </remarks>
     public static bool UseSystemAccent
     {
