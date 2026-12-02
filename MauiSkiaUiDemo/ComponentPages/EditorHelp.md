@@ -791,3 +791,11 @@ Core subtree can have its own scheme or follow the page's (`App's`).
 
 Changes the `Accent` of the light scheme in place (`scheme.Accent = …`). Every part using that scheme redraws with the
 new accent; colors set on a control stay.
+
+## ColorSchemesDemoPage.Follow system theme
+
+Turns on `SkUiColorScheme.FollowSystemTheme` and `UseSystemAccent` while this page shows (and clears the demo's
+`UserAppTheme = Light`): `SkUiColorScheme.Current` becomes the look's light or dark scheme for the OS theme, with the
+system accent (Android's dynamic color, the Windows and Mac accent colors; iOS has none). Pick `App's` for a part to see
+it follow; switch the OS theme or accent and the feedback line shows what the app took. Turning it off, or leaving the
+page, puts the app's theme and scheme back.
