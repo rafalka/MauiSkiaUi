@@ -122,7 +122,9 @@ card.SetColorScheme(new LightSkUiColorScheme { Accent = Colors.Purple }); // Cor
 | Mac Catalyst | The system tint, which Catalyst resolves to the accent chosen in System Settings | `NSSystemColorsDidChangeNotification`, app activation |
 | iOS | `null`: no system accent | – |
 
-Checked on devices (1 December 2026): Mac Catalyst on macOS 26 reads `#0088FF` / `#0091FF` (the default blue), an Android 37 emulator its wallpaper palette. Not yet checked: Windows, Android before 12, and the change notifications on every platform.
+Checked on devices (1 December 2026): Mac Catalyst on macOS 26 reads `#0088FF` / `#0091FF` (the default blue), an Android 37 emulator its wallpaper palette. Windows 11 (2 December 2026) reads the registry's `AccentDark1` / `AccentLight2`, and an accent change in Settings raises `Changed` on the UI thread; an OS light / dark switch moves the followed scheme both ways. Not yet checked: Android before 12, and the change notifications on Android and Mac Catalyst.
+
+The demo's color schemes page has a "Follow system theme" switch that turns on `FollowSystemTheme` and `UseSystemAccent` while the page shows (the demo otherwise pins a light theme), for checking both on a device without code changes.
 
 ## Relationship to FR-12 and FR-18
 

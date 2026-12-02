@@ -7,7 +7,8 @@ namespace MauiSkiaUiDemo;
 /// Color schemes per tree (<see cref="SkUiView.ColorScheme"/>, <see cref="SkUiCoreNode.ColorScheme"/>): a dark page holding a
 /// light card and a Core card, each control taking its colors from the nearest scheme. The editors pick each part's scheme
 /// (the app's clears it) and change the light scheme's accent in place, which redraws the page with it. The page scrolls in
-/// the preview area, which the splitter sizes.
+/// the preview area, which the splitter sizes. "Follow system theme" turns on <see cref="SkUiColorScheme.FollowSystemTheme"/>
+/// and <see cref="SkUiColorScheme.UseSystemAccent"/> while the page shows, for checking both on devices.
 /// </summary>
 public sealed class ColorSchemesDemoPage : ComponentDemoPage
 {
@@ -19,6 +20,7 @@ public sealed class ColorSchemesDemoPage : ComponentDemoPage
     private const string CardScheme = "Card scheme";
     private const string CoreCardScheme = "Core card scheme";
     private const string CardAccent = "Card accent";
+    private const string FollowSystem = "Follow system theme";
 
     private static readonly string[] Schemes = [Dark, Light, Brand, AppScheme];
 
@@ -30,6 +32,8 @@ public sealed class ColorSchemesDemoPage : ComponentDemoPage
     private string _pageScheme = Dark;
     private string _cardScheme = Light;
     private string _coreCardScheme = Brand;
+    private bool _followSystem; // the toggle
+    private SkUiColorScheme? _beforeFollowing; // the app's scheme while following is on, put back when it goes off
 
     public ColorSchemesDemoPage() : base("Color schemes per tree", new SkUiScrollView(), native: null, widthRange: (280, 480, 360), fillHeight: 600)
     {
@@ -50,7 +54,80 @@ public sealed class ColorSchemesDemoPage : ComponentDemoPage
         Choice(CoreCardScheme, Schemes, Brand, value => { _coreCardScheme = value; Apply(); }, () => _coreCardScheme);
         ColorEditor(CardAccent, _light.Accent, value => _light.Accent = value, () => _light.Accent);
         OnReset(() => _light.Accent = Scheme(isDark: false).Accent);
+        Toggle(FollowSystem, false, value =>
+        {
+            _followSystem = value;
+            SetFollowing(value);
+        }, () => _followSystem);
+        SkUiColorScheme.CurrentChanged += OnCurrentSchemeChanged; // weak: the page needs no unsubscribe
         Apply();
+    }
+
+    /// <summary>
+    /// Follows the OS theme and the system accent (the demo's pages are otherwise light: <see cref="App"/> pins
+    /// <see cref="Application.UserAppTheme"/>), or puts the app's theme and scheme back.
+    /// </summary>
+    private void SetFollowing(bool on)
+    {
+        if (SkUiColorScheme.FollowSystemTheme == on)
+            return;
+        if (on)
+        {
+            _beforeFollowing = SkUiColorScheme.Current;
+            SetAppTheme(AppTheme.Unspecified);
+            SkUiColorScheme.FollowSystemTheme = true;
+            SkUiColorScheme.UseSystemAccent = true;
+        }
+        else
+        {
+            SkUiColorScheme.UseSystemAccent = false;
+            SkUiColorScheme.FollowSystemTheme = false;
+            SetAppTheme(AppTheme.Light);
+            if (_beforeFollowing is not null)
+                SkUiColorScheme.Current = _beforeFollowing;
+            _beforeFollowing = null;
+        }
+        ReportSchemes();
+    }
+
+    private static void SetAppTheme(AppTheme theme)
+    {
+        if (Application.Current is { } app)
+            app.UserAppTheme = theme;
+    }
+
+    /// <summary>A theme or accent change replaced the app's scheme: the parts on <c>App's</c> take its backgrounds.</summary>
+    private void OnCurrentSchemeChanged(object? sender, EventArgs e)
+    {
+        Apply();
+        if (_followSystem)
+            ReportSchemes();
+    }
+
+    private void ReportSchemes()
+    {
+        var isDark = Application.Current?.RequestedTheme == AppTheme.Dark;
+        var system = SkUiPlatformColors.GetAccent(isDark)?.ToArgbHex() ?? "none";
+        Feedback(SkUiColorScheme.FollowSystemTheme
+            ? $"Following: {(isDark ? "dark" : "light")} theme, accent {SkUiColorScheme.Current.Accent.ToArgbHex()} (system accent {system})"
+            : $"Not following: accent {SkUiColorScheme.Current.Accent.ToArgbHex()}");
+    }
+
+    // Following is app-wide and the other pages are light: it goes off when the page goes, also under another gallery page
+    // pushed on top (a scripted route), but not while a picker's list covers it (a modal popup page, a push), and comes
+    // back with the page.
+    protected override void OnNavigatedFrom(NavigatedFromEventArgs args)
+    {
+        if (args.NavigationType != NavigationType.Push || args.DestinationPage is ComponentDemoPage)
+            SetFollowing(false);
+        base.OnNavigatedFrom(args);
+    }
+
+    protected override void OnNavigatedTo(NavigatedToEventArgs args)
+    {
+        base.OnNavigatedTo(args);
+        if (_followSystem)
+            SetFollowing(true);
     }
 
     /// <summary>The app look's light or dark scheme (a copy: the editors change it in place).</summary>
@@ -127,7 +204,10 @@ public sealed class ColorSchemesDemoPage : ComponentDemoPage
         button.SetText("Core button");
         button.SetBadgeText("5");
         button.Clicked += (_, _) => Feedback("Core button tapped");
-        row.Add(button).Add(new SkUiCoreSwitch().SetIsToggled(true)).Add(new SkUiCoreRadioButton().SetIsChecked(true));
+        // A bare radio button's circle fills its height: centered, it keeps the look's size instead of the row's (the button's).
+        var radio = new SkUiCoreRadioButton().SetIsChecked(true);
+        radio.SetVerticalAlignment(LayoutAlignment.Center);
+        row.Add(button).Add(new SkUiCoreSwitch().SetIsToggled(true)).Add(radio);
         return new SkUiCoreVerticalStackLayout().SetSpacing(8)
             .Add(new SkUiCoreLabel().SetText("A Core card").SetFontAttributes(FontAttributes.Bold))
             .Add(row)
