@@ -56,9 +56,10 @@ public sealed class SkUiViewHandler : ViewHandler<SkUiView, PlatformView>
     /// MAUI also wraps a view for its <see cref="VisualElement.Clip"/> (a Composition geometric clip on the wrapped element's
     /// hand-off visual), which WinUI fails to apply to the overlay container: <c>E_NOINTERFACE</c> from
     /// <c>HWCompTreeNodeWinRT::UpdateVisualClipAndTransform</c>, a fail-fast of the app (0xC000027B), seen with a rounded
-    /// popup's content. The root's clip is drawn instead: the compositor clips the drawn tree to it, as any view's.
+    /// popup's content. The root's clip is drawn instead: the compositor clips the drawn tree to it, as any view's. The Clip
+    /// mapper and the Frame command keep it off a wrapper kept for a shadow too. Null-safe: queried while the handler disconnects.
     /// </summary>
-    public override bool NeedsContainer => VirtualView.Shadow is not null;
+    public override bool NeedsContainer => ((IViewHandler)this).VirtualView?.Shadow is not null;
 #endif
 
     /// <summary>
@@ -102,6 +103,9 @@ public sealed class SkUiViewHandler : ViewHandler<SkUiView, PlatformView>
     {
 #if WINDOWS
         [nameof(IView.InvalidateMeasure)] = static (handler, _, _) => handler.InvalidateNativeMeasure(),
+        // MAUI's Frame command applies Clip and Shadow to the WrapperView after every arrange; a root's clip is drawn only (see
+        // NeedsContainer), so a wrapper kept for a Shadow gets the shadow alone.
+        [nameof(IView.Frame)] = static (handler, view, _) => handler.ContainerView?.UpdateShadow(view),
 #endif
     };
 

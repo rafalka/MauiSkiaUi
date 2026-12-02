@@ -125,7 +125,7 @@ Both are render-node properties (`SkUiRenderProps.Shadow`, `ClipPath`), resolved
 
 Per node the compositor draws: transform → cull by `InkBounds` (visual bounds plus the shadow) → opacity layer (`LayerBounds`, which includes the shadow and the adornment) → **shadow** → body (`ClipToBounds`, `ClipPath`, content, children, overlay) → **adornment**. The shadow and the adornment are outside the node's own clips; a parent's clips apply.
 
-A surface root's `Clip` is drawn the same way. On Android and Apple MAUI also clips the root's native container to it (through its wrapper view), which clips hosted native views to the shape too. On Windows only the drawn clip applies: MAUI's wrapper clip, a Composition clip on the overlay container's visual, made WinUI fail the app (0xC000027B), so `SkUiViewHandler` keeps `Clip` out of `NeedsContainer`, and a hosted native view there is clipped to its visible rectangle only.
+A surface root's `Clip` is drawn the same way. On Android and Apple MAUI also clips the root's native container to it (through its wrapper view), which clips hosted native views to the shape too. On Windows only the drawn clip applies: MAUI's wrapper clip, a Composition clip on the overlay container's visual, made WinUI fail the app (0xC000027B), so `SkUiViewHandler` keeps `Clip` out of `NeedsContainer` and replaces MAUI's `Frame` command, which re-applies the clip after every arrange, with one that sizes the native shadow only; and a hosted native view there is clipped to its visible rectangle only.
 
 ### Adornments
 
