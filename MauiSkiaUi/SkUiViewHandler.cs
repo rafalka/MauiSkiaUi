@@ -50,6 +50,17 @@ public sealed class SkUiViewHandler : ViewHandler<SkUiView, PlatformView>
     /// <summary>Creates a handler using normal MAUI sizing and Skia-owned drawing properties.</summary>
     public SkUiViewHandler() : base(SkiaMapper, SkiaCommandMapper) { }
 
+#if WINDOWS
+    /// <summary>
+    /// Whether the root needs MAUI's <c>WrapperView</c> around its native container: for a <see cref="VisualElement.Shadow"/> only.
+    /// MAUI also wraps a view for its <see cref="VisualElement.Clip"/> (a Composition geometric clip on the wrapped element's
+    /// hand-off visual), which WinUI fails to apply to the overlay container: <c>E_NOINTERFACE</c> from
+    /// <c>HWCompTreeNodeWinRT::UpdateVisualClipAndTransform</c>, a fail-fast of the app (0xC000027B), seen with a rounded
+    /// popup's content. The root's clip is drawn instead: the compositor clips the drawn tree to it, as any view's.
+    /// </summary>
+    public override bool NeedsContainer => VirtualView.Shadow is not null;
+#endif
+
     /// <summary>
     /// Diagnostics (leak tests): what this handler currently owns besides its platform view — renderer, compositor,
     /// platform surfaces, overlay container. All of it must be collectable once the handler is disconnected.
@@ -137,6 +148,12 @@ public sealed class SkUiViewHandler : ViewHandler<SkUiView, PlatformView>
         mapper[nameof(IToolTipElement.ToolTip)] = static (_, _) => { };
 #endif
 #if WINDOWS
+        // The root's clip is drawn (see NeedsContainer), never given to MAUI's WrapperView; a container MAUI made for the clip goes.
+        mapper[nameof(IView.Clip)] = static (handler, _) =>
+        {
+            if (handler.HasContainer != handler.NeedsContainer)
+                handler.UpdateValue(nameof(IViewHandler.ContainerView));
+        };
         // The drawn tree mirrors itself for RTL. WinUI FlowDirection (inherited through the XAML tree) would mirror
         // the surface's pixels on top of that (mirrored text, LTR order), so the container stays LeftToRight.
         mapper[nameof(IView.FlowDirection)] = static (handler, _) =>

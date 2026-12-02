@@ -6,7 +6,8 @@ namespace MauiSkiaUiTour;
 
 /// <summary>
 /// Scripted smoke run (<c>SKUI_TOUR=1</c>): opens every page of an app in turn, scrolls its scrollers to the end and
-/// back, and writes every exception (also first-chance ones the code catches) to stdout with the page it happened on.
+/// back, opens and closes its first shown drawn picker, and writes every exception (also first-chance ones the code catches)
+/// to stdout with the page it happened on.
 /// <c>SKUI_TOUR_DWELL</c>: milliseconds each page stays open (default 1200). The app quits when done.
 /// <see href="../../../scripts/page_tour.sh">scripts/page_tour.sh</see> runs it on Windows and summarizes the log.
 /// Linked into the demo and samples apps.
@@ -70,6 +71,7 @@ internal static class PageTour
                 await Task.Delay(dwell);
                 await ScrollAll(shell.CurrentPage);
                 await Task.Delay(300);
+                await OpenPicker(shell.CurrentPage);
                 if (step.Close is not null)
                     await step.Close();
             }
@@ -150,6 +152,38 @@ internal static class PageTour
                 Log("SCROLL-FAILED", ex);
             }
         }
+    }
+
+    /// <summary>
+    /// Opens the page's first shown drawn picker and closes it again: its popup (on Windows a Community Toolkit popup with a
+    /// rounded, clipped drawn surface) is the one native window the tour reaches without taps.
+    /// </summary>
+    private static async Task OpenPicker(Page? page)
+    {
+        if (page is null) return;
+        var picker = Descendants(page).OfType<SkUiPickerBase>().FirstOrDefault(p => p is { IsEnabled: true, Width: > 0 } && IsShown(p));
+        if (picker is null) return;
+        try
+        {
+            Console.WriteLine($"[Tour] picker {picker.AutomationId ?? picker.GetType().Name}");
+            picker.IsOpen = true;
+            await Task.Delay(800);
+            picker.IsOpen = false;
+            await Task.Delay(400);
+        }
+        catch (Exception ex)
+        {
+            Log("PICKER-FAILED", ex);
+        }
+    }
+
+    /// <summary>Whether <paramref name="view"/> and every element around it are visible (not in a hidden pane or tab).</summary>
+    private static bool IsShown(Element view)
+    {
+        for (Element? element = view; element is not null; element = element.Parent)
+            if (element is VisualElement { IsVisible: false })
+                return false;
+        return true;
     }
 
     /// <summary>The visual tree: also the Core nodes under an <see cref="SkUiCoreHost"/>, which are not logical children.</summary>

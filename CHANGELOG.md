@@ -38,11 +38,13 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 
 ### Fixes
 
+- Windows: opening a drawn picker could end the app (exit code 0xC000027B, a stowed `E_NOINTERFACE` from WinUI's `HWCompTreeNodeWinRT::UpdateVisualClipAndTransform`). The picker's popup clips its drawn content to its rounded corners with `Clip`. On a surface root, MAUI applied that clip through a `WrapperView`, as a Composition clip on the root's native container, and WinUI failed to apply it. Any `Clip` on a surface root did the same. On Windows a surface root's `Clip` is now only drawn, as every other drawn view's already was. A native view hosted in a clipped root is clipped to its rectangle there, not to the clip's shape.
 - An app-wide implicit style that set `Look` (or the new `ColorScheme`) on drawn views threw while it built a layout or the picker wheels: the look refresh ran inside MAUI's `View` constructor, before the control's children existed.
 - An open sheet drawn on the surface's overlay layer kept its old look when `Look` (or `ColorScheme`) was set on a layout around it other than the surface root, or, wherever it was set, when the sheet was a `SkUiTileLayout` child without a tile.
 
 ### Other
 
+- The Windows page tour (`scripts/page_tour.sh`) opens and closes the first shown drawn picker on each page, so a crash in a picker's popup ends the tour.
 - Text sizes are scaled without a lock: `SkUiFontScaling.ScaleFontSize`, which every text style build calls (labels, buttons, pickers, steppers, chips, tab strips, badges, on both layers), read its cache of system-scaled sizes under a lock, also for hits. The cache is now a lock-free dictionary, replaced (not cleared) when the text size changes so a size read just before a change is not kept after it; where there is no system text size (headless, tests), nothing is looked up. `scripts/bench.sh` headless: `core-labels-update` updates about 10% faster, the other label scenarios within noise.
 - **`GetValue` on an unset SkUi\* color property returns `null`** instead of the scheme's color at creation; the CLR getters still return the current scheme's color ([ColorScheme.md](docs/design/ColorScheme.md#resolution)).
 
