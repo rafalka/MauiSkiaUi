@@ -36,6 +36,11 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 - **Color scheme following the app theme (1.19 step C2):** `SkUiColorScheme.FollowSystemTheme = true`, or `UseSkiaUi(options => options.FollowSystemTheme = true)`, makes `SkUiColorScheme.Current` the look's light or dark scheme (`GetColorScheme(isDark)`) for MAUI's `Application.RequestedTheme`, and switches it when the OS theme or `UserAppTheme` changes (`RequestedThemeChanged`) or the look is replaced. Off by default ([ColorScheme.md](docs/design/ColorScheme.md#following-the-app-theme)).
 - **The system accent color (1.19 step C3):** `SkUiPlatformColors.GetAccent(isDark)` reads the accent the user chose: Android 12+'s dynamic color (`system_accent1_600` / `_200`; earlier versions: the app theme's `colorPrimary`), the Windows accent (`AccentDark1` / `AccentLight2`) and the Mac Catalyst accent; `null` on iOS. `SkUiPlatformColors.Changed` reports the system's changes. `SkUiColorScheme.UseSystemAccent = true` (or `options.UseSystemAccent`) gives the scheme `FollowSystemTheme` picks that accent, on a copy, so the shared platform schemes keep theirs ([ColorScheme.md](docs/design/ColorScheme.md#the-system-accent)).
 
+### Fixes
+
+- An app-wide implicit style that set `Look` (or the new `ColorScheme`) on drawn views threw while it built a layout or the picker wheels: the look refresh ran inside MAUI's `View` constructor, before the control's children existed.
+- An open sheet drawn on the surface's overlay layer kept its old look when `Look` (or `ColorScheme`) was set on a layout around it other than the surface root, or, wherever it was set, when the sheet was a `SkUiTileLayout` child without a tile.
+
 ### Other
 
 - Text sizes are scaled without a lock: `SkUiFontScaling.ScaleFontSize`, which every text style build calls (labels, buttons, pickers, steppers, chips, tab strips, badges, on both layers), read its cache of system-scaled sizes under a lock, also for hits. The cache is now a lock-free dictionary, replaced (not cleared) when the text size changes so a size read just before a change is not kept after it; where there is no system text size (headless, tests), nothing is looked up. `scripts/bench.sh` headless: `core-labels-update` updates about 10% faster, the other label scenarios within noise.

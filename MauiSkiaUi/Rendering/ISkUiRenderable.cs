@@ -212,7 +212,9 @@ internal static class SkUiRenderInvalidation
 
     /// <summary>
     /// The look or color scheme changed: every drawn node under <paramref name="node"/> forgets its cached measure and
-    /// re-records. Marks stop at already-marked ancestors, so the walk costs O(nodes); the caller re-lays out the root.
+    /// re-records. Marks stop at already-marked ancestors, so the walk costs O(nodes); the caller re-lays out the root. Views
+    /// walk their logical children (<see cref="SkUiView.GetLookChildren"/>): an open sheet drawn on the overlay layer takes
+    /// its layout's look, so a look set on that layout reaches it.
     /// </summary>
     public static void MarkLookChanged(ISkUiRenderable node, List<ISkUiRenderable>? scratch = null)
     {
@@ -224,7 +226,10 @@ internal static class SkUiRenderInvalidation
         }
         scratch ??= [];
         var start = scratch.Count;
-        node.GetRenderChildren(scratch);
+        if (node is SkUiView parent)
+            parent.GetLookChildren(scratch);
+        else
+            node.GetRenderChildren(scratch);
         var end = scratch.Count;
         for (var index = start; index < end; index++)
             MarkLookChanged(scratch[index], scratch);

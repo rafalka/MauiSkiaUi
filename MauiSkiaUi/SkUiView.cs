@@ -1220,12 +1220,20 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
         return this;
     }
 
+    /// <summary>
+    /// Whether MAUI's View constructor has run: app styles apply inside it, before this view's (and a subclass's) fields and
+    /// children are made, when there is nothing measured, recorded or built from the look to redo.
+    /// </summary>
+    private readonly bool _constructed;
+
     private void OnLookChanged(SkUiLook? value)
     {
         if (value is not null)
             SkUiLook.NoteTreeLook();
         else
             SkUiLook.TreeChanged();
+        if (!_constructed)
+            return;
         SkUiRenderInvalidation.MarkLookChanged(this);
         ((IView)this).InvalidateMeasure();
     }
@@ -1260,8 +1268,9 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
     /// Called when the look or color scheme this view draws with may have changed: the app's was replaced or changed in place,
     /// the view's or an ancestor's <see cref="Look"/> or <see cref="ColorScheme"/> was set, or the view moved under another
     /// parent. The view re-measures and redraws by itself; override it to rebuild what was made from the look's or the scheme's
-    /// values outside drawing (child views colored from <see cref="EffectiveColorScheme"/>). Runs on the UI thread, and can run
-    /// before a subclass's constructor body (an implicit style that sets <see cref="Look"/> or <see cref="ColorScheme"/>).
+    /// values outside drawing (child views colored from <see cref="EffectiveColorScheme"/>). Runs on the UI thread; not for an
+    /// app style that sets <see cref="Look"/> or <see cref="ColorScheme"/> while the view is constructed: a constructor that
+    /// builds from them reads <see cref="EffectiveLook"/> and <see cref="EffectiveColorScheme"/>, which already return them.
     /// It also runs when nothing it would read changed (a system text size change, a token change on another scheme): compare
     /// <see cref="EffectiveLook"/> and <see cref="EffectiveColorScheme"/> with the ones the work was done with before redoing it.
     /// </summary>
@@ -1280,6 +1289,8 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
             SkUiColorScheme.NoteTreeScheme(value);
         else
             SkUiLook.TreeChanged();
+        if (!_constructed)
+            return;
         SkUiRenderInvalidation.MarkLookChanged(this);
         ((IView)this).InvalidateMeasure();
     }
@@ -1516,6 +1527,21 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
         if (ShownSurfaceOverlay is { } overlay)
             children.Add(overlay);
     }
+
+    /// <summary>
+    /// The children a look or color scheme change reaches (<see cref="SkUiRenderInvalidation.MarkLookChanged"/>): the drawn ones,
+    /// with the open sheets drawn on the overlay layer kept in their layouts (they resolve looks through their logical parents),
+    /// and a surface root's overlay layer.
+    /// </summary>
+    internal void GetLookChildren(List<ISkUiRenderable> children)
+    {
+        AddLookChildren(children);
+        if (ShownSurfaceOverlay is { } overlay)
+            children.Add(overlay);
+    }
+
+    /// <summary>Appends the children a look change reaches (<see cref="GetLookChildren"/>); defaults to the drawn ones.</summary>
+    internal virtual void AddLookChildren(List<ISkUiRenderable> children) => AddRenderChildren(children);
 
     /// <summary>Appends drawn children in paint order; defaults to <see cref="SkiaChildren"/>.</summary>
     internal virtual void AddRenderChildren(List<ISkUiRenderable> children)

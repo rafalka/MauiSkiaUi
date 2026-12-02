@@ -219,6 +219,15 @@ public class SkUiTileLayout : SkUiLayout
     }
 
     /// <inheritdoc />
+    /// <remarks>Every child, with a tile or not (an open sheet without one is drawn on the overlay layer), and the overflow tile.</remarks>
+    internal override void AddLookChildren(List<ISkUiRenderable> children)
+    {
+        base.AddRenderChildren(children); // not this one's: it notes what it sends to be drawn
+        if (_overflowHost is not null) // also while hidden: it measures again when it shows
+            children.Add(_overflowHost);
+    }
+
+    /// <inheritdoc />
     /// <remarks>Only the children with a tile, then the overflow tile over them.</remarks>
     internal override void AddRenderChildren(List<ISkUiRenderable> children)
     {

@@ -359,7 +359,7 @@ public class TreeSchemeTests
     public void ASheetsDescriptionTakesItsSubtreesMutedColor()
     {
         var scheme = new LightSkUiColorScheme { Muted = Colors.Green };
-        var sheet = new SkUiSheet { Content = new SkUiBox { HeightRequest = 50 }, Title = "Shift", Description = Described, Detents = [SkUiSheetDetent.FitContent] };
+        var sheet = DescribedSheet();
         var root = new SkUiGrid { Children = { sheet } };
         SkUiTestHelpers.Arrange(root, 300, 500);
         sheet.IsOpen = true;
@@ -369,6 +369,62 @@ public class TreeSchemeTests
 
         root.ColorScheme = scheme;
         SkUiTestHelpers.Arrange(root, 300, 500);
+        Assert.Equal(Colors.Green, description.TextColor);
+    }
+
+    [Fact]
+    public void AnOpenSheetDrawnOnTheOverlayTakesANestedLayoutsSchemeAndLook()
+    {
+        // The open sheet is drawn on the surface root's overlay layer, not in its layout: a scheme or look set on the layout
+        // (not the root) reaches it through its logical parent.
+        using var font = SkUiTestHelpers.UseBundledFont();
+        var sheet = DescribedSheet();
+        var area = new SkUiGrid { Children = { sheet } };
+        var root = new SkUiGrid { Children = { new SkUiBox(), area } };
+        using var surface = new SkUiTestSurface(root, 300, 500);
+        var time = 0d;
+        surface.Frame(time);
+        sheet.IsOpen = true;
+        Settle(surface, ref time);
+        Assert.Equal([sheet], root.SurfaceOverlay.Shown);
+        var description = Descendants(sheet).OfType<SkUiLabel>().Single(label => label.Text == Described);
+        description.FontFamily = SkUiTestHelpers.BundledFontFamily;
+        Settle(surface, ref time);
+        Assert.Equal(SkUiColorScheme.Current.Muted, description.TextColor);
+        var height = description.Height;
+
+        area.ColorScheme = new LightSkUiColorScheme { Muted = Colors.Green };
+        Settle(surface, ref time);
+        Assert.Equal(Colors.Green, description.TextColor);
+
+        area.Look = new DefaultSkUiLook { FontScale = 2 };
+        Settle(surface, ref time);
+        Assert.True(description.Height > height * 1.5, $"{description.Height} vs {height}");
+    }
+
+    [Fact]
+    public void AnOpenSheetWithoutATileTakesTheRootsScheme()
+    {
+        // A tile layout draws only the children with a tile: an open sheet past them is drawn on the overlay layer all the same.
+        using var font = SkUiTestHelpers.UseBundledFont();
+        var sheet = DescribedSheet();
+        var tiles = new SkUiTileLayout { TileSize = 100, MaximumRows = 1 };
+        for (var index = 0; index < 5; index++)
+            tiles.Children.Add(new SkUiBox());
+        tiles.Children.Add(sheet);
+        var root = new SkUiGrid { Children = { tiles } };
+        using var surface = new SkUiTestSurface(root, 300, 500);
+        var time = 0d;
+        surface.Frame(time);
+        sheet.IsOpen = true;
+        Settle(surface, ref time);
+        Assert.Equal([sheet], root.SurfaceOverlay.Shown);
+        Assert.DoesNotContain(sheet, RenderChildren(tiles));
+        var description = Descendants(sheet).OfType<SkUiLabel>().Single(label => label.Text == Described);
+        Assert.Equal(SkUiColorScheme.Current.Muted, description.TextColor);
+
+        root.ColorScheme = new LightSkUiColorScheme { Muted = Colors.Green };
+        Settle(surface, ref time);
         Assert.Equal(Colors.Green, description.TextColor);
     }
 
@@ -436,6 +492,24 @@ public class TreeSchemeTests
     private static SkUiPickerWheels Wheels() => new SkUiPickerWheels { FontFamily = SkUiTestHelpers.BundledFontFamily }
         .AddColumn(new SkUiPickerColumn { ItemsSource = new[] { "1", "2", "3" }, Header = "Count", SelectedIndex = 1 })
         .AddColumn(new SkUiPickerColumn { ItemsSource = new[] { "days", "weeks" } });
+
+    private static SkUiSheet DescribedSheet() => new()
+    {
+        Content = new SkUiBox { HeightRequest = 50 }, Title = "Shift", Description = Described, Detents = [SkUiSheetDetent.FitContent]
+    };
+
+    private static List<ISkUiRenderable> RenderChildren(ISkUiRenderable node)
+    {
+        var children = new List<ISkUiRenderable>();
+        node.GetRenderChildren(children);
+        return children;
+    }
+
+    private static void Settle(SkUiTestSurface surface, ref double time)
+    {
+        for (var frame = 0; frame < 60; frame++)
+            surface.Frame(time += 16);
+    }
 
     /// <summary>The drawn views under <paramref name="view"/>, depth first.</summary>
     private static IEnumerable<SkUiView> Descendants(SkUiView view)

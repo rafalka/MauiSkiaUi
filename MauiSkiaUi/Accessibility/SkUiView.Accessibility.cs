@@ -12,6 +12,7 @@ public partial class SkUiView : ISkUiAccessibleNode
     /// <summary>Creates a drawn view.</summary>
     public SkUiView()
     {
+        _constructed = true; // the base View constructor, where MAUI applies app styles, has run
         // MAUI hands Focus() / Unfocus() of a view without a native view (and of a surface root, through its handler's
         // focus mapping) to this event; the surface's focus manager decides.
 #pragma warning disable CS0618 // the event is how handler-less views take focus
