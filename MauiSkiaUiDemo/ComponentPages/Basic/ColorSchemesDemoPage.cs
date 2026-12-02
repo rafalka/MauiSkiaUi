@@ -6,7 +6,8 @@ namespace MauiSkiaUiDemo;
 /// <summary>
 /// Color schemes per tree (<see cref="SkUiView.ColorScheme"/>, <see cref="SkUiCoreNode.ColorScheme"/>): a dark page holding a
 /// light card and a Core card, each control taking its colors from the nearest scheme. The editors pick each part's scheme
-/// (the app's clears it) and change the light scheme's accent in place, which redraws the page with it.
+/// (the app's clears it) and change the light scheme's accent in place, which redraws the page with it. The page scrolls in
+/// the preview area, which the splitter sizes.
 /// </summary>
 public sealed class ColorSchemesDemoPage : ComponentDemoPage
 {
@@ -24,21 +25,20 @@ public sealed class ColorSchemesDemoPage : ComponentDemoPage
     private readonly SkUiColorScheme _light = Scheme(isDark: false);
     private readonly SkUiColorScheme _dark = Scheme(isDark: true);
     private readonly SkUiColorScheme _brand = new LightSkUiColorScheme { Accent = Color.FromArgb("#6750A4"), DefaultBackground = Color.FromArgb("#F3EDF7") };
-    private readonly SkUiBorder _page;
     private readonly SkUiBorder _card;
     private readonly SkUiCoreBorder _coreCard;
     private string _pageScheme = Dark;
     private string _cardScheme = Light;
     private string _coreCardScheme = Brand;
 
-    public ColorSchemesDemoPage() : base("Color schemes per tree", new SkUiBorder { Padding = new Thickness(16), StrokeThickness = 0 }, native: null,
-        widthRange: (280, 480, 360), heightRange: (300, 900, 700))
+    public ColorSchemesDemoPage() : base("Color schemes per tree", new SkUiScrollView(), native: null, widthRange: (280, 480, 360), fillHeight: 600)
     {
-        _page = (SkUiBorder)SkiaControl;
+        var page = new SkUiBorder { Padding = new Thickness(16), StrokeThickness = 0 };
+        ((SkUiScrollView)SkiaControl).Content = page;
         _card = new SkUiBorder { Padding = new Thickness(12), StrokeThickness = 1, CornerRadius = 12, Content = Controls("A light card") };
         _coreCard = new SkUiCoreBorder().SetCornerRadius(12).SetStrokeThickness(1).SetContent(CoreControls());
         _coreCard.SetPadding(new Thickness(12));
-        _page.Content = new SkUiVerticalStackLayout
+        page.Content = new SkUiVerticalStackLayout
         {
             Spacing = 16,
             Children = { Controls("A dark page"), _card, new SkUiCoreHost().SetContent(_coreCard) }
@@ -76,11 +76,12 @@ public sealed class ColorSchemesDemoPage : ComponentDemoPage
         var page = Resolve(_pageScheme);
         var card = Resolve(_cardScheme);
         var coreCard = Resolve(_coreCardScheme);
-        _page.ColorScheme = page;
+        // On the scroller, so its scroll bar takes the page's scheme and its background shows below short content.
+        SkiaControl.ColorScheme = page;
         _card.ColorScheme = card;
         _coreCard.SetColorScheme(coreCard);
         var pageColors = page ?? SkUiColorScheme.Current;
-        _page.BackgroundColor = pageColors.DefaultBackground;
+        SkiaControl.BackgroundColor = pageColors.DefaultBackground;
         _card.BackgroundColor = (card ?? pageColors).DefaultBackground;
         _card.Stroke = (card ?? pageColors).Muted;
         _coreCard.SetBackgroundColor((coreCard ?? pageColors).DefaultBackground).SetStroke((coreCard ?? pageColors).Muted);

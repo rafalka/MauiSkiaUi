@@ -73,8 +73,12 @@ public abstract class ComponentDemoPage : ContentPage
     /// Without size ranges: the least initial <c>WidthRequest</c>, for controls whose natural width is too narrow to try them
     /// (a text input sized to its short placeholder); the height stays natural.
     /// </param>
+    /// <param name="fillHeight">
+    /// The preview fills the area's height (a scroller holding a whole page): no <c>HeightRequest</c> editor, the area starts
+    /// this tall (shortened on small pages) and the splitter below it sets the preview's height. Replaces <paramref name="heightRange"/>.
+    /// </param>
     protected ComponentDemoPage(string name, SkUiView skia, View? native = null, (double Min, double Max, double Initial)? widthRange = null,
-        (double Min, double Max, double Initial)? heightRange = null, double minimumWidth = 0)
+        (double Min, double Max, double Initial)? heightRange = null, double minimumWidth = 0, double? fillHeight = null)
     {
         _minimumWidth = minimumWidth;
         // The gallery's title for the page (control and purpose), so the two never disagree.
@@ -86,7 +90,7 @@ public abstract class ComponentDemoPage : ContentPage
         if (native is not null) native.AutomationId = "NativePreview";
         _host = CreatePreviewHost(skia, hwAccelerated: true);
         skia.HorizontalOptions = LayoutOptions.Center;
-        skia.VerticalOptions = LayoutOptions.Center;
+        skia.VerticalOptions = fillHeight is null ? LayoutOptions.Center : LayoutOptions.Fill;
         if (native is not null)
         {
             native.HorizontalOptions = LayoutOptions.Center;
@@ -172,14 +176,20 @@ public abstract class ComponentDemoPage : ContentPage
         // Without explicit ranges the sizes switch to the control's natural size (its SkUiLook default), measured once
         // the page is loaded. The preview area starts at the control's initial height plus a margin (a check box gets a
         // short area, a scroller a tall one) and grows with HeightRequest; the splitter below it changes it.
-        _autoSize = widthRange is null && heightRange is null;
+        _autoSize = widthRange is null && heightRange is null && fillHeight is null;
         _areaKnown = !_autoSize;
         Number(nameof(View.WidthRequest), widthRange?.Min ?? 60, widthRange?.Max ?? 260, widthRange?.Initial ?? 220, value => SetBoth(View.WidthRequestProperty, value), () => skia.WidthRequest, native is null ? null : () => native.WidthRequest);
-        Number(nameof(View.HeightRequest), heightRange?.Min ?? 40, heightRange?.Max ?? 160, heightRange?.Initial ?? 120, value =>
+        if (fillHeight is { } area)
         {
-            SetBoth(View.HeightRequestProperty, value);
-            GrowAreaFor(value);
-        }, () => skia.HeightRequest, native is null ? null : () => native.HeightRequest);
+            SetAreaHeight(area);
+            _initialAreaHeight = area;
+        }
+        else
+            Number(nameof(View.HeightRequest), heightRange?.Min ?? 40, heightRange?.Max ?? 160, heightRange?.Initial ?? 120, value =>
+            {
+                SetBoth(View.HeightRequestProperty, value);
+                GrowAreaFor(value);
+            }, () => skia.HeightRequest, native is null ? null : () => native.HeightRequest);
         if (_autoSize)
             Loaded += OnLoadedAutoSize;
         Number(nameof(VisualElement.Opacity), 0, 1, 1, value => SetBoth(VisualElement.OpacityProperty, value), () => skia.Opacity, native is null ? null : () => native.Opacity);
