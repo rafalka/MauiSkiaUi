@@ -979,6 +979,8 @@ public partial class SkUiCoreNode : ISkUiCoreNode, INotifyPropertyChanged, ISkUi
 
     SkUiLook? ISkUiRenderable.TreeLook => _treeLook.Get(this);
 
+    SkUiColorScheme? ISkUiRenderable.TreeScheme => _treeLook.GetScheme(this);
+
     private SkUiLook? _look;
 
     /// <summary>
@@ -1006,8 +1008,54 @@ public partial class SkUiCoreNode : ISkUiCoreNode, INotifyPropertyChanged, ISkUi
         return this;
     }
 
+    private SkUiColorScheme? _colorScheme;
+
+    /// <summary>
+    /// A color scheme for this node and its descendants, instead of <see cref="SkUiColorScheme.Current"/> (the nearest node or
+    /// view that sets one wins; see <see cref="SkUiView.ColorScheme"/>).
+    /// </summary>
+    public SkUiColorScheme? ColorScheme
+    {
+        get => _colorScheme;
+        set => SetColorScheme(value);
+    }
+
+    SkUiColorScheme? ISkUiRenderable.SchemeOverride => _colorScheme;
+
+    /// <summary>
+    /// The look this node draws with: its own <see cref="Look"/>, else its nearest drawn ancestor's, else
+    /// <see cref="SkUiLook.Current"/> (see <see cref="SkUiView.EffectiveLook"/>).
+    /// </summary>
+    public SkUiLook EffectiveLook => SkUiLookScope.Resolve(this);
+
+    /// <summary>
+    /// The color scheme this node draws with: its own <see cref="ColorScheme"/>, else its nearest drawn ancestor's, else
+    /// <see cref="SkUiColorScheme.Current"/> (see <see cref="SkUiView.EffectiveColorScheme"/>).
+    /// </summary>
+    public SkUiColorScheme EffectiveColorScheme => SkUiLookScope.ResolveScheme(this);
+
+    /// <summary>
+    /// Called when the look or color scheme this node draws with may have changed (see <see cref="SkUiView.OnEffectiveLookChanged"/>).
+    /// </summary>
+    protected virtual void OnEffectiveLookChanged() { }
+
+    /// <summary>Sets <see cref="ColorScheme"/>.</summary>
+    public SkUiCoreNode SetColorScheme(SkUiColorScheme? value)
+    {
+        if (!SetProperty(ref _colorScheme, value, nameof(ColorScheme))) return this;
+        if (value is not null)
+            SkUiColorScheme.NoteTreeScheme(value);
+        else
+            SkUiLook.TreeChanged();
+        SkUiRenderInvalidation.MarkLookChanged(this);
+        InvalidateMeasure();
+        return this;
+    }
+
     void ISkUiRenderable.GetRenderProps(ref SkUiRenderProps props)
     {
+        // Drawables, shadow outlines and clips made here take the subtree's look and scheme, as recording does.
+        using var lookScope = SkUiLookScope.Enter(this);
         props.X = (float)_frame.X;
         props.Y = (float)_frame.Y;
         props.Width = (float)_frame.Width;
@@ -1664,6 +1712,7 @@ public partial class SkUiCoreNode : ISkUiCoreNode, INotifyPropertyChanged, ISkUi
             effects.PaintVersion++;
         // The badge's colors, sizes and font come from the scheme and the look too.
         SkUiRenderInvalidation.Mark(this, _badge is null ? SkUiRenderDirty.Content : SkUiRenderDirty.Content | SkUiRenderDirty.Adornment);
+        OnEffectiveLookChanged();
     }
 
     private void UpdatePressEffect(bool pressed)

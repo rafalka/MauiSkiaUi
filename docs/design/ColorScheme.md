@@ -77,9 +77,30 @@ protected override void OnPaintContent(SKCanvas canvas) =>
 **For a given control color** (e.g. `SkUiButton.FillColor`):
 
 1. A value **set** by the app (CLR setter, fluent `Set*`, XAML attribute, MAUI `Style` / visual state) wins.
-2. Else the active scheme, `SkUiColorScheme.Current` (`LightSkUiColorScheme.Instance` by default).
+2. Else the `ColorScheme` of the view or node, or of its nearest drawn ancestor that sets one ([per-tree schemes](#per-tree-schemes)).
+3. Else the active scheme, `SkUiColorScheme.Current` (`LightSkUiColorScheme.Instance` by default).
 
-Scheme defaults are resolved when painting, on both layers: a color property whose default is a scheme token stores "not set" (`null`) until the app sets it, and the control reads the token from `Current` each time it draws (`?? SkUiColors.Accent`). Getters keep their non-null types and return the current scheme's color while the property is not set; `GetValue` on an unset SkUi\* color returns `null`. Setting a color property to `null` (CLR setter, XAML `{x:Null}`, a binding) brings back the default; the fluent `SetX` setters still throw on `null`. Where platforms differ the default comes from the look (`SkUiLook.DefaultSliderThumbColor`: white on iOS and the Mac). Replacing `Current` raises `CurrentChanged`, and a token changed in place on the current scheme (`SkUiColorScheme.Current.Accent = …`) raises its instance `Changed`; on both, live surfaces re-measure and redraw their drawn trees, so trees made before a dark-mode switch follow it and keep the colors the app set. Links in HTML take the accent unless their markup colors them. Per-control and per-tree schemes are not implemented ([roadmap](Roadmap.md#looks-colors-and-motion)).
+Scheme defaults are resolved when painting, on both layers: a color property whose default is a scheme token stores "not set" (`null`) until the app sets it, and the control reads the token from `Current` each time it draws (`?? SkUiColors.Accent`). Getters keep their non-null types and return the current scheme's color while the property is not set; `GetValue` on an unset SkUi\* color returns `null`. Setting a color property to `null` (CLR setter, XAML `{x:Null}`, a binding) brings back the default; the fluent `SetX` setters still throw on `null`. Where platforms differ the default comes from the look (`SkUiLook.DefaultSliderThumbColor`: white on iOS and the Mac). Replacing `Current` raises `CurrentChanged`, and a token changed in place on the current scheme (`SkUiColorScheme.Current.Accent = …`) raises its instance `Changed`; on both, live surfaces re-measure and redraw their drawn trees, so trees made before a dark-mode switch follow it and keep the colors the app set. Links in HTML take the accent unless their markup colors them.
+
+## Per-tree schemes
+
+`SkUiView.ColorScheme` (bindable, so it works in XAML, styles and bindings) and `SkUiCoreNode.ColorScheme` / `SetColorScheme` give a view or node and its drawn descendants their own scheme: a light card in a dark page, a brand-colored panel, a preview of another scheme. The nearest view or node that sets one wins; `null` (the default) uses the ancestors' or the app's.
+
+```xml
+<sk:SkUiBorder ColorScheme="{x:Static sk:LightSkUiColorScheme.Instance}" BackgroundColor="White">
+    <sk:SkUiButton Text="Light, in a dark page" />
+</sk:SkUiBorder>
+```
+
+```csharp
+card.SetColorScheme(new LightSkUiColorScheme { Accent = Colors.Purple }); // Core
+```
+
+- **Scoped as looks are** ([ControlLook.md](ControlLook.md#resolution)): while a node measures, records and builds its render properties (drawables, shadow outlines), `SkUiColorScheme.Current` returns its tree's scheme on that thread (`SkUiLookScope`), so stock controls, painters and custom drawing that read `SkUiColors` or `SkUiColorScheme.Current` take the subtree's colors. The node caches the resolved scheme with its look (`SkUiTreeLookCache`); until a node sets a look or a scheme, entering a scope costs two flag checks and two thread-static reads.
+- **Changes:** setting, replacing or clearing a tree's scheme, and moving a node under a parent with another scheme, re-record the subtree. A token changed in place on a scheme a view or node uses (`card.ColorScheme.Accent = …`) redraws live surfaces, as for `Current`. Colors the app set on a control win over the tree's scheme.
+- **Reading it:** `EffectiveColorScheme` (and `EffectiveLook`) on a view or Core node returns what it draws with, outside drawing too; override `OnEffectiveLookChanged` to rebuild child views or values made from it (Markdown rebuilds its blocks). It also runs when nothing changed for the node (a system text size change, a token change on another tree's scheme), so compare with what the work was done with first. Markdown also sizes formulas with the subtree look's `FontScale` (`SkUiFontScaling.ScaleFontSize(size, look)`).
+- **Containers paint no scheme background:** a border or layout keeps the background the app gives it; take it from the scheme (`BackgroundColor = scheme.DefaultBackground`).
+- **What stays the app's:** property getters outside drawing (`button.FillColor` while it is not set returns the app scheme's color, as `FontSize` getters return the app look's), popups and pickers' lists (their own surfaces, which use the app's look too), and hosted native content (`SkUiMauiContentView`) with MAUI's own colors. `FollowSystemTheme` changes `Current` only: a tree with its own scheme keeps it through a dark-mode switch; follow the theme in the app (`Application.RequestedThemeChanged`) to switch it.
 
 ## Following the app theme
 
@@ -133,4 +154,4 @@ Core and MAUI-compatible controls **must** resolve the same scheme so dual-layer
 
 - Replacing MAUI `Style` for per-control customization (FR-12 remains).
 - Implementing full Material / Cupertino token graphs.
-- Mirroring the OS light / dark mode by default: it is opt-in ([below](#following-the-app-theme)); otherwise the app sets the scheme.
+- Mirroring the OS light / dark mode by default: it is opt-in ([above](#following-the-app-theme)); otherwise the app sets the scheme.

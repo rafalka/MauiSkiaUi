@@ -16,6 +16,8 @@ public static class ComponentDemos
             () => new TouchTargetsDemoPage(), Key: "SkUiViewTouchTargets", Scenario: "touch targets (hit slop)"),
         new(typeof(SkUiView), typeof(BadgesDemoPage), ComponentDemo.SkUiOnlyCounterpart, ComponentCategory.BasicControls,
             () => new BadgesDemoPage(), Key: "SkUiBadge", Scenario: "badges on any view"),
+        new(typeof(SkUiView), typeof(ColorSchemesDemoPage), ComponentDemo.SkUiOnlyCounterpart, ComponentCategory.BasicControls,
+            () => new ColorSchemesDemoPage(), Key: "SkUiColorScheme", Scenario: "color schemes per tree"),
         new(typeof(SkUiLabel), typeof(LabelDemoPage), nameof(Label), ComponentCategory.BasicControls, () => new LabelDemoPage()),
         new(typeof(SkUiButton), typeof(ButtonDemoPage), nameof(Button), ComponentCategory.BasicControls, () => new ButtonDemoPage()),
         new(typeof(SkUiImage), typeof(ImageDemoPage), nameof(Image), ComponentCategory.BasicControls, () => new ImageDemoPage(),

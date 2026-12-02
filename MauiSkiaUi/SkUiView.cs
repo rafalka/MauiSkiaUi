@@ -293,6 +293,7 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
             effects.PaintVersion++;
         // The badge's colors, sizes and font come from the scheme and the look too.
         SkUiRenderInvalidation.Mark(this, _badge is null ? SkUiRenderDirty.Content : SkUiRenderDirty.Content | SkUiRenderDirty.Adornment);
+        OnEffectiveLookChanged();
     }
 
     SkUiAnimationClock? ISkUiTransitionHost.TransitionClock => _renderState is { HasCommitted: true } ? AnimationClock : null;
@@ -1196,6 +1197,8 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
 
     SkUiLook? ISkUiRenderable.TreeLook => _treeLook.Get(this);
 
+    SkUiColorScheme? ISkUiRenderable.TreeScheme => _treeLook.GetScheme(this);
+
     /// <summary>Bindable <see cref="Look"/>.</summary>
     public static readonly BindableProperty LookProperty = BindableProperty.Create(nameof(Look), typeof(SkUiLook), typeof(SkUiView), null,
         propertyChanged: (view, _, value) => ((SkUiView)view).OnLookChanged((SkUiLook?)value));
@@ -1203,8 +1206,8 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
     /// <summary>
     /// A look for this view and its drawn descendants, instead of <see cref="SkUiLook.Current"/> (the nearest view that sets
     /// one wins). It shapes how the subtree measures, draws and animates its state changes (a transition already running
-    /// when the look changes keeps its curve); the color scheme stays the app's. Input handling and the platform views of
-    /// hosted native content use the app's look.
+    /// when the look changes keeps its curve); the color scheme stays the app's (see <see cref="ColorScheme"/>). Input handling
+    /// and the platform views of hosted native content use the app's look.
     /// </summary>
     public SkUiLook? Look { get => (SkUiLook?)GetValue(LookProperty); set => SetValue(LookProperty, value); }
 
@@ -1217,18 +1220,85 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
         return this;
     }
 
+    /// <summary>
+    /// Whether MAUI's View constructor has run: app styles apply inside it, before this view's (and a subclass's) fields and
+    /// children are made, when there is nothing measured, recorded or built from the look to redo.
+    /// </summary>
+    private readonly bool _constructed;
+
     private void OnLookChanged(SkUiLook? value)
     {
         if (value is not null)
             SkUiLook.NoteTreeLook();
         else
             SkUiLook.TreeChanged();
+        if (!_constructed)
+            return;
+        SkUiRenderInvalidation.MarkLookChanged(this);
+        ((IView)this).InvalidateMeasure();
+    }
+
+    /// <summary>Bindable <see cref="ColorScheme"/>.</summary>
+    public static readonly BindableProperty ColorSchemeProperty = BindableProperty.Create(nameof(ColorScheme), typeof(SkUiColorScheme),
+        typeof(SkUiView), null, propertyChanged: (view, _, value) => ((SkUiView)view).OnColorSchemeChanged((SkUiColorScheme?)value));
+
+    /// <summary>
+    /// A color scheme for this view and its drawn descendants, instead of <see cref="SkUiColorScheme.Current"/> (the nearest
+    /// view or Core node that sets one wins): a light card in a dark page. Colors the app set win over it, as over the app's
+    /// scheme. Controls read it when they draw, so a token changed on it in place redraws; property getters and hosted native
+    /// content use the app's scheme.
+    /// </summary>
+    public SkUiColorScheme? ColorScheme { get => (SkUiColorScheme?)GetValue(ColorSchemeProperty); set => SetValue(ColorSchemeProperty, value); }
+
+    SkUiColorScheme? ISkUiRenderable.SchemeOverride => ColorScheme;
+
+    /// <summary>
+    /// The look this view draws with: its own <see cref="Look"/>, else its nearest drawn ancestor's, else
+    /// <see cref="SkUiLook.Current"/> (read on the UI thread). <see cref="OnEffectiveLookChanged"/> says when it may have changed.
+    /// </summary>
+    public SkUiLook EffectiveLook => SkUiLookScope.Resolve(this);
+
+    /// <summary>
+    /// The color scheme this view draws with: its own <see cref="ColorScheme"/>, else its nearest drawn ancestor's, else
+    /// <see cref="SkUiColorScheme.Current"/> (read on the UI thread). <see cref="OnEffectiveLookChanged"/> says when it may have changed.
+    /// </summary>
+    public SkUiColorScheme EffectiveColorScheme => SkUiLookScope.ResolveScheme(this);
+
+    /// <summary>
+    /// Called when the look or color scheme this view draws with may have changed: the app's was replaced or changed in place,
+    /// the view's or an ancestor's <see cref="Look"/> or <see cref="ColorScheme"/> was set, or the view moved under another
+    /// parent. The view re-measures and redraws by itself; override it to rebuild what was made from the look's or the scheme's
+    /// values outside drawing (child views colored from <see cref="EffectiveColorScheme"/>). Runs on the UI thread; not for an
+    /// app style that sets <see cref="Look"/> or <see cref="ColorScheme"/> while the view is constructed: a constructor that
+    /// builds from them reads <see cref="EffectiveLook"/> and <see cref="EffectiveColorScheme"/>, which already return them.
+    /// It also runs when nothing it would read changed (a system text size change, a token change on another scheme): compare
+    /// <see cref="EffectiveLook"/> and <see cref="EffectiveColorScheme"/> with the ones the work was done with before redoing it.
+    /// </summary>
+    protected virtual void OnEffectiveLookChanged() { }
+
+    /// <summary>Sets <see cref="ColorScheme"/> (same as the property setter).</summary>
+    public SkUiView SetColorScheme(SkUiColorScheme? value)
+    {
+        ColorScheme = value;
+        return this;
+    }
+
+    private void OnColorSchemeChanged(SkUiColorScheme? value)
+    {
+        if (value is not null)
+            SkUiColorScheme.NoteTreeScheme(value);
+        else
+            SkUiLook.TreeChanged();
+        if (!_constructed)
+            return;
         SkUiRenderInvalidation.MarkLookChanged(this);
         ((IView)this).InvalidateMeasure();
     }
 
     void ISkUiRenderable.GetRenderProps(ref SkUiRenderProps props)
     {
+        // Drawables, shadow outlines and clips made here take the subtree's look and scheme, as recording does.
+        using var lookScope = SkUiLookScope.Enter(this);
         var frame = Frame;
         props.X = (float)frame.X;
         props.Y = (float)frame.Y;
@@ -1457,6 +1527,21 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
         if (ShownSurfaceOverlay is { } overlay)
             children.Add(overlay);
     }
+
+    /// <summary>
+    /// The children a look or color scheme change reaches (<see cref="SkUiRenderInvalidation.MarkLookChanged"/>): the drawn ones,
+    /// with the open sheets drawn on the overlay layer kept in their layouts (they resolve looks through their logical parents),
+    /// and a surface root's overlay layer.
+    /// </summary>
+    internal void GetLookChildren(List<ISkUiRenderable> children)
+    {
+        AddLookChildren(children);
+        if (ShownSurfaceOverlay is { } overlay)
+            children.Add(overlay);
+    }
+
+    /// <summary>Appends the children a look change reaches (<see cref="GetLookChildren"/>); defaults to the drawn ones.</summary>
+    internal virtual void AddLookChildren(List<ISkUiRenderable> children) => AddRenderChildren(children);
 
     /// <summary>Appends drawn children in paint order; defaults to <see cref="SkiaChildren"/>.</summary>
     internal virtual void AddRenderChildren(List<ISkUiRenderable> children)

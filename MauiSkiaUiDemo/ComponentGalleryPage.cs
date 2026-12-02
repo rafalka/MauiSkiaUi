@@ -7,11 +7,11 @@ public sealed class ComponentGalleryPage : ContentPage
 {
     private bool _navigating;
 
-    // Shown while the page's shorter side cannot fit the SkUi and MAUI previews side by side: the shorter side, not the
-    // width, so a phone in landscape (wide, but no height left for the editors) still shows it.
+    // Shown while the page is too narrow for the SkUi and MAUI previews side by side, or too short for the previews and the
+    // editors: a phone in landscape is wide enough, but has no height left. A tablet in landscape (~650 tall under the bars) fits.
     private readonly SkUiLabel _narrowNote = new()
     {
-        Text = "This demo works best on wide devices like tablets or desktops.",
+        Text = "This demo works best on larger screens like tablets or desktops.",
         TextColor = DemoColors.Caption, Background = DemoColors.SoftSurface, FontFamily = DemoFonts.OpenSansRegular, FontSize = 12,
         Padding = new Thickness(16, 8), IsVisible = false, AutomationId = "NarrowScreenNote"
     };
@@ -62,8 +62,11 @@ public sealed class ComponentGalleryPage : ContentPage
 
     internal bool ShowsNarrowNote => _narrowNote.IsVisible;
 
+    /// <summary>Shortest page that shows no note: a judgment value, below a tablet in landscape (~650) and above a phone in landscape (~340).</summary>
+    internal const double NarrowNoteMinHeight = 480;
+
     internal void UpdateNarrowNote(double width, double height) =>
-        _narrowNote.IsVisible = width > 0 && height > 0 && Math.Min(width, height) < ComponentDemoPage.SideBySideMinWidth;
+        _narrowNote.IsVisible = width > 0 && height > 0 && (width < ComponentDemoPage.SideBySideMinWidth || height < NarrowNoteMinHeight);
 
     private async Task Navigate(string route)
     {

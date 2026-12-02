@@ -269,7 +269,7 @@ Where a control has a meaningful **intrinsic** or **default** size (Switch, Chec
 
 ## Resolution
 
-1. The `Look` of the node or its nearest drawn ancestor that sets one (`SkUiView.Look`, `SkUiCoreNode.Look`); measuring and recording a node run with it as `SkUiLook.Current` on the thread (`SkUiLookScope`).
+1. The `Look` of the node or its nearest drawn ancestor that sets one (`SkUiView.Look`, `SkUiCoreNode.Look`); measuring, recording and building the render properties of a node run with it as `SkUiLook.Current` on the thread (`SkUiLookScope`). The same scope carries a subtree's color scheme (`ColorScheme`, [ColorScheme.md](ColorScheme.md#per-tree-schemes)). `EffectiveLook` returns the look a view or node draws with, outside drawing too; `OnEffectiveLookChanged` (protected) runs when it may have changed.
 2. Else **`SkUiLook.Current`** (app-wide; `UseSkiaUi(options => options.Look = …)`).
 3. Else the built-in **`DefaultSkUiLook`**.
 

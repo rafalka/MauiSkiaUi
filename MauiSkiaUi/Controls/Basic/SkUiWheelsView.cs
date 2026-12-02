@@ -93,6 +93,7 @@ internal sealed class SkUiWheelsView : SkUiContentView
     private readonly WheelView[] _wheels;
     private readonly IReadOnlyList<bool>?[] _states;
     private readonly ColumnParts[] _parts;
+    private readonly SkUiBox _band;
     private readonly SkUiLabel?[] _headers;
     private readonly double _rowHeight;
     private readonly double[] _columnWidths;
@@ -153,7 +154,7 @@ internal sealed class SkUiWheelsView : SkUiContentView
         AutomationProperties.SetIsInAccessibleTree(this, false);
 
         var grid = new SkUiGrid { Padding = new Thickness(look.PopupItemPadding.Left / 2, 0) };
-        var band = new SkUiBox
+        var band = _band = new SkUiBox
         {
             Color = look.PickerWheelBandColor,
             CornerRadius = look.PickerWheelBandCornerRadius,
@@ -189,7 +190,7 @@ internal sealed class SkUiWheelsView : SkUiContentView
                 FontFamily = style.FontFamily,
                 FontSize = style.FontSize * HeaderFontScale,
                 FontAutoScalingEnabled = style.FontAutoScalingEnabled,
-                TextColor = SkUiColors.Muted,
+                TextColor = SkUiColors.Muted, // the subtree's when the wheels join one with its own scheme (ForgetLookDefaults)
                 HorizontalTextAlignment = TextAlignment.Center,
                 LineBreakMode = LineBreakMode.TailTruncation,
                 MaxLines = 1,
@@ -243,10 +244,17 @@ internal sealed class SkUiWheelsView : SkUiContentView
         return wheel;
     }
 
-    /// <summary>The column headers are muted in the color scheme: its color again when it changes.</summary>
+    /// <summary>
+    /// The band and the column headers take the look's and the color scheme's colors (the subtree's): theirs again when they change,
+    /// or when the wheels join a subtree with its own.
+    /// </summary>
     private protected override void ForgetLookDefaults()
     {
         base.ForgetLookDefaults();
+        using var scope = SkUiLookScope.Enter(this);
+        var look = SkUiLook.Current;
+        _band.Color = look.PickerWheelBandColor;
+        _band.CornerRadius = look.PickerWheelBandCornerRadius;
         foreach (var header in _headers)
             if (header is not null)
                 header.TextColor = SkUiColors.Muted;
@@ -704,13 +712,6 @@ internal sealed class SkUiWheelsView : SkUiContentView
     /// </summary>
     private sealed class WheelItem : SkUiContentView
     {
-        private protected override void ForgetLookDefaults()
-        {
-            base.ForgetLookDefaults();
-            if (_usesSchemeColor && _label is not null)
-                _label.TextColor = SkUiColors.DefaultForeground;
-        }
-
         /// <summary>How much a disabled item shows (Material's disabled text; the wheel's fade multiplies it).</summary>
         private const double DisabledOpacity = 0.38;
 
@@ -718,7 +719,6 @@ internal sealed class SkUiWheelsView : SkUiContentView
         private readonly int _column;
         private readonly DataTemplate? _template;
         private readonly SkUiLabel? _label;
-        private readonly bool _usesSchemeColor;
         private DataTemplate? _shownTemplate;
         private Entry? _entry;
 
@@ -731,7 +731,6 @@ internal sealed class SkUiWheelsView : SkUiContentView
             owner.WheelPositionChanged += OnWheelPositionChanged;
             if (template is not null)
                 return;
-            _usesSchemeColor = style.TextColor is null;
             _label = new SkUiLabel
             {
                 FontFamily = style.FontFamily,
@@ -739,13 +738,14 @@ internal sealed class SkUiWheelsView : SkUiContentView
                 FontAttributes = style.FontAttributes,
                 FontAutoScalingEnabled = style.FontAutoScalingEnabled,
                 CharacterSpacing = style.CharacterSpacing,
-                TextColor = style.TextColor ?? SkUiColors.DefaultForeground,
                 Padding = new Thickness(TextPadding, 0),
                 HorizontalTextAlignment = TextAlignment.Center,
                 VerticalTextAlignment = TextAlignment.Center,
                 LineBreakMode = LineBreakMode.TailTruncation,
                 MaxLines = 1
             };
+            if (style.TextColor is { } color) // else the label's default: the scheme's foreground (the subtree's) when it draws
+                _label.TextColor = color;
             Content = _label;
         }
 

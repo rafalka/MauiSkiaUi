@@ -22,7 +22,8 @@ public class SkUiCoreMarkdown : SkUiCoreContentView
     private bool _builtFootnotes;
     private bool _isStale = true;
     private SkUiMarkdownStyle _style = SkUiMarkdownStyle.Default;
-    private SkUiColorScheme? _scheme;
+    private SkUiColorScheme? _scheme; // the scheme it draws with, listened to for token changes
+    private SkUiLook? _builtLook; // the look the last build took its sizes from
     private bool _allowRemoteImages;
     private bool _allowImageZoom;
     private Func<string, SkUiImageSource?>? _imageResolver;
@@ -260,6 +261,9 @@ public class SkUiCoreMarkdown : SkUiCoreContentView
 
     private void OnSchemeChanged(object? sender, EventArgs e)
     {
+        // Built already when a surface's walk got here first (OnEffectiveLookChanged), or not its scheme (a subtree's own).
+        if (ReferenceEquals(_scheme, EffectiveColorScheme))
+            return;
         ListenToScheme();
         Rebuild();
     }
@@ -272,8 +276,22 @@ public class SkUiCoreMarkdown : SkUiCoreContentView
     {
         if (_scheme is not null)
             _scheme.Changed -= OnSchemeTokensChanged;
-        _scheme = SkUiColorScheme.Current;
+        _scheme = EffectiveColorScheme; // a subtree's own scheme, else the app's
         _scheme.Changed += OnSchemeTokensChanged; // weak, as CurrentChanged
+    }
+
+    /// <summary>
+    /// A subtree's look or color scheme was set, or the view moved under another parent: the colors and sizes a build baked into
+    /// its blocks are built again when they are not the ones it draws with now (the app's own changes rebuild through their events).
+    /// </summary>
+    protected override void OnEffectiveLookChanged()
+    {
+        base.OnEffectiveLookChanged();
+        var schemeChanged = !ReferenceEquals(_scheme, EffectiveColorScheme);
+        if (schemeChanged)
+            ListenToScheme();
+        if (schemeChanged || (_builtLook is not null && !ReferenceEquals(_builtLook, EffectiveLook)))
+            Rebuild();
     }
 
     /// <summary>The look changed: nothing built so far holds.</summary>
@@ -307,12 +325,15 @@ public class SkUiCoreMarkdown : SkUiCoreContentView
 
     private BuildRequest CreateRequest()
     {
-        var bodySize = _style.FontSize ?? SkUiLook.Current.DefaultFontSize;
+        // Read here, on the UI thread: a build on another thread is outside the subtree's look and scheme.
+        var look = _builtLook = EffectiveLook;
+        var bodySize = _style.FontSize ?? look.DefaultFontSize;
         var scaled = new Dictionary<double, double>(8);
         foreach (var scale in (ReadOnlySpan<double>)[1, _style.Heading1Scale, _style.Heading2Scale, _style.Heading3Scale, _style.Heading4Scale, _style.Heading5Scale, _style.Heading6Scale, SkUiMarkdownBuilder.FootnoteScale])
-            scaled[bodySize * scale] = SkUiFontScaling.ScaleFontSize(bodySize * scale);
+            scaled[bodySize * scale] = SkUiFontScaling.ScaleFontSize(bodySize * scale, look); // the subtree's FontScale: this runs outside its scope
         return new BuildRequest(this, _text,
-            new SkUiMarkdownBuildSettings(_style, _allowRemoteImages, _imageResolver, _codeHighlighter, _mathRenderer ?? DefaultMathRenderer, scaled, scaled[bodySize] / bodySize),
+            new SkUiMarkdownBuildSettings(_style, _allowRemoteImages, _imageResolver, _codeHighlighter, _mathRenderer ?? DefaultMathRenderer, scaled, scaled[bodySize] / bodySize,
+                EffectiveColorScheme, bodySize),
             [.. _entries], _builtText, _builtReferences, _builtFootnotes, !_isStale && !_isPlainText);
     }
 

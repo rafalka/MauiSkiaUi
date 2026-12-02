@@ -196,7 +196,7 @@ Additive only. Tab headers placed here on 25 November 2026; on 26 November 2026 
 Additive only. Picked on 28 November 2026; cut down on 1 December 2026 to the work already done, the colors and badges on any drawn view, with the rest moved to [1.20](#1200-value-inputs-lists-and-the-sheet-finished-planned). Steps, decisions, sizes and cut lines: [ImplementationPlan-1.19.md](ImplementationPlan-1.19.md).
 
 - **Phase A, parity and guards (done, 1.19.0-Prerelease01):** the MAUI 11 members (`BoxView.Fill`, `Editor.ReturnCommand`, `LongPressGestureRecognizer` on drawn views, cancellable `AnimateAsync`); validation of every enum property; a test that keeps the Core layer to FR-C1.
-- **Phase C, colors:** scheme defaults resolved when painting on both layers; following the OS theme and the platform accent (opt-in) (all three done); color schemes per tree (cut line).
+- **Phase C, colors (done):** scheme defaults resolved when painting on both layers; following the OS theme and the platform accent (opt-in); color schemes per tree (`ColorScheme` on views and Core nodes, scoped as looks are; checked on Mac Catalyst on 2 December 2026).
 - **Phase E, badges** ([issue #162](https://github.com/rafalka/MauiSkiaUi/issues/162), [Badges.md](Badges.md), [SkUiBadge.md](../controls/SkUiBadge.md)) (built 1 December 2026; device checks on Mac Catalyst and an Android emulator, the phones and Windows on the verification backlog): a dot, count or short text on any `SkUiView` (`SkUiBadge` attached properties) or Core node (`SkUiCoreBadge`), placed at one of nine anchors against the view, its content or its image, drawn in a new adornment pass outside the view's clips, and read by screen readers with the view's name.
 - **Gallery findings** ([Review-Gallery-2026-11.md](Review-Gallery-2026-11.md), D14 of the plan): MAUI's 14 pt default text on iOS and Mac and rounded surface roots (fixed); date and time text formatted by the platform (Apple's region override, 24-hour settings), `RotationX` / `RotationY`, `SkUiStackLayout` with a changing `Orientation` (phase A); `null` colors meaning the look's default and the Android app theme's primary color (phase C). The gallery's device checks moved to 1.20's phase 0.
 
@@ -254,7 +254,7 @@ Taken up when a real app needs it, roughly in this order within each area. Items
 
 ### Looks, colors and motion
 
-- Per-tree color schemes (looks already work per tree): planned for [1.19](#1190-colors-that-follow-the-system-and-badges-planned).
+- A tree's color scheme following the app theme by itself (today the app swaps it on `RequestedThemeChanged`); popups taking their opener's look and scheme.
 - Transitions: several ripples at once, opt-in render-thread painters; render-thread animation of shadow properties.
 
 ### Accessibility

@@ -792,8 +792,9 @@ public class MarkdownTests
             return null;
         });
         view.SetText("```\ncode\n```");
-        returned.Set();
+        // Before the build goes on: headless (no dispatcher), it puts its tree in place on a pool thread as soon as it ends.
         Assert.Empty(Nodes<SkUiCoreLabel>(view));
+        returned.Set();
         await view.WhenUpdated.WaitAsync(TimeSpan.FromSeconds(30));
         Assert.True(builtAfterSetTextReturned);
         Assert.NotEmpty(Nodes<SkUiCoreLabel>(view));

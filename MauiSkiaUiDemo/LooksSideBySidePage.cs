@@ -4,8 +4,9 @@ namespace MauiSkiaUiDemo;
 
 /// <summary>
 /// The same controls under each platform look at once (<see cref="SkUiView.Look"/> on one border per look), next to MAUI's
-/// native controls on the platform the demo runs on. The color scheme is the app's; each section only paints its own
-/// background from the matching scheme. The page is one drawn surface; the native sections are hosted in it
+/// native controls on the platform the demo runs on. Each section draws with its look's light scheme
+/// (<see cref="SkUiView.ColorScheme"/>) and paints its own background from it. The page is one drawn surface; the native
+/// sections are hosted in it
 /// (<see cref="SkUiMauiContentView"/>).
 /// </summary>
 public sealed class LooksSideBySidePage : ContentPage
@@ -29,45 +30,43 @@ public sealed class LooksSideBySidePage : ContentPage
             stack.Children.Add(new SkUiBorder
             {
                 Look = look,
+                ColorScheme = look.GetColorScheme(false),
                 Padding = 12,
                 StrokeThickness = 1,
                 CornerRadius = 8,
                 BackgroundColor = look.GetColorScheme(false).DefaultBackground,
-                Content = Section(name, look)
+                Content = Section(name)
             });
         }
         Content = new SkUiScrollView { Content = stack, Background = Colors.White };
     }
 
-    private static SkUiVerticalStackLayout Section(string name, DefaultSkUiLook look)
+    /// <summary>The controls with their default colors: the section's scheme supplies them.</summary>
+    private static SkUiVerticalStackLayout Section(string name) => new()
     {
-        var scheme = look.GetColorScheme(false);
-        return new SkUiVerticalStackLayout
+        Spacing = 8,
+        Children =
         {
-            Spacing = 8,
-            Children =
-            {
-                new SkUiLabel { Text = name, FontAttributes = FontAttributes.Bold, TextColor = scheme.DefaultForeground },
-                new SkUiButton { Text = "Button", BackgroundColor = scheme.Accent, TextColor = Colors.White, HorizontalOptions = LayoutOptions.Start },
-                new SkUiSwitch { IsToggled = true, OnColor = scheme.Accent, HorizontalOptions = LayoutOptions.Start },
-                new SkUiCheckBox { IsChecked = true, Color = scheme.Accent, HorizontalOptions = LayoutOptions.Start },
-                new SkUiRadioButton { Content = "Radio button", IsChecked = true, TextColor = scheme.DefaultForeground },
-                new SkUiSlider { Value = 0.4, Maximum = 1, MinimumTrackColor = scheme.Accent, ThumbColor = scheme.Accent },
-                new SkUiProgressBar { Progress = 0.6, ProgressColor = scheme.Accent },
-                new SkUiActivityIndicator { IsRunning = true, Color = scheme.Accent, HorizontalOptions = LayoutOptions.Start },
-                new SkUiSegmentedControl { SelectedIndex = 1 }.SetSegments("Day", "Week", "Month"),
-                Tabs(scheme)
-            }
-        };
-    }
+            new SkUiLabel { Text = name, FontAttributes = FontAttributes.Bold },
+            new SkUiButton { Text = "Button", HorizontalOptions = LayoutOptions.Start },
+            new SkUiSwitch { IsToggled = true, HorizontalOptions = LayoutOptions.Start },
+            new SkUiCheckBox { IsChecked = true, HorizontalOptions = LayoutOptions.Start },
+            new SkUiRadioButton { Content = "Radio button", IsChecked = true },
+            new SkUiSlider { Value = 0.4, Maximum = 1 },
+            new SkUiProgressBar { Progress = 0.6 },
+            new SkUiActivityIndicator { IsRunning = true, HorizontalOptions = LayoutOptions.Start },
+            new SkUiSegmentedControl { SelectedIndex = 1 }.SetSegments("Day", "Week", "Month"),
+            Tabs()
+        }
+    };
 
-    private static SkUiTabView Tabs(SkUiColorScheme scheme)
+    private static SkUiTabView Tabs()
     {
         var tabs = new SkUiTabView { HeightRequest = 120 };
         foreach (var header in new[] { "Posts", "Media", "About" })
             tabs.AddTab(new SkUiTabItem(header, new SkUiLabel
             {
-                Text = $"The {header.ToLowerInvariant()} pane", TextColor = scheme.DefaultForeground,
+                Text = $"The {header.ToLowerInvariant()} pane",
                 HorizontalTextAlignment = TextAlignment.Center, VerticalTextAlignment = TextAlignment.Center
             }));
         tabs.Tabs[1].BadgeText = "3";

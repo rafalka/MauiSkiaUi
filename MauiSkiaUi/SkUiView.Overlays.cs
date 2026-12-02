@@ -205,6 +205,14 @@ internal sealed class SkUiSurfaceOverlay : SkUiView
             children.Add(view);
     }
 
+    /// <inheritdoc />
+    /// <remarks>Its own views only: a look change reaches the sheets drawn here through their layouts.</remarks>
+    internal override void AddLookChildren(List<Rendering.ISkUiRenderable> children)
+    {
+        foreach (var view in _views)
+            children.Add(view);
+    }
+
     /// <summary>
     /// The surface was laid out: the sheets drawn here take their place again, where their layouts are now (a layout around one moved).
     /// </summary>

@@ -19,9 +19,11 @@ public class ImplicitStyleTests
     private const int Width = 240;
     private const int Height = 120;
 
-    public static TheoryData<Type> DrawnViewTypes()
+    public static TheoryData<Type> DrawnViewTypes() => [.. DrawnTypes()];
+
+    /// <summary>The exported drawn views with a parameterless constructor (generic ones closed over <see cref="int"/>).</summary>
+    private static IEnumerable<Type> DrawnTypes()
     {
-        var data = new TheoryData<Type>();
         foreach (var type in typeof(SkUiView).Assembly.GetExportedTypes()
                      .Concat(typeof(Markdown.SkUiMarkdownView).Assembly.GetExportedTypes())
                      .Concat(typeof(MauiSkiaUi.CommunityToolkit.SkUiDockLayout).Assembly.GetExportedTypes())
@@ -30,9 +32,8 @@ public class ImplicitStyleTests
         {
             var closed = type.IsGenericTypeDefinition ? CloseGeneric(type) : type;
             if (closed?.GetConstructor(Type.EmptyTypes) is not null)
-                data.Add(closed);
+                yield return closed;
         }
-        return data;
     }
 
     private static Type? CloseGeneric(Type definition)
@@ -64,6 +65,42 @@ public class ImplicitStyleTests
         var culprits = values.Where(value => Differences(app, type, [value]) is not null)
             .Select(value => value.Property.PropertyName).ToList();
         Assert.Fail($"{type.Name}: {differing}; properties: {string.Join(", ", culprits)}");
+    }
+
+    [Fact]
+    public void AnAppStyleSettingASchemeAndLookOnEveryDrawnViewBuildsEveryPart()
+    {
+        // The scheme and look callbacks run inside MAUI's View constructor, before the control's (and its internal parts')
+        // constructor bodies: refreshing what was colored from the look must not reach parts not made yet.
+        using var font = SkUiTestHelpers.UseBundledFont();
+        using var dispatcher = SkUiTestHelpers.UseTestDispatcher();
+        using var app = new AppScope();
+        var scheme = new DarkSkUiColorScheme { Muted = Colors.Green };
+        app.Resources.Add(new Style(typeof(SkUiView))
+        {
+            ApplyToDerivedTypes = true,
+            Setters =
+            {
+                new Setter { Property = SkUiView.ColorSchemeProperty, Value = scheme },
+                new Setter { Property = SkUiView.LookProperty, Value = new DefaultSkUiLook() }
+            }
+        });
+        foreach (var type in DrawnTypes())
+        {
+            var view = Create(type);
+            Assert.Same(scheme, view.ColorScheme);
+            Pixels(view);
+        }
+
+        // Parts made inside controls: the wheels' band and headers, the swipe items' buttons.
+        var wheels = new SkUiPickerWheels { FontFamily = SkUiTestHelpers.BundledFontFamily }
+            .AddColumn(new SkUiPickerColumn { ItemsSource = new[] { "1", "2", "3" }, Header = "Count", SelectedIndex = 1 });
+        Pixels(wheels);
+        var swipe = new SkUiSwipeView { Content = new SkUiBox { HeightRequest = 60 }, WidthRequest = 200 };
+        swipe.RightItems = new SwipeItems { new SwipeItem { Text = "Archive" } };
+        SkUiTestHelpers.Arrange(swipe, 200, 60);
+        swipe.Open(OpenSwipeItem.RightItems, animated: false);
+        Pixels(swipe);
     }
 
     [Fact]

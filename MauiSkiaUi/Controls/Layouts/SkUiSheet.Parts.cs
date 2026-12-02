@@ -149,7 +149,7 @@ public partial class SkUiSheet
         {
             base.ForgetLookDefaults();
             if (_description is not null)
-                _description.TextColor = SkUiColors.Muted;
+                _description.TextColor = SkUiLookScope.ResolveScheme(this).Muted;
         }
         private SkUiContentView? _actions;
         private View? _content;
@@ -221,7 +221,7 @@ public partial class SkUiSheet
             if (_description is null)
             {
                 var padding = SkUiLook.Current.PopupItemPadding;
-                _description = new SkUiLabel { TextColor = SkUiColors.Muted, Padding = new Thickness(padding.Left, 0, padding.Right, 8) };
+                _description = new SkUiLabel { TextColor = SkUiLookScope.ResolveScheme(this).Muted, Padding = new Thickness(padding.Left, 0, padding.Right, 8) };
                 Header.Children.Add(_description);
             }
             _description.Text = description;
