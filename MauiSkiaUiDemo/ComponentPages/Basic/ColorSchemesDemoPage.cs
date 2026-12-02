@@ -75,13 +75,15 @@ public sealed class ColorSchemesDemoPage : ComponentDemoPage
         {
             _beforeFollowing = SkUiColorScheme.Current;
             SetAppTheme(AppTheme.Unspecified);
-            SkUiColorScheme.FollowSystemTheme = true;
+            // The accent first, so following applies the system accent with its first scheme (one switch, not two).
             SkUiColorScheme.UseSystemAccent = true;
+            SkUiColorScheme.FollowSystemTheme = true;
         }
         else
         {
-            SkUiColorScheme.UseSystemAccent = false;
+            // Following off first, so dropping the accent does not apply the followed scheme once more.
             SkUiColorScheme.FollowSystemTheme = false;
+            SkUiColorScheme.UseSystemAccent = false;
             SetAppTheme(AppTheme.Light);
             if (_beforeFollowing is not null)
                 SkUiColorScheme.Current = _beforeFollowing;
