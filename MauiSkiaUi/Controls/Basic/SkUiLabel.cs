@@ -26,6 +26,7 @@ public class SkUiLabel : SkUiView, ISkUiFontElement, ISkUiBorderElement, ISkUiPa
     private int _fontScaleVersion; // SkUiFontScaling.Version the rich text was built at
     private SkUiLook? _richTextLook; // the look the rich text was built with
     private int _richTextScheme; // and the color scheme version
+    private SkUiColorScheme? _richTextSchemeInstance; // and the scheme (a subtree's own while it measures and draws)
     private string? _fontFamily;
     private FontAttributes _fontAttributes;
     private LineBreakMode _lineBreakMode = LineBreakMode.WordWrap;
@@ -652,8 +653,11 @@ public class SkUiLabel : SkUiView, ISkUiFontElement, ISkUiBorderElement, ISkUiPa
             var version = SkUiFontScaling.Version;
             var scheme = SkUiColorScheme.Version; // spans without a color, and links, take the scheme's
             var look = SkUiLook.Current; // the spans take its font size and family: the subtree's while it measures and draws
-            if (_richText is null || _fontScaleVersion != version || _richTextScheme != scheme || !ReferenceEquals(_richTextLook, look))
+            var colors = SkUiColorScheme.Current;
+            if (_richText is null || _fontScaleVersion != version || _richTextScheme != scheme || !ReferenceEquals(_richTextLook, look)
+                || !ReferenceEquals(_richTextSchemeInstance, colors))
             {
+                _richTextSchemeInstance = colors;
                 _fontScaleVersion = version;
                 _richTextLook = look;
                 _richTextScheme = scheme;

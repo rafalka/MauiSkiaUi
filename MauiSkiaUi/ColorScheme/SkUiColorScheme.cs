@@ -15,6 +15,8 @@ namespace MauiSkiaUi;
 public partial class SkUiColorScheme
 {
     private static SkUiColorScheme? _current;
+    [ThreadStatic] private static SkUiColorScheme? _scoped;
+    private static volatile bool _anyTreeScheme;
     private Color _accent = Color.FromArgb("#087F83");
     private Color _defaultBackground = Colors.White;
     private Color _defaultForeground = Colors.Black;
@@ -33,6 +35,7 @@ public partial class SkUiColorScheme
     private static readonly SkUiWeakEvent _currentChanged = new();
     private static readonly SkUiWeakEvent CurrentTokenSet = new();
     private SkUiWeakEvent _changed = new(); // not readonly: CopyWithAccent gives the copy its own
+    private bool _inTree; // a view or node set it as its own: its token changes redraw surfaces (never cleared: no reference count)
 
     /// <summary>Raised after <see cref="Current"/> is replaced.</summary>
     /// <remarks>Subscribers are not kept alive by the event (a page that forgets to unsubscribe can still be collected).</remarks>
@@ -42,15 +45,41 @@ public partial class SkUiColorScheme
         remove => _currentChanged.Remove(value);
     }
 
-    /// <summary>Raised after a token of <see cref="Current"/> changes in place: surfaces redraw with it.</summary>
+    /// <summary>
+    /// Raised after a token of <see cref="Current"/> changes in place, or of a scheme a view or node set as its own
+    /// (<see cref="SkUiView.ColorScheme"/>): surfaces redraw with it.
+    /// </summary>
     internal static event EventHandler? CurrentTokenChanged
     {
         add => CurrentTokenSet.Add(value);
         remove => CurrentTokenSet.Remove(value);
     }
 
-    /// <summary>Counts changes of what the current colors are: <see cref="Current"/> replaced, or a token of it set.</summary>
+    /// <summary>
+    /// Counts changes of what the current colors are: <see cref="Current"/> replaced, or a token of it or of a tree's scheme
+    /// set. Caches keyed by it also compare the scheme they resolved (a subtree's may differ).
+    /// </summary>
     internal static int Version { get; private set; }
+
+    /// <summary>The scheme of the subtree being measured or recorded on this thread (see <see cref="SkUiLookScope"/>).</summary>
+    internal static SkUiColorScheme? Scoped { get => _scoped; set => _scoped = value; }
+
+    /// <summary>The app-wide scheme, ignoring the scope of the subtree being measured or recorded.</summary>
+    internal static SkUiColorScheme App => _current ??= LightSkUiColorScheme.Instance;
+
+    /// <summary>Whether any view or node set its own scheme so far.</summary>
+    internal static bool AnyTreeScheme => _anyTreeScheme;
+
+    /// <summary>
+    /// Records that a view or node set <paramref name="scheme"/> as its own, so measuring and recording look for tree schemes
+    /// and its token changes redraw surfaces.
+    /// </summary>
+    internal static void NoteTreeScheme(SkUiColorScheme scheme)
+    {
+        scheme._inTree = true;
+        _anyTreeScheme = true;
+        SkUiLook.TreeChanged();
+    }
 
     /// <summary>Raised after any token on this instance changes.</summary>
     /// <remarks>Subscribers are not kept alive by the event: the built-in schemes live for the whole app.</remarks>
@@ -64,9 +93,13 @@ public partial class SkUiColorScheme
     /// Active app-wide scheme. Defaults to <see cref="LightSkUiColorScheme.Instance"/>.
     /// Setting a new instance raises <see cref="CurrentChanged"/>.
     /// </summary>
+    /// <remarks>
+    /// While a subtree with its own scheme (<see cref="SkUiView.ColorScheme"/>, <see cref="Core.SkUiCoreNode.ColorScheme"/>)
+    /// measures and draws, the getter returns that scheme, so painters and custom drawing take the subtree's colors.
+    /// </remarks>
     public static SkUiColorScheme Current
     {
-        get => _current ??= LightSkUiColorScheme.Instance;
+        get => _scoped ?? (_current ??= LightSkUiColorScheme.Instance);
         set
         {
             ArgumentNullException.ThrowIfNull(value);
@@ -244,6 +277,7 @@ public partial class SkUiColorScheme
         ArgumentNullException.ThrowIfNull(accent);
         var copy = (SkUiColorScheme)MemberwiseClone();
         copy._changed = new SkUiWeakEvent();
+        copy._inTree = false;
         copy._accent = accent;
         return copy;
     }
@@ -251,7 +285,7 @@ public partial class SkUiColorScheme
     private void OnTokenChanged()
     {
         _changed.Raise(this, EventArgs.Empty);
-        if (!ReferenceEquals(this, _current)) return;
+        if (!ReferenceEquals(this, _current) && !_inTree) return;
         Version++;
         CurrentTokenSet.Raise(null, EventArgs.Empty);
     }

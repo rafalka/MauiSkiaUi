@@ -252,7 +252,7 @@ public class PaintTimeColorTests
         }
     }
 
-    private static string Pixels(SkUiTestSurface surface)
+    internal static string Pixels(SkUiTestSurface surface)
     {
         surface.Frame(0);
         surface.Frame(16);
@@ -260,7 +260,7 @@ public class PaintTimeColorTests
     }
 
     /// <summary>The controls whose colors default to scheme tokens, every color set when <paramref name="setColors"/>.</summary>
-    private static SkUiView Build(bool core, bool setColors = false)
+    internal static SkUiView Build(bool core, bool setColors = false)
     {
         // A link takes the accent unless its markup colors it: the tree with every color set has none.
         var markup = setColors ? "<b>bold</b> text" : "<a href=\"x\">link</a> text";

@@ -36,13 +36,19 @@ public partial class SkUiLook
         TreeChanged();
     }
 
-    /// <summary>Bumped when a node's look or a drawn parent changes once a tree look exists: nodes resolve their look again.</summary>
+    /// <summary>
+    /// Bumped when a node's look or color scheme or a drawn parent changes once a tree look or scheme exists: nodes resolve
+    /// their look and scheme again.
+    /// </summary>
     internal static int TreeLookVersion { get; private set; }
 
-    /// <summary>A look or the tree changed: forget the looks nodes resolved (UI thread; nothing to do without tree looks).</summary>
+    /// <summary>
+    /// A look, a scheme or the tree changed: forget the looks and schemes nodes resolved (UI thread; nothing to do without tree
+    /// looks or schemes).
+    /// </summary>
     internal static void TreeChanged()
     {
-        if (_anyTreeLook)
+        if (_anyTreeLook || SkUiColorScheme.AnyTreeScheme)
             TreeLookVersion++;
     }
 

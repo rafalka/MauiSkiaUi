@@ -20,6 +20,15 @@ internal interface ISkUiRenderable
     /// </summary>
     SkUiLook? TreeLook => LookOverride ?? RenderParent?.TreeLook;
 
+    /// <summary>The color scheme this node sets for itself and its descendants, or <c>null</c> (they use the ancestors' or the app's).</summary>
+    SkUiColorScheme? SchemeOverride => null;
+
+    /// <summary>
+    /// The color scheme this node draws with when it or an ancestor sets one, else <c>null</c> (the app's). Cached with
+    /// <see cref="TreeLook"/> (<see cref="SkUiTreeLookCache"/>).
+    /// </summary>
+    SkUiColorScheme? TreeScheme => SchemeOverride ?? RenderParent?.TreeScheme;
+
     /// <summary>Drawn parent in the unified render tree, or <c>null</c> for a surface root / detached node.</summary>
     ISkUiRenderable? RenderParent { get; }
 

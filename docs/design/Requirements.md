@@ -85,7 +85,7 @@ Status: **Shipped** (in the current release line), **Partly** (shipped, with ope
 | FR-16 | Native controls hosted as overlays; drawn text input through a platform proxy | Shipped | [SkUiMauiContentView](../controls/SkUiMauiContentView.md), [TextInput](TextInput.md) |
 | FR-17 | Scrolling inside the drawn tree | Shipped | [ScrollingAndCollectionViews](ScrollingAndCollectionViews.md) |
 | FR-18 | Control look: shapes, sizes and motion; platform looks | Shipped | [ControlLook](ControlLook.md) |
-| FR-19 | Color scheme: default palette, light / dark and platform schemes | Partly (per-tree schemes) | [ColorScheme](ColorScheme.md) |
+| FR-19 | Color scheme: default palette, light / dark and platform schemes, per tree | Shipped | [ColorScheme](ColorScheme.md) |
 | FR-20 | Shadows on every view | Shipped | [RenderingPipeline](RenderingPipeline.md#shadows-and-clips-fr-20-fr-11) |
 | FR-21 | Virtual scroll layout (items realized near the viewport, recycled) | Partly (scroll modes, horizontal layout) | [SkUiVirtualVerticalStackLayout](../controls/SkUiVirtualVerticalStackLayout.md) |
 | FR-22 | `SkUiCollectionView` | Done (reordering in 1.3; keyboard navigation, extended selection, `SelectedItemTemplate` and animated item changes in 1.10) | [SkUiCollectionView](../controls/SkUiCollectionView.md) |

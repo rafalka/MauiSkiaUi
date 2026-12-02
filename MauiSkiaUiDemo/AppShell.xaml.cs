@@ -45,11 +45,20 @@ public partial class AppShell : Shell
 				},
 				() => GoToAsync("..")))
 		]);
-		// Scripted runs: SKUI_DEMO_ROUTE=effects-stress opens a flyout page at launch.
+		// Scripted runs: SKUI_DEMO_ROUTE=effects-stress opens a flyout page at launch, SKUI_DEMO_ROUTE=demo-SkUiBadge a gallery page.
 		if (Environment.GetEnvironmentVariable("SKUI_DEMO_ROUTE") is { Length: > 0 } route)
 			Loaded += async (_, _) =>
 			{
-				try { await GoToAsync("//" + route); }
+				try
+				{
+					if (route.StartsWith(ComponentDemo.RoutePrefix, StringComparison.Ordinal))
+					{
+						await GoToAsync("//" + DemoFlyout.Groups[0].Entries[0].Route);
+						await GoToAsync(route);
+					}
+					else
+						await GoToAsync("//" + route);
+				}
 				catch (Exception ex) { Console.WriteLine($"[Demo] route '{route}': {ex.Message}"); }
 			};
 	}

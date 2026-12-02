@@ -770,3 +770,24 @@ The inbox buttons' count on both layers (`SkUiBadge.Text` and `SkUiCoreBadge.Tex
 
 Turns the whole preview right to left: badges at an end or start alignment move to the other side, and their `Offset` is
 mirrored.
+
+## ColorSchemesDemoPage.Page scheme
+
+The `ColorScheme` of the whole preview (an `SkUiBorder`): every control in it that sets no color of its own takes its
+colors from this scheme. `App's` clears it, so the page uses `SkUiColorScheme.Current`. The page's background is set
+from the scheme here: containers paint no scheme background by themselves.
+
+## ColorSchemesDemoPage.Card scheme
+
+The `ColorScheme` of the card inside the page. The nearest scheme wins, so a light card shows in a dark page. `App's`
+clears it, and the card follows the page's scheme.
+
+## ColorSchemesDemoPage.Core card scheme
+
+The scheme of the Core card, set with `SkUiCoreNode.SetColorScheme`: Core nodes and `SkUi*` views share one tree, so a
+Core subtree can have its own scheme or follow the page's (`App's`).
+
+## ColorSchemesDemoPage.Card accent
+
+Changes the `Accent` of the light scheme in place (`scheme.Accent = …`). Every part using that scheme redraws with the
+new accent; colors set on a control stay.

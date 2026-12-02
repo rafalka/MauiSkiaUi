@@ -71,11 +71,25 @@ public static class SkUiFontScaling
     /// The size drawn for <paramref name="fontSize"/> (DIPs): prescaled by <see cref="SkUiLook.FontScale"/>, then, with
     /// <paramref name="autoScalingEnabled"/>, by the system text size (or <see cref="Factor"/>).
     /// </summary>
-    public static double ScaleFontSize(double fontSize, bool autoScalingEnabled)
+    public static double ScaleFontSize(double fontSize, bool autoScalingEnabled) =>
+        Scale(fontSize, SkUiLook.Current.FontScale, autoScalingEnabled);
+
+    /// <summary>
+    /// The size drawn for <paramref name="fontSize"/> (DIPs) with auto scaling on, prescaled by <paramref name="look"/>'s
+    /// <see cref="SkUiLook.FontScale"/> instead of the current look's: for work done outside a node's measure or drawing
+    /// that must match it, with the node's <c>EffectiveLook</c>.
+    /// </summary>
+    public static double ScaleFontSize(double fontSize, SkUiLook look)
+    {
+        ArgumentNullException.ThrowIfNull(look);
+        return Scale(fontSize, look.FontScale, autoScalingEnabled: true);
+    }
+
+    private static double Scale(double fontSize, double lookScale, bool autoScalingEnabled)
     {
         if (!double.IsFinite(fontSize) || fontSize <= 0)
             return fontSize;
-        fontSize *= SkUiLook.Current.FontScale;
+        fontSize *= lookScale;
         return autoScalingEnabled ? SystemScaled(fontSize) : fontSize;
     }
 

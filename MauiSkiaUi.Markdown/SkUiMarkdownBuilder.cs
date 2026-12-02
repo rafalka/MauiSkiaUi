@@ -62,8 +62,8 @@ internal sealed class SkUiMarkdownBuilder
         _source = source;
         BlockCount = blockCount;
         ImageCount = imageCount;
-        var scheme = SkUiColorScheme.Current;
-        _bodySize = style.FontSize ?? SkUiLook.Current.DefaultFontSize;
+        var scheme = settings.Scheme;
+        _bodySize = settings.BodySize;
         _textColor = style.TextColor ?? scheme.DefaultForeground;
         _mutedColor = scheme.Muted;
         _linkColor = style.LinkColor ?? scheme.Accent;
@@ -751,7 +751,7 @@ internal sealed class SkUiMarkdownBuilder
         button.SetMinimumWidth(0);
         button.SetPadding(new Thickness(8, 2));
         button.SetCornerRadius(4);
-        button.SetFillColor(SkUiColorScheme.Current.DefaultBackground); // opaque: long lines scroll under it
+        button.SetFillColor(_settings.Scheme.DefaultBackground); // opaque: long lines scroll under it
         button.SetBorderWidth(0);
         button.SetTextColor(context.TextColor);
         button.SetHorizontalAlignment(LayoutAlignment.End);
@@ -1036,8 +1036,10 @@ internal sealed class SkUiMarkdownBuilder
 /// <param name="MathRenderer">Draws formulas.</param>
 /// <param name="ScaledSizes">What the system text size and the look's scale make of the document's sizes, read on the UI thread: on Apple platforms a build's thread cannot, and the scale is not the same for every size.</param>
 /// <param name="TextScale">The same at the body size, for a size not among them.</param>
+/// <param name="Scheme">The color scheme the view draws with (a subtree's own), read on the UI thread.</param>
+/// <param name="BodySize">The body text size: the style's, else the look's default (a subtree's own look).</param>
 internal sealed record SkUiMarkdownBuildSettings(SkUiMarkdownStyle Style, bool AllowRemoteImages, Func<string, SkUiImageSource?>? ImageResolver, SkUiMarkdownCodeHighlighter? CodeHighlighter,
-    ISkUiMarkdownMathRenderer? MathRenderer, IReadOnlyDictionary<double, double> ScaledSizes, double TextScale)
+    ISkUiMarkdownMathRenderer? MathRenderer, IReadOnlyDictionary<double, double> ScaledSizes, double TextScale, SkUiColorScheme Scheme, double BodySize)
 {
     /// <summary>The size <paramref name="size"/> draws at.</summary>
     internal double ScaledSize(double size) => ScaledSizes.TryGetValue(size, out var scaled) ? scaled : size * TextScale;

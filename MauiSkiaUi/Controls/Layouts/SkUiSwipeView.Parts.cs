@@ -258,7 +258,7 @@ public partial class SkUiSwipeView
         }
 
         private void ColorText(Color? background) =>
-            TextColor = background is null ? SkUiColors.DefaultForeground : ContrastingTextColor(background);
+            TextColor = background is null ? SkUiLookScope.ResolveScheme(this).DefaultForeground : ContrastingTextColor(background);
 
         private void Update(bool notify)
         {

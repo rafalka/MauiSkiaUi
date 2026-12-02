@@ -61,6 +61,6 @@ A look (`SkUiLook`, usually a `DefaultSkUiLook` subclass) owns the shapes, sizes
 ## Things to know
 
 - Each row's SkiaUi control is its own surface (the page compares one control at a time); real screens put one surface around a region.
-- Values a control reads when it is created (button padding) come from the look current at creation; the page creates the drawn controls under the selected look. Default colors are read when drawn from `SkUiColorScheme.Current`, so they follow a later scheme change. Text sizes and shapes follow a subtree's own look (`SkUiView.Look`) when they are laid out.
+- Values a control reads when it is created (button padding) come from the look current at creation; the page creates the drawn controls under the selected look. Default colors are read when drawn from `SkUiColorScheme.Current` (or a subtree's own `ColorScheme`), so they follow a later scheme change. Text sizes and shapes follow a subtree's own look (`SkUiView.Look`) when they are laid out.
 - Mac Catalyst and Windows round native sizes to whole points, so a row can differ by under 0.5 there and still be right.
 - On Windows, WinUI's check box and radio button are at least 120 wide; MAUI maps `MinimumWidthRequest` to that `MinWidth`, so a style's `MinimumWidthRequest="44"` makes the native check box 44 wide. `WindowsSkUiLook` gives way the same way, so copy the setter to the `SkUi*` style.

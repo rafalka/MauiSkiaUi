@@ -130,7 +130,8 @@
 - **C2 Follow the OS theme (S). Done 1 December 2026:** `FollowSystemTheme` (and `SkUiOptions.FollowSystemTheme`), through `Application.RequestedThemeChanged`, re-applied when the look is replaced and when the first surface connects after the `Application` appears; `FollowSystemThemeTests` (a fake theme source, and MAUI's `Application` with `UserAppTheme`). An OS dark-mode switch on a device is not checked yet.
 - **C3 Platform accent (S–M). Done 1 December 2026** (Windows, Android before 12 and the change listeners not checked on a device yet): `SkUiPlatformColors.Accent` on Android, Windows and Mac Catalyst (listeners for the system's changes), `UseSystemAccent`. On Android without dynamic color, the app theme's `colorPrimary` (D14, G9). Headless tests cover the plumbing; the colors themselves are a device check.
   - *As built:* `GetAccent(bool isDark)` instead of one `Accent`, since the platforms give the light and dark themes different shades (Windows' `AccentDark1` / `AccentLight2`, Android's `system_accent1_600` / `_200`). `UseSystemAccent` puts it on a copy of the followed scheme (the shared platform schemes keep their accents) and does nothing without `FollowSystemTheme`. `FollowSystemThemeTests` cover the plumbing; Mac Catalyst (macOS 26, `#0088FF`) and an Android 37 emulator (its wallpaper palette) read it at run time.
-- **C4 Per-tree schemes (M, cut line):** `ColorScheme` on views and nodes, scoped like looks; a gallery page with a light card in a dark page.
+- **C4 Per-tree schemes (M, cut line). Done 2 December 2026** (`TreeSchemeTests`; the gallery page checked on Mac Catalyst): `ColorScheme` on views and nodes, scoped like looks; a gallery page with a light card in a dark page.
+  - *As built:* the look's scope and per-node cache carry the scheme (`SkUiLookScope`, `SkUiTreeLookCache`); `SkUiColorScheme.Current` returns the scoped scheme, so `SkUiColors` needed no change. Render properties are now built inside the scope too (a shimmer bone's drawable, shadow outlines). A token changed on a scheme a tree uses redraws surfaces. The sweeps over every drawn view and Core node (a subtree's scheme draws as the same scheme app-wide; a control made before `Current` changes draws as a fresh one) found the picker wheels' band, which kept the colors read when it was made, and the first review found Markdown building its blocks with the app's scheme (off the UI thread); the wheels' headers and items, a sheet's description and swipe menu text now resolve the subtree's scheme. `EffectiveLook` / `EffectiveColorScheme` and `OnEffectiveLookChanged` (public, both layers) let Markdown, a separate package, read and follow them. Popups keep the app's scheme, as they keep its look. Benches within noise.
 
 ## Phase E: badges (D15)
 
@@ -163,7 +164,7 @@ Each phase updates:
 | 1 | A1–A6, C1–C3 | Done | |
 | 2 | E1, C4 | M, M | Yes, in worktrees: E1 is in the recorder and compositor, C4 in the scheme and `SkUiColors`; both add a member to `SkUiView` and `SkUiCoreNode`, so the second to land rebases |
 | 3 | E2, then E3, E4, E5 | M, S, S, S | E3–E5 in parallel once E2 lands (E3 and E4 both touch the Core node: one after the other) |
-| 4 | E6 | S | Cut line: C4 goes to 1.20 if it is not done by then |
+| 4 | E6 | S | Cut line: C4 goes to 1.20 if it is not done by then (C4 done 2 December 2026) |
 
 `SkUiView.cs`, `SkUiCoreNode.cs` and `SkUiCompositor.cs` are large coordinating classes: never two running packages on the same part of one.
 
