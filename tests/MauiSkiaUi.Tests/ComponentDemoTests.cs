@@ -369,7 +369,7 @@ public class ComponentDemoTests
     }
 
     [Fact]
-    public void GalleryShowsTheNarrowScreenNoteWhileThePageShorterSideIsBelowSideBySide()
+    public void GalleryShowsTheNarrowScreenNoteWhileThePageIsTooNarrowOrTooShort()
     {
         var gallery = new ComponentGalleryPage(ComponentCategory.BasicControls);
         Assert.False(gallery.ShowsNarrowNote);
@@ -379,8 +379,16 @@ public class ComponentDemoTests
         Assert.True(gallery.ShowsNarrowNote);
         gallery.UpdateNarrowNote(820, 1100); // tablet
         Assert.False(gallery.ShowsNarrowNote);
+        gallery.UpdateNarrowNote(1280, 648); // tablet, landscape (Pixel Tablet under the status, toolbar and navigation bars)
+        Assert.False(gallery.ShowsNarrowNote);
+        gallery.UpdateNarrowNote(600, 900); // small tablet, portrait: stacks the previews
+        Assert.True(gallery.ShowsNarrowNote);
         gallery.UpdateNarrowNote(1280, ComponentDemoPage.SideBySideMinWidth); // desktop window
         Assert.False(gallery.ShowsNarrowNote);
+        gallery.UpdateNarrowNote(ComponentDemoPage.SideBySideMinWidth, ComponentGalleryPage.NarrowNoteMinHeight); // at both limits
+        Assert.False(gallery.ShowsNarrowNote);
+        gallery.UpdateNarrowNote(1280, ComponentGalleryPage.NarrowNoteMinHeight - 1); // wide, just too short
+        Assert.True(gallery.ShowsNarrowNote);
     }
 
     [Fact]
