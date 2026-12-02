@@ -11,7 +11,8 @@
 #   scripts/page_tour.sh --no-build --all   # reuse the last build; list known exceptions too
 #   scripts/page_tour.sh --net 10           # the .NET 10 line (MAUI 10); default net11
 #
-# Pages are opened and scrolled only: nothing is tapped, so popups, pickers and dialogs are not covered.
+# Pages are opened and scrolled, and the first shown drawn picker on each is opened and closed (its popup: on Windows a
+# Community Toolkit popup). Nothing is tapped, so other popups and dialogs are not covered.
 #
 set -euo pipefail
 

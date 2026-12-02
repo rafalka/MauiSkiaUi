@@ -6,7 +6,8 @@ namespace MauiSkiaUiTour;
 
 /// <summary>
 /// Scripted smoke run (<c>SKUI_TOUR=1</c>): opens every page of an app in turn, scrolls its scrollers to the end and
-/// back, and writes every exception (also first-chance ones the code catches) to stdout with the page it happened on.
+/// back, opens and closes its first shown drawn picker of each layer, and writes every exception (also first-chance ones the code catches)
+/// to stdout with the page it happened on.
 /// <c>SKUI_TOUR_DWELL</c>: milliseconds each page stays open (default 1200). The app quits when done.
 /// <see href="../../../scripts/page_tour.sh">scripts/page_tour.sh</see> runs it on Windows and summarizes the log.
 /// Linked into the demo and samples apps.
@@ -70,6 +71,7 @@ internal static class PageTour
                 await Task.Delay(dwell);
                 await ScrollAll(shell.CurrentPage);
                 await Task.Delay(300);
+                await OpenPicker(shell.CurrentPage);
                 if (step.Close is not null)
                     await step.Close();
             }
@@ -149,6 +151,60 @@ internal static class PageTour
             {
                 Log("SCROLL-FAILED", ex);
             }
+        }
+    }
+
+    /// <summary>
+    /// Opens the page's first shown drawn picker of each layer (SkUi, Core) and closes it again, preferring one on the app's
+    /// presenter: its popup (on Windows a Community Toolkit popup with a rounded, clipped drawn surface) is the one native
+    /// window the tour reaches without taps. A picker that refuses to open (its <c>IsOpen</c> written back to false) is
+    /// logged as a miss, so a page is not counted as covered when no popup showed.
+    /// </summary>
+    private static async Task OpenPicker(Page? page)
+    {
+        if (page is null) return;
+        var shown = ShownDescendants(page).ToList();
+        var skui = shown.OfType<SkUiPickerBase>().Where(p => p is { IsEnabled: true, Width: > 0 })
+            .OrderBy(p => p.PopupPresenter is null ? 0 : 1).FirstOrDefault();
+        var core = shown.OfType<SkUiCorePickerBase>().Where(p => p is { IsEnabled: true, Frame.Width: > 0 })
+            .OrderBy(p => p.PopupPresenter is null ? 0 : 1).FirstOrDefault();
+        if (skui is not null)
+            await OpenAndClose(skui.AutomationId ?? skui.GetType().Name, () => skui.IsOpen, value => skui.IsOpen = value);
+        if (core is not null)
+            await OpenAndClose(core.AutomationId ?? core.GetType().Name, () => core.IsOpen, value => core.IsOpen = value);
+    }
+
+    private static async Task OpenAndClose(string name, Func<bool> isOpen, Action<bool> setOpen)
+    {
+        try
+        {
+            Console.WriteLine($"[Tour] picker {name}");
+            setOpen(true);
+            await Task.Delay(800);
+            if (!isOpen())
+                Console.WriteLine($"[Tour] picker {name} did not open");
+            setOpen(false);
+            await Task.Delay(400);
+        }
+        catch (Exception ex)
+        {
+            Log("PICKER-FAILED", ex);
+        }
+    }
+
+    /// <summary>The visual tree without the subtrees of hidden elements (a hidden pane or tab, a collapsed Core node).</summary>
+    private static IEnumerable<IVisualTreeElement> ShownDescendants(IVisualTreeElement root)
+    {
+        var stack = new Stack<IVisualTreeElement>();
+        stack.Push(root);
+        while (stack.Count > 0)
+        {
+            var element = stack.Pop();
+            if (element is VisualElement { IsVisible: false } or SkUiCoreNode { IsVisible: false })
+                continue;
+            yield return element;
+            foreach (var child in element.GetVisualChildren().ToList())
+                stack.Push(child);
         }
     }
 
