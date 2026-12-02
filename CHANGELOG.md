@@ -13,6 +13,8 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 
 ## Unreleased
 
+## 1.19.0
+
 ### New features
 
 - **Badges on any drawn view (1.19 phase E, [issue #162](https://github.com/rafalka/MauiSkiaUi/issues/162)):** a dot, a count or a short text at a corner or edge of any `SkUi*` view or Core node, for icon buttons, tabs, avatars and cards, with no second view stacked over the control. See [SkUiBadge.md](docs/controls/SkUiBadge.md).
