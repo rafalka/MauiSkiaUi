@@ -286,6 +286,7 @@ public class ContactsSampleTests
 
         // Rows swipe only outside the selection mode, and only as rows (not tiles).
         model.BeginSelection([model.All[0]]);
+        SkUiTestHelpers.Arrange((SkUiView)page.SampleContent!, 900, 700); // new templates: rows are realized with the next layout
         Assert.IsType<ContactRow>(list.GetRealizedView(0));
         model.EndSelection();
         model.Display = ContactDisplay.Tiles;

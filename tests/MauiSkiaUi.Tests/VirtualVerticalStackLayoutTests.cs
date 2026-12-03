@@ -477,6 +477,150 @@ public class VirtualVerticalStackLayoutTests
         Assert.Throws<ArgumentOutOfRangeException>(() => { _ = list.ScrollToIndex(2000); });
     }
 
+    [Theory]
+    [InlineData(ScrollToPosition.End)]
+    [InlineData(ScrollToPosition.Center)]
+    [InlineData(ScrollToPosition.MakeVisible)]
+    public void AnUnanimatedScrollToAnEstimatedLastItemReachesTheEndOnceTheExtentFollows(ScrollToPosition position)
+    {
+        // Measuring the last item (100, estimated 20) makes the content longer than the extent the scroller clamps to, until
+        // the next layout: the target is resolved again then, so the item ends at the bottom instead of 80 below it.
+        var list = List(Rows(200, _ => 100));
+        list.Items.EstimatedItemSize = 20;
+        SkUiTestHelpers.Arrange(list, 300, 500);
+
+        list.ScrollToIndex(199, position, animated: false);
+        SkUiTestHelpers.Arrange(list, 300, 500);
+        Assert.Equal(400, ScreenTop(list, 199), 3);
+        Assert.Equal(list.ContentSize.Height - list.ViewportSize.Height, list.ScrollY, 3);
+        // Once: later layouts leave the offset alone.
+        SkUiTestHelpers.Arrange(list, 300, 500);
+        Assert.Equal(400, ScreenTop(list, 199), 3);
+    }
+
+    [Fact]
+    public void AnUnanimatedScrollToAnEstimatedLastItemInsideAnUpdateBatchReachesTheEnd()
+    {
+        // Inside the batch the stack keeps the layout it asks for from its parents until EndUpdating.
+        var list = List(Rows(200, _ => 100));
+        list.Items.EstimatedItemSize = 20;
+        SkUiTestHelpers.Arrange(list, 300, 500);
+
+        list.Items.StartUpdating();
+        list.ScrollToIndex(199, ScrollToPosition.End, animated: false);
+        list.Items.EndUpdating();
+        SkUiTestHelpers.Arrange(list, 300, 500);
+        Assert.Equal(400, ScreenTop(list, 199), 3);
+    }
+
+    [Fact]
+    public void TheTargetResolvedAgainAfterTheLayoutFollowsItsItemThroughChanges()
+    {
+        var rows = new ObservableCollection<Row>(Rows(200, _ => 100));
+        var list = List(rows);
+        list.Items.EstimatedItemSize = 20;
+        SkUiTestHelpers.Arrange(list, 300, 500);
+        var last = rows[199];
+
+        // Items inserted before it (and an item moved from after... to before it) before the layout: the same item lands.
+        list.ScrollToIndex(199, ScrollToPosition.End, animated: false);
+        rows.Insert(0, new Row(-1, 100));
+        rows.Insert(150, new Row(-2, 100));
+        rows.Move(201, 10); // the target itself moves to 10, then back to the end
+        rows.Move(10, 201);
+        SkUiTestHelpers.Arrange(list, 300, 500);
+        Assert.Same(last, rows[201]);
+        Assert.Equal(400, ScreenTop(list, 201), 3);
+
+        // Removed before the layout: the list stays where it is.
+        rows.Add(new Row(-3, 100));
+        SkUiTestHelpers.Arrange(list, 300, 500);
+        list.ScrollToIndex(202, ScrollToPosition.End, animated: false);
+        var offset = list.ScrollY;
+        rows.RemoveAt(202);
+        SkUiTestHelpers.Arrange(list, 300, 500);
+        Assert.InRange(list.ScrollY, offset - 100, offset + 1);
+    }
+
+    [Fact]
+    public void ATargetReplacedBeforeTheLayoutIsStillReached()
+    {
+        var rows = new ObservableCollection<Row>(Rows(200, _ => 100));
+        var list = List(rows);
+        list.Items.EstimatedItemSize = 20;
+        SkUiTestHelpers.Arrange(list, 300, 500);
+
+        // A replace keeps the index (an item refreshed with its new state): the request lands on the item there.
+        list.ScrollToIndex(199, ScrollToPosition.End, animated: false);
+        rows[199] = rows[199] with { Index = -1 };
+        SkUiTestHelpers.Arrange(list, 300, 500);
+        Assert.Equal(400, ScreenTop(list, 199), 3);
+    }
+
+    [Fact]
+    public void AScrollStartedFromScrolledDuringAnUnanimatedScrollToIndexWins()
+    {
+        var list = List(Rows(200, _ => 100));
+        list.Items.EstimatedItemSize = 20;
+        SkUiTestHelpers.Arrange(list, 300, 500);
+        var scrolls = 0;
+        list.Scrolled += (_, _) =>
+        {
+            if (scrolls++ == 0)
+                list.ScrollTo(0, 1000);
+        };
+
+        // The handler's scroll is newer: the earlier request is not resolved again on the next layouts.
+        list.ScrollToIndex(199, ScrollToPosition.End, animated: false);
+        SkUiTestHelpers.Arrange(list, 300, 500);
+        SkUiTestHelpers.Arrange(list, 300, 500);
+        Assert.InRange(list.ScrollY, 1000, 3000);
+    }
+
+    [Theory]
+    [InlineData(0, ScrollToPosition.Center)] // before the start
+    [InlineData(199, ScrollToPosition.Start)] // past the end of fixed-size items: nothing grows
+    public void AScrollToATargetOutsideTheContentLeavesLaterLayoutsAlone(int index, ScrollToPosition position)
+    {
+        var rows = new ObservableCollection<Row>(Rows(200, _ => 100));
+        var list = List(rows);
+        list.Items.ItemExtent = 100;
+        SkUiTestHelpers.Arrange(list, 300, 500);
+        list.ScrollToIndex(index, position, animated: false);
+        var offset = list.ScrollY;
+
+        // Inserted before what shows (kept in place by scroll anchoring) or appended: the old request is not resolved again.
+        if (index == 0)
+            for (var i = 0; i < 10; i++)
+                rows.Insert(0, new Row(-1 - i, 100));
+        else
+            for (var i = 0; i < 10; i++)
+                rows.Add(new Row(200 + i, 100));
+        SkUiTestHelpers.Arrange(list, 300, 500);
+        Assert.Equal(offset, list.ScrollY, 3);
+    }
+
+    [Fact]
+    public void AScrollAfterAnUnanimatedScrollToIndexKeepsItsOffsetThroughTheNextLayout()
+    {
+        var list = List(Rows(200, _ => 100));
+        list.Items.EstimatedItemSize = 20;
+        SkUiTestHelpers.Arrange(list, 300, 500);
+
+        // The later offset stays (moved only by scroll anchoring as the estimated items there are measured): the list does
+        // not go back to the end of the earlier request.
+        list.ScrollToIndex(199, ScrollToPosition.End, animated: false);
+        list.ScrollTo(0, 1000);
+        SkUiTestHelpers.Arrange(list, 300, 500);
+        Assert.InRange(list.ScrollY, 1000, 3000);
+
+        list.ScrollToIndex(199, ScrollToPosition.End, animated: false);
+        _ = list.ScrollToAsync(0, 2000, animated: false);
+        SkUiTestHelpers.Arrange(list, 300, 500);
+        Assert.InRange(list.ScrollY, 2000, 6000);
+        Assert.True(list.ContentSize.Height - list.ViewportSize.Height - list.ScrollY > 5000, $"{list.ScrollY} of {list.ContentSize.Height}");
+    }
+
     [Fact]
     public void AnimatedScrollToIndexLandsOnTheItem()
     {
