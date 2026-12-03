@@ -132,7 +132,8 @@ public abstract class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiScroll
     /// <summary>
     /// The item of the latest <see cref="ScrollToIndex"/>, whose offset the scroller may resolve again later (an animated
     /// scroll on its way, a request waiting for the layout, a target past the extent so far): followed through inserts,
-    /// removals and moves, -1 once removed or the items reset (the scroller then stays where it is).
+    /// removals and moves, kept on its index when replaced, -1 once removed or the items reset (the scroller then stays
+    /// where it is).
     /// </summary>
     private sealed class ScrollTarget(int index)
     {
@@ -689,6 +690,8 @@ public abstract class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiScroll
             // In place: no other item's index changes, so only the new items are asked for their sizes.
             Remove(index, count, shifts: false);
             Insert(index, count, shifts: false);
+            // The scroll target keeps its index: a collection view's grid replaces rows that only reflowed (an append to an
+            // odd-count grid, a sibling replaced), and a list refreshing an item replaces it with its new state.
         });
     }
 

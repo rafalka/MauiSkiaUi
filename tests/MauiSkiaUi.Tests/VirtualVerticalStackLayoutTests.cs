@@ -542,6 +542,41 @@ public class VirtualVerticalStackLayoutTests
         Assert.InRange(list.ScrollY, offset - 100, offset + 1);
     }
 
+    [Fact]
+    public void ATargetReplacedBeforeTheLayoutIsStillReached()
+    {
+        var rows = new ObservableCollection<Row>(Rows(200, _ => 100));
+        var list = List(rows);
+        list.Items.EstimatedItemSize = 20;
+        SkUiTestHelpers.Arrange(list, 300, 500);
+
+        // A replace keeps the index (an item refreshed with its new state): the request lands on the item there.
+        list.ScrollToIndex(199, ScrollToPosition.End, animated: false);
+        rows[199] = rows[199] with { Index = -1 };
+        SkUiTestHelpers.Arrange(list, 300, 500);
+        Assert.Equal(400, ScreenTop(list, 199), 3);
+    }
+
+    [Fact]
+    public void AScrollStartedFromScrolledDuringAnUnanimatedScrollToIndexWins()
+    {
+        var list = List(Rows(200, _ => 100));
+        list.Items.EstimatedItemSize = 20;
+        SkUiTestHelpers.Arrange(list, 300, 500);
+        var scrolls = 0;
+        list.Scrolled += (_, _) =>
+        {
+            if (scrolls++ == 0)
+                list.ScrollTo(0, 1000);
+        };
+
+        // The handler's scroll is newer: the earlier request is not resolved again on the next layouts.
+        list.ScrollToIndex(199, ScrollToPosition.End, animated: false);
+        SkUiTestHelpers.Arrange(list, 300, 500);
+        SkUiTestHelpers.Arrange(list, 300, 500);
+        Assert.InRange(list.ScrollY, 1000, 3000);
+    }
+
     [Theory]
     [InlineData(0, ScrollToPosition.Center)] // before the start
     [InlineData(199, ScrollToPosition.Start)] // past the end of fixed-size items: nothing grows

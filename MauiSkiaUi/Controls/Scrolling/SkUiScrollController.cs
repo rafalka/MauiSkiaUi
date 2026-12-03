@@ -114,6 +114,8 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
     /// <see cref="OnArranged"/>). Any other scroll, drag or offset change drops it.
     /// </summary>
     private Func<Point>? _settleTarget;
+    /// <summary>Counts offset changes and stops that drop <see cref="_settleTarget"/>: a scroll arms it only when no newer one came first.</summary>
+    private int _settleRequests;
     private bool _arranged;
 
     /// <summary>How far (DIPs) a scroll's target may lie past the end of the scroll range before it is resolved again after the next layout.</summary>
@@ -451,7 +453,19 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
 
     public void SetOffset(double x, double y)
     {
+        DropSettleTarget();
+        ApplyOffset(x, y);
+    }
+
+    private void DropSettleTarget()
+    {
         _settleTarget = null;
+        _settleRequests++;
+    }
+
+    /// <summary><see cref="SetOffset"/> without dropping the settle target (the scroll that may arm it).</summary>
+    private void ApplyOffset(double x, double y)
+    {
         EnsureFinite(x, y);
         if (UpdateState(Math.Clamp(x, 0, MaxX), Math.Clamp(y, 0, MaxY)))
             invalidate(SkUiRenderDirty.Props);
@@ -698,12 +712,14 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
         {
             // Before SetOffset: the offset change can lay items out, whose scroll anchoring moves the offset again.
             var pastEnd = (Horizontal && x - MaxX > SettleTolerance) || (Vertical && y - MaxY > SettleTolerance);
-            SetOffset(x, y);
+            // The offset change raises Scrolled, whose handler may start a newer scroll: then this one no longer settles.
+            var request = _settleRequests;
+            ApplyOffset(x, y);
             // The target lies past the end of the last measure because the content grew when the target was resolved (a list
             // measuring its estimated last item): the extent follows with the layout that growth asked for, which resolves the
             // target again. Without a layout pending the target is past the end of the content, and nothing waits (a later,
             // unrelated layout must not move the offset).
-            if (pastEnd && retarget is not null && (IsLayoutPending || layoutPending?.Invoke() == true))
+            if (request == _settleRequests && pastEnd && retarget is not null && (IsLayoutPending || layoutPending?.Invoke() == true))
                 _settleTarget = retarget;
             waiting?.TrySetResult();
             return waiting?.Task ?? Task.CompletedTask;
@@ -770,6 +786,7 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
         {
             // Once (SetOffset drops it): a target still past the end now is past the end of the content.
             var settled = settle();
+            // SetOffset drops it before raising Scrolled: a newer scroll a handler starts there stays.
             SetOffset(settled.X, settled.Y);
         }
         if (_pendingTarget is not { } pending)
@@ -946,7 +963,7 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
     /// <summary>Cancels the running render-thread motion; its last shown offset is reported back asynchronously.</summary>
     public void StopMotion()
     {
-        _settleTarget = null;
+        DropSettleTarget();
         _scrollRequests++;
         var motion = _motion;
         _motion = null;
