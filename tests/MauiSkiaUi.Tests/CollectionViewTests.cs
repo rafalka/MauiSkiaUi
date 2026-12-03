@@ -524,6 +524,21 @@ public class CollectionViewTests
         Assert.Equal(1, reached);
     }
 
+    [Fact]
+    public void AnUnanimatedScrollToAnEstimatedLastItemEndsAboveTheStickyFooter()
+    {
+        var list = List(Rows(200).Select(row => row with { Height = 100 }).ToList());
+        list.EstimatedItemSize = 20;
+        list.Header = new SkUiBox { HeightRequest = 80 };
+        list.SetFooter(new SkUiBox { HeightRequest = 40 }, sticky: true);
+        SkUiTestHelpers.Arrange(list, 300, 500);
+
+        list.ScrollToIndex(199, ScrollToPosition.End, animated: false);
+        SkUiTestHelpers.Arrange(list, 300, 500);
+        Assert.Equal(460, OnScreen(list, (View)list.GetRealizedView(199)!).Bottom, 3);
+        Assert.Equal(list.ScrollView.ContentSize.Height - list.ScrollView.ViewportSize.Height, list.ScrollY, 3);
+    }
+
     #endregion
 
     #region Pull to refresh

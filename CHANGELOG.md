@@ -23,6 +23,10 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 - **Rating (1.20 R2):** `SkUiRating` and its Core twin `SkUiCoreRating`: `Maximum` stars filled up to `Value` (two-way), by whole items, halves or any value (`Precision`), picked by a tap or a drag, or `IsReadOnly` to show a score. Any shape through `Shape` (a MAUI `Geometry`; Core: `PathF`), sized by `ItemSize` and `Spacing`. Keys and screen readers step it by its precision (Page Up / Page Down by a whole item). Drawn by the look's `DrawRatingItem` (`RatingItemPainter`, `CreateRatingStar`, `DefaultRatingFilledColor` / `DefaultRatingEmptyColor`). See [SkUiRating.md](docs/controls/SkUiRating.md).
 - **Localizable strings for the new controls:** `SkUiStrings` gained `RangeStartText` and `RangeEndText` (the range slider's thumbs, "Minimum" / "Maximum"), `RangeValueFormat` ("{0} to {1}") and `RatingValueFormat` ("{0} of {1}").
 
+### Fixes
+
+- **Unanimated `ScrollToIndex` to an estimated item near the end:** in `SkUiCollectionView`, `SkUiVirtualScrollView` and the virtual stacks, `ScrollToIndex(index, position, animated: false)` to one of the last items, measured larger than its estimate, stopped short by the difference (the item ended below the viewport): the offset was clamped to the extent of the previous layout. The scroller now resolves such a target again on its next layout (before the next frame); any other scroll or drag in between cancels it. A target resolved later (this one, an animated scroll on its way, a request waiting for the first layout) now follows its item through inserts, removals and moves before it, instead of going to whatever item took its index; removed, the list stays where it is.
+
 ## 1.19.1
 
 ### Fixes
