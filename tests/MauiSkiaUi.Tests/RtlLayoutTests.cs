@@ -97,6 +97,89 @@ public class RtlLayoutTests
     }
 
     [Fact]
+    public void HorizontalScrollGoesBackToTheLogicalStartWhenItTurnsRightToLeftAgain()
+    {
+        var content = new SkUiHorizontalStackLayout();
+        content.Children.Add(Box(Colors.Red, 300));
+        var scroll = new SkUiScrollView { Orientation = ScrollOrientation.Horizontal, FlowDirection = FlowDirection.RightToLeft, Content = content };
+        SkUiTestHelpers.Arrange(scroll, 100, 20);
+        scroll.ScrollTo(0, 0);
+        scroll.FlowDirection = FlowDirection.LeftToRight;
+        SkUiTestHelpers.Arrange(scroll, 100, 20);
+        Assert.Equal(0, scroll.ScrollX);
+
+        scroll.FlowDirection = FlowDirection.RightToLeft;
+        SkUiTestHelpers.Arrange(scroll, 100, 20);
+        Assert.Equal(200, scroll.ScrollX);
+    }
+
+    [Fact]
+    public void CoreHorizontalScrollStartsAtTheLogicalStartAndGoesBackThereWhenItTurnsRightToLeftAgain()
+    {
+        var box = new SkUiCoreBox();
+        box.SetWidth(300).SetHeight(10);
+        var scroll = new SkUiCoreScrollView().SetOrientation(ScrollOrientation.Horizontal);
+        scroll.SetContent(box);
+        var host = new SkUiCoreHost { FlowDirection = FlowDirection.RightToLeft }.SetContent(scroll);
+        SkUiTestHelpers.Arrange(host, 100, 20);
+        Assert.Equal(200, scroll.ScrollX);
+
+        scroll.ScrollTo(0, 0);
+        scroll.SetFlowDirection(FlowDirection.LeftToRight);
+        SkUiTestHelpers.Arrange(host, 100, 20);
+        Assert.Equal(0, scroll.ScrollX);
+
+        scroll.SetFlowDirection(FlowDirection.MatchParent); // right to left again, from the host
+        SkUiTestHelpers.Arrange(host, 100, 20);
+        Assert.Equal(200, scroll.ScrollX);
+    }
+
+    [Fact]
+    public void SettingTheDirectionAScrollAlreadyInheritsKeepsItsOffset()
+    {
+        var content = new SkUiHorizontalStackLayout();
+        content.Children.Add(Box(Colors.Red, 300));
+        var scroll = new SkUiScrollView { Orientation = ScrollOrientation.Horizontal, Content = content };
+        var wrapper = new SkUiContentView { Content = scroll };
+        var root = new SkUiContentView { FlowDirection = FlowDirection.RightToLeft, Content = wrapper };
+        SkUiTestHelpers.Arrange(root, 100, 20);
+        Assert.Equal(200, scroll.ScrollX);
+        scroll.ScrollTo(0, 0);
+
+        wrapper.FlowDirection = FlowDirection.RightToLeft;
+        scroll.FlowDirection = FlowDirection.RightToLeft;
+        SkUiTestHelpers.Arrange(root, 100, 20);
+        Assert.Equal(0, scroll.ScrollX);
+    }
+
+    [Fact]
+    public void CoreScrollKeepsItsOffsetWhenAnAncestorIsSetToTheDirectionItAlreadyHasAndFollowsTheHost()
+    {
+        var box = new SkUiCoreBox();
+        box.SetWidth(300).SetHeight(10);
+        var scroll = new SkUiCoreScrollView().SetOrientation(ScrollOrientation.Horizontal);
+        scroll.SetContent(box);
+        var wrapper = new SkUiCoreContentView();
+        wrapper.SetContent(scroll);
+        var host = new SkUiCoreHost { FlowDirection = FlowDirection.RightToLeft }.SetContent(wrapper);
+        SkUiTestHelpers.Arrange(host, 100, 20);
+        Assert.Equal(200, scroll.ScrollX);
+        scroll.ScrollTo(0, 0);
+
+        wrapper.SetFlowDirection(FlowDirection.RightToLeft);
+        SkUiTestHelpers.Arrange(host, 100, 20);
+        Assert.Equal(0, scroll.ScrollX);
+
+        // The host turning left to right and back: the scroll starts again at the right end.
+        wrapper.SetFlowDirection(FlowDirection.MatchParent);
+        host.FlowDirection = FlowDirection.LeftToRight;
+        SkUiTestHelpers.Arrange(host, 100, 20);
+        host.FlowDirection = FlowDirection.RightToLeft;
+        SkUiTestHelpers.Arrange(host, 100, 20);
+        Assert.Equal(200, scroll.ScrollX);
+    }
+
+    [Fact]
     public void LabelInheritsRtlFromAncestor()
     {
         using var _ = SkUiTestHelpers.UseBundledFont();
@@ -146,6 +229,35 @@ public class RtlLayoutTests
         SkUiTestHelpers.Arrange(host, 100, 10);
         Assert.Equal(0, first.Frame.X);
         Assert.Equal(20, second.Frame.X);
+    }
+
+    [Fact]
+    public void ResizingARightToLeftParentMovesChildrenWhoseBoundsStayTheSame()
+    {
+        // The box's bounds inside the stack stay (0, 0, 20, 10); only the mirroring width changes.
+        var box = Box(Colors.Red);
+        var stack = new SkUiHorizontalStackLayout();
+        stack.Children.Add(box);
+        var root = new SkUiContentView { FlowDirection = FlowDirection.RightToLeft, Content = stack };
+        SkUiTestHelpers.Arrange(root, 100, 10);
+        Assert.Equal(80, box.Frame.X);
+
+        SkUiTestHelpers.Arrange(root, 200, 10);
+        Assert.Equal(180, box.Frame.X);
+    }
+
+    [Fact]
+    public void ResizingARightToLeftCoreParentMovesChildrenWhoseBoundsStayTheSame()
+    {
+        var box = new SkUiCoreBox();
+        box.SetWidth(20).SetHeight(10).SetHorizontalAlignment(LayoutAlignment.Start);
+        var stack = new SkUiCoreHorizontalStackLayout().Add(box);
+        var host = new SkUiCoreHost { FlowDirection = FlowDirection.RightToLeft }.SetContent(stack);
+        SkUiTestHelpers.Arrange(host, 100, 10);
+        Assert.Equal(80, box.Frame.X);
+
+        SkUiTestHelpers.Arrange(host, 200, 10);
+        Assert.Equal(180, box.Frame.X);
     }
 
     [Fact]
