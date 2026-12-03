@@ -18,6 +18,32 @@ public class ScrollViewTests
         Assert.Equal(expectedY, scroll.ScrollY);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AnUnanimatedScrollToAnElementOutsideTheRangeLeavesLaterLayoutsAlone(bool pastTheEnd)
+    {
+        // Centering the first element (before the start) or the last one at the start (past the end) is clamped, and nothing
+        // grows: a later layout (content inserted above or appended) must not resolve the old request again.
+        var stack = new SkUiVerticalStackLayout();
+        for (var i = 0; i < 30; i++)
+            stack.Add(new SkUiBox { HeightRequest = 100 });
+        var target = (View)stack[pastTheEnd ? 29 : 0];
+        var scroll = new SkUiScrollView { Content = stack };
+        SkUiTestHelpers.Arrange(scroll, 300, 500);
+
+        _ = scroll.ScrollToAsync(target, pastTheEnd ? ScrollToPosition.Start : ScrollToPosition.Center, animated: false);
+        var offset = scroll.ScrollY;
+        Assert.Equal(pastTheEnd ? 2500 : 0, offset);
+        SkUiTestHelpers.Arrange(scroll, 300, 500);
+        if (pastTheEnd)
+            stack.Add(new SkUiBox { HeightRequest = 2000 });
+        else
+            stack.Insert(0, new SkUiBox { HeightRequest = 2000 });
+        SkUiTestHelpers.Arrange(scroll, 300, 500);
+        Assert.Equal(offset, scroll.ScrollY);
+    }
+
     [Fact]
     public async Task AsyncScrollCompletesOnRenderThreadAndDisablingCancelsMotion()
     {

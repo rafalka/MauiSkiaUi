@@ -524,6 +524,157 @@ public class CollectionViewTests
         Assert.Equal(1, reached);
     }
 
+    [Theory]
+    [InlineData(200, 198, false)] // the item beside the target (199, in its row) replaced: the row is replaced
+    [InlineData(199, 198, true)] // an item appended to an odd-count grid: the last row is replaced as it reflows
+    public void AnUnanimatedScrollToAnEstimatedLastGridItemReachesTheEndThroughRowReplaces(int count, int index, bool append)
+    {
+        var rows = new ObservableCollection<Row>(Rows(count).Select(row => row with { Height = 100 }));
+        var list = List(rows);
+        list.Span = 2;
+        list.EstimatedItemSize = 20;
+        SkUiTestHelpers.Arrange(list, 300, 500);
+
+        list.ScrollToIndex(index, ScrollToPosition.End, animated: false);
+        if (append)
+            rows.Add(new Row(-1, 100));
+        else
+            rows[index + 1] = rows[index + 1] with { Index = -1 };
+        SkUiTestHelpers.Arrange(list, 300, 500);
+        Assert.Equal(500, OnScreen(list, (View)list.GetRealizedView(index)!).Bottom, 3);
+    }
+
+    [Fact]
+    public void AnUnanimatedScrollToAnEstimatedLastItemEndsAboveTheStickyFooter()
+    {
+        var list = List(Rows(200).Select(row => row with { Height = 100 }).ToList());
+        list.EstimatedItemSize = 20;
+        list.Header = new SkUiBox { HeightRequest = 80 };
+        list.SetFooter(new SkUiBox { HeightRequest = 40 }, sticky: true);
+        SkUiTestHelpers.Arrange(list, 300, 500);
+
+        list.ScrollToIndex(199, ScrollToPosition.End, animated: false);
+        SkUiTestHelpers.Arrange(list, 300, 500);
+        Assert.Equal(460, OnScreen(list, (View)list.GetRealizedView(199)!).Bottom, 3);
+        Assert.Equal(list.ScrollView.ContentSize.Height - list.ScrollView.ViewportSize.Height, list.ScrollY, 3);
+    }
+
+    [Fact]
+    public async Task TheScrollRangeIsContentSizeMinusViewportSizeInScrollYCoordinates()
+    {
+        // Issue #177: an app bar that folds on scroll needs to know how far the list can scroll.
+        var rows = Rows(12);
+        var list = List(rows);
+        list.Header = new SkUiBox { HeightRequest = 80 }; // scrolls with the items
+        list.SetFooter(new SkUiBox { HeightRequest = 40 }, sticky: true);
+        SkUiTestHelpers.Arrange(list, 300, 500);
+
+        Assert.Equal(new Size(300, 500), list.ViewportSize);
+        Assert.Equal(80 + 12 * 50 + 40, list.ContentSize.Height);
+        Assert.Equal(list.ScrollView.ContentSize, list.ContentSize);
+        await list.ScrollToAsync(10_000, animated: false);
+        Assert.Equal(list.ContentSize.Height - list.ViewportSize.Height, list.ScrollY, 3); // 220
+        await list.ScrollToAsync(0, animated: false);
+
+        // Folding the bar gives the list room: the range shrinks with the larger viewport.
+        SkUiTestHelpers.Arrange(list, 300, 640);
+        Assert.Equal(640, list.ViewportSize.Height);
+        await list.ScrollToAsync(10_000, animated: false);
+        Assert.Equal(80, list.ScrollY, 3);
+
+        // Items added later extend the range.
+        rows.Add(new Row(12, 100));
+        SkUiTestHelpers.Arrange(list, 300, 640);
+        Assert.Equal(80 + 12 * 50 + 100 + 40, list.ContentSize.Height);
+        await list.ScrollToAsync(10_000, animated: false);
+        Assert.Equal(180, list.ScrollY, 3);
+
+        // A list shorter than its viewport cannot scroll.
+        rows.Clear();
+        rows.Add(new Row(0));
+        SkUiTestHelpers.Arrange(list, 300, 640);
+        Assert.True(list.ContentSize.Height < list.ViewportSize.Height);
+        await list.ScrollToAsync(10_000, animated: false);
+        Assert.Equal(0, list.ScrollY);
+    }
+
+    [Fact]
+    public async Task TheScrollRangeKeepsRoomForViewportInsetsAndScrollBarsThatReserveIt()
+    {
+        var list = List(Rows(12));
+        list.ViewportInsets = new Thickness(0, 30, 0, 20);
+        list.VerticalScrollBarVisibility = ScrollBarVisibility.Always;
+        SkUiTestHelpers.Arrange(list, 300, 500);
+
+        Assert.Equal(30 + 12 * 50 + 20, list.ContentSize.Height);
+        var gutter = SkUiLook.Current.ScrollBarReservedThickness;
+        Assert.True(gutter > 0, $"{gutter}"); // the default look reserves room for an Always bar
+        Assert.Equal(new Size(300 - gutter, 500), list.ViewportSize);
+        await list.ScrollToAsync(10_000, animated: false);
+        Assert.Equal(list.ContentSize.Height - list.ViewportSize.Height, list.ScrollY, 3); // 150
+    }
+
+    [Fact]
+    public async Task TheScrollRangeCountsItemsNotMeasuredYetAtTheEstimateUnlessTheExtentIsFixed()
+    {
+        var estimated = List(Rows(200).Select(row => row with { Height = 100 }).ToList());
+        estimated.EstimatedItemSize = 20;
+        estimated.PrefetchDistance = 0;
+        SkUiTestHelpers.Arrange(estimated, 300, 500);
+        var before = estimated.ContentSize.Height;
+        var (first, last) = estimated.RowsLayout.RealizedRange; // nothing prefetched: the measured rows are the visible ones
+        Assert.Equal(0, first);
+        var measured = last + 1;
+        Assert.Equal(measured * 100 + (200 - measured) * 20, before); // the rows below them count at 20
+        // Measuring the last rows grows the range; scrolled to its end, the last row ends at the bottom of the viewport.
+        estimated.ScrollToIndex(199, ScrollToPosition.End, animated: false);
+        SkUiTestHelpers.Arrange(estimated, 300, 500);
+        Assert.True(estimated.ContentSize.Height > before, $"{estimated.ContentSize.Height} vs {before}");
+        await estimated.ScrollToAsync(1e6, animated: false);
+        Assert.Equal(estimated.ContentSize.Height - estimated.ViewportSize.Height, estimated.ScrollY, 3);
+        Assert.Equal(500, OnScreen(estimated, (View)estimated.GetRealizedView(199)!).Bottom, 3);
+
+        var fixedExtent = List(Rows(200));
+        fixedExtent.ItemExtent = 100;
+        SkUiTestHelpers.Arrange(fixedExtent, 300, 500);
+        Assert.Equal(200 * 100, fixedExtent.ContentSize.Height);
+    }
+
+    [Fact]
+    public async Task AHorizontalListReportsItsScrollRangeAlongX()
+    {
+        var list = new SkUiCollectionView
+        {
+            Orientation = ItemsLayoutOrientation.Horizontal,
+            ItemsSource = Enumerable.Range(0, 10).ToList(),
+            ItemTemplate = new DataTemplate(() => new SkUiBox { WidthRequest = 80 }),
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Never,
+            Overscroll = SkUiOverscrollMode.None
+        };
+        list.SetHeader(new SkUiBox { WidthRequest = 40 }, sticky: true);
+        SkUiTestHelpers.Arrange(list, 400, 100);
+
+        Assert.Equal(new Size(400, 100), list.ViewportSize);
+        Assert.Equal(40 + 10 * 80, list.ContentSize.Width);
+        await list.ScrollToAsync(10_000, animated: false);
+        Assert.Equal(list.ContentSize.Width - list.ViewportSize.Width, list.ScrollX, 3); // 440
+        Assert.Equal(0, list.ScrollY);
+
+        // Right to left the list starts at the end of the same range (offsets are physical).
+        var rightToLeft = new SkUiCollectionView
+        {
+            Orientation = ItemsLayoutOrientation.Horizontal,
+            FlowDirection = FlowDirection.RightToLeft,
+            ItemsSource = Enumerable.Range(0, 10).ToList(),
+            ItemTemplate = new DataTemplate(() => new SkUiBox { WidthRequest = 80 }),
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Never,
+            Overscroll = SkUiOverscrollMode.None
+        };
+        SkUiTestHelpers.Arrange(rightToLeft, 400, 100);
+        Assert.Equal(10 * 80, rightToLeft.ContentSize.Width);
+        Assert.Equal(rightToLeft.ContentSize.Width - rightToLeft.ViewportSize.Width, rightToLeft.ScrollX, 3); // 400
+    }
+
     #endregion
 
     #region Pull to refresh
