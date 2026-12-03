@@ -18,6 +18,8 @@ public partial class SkUiCoreNode : ISkUiCoreNode, INotifyPropertyChanged, ISkUi
     private Size _desiredSize;
     private Rect _frame;
     private Rect _lastArrangeBounds;
+    // The space the frame was mirrored in (right to left), -1 when not mirrored: see SkUiView's.
+    private double _lastMirrorSpace = -1;
     private double _opacity = 1;
     private double _translationX;
     private double _translationY;
@@ -909,19 +911,22 @@ public partial class SkUiCoreNode : ISkUiCoreNode, INotifyPropertyChanged, ISkUi
     /// <inheritdoc />
     public void Arrange(Rect bounds)
     {
-        // Compare against the incoming slot (not the margin-deflated frame) so clean nodes skip re-arrange.
-        if (!_arrangeDirty && bounds == _lastArrangeBounds)
+        // RTL: the final frame is mirrored inside the parent's (or host's) coordinate space.
+        var mirrored = !IsPinned && (_parent is SkUiCoreNode rtlParent ? rtlParent.IsRightToLeft : HostOwner?.IsRightToLeft == true);
+        var space = !mirrored ? 0 : _parent is SkUiCoreNode parentNode ? parentNode.ChildrenSpaceWidth : HostOwner?.Width ?? 0;
+        var mirrorSpace = space > 0 ? space : -1;
+        // Compare against the incoming slot (not the margin-deflated frame) so clean nodes skip re-arrange; exact: cache keys.
+        if (!_arrangeDirty && bounds == _lastArrangeBounds && mirrorSpace == _lastMirrorSpace)
             return;
         _lastArrangeBounds = bounds;
+        _lastMirrorSpace = mirrorSpace;
 
         var (x, width) = AlignInSlot(bounds.X, bounds.Width, _margin.Left, _margin.HorizontalThickness, _horizontalAlignment,
             _width, _maximumWidth, _desiredSize.Width);
         var (y, height) = AlignInSlot(bounds.Y, bounds.Height, _margin.Top, _margin.VerticalThickness, _verticalAlignment,
             _height, _maximumHeight, _desiredSize.Height);
         var frame = new Rect(x, y, width, height);
-        // RTL: mirror the final frame inside the parent's (or host's) coordinate space.
-        var mirrorSpace = _parent is SkUiCoreNode parentNode ? parentNode.ChildrenSpaceWidth : HostOwner?.Width ?? 0;
-        if (!IsPinned && mirrorSpace > 0 && (_parent is SkUiCoreNode rtlParent ? rtlParent.IsRightToLeft : HostOwner?.IsRightToLeft == true))
+        if (mirrorSpace >= 0)
             frame = new Rect(mirrorSpace - frame.Right, frame.Y, frame.Width, frame.Height);
         if (_frame != frame)
         {

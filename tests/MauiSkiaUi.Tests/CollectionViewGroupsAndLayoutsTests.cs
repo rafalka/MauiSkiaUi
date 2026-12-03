@@ -619,6 +619,33 @@ public class CollectionViewGroupsAndLayoutsTests
     }
 
     [Fact]
+    public void RightToLeftHorizontalListsWithEstimatedItemsKeepWhatShows()
+    {
+        var list = new SkUiCollectionView
+        {
+            Orientation = ItemsLayoutOrientation.Horizontal,
+            FlowDirection = FlowDirection.RightToLeft,
+            ItemsSource = Rows(0, 200, 100).ToList(),
+            ItemTemplate = new DataTemplate(() => new ColumnView()),
+            EstimatedItemSize = 20,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Never, Overscroll = SkUiOverscrollMode.None,
+            PrefetchBudget = TimeSpan.FromSeconds(10)
+        };
+        list.SetHeader(new SkUiBox { WidthRequest = 40 }, sticky: true);
+        SkUiTestHelpers.Arrange(list, 400, 100);
+        SkUiTestHelpers.Arrange(list, 400, 100);
+        // The first item after the sticky header at the right edge.
+        Assert.Equal(new Rect(260, 0, 100, 100), ItemOnScreen(list, 0));
+
+        list.ScrollToIndex(120, ScrollToPosition.Start, animated: false);
+        for (var layout = 0; layout < 3; layout++)
+        {
+            SkUiTestHelpers.Arrange(list, 400, 100);
+            Assert.Equal(360, ItemOnScreen(list, 120).Right, 1);
+        }
+    }
+
+    [Fact]
     public void RightToLeftHorizontalListsHaveTheirStickyHeaderAtTheRight()
     {
         var header = new SkUiBox { WidthRequest = 60 };

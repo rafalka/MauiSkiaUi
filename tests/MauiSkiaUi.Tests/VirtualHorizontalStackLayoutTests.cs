@@ -117,6 +117,135 @@ public class VirtualHorizontalStackLayoutTests
         Assert.Equal(0, ScreenLeft(scroller, stack, 1500), 3);
     }
 
+    /// <summary>Right to left, 200 items 100 wide estimated at 20: each measured item widens the content by 80 to the left of it.</summary>
+    private static (SkUiScrollView Scroller, SkUiVirtualHorizontalStackLayout Stack) EstimatedRightToLeftStrip()
+    {
+        var (scroller, stack) = Strip(Columns(200, _ => 100));
+        stack.EstimatedItemSize = 20;
+        scroller.FlowDirection = FlowDirection.RightToLeft;
+        return (scroller, stack);
+    }
+
+    [Fact]
+    public void RightToLeftTheStartStaysAtTheRightEdgeWhileItemsToItsLeftAreMeasured()
+    {
+        var (scroller, stack) = EstimatedRightToLeftStrip();
+        for (var layout = 0; layout < 3; layout++)
+        {
+            SkUiTestHelpers.Arrange(scroller, 500, 300);
+            Assert.Equal(400, ScreenLeft(scroller, stack, 0), 3);
+            Assert.Equal(scroller.ContentSize.Width - scroller.ViewportSize.Width, scroller.ScrollX, 3);
+        }
+        Assert.Equal(0, stack.FirstVisibleIndex);
+    }
+
+    [Theory]
+    [InlineData(120, ScrollToPosition.Start, 400)] // right to left, the start is the right edge
+    [InlineData(60, ScrollToPosition.Center, 200)]
+    [InlineData(120, ScrollToPosition.End, 0)]
+    [InlineData(199, ScrollToPosition.End, 0)]
+    public void RightToLeftScrollToIndexThroughEstimatedItemsPlacesTheItemAndKeepsIt(int index, ScrollToPosition position, double left)
+    {
+        var (scroller, stack) = EstimatedRightToLeftStrip();
+        SkUiTestHelpers.Arrange(scroller, 500, 300);
+
+        _ = stack.ScrollToIndex(index, position, animated: false);
+        Assert.Equal(left, ScreenLeft(scroller, stack, index), 3);
+        // The layouts that follow (the content now as wide as its measured items) leave it in place.
+        for (var layout = 0; layout < 3; layout++)
+        {
+            SkUiTestHelpers.Arrange(scroller, 500, 300);
+            Assert.Equal(left, ScreenLeft(scroller, stack, index), 3);
+        }
+    }
+
+    [Fact]
+    public void RightToLeftScrollingBackThroughEstimatedItemsKeepsTheVisibleItemInPlace()
+    {
+        var (scroller, stack) = Strip(Columns(2000, Varied));
+        stack.EstimatedItemSize = 45;
+        scroller.FlowDirection = FlowDirection.RightToLeft;
+        SkUiTestHelpers.Arrange(scroller, 500, 300);
+
+        _ = stack.ScrollToIndex(1000, ScrollToPosition.Start, animated: false);
+        var view = (View)stack.GetRealizedView(1000)!;
+        Assert.Equal(500 - view.Width, ScreenLeft(scroller, stack, 1000), 3);
+        // Back towards the start (to the right): the items before 1000 are measured on the way, and 1000 moves with the scroll only.
+        for (var step = 1; step <= 20; step++)
+        {
+            var before = ScreenLeft(scroller, stack, 1000);
+            scroller.ScrollTo(scroller.ScrollX + 20, 0);
+            Assert.Equal(before - 20, ScreenLeft(scroller, stack, 1000), 3);
+            SkUiTestHelpers.Arrange(scroller, 500, 300);
+            Assert.Equal(before - 20, ScreenLeft(scroller, stack, 1000), 3);
+        }
+    }
+
+    /// <summary>Realized items follow each other without a gap or an overlap (right to left, each to the left of the one before).</summary>
+    private static void AssertAdjacent(SkUiScrollView scroller, SkUiVirtualVerticalStackLayoutBase stack)
+    {
+        var (first, last) = stack.RealizedRange;
+        var rightToLeft = scroller.FlowDirection == FlowDirection.RightToLeft;
+        for (var index = first; index >= 0 && index < last; index++)
+        {
+            var a = ((View)stack.GetRealizedView(index)!).Frame;
+            var b = ((View)stack.GetRealizedView(index + 1)!).Frame;
+            Assert.True(Math.Abs(rightToLeft ? b.Right - a.X : b.X - a.Right) < 0.01, $"items {index} at {a} and {index + 1} at {b}");
+        }
+    }
+
+    [Theory]
+    [InlineData(10, 3)] // long: the appended items land off screen to the left
+    [InlineData(3, 4)] // short (filling the viewport from the right), growing longer than it
+    [InlineData(10, -7)] // long, shrinking shorter than the viewport
+    public void RightToLeftAddingOrRemovingAtTheEndWhileTheStartShowsKeepsTheStart(int count, int change)
+    {
+        var columns = new ObservableCollection<Column>(Columns(count, _ => 100));
+        var (scroller, stack) = Strip(columns);
+        scroller.FlowDirection = FlowDirection.RightToLeft;
+        SkUiTestHelpers.Arrange(scroller, 500, 300);
+        Assert.Equal(400, ScreenLeft(scroller, stack, 0), 3);
+
+        for (var step = 0; step < Math.Abs(change); step++)
+            if (change > 0)
+                columns.Add(new Column(columns.Count, 100));
+            else
+                columns.RemoveAt(columns.Count - 1);
+        for (var layout = 0; layout < 2; layout++)
+        {
+            SkUiTestHelpers.Arrange(scroller, 500, 300);
+            Assert.Equal(400, ScreenLeft(scroller, stack, 0), 3);
+            AssertAdjacent(scroller, stack);
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ScrollingTowardsTheEndThroughEstimatedItemsKeepsThemAdjacentAndInPlace(bool rightToLeft)
+    {
+        var (scroller, stack) = Strip(Columns(400, index => index % 2 == 0 ? 50 : 170));
+        stack.EstimatedItemSize = 20;
+        if (rightToLeft)
+            scroller.FlowDirection = FlowDirection.RightToLeft;
+        SkUiTestHelpers.Arrange(scroller, 500, 300);
+        SkUiTestHelpers.Arrange(scroller, 500, 300);
+        AssertAdjacent(scroller, stack);
+        var watched = 2;
+        var step = rightToLeft ? -40 : 40; // towards the end: to the left right to left
+        for (var move = 1; move <= 60; move++)
+        {
+            var before = ScreenLeft(scroller, stack, watched);
+            scroller.ScrollTo(scroller.ScrollX + step, 0);
+            AssertAdjacent(scroller, stack);
+            Assert.Equal(before - step, ScreenLeft(scroller, stack, watched), 3);
+            SkUiTestHelpers.Arrange(scroller, 500, 300);
+            AssertAdjacent(scroller, stack);
+            Assert.Equal(before - step, ScreenLeft(scroller, stack, watched), 3);
+            watched = stack.FirstVisibleIndex + 1;
+        }
+    }
+
     [Fact]
     public void AnUnanimatedScrollToAnEstimatedLastItemReachesTheEndAlongX()
     {
