@@ -39,6 +39,8 @@ Shared pipelines: [Architecture.md](../design/Architecture.md) · [LayoutSystem.
 | `SkUiRadioButton` | [SkUiRadioButton.md](SkUiRadioButton.md) | RadioButton (`Content`, `ControlTemplate`; MAUI's `RadioButtonGroup` works on drawn layouts) |
 | `SkUiSegmentedControl` / `SkUiCoreSegmentedControl` | [SkUiSegmentedControl.md](SkUiSegmentedControl.md) | None (1.17; Core twin included): one of a few options in a drawn row, the selection marker by the look |
 | `SkUiSlider` | [SkUiSlider.md](SkUiSlider.md) | Slider (plus vertical) |
+| `SkUiRangeSlider` / `SkUiCoreRangeSlider` | [SkUiRangeSlider.md](SkUiRangeSlider.md) | None (1.20; Core twin included): two thumbs picking a range, a minimum range, steps, a draggable range |
+| `SkUiRating` / `SkUiCoreRating` | [SkUiRating.md](SkUiRating.md) | None (1.20; Core twin included): stars or any shape, whole, half or exact values, read-only |
 | `SkUiProgressBar` | [SkUiProgressBar.md](SkUiProgressBar.md) | ProgressBar (plus indeterminate) |
 | `SkUiProgressRing` / `SkUiCoreProgressRing` | [SkUiProgressRing.md](SkUiProgressRing.md) | None (1.18; Core twin included): circular progress with content in the middle |
 | `SkUiStackedBar` / `SkUiCoreStackedBar` | [SkUiStackedBar.md](SkUiStackedBar.md) | None (1.18; Core twin included): one bar of several coloured parts |

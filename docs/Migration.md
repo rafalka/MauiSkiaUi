@@ -60,6 +60,8 @@ Checked against .NET MAUI 10.0.130 (`MauiApiParityTests` compares every drawn co
 | — (tabs inside a page: third-party tab views, buttons over a `CarouselView`) | `SkUiTabView` + Core | Done in 1.17: a tab strip over swiped panes; `TabbedPage` and Shell tabs stay MAUI's |
 | — (third-party chips, pills in a `FlexLayout`) | `SkUiChip`, `SkUiChipGroup` + Core | Done in 1.18: action, filter, input and suggestion chips; groups that wrap or scroll in a row |
 | — (circular progress views, multi-part bars) | `SkUiProgressRing`, `SkUiStackedBar` + Core | Done in 1.18: a ring with content in the middle; a bar of several coloured parts |
+| — (third-party range sliders, two `Slider`s kept apart in code) | `SkUiRangeSlider` + Core | Done in 1.20: two thumbs, a minimum range, steps, vertical, a draggable range |
+| — (Toolkit `RatingView`, third-party ratings, star images in a row) | `SkUiRating` + Core | Done in 1.20: whole, half or exact values, any shape, read-only |
 | Picker | `SkUiPicker` + Core | Done: drawn field, drawn list on the app's popup system (`ISkUiPopupPresenter`); plus placement, drawn rows, keyboard and type-ahead everywhere; `UpdateMode` on every platform |
 | DatePicker, TimePicker | `SkUiDatePicker`, `SkUiTimePicker` + Core; `SkUiDateTimePicker` | Done: drawn wheels on the app's popup system; plus wheel formats, ranges of times, steps, blackout days; a month calendar popup for the date pickers (`PopupStyle`, 1.13) |
 | — (third-party calendars) | `SkUiCalendar` + Core | Done in 1.13: month / year / decade / century pages, single, multiple, range and multiple-range selection, day and range rules, events under the days |

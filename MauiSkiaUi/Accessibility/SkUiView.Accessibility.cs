@@ -121,6 +121,9 @@ public partial class SkUiView : ISkUiAccessibleNode
     /// <summary>Performs an action on a part the control reported (<see cref="SkUiSemanticsInfo.AddPart"/>): a clear button.</summary>
     internal virtual bool OnSemanticsPartAction(int part, SkUiSemanticsActions action) => false;
 
+    /// <summary>Sets the value of an adjustable part the control reported (<see cref="SkUiSemanticsPart.Range"/>): a range slider's thumb.</summary>
+    internal virtual bool OnSemanticsPartSetValue(int part, double value) => false;
+
     /// <summary>Rebuilds the surface's semantics tree, for changes of what <see cref="OnPopulateSemantics"/> reads that do not redraw.</summary>
     protected void InvalidateSemantics() => SkUiSemantics.Invalidate(this);
 
@@ -201,6 +204,8 @@ public partial class SkUiView : ISkUiAccessibleNode
     internal virtual bool OnSemanticsCustomAction(int index) => false;
 
     bool ISkUiAccessibleNode.PerformSemanticsPartAction(int part, SkUiSemanticsActions action) => IsVisualStateEnabled && OnSemanticsPartAction(part, action);
+
+    bool ISkUiAccessibleNode.SetSemanticsPartValue(int part, double value) => IsVisualStateEnabled && OnSemanticsPartSetValue(part, value);
 
     bool ISkUiAccessibleNode.IsKeyboardFocusable => IsVisible && IsTabStop && IsVisualStateEnabled && TakesKeyboardFocus;
 

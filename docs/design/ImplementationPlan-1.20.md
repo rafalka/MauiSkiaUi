@@ -71,6 +71,8 @@
 
 The brief's seven steps for each control: page, math in `Helpers` with tests, look members, SkUi\* control, Core twin with pixel comparison, keys and semantics, registrations, leak scenario, gallery page, docs. *Check:* `RangeSliderTests`, `RatingTests` (thumb picking, `MinimumRange`, steps, right to left, each precision); `TwinParityTests` picks the pairs up.
 
+- **Built 3 December 2026** (both controls, both layers): `SkUiRangeSlider` / `SkUiCoreRangeSlider` and `SkUiRating` / `SkUiCoreRating`, the look members (`DrawRangeSlider`, `DrawRatingItem`, `CreateRatingStar`), keys, screen-reader parts with a range (each thumb an adjustable element; a control with parts and no role is a group around them), the leak scenario `RangeSlidersAndRatings`, gallery pages (`RangeSliderDemoPage`, `RatingDemoPage`, `CoreRangeSliderDemoPage`) and docs. Found on the way: the end thumb leading with no whole step reaching the minimum range took the start's value instead of the maximum (fixed, with a test). Checked on the Galaxy S9 the same day (drawing, drags onto steps, a push by the minimum range, a half-star tap, a custom shape); the feel, screen readers and keys on the other platforms are on the verification backlog.
+
 ## Phase U: autocomplete (F7, D3, M)
 
 - **U1** Control page; check that deriving from the entry needs nothing from `SkUiTextFieldModel`.

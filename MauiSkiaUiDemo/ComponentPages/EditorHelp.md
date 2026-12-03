@@ -729,6 +729,16 @@ The stacked bar's first `SkUiBarValue` (hours worked), replaced with `SetSegment
 
 The stacked bar's second `SkUiBarValue` (overtime hours), out of a maximum of 40.
 
+## CoreRangeSliderDemoPage.Rating: precision
+
+The Core rating's `Precision`: whole items, halves, or any value (a touch fills the item up to the touch). Changing it
+re-coerces the value from the one last asked for, so going back to `Exact` brings the earlier value back.
+
+## CoreRangeSliderDemoPage.Rating: read-only
+
+The Core rating's `IsReadOnly`: it shows its value and takes no taps, drags or keys; screen readers read it without the
+increment and decrement actions.
+
 ## ChipsDemoPage.Image
 
 Shows a leading image (`ImageSource`, a font glyph) on the chip. A selected filter chip with an image shows no check.

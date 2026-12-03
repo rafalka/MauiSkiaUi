@@ -182,6 +182,9 @@ public partial class SkUiCoreNode : ISkUiAccessibleNode
     /// <summary>Performs an action on a part the control reported (<see cref="SkUiSemanticsInfo.AddPart"/>): a clear button.</summary>
     internal virtual bool OnSemanticsPartAction(int part, SkUiSemanticsActions action) => false;
 
+    /// <summary>Sets the value of an adjustable part the control reported (<see cref="SkUiSemanticsPart.Range"/>): a range slider's thumb.</summary>
+    internal virtual bool OnSemanticsPartSetValue(int part, double value) => false;
+
     /// <summary>Rebuilds the surface's semantics tree, for changes of what <see cref="OnPopulateSemantics"/> reads that do not redraw.</summary>
     protected void InvalidateSemantics() => SkUiSemantics.Invalidate(this);
 
@@ -222,6 +225,8 @@ public partial class SkUiCoreNode : ISkUiAccessibleNode
     bool ISkUiAccessibleNode.SetSemanticsValue(double value) => IsInteractionEnabled && OnSemanticsSetValue(value);
 
     bool ISkUiAccessibleNode.PerformSemanticsPartAction(int part, SkUiSemanticsActions action) => IsInteractionEnabled && OnSemanticsPartAction(part, action);
+
+    bool ISkUiAccessibleNode.SetSemanticsPartValue(int part, double value) => IsInteractionEnabled && OnSemanticsPartSetValue(part, value);
 
     bool ISkUiAccessibleNode.PerformSemanticsCustomAction(int index) => IsInteractionEnabled && OnSemanticsCustomAction(index);
 

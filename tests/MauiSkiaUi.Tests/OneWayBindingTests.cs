@@ -140,6 +140,71 @@ public sealed class OneWayBindingInputTests : IDisposable
     }
 
     [Fact]
+    public void RangeSliderFollowsTheBindingsAfterATapAPushAndALimitChange()
+    {
+        var slider = new SkUiRangeSlider { Maximum = 100, MinimumRange = 10 };
+        var root = new SkUiContentView { Content = slider };
+        SkUiTestHelpers.Arrange(root, 220, 32); // value v at 10 + 2v
+        var start = BindingSource<double>.Bind(slider, SkUiRangeSlider.RangeStartProperty, 20);
+        var end = BindingSource<double>.Bind(slider, SkUiRangeSlider.RangeEndProperty, 80);
+
+        Tap(root, new Point(10 + 2 * 30, 16)); // the start thumb to 30
+        Assert.Equal(30, slider.RangeStart, 1);
+        Assert.Equal(20, start.Value); // one-way: the source keeps its value
+        start.Value = 40;
+        Assert.Equal(40, slider.RangeStart);
+
+        start.Value = 75; // pushes the end thumb (derived), and the end's binding still applies
+        Assert.Equal(85, slider.RangeEnd);
+        end.Value = 95;
+        Assert.Equal(95, slider.RangeEnd);
+
+        slider.Maximum = 50; // both clamped
+        Assert.Equal((40d, 50d), (slider.RangeStart, slider.RangeEnd));
+        start.Value = 10;
+        end.Value = 30;
+        Assert.Equal((10d, 30d), (slider.RangeStart, slider.RangeEnd));
+    }
+
+    [Fact]
+    public void RangeSliderStillWritesTapsToTwoWayBindings()
+    {
+        var slider = new SkUiRangeSlider { Maximum = 100 };
+        var root = new SkUiContentView { Content = slider };
+        SkUiTestHelpers.Arrange(root, 220, 32);
+        var end = BindingSource<double>.Bind(slider, SkUiRangeSlider.RangeEndProperty, 80, BindingMode.TwoWay);
+        Tap(root, new Point(10 + 2 * 60, 16));
+        Assert.Equal(60, end.Value, 1);
+        end.Value = 90;
+        Assert.Equal(90, slider.RangeEnd);
+    }
+
+    [Fact]
+    public void RatingFollowsTheBindingAfterATapAndAMaximumChange()
+    {
+        var rating = new SkUiRating { HorizontalOptions = LayoutOptions.Start }; // five 24-DIP items 4 apart
+        var root = new SkUiContentView { Content = rating };
+        SkUiTestHelpers.Arrange(root, 136, 24);
+        var source = BindingSource<double>.Bind(rating, SkUiRating.ValueProperty, 2);
+
+        Tap(root, new Point(4 * 28 + 12, 12));
+        Assert.Equal(5, rating.Value);
+        Assert.Equal(2, source.Value);
+        source.Value = 4;
+        Assert.Equal(4, rating.Value);
+
+        rating.Maximum = 3; // clamped (derived), and the binding still applies
+        Assert.Equal(3, rating.Value);
+        source.Value = 1;
+        Assert.Equal(1, rating.Value);
+
+        Assert.True(Perform(rating, SkUiSemanticsActions.Increment)); // a screen reader
+        Assert.Equal(2, rating.Value);
+        source.Value = 3;
+        Assert.Equal(3, rating.Value);
+    }
+
+    [Fact]
     public void StepperFollowsTheBindingAfterAStepAndARangeChange()
     {
         var stepper = new SkUiStepper { Maximum = 10 };

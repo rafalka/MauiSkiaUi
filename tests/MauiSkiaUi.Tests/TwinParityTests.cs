@@ -119,6 +119,10 @@ public partial class TwinParityTests
             "SkUiSlider.SetValue",
             "SkUiSlider.SetSliderValue(Double)",
         ]),
+        ("SetValue(BindableProperty, object) is BindableObject's: the rating's fluent setter is SetRatingValue", [
+            "SkUiRating.SetValue",
+            "SkUiRating.SetRatingValue(Double)",
+        ]),
         ("On the SkUi layer these are attached properties: MAUI's SemanticProperties, AutomationProperties and ToolTipProperties, and SkUiAccessibility's", [
             "SkUiView.SemanticDescription",
             "SkUiView.SemanticHint",

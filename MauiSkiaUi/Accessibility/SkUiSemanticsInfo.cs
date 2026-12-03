@@ -82,8 +82,13 @@ internal readonly record struct SkUiSemanticsTextField(int SelectionStart, int S
 /// <param name="AutomationIdSuffix">Appended to the control's <c>AutomationId</c> for the part's; no id without one on the control.</param>
 /// <param name="IsEnabled">Whether it can be activated now (a day that cannot be chosen is read, dimmed); the control's state applies too.</param>
 /// <param name="Value">Its state read after the label (a day's "Selected, Today"); <c>null</c>: none.</param>
+/// <param name="Range">
+/// An adjustable part (a range slider's thumb): a slider element with this range, stepped by increment / decrement
+/// (<see cref="ISkUiAccessibleNode.PerformSemanticsPartAction"/>) and set by value (<see cref="ISkUiAccessibleNode.SetSemanticsPartValue"/>);
+/// <c>null</c>: a button.
+/// </param>
 internal readonly record struct SkUiSemanticsPart(int Id, int Index, Rect Bounds, string Label, string AutomationIdSuffix, bool IsEnabled = true,
-    string? Value = null);
+    string? Value = null, SkUiSemanticsRange? Range = null);
 
 /// <summary>A range value: a slider's or a determinate progress bar's.</summary>
 /// <param name="Minimum">Lowest value.</param>

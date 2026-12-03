@@ -28,6 +28,43 @@ public readonly record struct SkUiSliderPaint(
 }
 
 /// <summary>
+/// What a look draws for a range slider (<see cref="SkUiLook.DrawRangeSlider"/>, 1.20): as <see cref="SkUiSliderPaint"/>, horizontal
+/// left-to-right coordinates with two thumbs. Colors already reflect the enabled state.
+/// </summary>
+/// <param name="Bounds">The slider's rectangle (for a vertical slider, rotated: its length runs along X).</param>
+/// <param name="StartFraction">Drawn position of the start thumb between minimum (0) and maximum (1).</param>
+/// <param name="EndFraction">Drawn position of the end thumb.</param>
+/// <param name="Orientation">The slider's orientation (the canvas is already rotated for vertical sliders).</param>
+/// <param name="RangeTrack">Track color between the thumbs (the control's <c>MinimumTrackColor</c>).</param>
+/// <param name="OuterTrack">Track color outside the thumbs (the control's <c>MaximumTrackColor</c>).</param>
+/// <param name="Thumb">Thumb color.</param>
+/// <param name="StartPressed">How pressed the start thumb is, 0–1 (1 while it or the range is dragged).</param>
+/// <param name="EndPressed">How pressed the end thumb is, 0–1.</param>
+/// <param name="IsEnabled">The control is enabled.</param>
+public readonly record struct SkUiRangeSliderPaint(
+    SKRect Bounds, float StartFraction, float EndFraction, StackOrientation Orientation, SKColor RangeTrack, SKColor OuterTrack, SKColor Thumb,
+    float StartPressed, float EndPressed, bool IsEnabled)
+{
+    /// <summary>The thumb the keys move while the control shows its keyboard focus ring: 1 the start thumb, 2 the end thumb, 0 none.</summary>
+    public int FocusedThumb { get; init; }
+}
+
+/// <summary>
+/// What a look draws for one item of a rating (<see cref="SkUiLook.DrawRatingItem"/>, 1.20). Colors already reflect the enabled state.
+/// </summary>
+/// <param name="Bounds">The item's square.</param>
+/// <param name="Fill">How much of the item is filled, 0–1, from its start (the right in right-to-left layouts).</param>
+/// <param name="Filled">The filled color.</param>
+/// <param name="Empty">The empty color.</param>
+/// <param name="IsRightToLeft">The fill grows from the right.</param>
+/// <param name="IsEnabled">The control is enabled.</param>
+public readonly record struct SkUiRatingItemPaint(SKRect Bounds, float Fill, SKColor Filled, SKColor Empty, bool IsRightToLeft, bool IsEnabled)
+{
+    /// <summary>The item's shape in <see cref="Bounds"/> (the control's <c>Shape</c>, fitted), or <c>null</c> for the look's star.</summary>
+    public SKPath? Shape { get; init; }
+}
+
+/// <summary>
 /// What a look draws for a ProgressBar (<see cref="SkUiLook.DrawProgressBar"/>), in left-to-right coordinates.
 /// Colors already reflect the enabled state.
 /// </summary>

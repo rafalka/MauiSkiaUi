@@ -266,7 +266,8 @@ internal sealed class SkUiSemanticsOwner
 
     /// <summary>Sets the range value of element <paramref name="id"/>; returns whether it was done.</summary>
     public bool SetValue(int id, double value) =>
-        Tree.Find(id) is { Source: { } source, IsEnabled: true, Range: not null } && IsInputLive(source) && source.SetSemanticsValue(value);
+        Tree.Find(id) is { Source: { } source, IsEnabled: true, Range: not null } node && IsInputLive(source)
+        && (node.PartIndex < 0 ? source.SetSemanticsValue(value) : source.SetSemanticsPartValue(node.PartIndex, value));
 
     /// <summary>Replaces the text of the editable field <paramref name="id"/> (TalkBack's set text, Narrator's value); returns whether it was done.</summary>
     public bool SetText(int id, string text) =>

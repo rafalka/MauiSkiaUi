@@ -722,6 +722,115 @@ public partial class SkUiLook
 
     #endregion
 
+    #region RangeSlider
+
+    /// <summary>Optional range slider painter (1.20); when set, replaces <see cref="DrawRangeSliderCore"/>.</summary>
+    public Action<SKCanvas, SkUiRangeSliderPaint>? RangeSliderPainter { get; set; }
+
+    /// <summary>Intrinsic range slider size in DIPs (1.20; default the slider's, <see cref="MeasureSlider"/>).</summary>
+    public Size MeasureRangeSlider(double widthConstraint, double heightConstraint, StackOrientation orientation) =>
+        MeasureRangeSliderCore(widthConstraint, heightConstraint, orientation);
+
+    /// <summary>Default range slider size: the slider's.</summary>
+    protected virtual Size MeasureRangeSliderCore(double widthConstraint, double heightConstraint, StackOrientation orientation) =>
+        MeasureSlider(widthConstraint, heightConstraint, orientation);
+
+    /// <summary>
+    /// Draws a range slider (delegate or <see cref="DrawRangeSliderCore"/>; 1.20). Always in horizontal, left-to-right
+    /// coordinates, as <see cref="DrawSlider"/>. Thumbs travel as the slider's (<see cref="SliderThumbTravelInset"/>).
+    /// </summary>
+    public void DrawRangeSlider(SKCanvas canvas, SkUiRangeSliderPaint slider)
+    {
+        if (RangeSliderPainter is { } painter)
+        {
+            painter(canvas, slider);
+            return;
+        }
+        DrawRangeSliderCore(canvas, slider);
+    }
+
+    /// <summary>Default range slider geometry.</summary>
+    protected virtual void DrawRangeSliderCore(SKCanvas canvas, SkUiRangeSliderPaint slider) { }
+
+    #endregion
+
+    #region Rating
+
+    /// <summary>A rating's filled color until one is set (1.20): the color scheme's accent.</summary>
+    public virtual Color DefaultRatingFilledColor => SkUiColors.Accent;
+
+    /// <summary>A rating's empty color until one is set (1.20): the track color of sliders and switches.</summary>
+    public virtual Color DefaultRatingEmptyColor => SkUiColors.TrackOff;
+
+    /// <summary>Optional rating item painter (1.20); when set, replaces <see cref="DrawRatingItemCore"/>.</summary>
+    public Action<SKCanvas, SkUiRatingItemPaint>? RatingItemPainter { get; set; }
+
+    /// <summary>Draws one item of a rating (delegate or <see cref="DrawRatingItemCore"/>; 1.20).</summary>
+    public void DrawRatingItem(SKCanvas canvas, SkUiRatingItemPaint item)
+    {
+        if (RatingItemPainter is { } painter)
+        {
+            painter(canvas, item);
+            return;
+        }
+        DrawRatingItemCore(canvas, item);
+    }
+
+    /// <summary>Default rating item: its shape (else the look's star, <see cref="CreateRatingStar"/>) in the empty color, then the filled part.</summary>
+    protected virtual void DrawRatingItemCore(SKCanvas canvas, SkUiRatingItemPaint item)
+    {
+        var bounds = item.Bounds;
+        if (bounds.Width <= 0 || bounds.Height <= 0)
+            return;
+        using var star = item.Shape is null ? CreateRatingStar(bounds) : null;
+        var shape = item.Shape ?? star!;
+        using var paint = SkUiScratchPaint.Rent();
+        paint.Paint.IsAntialias = true;
+        paint.Paint.Style = SKPaintStyle.Fill;
+        var fill = Math.Clamp(item.Fill, 0, 1);
+        if (fill < 1)
+        {
+            paint.Paint.Color = item.Empty;
+            canvas.DrawPath(shape, paint.Paint);
+        }
+        if (fill <= 0)
+            return;
+        var save = canvas.Save();
+        var width = bounds.Width * fill;
+        canvas.ClipRect(item.IsRightToLeft ? new SKRect(bounds.Right - width, bounds.Top, bounds.Right, bounds.Bottom)
+            : new SKRect(bounds.Left, bounds.Top, bounds.Left + width, bounds.Bottom), antialias: true);
+        paint.Paint.Color = item.Filled;
+        canvas.DrawPath(shape, paint.Paint);
+        canvas.RestoreToCount(save);
+    }
+
+    /// <summary>The look's rating star: five points, filling <paramref name="bounds"/> (the caller disposes it).</summary>
+    public virtual SKPath CreateRatingStar(SKRect bounds)
+    {
+        using var builder = new SKPathBuilder();
+        var size = Math.Min(bounds.Width, bounds.Height);
+        var cx = bounds.MidX;
+        var outer = size / 2;
+        var inner = outer * 0.5f;
+        // The points span from the top one (outer above the center) to the lower two (outer · cos 36° below it): center that span.
+        var cy = bounds.MidY + outer * (1 - MathF.Cos(MathF.PI / 5)) / 2;
+        for (var point = 0; point < 10; point++)
+        {
+            var radius = point % 2 == 0 ? outer : inner;
+            var angle = -Math.PI / 2 + point * Math.PI / 5;
+            var x = cx + (float)(radius * Math.Cos(angle));
+            var y = cy + (float)(radius * Math.Sin(angle));
+            if (point == 0)
+                builder.MoveTo(x, y);
+            else
+                builder.LineTo(x, y);
+        }
+        builder.Close();
+        return builder.Detach();
+    }
+
+    #endregion
+
     #region ProgressBar
 
     /// <summary>Default ProgressBar height in DIPs.</summary>
