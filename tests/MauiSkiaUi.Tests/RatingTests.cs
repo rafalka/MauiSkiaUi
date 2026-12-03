@@ -179,6 +179,47 @@ public sealed class RatingTests : IDisposable
     }
 
     [Fact]
+    public void ScreenReadersSeeANewMaximumAndExactValues()
+    {
+        // Review regressions: a new maximum that leaves the value reaches the tree; an exact value is read as it is.
+        var (root, rating) = Surface();
+        rating.HorizontalOptions = LayoutOptions.Fill; // the same bounds for 5 and 10 items: no layout change redraws it
+        rating.Value = 2;
+        SkUiTestHelpers.Arrange(root, Width, Height);
+        using var surface = new SkUiTestSurface(root, Width, Height);
+        surface.Frame();
+        var owner = new SkUiSemanticsOwner(root);
+        SkUiSemanticsNode Node() => owner.Tree.Flatten().Single(node => node.Source == rating);
+        Assert.Equal(new SkUiSemanticsRange(0, 5, 2), Node().Range);
+
+        rating.Maximum = 10;
+        surface.Frame();
+        Assert.Equal(2, rating.Value);
+        Assert.Equal(new SkUiSemanticsRange(0, 10, 2), Node().Range);
+        Assert.Equal("2 of 10", Node().Value);
+
+        rating.Precision = SkUiRatingPrecision.Exact;
+        rating.Value = 2.37;
+        surface.Frame();
+        Assert.Equal("2.37 of 10", Node().Value);
+
+        var core = new SkUiCoreRating().SetValue(2);
+        var host = new SkUiCoreHost().SetContent(core);
+        SkUiTestHelpers.Arrange(host, Width, Height);
+        using var coreSurface = new SkUiTestSurface(host, Width, Height);
+        coreSurface.Frame();
+        var coreOwner = new SkUiSemanticsOwner(host);
+        SkUiSemanticsNode CoreNode() => coreOwner.Tree.Flatten().Single(node => node.Source == core);
+        Assert.Equal(new SkUiSemanticsRange(0, 5, 2), CoreNode().Range);
+        core.SetMaximum(10);
+        coreSurface.Frame();
+        Assert.Equal(new SkUiSemanticsRange(0, 10, 2), CoreNode().Range);
+        core.SetPrecision(SkUiRatingPrecision.Exact).SetValue(2.37);
+        coreSurface.Frame();
+        Assert.Equal("2.37 of 10", CoreNode().Value);
+    }
+
+    [Fact]
     public void ArrowKeysStepTheFocusedRating()
     {
         var rating = new SkUiRating { Value = 2 };

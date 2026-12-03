@@ -1,4 +1,3 @@
-using System.Globalization;
 using SkiaSharp;
 
 namespace MauiSkiaUi.Core;
@@ -65,6 +64,9 @@ public class SkUiCoreRating : SkUiCoreNode, ISkUiKeyHandler
         ArgumentOutOfRangeException.ThrowIfLessThan(value, 1);
         if (!SetProperty(ref _maximum, value, nameof(Maximum))) return this;
         InvalidateMeasure();
+        // Redrawn and re-read even when the value stays (the items and the screen readers' range change).
+        InvalidatePaint();
+        InvalidateSemantics();
         return ApplyValue(_requestedValue);
     }
 
@@ -73,6 +75,7 @@ public class SkUiCoreRating : SkUiCoreNode, ISkUiKeyHandler
     {
         SkUiValidate.ThrowIfNotDefined(value, nameof(value));
         if (!SetProperty(ref _precision, value, nameof(Precision))) return this;
+        InvalidateSemantics(); // the step screen readers adjust by
         return ApplyValue(_requestedValue);
     }
 
@@ -183,8 +186,7 @@ public class SkUiCoreRating : SkUiCoreNode, ISkUiKeyHandler
         info.Role = SkUiSemanticsRole.Slider;
         info.IsHorizontal = true;
         info.Range = new SkUiSemanticsRange(0, _maximum, _value);
-        var culture = CultureInfo.CurrentCulture;
-        info.Value = string.Format(culture, SkUiStrings.Current.RatingValueFormat, _value.ToString("0.#", culture), _maximum);
+        info.Value = SkUiRatingMath.ValueText(_value, _maximum);
         if (!_isReadOnly)
             info.Actions |= SkUiSemanticsActions.Increment | SkUiSemanticsActions.Decrement;
     }

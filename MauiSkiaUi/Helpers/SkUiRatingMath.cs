@@ -22,6 +22,16 @@ internal static class SkUiRatingMath
     /// <summary>The value a key or a screen reader steps by in <see cref="SkUiRatingPrecision.Exact"/> ratings.</summary>
     public const double ExactStep = 0.1;
 
+    /// <summary>
+    /// What screen readers read: <see cref="SkUiStrings.RatingValueFormat"/> ("3.5 of 5") with the value to four significant digits,
+    /// so an exact value (2.37) is read as it is.
+    /// </summary>
+    public static string ValueText(double value, int maximum)
+    {
+        var culture = System.Globalization.CultureInfo.CurrentCulture;
+        return string.Format(culture, SkUiStrings.Current.RatingValueFormat, value.ToString("G4", culture), maximum);
+    }
+
     /// <summary>One step of a key or a screen reader.</summary>
     public static double Step(SkUiRatingPrecision precision) => precision switch
     {

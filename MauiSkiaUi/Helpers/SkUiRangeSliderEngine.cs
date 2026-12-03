@@ -237,6 +237,8 @@ internal sealed class SkUiRangeSliderEngine(ISkUiRangeSliderOwner owner)
         MinimumRange = minimumRange ?? MinimumRange;
         Step = step ?? Step;
         Resolve(SkUiRangeSliderPart.None);
+        // Redrawn and re-read even when the thumbs stay: their places along the track and the screen readers' ranges change.
+        owner.InvalidateRangeSlider();
     }
 
     private void Resolve(SkUiRangeSliderPart moving)

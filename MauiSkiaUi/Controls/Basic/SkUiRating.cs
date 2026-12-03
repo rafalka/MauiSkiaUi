@@ -1,5 +1,4 @@
 using System.Diagnostics.CodeAnalysis;
-using System.Globalization;
 using Microsoft.Maui.Controls.Shapes;
 using SkiaSharp;
 
@@ -195,12 +194,16 @@ public class SkUiRating : SkUiView, ISkUiKeyHandler
     {
         _maximum = value;
         InvalidateMeasureOverride();
+        // Redrawn and re-read even when the value stays (the items and the screen readers' range change).
+        InvalidatePaint();
+        InvalidateSemantics();
         Recoerce();
     }
 
     private void OnPrecisionChanged(SkUiRatingPrecision value)
     {
         _precision = value;
+        InvalidateSemantics(); // the step screen readers adjust by
         Recoerce();
     }
 
@@ -284,8 +287,7 @@ public class SkUiRating : SkUiView, ISkUiKeyHandler
         info.Role = SkUiSemanticsRole.Slider;
         info.IsHorizontal = true;
         info.Range = new SkUiSemanticsRange(0, _maximum, _value);
-        var culture = CultureInfo.CurrentCulture;
-        info.Value = string.Format(culture, SkUiStrings.Current.RatingValueFormat, _value.ToString("0.#", culture), _maximum);
+        info.Value = SkUiRatingMath.ValueText(_value, _maximum);
         if (!_isReadOnly)
             info.Actions |= SkUiSemanticsActions.Increment | SkUiSemanticsActions.Decrement;
     }

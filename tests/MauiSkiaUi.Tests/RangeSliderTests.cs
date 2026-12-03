@@ -378,6 +378,23 @@ public sealed class RangeSliderTests : IDisposable
     }
 
     [Fact]
+    public void ScreenReadersSeeNewLimitsWhenTheThumbsStay()
+    {
+        // Review regression: wider limits that leave the thumbs where they are still reach the screen readers' tree.
+        var (root, slider) = Surface(start: 20, end: 80);
+        using var surface = new SkUiTestSurface(root, 220, 32);
+        surface.Frame();
+        var owner = new SkUiSemanticsOwner(root);
+        SkUiSemanticsRange EndRange() => owner.Tree.Flatten().Single(node => node.Source == slider && node.PartIndex == 1).Range!.Value;
+        Assert.Equal(new SkUiSemanticsRange(0, 100, 80), EndRange());
+
+        slider.Maximum = 200;
+        surface.Frame();
+        Assert.Equal((20d, 80d), (slider.RangeStart, slider.RangeEnd));
+        Assert.Equal(new SkUiSemanticsRange(0, 200, 80), EndRange());
+    }
+
+    [Fact]
     public void ADisabledRangeSliderTakesNoInput()
     {
         var (root, slider) = Surface(start: 20, end: 80);
