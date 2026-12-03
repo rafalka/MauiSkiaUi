@@ -134,6 +134,8 @@ One scenario catalog, [`tests/Shared/MemoryLeaks`](../../tests/Shared/MemoryLeak
 
 **Text focus.** Android's `InputMethodManager` and MAUI's Apple keyboard helper keep the last focused text field until another one gains focus; a plain MAUI page does the same. After a scenario focused a field, the device runner therefore focuses the test page's own field, as the next screen of an app would.
 
+**Images.** Decodes run off the UI thread through a shared gate (`SkUiImageLoader.DecodeGate`, as many slots as processors, at least 2), so on a two-core CI runner a scenario's image can wait behind other tests' decodes, and a shared icon decodes the first time a process uses it (or after the memory cache was cleared). A load still queued when the page closes holds its view (the gate's waiter list roots its continuation) until it runs, which the check reports as a leak. A scenario that shows images therefore waits for them before it closes (`await context.WaitForAsync(image.LoadingTask)`, `ImageLoadingTask` on buttons and chips) and checks in `CheckInteraction` that they loaded. `MemoryLeakQueuedDecodeTests` runs the scenarios exposed to this (`TextFieldsEdited` failed on CI) with the gate held and the cache cleared.
+
 **Run on a device:**
 
 ```bash
