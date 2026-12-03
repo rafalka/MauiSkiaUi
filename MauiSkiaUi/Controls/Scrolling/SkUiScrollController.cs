@@ -108,8 +108,26 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
     private Size _extent;
     private Size _viewport;
     private double _pullX, _pullY;
-    private (Func<Point> Resolve, bool Animated, TaskCompletionSource Completion)? _pendingTarget;
+    private (Func<Point> Resolve, bool Animated, TaskCompletionSource Completion, Func<bool>? LayoutPending)? _pendingTarget;
+    /// <summary>
+    /// An unanimated scroll to a target past the end of a scroll range that a pending layout extends: resolved again on the next arrange (see
+    /// <see cref="OnArranged"/>). Any other scroll, drag or offset change drops it.
+    /// </summary>
+    private Func<Point>? _settleTarget;
+    /// <summary>Counts offset changes and stops that drop <see cref="_settleTarget"/>: a scroll arms it only when no newer one came first.</summary>
+    private int _settleRequests;
     private bool _arranged;
+
+    /// <summary>How far (DIPs) a scroll's target may lie past the end of the scroll range before it is resolved again after the next layout.</summary>
+    private const double SettleTolerance = 0.5;
+
+    /// <summary>Whether the owner's measure is invalid: a layout, and with it <see cref="OnArranged"/>, comes before the next frame.</summary>
+    private bool IsLayoutPending => owner switch
+    {
+        SkUiView view => !view.HasValidMeasure,
+        Core.SkUiCoreNode node => !node.HasValidMeasure,
+        _ => false
+    };
 
     public ScrollOrientation Orientation { get; set; } = ScrollOrientation.Vertical;
 
@@ -435,6 +453,19 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
 
     public void SetOffset(double x, double y)
     {
+        DropSettleTarget();
+        ApplyOffset(x, y);
+    }
+
+    private void DropSettleTarget()
+    {
+        _settleTarget = null;
+        _settleRequests++;
+    }
+
+    /// <summary><see cref="SetOffset"/> without dropping the settle target (the scroll that may arm it).</summary>
+    private void ApplyOffset(double x, double y)
+    {
         EnsureFinite(x, y);
         if (UpdateState(Math.Clamp(x, 0, MaxX), Math.Clamp(y, 0, MaxY)))
             invalidate(SkUiRenderDirty.Props);
@@ -667,14 +698,29 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
     /// The task of a request that waited for the layout, finished by this scroll itself: forwarding another task's end goes
     /// through a pool thread, which can make what awaits it miss the frames that follow.
     /// </param>
-    private Task ScrollToAsync(double x, double y, bool animated, Func<Point>? retarget, TaskCompletionSource? waiting = null)
+    /// <param name="layoutPending">
+    /// Whether the content asked for a layout that has not reached the owner yet (see
+    /// <see cref="ScrollToTargetAsync(Func{Point}, bool, bool, Func{bool})"/>): with an unanimated target past the end, it is resolved again then.
+    /// </param>
+    private Task ScrollToAsync(double x, double y, bool animated, Func<Point>? retarget, TaskCompletionSource? waiting = null,
+        Func<bool>? layoutPending = null)
     {
         StopMotion();
         DropPendingTarget();
         ClearOverscroll();
         if (!animated)
         {
-            SetOffset(x, y);
+            // Before SetOffset: the offset change can lay items out, whose scroll anchoring moves the offset again.
+            var pastEnd = (Horizontal && x - MaxX > SettleTolerance) || (Vertical && y - MaxY > SettleTolerance);
+            // The offset change raises Scrolled, whose handler may start a newer scroll: then this one no longer settles.
+            var request = _settleRequests;
+            ApplyOffset(x, y);
+            // The target lies past the end of the last measure because the content grew when the target was resolved (a list
+            // measuring its estimated last item): the extent follows with the layout that growth asked for, which resolves the
+            // target again. Without a layout pending the target is past the end of the content, and nothing waits (a later,
+            // unrelated layout must not move the offset).
+            if (request == _settleRequests && pastEnd && retarget is not null && (IsLayoutPending || layoutPending?.Invoke() == true))
+                _settleTarget = retarget;
             waiting?.TrySetResult();
             return waiting?.Task ?? Task.CompletedTask;
         }
@@ -712,20 +758,22 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
     /// <summary>
     /// <see cref="ScrollToTargetAsync(Func{Point}, bool)"/>; with <paramref name="afterLayout"/>, the request waits for the
     /// owner's next arrange also when it has been arranged before: content that just changed (a list's new last item) has
-    /// its size only then.
+    /// its size only then. <paramref name="layoutPending"/> tells, after <paramref name="resolve"/> ran, whether the content
+    /// asked for a layout that has not reached the owner yet (a list inside its own update batch): an unanimated target past
+    /// the end of the range is then resolved again on the next arrange, as when the owner's measure is invalid.
     /// </summary>
-    public Task ScrollToTargetAsync(Func<Point> resolve, bool animated, bool afterLayout)
+    public Task ScrollToTargetAsync(Func<Point> resolve, bool animated, bool afterLayout, Func<bool>? layoutPending = null)
     {
         // Exact: a cover not arranged yet also waits, as neither the target's frame nor the extent follow it before the arrange.
         if (_arranged && !afterLayout && ArrangedCover == Cover)
         {
             var target = resolve();
-            return ScrollToAsync(target.X, target.Y, animated, resolve);
+            return ScrollToAsync(target.X, target.Y, animated, resolve, layoutPending: layoutPending);
         }
         StopMotion();
         DropPendingTarget();
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        _pendingTarget = (resolve, animated, completion);
+        _pendingTarget = (resolve, animated, completion, layoutPending);
         return completion.Task;
     }
 
@@ -733,11 +781,19 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
     public void OnArranged()
     {
         _arranged = true;
+        // A new request goes through StopMotion, which drops the settle target: it never waits beside a pending target.
+        if (_settleTarget is { } settle)
+        {
+            // Once (SetOffset drops it): a target still past the end now is past the end of the content.
+            var settled = settle();
+            // SetOffset drops it before raising Scrolled: a newer scroll a handler starts there stays.
+            SetOffset(settled.X, settled.Y);
+        }
         if (_pendingTarget is not { } pending)
             return;
         _pendingTarget = null;
         var target = pending.Resolve();
-        _ = ScrollToAsync(target.X, target.Y, pending.Animated, pending.Resolve, pending.Completion);
+        _ = ScrollToAsync(target.X, target.Y, pending.Animated, pending.Resolve, pending.Completion, pending.LayoutPending);
     }
 
     private void DropPendingTarget()
@@ -907,6 +963,7 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
     /// <summary>Cancels the running render-thread motion; its last shown offset is reported back asynchronously.</summary>
     public void StopMotion()
     {
+        DropSettleTarget();
         _scrollRequests++;
         var motion = _motion;
         _motion = null;

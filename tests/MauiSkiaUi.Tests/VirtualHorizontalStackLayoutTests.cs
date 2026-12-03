@@ -100,6 +100,19 @@ public class VirtualHorizontalStackLayoutTests
     }
 
     [Fact]
+    public void AnUnanimatedScrollToAnEstimatedLastItemReachesTheEndAlongX()
+    {
+        var (scroller, stack) = Strip(Columns(200, _ => 100));
+        stack.EstimatedItemSize = 20;
+        SkUiTestHelpers.Arrange(scroller, 500, 300);
+
+        _ = stack.ScrollToIndex(199, ScrollToPosition.End, animated: false);
+        SkUiTestHelpers.Arrange(scroller, 500, 300);
+        Assert.Equal(400, ScreenLeft(scroller, stack, 199), 3);
+        Assert.Equal(scroller.ContentSize.Width - scroller.ViewportSize.Width, scroller.ScrollX, 3);
+    }
+
+    [Fact]
     public void ScrollingBackThroughEstimatedItemsKeepsTheVisibleItemInPlace()
     {
         var (scroller, stack) = Strip(Columns(2000, Varied));

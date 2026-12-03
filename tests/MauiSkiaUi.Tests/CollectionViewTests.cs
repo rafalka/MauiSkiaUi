@@ -524,6 +524,41 @@ public class CollectionViewTests
         Assert.Equal(1, reached);
     }
 
+    [Theory]
+    [InlineData(200, 198, false)] // the item beside the target (199, in its row) replaced: the row is replaced
+    [InlineData(199, 198, true)] // an item appended to an odd-count grid: the last row is replaced as it reflows
+    public void AnUnanimatedScrollToAnEstimatedLastGridItemReachesTheEndThroughRowReplaces(int count, int index, bool append)
+    {
+        var rows = new ObservableCollection<Row>(Rows(count).Select(row => row with { Height = 100 }));
+        var list = List(rows);
+        list.Span = 2;
+        list.EstimatedItemSize = 20;
+        SkUiTestHelpers.Arrange(list, 300, 500);
+
+        list.ScrollToIndex(index, ScrollToPosition.End, animated: false);
+        if (append)
+            rows.Add(new Row(-1, 100));
+        else
+            rows[index + 1] = rows[index + 1] with { Index = -1 };
+        SkUiTestHelpers.Arrange(list, 300, 500);
+        Assert.Equal(500, OnScreen(list, (View)list.GetRealizedView(index)!).Bottom, 3);
+    }
+
+    [Fact]
+    public void AnUnanimatedScrollToAnEstimatedLastItemEndsAboveTheStickyFooter()
+    {
+        var list = List(Rows(200).Select(row => row with { Height = 100 }).ToList());
+        list.EstimatedItemSize = 20;
+        list.Header = new SkUiBox { HeightRequest = 80 };
+        list.SetFooter(new SkUiBox { HeightRequest = 40 }, sticky: true);
+        SkUiTestHelpers.Arrange(list, 300, 500);
+
+        list.ScrollToIndex(199, ScrollToPosition.End, animated: false);
+        SkUiTestHelpers.Arrange(list, 300, 500);
+        Assert.Equal(460, OnScreen(list, (View)list.GetRealizedView(199)!).Bottom, 3);
+        Assert.Equal(list.ScrollView.ContentSize.Height - list.ScrollView.ViewportSize.Height, list.ScrollY, 3);
+    }
+
     [Fact]
     public async Task TheScrollRangeIsContentSizeMinusViewportSizeInScrollYCoordinates()
     {

@@ -129,6 +129,19 @@ public abstract class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiScroll
     private int _pinnedAnchor = -1;
     private Task? _pinTask;
 
+    /// <summary>
+    /// The item of the latest <see cref="ScrollToIndex"/>, whose offset the scroller may resolve again later (an animated
+    /// scroll on its way, a request waiting for the layout, a target past the extent so far): followed through inserts,
+    /// removals and moves, kept on its index when replaced, -1 once removed or the items reset (the scroller then stays
+    /// where it is).
+    /// </summary>
+    private sealed class ScrollTarget(int index)
+    {
+        public int Index { get; set; } = index;
+    }
+
+    private ScrollTarget? _scrollTarget;
+
     /// <summary>Creates a layout without items (<see cref="ResetItems"/> gives it some).</summary>
     protected SkUiVirtualVerticalStackLayoutBase() => HwAccelerated = true;
 
@@ -626,6 +639,7 @@ public abstract class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiScroll
         ReleaseAll(recycle: true);
         _hasMoreItems = hasMoreItems;
         _thresholdCount = -1;
+        MapScrollTarget(_ => -1);
         _sizes.Clear();
         _sizes.SetCount(count);
         QuerySizes(0, count);
@@ -645,7 +659,11 @@ public abstract class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiScroll
         ArgumentOutOfRangeException.ThrowIfNegative(count);
         if ((uint)index > (uint)_sizes.Count)
             throw new ArgumentOutOfRangeException(nameof(index), index, "Items are inserted at an item's index or at the end.");
-        ChangeItems(() => Insert(index, count));
+        ChangeItems(() =>
+        {
+            Insert(index, count);
+            MapScrollTarget(item => item >= index ? item + count : item);
+        });
     }
 
     /// <summary>
@@ -656,7 +674,11 @@ public abstract class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiScroll
     protected void RemoveItems(int index, int count)
     {
         CheckRange(index, count);
-        ChangeItems(() => Remove(index, count));
+        ChangeItems(() =>
+        {
+            Remove(index, count);
+            MapScrollTarget(item => item < index ? item : item >= index + count ? item - count : -1);
+        });
     }
 
     /// <summary><paramref name="count"/> items at <paramref name="index"/> were replaced by others: their views are released (or rebound) and the new items measured.</summary>
@@ -668,6 +690,8 @@ public abstract class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiScroll
             // In place: no other item's index changes, so only the new items are asked for their sizes.
             Remove(index, count, shifts: false);
             Insert(index, count, shifts: false);
+            // The scroll target keeps its index: a collection view's grid replaces rows that only reflowed (an append to an
+            // odd-count grid, a sibling replaced), and a list refreshing an item replaces it with its new state.
         });
     }
 
@@ -685,7 +709,11 @@ public abstract class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiScroll
             throw new ArgumentOutOfRangeException(nameof(newIndex), newIndex, "The moved items do not fit there.");
         if (count == 0 || index == newIndex)
             return;
-        ChangeItems(() => Move(index, count, newIndex));
+        ChangeItems(() =>
+        {
+            Move(index, count, newIndex);
+            MapScrollTarget(item => MovedIndex(item, index, count, newIndex));
+        });
     }
 
     /// <summary>
@@ -1006,6 +1034,29 @@ public abstract class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiScroll
         Reanchor(anchor.Index, anchor.Start);
     }
 
+    /// <summary>
+    /// The items changed: the scroll target, and the item pinned in place on the way to it, follow their items (-1 when
+    /// removed: the target then resolves to the current offset, and the pin is released). Called once the change used the
+    /// old indices (its anchor is the pinned item) and before the pass that follows it.
+    /// </summary>
+    private void MapScrollTarget(Func<int, int> map)
+    {
+        if (_scrollTarget is { Index: >= 0 } target)
+            target.Index = map(target.Index);
+        if (_pinnedAnchor >= 0)
+            _pinnedAnchor = Math.Max(-1, map(_pinnedAnchor));
+    }
+
+    /// <summary>Where the item at <paramref name="item"/> is once <paramref name="count"/> items moved from <paramref name="index"/> to <paramref name="newIndex"/>.</summary>
+    private static int MovedIndex(int item, int index, int count, int newIndex)
+    {
+        if (item >= index && item < index + count)
+            return newIndex + item - index;
+        if (item >= index + count)
+            item -= count;
+        return item >= newIndex ? item + count : item;
+    }
+
     private void Move(int index, int count, int newIndex)
     {
         var anchor = CaptureAnchor();
@@ -1026,15 +1077,7 @@ public abstract class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiScroll
             for (var offset = 0; offset < count; offset++)
                 RealizeInside(newIndex + offset, position + offset);
         }
-        if (anchor.Index >= index && anchor.Index < index + count)
-            anchor.Index = newIndex + anchor.Index - index;
-        else
-        {
-            if (anchor.Index >= index + count)
-                anchor.Index -= count;
-            if (anchor.Index >= newIndex)
-                anchor.Index += count;
-        }
+        anchor.Index = MovedIndex(anchor.Index, index, count, newIndex);
         Reanchor(anchor.Index, anchor.Start);
     }
 
@@ -1707,7 +1750,9 @@ public abstract class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiScroll
     /// (<see cref="ScrollToPosition.MakeVisible"/> scrolls only when it is not fully visible), animated on the render thread
     /// or at once. The item is measured first when its size is not known. Items between are estimated unless their sizes
     /// are known from <see cref="ItemExtent"/> or <see cref="QueryItemSize"/> (then the jump is exact); the item keeps its
-    /// place on screen while estimated items are measured on the way, so it ends where asked. Before the first layout the
+    /// place on screen while estimated items are measured on the way, so it ends where asked. An unanimated scroll to an item
+    /// near the end, whose measuring makes the items longer than the scroller's extent so far, reaches it with the next layout
+    /// (before the next frame), when the extent follows. Before the first layout the
     /// request waits for it; a newer scroll or a touch cancels the task. Without such a scroller nothing happens.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="index"/> is not an item, or <paramref name="position"/> is not defined.</exception>
@@ -1734,7 +1779,10 @@ public abstract class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiScroll
         // The item keeps its place on screen while items before it are measured, also on the way there.
         _pinnedAnchor = index;
         _pinTask = null;
-        var task = controller.ScrollToTargetAsync(() => OffsetOfItem(target, controller, index, position), animated, afterLayout);
+        var request = _scrollTarget = new ScrollTarget(index);
+        // The layout measuring the item asked for may wait for the end of an update batch (StartUpdating): it is still pending.
+        var task = controller.ScrollToTargetAsync(() => OffsetOfItem(target, controller, request.Index, position), animated, afterLayout,
+            () => !HasValidMeasure);
         if (task.IsCompleted)
             _pinnedAnchor = -1;
         else
@@ -1744,7 +1792,7 @@ public abstract class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiScroll
 
     private Point OffsetOfItem(SkUiScrollView scroller, SkUiScrollController controller, int index, ScrollToPosition position)
     {
-        if (index >= _sizes.Count)
+        if (index < 0 || index >= _sizes.Count)
             return new Point(controller.X, controller.Y);
         EnsureMeasured(index);
         return OffsetOfItem(SkUiScrollController.GetContentBounds(scroller, this) ?? Rect.Zero, controller, index, position);

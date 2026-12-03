@@ -24,6 +24,10 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 - **Collection view scroll range ([#177](https://github.com/rafalka/MauiSkiaUi/issues/177)):** `SkUiCollectionView.ContentSize` and `ViewportSize`, read-only as on `SkUiScrollView` and in the coordinates of `ScrollX` / `ScrollY` (a scrolled header and footer and the room kept for a sticky header and footer included): the list scrolls up to `ContentSize - ViewportSize` along its axis (items not measured yet count at an estimate unless `ItemExtent` is set, so re-read it in `Scrolled`), so an app bar that folds on scroll can leave it unfolded for a list that would scroll back near the top. See [SkUiCollectionView.md](docs/controls/SkUiCollectionView.md).
 - **Localizable strings for the new controls:** `SkUiStrings` gained `RangeStartText` and `RangeEndText` (the range slider's thumbs, "Minimum" / "Maximum"), `RangeValueFormat` ("{0} to {1}") and `RatingValueFormat` ("{0} of {1}").
 
+### Fixes
+
+- **Unanimated `ScrollToIndex` to an estimated item near the end:** in `SkUiCollectionView`, `SkUiVirtualScrollView` and the virtual stacks, `ScrollToIndex(index, position, animated: false)` to one of the last items, measured larger than its estimate, stopped short by the difference (the item ended below the viewport): the offset was clamped to the extent of the previous layout. The scroller now resolves such a target again on its next layout (before the next frame); any other scroll or drag in between cancels it. A target resolved later (this one, an animated scroll on its way, a request waiting for the first layout) now follows its item through inserts, removals and moves before it, instead of going to whatever item took its index; removed, the list stays where it is (replaced, it lands on the item now at its index). A newer scroll that a `Scrolled` handler starts during the unanimated scroll wins over its later re-resolve.
+
 ## 1.19.1
 
 ### Fixes
