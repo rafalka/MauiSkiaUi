@@ -152,6 +152,7 @@ public static class ComponentDemos
         new(typeof(SkUiVirtualScrollView), typeof(VirtualScrollViewDemoPage), nameof(CollectionView), ComponentCategory.ScrollingAndCollections, () => new VirtualScrollViewDemoPage(),
             Scenario: "virtualized list vs MAUI"),
         new(typeof(SkUiVirtualVerticalStackLayout), typeof(VirtualVerticalStackLayoutDemoPage), ComponentDemo.SkUiOnlyCounterpart, ComponentCategory.ScrollingAndCollections, () => new VirtualVerticalStackLayoutDemoPage()),
+        new(typeof(SkUiVirtualHorizontalStackLayout), typeof(VirtualHorizontalStackLayoutDemoPage), ComponentDemo.SkUiOnlyCounterpart, ComponentCategory.ScrollingAndCollections, () => new VirtualHorizontalStackLayoutDemoPage()),
         new(typeof(SkUiCoreGrid), typeof(CoreGridDemoPage), ComponentDemo.SkUiOnlyCounterpart, ComponentCategory.Core, () => new CoreGridDemoPage()),
         new(typeof(SkUiCoreDragger), typeof(CoreDraggerDemoPage), ComponentDemo.SkUiOnlyCounterpart, ComponentCategory.Core, () => new CoreDraggerDemoPage()),
         new(typeof(SkUiCoreGridSplitter), typeof(CoreGridSplitterDemoPage), ComponentDemo.SkUiOnlyCounterpart, ComponentCategory.Core, () => new CoreGridSplitterDemoPage(),

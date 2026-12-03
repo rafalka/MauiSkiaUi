@@ -7,7 +7,7 @@
 - **The sheet finished:** a platform pane title, overlay masks so drawn popups can cover hosted native views, and a Core sheet.
 - **Verification:** a device pass over what 1.16 to 1.19 left open, before the new features pile on.
 
-**Status:** moved from 1.19 on 1 December 2026. The work is as proposed on 28 November 2026; the decisions are still to be agreed before their phase starts. Decisions, phases and steps keep the numbers they had in the 1.19 plan (D2–D4, D10–D12; phases 0, R, U, T, L, S), so references from issues, PRs and other docs still hold. Current state of each area: surveyed in the code on 28 November 2026 (sizes and touch points under each phase); the survey is redone when a phase starts, since 1.19's colors and badges touch the same controls.
+**Status:** moved from 1.19 on 1 December 2026. The work is as proposed on 28 November 2026; the decisions are still to be agreed before their phase starts. Started 3 December 2026 with phases R and L1–L2 (D2 and D10 agreed); phase 0 waits for the Galaxy S9 and the iPhone 8. L1–L2 done 3 December 2026; `PrefetchDistance` and `QueryItemSize` stay out of the public list interfaces (`ISkUiItemsView`, `ISkUiVirtualList`), whose new members package validation would refuse in 1.x. Decisions, phases and steps keep the numbers they had in the 1.19 plan (D2–D4, D10–D12; phases 0, R, U, T, L, S), so references from issues, PRs and other docs still hold. Current state of each area: surveyed in the code on 28 November 2026 (sizes and touch points under each phase); the survey is redone when a phase starts, since 1.19's colors and badges touch the same controls.
 
 ## Decisions
 

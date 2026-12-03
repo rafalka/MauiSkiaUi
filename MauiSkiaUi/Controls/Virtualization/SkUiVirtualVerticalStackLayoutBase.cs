@@ -82,9 +82,11 @@ public abstract class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiScroll
     private bool _hasMoreItems;
     private Thickness _padding;
     private double _prefetchFactor = 1;
+    private double _prefetchDistance = -1;
     private double _prefetchBehindFactor = 0.5;
     private double _releaseFactor = 2;
     private TimeSpan? _prefetchBudget;
+    private Func<int, object?, double>? _queryItemSize;
     private int _remainingItemsThreshold = -1;
     private int _thresholdCount = -1;
 
@@ -153,8 +155,9 @@ public abstract class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiScroll
         propertyChanged: (view, _, value) => ((SkUiVirtualVerticalStackLayoutBase)view).OnSizingChanged(() => ((SkUiVirtualVerticalStackLayoutBase)view)._sizes.FixedExtent = (double)value, forget: true));
 
     /// <summary>
-    /// When positive, the height of every item in DIPs (items are measured and arranged at it): the fast path, where item
-    /// positions are known without measuring and nothing is estimated. 0 (default): each item is as tall as it measures.
+    /// When positive, the size of every item along the stack in DIPs (its height; its width when horizontal), at which items
+    /// are measured and arranged: the fast path, where item positions are known without measuring and nothing is estimated.
+    /// 0 (default): each item is as long as it measures.
     /// </summary>
     public double ItemExtent { get => (double)GetValue(ItemExtentProperty); set => SetValue(ItemExtentProperty, value); }
 
@@ -164,8 +167,9 @@ public abstract class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiScroll
         propertyChanged: (view, _, value) => ((SkUiVirtualVerticalStackLayoutBase)view).OnSizingChanged(() => ((SkUiVirtualVerticalStackLayoutBase)view)._sizes.EstimatedSize = (double)value));
 
     /// <summary>
-    /// The height assumed for items not measured yet, in DIPs (the extent, the scroll bar and <see cref="ScrollToIndex"/> use
-    /// it). 0 (default): the average height of the items measured so far. Measured items always use their own height.
+    /// The size along the stack (height; width when horizontal) assumed for items not measured yet, in DIPs (the extent, the
+    /// scroll bar and <see cref="ScrollToIndex"/> use it). 0 (default): the average size of the items measured so far.
+    /// Measured items always use their own size.
     /// </summary>
     public double EstimatedItemSize { get => (double)GetValue(EstimatedItemSizeProperty); set => SetValue(EstimatedItemSizeProperty, value); }
 
@@ -176,9 +180,24 @@ public abstract class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiScroll
 
     /// <summary>
     /// How far ahead of the visible window (in the scroll direction) items are created before they show, in viewport
-    /// lengths (default 1). A running fling adds the distance it is about to travel.
+    /// lengths (default 1). A running fling adds the distance it is about to travel. <see cref="PrefetchDistance"/>, when
+    /// set, is used instead.
     /// </summary>
     public double PrefetchFactor { get => (double)GetValue(PrefetchFactorProperty); set => SetValue(PrefetchFactorProperty, value); }
+
+    /// <summary>Bindable property for <see cref="PrefetchDistance"/>.</summary>
+    public static readonly BindableProperty PrefetchDistanceProperty = BindableProperty.Create(nameof(PrefetchDistance), typeof(double), typeof(SkUiVirtualVerticalStackLayoutBase), -1d,
+        validateValue: IsValidPrefetchDistance,
+        propertyChanged: (view, _, value) => ((SkUiVirtualVerticalStackLayoutBase)view).OnWindowSettingChanged(() => ((SkUiVirtualVerticalStackLayoutBase)view)._prefetchDistance = (double)value));
+
+    /// <summary>
+    /// How far ahead of the visible window (in the scroll direction) items are created before they show, in DIPs, instead of
+    /// <see cref="PrefetchFactor"/>'s viewport lengths: the same distance in every viewport (a list whose height changes with
+    /// the window, rows of a known size). -1 (default): <see cref="PrefetchFactor"/> decides. A running fling adds the
+    /// distance it is about to travel, as for the factor. Other negative values and non-finite ones are refused (the property
+    /// keeps its value).
+    /// </summary>
+    public double PrefetchDistance { get => (double)GetValue(PrefetchDistanceProperty); set => SetValue(PrefetchDistanceProperty, value); }
 
     /// <summary>Bindable property for <see cref="PrefetchBehindFactor"/>.</summary>
     public static readonly BindableProperty PrefetchBehindFactorProperty = BindableProperty.Create(nameof(PrefetchBehindFactor), typeof(double), typeof(SkUiVirtualVerticalStackLayoutBase), 0.5,
@@ -333,10 +352,65 @@ public abstract class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiScroll
     /// <summary>Sets <see cref="EstimatedItemSize"/> (same as the property setter).</summary>
     public SkUiVirtualVerticalStackLayoutBase SetEstimatedItemSize(double value) { SkUiValidate.ThrowIfNegativeOrNotFinite(value, nameof(value)); EstimatedItemSize = value; return this; }
 
+    /// <summary>Sets <see cref="PrefetchDistance"/> (same as the property setter).</summary>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="value"/> is not finite, or negative and not -1.</exception>
+    public SkUiVirtualVerticalStackLayoutBase SetPrefetchDistance(double value)
+    {
+        ThrowIfNotPrefetchDistance(value, nameof(value));
+        PrefetchDistance = value;
+        return this;
+    }
+
+    /// <summary>Sets <see cref="QueryItemSize"/> (same as the property setter).</summary>
+    public SkUiVirtualVerticalStackLayoutBase SetQueryItemSize(Func<int, object?, double>? value) { QueryItemSize = value; return this; }
+
+    /// <summary>
+    /// The size of an item along the stack (its height; its width when horizontal) in DIPs, from the app, or
+    /// <see cref="double.NaN"/> to measure the item's view: called with the item's index and its item (the
+    /// <c>ItemsSource</c> item; <c>null</c> for factory items). Sizes known this way are known for every item before it is
+    /// created, so <see cref="ScrollToIndex"/>, the extent and the scroll bar are exact in lists of items of different sizes,
+    /// and items are measured and arranged at them, as with <see cref="ItemExtent"/>. Items with no size from it are
+    /// measured (and estimated until then).
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Asked for every item when the items are replaced or the item sizes forgotten (this property set, a new cross size such
+    /// as a new width, <see cref="ItemExtent"/> or the orientation changed); for the items whose indices a change moved (an
+    /// insert or a removal from its index on, a move between its two places) and for replaced items; as an item is realized; and by <see cref="RemeasureItem"/> for an item not realized.
+    /// So each of these asks up to <see cref="ItemCount"/> times: keep it cheap (a lookup or a calculation, no view), all
+    /// the more in long lists whose width animates or whose start changes often.
+    /// </para>
+    /// <para>
+    /// Call <see cref="RemeasureItem"/> when the size it gives for an item changes. A size that depends on the index only
+    /// follows inserts, removals and moves for items that have one: an item that had a size and now gets
+    /// <see cref="double.NaN"/> keeps the old size until <see cref="RemeasureItem"/>. Negative and infinite sizes count as
+    /// <see cref="double.NaN"/>. <see cref="ItemExtent"/> takes precedence over it.
+    /// </para>
+    /// </remarks>
+    public Func<int, object?, double>? QueryItemSize
+    {
+        get => _queryItemSize;
+        set
+        {
+            if (ReferenceEquals(_queryItemSize, value))
+                return;
+            _queryItemSize = value;
+            ForgetItemSizes();
+        }
+    }
+
     // Shared with SkUiVirtualScrollView, which validates its forwarded properties the same way.
     internal static bool IsValidReleaseFactor(BindableObject bindable, object? value) => value is double factor && !double.IsNaN(factor) && factor >= 0;
     internal static bool IsValidPrefetchBudget(BindableObject bindable, object? value) => value is null || (value is TimeSpan budget && budget >= TimeSpan.Zero);
     internal static bool IsValidThreshold(BindableObject bindable, object? value) => value is int threshold && threshold >= -1;
+    internal static bool IsValidPrefetchDistance(BindableObject bindable, object? value) => value is double distance && IsPrefetchDistance(distance);
+    private static bool IsPrefetchDistance(double value) => double.IsFinite(value) && (value >= 0 || value == -1); // exact: -1 is a sentinel
+
+    internal static void ThrowIfNotPrefetchDistance(double value, string name)
+    {
+        if (!IsPrefetchDistance(value))
+            throw new ArgumentOutOfRangeException(name, value, "Must be a finite, non-negative distance in DIPs, or -1 for the prefetch factor.");
+    }
 
     private void OnPaddingChanged(Thickness value)
     {
@@ -352,11 +426,37 @@ public abstract class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiScroll
         InvalidateMeasureOverride();
     }
 
-    /// <summary>Forgets every measured size, and the size taken from the first item (<see cref="SizesFromFirstItem"/>).</summary>
+    /// <summary>
+    /// Forgets every measured size, and the size taken from the first item (<see cref="SizesFromFirstItem"/>); the sizes
+    /// <see cref="QueryItemSize"/> gives are asked for again.
+    /// </summary>
     private void ForgetSizes()
     {
         _sizes.ForgetAll();
         _sizes.FixedExtent = ItemExtent;
+        QuerySizes(0, _sizes.Count);
+    }
+
+    /// <summary>The size <see cref="QueryItemSize"/> gives the item at <paramref name="index"/>, or <see cref="double.NaN"/> (none, or <see cref="ItemExtent"/> decides).</summary>
+    private double QueriedSize(int index)
+    {
+        if (_queryItemSize is not { } query || _sizes.FixedExtent > 0 || index < 0 || index >= _sizes.Count)
+            return double.NaN;
+        var size = query(index, GetItem(index));
+        return double.IsFinite(size) && size >= 0 ? size : double.NaN;
+    }
+
+    /// <summary>Records the sizes <see cref="QueryItemSize"/> gives <paramref name="count"/> items from <paramref name="index"/>.</summary>
+    private void QuerySizes(int index, int count)
+    {
+        if (_queryItemSize is null || _sizes.FixedExtent > 0)
+            return;
+        for (var item = index; item < index + count; item++)
+        {
+            var size = QueriedSize(item);
+            if (!double.IsNaN(size))
+                _sizes.SetSize(item, size);
+        }
     }
 
     private void OnWindowSettingChanged(Action apply)
@@ -528,6 +628,7 @@ public abstract class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiScroll
         _thresholdCount = -1;
         _sizes.Clear();
         _sizes.SetCount(count);
+        QuerySizes(0, count);
         InvalidateMeasureOverride();
         if (!_updating && !_measuring)
             FlushDeferredEvents();
@@ -536,7 +637,8 @@ public abstract class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiScroll
     /// <summary>
     /// <paramref name="count"/> items were inserted at <paramref name="index"/>. Items inserted among the realized ones are
     /// realized at once; the other items keep their views and sizes, and what shows stays in place (unless the start of the
-    /// items shows, where inserted items push the others down).
+    /// items shows, where inserted items push the others down). <see cref="QueryItemSize"/> is asked for the sizes of the
+    /// inserted items and of the items after them, whose indices shift.
     /// </summary>
     protected void InsertItems(int index, int count)
     {
@@ -546,7 +648,11 @@ public abstract class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiScroll
         ChangeItems(() => Insert(index, count));
     }
 
-    /// <summary><paramref name="count"/> items were removed at <paramref name="index"/>: their views are released; the others keep theirs, and what shows stays in place.</summary>
+    /// <summary>
+    /// <paramref name="count"/> items were removed at <paramref name="index"/>: their views are released; the others keep
+    /// theirs, and what shows stays in place. <see cref="QueryItemSize"/> is asked again for the sizes of the items after
+    /// them, whose indices shift.
+    /// </summary>
     protected void RemoveItems(int index, int count)
     {
         CheckRange(index, count);
@@ -559,8 +665,9 @@ public abstract class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiScroll
         CheckRange(index, count);
         ChangeItems(() =>
         {
-            Remove(index, count);
-            Insert(index, count);
+            // In place: no other item's index changes, so only the new items are asked for their sizes.
+            Remove(index, count, shifts: false);
+            Insert(index, count, shifts: false);
         });
     }
 
@@ -568,7 +675,8 @@ public abstract class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiScroll
     /// <paramref name="count"/> items moved from <paramref name="index"/> to <paramref name="newIndex"/> (their index once
     /// moved, as <see cref="System.Collections.Specialized.NotifyCollectionChangedEventArgs.NewStartingIndex"/>). They keep
     /// their measured sizes; their views are released and realized again where they land when that is among the realized
-    /// items. The other items keep their views and sizes, and what shows stays in place.
+    /// items. The other items keep their views and sizes, and what shows stays in place. <see cref="QueryItemSize"/> is
+    /// asked again for the sizes of the items between the old and new places, whose indices shift.
     /// </summary>
     protected void MoveItems(int index, int count, int newIndex)
     {
@@ -697,8 +805,14 @@ public abstract class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiScroll
     private void MeasureItem(int index, ISkUiView view)
     {
         var fixedExtent = _sizes.FixedExtent;
-        var length = fixedExtent > 0 ? fixedExtent : double.PositiveInfinity;
+        var queried = QueriedSize(index);
+        var length = fixedExtent > 0 ? fixedExtent : !double.IsNaN(queried) ? queried : double.PositiveInfinity;
         var size = _horizontal ? view.Measure(length, _cross) : view.Measure(_cross, length);
+        if (!double.IsNaN(queried))
+        {
+            _sizes.SetSize(index, queried); // the app's size, whatever the view measures
+            return;
+        }
         var measured = _horizontal ? size.Width : size.Height;
         if (_sizesFromFirstItem && fixedExtent <= 0 && measured > 0)
         {
@@ -841,6 +955,7 @@ public abstract class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiScroll
         }
         var anchor = CaptureAnchor();
         _sizes.Forget(index);
+        QuerySizes(index, 1);
         Reanchor(anchor.Index, anchor.Start);
         InvalidateMeasureFromChild();
     }
@@ -849,11 +964,14 @@ public abstract class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiScroll
 
     #region Collection changes
 
-    private void Insert(int index, int count)
+    /// <summary>Inserts items; <paramref name="shifts"/>: the items after them move (not a replacement's second half).</summary>
+    private void Insert(int index, int count, bool shifts = true)
     {
         index = Math.Clamp(index, 0, _sizes.Count);
         var anchor = CaptureAnchor();
         _sizes.Insert(index, count);
+        // The inserted items, and those after them: their indices changed, and the query takes the index.
+        QuerySizes(index, shifts ? _sizes.Count - index : count);
         ShiftRealized(index, count);
         // Items inserted inside the realized range are realized there, so the range stays contiguous.
         if (_realized.Count > 0 && index > _realized[0].Index && index <= _realized[^1].Index)
@@ -867,7 +985,8 @@ public abstract class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiScroll
         Reanchor(anchor.Index, anchor.Start);
     }
 
-    private void Remove(int index, int count)
+    /// <summary>Removes items; <paramref name="shifts"/>: the items after them move (not a replacement's first half).</summary>
+    private void Remove(int index, int count, bool shifts = true)
     {
         count = Math.Min(count, _sizes.Count - index);
         if (count <= 0)
@@ -877,6 +996,8 @@ public abstract class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiScroll
             if (_realized[position].Index >= index && _realized[position].Index < index + count)
                 ReleaseAt(position);
         _sizes.Remove(index, count);
+        if (shifts)
+            QuerySizes(index, _sizes.Count - index); // their indices changed
         ShiftRealized(index + count, -count);
         if (anchor.Index >= index + count)
             anchor.Index -= count;
@@ -892,6 +1013,9 @@ public abstract class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiScroll
             if (_realized[position].Index >= index && _realized[position].Index < index + count)
                 ReleaseAt(position);
         _sizes.Move(index, newIndex, count);
+        // The items between the two places changed indices, the moved ones too.
+        var queryFrom = Math.Min(index, newIndex);
+        QuerySizes(queryFrom, Math.Max(index, newIndex) + count - queryFrom);
         // The others follow as after removing the items and inserting them again.
         ShiftRealized(index + count, -count);
         ShiftRealized(newIndex, count);
@@ -1150,7 +1274,7 @@ public abstract class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiScroll
         // relayouts of the same frame.
         var racing = _racing;
         var flingAhead = flinging && !racing ? Math.Min(Math.Abs(_velocity) * FlingLookahead, 2 * length) : 0;
-        var ahead = racing ? 0 : _prefetchFactor * length + flingAhead;
+        var ahead = racing ? 0 : (_prefetchDistance >= 0 ? _prefetchDistance : _prefetchFactor * length) + flingAhead;
         var behind = racing ? 0 : _prefetchBehindFactor * length;
         var (down, up) = _direction >= 0 ? (ahead, behind) : (behind, ahead);
         var release = Math.Max(_releaseFactor * length, Math.Max(ahead, behind) + length / 2);
@@ -1578,11 +1702,13 @@ public abstract class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiScroll
     #region Scrolling to an item
 
     /// <summary>
-    /// Scrolls the innermost vertical scroller around this layout so the item at <paramref name="index"/> shows at
-    /// <paramref name="position"/> (<see cref="ScrollToPosition.MakeVisible"/> scrolls only when it is not fully visible),
-    /// animated on the render thread or at once. The item is measured first; items between are estimated, and the item
-    /// keeps its place on screen while they are measured on the way, so it ends where asked. Before the first layout the
-    /// request waits for it; a newer scroll or a touch cancels the task. Without a vertical scroller nothing happens.
+    /// Scrolls the innermost scroller along the stack's axis around this layout (vertical; horizontal for a horizontal
+    /// stack) so the item at <paramref name="index"/> shows at <paramref name="position"/>
+    /// (<see cref="ScrollToPosition.MakeVisible"/> scrolls only when it is not fully visible), animated on the render thread
+    /// or at once. The item is measured first when its size is not known. Items between are estimated unless their sizes
+    /// are known from <see cref="ItemExtent"/> or <see cref="QueryItemSize"/> (then the jump is exact); the item keeps its
+    /// place on screen while estimated items are measured on the way, so it ends where asked. Before the first layout the
+    /// request waits for it; a newer scroll or a touch cancels the task. Without such a scroller nothing happens.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="index"/> is not an item, or <paramref name="position"/> is not defined.</exception>
     public Task ScrollToIndex(int index, ScrollToPosition position = ScrollToPosition.MakeVisible, bool animated = true) =>

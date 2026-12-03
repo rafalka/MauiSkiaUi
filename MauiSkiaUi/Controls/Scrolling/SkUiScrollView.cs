@@ -389,7 +389,16 @@ public class SkUiScrollView : SkUiContentView, ISkUiScrollHost, ISkUiViewportIns
         CancelInteraction();
         Scroller.ClearOverscroll();
         Scroller.Orientation = value;
+        OnOrientationApplied(value);
         InvalidateMeasureOverride();
+    }
+
+    /// <summary>
+    /// <see cref="Orientation"/> changed (after the scroller took it): a scroll view built around its content follows it
+    /// (<see cref="SkUiVirtualScrollView"/>'s stack). May run before the subclass's constructor (implicit styles).
+    /// </summary>
+    private protected virtual void OnOrientationApplied(ScrollOrientation value)
+    {
     }
 
     /// <summary>MAUI's scroll view reads <see cref="SafeAreaRegions.Default"/> (on iOS, the platform's content insets); drawn, it is edge to edge.</summary>

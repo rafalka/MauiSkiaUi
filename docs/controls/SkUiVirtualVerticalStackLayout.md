@@ -1,6 +1,6 @@
-# SkUiVirtualVerticalStackLayout / SkUiVirtualScrollView / SkUiVirtualVerticalStackLayoutBase
+# SkUiVirtualVerticalStackLayout / SkUiVirtualHorizontalStackLayout / SkUiVirtualScrollView / SkUiVirtualVerticalStackLayoutBase
 
-A vertical stack whose item views are created on demand: only the items near what its scrollers show exist. Long lists, feeds and logs stay on one drawn surface without a view per item (FR-21, indexed mode).
+A vertical or horizontal stack whose item views are created on demand: only the items near what its scrollers show exist. Long lists, feeds, logs and strips stay on one drawn surface without a view per item (FR-21, indexed mode). `SkUiVirtualHorizontalStackLayout` is the same stack laid out from left to right ([Horizontal](#horizontal)); everything below holds for it along X.
 
 **`SkUiVirtualVerticalStackLayout` needs a drawn scroller above it.** It does not scroll itself; it follows the `SkUiScrollView`s around it. Use `SkUiVirtualScrollView` (a scroll view with one inside) for a plain list, or put the layout inside your own `SkUiScrollView` (see [Which one](#which-one)).
 
@@ -10,11 +10,11 @@ A vertical stack whose item views are created on demand: only the items near wha
 
 - **Visible window.** The layout's window is what its ancestor scrollers can show: the intersection of every ancestor `SkUiScrollView`'s viewport (and the surface), in the layout's own coordinates. So the layout works as a scroller's content, below a header or other content in a scrolled page, or inside another scrolled list, and only realizes what could be visible.
 - **Indexed extent.** Every item keeps its index and its place in the content: the layout is as tall as all items together, so the scroll offset, the scroll bar and `ScrollToIndex` keep their meaning.
-- **Sizes.** Each item may have a different height. Realized items are measured (against the layout's width, with an unconstrained height); their heights are kept after they are released. Items never measured are estimated: `EstimatedItemSize`, or else the average height measured so far. `ItemExtent` gives every item one height: the fast path, where positions need no measuring and nothing is estimated.
+- **Sizes.** Each item may have a different height. Realized items are measured (against the layout's width, with an unconstrained height); their heights are kept after they are released. Items never measured are estimated: `EstimatedItemSize`, or else the average height measured so far. `ItemExtent` gives every item one height: the fast path, where positions need no measuring and nothing is estimated. `QueryItemSize` lets the app give each item its height up front ([Sizes from the app](#sizes-from-the-app)).
 - **Scroll anchoring.** When items before the first visible one change height (measured for the first time while scrolling up, an image loaded, inserted or removed), the scroll offset moves by the same amount, so what shows stays in place. This also works during a fling or an animated scroll on the render thread: the correction reaches the running motion with the frame that brings the new layout, and the motion continues from it. While the start of the list shows, nothing is anchored (inserted items at the top push the others down).
-- **Prefetch and budget.** Visible items are created at once. Items up to `PrefetchFactor` viewport lengths ahead (in the scroll direction; while a fling runs, further by the distance it is about to travel) and `PrefetchBehindFactor` behind are created before they show, within a UI-thread time budget per frame (at least one item per frame) that is chosen automatically from the measured frame rate, item cost and scroll speed; the rest continues on the next frames.
+- **Prefetch and budget.** Visible items are created at once. Items up to `PrefetchFactor` viewport lengths (or `PrefetchDistance` DIPs) ahead (in the scroll direction; while a fling runs, further by the distance it is about to travel) and `PrefetchBehindFactor` behind are created before they show, within a UI-thread time budget per frame (at least one item per frame) that is chosen automatically from the measured frame rate, item cost and scroll speed; the rest continues on the next frames.
 - **Release and recycling.** Items further than `ReleaseFactor` viewport lengths from the window are released. Template views go back to a pool per template (per `DataTemplateSelector` result) and are rebound to another item (`BindingContext`) instead of being created again. Views waiting for reuse keep their last item as binding context until rebound (as MAUI's `CollectionView`); replacing `ItemsSource` clears them. `ItemFactory` views are not recycled: `ScrollToIndex` to an item not measured yet creates one only to measure it. Scrolling never re-records or remeasures items that stay; an item that changes size by itself (its content changed) is measured again in the next layout.
-- **Collection changes.** With an `INotifyCollectionChanged` source, inserts, removes, moves and replacements realize or release only the items they touch; the rest keep their views and sizes, and moved items keep their measured sizes. A change raised without its index (an `Add` at -1) starts over. The source is listened to weakly: a long-lived collection does not keep the layout alive.
+- **Collection changes.** With an `INotifyCollectionChanged` source, inserts, removes, moves and replacements realize or release only the items they touch; the rest keep their views and sizes (sizes from `QueryItemSize` are asked for again where an index changed), and moved items keep their measured sizes. A change raised without its index (an `Add` at -1) starts over. The source is listened to weakly: a long-lived collection does not keep the layout alive.
 - **Items are ordinary drawn children:** taps, buttons, nested carousels and screen readers work as anywhere else; scrolling is the ancestor scroller's.
 
 ## How to use
@@ -64,8 +64,10 @@ Item views that take their data from the binding context in `OnBindingContextCha
 | `ItemExtent` | 0 | When positive, the height of every item (fast path) |
 | `EstimatedItemSize` | 0 | Height assumed for items not measured yet; 0: the average measured height |
 | `PrefetchFactor` | 1 | Viewport lengths created ahead of the window, in the scroll direction (plus a running fling's travel) |
+| `PrefetchDistance` | -1 | When 0 or more, DIPs created ahead of the window instead of `PrefetchFactor`'s viewport lengths (the same distance in every viewport); -1: the factor. `SetPrefetchDistance` |
 | `PrefetchBehindFactor` | 0.5 | Viewport lengths kept created behind the window |
 | `ReleaseFactor` | 2 | Items further than this many viewport lengths are released (never closer than the prefetch distance plus half a viewport); `∞` keeps every created item |
+| `QueryItemSize` | `null` | `Func<int, object?, double>`: an item's height (width when horizontal) from its index and item, or `NaN` to measure it; see [Sizes from the app](#sizes-from-the-app). `SetQueryItemSize` |
 | `PrefetchBudget` | `null` (automatic) | UI-thread time per frame for prefetch (at least one item per frame); leave it automatic |
 | `RemainingItemsThreshold` | -1 | When what shows changes and the last item in the uncovered band (see below) is this close to the end, `RemainingItemsThresholdReached` is raised and `RemainingItemsThresholdReachedCommand` (+ `…Parameter`) runs, once per item count |
 | `ItemCount`, `FirstVisibleIndex`, `LastVisibleIndex` | | Read-only; the visible indices raise `PropertyChanged`. They count items showing under views drawn over the scroller |
@@ -74,7 +76,7 @@ Item views that take their data from the binding context in `OnBindingContextCha
 | `ItemRealized`, `ItemReleased` | | `SkUiVirtualItemEventArgs`: `Index`, `View`, `Item` |
 | `VisibleRangeChanged` | | `SkUiVisibleRangeChangedEventArgs`: `FirstVisibleIndex`, `LastVisibleIndex` |
 
-`SkUiVirtualScrollView` is a vertical `SkUiScrollView` whose content is the layout (`Items`; setting another `Content` throws, and one set through a binding or `SetValue` is put back with a trace line), and keeps everything a scroll view has (scroll bars, overscroll, snap points, `Scrolled`). In XAML its content is the `ItemTemplate`.
+`SkUiVirtualScrollView` is an `SkUiScrollView` (vertical unless its `Orientation` says otherwise, see [Horizontal](#horizontal)) whose content is the layout (`Items`; setting another `Content` throws, and one set through a binding or `SetValue` is put back with a trace line), and keeps everything a scroll view has (scroll bars, overscroll, snap points, `Scrolled`). In XAML its content is the `ItemTemplate`.
 
 Both implement **`ISkUiVirtualList`**: the list members above except `Padding` (the scroll view has its own) and the fluent setters. The scroll view forwards each of them to `Items`, and declares its bindable properties from the layout's (same names, types, defaults and validation), so the two cannot drift apart; a test checks every member of the interface. `ISkUiVirtualList` extends **`ISkUiItemsView`**, the members every list has (all but the item factories and the realized / released events), which [`SkUiCollectionView`](SkUiCollectionView.md) implements too, under the same names. Code that only configures or follows a list can take an `ISkUiItemsView` (any of the three) or an `ISkUiVirtualList`.
 
@@ -101,6 +103,34 @@ Creating an item view (inflating its template, binding, measuring) runs on the U
 - **Falling behind:** when items had to be created as they came into view during a scroll, the next budgets are doubled (up to 4×), then relax again.
 
 **Fixed.** Setting a `TimeSpan` replaces the automatic budget: `TimeSpan.Zero` creates one prefetched item per frame (deterministic steps, tests); a large value creates everything ahead in one frame. The **SkUiVirtualVerticalStackLayout** demo page shows the item cost, the budget in use and the frame length in its status line.
+
+### Sizes from the app
+
+`QueryItemSize` gives items their length along the stack before they are created: return the height (the width in a horizontal stack) for an index and its item (the `ItemsSource` item; `null` for factory items), or `double.NaN` to measure that item. Every item's size is then known up front, so the extent, the scroll bar and `ScrollToIndex` are exact in a list of items of different sizes from the first frame: no estimate, no correction on the way, no item measured only to scroll past it. Items are measured and arranged at that size, as with `ItemExtent`, whatever their views would measure.
+
+```csharp
+var chat = new SkUiVirtualScrollView { ItemsSource = messages, ItemTemplate = bubble }
+    .SetQueryItemSize((_, item) => item is Message { Kind: MessageKind.Photo } ? 220 : double.NaN); // photos: known; text: measured
+```
+
+It is asked for every item when the items are replaced or the sizes forgotten (the property set, a new width, `ItemExtent` or the orientation changed), for the items whose indices a change moved (an insert or a removal from its index on, a move between its two places) and for replaced items, as an item is realized, and by `RemeasureItem` for an item that is not realized. Each of these can ask once per item, so keep it a lookup or a calculation (no view), all the more in long lists whose width animates or whose start changes often; call `RemeasureItem(index)` when the size it gives for an item changes. Negative and infinite results count as `NaN`; `ItemExtent` takes precedence. `SkUiVirtualScrollView` forwards it (a CLR property, not bindable, as `ItemFactory`).
+
+### Horizontal
+
+`SkUiVirtualHorizontalStackLayout` lays the items out from left to right (from right to left in right-to-left layouts) inside a horizontal `SkUiScrollView`; `SkUiVirtualScrollView` does the same when its `Orientation` is `Horizontal` (`Vertical`, `Both` and `Neither` stack vertically; changing it forgets the measured sizes):
+
+```xml
+<sk:SkUiScrollView Orientation="Horizontal" HeightRequest="160">
+  <sk:SkUiVirtualHorizontalStackLayout ItemsSource="{Binding Photos}" ItemSpacing="8"
+                                       ItemTemplate="{StaticResource PhotoCard}" />
+</sk:SkUiScrollView>
+
+<sk:SkUiVirtualScrollView Orientation="Horizontal" ItemsSource="{Binding Photos}" HeightRequest="160">
+  <DataTemplate><local:PhotoCard /></DataTemplate>
+</sk:SkUiVirtualScrollView>
+```
+
+Along X: `ItemExtent`, `EstimatedItemSize` and `QueryItemSize` are widths, the prefetch and release distances are horizontal, and `ScrollToIndex` scrolls the innermost horizontal scroller. Items are measured at the layout's height; given no height (in a vertical stack), the layout is as tall as its tallest realized item. It derives from `SkUiVirtualVerticalStackLayout` (its items, template, factory and events), so its fluent setters return that type. MAUI's `HorizontalStackLayout` is not virtualized; a horizontal `CollectionView` maps to this stack or to [`SkUiCollectionView`](SkUiCollectionView.md) with `Orientation="Horizontal"`.
 
 ## Under drawn bars
 
@@ -154,9 +184,10 @@ Use it like the built-in layout, inside a drawn scroller (`<sk:SkUiScrollView><l
 
 ## Limits
 
-- Vertical only; horizontal lists, `InfiniteFeed` and `Loop` modes (FR-21 B / Loop) are later.
+- `InfiniteFeed` and `Loop` modes (FR-21 B / Loop) are later (1.20's cut line).
 - No Core twin (`SkUiCoreVirtualVerticalStackLayout`) yet.
-- A virtual layout inside a horizontal scroller realizes items by the vertical window only.
+- Across its axis the window is not checked: a horizontal strip scrolled out of view in a vertical page keeps the items of its own window realized (and the same for a vertical list in a horizontal pager).
+- `PrefetchDistance` and `QueryItemSize` are not in `ISkUiItemsView` / `ISkUiVirtualList` (adding interface members would break the 1.x API); the collection view has `PrefetchDistance` but no `QueryItemSize` (its rows are not its items).
 - The first layout does not know where the layout will be placed: it realizes as if at the top of its scroller's viewport (a little more than needed below a header).
 - `ScrollToIndex` with an animation through many estimated items keeps the target exact by moving the offset as items are measured; the content passing by can jump slightly during such a jump.
 
@@ -171,4 +202,4 @@ All SkiaUi controls inherit [`SkUiView`](SkUiView.md) behavior:
 
 ## Related
 
-Gallery: `VirtualScrollViewDemoPage` (next to MAUI's `CollectionView`), `VirtualVerticalStackLayoutDemoPage` (a feed below a header and a carousel; paged or endless). Tests: `VirtualVerticalStackLayoutTests`; leak scenario `VirtualListScrolled`; benchmark `virtual-fling`.
+Gallery: `VirtualScrollViewDemoPage` (next to MAUI's `CollectionView`), `VirtualVerticalStackLayoutDemoPage` (a feed below a header and a carousel; paged or endless), `VirtualHorizontalStackLayoutDemoPage` (a strip of cards of different widths, queried or measured; right to left). Tests: `VirtualVerticalStackLayoutTests`, `VirtualHorizontalStackLayoutTests`, `VirtualStackSizingTests`; leak scenarios `VirtualListScrolled`, `VirtualHorizontalListScrolled`; benchmark `virtual-fling`.

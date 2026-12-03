@@ -143,6 +143,9 @@ public partial class SkUiCollectionView : SkUiView, ISkUiItemsView, ISkUiRefresh
     /// <summary>Bindable property for <see cref="PrefetchFactor"/>.</summary>
     public static readonly BindableProperty PrefetchFactorProperty = ForwardedToItems(SkUiVirtualVerticalStackLayoutBase.PrefetchFactorProperty, SkUiValidate.NonNegative);
 
+    /// <summary>Bindable property for <see cref="PrefetchDistance"/>.</summary>
+    public static readonly BindableProperty PrefetchDistanceProperty = ForwardedToItems(SkUiVirtualVerticalStackLayoutBase.PrefetchDistanceProperty, SkUiVirtualVerticalStackLayoutBase.IsValidPrefetchDistance);
+
     /// <summary>Bindable property for <see cref="PrefetchBehindFactor"/>.</summary>
     public static readonly BindableProperty PrefetchBehindFactorProperty = ForwardedToItems(SkUiVirtualVerticalStackLayoutBase.PrefetchBehindFactorProperty, SkUiValidate.NonNegative);
 
@@ -182,6 +185,9 @@ public partial class SkUiCollectionView : SkUiView, ISkUiItemsView, ISkUiRefresh
 
     /// <inheritdoc cref="SkUiVirtualVerticalStackLayoutBase.PrefetchFactor" />
     public double PrefetchFactor { get => (double)GetValue(PrefetchFactorProperty); set => SetValue(PrefetchFactorProperty, value); }
+
+    /// <inheritdoc cref="SkUiVirtualVerticalStackLayoutBase.PrefetchDistance" />
+    public double PrefetchDistance { get => (double)GetValue(PrefetchDistanceProperty); set => SetValue(PrefetchDistanceProperty, value); }
 
     /// <inheritdoc cref="SkUiVirtualVerticalStackLayoutBase.PrefetchBehindFactor" />
     public double PrefetchBehindFactor { get => (double)GetValue(PrefetchBehindFactorProperty); set => SetValue(PrefetchBehindFactorProperty, value); }
