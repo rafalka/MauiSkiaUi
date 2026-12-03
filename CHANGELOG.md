@@ -23,6 +23,10 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 - **Rating (1.20 R2):** `SkUiRating` and its Core twin `SkUiCoreRating`: `Maximum` stars filled up to `Value` (two-way), by whole items, halves or any value (`Precision`), picked by a tap or a drag, or `IsReadOnly` to show a score. Any shape through `Shape` (a MAUI `Geometry`; Core: `PathF`), sized by `ItemSize` and `Spacing`. Keys and screen readers step it by its precision (Page Up / Page Down by a whole item). Drawn by the look's `DrawRatingItem` (`RatingItemPainter`, `CreateRatingStar`, `DefaultRatingFilledColor` / `DefaultRatingEmptyColor`). See [SkUiRating.md](docs/controls/SkUiRating.md).
 - **Localizable strings for the new controls:** `SkUiStrings` gained `RangeStartText` and `RangeEndText` (the range slider's thumbs, "Minimum" / "Maximum"), `RangeValueFormat` ("{0} to {1}") and `RatingValueFormat` ("{0} of {1}").
 
+### Fixes
+
+- **Replacing the item a virtual list keeps in place no longer scrolls:** in `SkUiVirtualScrollView`, `SkUiCollectionView` (also the rows of a grid that reflow) and the vertical and horizontal virtual stacks, replacing the first visible item (or the item an animated `ScrollToIndex` goes to) moved the scroll offset by the new item's size, so the next item took its place on screen. The new item now keeps the old one's place; only the items after it move when its size differs.
+
 ## 1.19.1
 
 ### Fixes

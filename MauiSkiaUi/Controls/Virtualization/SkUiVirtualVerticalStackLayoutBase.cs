@@ -665,9 +665,13 @@ public abstract class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiScroll
         CheckRange(index, count);
         ChangeItems(() =>
         {
-            // In place: no other item's index changes, so only the new items are asked for their sizes.
-            Remove(index, count, shifts: false);
-            Insert(index, count, shifts: false);
+            // In place: no item's index changes, so only the new items are asked for their sizes, and the item kept in place
+            // keeps its index and start, also when it is one of the replaced items (the halves alone would move that place to
+            // the next item, and the next item past the new ones).
+            var anchor = CaptureAnchor();
+            Remove(index, count, replacing: true);
+            Insert(index, count, replacing: true);
+            Reanchor(anchor.Index, anchor.Start);
         });
     }
 
@@ -964,14 +968,17 @@ public abstract class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiScroll
 
     #region Collection changes
 
-    /// <summary>Inserts items; <paramref name="shifts"/>: the items after them move (not a replacement's second half).</summary>
-    private void Insert(int index, int count, bool shifts = true)
+    /// <summary>
+    /// Inserts items; <paramref name="replacing"/>: a replacement's second half, where the items after them do not move and
+    /// <see cref="ReplaceItems"/> keeps what shows in place.
+    /// </summary>
+    private void Insert(int index, int count, bool replacing = false)
     {
         index = Math.Clamp(index, 0, _sizes.Count);
-        var anchor = CaptureAnchor();
+        var anchor = replacing ? (Index: -1, Start: 0d) : CaptureAnchor();
         _sizes.Insert(index, count);
         // The inserted items, and those after them: their indices changed, and the query takes the index.
-        QuerySizes(index, shifts ? _sizes.Count - index : count);
+        QuerySizes(index, replacing ? count : _sizes.Count - index);
         ShiftRealized(index, count);
         // Items inserted inside the realized range are realized there, so the range stays contiguous.
         if (_realized.Count > 0 && index > _realized[0].Index && index <= _realized[^1].Index)
@@ -980,25 +987,31 @@ public abstract class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiScroll
             for (var offset = 0; offset < count; offset++)
                 RealizeInside(index + offset, position + offset);
         }
+        if (replacing)
+            return;
         if (anchor.Index >= index)
             anchor.Index += count;
         Reanchor(anchor.Index, anchor.Start);
     }
 
-    /// <summary>Removes items; <paramref name="shifts"/>: the items after them move (not a replacement's first half).</summary>
-    private void Remove(int index, int count, bool shifts = true)
+    /// <summary>
+    /// Removes items; <paramref name="replacing"/>: a replacement's first half, where the items after them do not move and
+    /// <see cref="ReplaceItems"/> keeps what shows in place.
+    /// </summary>
+    private void Remove(int index, int count, bool replacing = false)
     {
         count = Math.Min(count, _sizes.Count - index);
         if (count <= 0)
             return;
-        var anchor = CaptureAnchor();
+        var anchor = replacing ? (Index: -1, Start: 0d) : CaptureAnchor();
         for (var position = _realized.Count - 1; position >= 0; position--)
             if (_realized[position].Index >= index && _realized[position].Index < index + count)
                 ReleaseAt(position);
         _sizes.Remove(index, count);
-        if (shifts)
-            QuerySizes(index, _sizes.Count - index); // their indices changed
         ShiftRealized(index + count, -count);
+        if (replacing)
+            return;
+        QuerySizes(index, _sizes.Count - index); // their indices changed
         if (anchor.Index >= index + count)
             anchor.Index -= count;
         else if (anchor.Index >= index)

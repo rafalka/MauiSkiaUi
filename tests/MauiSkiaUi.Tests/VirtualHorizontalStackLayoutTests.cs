@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using Xunit;
 
 namespace MauiSkiaUi.Tests;
@@ -62,6 +63,23 @@ public class VirtualHorizontalStackLayoutTests
         Assert.Equal(9, stack.LastVisibleIndex);
         // Items fill the layout's height and follow each other along X.
         Assert.Equal(new Rect(150, 0, 50, 300), ((View)stack.GetRealizedView(3)!).Frame);
+    }
+
+    [Fact]
+    public void ReplacingTheFirstVisibleItemKeepsItInPlaceAlongX()
+    {
+        var columns = new ObservableCollection<Column>(Columns(100, _ => 100));
+        var (scroller, stack) = Strip(columns);
+        SkUiTestHelpers.Arrange(scroller, 500, 300);
+        scroller.ScrollTo(1050, 0);
+        SkUiTestHelpers.Arrange(scroller, 500, 300);
+
+        columns[10] = new Column(-1, 250);
+        SkUiTestHelpers.Arrange(scroller, 500, 300);
+
+        Assert.Equal(1050, scroller.ScrollX, 3);
+        Assert.Equal(-50, ScreenLeft(scroller, stack, 10), 3);
+        Assert.Equal(200, ScreenLeft(scroller, stack, 11), 3);
     }
 
     [Fact]

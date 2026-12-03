@@ -763,6 +763,73 @@ public class VirtualVerticalStackLayoutTests
         Assert.Equal(new Rect(0, 50, 300, 50), ((View)first!).Frame);
     }
 
+    [Theory]
+    [InlineData(100)]
+    [InlineData(250)]
+    [InlineData(40)]
+    public void ReplacingTheFirstVisibleItemKeepsItInPlace(double height)
+    {
+        var rows = new ObservableCollection<Row>(Rows(100, _ => 100));
+        var list = List(rows);
+        SkUiTestHelpers.Arrange(list, 300, 500);
+        list.ScrollTo(0, 1050);
+        SkUiTestHelpers.Arrange(list, 300, 500);
+        Assert.Equal(10, list.FirstVisibleIndex);
+
+        rows[10] = new Row(-1, height);
+        SkUiTestHelpers.Arrange(list, 300, 500);
+
+        // The new item takes the old one's place; only the items after it move when its size differs.
+        Assert.Equal(1050, list.ScrollY, 3);
+        Assert.Equal(height > 50 ? 10 : 11, list.FirstVisibleIndex); // a 40 DIP item at -50 no longer shows
+        Assert.Same(rows[10], ((BindableObject)list.Items.GetRealizedView(10)!).BindingContext);
+        Assert.Equal(-50, ScreenTop(list, 10), 3);
+        Assert.Equal(-50 + height, ScreenTop(list, 11), 3);
+    }
+
+    [Fact]
+    public void ReplacingItemsAboveTheViewportKeepsWhatShows()
+    {
+        var rows = new ObservableCollection<Row>(Rows(100, _ => 100));
+        var list = List(rows);
+        SkUiTestHelpers.Arrange(list, 300, 500);
+        list.ScrollTo(0, 1050);
+        SkUiTestHelpers.Arrange(list, 300, 500);
+        var shown = list.Items.GetRealizedView(10);
+
+        rows[2] = new Row(-1, 250);
+        rows[9] = new Row(-2, 40); // right above the viewport
+        SkUiTestHelpers.Arrange(list, 300, 500);
+
+        Assert.Same(shown, list.Items.GetRealizedView(10));
+        Assert.Equal(-50, ScreenTop(list, 10), 3);
+        Assert.Equal(1050 + 150 - 60, list.ScrollY, 3);
+    }
+
+    [Fact]
+    public void ReplacingTheItemAnAnimatedScrollGoesToKeepsItInPlace()
+    {
+        var rows = new ObservableCollection<Row>(Rows(100, _ => 100));
+        var list = List(rows);
+        using var surface = new SkUiTestSurface(list, 300, 500);
+        surface.Frame(0);
+        var task = list.ScrollToIndex(30, ScrollToPosition.Start, animated: true);
+        surface.Frame(16);
+        surface.Frame(32);
+        Assert.False(task.IsCompleted);
+        var scrollY = list.ScrollY;
+
+        // The item the scroll pins keeps its index and start: the scroll does not move by the new item's size.
+        rows[30] = new Row(-1, 250);
+        Assert.Equal(scrollY, list.ScrollY, 3);
+
+        for (var time = 48; time <= 2000 && !task.IsCompleted; time += 16)
+            surface.Frame(time);
+        Assert.True(task.IsCompletedSuccessfully);
+        Assert.Equal(0, ScreenTop(list, 30), 1);
+        Assert.Same(rows[30], ((BindableObject)list.Items.GetRealizedView(30)!).BindingContext);
+    }
+
     /// <summary>A list that raises Add without an index (allowed: the position is unknown).</summary>
     private sealed class UnindexedList : List<Row>, INotifyCollectionChanged
     {
