@@ -426,7 +426,7 @@ Animations of layout properties (`WidthRequest`, `HeightRequest`, `Margin`) and 
 
 - `CanReorderItems`, `CanMixGroups` and `ReorderCompleted`: same, from 1.3. As on MAUI, the item leaves its list (`RemoveAt`) and goes to its new place (`Insert`), so the source (or the group) must be an `IList` that can change; `ReorderCompleted` follows. A touch lifts the item with a long press, the mouse with a press and drag, and screen readers (TalkBack, VoiceOver) offer "Move up" / "Move down" on each item. A long press handled inside the item template fires first and keeps the touch. A hand-rolled drag handle (or a select mode on `LongPressedCommand` that reordering would take over) → mark the handle `sk:SkUiCollectionView.IsReorderHandle="True"` (1.9): a press on it lifts the item at once, and the rest of the item keeps its taps, long presses and scrolling.
 
-Plain lists can also use the lighter `SkUiVirtualScrollView` ([SkUiVirtualVerticalStackLayout.md](controls/SkUiVirtualVerticalStackLayout.md)).
+Plain lists can also use the lighter `SkUiVirtualScrollView` ([SkUiVirtualVerticalStackLayout.md](controls/SkUiVirtualVerticalStackLayout.md)); a plain horizontal list (`ItemsLayout="HorizontalList"`) → `SkUiVirtualScrollView Orientation="Horizontal"`, or `SkUiVirtualHorizontalStackLayout` inside a horizontal drawn scroller (1.20). Item sizes the app already knows (a chat's photo bubbles, fixed row kinds) → `QueryItemSize`, so scrolling to an item is exact.
 
 ## Edge-to-edge pages (`ContentInset`, `clipToPadding`)
 

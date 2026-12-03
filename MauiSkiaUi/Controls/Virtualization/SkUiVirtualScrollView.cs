@@ -4,12 +4,19 @@ using System.Windows.Input;
 namespace MauiSkiaUi;
 
 /// <summary>
-/// A vertical <see cref="SkUiScrollView"/> showing one <see cref="SkUiVirtualVerticalStackLayout"/>: the convenience control for
+/// An <see cref="SkUiScrollView"/> showing one <see cref="SkUiVirtualVerticalStackLayout"/>: the convenience control for
 /// a plain virtualized list. The layout is <see cref="Items"/> (and the scroll view's <see cref="SkUiContentView.Content"/>,
 /// which must not be replaced); the list members (<see cref="ISkUiVirtualList"/>) are forwarded to it, and its bindable
 /// properties are declared from the layout's (same names, types, defaults and validation). In XAML the element's content
 /// is the <see cref="ItemTemplate"/>.
 /// </summary>
+/// <remarks>
+/// Vertical by default. <see cref="SkUiScrollView.Orientation"/> sets the list's axis too:
+/// <see cref="ScrollOrientation.Horizontal"/> lays the items out from left to right (from right to left in right-to-left
+/// layouts), as <see cref="SkUiVirtualHorizontalStackLayout"/> does; <see cref="ScrollOrientation.Vertical"/>,
+/// <see cref="ScrollOrientation.Both"/> (items wider than the view pan sideways) and <see cref="ScrollOrientation.Neither"/>
+/// stack them vertically. Changing it forgets the measured item sizes.
+/// </remarks>
 [ContentProperty(nameof(ItemTemplate))]
 public class SkUiVirtualScrollView : SkUiScrollView, ISkUiVirtualList
 {
@@ -24,7 +31,7 @@ public class SkUiVirtualScrollView : SkUiScrollView, ISkUiVirtualList
         Content = Items;
     }
 
-    /// <summary>The virtual stack this view scrolls.</summary>
+    /// <summary>The virtual stack this view scrolls (horizontal while <see cref="SkUiScrollView.Orientation"/> is <see cref="ScrollOrientation.Horizontal"/>).</summary>
     // An initializer: the forwarded properties' callbacks can run before the constructor (MAUI applies app-level implicit styles inside its base constructor).
     public SkUiVirtualVerticalStackLayout Items { get; } = new();
 
@@ -59,6 +66,9 @@ public class SkUiVirtualScrollView : SkUiScrollView, ISkUiVirtualList
         SetValue(ContentProperty, Items);
     }
 
+    /// <inheritdoc />
+    private protected override void OnOrientationApplied(ScrollOrientation value) => Items.IsHorizontal = value == ScrollOrientation.Horizontal;
+
     /// <summary>
     /// A bindable property of this view for one of <see cref="Items"/>' (its name, type and default), whose changes are set on
     /// <see cref="Items"/>. Validated as the layout's, so a value the layout refuses is refused here too.
@@ -85,6 +95,9 @@ public class SkUiVirtualScrollView : SkUiScrollView, ISkUiVirtualList
 
     /// <summary>Bindable property for <see cref="PrefetchFactor"/>.</summary>
     public static readonly BindableProperty PrefetchFactorProperty = Forwarded(SkUiVirtualVerticalStackLayout.PrefetchFactorProperty, SkUiValidate.NonNegative);
+
+    /// <summary>Bindable property for <see cref="PrefetchDistance"/>.</summary>
+    public static readonly BindableProperty PrefetchDistanceProperty = Forwarded(SkUiVirtualVerticalStackLayout.PrefetchDistanceProperty, SkUiVirtualVerticalStackLayout.IsValidPrefetchDistance);
 
     /// <summary>Bindable property for <see cref="PrefetchBehindFactor"/>.</summary>
     public static readonly BindableProperty PrefetchBehindFactorProperty = Forwarded(SkUiVirtualVerticalStackLayout.PrefetchBehindFactorProperty, SkUiValidate.NonNegative);
@@ -122,6 +135,9 @@ public class SkUiVirtualScrollView : SkUiScrollView, ISkUiVirtualList
     /// <inheritdoc cref="SkUiVirtualVerticalStackLayoutBase.PrefetchFactor" />
     public double PrefetchFactor { get => (double)GetValue(PrefetchFactorProperty); set => SetValue(PrefetchFactorProperty, value); }
 
+    /// <inheritdoc cref="SkUiVirtualVerticalStackLayoutBase.PrefetchDistance" />
+    public double PrefetchDistance { get => (double)GetValue(PrefetchDistanceProperty); set => SetValue(PrefetchDistanceProperty, value); }
+
     /// <inheritdoc cref="SkUiVirtualVerticalStackLayoutBase.PrefetchBehindFactor" />
     public double PrefetchBehindFactor { get => (double)GetValue(PrefetchBehindFactorProperty); set => SetValue(PrefetchBehindFactorProperty, value); }
 
@@ -153,6 +169,9 @@ public class SkUiVirtualScrollView : SkUiScrollView, ISkUiVirtualList
 
     /// <inheritdoc cref="SkUiVirtualVerticalStackLayout.ItemFactoryCount" />
     public int? ItemFactoryCount { get => Items.ItemFactoryCount; set => Items.ItemFactoryCount = value; }
+
+    /// <inheritdoc cref="SkUiVirtualVerticalStackLayoutBase.QueryItemSize" />
+    public Func<int, object?, double>? QueryItemSize { get => Items.QueryItemSize; set => Items.QueryItemSize = value; }
 
     /// <inheritdoc cref="SkUiVirtualVerticalStackLayoutBase.ItemCount" />
     public int ItemCount => Items.ItemCount;
@@ -195,6 +214,17 @@ public class SkUiVirtualScrollView : SkUiScrollView, ISkUiVirtualList
         Items.SetItemFactory(factory, count);
         return this;
     }
+
+    /// <inheritdoc cref="SkUiVirtualVerticalStackLayoutBase.SetPrefetchDistance" />
+    public SkUiVirtualScrollView SetPrefetchDistance(double value)
+    {
+        SkUiVirtualVerticalStackLayoutBase.ThrowIfNotPrefetchDistance(value, nameof(value));
+        PrefetchDistance = value;
+        return this;
+    }
+
+    /// <summary>Sets <see cref="QueryItemSize"/> (same as the property setter).</summary>
+    public SkUiVirtualScrollView SetQueryItemSize(Func<int, object?, double>? value) { QueryItemSize = value; return this; }
 
     /// <summary>Sets <see cref="ItemsSource"/> (same as the property setter).</summary>
     public SkUiVirtualScrollView SetItemsSource(IEnumerable? value) { ItemsSource = value; return this; }

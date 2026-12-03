@@ -13,6 +13,13 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 
 ## Unreleased
 
+### New features
+
+- **Horizontal virtual stack (1.20 L1):** `SkUiVirtualHorizontalStackLayout`, the virtual stack laid out from left to right (right to left in right-to-left layouts) inside a horizontal `SkUiScrollView`, and `SkUiVirtualScrollView` following its `Orientation` (`Horizontal` lays its items out horizontally). See [SkUiVirtualVerticalStackLayout.md](docs/controls/SkUiVirtualVerticalStackLayout.md#horizontal).
+- **Virtual stack sizing (1.20 L2):**
+  - `PrefetchDistance` on the virtual stack, `SkUiVirtualScrollView` and `SkUiCollectionView`: how far ahead items are created, in DIPs, instead of `PrefetchFactor`'s viewport lengths (-1, the default, keeps the factor).
+  - `QueryItemSize` on the virtual stack and `SkUiVirtualScrollView`: the app gives items their size along the stack from their index and item (or `NaN` to measure), so lists of items of different sizes know their extent and scroll to an index exactly before the items are created. See [Sizes from the app](docs/controls/SkUiVirtualVerticalStackLayout.md#sizes-from-the-app).
+
 ## 1.19.0
 
 ### New features

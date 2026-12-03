@@ -36,7 +36,13 @@ public sealed class VirtualScrollViewDemoPage : ComponentDemoPage
             value => { _skia.ItemSpacing = value; ((LinearItemsLayout)_native.ItemsLayout).ItemSpacing = value; },
             () => _skia.ItemSpacing, () => ((LinearItemsLayout)_native.ItemsLayout).ItemSpacing);
         Number(nameof(SkUiVirtualScrollView.PrefetchFactor), 0, 3, 1, value => _skia.PrefetchFactor = value, () => _skia.PrefetchFactor);
+        // SkiaUi only: the prefetch distance in DIPs instead of viewport heights (-1: the factor).
+        Number(nameof(SkUiVirtualScrollView.PrefetchDistance), -1, 2000, -1, value => _skia.PrefetchDistance = value, () => _skia.PrefetchDistance, whole: true);
         Number(nameof(SkUiVirtualScrollView.ReleaseFactor), 0, 6, 2, value => _skia.ReleaseFactor = value, () => _skia.ReleaseFactor);
+        // SkiaUi only: the rows' heights known up front, so scrolling to an item lands exactly from the first frame.
+        Toggle("Heights from " + nameof(SkUiVirtualScrollView.QueryItemSize), false,
+            value => _skia.QueryItemSize = value ? static (_, item) => item is DemoRow row ? row.Height : double.NaN : null,
+            () => _skia.QueryItemSize is not null);
         var position = ScrollToPosition.Start;
         Choice(nameof(ScrollToPosition), Enum.GetValues<ScrollToPosition>(), ScrollToPosition.Start, value => position = value, () => position);
         ActionButton("Scroll to the middle item", () => ScrollBoth(_count / 2, position));

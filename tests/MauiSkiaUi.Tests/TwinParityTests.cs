@@ -313,7 +313,7 @@ public partial class TwinParityTests
     private static readonly HashSet<string> Unpaired = Flatten(
     [
         ("Collections and their virtualizing engines: Core has none (a Core list is a scroll view over a stack, or the carousel); FR-C1 keeps Core small", [
-            "SkUiCollectionView", "SkUiVirtualScrollView", "SkUiVirtualVerticalStackLayout", "SkUiVirtualVerticalStackLayoutBase",
+            "SkUiCollectionView", "SkUiVirtualScrollView", "SkUiVirtualVerticalStackLayout", "SkUiVirtualHorizontalStackLayout", "SkUiVirtualVerticalStackLayoutBase",
             "SkUiRefreshView", "SkUiSwipeView", "SkUiSwipeItemView",
         ]),
         ("SkUi-only by design: the sheet is SkUi* only (a Core sheet is on the backlog); hosted native views and MAUI templates have no Core meaning", [

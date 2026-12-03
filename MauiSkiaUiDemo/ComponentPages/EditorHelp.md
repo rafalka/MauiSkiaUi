@@ -466,6 +466,11 @@ align it in the viewport.
 
 Rows of four different heights instead of one: positions past the realized rows are estimated until they are measured.
 
+## VirtualScrollViewDemoPage.Heights from QueryItemSize
+
+SkiaUi only: `QueryItemSize` gives every row its height from its item before it is created, so the extent, the scroll bar
+and scrolling to the middle item are exact from the first frame, without measuring the rows on the way.
+
 ## VirtualScrollViewDemoPage.ItemExtent = 56
 
 SkiaUi only: `ItemExtent` declares every row 56 tall, so positions are known without measuring rows (the fastest scrolling
@@ -543,6 +548,15 @@ How long the demo's refresh (the `Command`) runs before it sets `IsRefreshing` b
 ## ShimmerRowsDemoPage.Loading
 
 `IsLoading` of every row's shimmer: the rows show their skeletons while it is on.
+
+## VirtualHorizontalStackLayoutDemoPage.Widths from QueryItemSize
+
+`QueryItemSize` gives every card its width from its photo before it is created: the extent and scrolling to the middle
+card are exact at once. Off, cards are measured as they come into view and the rest are estimated from their average.
+
+## VirtualHorizontalStackLayoutDemoPage.Right to left
+
+The scroller's `FlowDirection`: right to left, the first card is at the right edge and the strip scrolls towards the left.
 
 ## VirtualVerticalStackLayoutDemoPage.Source
 

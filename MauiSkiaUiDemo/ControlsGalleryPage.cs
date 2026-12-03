@@ -288,6 +288,14 @@ public sealed class ControlsGalleryPage : ContentPage
                 ItemsSource = Enumerable.Range(1, 1_000).Select(index => $"Row {index:N0}").ToList(), ItemTemplate = new DataTemplate(() => new ItemLabel())
             }
         }, 240, 120),
+        _ when type == typeof(SkUiVirtualHorizontalStackLayout) => Framed(new SkUiScrollView
+        {
+            Orientation = ScrollOrientation.Horizontal,
+            Content = new SkUiVirtualHorizontalStackLayout
+            {
+                ItemsSource = Enumerable.Range(1, 1_000).Select(index => $"Card {index:N0}").ToList(), ItemTemplate = new DataTemplate(() => new ItemLabel())
+            }
+        }, 240, 60),
 
         _ when type == typeof(SkUiCoreGrid) => Framed(CoreGridDemoPage.CreateHost(out _, out _, out _), 280, 160),
         _ when type == typeof(SkUiCoreDragger) => Framed(CoreDraggerDemoPage.CreateHost(out _, out _), 280, 160),

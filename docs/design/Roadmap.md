@@ -206,7 +206,7 @@ Additive only. Moved from 1.19 on 1 December 2026, decisions and step numbers un
 
 - **Phase 0, a device pass:** the 1.16–1.19 checks on the [verification backlog](#verification-backlog), first.
 - **Phase R, U, T, new controls:** range slider and rating (F6), autocomplete (F7, both layers), the pickers' tokens drawn as chips (and a token template, cut line inside the phase).
-- **Phase L, the virtual stack:** a public horizontal layout, `PrefetchDistance`, `QueryItemSize`, load-more in the engine; `VirtualScrollMode` and a Core twin (cut line).
+- **Phase L, the virtual stack:** a public horizontal layout, `PrefetchDistance`, `QueryItemSize` (L1–L2 done 3 December 2026: `SkUiVirtualHorizontalStackLayout`, `SkUiVirtualScrollView.Orientation`), load-more in the engine; `VirtualScrollMode` and a Core twin (cut line).
 - **Phase S, the sheet finished:** a platform pane title, overlay masks (covered native views frozen while a drawn overlay covers them); a Core sheet (cut line).
 
 ## Backlog (1.x)
@@ -223,7 +223,7 @@ Taken up when a real app needs it, roughly in this order within each area. Items
   - **Charts** (F4) in an optional `SkiaUi.Maui.Charts` package: sparkline, line, area and bar first; pie, donut, gauges, pan and zoom later.
   - **Chips** (F5, [1.18](#1180-the-sheet-chips-tab-headers-and-the-time-clock-screen-set-shipped), built), which the pickers' token display can then build on (it still draws its own tokens; planned for [1.20](#1200-value-inputs-lists-and-the-sheet-finished-planned)); **range slider and rating** (F6) and **autocomplete** (F7): planned for [1.20](#1200-value-inputs-lists-and-the-sheet-finished-planned).
   - **Lottie** (F8) in an optional `SkiaUi.Maui.Lottie` package on Skottie, drawn by the compositor.
-  - **Data grid** (F9): virtualized rows, frozen header and columns, sorting, column resize; waits for the virtual stack's horizontal layout.
+  - **Data grid** (F9): virtualized rows, frozen header and columns, sorting, column resize; waits for the virtual stack's Core twin (its horizontal layout shipped in 1.20).
   - **Backdrop blur** (F10): only if it holds 50 fps on the Galaxy S9.
 - **Badges on any drawn view** ([issue #162](https://github.com/rafalka/MauiSkiaUi/issues/162), design: [Badges.md](Badges.md)). A dot, count or short text, later an icon, set with `SkUiBadge` attached properties on any `SkUiView` or with a `SkUiCoreBadge` on any Core node. It is drawn in a new adornment pass outside the view's clips, so it can stick out past corners. The tab view, chip and avatar keep their badges and later share the drawing. Built for [1.19](#1190-colors-that-follow-the-system-and-badges-planned) (phase E: text and dot badges, [SkUiBadge.md](../controls/SkUiBadge.md)); icons, counts and motion later.
 
@@ -247,7 +247,7 @@ Taken up when a real app needs it, roughly in this order within each area. Items
 
 ### Lists and scrolling
 
-- Virtual stack: a public horizontal layout, `VirtualScrollMode` (`InfiniteFeed`, `Loop`), `PrefetchDistance`, `QueryItemSize`, a load-more hook with a placeholder, a Core twin: planned for [1.20](#1200-value-inputs-lists-and-the-sheet-finished-planned) (`VirtualScrollMode` and the Core twin past its cut line).
+- Virtual stack: `VirtualScrollMode` (`InfiniteFeed`, `Loop`), a load-more hook with a placeholder, a Core twin (the horizontal layout, `PrefetchDistance` and `QueryItemSize` are done): planned for [1.20](#1200-value-inputs-lists-and-the-sheet-finished-planned) (`VirtualScrollMode` and the Core twin past its cut line).
 - Scroll bars: the thumb shrinking during a bounce (iOS), repeated paging on a held track press; native overlays following a stretch.
 - Pull to refresh from other edges (render-thread effects linked to overscroll: [1.16](#1160-scroll-linked-effects-shipped)).
 - Markdown: long documents as virtualized rows, measuring and recording only the top-level blocks near the viewport (the first frame of a 100 KB document takes about 760 ms on the S9, [Performance.md](../Performance.md#markdown)). Not planned for now. Needs the virtual stack's Core twin or starts on `SkUiMarkdownView` only, and an opt-in way to scroll, since the view is as tall as its document today. Design notes: [1.8 plan, V2](../archive/ImplementationPlan-1.8.md#phase-v--long-documents).
