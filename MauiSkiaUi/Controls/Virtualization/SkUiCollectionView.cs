@@ -791,8 +791,10 @@ public partial class SkUiCollectionView : SkUiView, ISkUiItemsView, ISkUiRefresh
     /// <remarks>
     /// Items not measured yet count at an estimate (<see cref="EstimatedItemSize"/>, else the average of the measured ones),
     /// so with items of different sizes the value changes as items are measured, also while the list scrolls; with
-    /// <see cref="ItemExtent"/>, or <see cref="ItemSizingStrategy.MeasureFirstItem"/> once the first item is measured, it is exact. It raises no <c>PropertyChanged</c>, as on <see cref="SkUiScrollView"/>: read it
-    /// when needed, in <see cref="Scrolled"/> or after a layout.
+    /// <see cref="ItemExtent"/> it is exact, and with <see cref="ItemSizingStrategy.MeasureFirstItem"/> on an ungrouped list it
+    /// is exact once the first item is measured (before that, rows count at the estimate; a grouped list measures every row).
+    /// It raises no <c>PropertyChanged</c>, as on <see cref="SkUiScrollView"/>: read it when needed, in <see cref="Scrolled"/>
+    /// or after a layout.
     /// </remarks>
     public Size ContentSize => Scroller.ContentSize;
 
