@@ -862,22 +862,28 @@ public partial class DefaultSkUiLook : SkUiLook
             DrawRoundedBox(canvas, new SKRect(trackStart, top, thumbX, top + track), track / 2, slider.MinimumTrack, SKColors.Transparent, 0);
         if (slider.HasThumbImage)
             return; // the control draws the image
+        DrawSliderThumb(canvas, thumbX, bounds.MidY, slider.Thumb, slider.Pressed);
+    }
+
+    /// <summary>A <see cref="SkUiSliderStyle.Thumb"/> slider's thumb centered at (<paramref name="x"/>, <paramref name="y"/>), with its press halo.</summary>
+    private void DrawSliderThumb(SKCanvas canvas, float x, float y, SKColor color, float pressed)
+    {
+        var radius = SliderThumbRadius;
         if (SliderThumbInnerRadius > 0)
         {
             // Fluent's thumb: a white disc with a faint outline around a dot of the thumb's color.
-            canvas.DrawCircle(thumbX, bounds.MidY, radius, Paint(SKColors.White));
+            canvas.DrawCircle(x, y, radius, Paint(SKColors.White));
             var outline = Paint(SKColors.Transparent);
             Stroke(outline, new SKColor(0, 0, 0, 0x1A), 1);
-            canvas.DrawCircle(thumbX, bounds.MidY, radius - 0.5f, outline);
-            canvas.DrawCircle(thumbX, bounds.MidY, SliderThumbInnerRadius * (1 - 0.17f * slider.Pressed), Paint(slider.Thumb));
+            canvas.DrawCircle(x, y, radius - 0.5f, outline);
+            canvas.DrawCircle(x, y, SliderThumbInnerRadius * (1 - 0.17f * pressed), Paint(color));
             return;
         }
-        if (slider.Pressed > 0)
-            canvas.DrawCircle(thumbX, bounds.MidY, radius * (1 + 0.8f * slider.Pressed),
-                Paint(slider.Thumb.WithAlpha((byte)(slider.Thumb.Alpha / 5 * slider.Pressed))));
+        if (pressed > 0)
+            canvas.DrawCircle(x, y, radius * (1 + 0.8f * pressed), Paint(color.WithAlpha((byte)(color.Alpha / 5 * pressed))));
         // A circle, or a capsule as wide as SliderThumbWidth.
         var halfWidth = Math.Max(radius, SliderThumbWidth / 2);
-        var thumb = new SKRect(thumbX - halfWidth, bounds.MidY - radius, thumbX + halfWidth, bounds.MidY + radius);
+        var thumb = new SKRect(x - halfWidth, y - radius, x + halfWidth, y + radius);
         if (SliderThumbHasShadow)
         {
             var shadow = thumb;
@@ -885,7 +891,81 @@ public partial class DefaultSkUiLook : SkUiLook
             shadow.Offset(0, 1);
             canvas.DrawRoundRect(shadow, radius + 0.5f, radius + 0.5f, Paint(new SKColor(0, 0, 0, 40)));
         }
-        canvas.DrawRoundRect(thumb, radius, radius, Paint(slider.Thumb));
+        canvas.DrawRoundRect(thumb, radius, radius, Paint(color));
+    }
+
+    /// <inheritdoc />
+    protected override void DrawRangeSliderCore(SKCanvas canvas, SkUiRangeSliderPaint slider)
+    {
+        var bounds = slider.Bounds;
+        var travel = SliderThumbTravelInset;
+        var start = bounds.Left + travel;
+        var end = Math.Max(start, bounds.Right - travel);
+        var startX = start + (end - start) * Math.Clamp(slider.StartFraction, 0, 1);
+        var endX = Math.Max(startX, start + (end - start) * Math.Clamp(slider.EndFraction, 0, 1));
+        var trackStart = bounds.Left + SliderTrackInset;
+        var trackEnd = Math.Max(trackStart, bounds.Right - SliderTrackInset);
+        var track = SliderTrackHeight;
+        var top = bounds.MidY - track / 2;
+        if (SliderStyle == SkUiSliderStyle.Handle)
+        {
+            DrawHandleRangeSlider(canvas, slider, startX, endX, new SKRect(trackStart, top, trackEnd, top + track));
+        }
+        else
+        {
+            DrawRoundedBox(canvas, new SKRect(trackStart, top, trackEnd, top + track), track / 2, slider.OuterTrack, SKColors.Transparent, 0);
+            if (endX > startX)
+                DrawRoundedBox(canvas, new SKRect(startX, top, endX, top + track), 0, slider.RangeTrack, SKColors.Transparent, 0);
+            // The thumb the keys move is drawn last (on top where they meet), with a halo while the focus ring shows.
+            var endOnTop = slider.FocusedThumb != 1;
+            DrawSliderThumb(canvas, endOnTop ? startX : endX, bounds.MidY, slider.Thumb, Math.Max(endOnTop ? slider.StartPressed : slider.EndPressed,
+                slider.FocusedThumb == (endOnTop ? 1 : 2) ? 0.6f : 0));
+            DrawSliderThumb(canvas, endOnTop ? endX : startX, bounds.MidY, slider.Thumb, Math.Max(endOnTop ? slider.EndPressed : slider.StartPressed,
+                slider.FocusedThumb == (endOnTop ? 2 : 1) ? 0.6f : 0));
+        }
+    }
+
+    /// <summary>
+    /// Material 3's range slider: the active track between the handles (gaps around each), the inactive tracks outside with stop
+    /// dots at their ends, and two bar handles that narrow while pressed (or while the keys move them).
+    /// </summary>
+    private void DrawHandleRangeSlider(SKCanvas canvas, SkUiRangeSliderPaint slider, float startX, float endX, SKRect track)
+    {
+        var outer = track.Height / 2;
+        var handle = SliderHandleSize;
+        var half = (float)handle.Width / 2;
+        var gap = SliderHandleGap;
+        var before = startX - half - gap;
+        if (before > track.Left)
+        {
+            DrawRoundedBox(canvas, new SKRect(track.Left, track.Top, before, track.Bottom),
+                new CornerRadius(outer, HandleTrackInnerRadius, outer, HandleTrackInnerRadius), slider.OuterTrack, SKColors.Transparent, 0);
+            var dot = track.Left + outer;
+            if (before - dot > outer)
+                canvas.DrawCircle(dot, track.MidY, 2, Paint(slider.RangeTrack));
+        }
+        var activeStart = startX + half + gap;
+        var activeEnd = endX - half - gap;
+        if (activeEnd > activeStart)
+            DrawRoundedBox(canvas, new SKRect(activeStart, track.Top, activeEnd, track.Bottom), HandleTrackInnerRadius, slider.RangeTrack, SKColors.Transparent, 0);
+        var after = endX + half + gap;
+        if (after < track.Right)
+        {
+            DrawRoundedBox(canvas, new SKRect(after, track.Top, track.Right, track.Bottom),
+                new CornerRadius(HandleTrackInnerRadius, outer, HandleTrackInnerRadius, outer), slider.OuterTrack, SKColors.Transparent, 0);
+            var dot = track.Right - outer;
+            if (dot - after > outer)
+                canvas.DrawCircle(dot, track.MidY, 2, Paint(slider.RangeTrack));
+        }
+        var height = (float)handle.Height / 2;
+        Handle(startX, Math.Max(slider.StartPressed, slider.FocusedThumb == 1 ? 1f : 0));
+        Handle(endX, Math.Max(slider.EndPressed, slider.FocusedThumb == 2 ? 1f : 0));
+
+        void Handle(float x, float pressed)
+        {
+            var width = half * (1 - 0.5f * pressed);
+            canvas.DrawRoundRect(new SKRect(x - width, track.MidY - height, x + width, track.MidY + height), width, width, Paint(slider.Thumb));
+        }
     }
 
     /// <summary>The inner corner radius of a <see cref="SkUiSliderStyle.Handle"/> slider's track parts at the handle, DIPs.</summary>

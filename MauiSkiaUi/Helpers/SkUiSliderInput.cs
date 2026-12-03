@@ -151,6 +151,9 @@ internal sealed class SkUiSliderGestureRecognizer : SkUiGestureRecognizer
     internal required Action Ended { get; init; }
     internal required Action<Point> Tapped { get; init; }
 
+    /// <summary>A pointer went down (local position), before it is known to be a drag or a tap (the range slider picks its thumb).</summary>
+    internal Action<Point>? Pressed { get; init; }
+
     /// <summary>Whether a drag is in progress.</summary>
     internal bool IsDragging => _active;
 
@@ -168,6 +171,7 @@ internal sealed class SkUiSliderGestureRecognizer : SkUiGestureRecognizer
         _pointer = pointer.Id;
         _start = pointer.Position;
         _active = false;
+        Pressed?.Invoke(Local(pointer));
         return true;
     }
 

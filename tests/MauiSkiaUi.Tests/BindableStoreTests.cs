@@ -26,6 +26,8 @@ public class BindableStoreTests
         Assert.Equal("b", Bound(new SkUiLabel { Text = "a" }, SkUiLabel.TextProperty, "b"));
         Assert.Equal(Colors.Red.ToString(), Bound(new SkUiSwitch(), SkUiSwitch.OnColorProperty, Colors.Red));
         Assert.Equal("0.5", Bound(new SkUiSlider(), SkUiSlider.ValueProperty, 0.5).Replace(',', '.'));
+        Assert.Equal("0.5", Bound(new SkUiRangeSlider(), SkUiRangeSlider.RangeEndProperty, 0.5).Replace(',', '.'));
+        Assert.Equal("3", Bound(new SkUiRating(), SkUiRating.ValueProperty, 2.6)); // coerced to whole items
         Assert.Equal("1", Bound(new SkUiProgressBar(), SkUiProgressBar.ProgressProperty, 3d)); // coerced, as MAUI
         Assert.Equal("True", Bound(new SkUiCheckBox(), SkUiToggleControl.IsCheckedProperty, true));
         Assert.Equal("Horizontal", Bound(new SkUiScrollView(), SkUiScrollView.OrientationProperty, ScrollOrientation.Horizontal));
@@ -49,6 +51,13 @@ public class BindableStoreTests
         Assert.Equal((10d, 10d), (slider.Maximum, slider.Value));
         slider.SetMaximum(30);
         Assert.Equal(20d, slider.Value); // the requested value comes back when the range widens
+        var range = new SkUiRangeSlider().SetMaximum(10).SetRangeStart(4).SetRangeEnd(20);
+        Assert.Equal((4d, 10d), ((double)range.GetValue(SkUiRangeSlider.RangeStartProperty), (double)range.GetValue(SkUiRangeSlider.RangeEndProperty)));
+        range.SetMaximum(30);
+        Assert.Equal(20d, range.RangeEnd);
+        var rating = new SkUiRating().SetMaximum(3).SetRatingValue(5);
+        Assert.Equal(3d, (double)rating.GetValue(SkUiRating.ValueProperty));
+        Assert.Throws<ArgumentOutOfRangeException>(() => rating.SetRatingValue(double.NaN));
         Assert.Throws<ArgumentOutOfRangeException>(() => label.SetFontSize(-1));
         Assert.Equal(label.FontSize, (double)label.GetValue(SkUiLabel.FontSizeProperty)); // an invalid value never reaches the store
     }

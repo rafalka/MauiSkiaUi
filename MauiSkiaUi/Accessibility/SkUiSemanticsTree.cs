@@ -21,6 +21,9 @@ internal interface ISkUiAccessibleNode : ISkUiRenderable
     /// <summary>Sets a range value (a slider moved by TalkBack or Narrator); returns whether it was done.</summary>
     bool SetSemanticsValue(double value);
 
+    /// <summary>Sets the range value of an adjustable drawn part (<see cref="SkUiSemanticsPart.Range"/>); returns whether it was done.</summary>
+    bool SetSemanticsPartValue(int part, double value) => false;
+
     /// <summary>Performs the named action at <paramref name="index"/> of <see cref="SkUiSemanticsInfo.CustomActions"/>; returns whether it was done.</summary>
     bool PerformSemanticsCustomAction(int index) => false;
 
@@ -480,7 +483,10 @@ internal sealed class SkUiSemanticsTree
                     Add(element, part);
         }
 
-        /// <summary>The control's drawn parts that show (<see cref="SkUiSemanticsInfo.Parts"/>) as button elements, in surface DIPs.</summary>
+        /// <summary>
+        /// The control's drawn parts that show (<see cref="SkUiSemanticsInfo.Parts"/>) as button elements, or slider elements for
+        /// parts with a range, in surface DIPs.
+        /// </summary>
         private List<SkUiSemanticsNode>? NewPartNodes(ISkUiAccessibleNode source, SKMatrix toRoot, SKRect visible)
         {
             if (_info.Parts is not { Count: > 0 } infoParts)
@@ -498,11 +504,15 @@ internal sealed class SkUiSemanticsTree
                     Source = source,
                     PartIndex = part.Index,
                     Bounds = new Rect(bounds.Left, bounds.Top, bounds.Width, bounds.Height),
-                    Role = SkUiSemanticsRole.Button,
+                    Role = part.Range is null ? SkUiSemanticsRole.Button : SkUiSemanticsRole.Slider,
                     Label = part.Label,
                     Value = Clean(part.Value),
+                    Range = part.Range,
+                    IsHorizontal = part.Range is not null && _info.IsHorizontal,
                     IsEnabled = _info.IsEnabled && part.IsEnabled,
-                    Actions = SkUiSemanticsActions.Activate,
+                    Actions = part.Range is null ? SkUiSemanticsActions.Activate
+                        : part.Range.Value.Maximum > part.Range.Value.Minimum ? SkUiSemanticsActions.Increment | SkUiSemanticsActions.Decrement
+                        : SkUiSemanticsActions.None,
                     AutomationId = string.IsNullOrWhiteSpace(_info.AutomationId) ? null : _info.AutomationId + part.AutomationIdSuffix
                 });
             }
@@ -529,7 +539,8 @@ internal sealed class SkUiSemanticsTree
                 return true;
             return info.Role switch
             {
-                SkUiSemanticsRole.None => info.Actions != SkUiSemanticsActions.None || info.HasCustomActions,
+                // A group of drawn parts (a range slider's thumbs): the parts are elements under it.
+                SkUiSemanticsRole.None => info.Actions != SkUiSemanticsActions.None || info.HasCustomActions || info.Parts is { Count: > 0 },
                 SkUiSemanticsRole.Text => text is not null || info.Actions != SkUiSemanticsActions.None,
                 // Decorative unless described: by semantic properties, or by its own text (an avatar's name).
                 SkUiSemanticsRole.Image => text is not null || info.Actions != SkUiSemanticsActions.None,

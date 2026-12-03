@@ -54,6 +54,16 @@ internal interface ISkUiKeyHandler
 }
 
 /// <summary>
+/// A focusable node with stops of its own that Tab walks before focus leaves it (a range slider's thumbs): told, once Tab has
+/// focused it, which way focus came in, so Tab reaches its first stop and Shift+Tab its last.
+/// </summary>
+internal interface ISkUiTabEntry
+{
+    /// <summary>Focus arrives by Tab (<paramref name="forward"/>) or Shift+Tab.</summary>
+    void OnTabEntered(bool forward);
+}
+
+/// <summary>
 /// A focusable node whose parts are not focusable themselves (a collection view's items): focus asked for inside it (a press
 /// with <see cref="SkUiFocusManager.PointerPressFocuses"/>, a UI Automation client focusing an item) focuses the node with
 /// that part as its current one.
@@ -232,8 +242,8 @@ internal sealed class SkUiFocusManager(SkUiView root)
             BuildOrder();
             var first = _order.Count == 0 ? null : direction ? _order[0] : _order[^1];
             _order.Clear();
-            if (first is not null)
-                Focus(first, ring: true);
+            if (first is not null && Focus(first, ring: true))
+                (first as ISkUiTabEntry)?.OnTabEntered(direction);
         }
         return _focused is not null;
     }
@@ -502,7 +512,10 @@ internal sealed class SkUiFocusManager(SkUiView root)
     public bool MoveFocus(bool forward)
     {
         var target = NextInOrder(forward);
-        return target is not null && Focus(target, ring: true);
+        if (target is null || !Focus(target, ring: true))
+            return false;
+        (target as ISkUiTabEntry)?.OnTabEntered(forward);
+        return true;
     }
 
     /// <summary>Whether Tab (<paramref name="forward"/>) or Shift+Tab would move the drawn focus rather than leave the surface.</summary>

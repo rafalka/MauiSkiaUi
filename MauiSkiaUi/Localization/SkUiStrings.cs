@@ -190,6 +190,24 @@ public class SkUiStrings
     /// </summary>
     public virtual string MoreEventsFormat { get; set => Set(ref field, value); } = "+{0}";
 
+    /// <summary>A range slider's start thumb, as screen readers read it (1.20). Default "Minimum".</summary>
+    public virtual string RangeStartText { get; set => Set(ref field, value); } = "Minimum";
+
+    /// <summary>A range slider's end thumb, as screen readers read it (1.20). Default "Maximum".</summary>
+    public virtual string RangeEndText { get; set => Set(ref field, value); } = "Maximum";
+
+    /// <summary>
+    /// A range slider's value as screen readers read it (1.20): a <c>string.Format</c> format with the start as <c>{0}</c> and the
+    /// end as <c>{1}</c>. Default "{0} to {1}".
+    /// </summary>
+    public virtual string RangeValueFormat { get; set => Set(ref field, value); } = "{0} to {1}";
+
+    /// <summary>
+    /// A rating's value as screen readers read it (1.20): a <c>string.Format</c> format with the value as <c>{0}</c> and the
+    /// maximum as <c>{1}</c>. Default "{0} of {1}".
+    /// </summary>
+    public virtual string RatingValueFormat { get; set => Set(ref field, value); } = "{0} of {1}";
+
     /// <summary>A calendar's button to the previous page (month, year, …), as screen readers read it. Default "Previous".</summary>
     public virtual string PreviousText { get; set => Set(ref field, value); } = "Previous";
 

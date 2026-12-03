@@ -28,6 +28,7 @@ public static class LeakScenarios
         new("ButtonsClicked", Controls, "Buttons with a long-lived command, clicked twice each, disabled and re-enabled, a cancelled press; an image button.", () => new ButtonsRun()),
         new("TogglesTapped", Controls, "Switch, check boxes (one three-state) and a radio group, each tapped several times.", () => new TogglesRun()),
         new("SlidersAndProgress", Controls, "Horizontal, vertical and Core sliders dragged and tapped; progress bars animating and indeterminate at close.", () => new SlidersRun()),
+        new("RangeSlidersAndRatings", Controls, "Range sliders (drawn, vertical with a draggable range, and Core) dragged, tapped and pushed by their minimum range; ratings (drawn with a custom shape, and Core) tapped and dragged; a range drag in progress at close.", () => new RangeSlidersRun()),
         new("LabelsReshaped", Controls, "Wrapped, truncated, RTL, Arabic, emoji and Simple / Shaped labels; text and width changed repeatedly; formatted text (drawn and Core) with tappable spans bound to a long-lived command, tapped, restyled and replaced; HTML text with links (both layers), tapped and changed.", () => new LabelsRun()),
         new("MarkdownRebuilt", Controls, "Markdown views (drawn and Core) with tappable links, images and code buttons bound to a long-lived command, a link tapped, the text streamed and the style changed; they listen to the app-wide color scheme.", () => new MarkdownRun()),
         new("ShapesRestyled", Controls, "Every shape (drawn and Core) and borders shaped by them, painted with long-lived shared brushes, dash arrays and a stroke shape; brushes, gradient stops, points, path data and stroke shapes changed; a border tapped.", () => new ShapesRun()),
@@ -1258,6 +1259,65 @@ public static class LeakScenarios
             _changes < 4 ? $"{_changes} slider value changes, expected at least 4."
             : _drags < 1 ? "No slider drag completed."
             : _bar!.Progress < 0.49 ? $"ProgressTo did not run (progress {_bar.Progress:F2})."
+            : null;
+    }
+
+    private sealed class RangeSlidersRun : LeakScenarioRun
+    {
+        private SkUiRangeSlider? _range;
+        private SkUiRangeSlider? _vertical;
+        private SkUiCoreRangeSlider? _coreRange;
+        private SkUiRating? _rating;
+        private SkUiCoreRating? _coreRating;
+        private int _changes;
+        private int _drags;
+
+        public override View Build(LeakScenarioContext context)
+        {
+            _range = new SkUiRangeSlider { Maximum = 100, RangeStart = 20, RangeEnd = 60, MinimumRange = 10, HeightRequest = 40 };
+            _vertical = new SkUiRangeSlider
+            {
+                Orientation = StackOrientation.Vertical, IsRangeDraggable = true, RangeStart = 0.2, RangeEnd = 0.6, HeightRequest = 160,
+                HorizontalOptions = LayoutOptions.Start
+            };
+            _range.RangeChanged += (_, _) => _changes++;
+            _vertical.RangeChanged += (_, _) => _changes++;
+            _range.DragCompleted += (_, _) => _drags++;
+            _rating = new SkUiRating { Precision = SkUiRatingPrecision.Half, Shape = new Microsoft.Maui.Controls.Shapes.EllipseGeometry(new Point(5, 5), 5, 5), HorizontalOptions = LayoutOptions.Start };
+            _rating.ValueChanged += (_, _) => _changes++;
+            _coreRange = new SkUiCoreRangeSlider().SetRangeStart(0.2).SetRangeEnd(0.4);
+            _coreRange.SetHeight(40);
+            _coreRange.RangeChanged += (_, _) => _changes++;
+            _coreRating = new SkUiCoreRating().SetPrecision(SkUiRatingPrecision.Exact);
+            _coreRating.ValueChanged += (_, _) => _changes++;
+            var coreStack = new SkUiCoreVerticalStackLayout().SetSpacing(8);
+            coreStack.Add(_coreRange);
+            coreStack.Add(_coreRating);
+            var host = new SkUiCoreHost { HeightRequest = 80 };
+            host.SetContent(coreStack);
+            return Root(new SkUiVerticalStackLayout
+            {
+                Spacing = 12, Padding = new Thickness(12),
+                Children = { _range, _vertical, _rating, host }
+            });
+        }
+
+        public override async Task InteractAsync(LeakScenarioContext context)
+        {
+            await context.TapAsync(_range!); // the middle: the nearer thumb
+            await context.DragAsync(_range!, 120, 0, durationMs: 200);
+            await context.DragAsync(_vertical!, 0, -30, durationMs: 200);
+            await context.DragAsync(_coreRange!, 60, 0, durationMs: 200);
+            await context.TapAsync(_rating!);
+            await context.DragAsync(_rating!, 40, 0, durationMs: 200);
+            await context.TapAsync(_coreRating!);
+            // A drag still in progress when the page closes.
+            await context.DragAsync(_vertical!, 0, 20, release: false);
+        }
+
+        public override string? CheckInteraction() =>
+            _changes < 5 ? $"{_changes} range or rating changes, expected at least 5."
+            : _drags < 1 ? "No range slider drag completed."
             : null;
     }
 
