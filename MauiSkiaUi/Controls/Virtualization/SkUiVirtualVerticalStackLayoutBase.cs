@@ -637,7 +637,8 @@ public abstract class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiScroll
     /// <summary>
     /// <paramref name="count"/> items were inserted at <paramref name="index"/>. Items inserted among the realized ones are
     /// realized at once; the other items keep their views and sizes, and what shows stays in place (unless the start of the
-    /// items shows, where inserted items push the others down).
+    /// items shows, where inserted items push the others down). <see cref="QueryItemSize"/> is asked for the sizes of the
+    /// inserted items and of the items after them, whose indices shift.
     /// </summary>
     protected void InsertItems(int index, int count)
     {
@@ -647,7 +648,11 @@ public abstract class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiScroll
         ChangeItems(() => Insert(index, count));
     }
 
-    /// <summary><paramref name="count"/> items were removed at <paramref name="index"/>: their views are released; the others keep theirs, and what shows stays in place.</summary>
+    /// <summary>
+    /// <paramref name="count"/> items were removed at <paramref name="index"/>: their views are released; the others keep
+    /// theirs, and what shows stays in place. <see cref="QueryItemSize"/> is asked again for the sizes of the items after
+    /// them, whose indices shift.
+    /// </summary>
     protected void RemoveItems(int index, int count)
     {
         CheckRange(index, count);
@@ -670,7 +675,8 @@ public abstract class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiScroll
     /// <paramref name="count"/> items moved from <paramref name="index"/> to <paramref name="newIndex"/> (their index once
     /// moved, as <see cref="System.Collections.Specialized.NotifyCollectionChangedEventArgs.NewStartingIndex"/>). They keep
     /// their measured sizes; their views are released and realized again where they land when that is among the realized
-    /// items. The other items keep their views and sizes, and what shows stays in place.
+    /// items. The other items keep their views and sizes, and what shows stays in place. <see cref="QueryItemSize"/> is
+    /// asked again for the sizes of the items between the old and new places, whose indices shift.
     /// </summary>
     protected void MoveItems(int index, int count, int newIndex)
     {
@@ -1696,10 +1702,12 @@ public abstract class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiScroll
     #region Scrolling to an item
 
     /// <summary>
-    /// Scrolls the innermost scroller along the stack's axis around this layout (vertical; horizontal for a horizontal stack) so the item at <paramref name="index"/> shows at
-    /// <paramref name="position"/> (<see cref="ScrollToPosition.MakeVisible"/> scrolls only when it is not fully visible),
-    /// animated on the render thread or at once. The item is measured first; items between are estimated, and the item
-    /// keeps its place on screen while they are measured on the way, so it ends where asked. Before the first layout the
+    /// Scrolls the innermost scroller along the stack's axis around this layout (vertical; horizontal for a horizontal
+    /// stack) so the item at <paramref name="index"/> shows at <paramref name="position"/>
+    /// (<see cref="ScrollToPosition.MakeVisible"/> scrolls only when it is not fully visible), animated on the render thread
+    /// or at once. The item is measured first when its size is not known. Items between are estimated unless their sizes
+    /// are known from <see cref="ItemExtent"/> or <see cref="QueryItemSize"/> (then the jump is exact); the item keeps its
+    /// place on screen while estimated items are measured on the way, so it ends where asked. Before the first layout the
     /// request waits for it; a newer scroll or a touch cancels the task. Without such a scroller nothing happens.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="index"/> is not an item, or <paramref name="position"/> is not defined.</exception>
