@@ -245,7 +245,8 @@ public partial class SkUiCollectionView
         if (!ReferenceEquals(host.Content, header))
             host.Content = header;
         var group = Model.Groups[index];
-        if (_stickyGroup != index || header.Content is null)
+        // Also rebound when another group took the index (a replaced group keeps it, and its place; a removed one hands it on).
+        if (_stickyGroup != index || header.Content is null || !ReferenceEquals(header.BindingContext, group.Value))
         {
             _stickyGroup = index;
             header.StickyGroup = index;

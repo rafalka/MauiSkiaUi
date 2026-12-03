@@ -381,6 +381,31 @@ public class CollectionViewGroupsAndLayoutsTests
     #region Sticky group headers
 
     [Fact]
+    public void TheStickyHeaderFollowsAReplacedOrRemovedGroup()
+    {
+        var (list, sections) = Grouped(footers: false);
+        sections.Add(new Section("D", Rows(30, 10)));
+        list.IsStickyGroupHeader = true;
+        SkUiTestHelpers.Arrange(list, 300, 600);
+        list.ScrollView.ScrollTo(0, 600);
+        SkUiTestHelpers.Arrange(list, 300, 600);
+        Assert.Equal(1, list.StickyGroupShown);
+        object? Shown() => ((SkUiContentView)((SkUiContentView)list.StickyGroupHost!).Content!).BindingContext;
+        Assert.Same(sections[1], Shown());
+
+        // The replaced group keeps its index and place: its header shows the new group.
+        sections[1] = new Section("B2", Rows(100, 10));
+        SkUiTestHelpers.Arrange(list, 300, 600);
+        Assert.Equal(1, list.StickyGroupShown);
+        Assert.Same(sections[1], Shown());
+
+        // Removed: the group taking its index shows.
+        sections.RemoveAt(1);
+        SkUiTestHelpers.Arrange(list, 300, 600);
+        Assert.Same(sections[list.StickyGroupShown], Shown());
+    }
+
+    [Fact]
     public void TheCurrentGroupsHeaderStaysAtTheStartAndIsPushedByTheNextOne()
     {
         var (list, sections) = Grouped(footers: false);
