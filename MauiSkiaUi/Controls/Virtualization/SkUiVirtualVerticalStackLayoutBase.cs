@@ -669,8 +669,14 @@ public abstract class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiScroll
             // keeps its index and start, also when it is one of the replaced items (the halves alone would move that place to
             // the next item, and the next item past the new ones).
             var anchor = CaptureAnchor();
+            var (first, last) = RealizedRange;
             Remove(index, count, replacing: true);
             Insert(index, count, replacing: true);
+            // The new items are realized where the old ones were, also at the start of the realized items: the anchor may be
+            // one of them, and the next pass keeps the first realized item that shows in place.
+            if (first >= 0)
+                for (var item = Math.Max(index, first); item <= Math.Min(index + count - 1, last); item++)
+                    RealizeInside(item, item - first);
             Reanchor(anchor.Index, anchor.Start);
         });
     }
@@ -980,8 +986,9 @@ public abstract class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiScroll
         // The inserted items, and those after them: their indices changed, and the query takes the index.
         QuerySizes(index, replacing ? count : _sizes.Count - index);
         ShiftRealized(index, count);
-        // Items inserted inside the realized range are realized there, so the range stays contiguous.
-        if (_realized.Count > 0 && index > _realized[0].Index && index <= _realized[^1].Index)
+        // Items inserted inside the realized range are realized there, so the range stays contiguous (a replacement realizes
+        // its new items itself).
+        if (!replacing && _realized.Count > 0 && index > _realized[0].Index && index <= _realized[^1].Index)
         {
             var position = index - _realized[0].Index;
             for (var offset = 0; offset < count; offset++)

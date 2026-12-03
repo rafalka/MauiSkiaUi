@@ -787,6 +787,35 @@ public class VirtualVerticalStackLayoutTests
         Assert.Equal(-50 + height, ScreenTop(list, 11), 3);
     }
 
+    [Theory]
+    [InlineData(10, 1)]
+    [InlineData(8, 4)]
+    public void ReplacingTheFirstRealizedItemKeepsItInPlace(int index, int count)
+    {
+        // Nothing realized behind the viewport: the replaced items include the first realized one, so they are realized again
+        // there (else the next pass would keep the item after them in place and the new items would grow upward).
+        var rows = new ObservableCollection<Row>(Rows(100, _ => 100));
+        var list = List(rows);
+        list.PrefetchBehindFactor = 0;
+        list.PrefetchDistance = 0;
+        SkUiTestHelpers.Arrange(list, 300, 500);
+        list.ScrollTo(0, 5000);
+        SkUiTestHelpers.Arrange(list, 300, 500);
+        list.ScrollTo(0, 1050);
+        SkUiTestHelpers.Arrange(list, 300, 500);
+        Assert.Equal(10, list.Items.RealizedRange.First);
+
+        for (var offset = 0; offset < count; offset++)
+            rows[index + offset] = new Row(-1 - offset, 250);
+        SkUiTestHelpers.Arrange(list, 300, 500);
+
+        // Items 8 and 9 (estimated at 100 before, not realized) grew too: what shows keeps its place.
+        Assert.Equal(-50, ScreenTop(list, 10), 3);
+        Assert.Equal(200, ScreenTop(list, 11), 3);
+        Assert.Same(rows[10], ((BindableObject)list.Items.GetRealizedView(10)!).BindingContext);
+    }
+
+    /// <summary>A guard: the items after the replaced ones followed already (the anchor was not among them).</summary>
     [Fact]
     public void ReplacingItemsAboveTheViewportKeepsWhatShows()
     {
