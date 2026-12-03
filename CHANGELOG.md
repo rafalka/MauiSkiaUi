@@ -13,6 +13,8 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 
 ## Unreleased
 
+## 1.19.1
+
 ### Fixes
 
 - **`SkUiCoreGrid` star tracks measure to their content, as in MAUI's `Grid` ([issue #173](https://github.com/rafalka/MauiSkiaUi/issues/173)):** measured at a finite width (or height), a Core grid reported its star columns (rows) at the whole constraint, so a `*,Auto` chip (text and a remove button) in a `SkUiCoreWrapLayout` was as wide as the row. Star tracks now measure at what their content needs, capped at their share of the constraint, so long text gets the width that is left and truncates. A grid that fills its slot (`Fill`, the default, or an explicit size) still shares its frame among the stars in arrange, each keeping at least its content size while the frame holds it; one aligned `Start`, `Center` or `End` keeps them at their content size, as MAUI does. A grid's desired size is now its content's even when it is `Fill`, so in a parent that sizes children to their desired size (a wrap layout, a stack aligned `Start` or `Center` on its cross axis, a `SkUiCoreHost` with `Start` or `Center` options) a grid with star tracks becomes as large as its content instead of the whole space.
