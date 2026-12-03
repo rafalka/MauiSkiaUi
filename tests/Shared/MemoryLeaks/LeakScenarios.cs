@@ -3668,6 +3668,8 @@ public static class LeakScenarios
         public override string? CheckInteraction() =>
             _badged!.ImageLoadingTask is not { IsCompletedSuccessfully: true } || _coreChip!.ImageLoadingTask is not { IsCompletedSuccessfully: true }
                 ? "A chip's icon did not finish loading."
+            // A failed load also completes the task (the error is the slot's): a chip shows an image only after a successful one.
+            : _badged.CachedImage is null || _coreChip.CachedImage is null ? "A chip's icon failed to load."
             : _events >= 6 ? null : $"Chips raised {_events} selection and removal events (expected 6 or more).";
     }
 
