@@ -296,7 +296,11 @@ public class SkUiCoreGrid : SkUiCorePanel
         if (_structure is null)
             MeasureContent(size.Width, size.Height);
 
-        _structure!.PrepareForArrange(size);
+        // As MAUI's grid: stars fill the frame when the grid fills its slot or has an explicit size; otherwise
+        // they keep their content size (the frame is the desired size, unless the slot is smaller).
+        _structure!.PrepareForArrange(size,
+            expandColumns: HorizontalAlignment == LayoutAlignment.Fill || !double.IsNaN(Width),
+            expandRows: VerticalAlignment == LayoutAlignment.Fill || !double.IsNaN(Height));
 
         foreach (var child in Children)
         {

@@ -55,6 +55,8 @@ internal sealed class SkUiCoreGridStructure
     private readonly double _heightConstraint;
     private readonly double _starRowWeight;
     private readonly double _starColumnWeight;
+    // Slack for comparing summed track sizes against the slot.
+    private const double SizeTolerance = 0.001;
 
     public SkUiCoreGridStructure(
         IReadOnlyList<SkUiCoreRowDefinition> rowDefinitions,
@@ -105,11 +107,13 @@ internal sealed class SkUiCoreGridStructure
     public int RowCount => _rows.Length;
     public int ColumnCount => _columns.Length;
 
+    // The desired size: star tracks at their content size (MeasureSize), as MAUI's GridStructure reports
+    // (MinimizeStarsForMeasurement). The parent's alignment then decides whether the grid gets more room.
     public double MeasuredWidth =>
-        SumSizes(_columns, _columnSpacing) + _padding.HorizontalThickness;
+        SumMeasureSizes(_columns, _columnSpacing) + _padding.HorizontalThickness;
 
     public double MeasuredHeight =>
-        SumSizes(_rows, _rowSpacing) + _padding.VerticalThickness;
+        SumMeasureSizes(_rows, _rowSpacing) + _padding.VerticalThickness;
 
     public double GetRowHeight(int index) => _rows[index].Size;
     public double GetColumnWidth(int index) => _columns[index].Size;
@@ -197,15 +201,19 @@ internal sealed class SkUiCoreGridStructure
     }
 
     /// <summary>
-    /// Expands star tracks into <paramref name="arrangeSize"/> (content size including padding).
+    /// Sizes star tracks for <paramref name="arrangeSize"/> (content size including padding).
     /// Call after measure before reading final track sizes for arrange.
     /// </summary>
-    public void PrepareForArrange(Size arrangeSize)
+    /// <param name="arrangeSize">The grid's frame size.</param>
+    /// <param name="expandColumns">Star columns fill the width (the grid's horizontal alignment is Fill, or it has an
+    /// explicit width); otherwise they keep their content size while it fits, as in MAUI's <c>PrepareForArrange</c>.</param>
+    /// <param name="expandRows">The same for star rows and the height.</param>
+    public void PrepareForArrange(Size arrangeSize, bool expandColumns = true, bool expandRows = true)
     {
         var contentWidth = Math.Max(0, arrangeSize.Width - _padding.HorizontalThickness);
         var contentHeight = Math.Max(0, arrangeSize.Height - _padding.VerticalThickness);
-        ExpandStars(_columns, contentWidth, _columnSpacing, _starColumnWeight);
-        ExpandStars(_rows, contentHeight, _rowSpacing, _starRowWeight);
+        ExpandStars(_columns, contentWidth, _columnSpacing, _starColumnWeight, expandColumns);
+        ExpandStars(_rows, contentHeight, _rowSpacing, _starRowWeight, expandRows);
     }
 
     private void Measure()
@@ -248,6 +256,74 @@ internal sealed class SkUiCoreGridStructure
             def.EnsureMinimum();
         foreach (var def in _columns)
             def.EnsureMinimum();
+
+        MinimizeStarsForMeasurement(isColumn: true, contentWidthConstraint);
+        MinimizeStarsForMeasurement(isColumn: false, contentHeightConstraint);
+    }
+
+    /// <summary>
+    /// Works out the content size of each star track for the desired size (MAUI's <c>MinimizeStarsForMeasurement</c>):
+    /// under a finite constraint a star track takes what its cells need, at least its min and at most its resolved
+    /// share. Stars fill the constraint only in arrange, when the grid fills its slot (issue #173). Unconstrained star
+    /// tracks are already sized to their content.
+    /// </summary>
+    private void MinimizeStarsForMeasurement(bool isColumn, double contentConstraint)
+    {
+        var defs = isColumn ? _columns : _rows;
+        var bounded = !double.IsInfinity(contentConstraint);
+        foreach (var def in defs)
+            // A star starts at its min and what spans with Auto tracks already gave it (MinimumSize).
+            def.MeasureSize = bounded && def.IsStar ? Math.Min(def.Size, Math.Max(def.UserMin, def.MinimumSize)) : def.Size;
+        if (!bounded || (isColumn ? _starColumnWeight : _starRowWeight) <= 0)
+            return;
+
+        var spacing = isColumn ? _columnSpacing : _rowSpacing;
+        foreach (var cell in _cells)
+        {
+            if (!(isColumn ? cell.HasStarColumn : cell.HasStarRow)) continue;
+            var start = isColumn ? cell.Column : cell.Row;
+            var end = start + (isColumn ? cell.ColumnSpan : cell.RowSpan);
+            var desired = _children[cell.ViewIndex].DesiredSize;
+            // What the cell needs from its star tracks: the rest of the span (and its spacing) is already there.
+            var needed = Math.Min(contentConstraint, isColumn ? desired.Width : desired.Height) - (end - start - 1) * spacing;
+            var have = 0.0;
+            var stars = 0;
+            for (var i = start; i < end; i++)
+            {
+                if (defs[i].IsStar)
+                {
+                    have += defs[i].MeasureSize;
+                    stars++;
+                }
+                else
+                {
+                    needed -= defs[i].Size;
+                }
+            }
+
+            // Share the deficit evenly; what a star capped at its share cannot take goes to the others with room.
+            var deficit = needed - have;
+            while (deficit > SizeTolerance)
+            {
+                var open = 0;
+                for (var i = start; i < end; i++)
+                {
+                    if (defs[i].IsStar && defs[i].MeasureSize < defs[i].Size - SizeTolerance)
+                        open++;
+                }
+
+                if (open == 0) break;
+                var share = deficit / open;
+                for (var i = start; i < end; i++)
+                {
+                    var def = defs[i];
+                    if (!def.IsStar || def.MeasureSize >= def.Size - SizeTolerance) continue;
+                    var add = Math.Min(share, def.Size - def.MeasureSize);
+                    def.MeasureSize += add;
+                    deficit -= add;
+                }
+            }
+        }
     }
 
     private void MeasureAutoAndAbsoluteCells(double contentWidthConstraint, double contentHeightConstraint, bool secondPass)
@@ -352,8 +428,9 @@ internal sealed class SkUiCoreGridStructure
     /// Assigns <paramref name="remaining"/> across star tracks by weight.
     /// Min (user min and content minimum) is a floor on that share; max is a ceiling.
     /// A track that hits either clamp is frozen and the difference is redistributed.
+    /// With <paramref name="contentFloor"/>, a track's content size (<see cref="Definition.MeasureSize"/>) is a floor too.
     /// </summary>
-    private static void DistributeStarSpace(Definition[] defs, double remaining, double starWeight)
+    private static void DistributeStarSpace(Definition[] defs, double remaining, double starWeight, bool contentFloor = false)
     {
         if (starWeight <= 0) return;
 
@@ -363,6 +440,8 @@ internal sealed class SkUiCoreGridStructure
         {
             if (!defs[i].IsStar) continue;
             var min = Math.Max(defs[i].UserMin, defs[i].MinimumSize);
+            if (contentFloor)
+                min = Math.Max(min, defs[i].MeasureSize);
             if (min > defs[i].UserMax) min = defs[i].UserMax;
             floor[i] = min;
             floorSum += min;
@@ -429,21 +508,41 @@ internal sealed class SkUiCoreGridStructure
         }
     }
 
-    private void ExpandStars(Definition[] defs, double contentSize, double spacing, double starWeight)
+    private static void ExpandStars(Definition[] defs, double contentSize, double spacing, double starWeight, bool expand)
     {
         if (starWeight <= 0) return;
 
         // Non-star tracks keep their measured size. Stars are solved again for this slot
         // so a min is a floor on the proportional share, not a base the share is added to.
         var used = 0.0;
+        var starContent = 0.0;
         for (var i = 0; i < defs.Length; i++)
         {
             if (!defs[i].IsStar)
                 used += defs[i].Size;
+            else
+                starContent += defs[i].MeasureSize;
             if (i > 0) used += spacing;
         }
 
-        DistributeStarSpace(defs, Math.Max(0, contentSize - used), starWeight);
+        var remaining = Math.Max(0, contentSize - used);
+        if (!expand && starContent <= remaining + SizeTolerance)
+        {
+            // A grid that does not fill its slot keeps its stars at their content size, as MAUI's grid does.
+            foreach (var def in defs)
+            {
+                if (def.IsStar)
+                    def.SetSize(def.MeasureSize);
+            }
+
+            return;
+        }
+
+        // Filling: share the space by weight. While the content fits, a star keeps at least its content size: a grid
+        // given just its desired size (a wrap layout, a Start stack) must not squeeze one star to widen another. At the
+        // measure size the content never exceeds the share, so a grid that fills its slot splits it by weight as before.
+        // Too small for the content: share by weight alone.
+        DistributeStarSpace(defs, remaining, starWeight, contentFloor: starContent <= remaining + SizeTolerance);
     }
 
     private void ResolveSpans(bool isColumn)
@@ -541,12 +640,12 @@ internal sealed class SkUiCoreGridStructure
         return sum;
     }
 
-    private static double SumSizes(Definition[] defs, double spacing)
+    private static double SumMeasureSizes(Definition[] defs, double spacing)
     {
         var sum = 0.0;
         for (var i = 0; i < defs.Length; i++)
         {
-            sum += defs[i].Size;
+            sum += defs[i].MeasureSize;
             if (i > 0) sum += spacing;
         }
         return sum;
@@ -653,6 +752,8 @@ internal sealed class SkUiCoreGridStructure
         public double UserMax { get; }
         public double Size { get; private set; }
         public double MinimumSize { get; private set; }
+        // The size the desired size counts: Size, or a star track's content size under a finite constraint.
+        public double MeasureSize { get; set; }
         public bool IsAuto => Length.IsAuto;
         public bool IsStar => Length.IsStar;
         public bool IsAbsolute => Length.IsAbsolute;
