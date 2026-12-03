@@ -185,6 +185,10 @@ public class MemoryLeakQueuedDecodeTests
     [InlineData("TextFieldsEdited")]
     [InlineData("BadgesShown")]
     [InlineData("ChipsShown")]
+    // Shared icons drawn through icon slots: they hold nothing while queued, guarded here all the same.
+    [InlineData("TabViewSwiped")]
+    [InlineData("CoreTabViewSwiped")]
+    [InlineData("SegmentedControlShown")]
     public void ScenarioClosesWithItsImagesLoadedWhenDecodesAreQueued(string name)
     {
         // Shared icons decode too, as on their first use in a process.
