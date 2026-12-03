@@ -287,13 +287,11 @@ internal sealed class SkUiCoreGridStructure
             // What the cell needs from its star tracks: the rest of the span (and its spacing) is already there.
             var needed = Math.Min(contentConstraint, isColumn ? desired.Width : desired.Height) - (end - start - 1) * spacing;
             var have = 0.0;
-            var stars = 0;
             for (var i = start; i < end; i++)
             {
                 if (defs[i].IsStar)
                 {
                     have += defs[i].MeasureSize;
-                    stars++;
                 }
                 else
                 {
