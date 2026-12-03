@@ -675,8 +675,17 @@ public abstract class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiScroll
             // The new items are realized where the old ones were, also at the start of the realized items: the anchor may be
             // one of them, and the next pass keeps the first realized item that shows in place.
             if (first >= 0)
-                for (var item = Math.Max(index, first); item <= Math.Min(index + count - 1, last); item++)
-                    RealizeInside(item, item - first);
+            {
+                var from = Math.Max(index, first);
+                var position = from - first;
+                for (var item = from; item <= Math.Min(index + count - 1, last); item++)
+                {
+                    var realized = _realized.Count;
+                    RealizeInside(item, position);
+                    if (_realized.Count > realized)
+                        position++;
+                }
+            }
             Reanchor(anchor.Index, anchor.Start);
         });
     }

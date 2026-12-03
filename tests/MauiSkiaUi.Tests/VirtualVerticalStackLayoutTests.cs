@@ -787,14 +787,30 @@ public class VirtualVerticalStackLayoutTests
         Assert.Equal(-50 + height, ScreenTop(list, 11), 3);
     }
 
+    /// <summary>A list that replaces several items in one change (<see cref="ObservableCollection{T}"/> replaces one at a time).</summary>
+    private sealed class ReplacingList : List<Row>, INotifyCollectionChanged
+    {
+        public event NotifyCollectionChangedEventHandler? CollectionChanged;
+
+        public void Replace(int index, IList<Row> rows)
+        {
+            var old = GetRange(index, rows.Count);
+            for (var offset = 0; offset < rows.Count; offset++)
+                this[index + offset] = rows[offset];
+            CollectionChanged?.Invoke(this, new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Replace, (System.Collections.IList)rows, old, index));
+        }
+    }
+
     [Theory]
     [InlineData(10, 1)]
-    [InlineData(8, 4)]
+    [InlineData(8, 4)] // from above the realized items into them
+    [InlineData(8, 12)] // all of them and more (a guard: the next pass anchors on what it creates)
     public void ReplacingTheFirstRealizedItemKeepsItInPlace(int index, int count)
     {
         // Nothing realized behind the viewport: the replaced items include the first realized one, so they are realized again
         // there (else the next pass would keep the item after them in place and the new items would grow upward).
-        var rows = new ObservableCollection<Row>(Rows(100, _ => 100));
+        var rows = new ReplacingList();
+        rows.AddRange(Rows(100, _ => 100));
         var list = List(rows);
         list.PrefetchBehindFactor = 0;
         list.PrefetchDistance = 0;
@@ -805,11 +821,10 @@ public class VirtualVerticalStackLayoutTests
         SkUiTestHelpers.Arrange(list, 300, 500);
         Assert.Equal(10, list.Items.RealizedRange.First);
 
-        for (var offset = 0; offset < count; offset++)
-            rows[index + offset] = new Row(-1 - offset, 250);
+        rows.Replace(index, Enumerable.Range(0, count).Select(offset => new Row(-1 - offset, 250)).ToList());
         SkUiTestHelpers.Arrange(list, 300, 500);
 
-        // Items 8 and 9 (estimated at 100 before, not realized) grew too: what shows keeps its place.
+        // Items 8 and 9 (not realized) grew too: what shows keeps its place.
         Assert.Equal(-50, ScreenTop(list, 10), 3);
         Assert.Equal(200, ScreenTop(list, 11), 3);
         Assert.Same(rows[10], ((BindableObject)list.Items.GetRealizedView(10)!).BindingContext);
