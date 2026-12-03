@@ -781,6 +781,26 @@ public partial class SkUiCollectionView : SkUiView, ISkUiItemsView, ISkUiRefresh
     /// <summary>The horizontal scroll offset in DIPs (of a horizontal list).</summary>
     public double ScrollX => Scroller.ScrollX;
 
+    /// <summary>
+    /// The extent of what scrolls, in DIPs and in the coordinates of <see cref="ScrollX"/> / <see cref="ScrollY"/>: the
+    /// header and footer when they scroll, the items, and the room kept for a sticky header and footer and for
+    /// <see cref="ViewportInsets"/> (while the soft keyboard covers the bottom of a vertical list in which a text field has
+    /// focus, the room it covers, in place of a smaller bottom inset). The list scrolls up to
+    /// <c>ContentSize - ViewportSize</c> along its axis (0 when that is negative).
+    /// </summary>
+    /// <remarks>
+    /// Items not measured yet count at an estimate (<see cref="EstimatedItemSize"/>, else the average of the measured ones),
+    /// so with items of different sizes the value changes as items are measured, also while the list scrolls; with
+    /// <see cref="ItemExtent"/> it is exact, and with <see cref="ItemSizingStrategy.MeasureFirstItem"/> on an ungrouped list it
+    /// is exact once the first item is measured (before that, rows count at the estimate; a grouped list measures every row).
+    /// It raises no <c>PropertyChanged</c>, as on <see cref="SkUiScrollView"/>: read it when needed, in <see cref="Scrolled"/>
+    /// or after a layout.
+    /// </remarks>
+    public Size ContentSize => Scroller.ContentSize;
+
+    /// <summary>The size of the area the list scrolls in, in DIPs (the view minus scroll bars that reserve room); see <see cref="ContentSize"/>.</summary>
+    public Size ViewportSize => Scroller.ViewportSize;
+
     /// <summary>True while the user drags the list or a fling / animated scroll runs.</summary>
     public bool IsScrolling => Scroller.IsScrolling;
 
