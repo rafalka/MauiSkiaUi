@@ -94,6 +94,7 @@ public abstract class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiScroll
     private double _arrangedWidth = double.NaN; // cross size items are arranged at
     private bool _horizontal;
     private double _reportedLength = double.NaN; // height of the last measure
+    private double _arrangedLength = double.NaN; // the measured height the frame was last arranged for
     private bool _measuring;
     private bool _updating;
     private List<Action>? _deferredEvents;
@@ -107,6 +108,13 @@ public abstract class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiScroll
     private double _bandTop, _bandBottom;
     private int _anchor = -1;
     private double _anchorStart;
+    // Where the anchor shows (AnchorPosition), and how far the scroll offset moves to keep it there at the end of the pass.
+    private double _anchorPosition;
+    // Right to left, with no item anchored while the start of the items shows: the start (their right edge) stays in place.
+    private bool _startAnchored;
+
+    /// <summary>The anchor <see cref="CaptureAnchor"/> gives for the start of the items (right to left, their right edge).</summary>
+    private const int StartAnchor = -2;
     private double _shift;
     private bool _childrenChanged;
     private long _passStart;
@@ -1066,30 +1074,72 @@ public abstract class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiScroll
     private (int Index, double Start) CaptureAnchor()
     {
         if (_pinnedAnchor >= 0 && _pinnedAnchor < _sizes.Count)
-            return (_pinnedAnchor, _sizes.OffsetOf(_pinnedAnchor));
+            return (_pinnedAnchor, AnchorPosition(_pinnedAnchor));
         if (KeepsScrollOffset || _realized.Count == 0 || double.IsNaN(_cross))
             return (-1, 0);
         var window = ComputeWindow();
         var top = window.Top - PadStart;
         if (top <= 0 && !AnchorsAtStart)
-            return (-1, 0);
+            return _horizontal && IsRightToLeft ? (StartAnchor, MirrorWidth) : (-1, 0);
         foreach (var realized in _realized)
         {
             var end = _sizes.OffsetOf(realized.Index) + _sizes.SizeOf(realized.Index);
             if (end > top)
-                return (realized.Index, _sizes.OffsetOf(realized.Index));
+                return (realized.Index, AnchorPosition(realized.Index));
         }
         return (-1, 0);
     }
 
-    private void Reanchor(int index, double start)
+    /// <summary>Keeps the item at <paramref name="index"/> where it showed (its <see cref="AnchorPosition"/> was <paramref name="position"/>).</summary>
+    private void Reanchor(int index, double position)
     {
+        if (index == StartAnchor)
+        {
+            // Right to left, the start of the items showed: it stays at the right edge however the items' length changed.
+            var growth = MirrorWidth - position;
+            if (growth != 0)
+                CorrectScroll(growth);
+            return;
+        }
         if (index < 0 || index >= _sizes.Count)
             return;
-        var delta = _sizes.OffsetOf(index) - start;
+        var delta = AnchorPosition(index) - position;
         if (delta != 0)
             CorrectScroll(delta);
     }
+
+    /// <summary>
+    /// Where the item at <paramref name="index"/> starts along the scroller's axis, up to a constant: its offset; right to
+    /// left, from the left edge, where its start is its right edge (<see cref="MirrorWidth"/> minus the offset). Scroll
+    /// anchoring moves the offset by its change.
+    /// </summary>
+    private double AnchorPosition(int index) =>
+        _horizontal && IsRightToLeft ? MirrorWidth - _sizes.OffsetOf(index) : _sizes.OffsetOf(index);
+
+    /// <summary>
+    /// Right to left, the width the items are mirrored in: the frame's, followed by the change of the items' length since the
+    /// last measure (the frame follows with the next layout). Items measured or estimated anew show where they will after it,
+    /// and what shows stays in place across it.
+    /// </summary>
+    private double MirrorWidth
+    {
+        get
+        {
+            var length = _sizes.TotalLength + PadMain;
+            // Not laid out yet: the items' own length (nothing shows to keep in place).
+            if (double.IsNaN(_arrangedLength) || Frame.Width <= 0)
+                return length;
+            // Against the length the frame was arranged for (a measure since then has not reached the frame yet). Wider than
+            // that (the scroller makes short content fill its viewport): it stays so until the items are longer.
+            return Frame.Width > _arrangedLength + MirrorTolerance ? Math.Max(Frame.Width, length) : Frame.Width + length - _arrangedLength;
+        }
+    }
+
+    /// <summary>How much wider than its measure (DIPs) the frame is before it counts as filling its scroller's viewport.</summary>
+    private const double MirrorTolerance = 0.5;
+
+    /// <inheritdoc />
+    internal override double ChildrenSpaceWidth => _horizontal && IsRightToLeft ? MirrorWidth : base.ChildrenSpaceWidth;
 
     #endregion
 
@@ -1137,6 +1187,7 @@ public abstract class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiScroll
     protected override void ArrangeContent(Size size)
     {
         _arrangedWidth = Math.Max(0, (_horizontal ? size.Height : size.Width) - PadCross);
+        _arrangedLength = _reportedLength;
         Realize(Phase.Arrange, _cross);
         ArrangeRealized();
         if (!_updating)
@@ -1233,6 +1284,7 @@ public abstract class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiScroll
         _bandTop = window.BandTop - PadStart;
         _bandBottom = window.BandBottom - PadStart;
         _shift = 0;
+        _startAnchored = false;
         _childrenChanged = false;
         _passStart = Stopwatch.GetTimestamp();
         _prefetched = 0;
@@ -1405,6 +1457,9 @@ public abstract class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiScroll
     /// <summary>The anchor of this pass: a pinned target, else the first realized item that shows (unless the start of the items shows).</summary>
     private void ChooseAnchor()
     {
+        // A start that stayed in place: what the items grew by so far in this pass, before the anchor changes.
+        if (_anchor < 0 && _startAnchored)
+            Reanchor();
         _anchor = -1;
         if (_pinnedAnchor >= 0 && _pinnedAnchor < _sizes.Count)
             _anchor = _pinnedAnchor;
@@ -1418,20 +1473,41 @@ public abstract class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiScroll
                 break;
             }
         if (_anchor >= 0)
+        {
             _anchorStart = _sizes.OffsetOf(_anchor);
+            _anchorPosition = AnchorPosition(_anchor);
+        }
+        // Right to left the start of the items is their right edge: while it shows, the items grow to the left of it.
+        _startAnchored = _anchor < 0 && _horizontal && IsRightToLeft && Frame.Width > 0 && _top <= 0 && !AnchorsAtStart;
+        if (_startAnchored)
+            _anchorPosition = MirrorWidth;
     }
 
-    /// <summary>Sizes before the anchor changed: the window (and, at the end of the pass, the scroll offset) follows the anchor.</summary>
+    /// <summary>
+    /// Sizes changed: the window follows the anchor's offset, and at the end of the pass the scroll offset follows where it
+    /// shows (sizes before it; right to left also after it, which widen the content to its left).
+    /// </summary>
     private void Reanchor()
     {
         if (_anchor < 0)
+        {
+            if (_startAnchored)
+            {
+                var width = MirrorWidth;
+                _shift += width - _anchorPosition;
+                _anchorPosition = width;
+            }
             return;
+        }
         var start = _sizes.OffsetOf(_anchor);
+        var position = _horizontal && IsRightToLeft ? MirrorWidth - start : start; // AnchorPosition, from the offset at hand
+        _shift += position - _anchorPosition;
+        _anchorPosition = position;
         var delta = start - _anchorStart;
+        // Exact: an unchanged offset leaves the window as it is.
         if (delta == 0)
             return;
         _anchorStart = start;
-        _shift += delta;
         _top += delta;
         _bottom += delta;
         _bandTop += delta;
@@ -1444,9 +1520,6 @@ public abstract class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiScroll
         for (var ancestor = SkiaParent; ancestor is not null; ancestor = ancestor.SkiaParent)
             if (ancestor is SkUiScrollView scroller && ScrollsAlong(scroller))
             {
-                // Right to left, items before the anchor grow the content towards the left: its offset from the left stays.
-                if (_horizontal && IsRightToLeft)
-                    return;
                 if (_horizontal)
                     scroller.CorrectScrollOffset(delta, 0);
                 else
@@ -1506,8 +1579,9 @@ public abstract class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiScroll
         // Right to left, items run from the layout's right edge: the window in item coordinates is mirrored.
         if (_horizontal && IsRightToLeft && Frame.Width > 0)
         {
-            (top, bottom) = (Frame.Width - bottom, Frame.Width - top);
-            (bandTop, bandBottom) = (Frame.Width - bandBottom, Frame.Width - bandTop);
+            var width = MirrorWidth;
+            (top, bottom) = (width - bottom, width - top);
+            (bandTop, bandBottom) = (width - bandBottom, width - bandTop);
         }
         return (top, bottom, length, bandTop, bandBottom);
     }
@@ -1767,7 +1841,7 @@ public abstract class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiScroll
         // The items' range (item coordinates) that can line up with the viewport somewhere between the two offsets.
         double low, high;
         if (_horizontal && IsRightToLeft)
-            (low, high) = (origin.X + origin.Width - PadStart - to - viewport, origin.X + origin.Width - PadStart - from + viewport);
+            (low, high) = (origin.X + MirrorWidth - PadStart - to - viewport, origin.X + MirrorWidth - PadStart - from + viewport);
         else
         {
             var start = (_horizontal ? origin.X : origin.Y) + PadStart;
@@ -1801,7 +1875,7 @@ public abstract class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiScroll
         }
         // Right to left, the item's start is its right edge: mirrored into the layout's bounds, with Start and End swapped.
         var rightToLeft = IsRightToLeft;
-        var x = rightToLeft ? origin.X + origin.Width - start - length : origin.X + start;
+        var x = rightToLeft ? origin.X + MirrorWidth - start - length : origin.X + start;
         if (rightToLeft)
             position = position switch { ScrollToPosition.Start => ScrollToPosition.End, ScrollToPosition.End => ScrollToPosition.Start, _ => position };
         var rect = new Rect(x, origin.Y + _padding.Top, length, Math.Max(0, origin.Height - _padding.VerticalThickness));

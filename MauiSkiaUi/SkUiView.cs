@@ -11,6 +11,9 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
     private bool _measureDirty = true;
     private bool _arrangeDirty = true;
     private Rect _lastArrangeBounds;
+    // The parent's children space the frame was mirrored in (right to left), -1 when not mirrored: a parent whose space
+    // changed (a right-to-left list that grew) arranges the child again although its bounds did not change.
+    private double _lastMirrorSpace = -1;
     private Size _lastConstraint;
     private Size _measuredSize;
     private bool _hwAccelerated;
@@ -792,7 +795,9 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
         }
         if (SkiaParent is null && !IsMeasureValidFor(bounds.Size))
             MeasureRootForArrange(bounds.Size);
-        if (!_arrangeDirty && bounds == _lastArrangeBounds)
+        var mirrorSpace = SkiaParent is { IsRightToLeft: true } mirroring ? mirroring.ChildrenSpaceWidth : -1;
+        // Exact: cache keys.
+        if (!_arrangeDirty && bounds == _lastArrangeBounds && mirrorSpace == _lastMirrorSpace)
         {
 #if WINDOWS
             // WinUI arranges per layout pass: an Arrange made before the native view was in the tree is lost, so
@@ -807,8 +812,9 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
         // RTL: MAUI mirrors native views; drawn children have none, so mirror the final frame (after margins and
         // alignment, like a native mirrored layout) inside the parent's children space. Hit-testing, overlays and
         // rendering all use Frame, so they follow automatically.
-        if (SkiaParent is { IsRightToLeft: true } parent)
-            frame = new Rect(parent.ChildrenSpaceWidth - frame.Right, frame.Y, frame.Width, frame.Height);
+        if (mirrorSpace >= 0)
+            frame = new Rect(mirrorSpace - frame.Right, frame.Y, frame.Width, frame.Height);
+        _lastMirrorSpace = mirrorSpace;
         Frame = frame;
         if (_arrangeDirty || previousSize != Frame.Size)
         {

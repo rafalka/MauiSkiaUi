@@ -23,6 +23,11 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 - **Rating (1.20 R2):** `SkUiRating` and its Core twin `SkUiCoreRating`: `Maximum` stars filled up to `Value` (two-way), by whole items, halves or any value (`Precision`), picked by a tap or a drag, or `IsReadOnly` to show a score. Any shape through `Shape` (a MAUI `Geometry`; Core: `PathF`), sized by `ItemSize` and `Spacing`. Keys and screen readers step it by its precision (Page Up / Page Down by a whole item). Drawn by the look's `DrawRatingItem` (`RatingItemPainter`, `CreateRatingStar`, `DefaultRatingFilledColor` / `DefaultRatingEmptyColor`). See [SkUiRating.md](docs/controls/SkUiRating.md).
 - **Localizable strings for the new controls:** `SkUiStrings` gained `RangeStartText` and `RangeEndText` (the range slider's thumbs, "Minimum" / "Maximum"), `RangeValueFormat` ("{0} to {1}") and `RatingValueFormat` ("{0} of {1}").
 
+### Fixes
+
+- **Right-to-left horizontal virtual lists with items of different sizes:** in `SkUiVirtualHorizontalStackLayout`, a horizontal `SkUiVirtualScrollView` and a horizontal `SkUiCollectionView` laid out right to left, items measured larger or smaller than their estimate moved what showed: the start drifted off the right edge as items to its left were measured, and `ScrollToIndex` placed the item far off (off screen in a long list). Scroll anchoring now keeps the item that shows, or the start while it shows, in place right to left as left to right, and the items are mirrored in the width they will have after the next layout. `SkUiScrollView` and `SkUiCoreScrollView` now move to the right-to-left start before arranging their content, so a list lays out the items at the start rather than at the far end first.
+- **Right-to-left layouts after a resize:** when a right-to-left parent changed width (a window or column resize, content growing or shrinking in a scroll view) and a child's bounds inside it stayed the same, the child kept its old mirrored position: a fixed-width, start-aligned item was left short of the new right edge. Drawn views and Core nodes now re-arrange when the width they are mirrored in changes.
+
 ## 1.19.1
 
 ### Fixes

@@ -317,20 +317,19 @@ public class SkUiCoreScrollView : SkUiCoreContentView, ISkUiScrollHost, ISkUiVie
     protected override void ArrangeContent(Size size)
     {
         _scroller.Layout(size, IsRightToLeft);
-        var viewport = _scroller.Viewport;
-        var extent = _scroller.Extent;
-        // Content keeps its layout origin; the offset is a composite-time children translation.
-        base.ArrangeContent(new Size(Math.Max(extent.Width, viewport.Width), Math.Max(extent.Height, viewport.Height)));
-        InvalidateRender(SkUiRenderDirty.Props);
+        // Right to left the content starts at its right end: the offset goes there before the content is arranged, which lays
+        // out for what shows (as SkUiScrollView).
         if (!_rtlStartApplied && IsRightToLeft && _scroller.Horizontal && _scroller.MaxX > 0)
         {
             _rtlStartApplied = true;
             _scroller.SetOffset(_scroller.MaxX, _scroller.Y);
         }
-        else
-        {
-            _scroller.Clamp();
-        }
+        var viewport = _scroller.Viewport;
+        var extent = _scroller.Extent;
+        // Content keeps its layout origin; the offset is a composite-time children translation.
+        base.ArrangeContent(new Size(Math.Max(extent.Width, viewport.Width), Math.Max(extent.Height, viewport.Height)));
+        InvalidateRender(SkUiRenderDirty.Props);
+        _scroller.Clamp();
         _scroller.ArrangeScrollBars(IsRightToLeft);
         _scroller.OnArranged();
     }

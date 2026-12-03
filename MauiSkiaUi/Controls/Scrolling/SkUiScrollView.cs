@@ -436,6 +436,13 @@ public class SkUiScrollView : SkUiContentView, ISkUiScrollHost, ISkUiViewportIns
     protected override void ArrangeContent(Size size)
     {
         Scroller.Layout(size, IsRightToLeft);
+        // Right to left the content starts at its right end: the offset goes there before the content is arranged, which lays
+        // out for what shows (a virtual list realizes and anchors the items at that offset, not at the far end).
+        if (!_rtlStartApplied && IsRightToLeft && Scroller.Horizontal && Scroller.MaxX > 0)
+        {
+            _rtlStartApplied = true;
+            Scroller.SetOffset(Scroller.MaxX, Scroller.Y);
+        }
         var viewport = Scroller.Viewport;
         var extent = Scroller.Extent;
         // Content stays arranged at its layout origin (inside what covers the viewport; mirrored in right-to-left layouts); the
@@ -448,15 +455,7 @@ public class SkUiScrollView : SkUiContentView, ISkUiScrollHost, ISkUiViewportIns
             Math.Max(0, Math.Max(extent.Width, viewport.Width) - inset.HorizontalThickness - cover.HorizontalThickness),
             Math.Max(0, Math.Max(extent.Height, viewport.Height) - inset.VerticalThickness - cover.VerticalThickness)));
         InvalidateRender(SkUiRenderDirty.Props);
-        if (!_rtlStartApplied && IsRightToLeft && Scroller.Horizontal && Scroller.MaxX > 0)
-        {
-            _rtlStartApplied = true;
-            Scroller.SetOffset(Scroller.MaxX, Scroller.Y);
-        }
-        else
-        {
-            Scroller.Clamp();
-        }
+        Scroller.Clamp();
         Scroller.ArrangeScrollBars(IsRightToLeft);
         // Hosted native views are clipped to the scrollport left uncovered: also when a change of it moved no content (a smaller
         // viewport with the content still taller than it, an inset at the bottom), so no offset change or arrange reaches them.

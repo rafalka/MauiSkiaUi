@@ -149,6 +149,35 @@ public class RtlLayoutTests
     }
 
     [Fact]
+    public void ResizingARightToLeftParentMovesChildrenWhoseBoundsStayTheSame()
+    {
+        // The box's bounds inside the stack stay (0, 0, 20, 10); only the mirroring width changes.
+        var box = Box(Colors.Red);
+        var stack = new SkUiHorizontalStackLayout();
+        stack.Children.Add(box);
+        var root = new SkUiContentView { FlowDirection = FlowDirection.RightToLeft, Content = stack };
+        SkUiTestHelpers.Arrange(root, 100, 10);
+        Assert.Equal(80, box.Frame.X);
+
+        SkUiTestHelpers.Arrange(root, 200, 10);
+        Assert.Equal(180, box.Frame.X);
+    }
+
+    [Fact]
+    public void ResizingARightToLeftCoreParentMovesChildrenWhoseBoundsStayTheSame()
+    {
+        var box = new SkUiCoreBox();
+        box.SetWidth(20).SetHeight(10).SetHorizontalAlignment(LayoutAlignment.Start);
+        var stack = new SkUiCoreHorizontalStackLayout().Add(box);
+        var host = new SkUiCoreHost { FlowDirection = FlowDirection.RightToLeft }.SetContent(stack);
+        SkUiTestHelpers.Arrange(host, 100, 10);
+        Assert.Equal(80, box.Frame.X);
+
+        SkUiTestHelpers.Arrange(host, 200, 10);
+        Assert.Equal(180, box.Frame.X);
+    }
+
+    [Fact]
     public void CoreTableChromeFollowsMirroredColumns()
     {
         var table = new SkUiCoreTable()
