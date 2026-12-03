@@ -259,6 +259,19 @@ internal sealed class SkUiCoreGridStructure
 
         MinimizeStarsForMeasurement(isColumn: true, contentWidthConstraint);
         MinimizeStarsForMeasurement(isColumn: false, contentHeightConstraint);
+
+        // Until arrange, star tracks report their content size, so the track metrics (GetColumnWidth, offsets, cell
+        // bounds) agree with the desired size. Arrange sizes them again for the frame.
+        foreach (var def in _rows)
+        {
+            if (def.IsStar)
+                def.SetSize(def.MeasureSize);
+        }
+        foreach (var def in _columns)
+        {
+            if (def.IsStar)
+                def.SetSize(def.MeasureSize);
+        }
     }
 
     /// <summary>
@@ -523,10 +536,10 @@ internal sealed class SkUiCoreGridStructure
             if (i > 0) used += spacing;
         }
 
-        var remaining = Math.Max(0, contentSize - used);
-        if (!expand && starContent <= remaining + SizeTolerance)
+        if (!expand)
         {
-            // A grid that does not fill its slot keeps its stars at their content size, as MAUI's grid does.
+            // A grid that does not fill its slot keeps its stars at their content size, as MAUI's grid does (its
+            // PrepareForArrange minimizes them): also in a slot too small for them, where they overflow the frame.
             foreach (var def in defs)
             {
                 if (def.IsStar)
@@ -536,6 +549,7 @@ internal sealed class SkUiCoreGridStructure
             return;
         }
 
+        var remaining = Math.Max(0, contentSize - used);
         // Filling: share the space by weight. While the content fits, a star keeps at least its content size: a grid
         // given just its desired size (a wrap layout, a Start stack) must not squeeze one star to widen another. At the
         // measure size the content never exceeds the share, so a grid that fills its slot splits it by weight as before.

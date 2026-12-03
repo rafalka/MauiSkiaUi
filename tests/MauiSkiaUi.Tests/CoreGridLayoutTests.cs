@@ -563,6 +563,45 @@ public class CoreGridLayoutTests
     }
 
     [Fact]
+    public void TrackMetricsAfterMeasure_MatchTheDesiredSize()
+    {
+        // PR review: after Measure alone the star track still reported the constraint's share (300 in all), while the
+        // desired width was 58 + padding and spacing.
+        var grid = StarAutoGrid(LayoutAlignment.Start, FixedBox(40, 18), FixedBox(18, 18))
+            .SetPadding(new Thickness(5))
+            .SetColumnSpacing(4);
+
+        var desired = grid.Measure(300, double.PositiveInfinity);
+
+        var tracks = grid.GetColumnWidth(0) + grid.GetColumnWidth(1) + 4 + 10;
+        Assert.Equal(72, desired.Width, 1);
+        Assert.Equal(desired.Width, tracks, 1);
+        Assert.Equal(40, grid.GetColumnWidth(0), 1);
+        Assert.Equal(new Rect(5 + 40 + 4, 5, 18, 18), grid.GetCellBounds(0, 1, 1, 1));
+    }
+
+    [Fact]
+    public void StartGrid_InASlotTooSmall_KeepsStarsAtTheirContentSize()
+    {
+        // PR review: as MAUI's grid, a grid that does not fill its slot never shrinks its stars below their content;
+        // they overflow the frame instead of being split by weight.
+        var wide = FixedBox(100, 18);
+        var narrow = FixedBox(20, 18);
+        var grid = new SkUiCoreGrid()
+            .SetColumnDefinitions([new SkUiCoreColumnDefinition(SkUiCoreGridLength.Star), new SkUiCoreColumnDefinition(SkUiCoreGridLength.Star)]);
+        grid.SetHorizontalAlignment(LayoutAlignment.Start);
+        grid.Add(wide, 0, 0);
+        grid.Add(narrow, 0, 1);
+
+        grid.Measure(300, double.PositiveInfinity);
+        grid.Arrange(new Rect(0, 0, 80, 18));
+
+        Assert.Equal(80, grid.Frame.Width, 1);
+        Assert.Equal(100, grid.GetColumnWidth(0), 1);
+        Assert.Equal(20, grid.GetColumnWidth(1), 1);
+    }
+
+    [Fact]
     public void StarSpan_MeasuresWhatTheCellNeedsBeyondTheSpacing()
     {
         // 30 and 50 wide cells in two star columns; a 90 wide cell spans both and the 6 spacing between them.
