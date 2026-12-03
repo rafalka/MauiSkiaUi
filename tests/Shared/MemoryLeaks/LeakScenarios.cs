@@ -1054,6 +1054,10 @@ public static class LeakScenarios
 
         public override async Task InteractAsync(LeakScenarioContext context)
         {
+            // The shared icon decodes off the UI thread the first time (or after the memory cache was cleared), maybe queued
+            // behind other decodes: loaded (and cached for the rows the flings realize) before the page closes, as a load still
+            // queued then would hold its views until it runs.
+            await context.WaitForAsync(Task.WhenAll(_bell!.LoadingTask, _coreBell!.LoadingTask));
             var executions = LeakCommands.Shared.Executions;
             await context.TapAsync(_bell!);
             _taps = LeakCommands.Shared.Executions - executions;
@@ -1073,7 +1077,10 @@ public static class LeakScenarios
         }
 
         public override string? CheckInteraction() =>
-            _taps == 0 ? "The badged image button was not tapped."
+            _bell!.LoadingTask is not { IsCompletedSuccessfully: true } || _coreBell!.LoadingTask is not { IsCompletedSuccessfully: true }
+                ? "A badged image button's icon did not finish loading."
+            : (_bell.LoadError ?? _coreBell.LoadError) is { } error ? $"A badged image button's icon failed to load: {error.Message}"
+            : _taps == 0 ? "The badged image button was not tapped."
             : !ReferenceEquals(_coreDot!.Badge, _coreBadge) ? "The Core badge did not move."
             : _removed!.Parent is not null ? "The badged button was not removed." : null;
     }
@@ -1083,6 +1090,7 @@ public static class LeakScenarios
         private SkUiEntry? _entry;
         private SkUiEntry? _password;
         private SkUiSearchBar? _search;
+        private SkUiImageButton? _searchButton;
         private SkUiEditor? _editor;
         private SkUiStepper? _stepper;
         private SkUiCoreEntry? _coreEntry;
@@ -1101,7 +1109,7 @@ public static class LeakScenarios
             _search = new SkUiSearchBar
             {
                 Placeholder = "Search", SearchCommand = LeakCommands.Shared,
-                TrailingView = new SkUiImageButton { Source = LeakImages.Create(SKColors.Teal), Command = LeakCommands.Shared, WidthRequest = 24, HeightRequest = 24 }
+                TrailingView = _searchButton = new SkUiImageButton { Source = LeakImages.Create(SKColors.Teal), Command = LeakCommands.Shared, WidthRequest = 24, HeightRequest = 24 }
             };
             _entry.LeadingView = new SkUiLabel { Text = "@", TextColor = LeakColors.Ink };
             _editor = new SkUiEditor { HeightRequest = 90, Text = string.Join("\n", Enumerable.Range(1, 12).Select(index => $"Line {index}")) };
@@ -1163,6 +1171,9 @@ public static class LeakScenarios
 
         public override async Task InteractAsync(LeakScenarioContext context)
         {
+            // The search button's image decodes off the UI thread, maybe queued behind other decodes: loaded before the page
+            // closes, as a load still queued then would hold the button until it runs.
+            await context.WaitForAsync(_searchButton!.LoadingTask);
             await context.TapAsync(_entry!);
             Type(_entry!, "hello world");
             // What the input method would do: the same edits through the attached client.
@@ -1203,6 +1214,8 @@ public static class LeakScenarios
         public override string? CheckInteraction() =>
             _changes < 5 ? $"{_changes} text and value changes, expected at least 5."
             : _entry!.Text != "hello world!" ? $"The entry has \"{_entry.Text}\", expected \"hello world!\"."
+            : _searchButton!.LoadingTask is not { IsCompletedSuccessfully: true } ? "The search button's image did not finish loading."
+            : _searchButton.LoadError is { } error ? $"The search button's image failed to load: {error.Message}"
             : null;
     }
 
@@ -3586,6 +3599,7 @@ public static class LeakScenarios
         private readonly List<SkUiChipGroup> _groups = [];
         private SkUiCoreChipGroup? _core;
         private SkUiChip? _badged;
+        private SkUiCoreChip? _coreChip;
         private int _events;
 
         public override View Build(LeakScenarioContext context)
@@ -3613,7 +3627,7 @@ public static class LeakScenarios
             _badged.RemoveCommand = LeakCommands.Shared;
             _core = context.Track(new SkUiCoreChipGroup().SetItemsSource(LeakItems.Shared).SetItemDisplay(static item => $"Item {item}"), "core chip group");
             _core.SelectionChanged += (_, _) => _events++;
-            var coreChip = context.Track(new SkUiCoreChip().SetKind(SkUiChipKind.Input).SetRemoveCommand(LeakCommands.Shared), "core chip");
+            var coreChip = _coreChip = context.Track(new SkUiCoreChip().SetKind(SkUiChipKind.Input).SetRemoveCommand(LeakCommands.Shared), "core chip");
             coreChip.SetImageSource(LeakIcons.Shared);
             coreChip.SetText("Core");
             var nodes = new SkUiCoreVerticalStackLayout().SetSpacing(12);
@@ -3629,6 +3643,9 @@ public static class LeakScenarios
         public override async Task InteractAsync(LeakScenarioContext context)
         {
             await context.SettleAsync();
+            // The shared icon decodes off the UI thread the first time (or after the memory cache was cleared), maybe queued
+            // behind other decodes: loaded before the page closes, as a load still queued then would hold its chips.
+            await context.WaitForAsync(Task.WhenAll(_badged!.ImageLoadingTask, _coreChip!.ImageLoadingTask));
             foreach (var chip in _groups[1].Chips.Concat(_groups[2].Chips))
             {
                 await context.TapAsync(chip);
@@ -3649,7 +3666,9 @@ public static class LeakScenarios
         }
 
         public override string? CheckInteraction() =>
-            _events >= 6 ? null : $"Chips raised {_events} selection and removal events (expected 6 or more).";
+            _badged!.ImageLoadingTask is not { IsCompletedSuccessfully: true } || _coreChip!.ImageLoadingTask is not { IsCompletedSuccessfully: true }
+                ? "A chip's icon did not finish loading."
+            : _events >= 6 ? null : $"Chips raised {_events} selection and removal events (expected 6 or more).";
     }
 
     /// <summary>Long-lived sheet options a placed sheet binds to (a view model that outlives its pages).</summary>

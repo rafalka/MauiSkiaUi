@@ -165,3 +165,63 @@ public class MemoryLeakInlineRefreshTests
         }
     }
 }
+
+/// <summary>
+/// Decodes queued behind other work (the shared decode gate full, as when image tests run in parallel on a two-core CI
+/// runner): a scenario still closes with its images loaded. A load still queued at close holds its views (the gate's waiter
+/// list roots its continuation) until it runs, which made <c>TextFieldsEdited</c> fail on CI with its image button alive.
+/// </summary>
+// Holds the shared decode gate and clears the memory cache: in the global-state collection, which runs alone.
+[Collection(GlobalStateCollection.Name)]
+public class MemoryLeakQueuedDecodeTests
+{
+    /// <summary>
+    /// How long the gate stays full: the decodes queue for that long, as behind other tests' decodes. Longer than a scenario
+    /// takes without waiting for its images (well under 200 ms), shorter than <c>WaitForAsync</c>'s 3 s timeout.
+    /// </summary>
+    private const int HeldMilliseconds = 1500;
+
+    [Theory]
+    [InlineData("TextFieldsEdited")]
+    [InlineData("BadgesShown")]
+    [InlineData("ChipsShown")]
+    public void ScenarioClosesWithItsImagesLoadedWhenDecodesAreQueued(string name)
+    {
+        // Shared icons decode too, as on their first use in a process.
+        SkUiImageCache.ClearMemoryCache();
+        var gate = SkUiImageLoader.DecodeGate;
+        var sync = new Lock();
+        var owned = 0;
+        void Hold()
+        {
+            lock (sync)
+                while (gate.Wait(0))
+                    owned++;
+        }
+        void Release()
+        {
+            lock (sync)
+            {
+                if (owned > 0)
+                    gate.Release(owned);
+                owned = 0;
+            }
+        }
+        Hold();
+        using var timer = new Timer(_ => Release(), null, HeldMilliseconds, Timeout.Infinite);
+        try
+        {
+            var (tracked, _) = MemoryLeakTests.Run(LeakScenarios.Find(name));
+            // From now on a decode still queued stays queued, so the view it holds stays alive; loads that ran finish.
+            timer.Change(Timeout.Infinite, Timeout.Infinite);
+            Hold();
+            var survivors = LeakTracker.CollectNow(tracked);
+            Assert.True(survivors.Count == 0, $"Still alive after the surfaces were disposed: {string.Join(", ", survivors)}");
+        }
+        finally
+        {
+            timer.Change(Timeout.Infinite, Timeout.Infinite);
+            Release();
+        }
+    }
+}
