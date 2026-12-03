@@ -366,6 +366,16 @@ public class SkUiCoreScrollView : SkUiCoreContentView, ISkUiScrollHost, ISkUiVie
     }
 
     /// <inheritdoc />
+    internal override void OnEffectiveFlowDirectionChanged()
+    {
+        // Back to the logical start when it turns right to left again, as SkUiScrollView. Only once it is left to right: the
+        // cascade also reaches it when an ancestor is set to the direction it already had, which must not move the offset.
+        if (!IsRightToLeft)
+            _rtlStartApplied = false;
+        base.OnEffectiveFlowDirectionChanged();
+    }
+
+    /// <inheritdoc />
     protected override void OnContentChanged()
     {
         _scroller.Reset();

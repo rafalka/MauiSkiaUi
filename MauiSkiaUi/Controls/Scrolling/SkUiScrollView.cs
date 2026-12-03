@@ -569,7 +569,10 @@ public class SkUiScrollView : SkUiContentView, ISkUiScrollHost, ISkUiViewportIns
     /// <inheritdoc />
     internal override void OnEffectiveFlowDirectionChanged()
     {
-        _rtlStartApplied = false;
+        // Only once it is left to right (it starts again at the right end when it turns right to left): setting the
+        // direction it already inherits must not move the offset.
+        if (!IsRightToLeft)
+            _rtlStartApplied = false;
         base.OnEffectiveFlowDirectionChanged();
     }
 
