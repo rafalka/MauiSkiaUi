@@ -9,6 +9,9 @@ namespace MauiSkiaUi.LeakTests;
 /// </summary>
 public sealed class LeakScenarioContext(Func<TimeSpan, Task> wait, bool isDevice)
 {
+    /// <summary><see cref="WaitForAsync"/>'s timeout unless one is given (ms).</summary>
+    public const int DefaultTimeoutMs = 3000;
+
     private static long _nextPointer = long.MinValue / 4;
     private readonly List<TrackedObject> _tracked = [];
     private readonly List<TrackedObject> _detached = [];
@@ -62,7 +65,7 @@ public sealed class LeakScenarioContext(Func<TimeSpan, Task> wait, bool isDevice
     /// directly. Headless frames take no real time, so work on other threads (image decoding) gets a real-time wait
     /// between frames as well.
     /// </summary>
-    public async Task WaitForAsync(Task task, double timeoutMs = 3000)
+    public async Task WaitForAsync(Task task, double timeoutMs = DefaultTimeoutMs)
     {
         for (double waited = 0; !task.IsCompleted && waited < timeoutMs; waited += 16)
         {

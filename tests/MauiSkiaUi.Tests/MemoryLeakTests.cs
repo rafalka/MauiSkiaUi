@@ -67,10 +67,12 @@ public class MemoryLeakTests
 
     /// <summary>
     /// Builds, hosts and exercises <paramref name="scenario"/>, then disposes its surfaces. Not inlined, so no local of
-    /// this frame keeps the UI alive for the caller's collection.
+    /// this frame keeps the UI alive for the caller's collection. <paramref name="framed"/> runs after each frame with the
+    /// time the run has rendered so far.
     /// </summary>
     [MethodImpl(MethodImplOptions.NoInlining)]
-    internal static (List<TrackedObject> Tracked, IReadOnlyList<string> DetachedSurvivors) Run(LeakScenario scenario, int surfaceWidth = SurfaceWidth)
+    internal static (List<TrackedObject> Tracked, IReadOnlyList<string> DetachedSurvivors) Run(LeakScenario scenario, int surfaceWidth = SurfaceWidth,
+        Action<TimeSpan>? framed = null)
     {
         using var clock = new ManualGestureClock();
         // Continuations of animated changes run here, between frames, as on the app's UI thread.
@@ -94,6 +96,7 @@ public class MemoryLeakTests
                     surface.Frame(time);
                 }
                 ui.RunPending();
+                framed?.Invoke(time);
             }
             while (delay > TimeSpan.Zero);
         }
@@ -177,7 +180,8 @@ public class MemoryLeakQueuedDecodeTests
 {
     /// <summary>
     /// How long the gate stays full: the decodes queue for that long, as behind other tests' decodes. Longer than a scenario
-    /// takes without waiting for its images (well under 200 ms), shorter than <c>WaitForAsync</c>'s 3 s timeout.
+    /// takes without waiting for its images (well under 200 ms), shorter than <c>WaitForAsync</c>'s default timeout
+    /// (<see cref="LeakScenarioContext.DefaultTimeoutMs"/>).
     /// </summary>
     private const int HeldMilliseconds = 1500;
 
@@ -193,39 +197,90 @@ public class MemoryLeakQueuedDecodeTests
     {
         // Shared icons decode too, as on their first use in a process.
         SkUiImageCache.ClearMemoryCache();
-        var gate = SkUiImageLoader.DecodeGate;
-        var sync = new Lock();
-        var owned = 0;
-        void Hold()
+        using var gate = new HeldDecodeGate(HeldMilliseconds);
+        var (tracked, _) = MemoryLeakTests.Run(LeakScenarios.Find(name));
+        // From now on a decode still queued stays queued, so the view it holds stays alive; loads that ran finish.
+        gate.HoldForever();
+        var survivors = LeakTracker.CollectNow(tracked);
+        Assert.True(survivors.Count == 0, $"Still alive after the surfaces were disposed: {string.Join(", ", survivors)}");
+    }
+
+    /// <summary>
+    /// <c>ImageFadingIn</c> warms the memory cache so its loads complete on the UI thread (headless, a load from a file
+    /// completes on the thread pool and does not fade). Decodes queued for longer than <c>WaitForAsync</c>'s default
+    /// timeout (behind other tests' decodes on a busy CI runner) left the warming loads running: the images then loaded
+    /// from those loads, off the UI thread, and none faded in (CI on PR #181).
+    /// </summary>
+    [Fact]
+    public void ImagesFadeInWhenTheCacheWarmsSlowerThanTheDefaultWait()
+    {
+        SkUiImageCache.ClearMemoryCache();
+        // Queued until the run has waited well past the default timeout (rendered time: headless waits render frames), so
+        // the warm-up would have given up even if the scenario rendered more before it.
+        using var gate = new HeldDecodeGate(Timeout.Infinite);
+        var released = TimeSpan.FromMilliseconds(LeakScenarioContext.DefaultTimeoutMs + 1000);
+        var (tracked, _) = MemoryLeakTests.Run(LeakScenarios.Find("ImageFadingIn"), framed: time =>
         {
-            lock (sync)
-                while (gate.Wait(0))
-                    owned++;
+            if (time > released)
+                gate.Release();
+        });
+        Assert.Empty(LeakTracker.CollectNow(tracked));
+    }
+
+    /// <summary>
+    /// Takes every slot of the shared decode gate, as decodes of tests running in parallel do, and gives them back after
+    /// <c>milliseconds</c> (<see cref="Timeout.Infinite"/>: when released or disposed): decodes queue until then.
+    /// </summary>
+    private sealed class HeldDecodeGate : IDisposable
+    {
+        private readonly SemaphoreSlim _gate = SkUiImageLoader.DecodeGate;
+        private readonly Lock _sync = new();
+        private readonly Timer _timer;
+        private int _owned;
+        private bool _heldForever;
+
+        public HeldDecodeGate(int milliseconds)
+        {
+            Hold();
+            _timer = new Timer(_ => Release(), null, milliseconds, Timeout.Infinite);
         }
-        void Release()
+
+        /// <summary>Takes the free slots again and keeps them until disposed (a timer callback already running gives none back).</summary>
+        public void HoldForever()
         {
-            lock (sync)
+            _timer.Change(Timeout.Infinite, Timeout.Infinite);
+            lock (_sync)
+                _heldForever = true;
+            Hold();
+        }
+
+        private void Hold()
+        {
+            lock (_sync)
+                while (_gate.Wait(0))
+                    _owned++;
+        }
+
+        /// <summary>Gives the slots taken back, unless held forever.</summary>
+        public void Release() => Release(force: false);
+
+        private void Release(bool force)
+        {
+            lock (_sync)
             {
-                if (owned > 0)
-                    gate.Release(owned);
-                owned = 0;
+                if (_heldForever && !force)
+                    return;
+                if (_owned > 0)
+                    _gate.Release(_owned);
+                _owned = 0;
             }
         }
-        Hold();
-        using var timer = new Timer(_ => Release(), null, HeldMilliseconds, Timeout.Infinite);
-        try
+
+        public void Dispose()
         {
-            var (tracked, _) = MemoryLeakTests.Run(LeakScenarios.Find(name));
-            // From now on a decode still queued stays queued, so the view it holds stays alive; loads that ran finish.
-            timer.Change(Timeout.Infinite, Timeout.Infinite);
-            Hold();
-            var survivors = LeakTracker.CollectNow(tracked);
-            Assert.True(survivors.Count == 0, $"Still alive after the surfaces were disposed: {string.Join(", ", survivors)}");
-        }
-        finally
-        {
-            timer.Change(Timeout.Infinite, Timeout.Infinite);
-            Release();
+            _timer.Change(Timeout.Infinite, Timeout.Infinite);
+            _timer.Dispose();
+            Release(force: true);
         }
     }
 }

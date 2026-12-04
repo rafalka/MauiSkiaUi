@@ -136,6 +136,8 @@ One scenario catalog, [`tests/Shared/MemoryLeaks`](../../tests/Shared/MemoryLeak
 
 **Images.** Decodes run off the UI thread through a shared gate (`SkUiImageLoader.DecodeGate`, as many slots as processors, at least 2), so on a two-core CI runner a scenario's image can wait behind other tests' decodes, and a shared icon decodes the first time a process uses it (or after the memory cache was cleared). A load still queued when the page closes holds its view (the gate's waiter list roots its continuation) until it runs, which the check reports as a leak. A scenario that shows images therefore waits for them before it closes (`await context.WaitForAsync(image.LoadingTask)`, `ImageLoadingTask` on buttons and chips) and checks in `CheckInteraction` that they loaded. `MemoryLeakQueuedDecodeTests` runs the scenarios exposed to this (`TextFieldsEdited` failed on CI) with the gate held and the cache cleared.
 
+A scenario whose loads must complete on the UI thread headless (a fade starts only there: a load from a file completes on the thread pool, with no dispatcher to marshal back to) warms the memory cache first and waits for that with a long timeout (`WaitForAsync(task, timeoutMs)`): with the default 3 s, a warm-up queued behind other tests' decodes left the views joining the warming loads, so none faded (`ImageFadingIn` on CI). `MemoryLeakQueuedDecodeTests` holds the gate past the default timeout for it.
+
 **Run on a device:**
 
 ```bash
