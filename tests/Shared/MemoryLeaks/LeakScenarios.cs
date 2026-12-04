@@ -4158,10 +4158,10 @@ public static class LeakScenarios
         private static readonly ImageSource Placeholder = LeakImages.Cached(SKColors.LightGray);
         private static readonly SKColor[] FadeColors = [SKColors.Teal, SKColors.Purple, SKColors.Gold, SKColors.Olive];
         private readonly List<SkUiImage> _images = [];
+        private readonly string?[] _loads = new string?[FadeColors.Length];
         private SkUiCoreImage? _coreImage;
         private SkUiCoreHost? _host;
         private SkUiVerticalStackLayout? _stack;
-        private readonly string?[] _loads = new string?[FadeColors.Length];
         private int _uiThread;
         private bool _faded;
         private string? _problem;
@@ -4202,9 +4202,9 @@ public static class LeakScenarios
             if (context.IsDevice)
                 SkUiMotion.ReduceMotion = false;
             _uiThread = Environment.CurrentManagedThreadId;
-            foreach (var image in _images)
-                image.LoadingFinished += OnLoadingFinished;
-            _coreImage!.LoadingFinished += OnLoadingFinished;
+            for (var index = 0; index < _images.Count; index++)
+                _images[index].LoadingFinished += RecordLoad(index);
+            _coreImage!.LoadingFinished += RecordLoad(_loads.Length - 1);
             try
             {
                 for (var index = 0; index < _images.Count; index++)
@@ -4237,17 +4237,18 @@ public static class LeakScenarios
 
         // Why an image did not fade, recorded where its load finishes (for the failure message): where the image came from,
         // whether the load completed off the UI thread, motion, and whether a fade started (and ended before the check).
-        // By index, not by view: the views removed mid-fade must be collectable.
-        private void OnLoadingFinished(object? sender, SkUiImageLoadFinishedEventArgs args)
+        // The index is fixed when subscribing: the handler holds no view (removed views must be collectable) and does not
+        // look one up in _images, which the UI thread changes while a late load may finish on the thread pool.
+        private EventHandler<SkUiImageLoadFinishedEventArgs> RecordLoad(int index) => (sender, args) =>
         {
-            var (index, fading, drawn) = sender is SkUiImage image
-                ? (_images.IndexOf(image), image.IsFadingIn, ((ISkUiTransitionHost)image).TransitionClock is not null)
-                : (_loads.Length - 1, ((SkUiCoreImage)sender!).IsFadingIn, ((ISkUiTransitionHost)sender).TransitionClock is not null);
+            var (fading, drawn) = sender is SkUiImage image
+                ? (image.IsFadingIn, ((ISkUiTransitionHost)image).TransitionClock is not null)
+                : (((SkUiCoreImage)sender!).IsFadingIn, ((ISkUiTransitionHost)sender).TransitionClock is not null);
             _loads[index] = $"{args.Status} from {args.Origin?.ToString() ?? "-"}" +
                 $"{(Environment.CurrentManagedThreadId == _uiThread ? "" : " off the UI thread")}" +
                 $"{(SkUiImageSlot.CompletingWithoutDispatcher ? " without a dispatcher" : "")} (then fading {fading}, drawn {drawn}, " +
                 $"motion reduced {SkUiMotion.IsMotionReduced})";
-        }
+        };
 
         public override string? CheckInteraction() => _faded ? null : $"The images did not fade in ({_problem}).";
     }

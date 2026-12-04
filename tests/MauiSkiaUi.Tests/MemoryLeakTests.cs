@@ -180,7 +180,8 @@ public class MemoryLeakQueuedDecodeTests
 {
     /// <summary>
     /// How long the gate stays full: the decodes queue for that long, as behind other tests' decodes. Longer than a scenario
-    /// takes without waiting for its images (well under 200 ms), shorter than <c>WaitForAsync</c>'s 3 s timeout.
+    /// takes without waiting for its images (well under 200 ms), shorter than <c>WaitForAsync</c>'s default timeout
+    /// (<see cref="LeakScenarioContext.DefaultTimeoutMs"/>).
     /// </summary>
     private const int HeldMilliseconds = 1500;
 
@@ -214,9 +215,10 @@ public class MemoryLeakQueuedDecodeTests
     public void ImagesFadeInWhenTheCacheWarmsSlowerThanTheDefaultWait()
     {
         SkUiImageCache.ClearMemoryCache();
-        // Queued until the run has waited longer than the default timeout (rendered time: headless waits render frames).
+        // Queued until the run has waited well past the default timeout (rendered time: headless waits render frames), so
+        // the warm-up would have given up even if the scenario rendered more before it.
         using var gate = new HeldDecodeGate(Timeout.Infinite);
-        var released = TimeSpan.FromMilliseconds(LeakScenarioContext.DefaultTimeoutMs + 100);
+        var released = TimeSpan.FromMilliseconds(LeakScenarioContext.DefaultTimeoutMs + 1000);
         var (tracked, _) = MemoryLeakTests.Run(LeakScenarios.Find("ImageFadingIn"), framed: time =>
         {
             if (time > released)
@@ -235,6 +237,7 @@ public class MemoryLeakQueuedDecodeTests
         private readonly Lock _sync = new();
         private readonly Timer _timer;
         private int _owned;
+        private bool _heldForever;
 
         public HeldDecodeGate(int milliseconds)
         {
@@ -242,10 +245,12 @@ public class MemoryLeakQueuedDecodeTests
             _timer = new Timer(_ => Release(), null, milliseconds, Timeout.Infinite);
         }
 
-        /// <summary>Takes the free slots again and keeps them until disposed.</summary>
+        /// <summary>Takes the free slots again and keeps them until disposed (a timer callback already running gives none back).</summary>
         public void HoldForever()
         {
             _timer.Change(Timeout.Infinite, Timeout.Infinite);
+            lock (_sync)
+                _heldForever = true;
             Hold();
         }
 
@@ -256,11 +261,15 @@ public class MemoryLeakQueuedDecodeTests
                     _owned++;
         }
 
-        /// <summary>Gives the slots taken back.</summary>
-        public void Release()
+        /// <summary>Gives the slots taken back, unless held forever.</summary>
+        public void Release() => Release(force: false);
+
+        private void Release(bool force)
         {
             lock (_sync)
             {
+                if (_heldForever && !force)
+                    return;
                 if (_owned > 0)
                     _gate.Release(_owned);
                 _owned = 0;
@@ -271,7 +280,7 @@ public class MemoryLeakQueuedDecodeTests
         {
             _timer.Change(Timeout.Infinite, Timeout.Infinite);
             _timer.Dispose();
-            Release();
+            Release(force: true);
         }
     }
 }

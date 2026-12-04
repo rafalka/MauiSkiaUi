@@ -9,6 +9,9 @@ namespace MauiSkiaUi.LeakTests;
 /// </summary>
 public sealed class LeakScenarioContext(Func<TimeSpan, Task> wait, bool isDevice)
 {
+    /// <summary><see cref="WaitForAsync"/>'s timeout unless one is given (ms).</summary>
+    public const int DefaultTimeoutMs = 3000;
+
     private static long _nextPointer = long.MinValue / 4;
     private readonly List<TrackedObject> _tracked = [];
     private readonly List<TrackedObject> _detached = [];
@@ -71,9 +74,6 @@ public sealed class LeakScenarioContext(Func<TimeSpan, Task> wait, bool isDevice
             await WaitAsync(16);
         }
     }
-
-    /// <summary><see cref="WaitForAsync"/>'s timeout unless one is given (ms).</summary>
-    public const int DefaultTimeoutMs = 3000;
 
     /// <summary>A native text input was focused during the run (see <see cref="FocusAsync"/>).</summary>
     public bool FocusedTextInput { get; private set; }
