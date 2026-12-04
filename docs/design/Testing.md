@@ -73,7 +73,10 @@ start:
   what each part's state was, so one CI log is enough to tell why.
 - **Timing is not a budget.** Forced GCs in the parallel tests and other processes can stretch a run many times over,
   so a test about complexity compares how time grows between sizes, each keeping its fastest of many short runs
-  (`LongParagraphWrapsInLinearTime`), not a number of milliseconds. Absolute speed is what `scripts/bench.sh` is for.
+  (`LongParagraphWrapsInLinearTime`), not a number of milliseconds. Each run does the same amount of work at every
+  size (the small input repeated), so all sizes are as exposed to collections and preemption: a run that alone
+  allocates megabytes sees a gen0 collection every time once other tests allocate too, which a small run escapes.
+  Absolute speed is what `scripts/bench.sh` is for.
 
 ## Memory leak tests
 
