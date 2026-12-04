@@ -75,7 +75,7 @@ start:
   so a test about complexity compares how time grows between sizes, each keeping its fastest of many short runs
   (`LongParagraphWrapsInLinearTime`), not a number of milliseconds. Each run does the same amount of work at every
   size (the small input repeated), so all sizes are as exposed to collections and preemption: a run that alone
-  allocates megabytes sees a gen0 collection every time once other tests allocate too, which a small run escapes.
+  allocates megabytes sees a gen0 collection every time once other tests allocate too, which a small run often escapes.
   Absolute speed is what `scripts/bench.sh` is for.
 
 ## Memory leak tests

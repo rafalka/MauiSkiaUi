@@ -65,7 +65,8 @@ public class TextAndImageTests
     // see as many gen0 collections and preemptions. A long run that alone allocates several megabytes sees a gen0
     // collection in every run once other tests allocate too, which a short run often escapes: compared with one short
     // wrap, the many lines took 26 times as long (limit 22.6; 3.3 per character against 2.8). Only the long runs'
-    // text-length arrays go to the large object heap, which a best of many runs leaves to chance.
+    // text-length arrays go to the large object heap (and can set off gen2 collections), which only a best of many runs
+    // keeps from deciding the ratio.
     [Fact]
     public void LongParagraphWrapsInLinearTime()
     {
