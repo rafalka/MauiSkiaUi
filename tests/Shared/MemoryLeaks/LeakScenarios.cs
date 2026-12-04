@@ -4151,6 +4151,9 @@ public static class LeakScenarios
     private sealed class ImageFadeRun : LeakScenarioRun
     {
         private const int Fade = 5000; // still fading when the page closes
+        // Warming decodes the images, which may queue behind other tests' decodes (a busy CI runner) for longer than
+        // WaitForAsync's default: the views would then join those loads, completing off the UI thread headless (no fade).
+        private const int WarmTimeoutMs = 30_000;
         // PNGs, not font glyphs: Linux CI has no system fonts to draw a glyph with.
         private static readonly ImageSource Placeholder = LeakImages.Cached(SKColors.LightGray);
         private static readonly SKColor[] FadeColors = [SKColors.Teal, SKColors.Purple, SKColors.Gold, SKColors.Olive];
@@ -4158,6 +4161,8 @@ public static class LeakScenarios
         private SkUiCoreImage? _coreImage;
         private SkUiCoreHost? _host;
         private SkUiVerticalStackLayout? _stack;
+        private readonly string?[] _loads = new string?[FadeColors.Length];
+        private int _uiThread;
         private bool _faded;
         private string? _problem;
 
@@ -4184,8 +4189,9 @@ public static class LeakScenarios
         {
             // In the memory cache first, so the loads below complete on the UI thread, also headless (where a load from
             // a file completes on the thread pool, with no dispatcher to marshal back to, and does not fade).
-            var warm = FadeColors.Select(color => new SkUiCoreImage().SetSourceFile(LeakImages.CachedPath(color)).LoadingTask);
-            await context.WaitForAsync(Task.WhenAll(warm));
+            var warm = Task.WhenAll(FadeColors.Select(color => new SkUiCoreImage().SetSourceFile(LeakImages.CachedPath(color)).LoadingTask));
+            await context.WaitForAsync(warm, WarmTimeoutMs);
+            var warmed = warm.IsCompleted;
             // Drawn (committed): loads from now on fade in. A slow device can take more than one frame to get there.
             for (var frame = 0; frame < 60 && !_images.Append<ISkUiTransitionHost>(_coreImage!).All(host => host.TransitionClock is not null); frame++)
                 await context.SettleAsync();
@@ -4195,6 +4201,10 @@ public static class LeakScenarios
             var reduceMotion = SkUiMotion.ReduceMotion;
             if (context.IsDevice)
                 SkUiMotion.ReduceMotion = false;
+            _uiThread = Environment.CurrentManagedThreadId;
+            foreach (var image in _images)
+                image.LoadingFinished += OnLoadingFinished;
+            _coreImage!.LoadingFinished += OnLoadingFinished;
             try
             {
                 for (var index = 0; index < _images.Count; index++)
@@ -4210,8 +4220,9 @@ public static class LeakScenarios
             if (!_faded)
                 _problem = string.Join("; ", _images.Append<ISkUiTransitionHost>(_coreImage).Select(host =>
                     $"{host.GetType().Name}: fading {(host is SkUiImage image ? image.IsFadingIn : _coreImage.IsFadingIn)}, " +
-                    $"drawn {host.TransitionClock is not null}, loaded {(host is SkUiImage view ? view.CachedImage : _coreImage.CachedImage) is not null}")
-                    .Append($"motion reduced by the system: {systemReduced}"));
+                    $"drawn {host.TransitionClock is not null}, loaded {(host is SkUiImage view ? view.CachedImage : _coreImage.CachedImage) is not null}, " +
+                    $"load {_loads[host is SkUiImage loaded ? _images.IndexOf(loaded) : _loads.Length - 1] ?? "not finished"}")
+                    .Append($"memory cache warmed: {warmed}, motion reduced by the system: {systemReduced}"));
             await context.WaitAsync(100);
             var removed = _images[0];
             _images.RemoveAt(0);
@@ -4222,6 +4233,20 @@ public static class LeakScenarios
             _host!.SetContent(null);
             context.TrackDetached(core);
             await context.SettleAsync();
+        }
+
+        // Why an image did not fade, recorded where its load finishes (for the failure message): where the image came from,
+        // whether the load completed off the UI thread, motion, and whether a fade started (and ended before the check).
+        // By index, not by view: the views removed mid-fade must be collectable.
+        private void OnLoadingFinished(object? sender, SkUiImageLoadFinishedEventArgs args)
+        {
+            var (index, fading, drawn) = sender is SkUiImage image
+                ? (_images.IndexOf(image), image.IsFadingIn, ((ISkUiTransitionHost)image).TransitionClock is not null)
+                : (_loads.Length - 1, ((SkUiCoreImage)sender!).IsFadingIn, ((ISkUiTransitionHost)sender).TransitionClock is not null);
+            _loads[index] = $"{args.Status} from {args.Origin?.ToString() ?? "-"}" +
+                $"{(Environment.CurrentManagedThreadId == _uiThread ? "" : " off the UI thread")}" +
+                $"{(SkUiImageSlot.CompletingWithoutDispatcher ? " without a dispatcher" : "")} (then fading {fading}, drawn {drawn}, " +
+                $"motion reduced {SkUiMotion.IsMotionReduced})";
         }
 
         public override string? CheckInteraction() => _faded ? null : $"The images did not fade in ({_problem}).";

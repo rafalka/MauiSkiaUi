@@ -62,7 +62,7 @@ public sealed class LeakScenarioContext(Func<TimeSpan, Task> wait, bool isDevice
     /// directly. Headless frames take no real time, so work on other threads (image decoding) gets a real-time wait
     /// between frames as well.
     /// </summary>
-    public async Task WaitForAsync(Task task, double timeoutMs = 3000)
+    public async Task WaitForAsync(Task task, double timeoutMs = DefaultTimeoutMs)
     {
         for (double waited = 0; !task.IsCompleted && waited < timeoutMs; waited += 16)
         {
@@ -71,6 +71,9 @@ public sealed class LeakScenarioContext(Func<TimeSpan, Task> wait, bool isDevice
             await WaitAsync(16);
         }
     }
+
+    /// <summary><see cref="WaitForAsync"/>'s timeout unless one is given (ms).</summary>
+    public const int DefaultTimeoutMs = 3000;
 
     /// <summary>A native text input was focused during the run (see <see cref="FocusAsync"/>).</summary>
     public bool FocusedTextInput { get; private set; }
