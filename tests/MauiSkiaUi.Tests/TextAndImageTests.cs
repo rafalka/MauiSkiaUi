@@ -46,9 +46,11 @@ public class TextAndImageTests
     private const int LengthFactor = 8;
 
     /// <summary>
-    /// Halfway between linear (the factor itself) and quadratic (its square), on a log scale: about 2.8 times off either.
+    /// Each sample wraps the same amount of text, so linear wrapping takes about as long for every size (a ratio of 1) and
+    /// quadratic wrapping <see cref="LengthFactor"/> times as long. The limit is halfway between, on a log scale: about
+    /// 2.8 times off either.
     /// </summary>
-    private static readonly double SlowdownLimit = Math.Pow(LengthFactor, 1.5);
+    private static readonly double SlowdownLimit = Math.Sqrt(LengthFactor);
 
     /// <summary>How many rounds <see cref="LongParagraphWrapsInLinearTime"/> times (it keeps each size's fastest).</summary>
     private const int TimedRounds = 20;
@@ -57,7 +59,14 @@ public class TextAndImageTests
     // other builds) can stretch a run many times over, and a machine's speed says nothing about the complexity. A
     // quadratic scan per line only shows when the lines grow too, and a scan of the rest of the text per line only when
     // the number of lines grows, so both are compared with the same short paragraph. The sizes take turns and each keeps
-    // its fastest of many short runs, so load has to hit one size's every run, and not the others', to change a ratio.
+    // its fastest of many runs, so load has to hit one size's every run, and not the others', to change a ratio.
+    // That only holds when every size's runs are as exposed to load as the others': each run wraps the same amount of
+    // text (the short paragraph LengthFactor times), so the runs take about as long, allocate about as much in total and
+    // see as many gen0 collections and preemptions. A long run that alone allocates several megabytes sees a gen0
+    // collection in every run once other tests allocate too, which a short run often escapes: compared with one short
+    // wrap, the many lines took 26 times as long (limit 22.6; 3.3 per character against 2.8). Only the long runs'
+    // text-length arrays go to the large object heap (and can set off gen2 collections), which only a best of many runs
+    // keeps from deciding the ratio.
     [Fact]
     public void LongParagraphWrapsInLinearTime()
     {
@@ -73,21 +82,22 @@ public class TextAndImageTests
         var bestLongLines = TimeSpan.MaxValue;
         for (var round = 0; round < TimedRounds; round++)
         {
-            bestShort = Min(bestShort, TimeWrap(shortText, NarrowWidth));
-            bestManyLines = Min(bestManyLines, TimeWrap(longText, NarrowWidth));
-            bestLongLines = Min(bestLongLines, TimeWrap(longText, wideWidth));
+            bestShort = Min(bestShort, TimeWrap(shortText, NarrowWidth, LengthFactor));
+            bestManyLines = Min(bestManyLines, TimeWrap(longText, NarrowWidth, 1));
+            bestLongLines = Min(bestLongLines, TimeWrap(longText, wideWidth, 1));
         }
         var manyLines = bestManyLines / bestShort;
         var longLines = bestLongLines / bestShort;
-        var times = $"short {bestShort.TotalMilliseconds:F2} ms, many lines {bestManyLines.TotalMilliseconds:F2} ms, long lines {bestLongLines.TotalMilliseconds:F2} ms";
-        Assert.True(manyLines < SlowdownLimit, $"{LengthFactor} times the lines took {manyLines:F1} times as long ({times}).");
-        Assert.True(longLines < SlowdownLimit, $"{LengthFactor} times the line length took {longLines:F1} times as long ({times}).");
+        var times = $"{LengthFactor} short wraps {bestShort.TotalMilliseconds:F2} ms, many lines {bestManyLines.TotalMilliseconds:F2} ms, long lines {bestLongLines.TotalMilliseconds:F2} ms";
+        Assert.True(manyLines < SlowdownLimit, $"{LengthFactor} times the lines took {manyLines:F1} times as long per character ({times}).");
+        Assert.True(longLines < SlowdownLimit, $"{LengthFactor} times the line length took {longLines:F1} times as long per character ({times}).");
         return;
 
-        TimeSpan TimeWrap(string text, double width)
+        TimeSpan TimeWrap(string text, double width, int wraps)
         {
             var start = Stopwatch.GetTimestamp();
-            SkUiTestHelpers.BreakLines(text, width, LineBreakMode.WordWrap, font.Typeface);
+            for (var wrap = 0; wrap < wraps; wrap++)
+                SkUiTestHelpers.BreakLines(text, width, LineBreakMode.WordWrap, font.Typeface);
             return Stopwatch.GetElapsedTime(start);
         }
 
