@@ -186,6 +186,29 @@ public class CollectionViewGroupsAndLayoutsTests
         Assert.Equal(10, list.FirstVisibleIndex);
     }
 
+    [Theory]
+    [InlineData(10)]
+    [InlineData(4)]
+    [InlineData(14)]
+    public void ReplacingTheGroupThatShowsKeepsItsPlace(int count)
+    {
+        var (list, sections) = Grouped();
+        SkUiTestHelpers.Arrange(list, 300, 600);
+        list.ScrollView.ScrollTo(0, 700); // B's header 550..580, item 12 at 680..730
+        SkUiTestHelpers.Arrange(list, 300, 600);
+        Assert.Equal(new Rect(0, -20, 300, 50), ItemOnScreen(list, 12));
+
+        // The new group's rows take the old ones' places (not the next group's): its third item shows where item 12 did.
+        sections[1] = new Section("B2", Rows(100, count));
+        SkUiTestHelpers.Arrange(list, 300, 600);
+
+        Assert.Equal(700, list.ScrollView.ScrollY, 3);
+        Assert.Equal(12, list.FirstVisibleIndex);
+        Assert.Equal(new Rect(0, -20, 300, 50), ItemOnScreen(list, 12));
+        Assert.Equal(102, ((Row)((BindableObject)list.GetRealizedView(12)!).BindingContext).Index);
+        Assert.Equal(30 - 10 + count, list.ItemCount);
+    }
+
     [Fact]
     public void ItemAndGroupChangesTouchOnlyTheirRows()
     {
@@ -356,6 +379,55 @@ public class CollectionViewGroupsAndLayoutsTests
     #endregion
 
     #region Sticky group headers
+
+    [Fact]
+    public void TheStickyHeaderFollowsAReplacedOrRemovedGroup()
+    {
+        var (list, sections) = Grouped(footers: false);
+        sections.Add(new Section("D", Rows(30, 10)));
+        list.IsStickyGroupHeader = true;
+        SkUiTestHelpers.Arrange(list, 300, 600);
+        list.ScrollView.ScrollTo(0, 600);
+        SkUiTestHelpers.Arrange(list, 300, 600);
+        Assert.Equal(1, list.StickyGroupShown);
+        object? Shown() => ((SkUiContentView)((SkUiContentView)list.StickyGroupHost!).Content!).BindingContext;
+        Assert.Same(sections[1], Shown());
+
+        // The replaced group keeps its index and place: its header shows the new group.
+        sections[1] = new Section("B2", Rows(100, 10));
+        SkUiTestHelpers.Arrange(list, 300, 600);
+        Assert.Equal(1, list.StickyGroupShown);
+        Assert.Same(sections[1], Shown());
+
+        // Removed: the group taking its index shows (C, now group 1, at 600).
+        sections.RemoveAt(1);
+        SkUiTestHelpers.Arrange(list, 300, 600);
+        Assert.Equal(1, list.StickyGroupShown);
+        Assert.Same(sections[1], Shown());
+    }
+
+    [Fact]
+    public void TheStickyHeaderFollowsAGroupReplacedByItself()
+    {
+        var (list, sections) = Grouped(footers: false);
+        sections.Add(new Section("D", Rows(30, 10)));
+        list.IsStickyGroupHeader = true;
+        SkUiTestHelpers.Arrange(list, 300, 600);
+        list.CollapseGroup(sections[1]); // B: its header only, 530..560
+        SkUiTestHelpers.Arrange(list, 300, 600);
+        list.ScrollView.ScrollTo(0, 540);
+        SkUiTestHelpers.Arrange(list, 300, 600);
+        Assert.Equal(1, list.StickyGroupShown);
+        ISkUiView? Sticky() => ((SkUiContentView)((SkUiContentView)list.StickyGroupHost!).Content!).Content;
+        Assert.Equal("Collapsed", ExpandState(Sticky()));
+
+        // Replaced by itself (a refresh): a new group, expanded as new groups start, keeping its index and place.
+        sections[1] = sections[1];
+        SkUiTestHelpers.Arrange(list, 300, 600);
+
+        Assert.Equal(1, list.StickyGroupShown);
+        Assert.Equal("Expanded", ExpandState(Sticky()));
+    }
 
     [Fact]
     public void TheCurrentGroupsHeaderStaysAtTheStartAndIsPushedByTheNextOne()

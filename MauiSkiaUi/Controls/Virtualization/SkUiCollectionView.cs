@@ -408,6 +408,8 @@ public partial class SkUiCollectionView : SkUiView, ISkUiItemsView, ISkUiRefresh
         OnItemsChangedKeepCurrent(reset);
         ItemChangeEnded(reset);
         OnVisibleRowsChanged();
+        // Rebound: another group may hold its index now, or the same group anew (a replace keeps the index and its place).
+        _stickyGroup = -1;
         UpdateStickyGroupHeader();
         CheckLoadMore();
         if (ItemsUpdatingScrollMode == ItemsUpdatingScrollMode.KeepLastItemInView && Model.RowCount > 0 && !_committingReorder)

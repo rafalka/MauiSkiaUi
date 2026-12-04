@@ -454,12 +454,8 @@ public partial class SkUiCollectionView
                     return;
                 case NotifyCollectionChangedAction.Replace when args.NewItems is { } replaced && args.NewStartingIndex >= 0
                     && args.NewStartingIndex + replaced.Count <= count && count == source.Count:
-                {
-                    var removedItems = RemoveGroups(args.NewStartingIndex, replaced.Count);
-                    InsertGroups(args.NewStartingIndex, replaced);
-                    _owner.OnItemsChanged(removedItems, reset: false);
+                    _owner.OnItemsChanged(ReplaceGroups(args.NewStartingIndex, replaced), reset: false);
                     return;
-                }
                 case NotifyCollectionChangedAction.Move when args.OldItems is { } moved && args.OldStartingIndex >= 0 && args.NewStartingIndex >= 0
                     && args.OldStartingIndex + moved.Count <= count && args.NewStartingIndex + moved.Count <= count && count == source.Count:
                 {
@@ -497,6 +493,42 @@ public partial class SkUiCollectionView
             Renumber(index);
             if (rows.Count > 0)
                 Insert(firstRow, rows.Count);
+        }
+
+        /// <summary>
+        /// Replaces groups in place: the rows the old and new groups both have are replaced, so what shows keeps its place (also
+        /// in a replaced group), and the rest are added or removed at their end.
+        /// </summary>
+        private List<object?> ReplaceGroups(int index, IList values)
+        {
+            var removedItems = new List<object?>();
+            var firstRow = _groups[index].FirstRow;
+            var oldRowCount = 0;
+            for (var offset = 0; offset < values.Count; offset++)
+            {
+                var group = _groups[index + offset];
+                oldRowCount += group.RowCount;
+                removedItems.AddRange(group.Items.Cast<object?>());
+                group.Observer?.Observe(null);
+                _groups[index + offset] = CreateGroup(values[offset]);
+            }
+            var rows = new List<Row>();
+            for (var offset = 0; offset < values.Count; offset++)
+            {
+                var built = BuildRows(index + offset);
+                _groups[index + offset].RowCount = built.Count;
+                rows.AddRange(built);
+            }
+            _rows.RemoveRange(firstRow, oldRowCount);
+            _rows.InsertRange(firstRow, rows);
+            Renumber(index);
+            var common = Math.Min(oldRowCount, rows.Count);
+            Replace(firstRow, common);
+            if (rows.Count > common)
+                Insert(firstRow + common, rows.Count - common);
+            else if (oldRowCount > common)
+                Remove(firstRow + common, oldRowCount - common);
+            return removedItems;
         }
 
         private List<object?> RemoveGroups(int index, int count, bool detach = true)

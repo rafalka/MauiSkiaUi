@@ -503,6 +503,29 @@ public class CollectionViewTests
     #region Scrolling and loading
 
     [Fact]
+    public void ReplacingAnItemOfTheFirstVisibleGridRowKeepsTheRowInPlace()
+    {
+        var rows = new ObservableCollection<Row>(Enumerable.Range(0, 100).Select(index => new Row(index, 100)));
+        var list = List(rows);
+        list.ItemsLayout = new GridItemsLayout(2, ItemsLayoutOrientation.Vertical);
+        SkUiTestHelpers.Arrange(list, 300, 500);
+        list.ScrollView.ScrollTo(0, 1050);
+        SkUiTestHelpers.Arrange(list, 300, 500);
+        var neighbour = list.GetRealizedView(21);
+        var row = (View)list.RowsLayout.GetRealizedView(10)!; // the grid row of items 20 and 21
+        Assert.Equal(1000, row.Frame.Y, 3);
+
+        rows[20] = new Row(-1, 250); // the grid row of items 20 and 21 reflows (replaced in the rows layout)
+        SkUiTestHelpers.Arrange(list, 300, 500);
+
+        Assert.Equal(1050, list.ScrollView.ScrollY, 3);
+        Assert.Same(neighbour, list.GetRealizedView(21));
+        Assert.Same(row, list.RowsLayout.GetRealizedView(10));
+        Assert.Equal(1000, row.Frame.Y, 3);
+        Assert.Equal(250, row.Frame.Height, 3);
+    }
+
+    [Fact]
     public void ScrollToItemAndTheThresholdReachTheItemsLayout()
     {
         var rows = Rows(200);

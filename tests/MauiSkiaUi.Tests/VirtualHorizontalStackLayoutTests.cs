@@ -66,6 +66,23 @@ public class VirtualHorizontalStackLayoutTests
     }
 
     [Fact]
+    public void ReplacingTheFirstVisibleItemKeepsItInPlaceAlongX()
+    {
+        var columns = new ObservableCollection<Column>(Columns(100, _ => 100));
+        var (scroller, stack) = Strip(columns);
+        SkUiTestHelpers.Arrange(scroller, 500, 300);
+        scroller.ScrollTo(1050, 0);
+        SkUiTestHelpers.Arrange(scroller, 500, 300);
+
+        columns[10] = new Column(-1, 250);
+        SkUiTestHelpers.Arrange(scroller, 500, 300);
+
+        Assert.Equal(1050, scroller.ScrollX, 3);
+        Assert.Equal(-50, ScreenLeft(scroller, stack, 10), 3);
+        Assert.Equal(200, ScreenLeft(scroller, stack, 11), 3);
+    }
+
+    [Fact]
     public void ScrollingAlongXRealizesAheadAndReleasesFarItems()
     {
         var (scroller, stack) = Strip(Columns(10_000, _ => 50));
@@ -198,6 +215,31 @@ public class VirtualHorizontalStackLayoutTests
         {
             SkUiTestHelpers.Arrange(scroller, 500, 300);
             Assert.Equal(400, ScreenLeft(scroller, stack, 0), 3);
+            AssertAdjacent(scroller, stack);
+        }
+    }
+
+    [Theory]
+    [InlineData(10, 250)] // the first visible item, at the right edge
+    [InlineData(10, 40)]
+    [InlineData(0, 250)] // while the start shows (a guard: the start anchor kept it already)
+    public void RightToLeftReplacingTheFirstVisibleItemKeepsItsStartInPlace(int index, double width)
+    {
+        var columns = new ObservableCollection<Column>(Columns(100, _ => 100));
+        var (scroller, stack) = Strip(columns);
+        scroller.FlowDirection = FlowDirection.RightToLeft;
+        SkUiTestHelpers.Arrange(scroller, 500, 300);
+        _ = stack.ScrollToIndex(index, ScrollToPosition.Start, animated: false);
+        SkUiTestHelpers.Arrange(scroller, 500, 300);
+        Assert.Equal(400, ScreenLeft(scroller, stack, index), 3);
+
+        // Its start (right edge) stays at the viewport's right edge; the items after it (to its left) follow its new width.
+        columns[index] = new Column(-1, width);
+        for (var layout = 0; layout < 2; layout++)
+        {
+            SkUiTestHelpers.Arrange(scroller, 500, 300);
+            Assert.Equal(500 - width, ScreenLeft(scroller, stack, index), 3);
+            Assert.Equal(500 - width - 100, ScreenLeft(scroller, stack, index + 1), 3);
             AssertAdjacent(scroller, stack);
         }
     }
