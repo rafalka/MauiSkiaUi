@@ -2,41 +2,37 @@ using System.Windows.Input;
 
 namespace MauiSkiaUi;
 
-public partial class SkUiCollectionView
+public partial class SkUiCollectionView : ISkUiLoadMoreOwner
 {
-    private SkUiLoadMoreMode _loadMoreMode;
-    private bool _userScrolled;
-    private bool _runningLoadMore;
-    private bool _recheckLoadMore;
-    private int _itemsAtLoadMore; // the item count when the list last asked for more
-    private SkUiWeakListener<SkUiCollectionView>? _loadMoreCommandListener;
+    /// <summary>The load-more engine (created on first use: callbacks can run before the constructor).</summary>
+    private SkUiLoadMore LoadMore => field ??= new SkUiLoadMore(this, nameof(SkUiCollectionView));
 
     /// <summary>Bindable property for <see cref="LoadMoreMode"/>.</summary>
     public static readonly BindableProperty LoadMoreModeProperty = BindableProperty.Create(nameof(LoadMoreMode), typeof(SkUiLoadMoreMode), typeof(SkUiCollectionView), SkUiLoadMoreMode.None,
-        validateValue: (_, value) => Enum.IsDefined((SkUiLoadMoreMode)value),
-        propertyChanged: (view, _, value) => ((SkUiCollectionView)view).OnLoadMoreModeChanged((SkUiLoadMoreMode)value));
+        validateValue: SkUiValidate.Defined<SkUiLoadMoreMode>,
+        propertyChanged: (view, _, value) => ((SkUiCollectionView)view).LoadMore.SetMode((SkUiLoadMoreMode)value));
 
     /// <summary>Bindable property for <see cref="LoadMorePosition"/>.</summary>
     public static readonly BindableProperty LoadMorePositionProperty = BindableProperty.Create(nameof(LoadMorePosition), typeof(SkUiLoadMorePosition), typeof(SkUiCollectionView), SkUiLoadMorePosition.End,
-        validateValue: (_, value) => Enum.IsDefined((SkUiLoadMorePosition)value),
-        propertyChanged: (view, _, _) => ((SkUiCollectionView)view).UpdateLoadMoreRow());
+        validateValue: SkUiValidate.Defined<SkUiLoadMorePosition>,
+        propertyChanged: (view, _, value) => ((SkUiCollectionView)view).LoadMore.SetPosition((SkUiLoadMorePosition)value));
 
     /// <summary>Bindable property for <see cref="LoadMoreCommand"/>.</summary>
     public static readonly BindableProperty LoadMoreCommandProperty = BindableProperty.Create(nameof(LoadMoreCommand), typeof(ICommand), typeof(SkUiCollectionView), null,
-        propertyChanged: (view, _, value) => ((SkUiCollectionView)view).OnLoadMoreCommandChanged((ICommand?)value));
+        propertyChanged: (view, _, value) => ((SkUiCollectionView)view).LoadMore.SetCommand((ICommand?)value));
 
     /// <summary>Bindable property for <see cref="LoadMoreCommandParameter"/>.</summary>
     public static readonly BindableProperty LoadMoreCommandParameterProperty = BindableProperty.Create(nameof(LoadMoreCommandParameter), typeof(object), typeof(SkUiCollectionView), null,
-        propertyChanged: (view, _, _) => ((SkUiCollectionView)view).OnCanLoadMoreChanged());
+        propertyChanged: (view, _, value) => ((SkUiCollectionView)view).LoadMore.SetParameter(value));
 
     /// <summary>Bindable property for <see cref="LoadMoreTemplate"/>.</summary>
     public static readonly BindableProperty LoadMoreTemplateProperty = BindableProperty.Create(nameof(LoadMoreTemplate), typeof(DataTemplate), typeof(SkUiCollectionView), null,
-        propertyChanged: (view, _, _) => ((SkUiCollectionView)view).OnLoadMoreTemplateChanged());
+        propertyChanged: (view, _, value) => ((SkUiCollectionView)view).LoadMore.SetTemplate((DataTemplate?)value));
 
     /// <summary>Bindable property for <see cref="IsLoadMoreActive"/> (two-way by default: the list sets it when it loads more).</summary>
     public static readonly BindableProperty IsLoadMoreActiveProperty = BindableProperty.Create(nameof(IsLoadMoreActive), typeof(bool), typeof(SkUiCollectionView), false,
         BindingMode.TwoWay,
-        propertyChanged: (view, _, value) => ((SkUiCollectionView)view).OnIsLoadMoreActiveChanged((bool)value));
+        propertyChanged: (view, _, value) => ((SkUiCollectionView)view).LoadMore.SetActive((bool)value));
 
     /// <summary>
     /// When the list asks for more items (<see cref="LoadingMore"/>, <see cref="LoadMoreCommand"/>):
@@ -98,114 +94,41 @@ public partial class SkUiCollectionView
     public event EventHandler? LoadingMore;
 
     /// <summary>The load-more row, once created (tests).</summary>
-    internal SkUiView? LoadMoreRow => Body.LoadMoreHost;
-
-    /// <summary>Whether more can load: the command can execute (without a command, when someone listens to <see cref="LoadingMore"/>).</summary>
-    private bool CanLoadMore => LoadMoreCommand is { } command ? command.CanExecute(LoadMoreCommandParameter) : LoadingMore is not null;
-
-    /// <summary>The load-more row takes taps: manual mode, not loading.</summary>
-    private bool LoadMoreTappable => _loadMoreMode == SkUiLoadMoreMode.Manual && !IsLoadMoreActive;
-
-    /// <summary>Asks for more items now (the load-more row's tap, or the end reached): <see cref="IsLoadMoreActive"/>, the event, the command.</summary>
-    private void RunLoadMore()
-    {
-        if (_loadMoreMode == SkUiLoadMoreMode.None || IsLoadMoreActive || !CanLoadMore || _runningLoadMore)
-            return;
-        _runningLoadMore = true;
-        _itemsAtLoadMore = Model.ItemCount;
-        try
-        {
-            WriteBack(IsLoadMoreActiveProperty, true);
-            LoadingMore?.Invoke(this, EventArgs.Empty);
-            if (LoadMoreCommand is { } command && command.CanExecute(LoadMoreCommandParameter))
-                command.Execute(LoadMoreCommandParameter);
-        }
-        finally
-        {
-            _runningLoadMore = false;
-        }
-    }
+    internal SkUiView? LoadMoreRow => LoadMore.Row;
 
     /// <summary>Automatic modes: asks for more when the load-more end of the rows shows (or there are none).</summary>
-    private void CheckLoadMore()
-    {
-        if (_loadMoreMode is not (SkUiLoadMoreMode.Auto or SkUiLoadMoreMode.AutoOnUserScroll) || IsLoadMoreActive || _runningLoadMore)
-            return;
-        if (_loadMoreMode == SkUiLoadMoreMode.AutoOnUserScroll && !_userScrolled)
-            return;
-        var rows = Model.RowCount;
-        var atEnd = rows == 0
-            || (LoadMorePosition == SkUiLoadMorePosition.End ? ItemsHost.LastIndexInBand == rows - 1 : ItemsHost.FirstIndexInBand == 0);
-        if (atEnd && CanLoadMore)
-            RunLoadMore();
-    }
-
-    private void OnLoadMoreModeChanged(SkUiLoadMoreMode value)
-    {
-        _loadMoreMode = value;
-        UpdateLoadMoreRow();
-        CheckLoadMore();
-    }
-
-    private void OnLoadMoreCommandChanged(ICommand? value)
-    {
-        _loadMoreCommandListener ??= new SkUiWeakListener<SkUiCollectionView>(this, static (view, change) =>
-        {
-            if (change.Kind == SkUiChangeKind.CanExecute)
-                view.OnCanLoadMoreChanged();
-        });
-        _loadMoreCommandListener.Listen(value);
-        OnCanLoadMoreChanged();
-    }
-
-    /// <summary>The command, its parameter or its <c>CanExecute</c> changed: the row, and an automatic load if the end shows.</summary>
-    private void OnCanLoadMoreChanged()
-    {
-        UpdateLoadMoreRow();
-        CheckLoadMore();
-    }
-
-    private void OnLoadMoreTemplateChanged()
-    {
-        if (Body.LoadMoreHost is { } host)
-            host.Content = null;
-        UpdateLoadMoreRow();
-    }
-
-    private void OnIsLoadMoreActiveChanged(bool value)
-    {
-        UpdateLoadMoreRow();
-        // Done: once the new items are laid out, the end may still show (a short page): ask again then. Only when items
-        // came: an empty answer would otherwise be asked again after every layout (scrolling, or a new command or
-        // parameter, still asks).
-        if (!value && Model.ItemCount != _itemsAtLoadMore)
-            _recheckLoadMore = true;
-    }
+    private void CheckLoadMore() => LoadMore.Check();
 
     /// <summary>After a layout: a check left for when the items loaded have been laid out.</summary>
-    private void RecheckLoadMore()
+    private void RecheckLoadMore() => LoadMore.Recheck();
+
+    int ISkUiLoadMoreOwner.LoadMoreItemCount => Model.ItemCount;
+
+    bool ISkUiLoadMoreOwner.LoadMoreEndShows
     {
-        if (!_recheckLoadMore)
-            return;
-        _recheckLoadMore = false;
-        CheckLoadMore();
+        get
+        {
+            var rows = Model.RowCount;
+            return rows == 0 || (LoadMore.AtStart ? ItemsHost.FirstIndexInBand == 0 : ItemsHost.LastIndexInBand == rows - 1);
+        }
     }
 
-    /// <summary>Shows, places and updates the load-more row (created the first time it shows).</summary>
-    private void UpdateLoadMoreRow()
+    bool ISkUiLoadMoreOwner.HasLoadingMoreHandlers => LoadingMore is not null;
+
+    void ISkUiLoadMoreOwner.WriteLoadMoreActive(bool value) => WriteBack(IsLoadMoreActiveProperty, value);
+
+    void ISkUiLoadMoreOwner.RaiseLoadingMore() => LoadingMore?.Invoke(this, EventArgs.Empty);
+
+    void ISkUiLoadMoreOwner.RequestLoadMoreCheck() => LoadMore.Check();
+
+    void ISkUiLoadMoreOwner.AdoptLoadMoreRow(SkUiView row) => Body.LoadMoreHost = Body.Adopt(row);
+
+    void ISkUiLoadMoreOwner.OnLoadMoreRowChanged()
     {
-        var active = IsLoadMoreActive;
-        var visible = _loadMoreMode != SkUiLoadMoreMode.None && (active || (_loadMoreMode == SkUiLoadMoreMode.Manual && CanLoadMore));
-        ItemsHost.AnchorsAtStart = _loadMoreMode != SkUiLoadMoreMode.None && LoadMorePosition == SkUiLoadMorePosition.Start;
-        if (!visible && Body.LoadMoreHost is null)
+        ItemsHost.AnchorsAtStart = LoadMore.AnchorsAtStart;
+        if (Body.LoadMoreHost is null)
             return;
-        var host = Body.LoadMoreHost ??= Body.Adopt(new LoadMoreHost(this));
-        if (host.Content is null)
-            host.Content = LoadMoreTemplate is { } template ? CreateFromTemplate(template, nameof(LoadMoreTemplate)) : new LoadMoreDefaultView(this);
-        (host.Content as LoadMoreDefaultView)?.Show(manual: _loadMoreMode == SkUiLoadMoreMode.Manual, active);
-        Body.LoadMoreAtStart = LoadMorePosition == SkUiLoadMorePosition.Start;
-        if (host.IsVisible != visible)
-            host.IsVisible = visible;
+        Body.LoadMoreAtStart = LoadMore.AtStart;
         Body.InvalidateBody();
     }
 }

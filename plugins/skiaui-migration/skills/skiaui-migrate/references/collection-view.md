@@ -6,7 +6,7 @@
 
 Supported: vertical and horizontal lists and grids with `ItemsSource` + templates, single and multiple selection, item taps, groups (headers, footers, collapsible, sticky group headers), header / footer (scrolled or sticky), empty view, loading more (manual and automatic, at the end or the start), the remaining-items threshold, pull-to-refresh, scrolling to an index, item or group, reordering (`CanReorderItems`, `CanMixGroups`, `ReorderCompleted`). Swipe actions port: wrap the item template in `sk:SkUiSwipeView`.
 
-A plain list (items and a template only) can also use the lighter **`SkUiVirtualScrollView`** (a scroll view of an `SkUiVirtualVerticalStackLayout`, [SkUiVirtualVerticalStackLayout.md](../../../../../docs/controls/SkUiVirtualVerticalStackLayout.md)): the same item members, no item containers. A plain `HorizontalList` → `SkUiVirtualScrollView Orientation="Horizontal"` (or `sk:SkUiVirtualHorizontalStackLayout` inside a horizontal `sk:SkUiScrollView`), from 1.20.
+A plain list (items and a template only) can also use the lighter **`SkUiVirtualScrollView`** (a scroll view of an `SkUiVirtualVerticalStackLayout`, [SkUiVirtualVerticalStackLayout.md](../../../../../docs/controls/SkUiVirtualVerticalStackLayout.md)): the same item members (load-more too, from 1.20), no item containers. A plain `HorizontalList` → `SkUiVirtualScrollView Orientation="Horizontal"` (or `sk:SkUiVirtualHorizontalStackLayout` inside a horizontal `sk:SkUiScrollView`), from 1.20.
 
 ## Mapping
 

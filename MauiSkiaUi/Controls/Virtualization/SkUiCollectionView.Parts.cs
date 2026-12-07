@@ -487,51 +487,6 @@ public partial class SkUiCollectionView
         }
     }
 
-    /// <summary>The load-more row's host: in manual mode a tap on it loads (views inside keep their taps).</summary>
-    private sealed class LoadMoreHost(SkUiCollectionView owner) : SkUiContentView
-    {
-        protected override bool HandlesTap => owner.LoadMoreTappable && Content is not LoadMoreDefaultView;
-
-        protected override void OnPopulateSemantics(SkUiSemanticsInfo info)
-        {
-            base.OnPopulateSemantics(info);
-            info.AutomationIdRoot = Content as ISkUiRenderable;
-        }
-
-        protected override void OnTapped(SkUiTappedEventArgs args)
-        {
-            RaiseTapped(args);
-            owner.RunLoadMore();
-        }
-    }
-
-    /// <summary>The default load-more row: a "Load more" button (manual mode; its text follows <see cref="SkUiStrings"/>), a spinner while loading.</summary>
-    private sealed class LoadMoreDefaultView : SkUiContentView
-    {
-        private readonly SkUiButton _button;
-        private readonly SkUiActivityIndicator _spinner = new() { HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center };
-
-        public LoadMoreDefaultView(SkUiCollectionView owner)
-        {
-            Padding = new Thickness(8);
-            _button = new SkUiButton { Text = SkUiStrings.Current.LoadMoreText, HorizontalOptions = LayoutOptions.Center };
-            _button.Clicked += (_, _) => owner.RunLoadMore();
-            // Weak: the app-wide event does not keep the list alive.
-            SkUiStrings.CurrentChanged += OnStringsChanged;
-        }
-
-        // The texts change on the UI thread (SkUiStrings).
-        private void OnStringsChanged(object? sender, EventArgs args) => _button.Text = SkUiStrings.Current.LoadMoreText;
-
-        public void Show(bool manual, bool active)
-        {
-            _spinner.IsRunning = active;
-            ISkUiView? content = active ? _spinner : manual ? _button : null;
-            if (!ReferenceEquals(Content, content))
-                Content = content;
-        }
-    }
-
     /// <summary>The content of the scroller along the list's axis: the header, the load-more row at the start, the items (or the empty view), the load-more row at the end, the footer.</summary>
     private sealed class BodyPart : SkUiView, ISkUiSnapPointSource
     {
@@ -554,7 +509,7 @@ public partial class SkUiCollectionView
         public SkUiContentView? FooterHost;
 
         /// <summary>The load-more row's host, created the first time it shows.</summary>
-        public SkUiContentView? LoadMoreHost;
+        public SkUiView? LoadMoreHost;
 
         public SkUiContentView EmptyHost { get; } = new();
 

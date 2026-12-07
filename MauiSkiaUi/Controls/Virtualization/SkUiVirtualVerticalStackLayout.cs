@@ -123,6 +123,7 @@ public class SkUiVirtualVerticalStackLayout : SkUiVirtualVerticalStackLayoutBase
     private void OnItemsSourceChanged(IEnumerable? value)
     {
         Observer.Observe(value as INotifyCollectionChanged);
+        ForgetLoadMoreUserScroll();
         ReadSource(value);
         OnItemsChanged();
         // Recycled views keep their last item until rebound (as MAUI's CollectionView); items of a replaced source go.

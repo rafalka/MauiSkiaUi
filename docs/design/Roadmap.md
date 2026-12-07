@@ -206,7 +206,7 @@ Additive only. Moved from 1.19 on 1 December 2026, decisions and step numbers un
 
 - **Phase 0, a device pass:** the 1.16–1.19 checks on the [verification backlog](#verification-backlog), first.
 - **Phase R, U, T, new controls:** range slider and rating (F6; R done 3 December 2026: `SkUiRangeSlider`, `SkUiRating` and their Core twins), autocomplete (F7, both layers), the pickers' tokens drawn as chips (and a token template, cut line inside the phase).
-- **Phase L, the virtual stack:** a public horizontal layout, `PrefetchDistance`, `QueryItemSize` (L1–L2 done 3 December 2026: `SkUiVirtualHorizontalStackLayout`, `SkUiVirtualScrollView.Orientation`), load-more in the engine; `VirtualScrollMode` and a Core twin (cut line).
+- **Phase L, the virtual stack:** a public horizontal layout, `PrefetchDistance`, `QueryItemSize` (L1–L2 done 3 December 2026: `SkUiVirtualHorizontalStackLayout`, `SkUiVirtualScrollView.Orientation`), load-more in the engine (L3 done 7 December 2026); `VirtualScrollMode` and a Core twin (cut line).
 - **Phase S, the sheet finished:** a platform pane title, overlay masks (covered native views frozen while a drawn overlay covers them); a Core sheet (cut line).
 
 ## Backlog (1.x)
@@ -247,7 +247,7 @@ Taken up when a real app needs it, roughly in this order within each area. Items
 
 ### Lists and scrolling
 
-- Virtual stack: `VirtualScrollMode` (`InfiniteFeed`, `Loop`), a load-more hook with a placeholder, a Core twin (the horizontal layout, `PrefetchDistance` and `QueryItemSize` are done): planned for [1.20](#1200-value-inputs-lists-and-the-sheet-finished-planned) (`VirtualScrollMode` and the Core twin past its cut line).
+- Virtual stack: `VirtualScrollMode` (`InfiniteFeed`, `Loop`), a Core twin (the horizontal layout, `PrefetchDistance`, `QueryItemSize` and load-more are done): planned for [1.20](#1200-value-inputs-lists-and-the-sheet-finished-planned) (`VirtualScrollMode` and the Core twin past its cut line).
 - Scroll bars: the thumb shrinking during a bounce (iOS), repeated paging on a held track press; native overlays following a stretch.
 - Pull to refresh from other edges (render-thread effects linked to overscroll: [1.16](#1160-scroll-linked-effects-shipped)).
 - Markdown: long documents as virtualized rows, measuring and recording only the top-level blocks near the viewport (the first frame of a 100 KB document takes about 760 ms on the S9, [Performance.md](../Performance.md#markdown)). Not planned for now. Needs the virtual stack's Core twin or starts on `SkUiMarkdownView` only, and an opt-in way to scroll, since the view is as tall as its document today. Design notes: [1.8 plan, V2](../archive/ImplementationPlan-1.8.md#phase-v--long-documents).

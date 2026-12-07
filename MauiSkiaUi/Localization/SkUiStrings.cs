@@ -166,7 +166,7 @@ public class SkUiStrings
     /// <summary>The header of a time picker's second wheel. Default "Second".</summary>
     public virtual string SecondText { get; set => Set(ref field, value); } = "Second";
 
-    /// <summary>The default load-more button of a collection view (<see cref="SkUiCollectionView.LoadMoreMode"/> <c>Manual</c>). Default "Load more".</summary>
+    /// <summary>The default load-more button of a list (<see cref="SkUiCollectionView.LoadMoreMode"/>, <see cref="SkUiVirtualVerticalStackLayoutBase.LoadMoreMode"/> <c>Manual</c>). Default "Load more".</summary>
     public virtual string LoadMoreText { get; set => Set(ref field, value); } = "Load more";
 
     /// <summary>What screen readers read as the value of a selected collection view item (or a chosen row of a picker with several choices). Default "Selected".</summary>

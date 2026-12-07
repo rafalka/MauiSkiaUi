@@ -68,7 +68,7 @@ namespace MauiSkiaUi;
 /// }
 /// </code>
 /// </remarks>
-public abstract class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiScrollListener, ISkUiPadded
+public abstract partial class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiScrollListener, ISkUiPadded
 {
     /// <summary>A container in a skeleton made from content, also while empty: its children are the bones.</summary>
     internal override bool IsSkeletonContainer => true;
@@ -568,10 +568,13 @@ public abstract class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiScroll
         InvalidateMeasure();
     }
 
-    /// <summary>The padding at the start of the axis, along it, across it, and before items across it.</summary>
-    private double PadStart => _horizontal ? _padding.Left : _padding.Top;
+    /// <summary>
+    /// The padding at the start of the axis, along it, across it, and before items across it. Along the axis it counts the
+    /// load-more row (before the items at the start, after them at the end).
+    /// </summary>
+    private double PadStart => (_horizontal ? _padding.Left : _padding.Top) + (_loadMoreAtStart ? _loadMoreLength : 0);
 
-    private double PadMain => _horizontal ? _padding.HorizontalThickness : _padding.VerticalThickness;
+    private double PadMain => (_horizontal ? _padding.HorizontalThickness : _padding.VerticalThickness) + _loadMoreLength;
 
     private double PadCross => _horizontal ? _padding.VerticalThickness : _padding.HorizontalThickness;
 
@@ -654,6 +657,7 @@ public abstract class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiScroll
         InvalidateMeasureOverride();
         if (!_updating && !_measuring)
             FlushDeferredEvents();
+        CheckLoadMore(); // no items: the automatic modes load
     }
 
     /// <summary>
@@ -795,6 +799,7 @@ public abstract class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiScroll
         }
         InvalidateMeasureFromChild();
         Update();
+        CheckLoadMore();
     }
 
     /// <summary>Whether an item can be realized at <paramref name="index"/> (an endless list may still have it).</summary>
@@ -944,7 +949,7 @@ public abstract class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiScroll
     }
 
     /// <summary>The realized views (in index order).</summary>
-    internal IEnumerable<ISkUiView> RealizedViews => SkiaChildren;
+    internal IEnumerable<ISkUiView> RealizedViews => _realized.Select(static realized => realized.View);
 
     /// <summary>Indices of the realized items (tests, diagnostics).</summary>
     internal (int First, int Last) RealizedRange => _realized.Count == 0 ? (-1, -1) : (_realized[0].Index, _realized[^1].Index);
@@ -1222,23 +1227,34 @@ public abstract class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiScroll
     {
         get
         {
+            // In the order they show (screen readers): a start row first.
+            if (_loadMoreAtStart && _loadMore?.Row is { } first)
+                yield return first;
             foreach (var realized in _realized)
                 yield return realized.View;
+            if (!_loadMoreAtStart && _loadMore?.Row is { } last)
+                yield return last;
         }
     }
 
     /// <inheritdoc />
     internal override void AddRenderChildren(List<ISkUiRenderable> children)
     {
+        if (_loadMoreAtStart && _loadMore?.Row is ISkUiRenderable first)
+            children.Add(first);
         foreach (var realized in _realized)
             if (realized.View is ISkUiRenderable renderable)
                 children.Add(renderable);
+        if (!_loadMoreAtStart && _loadMore?.Row is ISkUiRenderable last)
+            children.Add(last);
     }
 
     /// <inheritdoc />
     protected override Size MeasureContent(double widthConstraint, double heightConstraint)
     {
         var cross = Math.Max(0, (_horizontal ? heightConstraint : widthConstraint) - PadCross);
+        // Measured first; the pass takes its length into the padding once it has chosen its anchor (ApplyLoadMoreRow).
+        var rowAcross = MeasureLoadMoreRow(cross);
         _measuring = true;
         try
         {
@@ -1248,7 +1264,8 @@ public abstract class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiScroll
         {
             _measuring = false;
         }
-        var across = 0d;
+        ApplyLoadMoreRow(correct: false); // a pass that did not run (nested in another) still reports the row
+        var across = rowAcross;
         foreach (var realized in _realized)
             across = Math.Max(across, _horizontal ? realized.View.DesiredSize.Height : realized.View.DesiredSize.Width);
         _reportedLength = _sizes.TotalLength + PadMain;
@@ -1263,7 +1280,10 @@ public abstract class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiScroll
         Realize(Phase.Arrange, _cross);
         ArrangeRealized();
         if (!_updating)
+        {
             FlushDeferredEvents();
+            _loadMore?.Recheck();
+        }
     }
 
     private bool _missingScrollerReported;
@@ -1291,7 +1311,10 @@ public abstract class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiScroll
 
     private void ArrangeRealized()
     {
-        if (_realized.Count == 0 || double.IsNaN(_arrangedWidth))
+        if (double.IsNaN(_arrangedWidth))
+            return;
+        ArrangeLoadMoreRow();
+        if (_realized.Count == 0)
             return;
         var position = PadStart + _sizes.OffsetOf(_realized[0].Index);
         foreach (var realized in _realized)
@@ -1304,7 +1327,16 @@ public abstract class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiScroll
         }
     }
 
-    void ISkUiScrollListener.OnAncestorScrollChanged() => Update();
+    void ISkUiScrollListener.OnAncestorScrollChanged()
+    {
+        TrackLoadMoreUserScroll();
+        var top = _top;
+        Update();
+        // As the collection view: a scroll checks the end (a load that brought nothing is asked again by scrolling), not
+        // other changes of the scrollers (a new viewport size). Exact: whether the pass moved the window at all.
+        if (_top != top)
+            CheckLoadMore();
+    }
 
     /// <summary>Realizes and releases items for the current window outside a layout pass (scrolling, settings, prefetch frames).</summary>
     private void Update()
@@ -1371,6 +1403,8 @@ public abstract class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiScroll
             || (_pinnedAnchor >= 0 && _pinnedAnchor < _sizes.Count && IsFlinging && Math.Abs(_sizes.OffsetOf(_pinnedAnchor) - _top) > 2 * length);
         _sizes.FreezeEstimate();
         ChooseAnchor();
+        if (phase == Phase.Measure)
+            ApplyLoadMoreRow(correct: true);
 
         // Measuring: a new width forgets every size; realized items measure again (cached unless their content changed).
         if (phase == Phase.Measure)
@@ -1746,6 +1780,7 @@ public abstract class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiScroll
         LastIndexInBand = lastInBand;
         if (BandIndicesChanged is not null)
             Raise(() => BandIndicesChanged?.Invoke());
+        QueueLoadMoreCheck();
         // Checked when what shows changes, not when items are added: a page appended item by item fires once. An item behind a
         // bar has not been reached yet.
         if (_remainingItemsThreshold >= 0 && lastInBand >= 0 && lastInBand >= _sizes.Count - 1 - _remainingItemsThreshold && _thresholdCount != _sizes.Count)
