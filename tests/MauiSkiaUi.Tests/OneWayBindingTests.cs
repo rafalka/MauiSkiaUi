@@ -622,6 +622,32 @@ public sealed class OneWayBindingItemsTests : IDisposable
     }
 
     [Fact]
+    public void VirtualScrollViewLoadMoreFollowsTheBindingAfterTheListLoads()
+    {
+        var rows = Items(2);
+        var list = new SkUiVirtualScrollView
+        {
+            ItemsSource = rows, ItemTemplate = Rows(50), LoadMoreMode = SkUiLoadMoreMode.Auto, LoadMoreCommand = new Command(_ => { })
+        };
+        var source = BindingSource<bool>.Bind(list, SkUiVirtualScrollView.IsLoadMoreActiveProperty, false);
+        SkUiTestHelpers.Arrange(list, 300, 500);
+        Assert.True(list.IsLoadMoreActive); // the end shows: the list loads more
+        Assert.False(source.Value);
+
+        source.Value = true;
+        source.Value = false;
+        Assert.False(list.IsLoadMoreActive);
+        Assert.False(list.Items.IsLoadMoreActive);
+
+        rows.Add("Item 2");
+        SkUiTestHelpers.Arrange(list, 300, 500);
+        Assert.True(list.IsLoadMoreActive); // and again
+        source.Value = true;
+        source.Value = false;
+        Assert.False(list.IsLoadMoreActive);
+    }
+
+    [Fact]
     public void CollectionViewRefreshFollowsTheBindingAfterAnAutomaticRefresh()
     {
         var runs = 0;

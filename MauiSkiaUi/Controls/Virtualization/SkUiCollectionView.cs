@@ -367,7 +367,7 @@ public partial class SkUiCollectionView : SkUiView, ISkUiItemsView, ISkUiRefresh
 
     private void OnItemsSourceChanged(IEnumerable? value)
     {
-        _userScrolled = false;
+        LoadMore.UserScrolled = false;
         Model.SetSource(value);
         // Recycled views keep their last item until rebound (as MAUI's CollectionView); items of a replaced source go.
         foreach (var view in ItemsHost.RecycledViews.Concat(_cellPool.Values.SelectMany(static cells => cells)))
@@ -816,7 +816,7 @@ public partial class SkUiCollectionView : SkUiView, ISkUiItemsView, ISkUiRefresh
     private void OnScrollerScrolled(object? sender, ScrolledEventArgs args)
     {
         if (Controller.Dragging)
-            _userScrolled = true;
+            LoadMore.UserScrolled = true;
         Scrolled?.Invoke(this, args);
         UpdateStickyGroupHeader();
         CheckLoadMore();

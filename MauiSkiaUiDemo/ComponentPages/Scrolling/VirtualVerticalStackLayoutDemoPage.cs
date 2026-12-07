@@ -7,10 +7,15 @@ namespace MauiSkiaUiDemo;
 /// <see cref="SkUiVirtualVerticalStackLayout"/> as one section of a scrolling page: a header and a horizontal carousel above a feed
 /// whose items are created only near the viewport. The feed loads page after page (<see cref="SkUiVirtualVerticalStackLayoutBase.RemainingItemsThreshold"/>),
 /// or comes from an endless <see cref="SkUiVirtualVerticalStackLayout.ItemFactory"/>; inserting at the top keeps what shows in place.
+/// With a <see cref="SkUiVirtualVerticalStackLayoutBase.LoadMoreMode"/>, pages load through the load-more row instead: slowly (a
+/// spinner shows meanwhile), up to <see cref="LoadMorePages"/> pages.
 /// </summary>
 public sealed class VirtualVerticalStackLayoutDemoPage : ComponentDemoPage
 {
     private const int PageSize = 40;
+    private const int LoadMorePages = 5;
+    private static readonly TimeSpan LoadMoreDelay = TimeSpan.FromSeconds(0.8);
+    private readonly Command _loadMore;
     private readonly SkUiVirtualVerticalStackLayout _feed;
     private readonly ObservableCollection<FeedItem> _items = [];
     private int _created;
@@ -22,7 +27,18 @@ public sealed class VirtualVerticalStackLayoutDemoPage : ComponentDemoPage
         var page = (SkUiScrollView)SkiaControl;
         _feed = new SkUiVirtualVerticalStackLayout { ItemSpacing = 6, Padding = new Thickness(0, 6) };
         _feed.ItemTemplate = new DataTemplate(() => { _created++; return new FeedCard(); });
-        _feed.RemainingItemsThresholdReached += (_, _) => LoadPage();
+        _feed.RemainingItemsThresholdReached += (_, _) =>
+        {
+            if (_feed.LoadMoreMode == SkUiLoadMoreMode.None)
+                LoadPage();
+        };
+        _loadMore = new Command(async () =>
+        {
+            await Task.Delay(LoadMoreDelay);
+            LoadPage();
+            _feed.IsLoadMoreActive = false;
+        }, () => _feed.ItemFactory is null && _pages < LoadMorePages);
+        _feed.LoadMoreCommand = _loadMore;
         _feed.VisibleRangeChanged += (_, _) => Status();
         var carousel = new SkUiHorizontalStackLayout { Spacing = 8, Padding = new Thickness(8) };
         for (var index = 0; index < 12; index++)
@@ -46,6 +62,8 @@ public sealed class VirtualVerticalStackLayoutDemoPage : ComponentDemoPage
             () => _feed.ItemFactory is null ? "Paged collection" : "Endless factory");
         Number(nameof(SkUiVirtualVerticalStackLayout.RemainingItemsThreshold), 0, 20, 5, value => _feed.RemainingItemsThreshold = (int)value,
             () => _feed.RemainingItemsThreshold, whole: true);
+        Choice(nameof(SkUiVirtualVerticalStackLayout.LoadMoreMode), Enum.GetValues<SkUiLoadMoreMode>(), SkUiLoadMoreMode.None,
+            value => _feed.LoadMoreMode = value, () => _feed.LoadMoreMode);
         Number(nameof(SkUiVirtualVerticalStackLayout.EstimatedItemSize), 0, 200, 0, value => _feed.EstimatedItemSize = value, () => _feed.EstimatedItemSize);
         Number(nameof(SkUiVirtualVerticalStackLayout.PrefetchFactor), 0, 3, 1, value => _feed.PrefetchFactor = value, () => _feed.PrefetchFactor);
         // Automatic by default; the fixed values are there to compare (the status line shows the budget in use).
@@ -87,6 +105,7 @@ public sealed class VirtualVerticalStackLayoutDemoPage : ComponentDemoPage
         {
             _feed.ItemsSource = null;
             _feed.SetItemFactory(index => new FeedCard { BindingContext = Item(index) });
+            _loadMore.ChangeCanExecute();
             return;
         }
         _feed.ItemFactory = null;
@@ -101,6 +120,7 @@ public sealed class VirtualVerticalStackLayoutDemoPage : ComponentDemoPage
         for (var index = 0; index < PageSize; index++)
             _items.Add(Item(_pages * PageSize + index));
         _pages++;
+        _loadMore.ChangeCanExecute();
         Status();
     }
 

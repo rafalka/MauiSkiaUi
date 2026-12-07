@@ -27,6 +27,9 @@ public class SkUiVirtualScrollView : SkUiScrollView, ISkUiVirtualList
         {
             if (args.PropertyName is nameof(FirstVisibleIndex) or nameof(LastVisibleIndex))
                 OnPropertyChanged(args.PropertyName);
+            // The layout sets it when it loads more: this view's two-way bindings get it.
+            else if (args.PropertyName == nameof(IsLoadMoreActive))
+                WriteBack(IsLoadMoreActiveProperty, Items.IsLoadMoreActive);
         };
         Content = Items;
     }
@@ -117,6 +120,33 @@ public class SkUiVirtualScrollView : SkUiScrollView, ISkUiVirtualList
     /// <summary>Bindable property for <see cref="RemainingItemsThresholdReachedCommandParameter"/>.</summary>
     public static readonly BindableProperty RemainingItemsThresholdReachedCommandParameterProperty = Forwarded(SkUiVirtualVerticalStackLayout.RemainingItemsThresholdReachedCommandParameterProperty);
 
+    /// <summary>Bindable property for <see cref="LoadMoreMode"/>.</summary>
+    public static readonly BindableProperty LoadMoreModeProperty = Forwarded(SkUiVirtualVerticalStackLayout.LoadMoreModeProperty, SkUiValidate.Defined<SkUiLoadMoreMode>);
+
+    /// <summary>Bindable property for <see cref="LoadMorePosition"/>.</summary>
+    public static readonly BindableProperty LoadMorePositionProperty = Forwarded(SkUiVirtualVerticalStackLayout.LoadMorePositionProperty, SkUiValidate.Defined<SkUiLoadMorePosition>);
+
+    /// <summary>Bindable property for <see cref="LoadMoreCommand"/>.</summary>
+    public static readonly BindableProperty LoadMoreCommandProperty = Forwarded(SkUiVirtualVerticalStackLayout.LoadMoreCommandProperty);
+
+    /// <summary>Bindable property for <see cref="LoadMoreCommandParameter"/>.</summary>
+    public static readonly BindableProperty LoadMoreCommandParameterProperty = Forwarded(SkUiVirtualVerticalStackLayout.LoadMoreCommandParameterProperty);
+
+    /// <summary>Bindable property for <see cref="LoadMoreTemplate"/>.</summary>
+    public static readonly BindableProperty LoadMoreTemplateProperty = Forwarded(SkUiVirtualVerticalStackLayout.LoadMoreTemplateProperty);
+
+    /// <summary>Bindable property for <see cref="IsLoadMoreActive"/> (two-way by default: the list sets it when it loads more).</summary>
+    public static readonly BindableProperty IsLoadMoreActiveProperty = BindableProperty.Create(nameof(IsLoadMoreActive), typeof(bool), typeof(SkUiVirtualScrollView), false,
+        BindingMode.TwoWay,
+        propertyChanged: (view, _, value) => ((SkUiVirtualScrollView)view).OnIsLoadMoreActiveChanged((bool)value));
+
+    /// <summary>Sets the value on <see cref="Items"/>, unless it is the value the layout just wrote back here.</summary>
+    private void OnIsLoadMoreActiveChanged(bool value)
+    {
+        if (Items.IsLoadMoreActive != value)
+            Items.SetValue(SkUiVirtualVerticalStackLayout.IsLoadMoreActiveProperty, value);
+    }
+
     /// <inheritdoc cref="SkUiVirtualVerticalStackLayout.ItemsSource" />
     public IEnumerable? ItemsSource { get => (IEnumerable?)GetValue(ItemsSourceProperty); set => SetValue(ItemsSourceProperty, value); }
 
@@ -164,6 +194,24 @@ public class SkUiVirtualScrollView : SkUiScrollView, ISkUiVirtualList
         set => SetValue(RemainingItemsThresholdReachedCommandParameterProperty, value);
     }
 
+    /// <inheritdoc cref="SkUiVirtualVerticalStackLayoutBase.LoadMoreMode" />
+    public SkUiLoadMoreMode LoadMoreMode { get => (SkUiLoadMoreMode)GetValue(LoadMoreModeProperty); set => SetValue(LoadMoreModeProperty, value); }
+
+    /// <inheritdoc cref="SkUiVirtualVerticalStackLayoutBase.LoadMorePosition" />
+    public SkUiLoadMorePosition LoadMorePosition { get => (SkUiLoadMorePosition)GetValue(LoadMorePositionProperty); set => SetValue(LoadMorePositionProperty, value); }
+
+    /// <inheritdoc cref="SkUiVirtualVerticalStackLayoutBase.LoadMoreCommand" />
+    public ICommand? LoadMoreCommand { get => (ICommand?)GetValue(LoadMoreCommandProperty); set => SetValue(LoadMoreCommandProperty, value); }
+
+    /// <inheritdoc cref="SkUiVirtualVerticalStackLayoutBase.LoadMoreCommandParameter" />
+    public object? LoadMoreCommandParameter { get => GetValue(LoadMoreCommandParameterProperty); set => SetValue(LoadMoreCommandParameterProperty, value); }
+
+    /// <inheritdoc cref="SkUiVirtualVerticalStackLayoutBase.LoadMoreTemplate" />
+    public DataTemplate? LoadMoreTemplate { get => (DataTemplate?)GetValue(LoadMoreTemplateProperty); set => SetValue(LoadMoreTemplateProperty, value); }
+
+    /// <inheritdoc cref="SkUiVirtualVerticalStackLayoutBase.IsLoadMoreActive" />
+    public bool IsLoadMoreActive { get => (bool)GetValue(IsLoadMoreActiveProperty); set => SetValue(IsLoadMoreActiveProperty, value); }
+
     /// <inheritdoc cref="SkUiVirtualVerticalStackLayout.ItemFactory" />
     public Func<int, ISkUiView?>? ItemFactory { get => Items.ItemFactory; set => Items.ItemFactory = value; }
 
@@ -194,6 +242,10 @@ public class SkUiVirtualScrollView : SkUiScrollView, ISkUiVirtualList
     /// <inheritdoc cref="SkUiVirtualVerticalStackLayoutBase.RemainingItemsThresholdReached" />
     public event EventHandler? RemainingItemsThresholdReached { add => Items.RemainingItemsThresholdReached += value; remove => Items.RemainingItemsThresholdReached -= value; }
 
+    /// <inheritdoc cref="SkUiVirtualVerticalStackLayoutBase.LoadingMore" />
+    /// <remarks>Raised by <see cref="Items"/>, which is the sender.</remarks>
+    public event EventHandler? LoadingMore { add => Items.LoadingMore += value; remove => Items.LoadingMore -= value; }
+
     /// <inheritdoc cref="SkUiVirtualVerticalStackLayoutBase.ScrollToIndex" />
     public Task ScrollToIndex(int index, ScrollToPosition position = ScrollToPosition.MakeVisible, bool animated = true) =>
         Items.ScrollToIndex(index, position, animated);
@@ -222,6 +274,31 @@ public class SkUiVirtualScrollView : SkUiScrollView, ISkUiVirtualList
         PrefetchDistance = value;
         return this;
     }
+
+    /// <inheritdoc cref="SkUiVirtualVerticalStackLayoutBase.SetLoadMoreMode" />
+    public SkUiVirtualScrollView SetLoadMoreMode(SkUiLoadMoreMode value)
+    {
+        SkUiValidate.ThrowIfNotDefined(value, nameof(value));
+        LoadMoreMode = value;
+        return this;
+    }
+
+    /// <inheritdoc cref="SkUiVirtualVerticalStackLayoutBase.SetLoadMorePosition" />
+    public SkUiVirtualScrollView SetLoadMorePosition(SkUiLoadMorePosition value)
+    {
+        SkUiValidate.ThrowIfNotDefined(value, nameof(value));
+        LoadMorePosition = value;
+        return this;
+    }
+
+    /// <summary>Sets <see cref="LoadMoreCommand"/> (same as the property setter).</summary>
+    public SkUiVirtualScrollView SetLoadMoreCommand(ICommand? value) { LoadMoreCommand = value; return this; }
+
+    /// <summary>Sets <see cref="LoadMoreCommandParameter"/> (same as the property setter).</summary>
+    public SkUiVirtualScrollView SetLoadMoreCommandParameter(object? value) { LoadMoreCommandParameter = value; return this; }
+
+    /// <summary>Sets <see cref="LoadMoreTemplate"/> (same as the property setter).</summary>
+    public SkUiVirtualScrollView SetLoadMoreTemplate(DataTemplate? value) { LoadMoreTemplate = value; return this; }
 
     /// <summary>Sets <see cref="QueryItemSize"/> (same as the property setter).</summary>
     public SkUiVirtualScrollView SetQueryItemSize(Func<int, object?, double>? value) { QueryItemSize = value; return this; }

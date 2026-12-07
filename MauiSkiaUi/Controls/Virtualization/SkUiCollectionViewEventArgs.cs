@@ -15,7 +15,10 @@ public enum SkUiSelectionMode
     Multiple
 }
 
-/// <summary>When an <see cref="SkUiCollectionView"/> asks for more items (<see cref="SkUiCollectionView.LoadMoreCommand"/>).</summary>
+/// <summary>
+/// When a list asks for more items: <see cref="SkUiCollectionView.LoadMoreMode"/>, and the virtual stack's and
+/// <see cref="SkUiVirtualScrollView"/>'s <see cref="SkUiVirtualVerticalStackLayoutBase.LoadMoreMode"/>.
+/// </summary>
 public enum SkUiLoadMoreMode
 {
     /// <summary>Never (default); no load-more row.</summary>
@@ -28,7 +31,7 @@ public enum SkUiLoadMoreMode
     AutoOnUserScroll
 }
 
-/// <summary>Where an <see cref="SkUiCollectionView"/> loads more items.</summary>
+/// <summary>Where a list (<see cref="SkUiCollectionView"/>, a virtual stack, <see cref="SkUiVirtualScrollView"/>) loads more items.</summary>
 public enum SkUiLoadMorePosition
 {
     /// <summary>After the last item (default): feeds, search results.</summary>

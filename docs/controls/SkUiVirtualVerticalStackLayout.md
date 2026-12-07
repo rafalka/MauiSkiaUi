@@ -70,6 +70,10 @@ Item views that take their data from the binding context in `OnBindingContextCha
 | `QueryItemSize` | `null` | `Func<int, object?, double>`: an item's height (width when horizontal) from its index and item, or `NaN` to measure it; see [Sizes from the app](#sizes-from-the-app). `SetQueryItemSize` |
 | `PrefetchBudget` | `null` (automatic) | UI-thread time per frame for prefetch (at least one item per frame); leave it automatic |
 | `RemainingItemsThreshold` | -1 | When what shows changes and the last item in the uncovered band (see below) is this close to the end, `RemainingItemsThresholdReached` is raised and `RemainingItemsThresholdReachedCommand` (+ `…Parameter`) runs, once per item count |
+| `LoadMoreMode`, `LoadMorePosition` | `None`, `End` | When the layout asks for more items, and at which end: a load-more row (`Manual`) or when that end shows (`Auto`, `AutoOnUserScroll`); see [Load more](#load-more). `SetLoadMoreMode`, `SetLoadMorePosition` |
+| `LoadMoreCommand` (+ `…Parameter`), `LoadingMore` | `null` | Run (and raised) when the layout asks; while the command cannot execute there is nothing more to load. `SetLoadMoreCommand`, `SetLoadMoreCommandParameter` |
+| `LoadMoreTemplate` | `null` | The load-more row (drawn views; the list's binding context); default a "Load more" button and a spinner while loading. `SetLoadMoreTemplate` |
+| `IsLoadMoreActive` | `false` | Two-way: set by the layout when it asks; set it back to `false` when the items are added |
 | `ItemCount`, `FirstVisibleIndex`, `LastVisibleIndex` | | Read-only; the visible indices raise `PropertyChanged`. They count items showing under views drawn over the scroller |
 | `ScrollToIndex(index, position, animated)`, `ScrollToItem(item, …)` | | Scrolls the innermost vertical scroller around the layout (`MakeVisible`, `Start`, `Center`, `End`). The item is measured first; it keeps its place on screen while items before it are measured on the way, so it lands where asked |
 | `GetRealizedView(index)`, `RemeasureItem(index)` | | The item's view while realized; measure an item again (a released item's height is forgotten and estimated) |
@@ -131,6 +135,25 @@ It is asked for every item when the items are replaced or the sizes forgotten (t
 ```
 
 Along X: `ItemExtent`, `EstimatedItemSize` and `QueryItemSize` are widths, the prefetch and release distances are horizontal, and `ScrollToIndex` scrolls the innermost horizontal scroller. Items are measured at the layout's height; given no height (in a vertical stack), the layout is as tall as its tallest realized item. It derives from `SkUiVirtualVerticalStackLayout` (its items, template, factory and events), so its fluent setters return that type. MAUI's `HorizontalStackLayout` is not virtualized; a horizontal `CollectionView` maps to this stack or to [`SkUiCollectionView`](SkUiCollectionView.md) with `Orientation="Horizontal"`.
+
+### Load more
+
+The collection view's load-more, in the engine (since 1.20), so the stacks, `SkUiVirtualScrollView` and lists built on `SkUiVirtualVerticalStackLayoutBase` have it under the same names:
+
+```xml
+<sk:SkUiVirtualScrollView ItemsSource="{Binding Posts}"
+                          LoadMoreMode="AutoOnUserScroll" LoadMoreCommand="{Binding LoadMore}"
+                          IsLoadMoreActive="{Binding IsLoadingMore}">
+  <DataTemplate><local:PostView /></DataTemplate>
+</sk:SkUiVirtualScrollView>
+```
+
+- **Modes:** `Manual` shows the load-more row (a "Load more" button by default, or `LoadMoreTemplate`) while `LoadMoreCommand` can execute, and a tap on it asks; `Auto` asks when that end of the items shows in the band the scroller's insets leave (also when the items do not fill the scroller); `AutoOnUserScroll` as `Auto`, once the user has dragged the list since its `ItemsSource` was set.
+- **Asking:** sets `IsLoadMoreActive` (the row shows a spinner, in every mode), raises `LoadingMore` and runs the command. The app adds the items and sets `IsLoadMoreActive` back to `false`; an automatic mode asks again if the end still shows once the new items are laid out. An answer that brought no items is asked again only by a scroll, a new command or parameter, or `CanExecuteChanged`.
+- **Where:** after the last item (`End`) or before the first (`Start`, older messages of a chat: inserted items keep what shows in place). The row is laid out inside `Padding`, across the items' width, and counts in the extent and in `ScrollToIndex`; in a horizontal stack it is as tall as the items and follows the flow direction. The row showing, hiding or changing (button, spinner) keeps what shows in place, except a start row while the start shows: it pushes the items, so a spinner there shows.
+- `RemainingItemsThreshold` works independently (to fetch the next page before the end shows), and an endless `ItemFactory` needs neither.
+
+`SkUiVirtualScrollView` forwards all of it to `Items`; its `LoadingMore` is the layout's event (the layout is the sender). The [collection view](SkUiCollectionView.md) keeps its own members, with its load-more row between the items and the footer.
 
 ## Under drawn bars
 
@@ -202,4 +225,4 @@ All SkiaUi controls inherit [`SkUiView`](SkUiView.md) behavior:
 
 ## Related
 
-Gallery: `VirtualScrollViewDemoPage` (next to MAUI's `CollectionView`), `VirtualVerticalStackLayoutDemoPage` (a feed below a header and a carousel; paged or endless), `VirtualHorizontalStackLayoutDemoPage` (a strip of cards of different widths, queried or measured; right to left). Tests: `VirtualVerticalStackLayoutTests`, `VirtualHorizontalStackLayoutTests`, `VirtualStackSizingTests`; leak scenarios `VirtualListScrolled`, `VirtualHorizontalListScrolled`; benchmark `virtual-fling`.
+Gallery: `VirtualScrollViewDemoPage` (next to MAUI's `CollectionView`), `VirtualVerticalStackLayoutDemoPage` (a feed below a header and a carousel; paged or endless), `VirtualHorizontalStackLayoutDemoPage` (a strip of cards of different widths, queried or measured; right to left). Tests: `VirtualVerticalStackLayoutTests`, `VirtualHorizontalStackLayoutTests`, `VirtualStackSizingTests`, `VirtualStackLoadMoreTests`; leak scenarios `VirtualListScrolled`, `VirtualHorizontalListScrolled`; benchmark `virtual-fling`.

@@ -87,7 +87,7 @@ Status: **Shipped** (in the current release line), **Partly** (shipped, with ope
 | FR-18 | Control look: shapes, sizes and motion; platform looks | Shipped | [ControlLook](ControlLook.md) |
 | FR-19 | Color scheme: default palette, light / dark and platform schemes, per tree | Shipped | [ColorScheme](ColorScheme.md) |
 | FR-20 | Shadows on every view | Shipped | [RenderingPipeline](RenderingPipeline.md#shadows-and-clips-fr-20-fr-11) |
-| FR-21 | Virtual scroll layout (items realized near the viewport, recycled) | Partly (scroll modes, horizontal layout) | [SkUiVirtualVerticalStackLayout](../controls/SkUiVirtualVerticalStackLayout.md) |
+| FR-21 | Virtual scroll layout (items realized near the viewport, recycled) | Partly: vertical and horizontal, prefetch, sizes from the app, load-more (1.20); scroll modes (`InfiniteFeed`, `Loop`) and a Core twin not yet | [SkUiVirtualVerticalStackLayout](../controls/SkUiVirtualVerticalStackLayout.md) |
 | FR-22 | `SkUiCollectionView` | Done (reordering in 1.3; keyboard navigation, extended selection, `SelectedItemTemplate` and animated item changes in 1.10) | [SkUiCollectionView](../controls/SkUiCollectionView.md) |
 | FR-23 | Three-state toggles | Shipped | [SkUiToggleControl](../controls/SkUiToggleControl.md) |
 | FR-24 | Slider (also vertical) | Shipped | [SkUiSlider](../controls/SkUiSlider.md) |
