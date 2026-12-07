@@ -4,6 +4,9 @@ namespace MauiSkiaUi;
 
 public partial class SkUiCollectionView : ISkUiLoadMoreOwner
 {
+    /// <summary>While the body corrects the scroll offset for the load-more row (in its measure): see <c>BodyPart.KeepWhatShows</c>.</summary>
+    private bool _correctingForLoadMoreRow;
+
     /// <summary>The load-more engine (created on first use: callbacks can run before the constructor).</summary>
     private SkUiLoadMore LoadMore => field ??= new SkUiLoadMore(this, nameof(SkUiCollectionView));
 

@@ -1620,6 +1620,25 @@ public abstract partial class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISk
         _bandBottom += delta;
     }
 
+    /// <summary>
+    /// Corrects <paramref name="scroller"/>'s offset for a change elsewhere in its content (a collection view's load-more row)
+    /// that moves this layout with the coming arrange as much as the offset: the window it sees then is the one it sees now,
+    /// so it does not realize for the offset meanwhile, while its frame is still the old one.
+    /// </summary>
+    internal void CorrectScrollForMove(SkUiScrollView scroller, double dx, double dy)
+    {
+        var updating = _updating;
+        _updating = true; // as for its own corrections: Realize ignores the offset change reported back
+        try
+        {
+            scroller.CorrectScrollOffset(dx, dy);
+        }
+        finally
+        {
+            _updating = updating;
+        }
+    }
+
     /// <summary>Moves the innermost vertical scroller's offset by <paramref name="delta"/> (scroll anchoring).</summary>
     private void CorrectScroll(double delta)
     {

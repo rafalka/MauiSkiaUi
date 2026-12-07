@@ -19,7 +19,7 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 
 ### Fixes
 
-- **Collection view load-more row at the start:** a load-more row before the items (`LoadMorePosition` `Start`) that shows, hides or changes length (button, spinner, gone) no longer moves what shows while the list is scrolled away from its start: the scroll offset follows the row, as on the virtual stack. At the start it still pushes the items, so a spinner appearing there shows. In a chat loading older messages, the spinner hiding in the layout that inserts them no longer makes the content jump by its height.
+- **Collection view load-more row at the start:** a load-more row before the items (`LoadMorePosition` `Start`) that shows, hides or changes length (button, spinner, gone) no longer moves what shows while the list is scrolled away from its start: the scroll offset follows the row, as on the virtual stack. At the start it still pushes the items, so a spinner appearing there shows. In a chat loading older messages, the spinner hiding in the layout that inserts them no longer makes the content jump by its height. Right to left (horizontal), the row at the end, left of the items, no longer moves what shows when it changes either.
 
 ## 1.20.0-Prerelease01
 

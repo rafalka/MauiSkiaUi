@@ -819,7 +819,8 @@ public partial class SkUiCollectionView : SkUiView, ISkUiItemsView, ISkUiRefresh
             LoadMore.UserScrolled = true;
         Scrolled?.Invoke(this, args);
         UpdateStickyGroupHeader();
-        CheckLoadMore();
+        if (!_correctingForLoadMoreRow)
+            CheckLoadMore();
     }
 
     #endregion

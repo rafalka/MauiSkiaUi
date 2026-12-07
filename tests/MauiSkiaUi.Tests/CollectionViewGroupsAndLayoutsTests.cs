@@ -1203,6 +1203,120 @@ public class CollectionViewGroupsAndLayoutsTests
         Assert.Equal(40, StartEdge(ItemOnScreen(list, 0)), 1);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheRowMovingToTheEndOrTheEndRowChangingKeepsWhatShowsAlsoRightToLeft(bool rightToLeft)
+    {
+        // Right to left the end row is left of the items, on the side the offset counts from.
+        var more = true;
+        var command = new Command(_ => { }, () => more);
+        var list = new SkUiCollectionView
+        {
+            Orientation = ItemsLayoutOrientation.Horizontal,
+            FlowDirection = rightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight,
+            ItemsSource = new ObservableCollection<Row>(Rows(0, 100, 80)), ItemTemplate = new DataTemplate(() => new ColumnView()),
+            LoadMoreMode = SkUiLoadMoreMode.Manual, LoadMorePosition = SkUiLoadMorePosition.Start, LoadMoreCommand = command,
+            LoadMoreTemplate = new DataTemplate(() => new SkUiBox { WidthRequest = 40 }),
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Never, Overscroll = SkUiOverscrollMode.None,
+            PrefetchBudget = TimeSpan.FromSeconds(10)
+        };
+        SkUiTestHelpers.Arrange(list, 400, 100);
+        SkUiTestHelpers.Arrange(list, 400, 100);
+        double StartEdge(Rect rect) => rightToLeft ? 400 - rect.Right : rect.X;
+
+        // Scrolled away: the row moving to the end, then hiding and showing there.
+        list.ScrollToIndex(10, ScrollToPosition.Start, animated: false);
+        SkUiTestHelpers.Arrange(list, 400, 100);
+        var at = ItemOnScreen(list, 10).X;
+        list.LoadMorePosition = SkUiLoadMorePosition.End;
+        SkUiTestHelpers.Arrange(list, 400, 100);
+        Assert.Equal(at, ItemOnScreen(list, 10).X, 1);
+        more = false;
+        command.Raise();
+        SkUiTestHelpers.Arrange(list, 400, 100);
+        Assert.Equal(at, ItemOnScreen(list, 10).X, 1);
+        more = true;
+        command.Raise();
+        SkUiTestHelpers.Arrange(list, 400, 100);
+        Assert.Equal(at, ItemOnScreen(list, 10).X, 1);
+
+        // At the start, the row moving to the end: the items take its place.
+        list.LoadMorePosition = SkUiLoadMorePosition.Start;
+        SkUiTestHelpers.Arrange(list, 400, 100);
+        _ = list.ScrollToAsync(rightToLeft ? list.ContentSize.Width - list.ViewportSize.Width : 0, animated: false);
+        SkUiTestHelpers.Arrange(list, 400, 100);
+        Assert.Equal(0, StartEdge(OnScreen(list, list.LoadMoreRow!)), 1);
+        list.LoadMorePosition = SkUiLoadMorePosition.End;
+        SkUiTestHelpers.Arrange(list, 400, 100);
+        Assert.Equal(0, StartEdge(ItemOnScreen(list, 0)), 1);
+    }
+
+    [Fact]
+    public void AStartRowAfterAScrolledHeaderKeepsWhatShowsOnceScrolledPastTheHeader()
+    {
+        // A 60 DIP scrolled header, then the 40 DIP row. Scrolled within the header the row's place shows: it pushes the
+        // items; scrolled past it, nothing moves.
+        var more = true;
+        var command = new Command(_ => { }, () => more);
+        var list = new SkUiCollectionView
+        {
+            ItemsSource = new ObservableCollection<Row>(Rows(0, 100)), ItemTemplate = new DataTemplate(() => new RowView()),
+            Header = new SkUiBox { HeightRequest = 60 },
+            LoadMoreMode = SkUiLoadMoreMode.Manual, LoadMorePosition = SkUiLoadMorePosition.Start, LoadMoreCommand = command,
+            LoadMoreTemplate = new DataTemplate(() => new SkUiBox { HeightRequest = 40 }),
+            Overscroll = SkUiOverscrollMode.None, PrefetchBudget = TimeSpan.FromSeconds(10)
+        };
+        SkUiTestHelpers.Arrange(list, 300, 500);
+        _ = list.ScrollToAsync(30, animated: false);
+        SkUiTestHelpers.Arrange(list, 300, 500);
+        Assert.Equal(70, ItemOnScreen(list, 0).Y, 1);
+        more = false;
+        command.Raise();
+        SkUiTestHelpers.Arrange(list, 300, 500);
+        Assert.Equal(30, list.ScrollY, 1);
+        Assert.Equal(30, ItemOnScreen(list, 0).Y, 1); // took the row's place
+
+        _ = list.ScrollToAsync(80, animated: false);
+        SkUiTestHelpers.Arrange(list, 300, 500);
+        Assert.Equal(-20, ItemOnScreen(list, 0).Y, 1);
+        more = true;
+        command.Raise();
+        SkUiTestHelpers.Arrange(list, 300, 500);
+        Assert.Equal(-20, ItemOnScreen(list, 0).Y, 1); // stayed
+        Assert.Equal(120, list.ScrollY, 1);
+    }
+
+    [Fact]
+    public void TheRowHidingWhileScrolledIntoItStopsAtTheStartAndAsksNothingInTheLayout()
+    {
+        // Scrolled 10 into a 40 DIP spinner that hides with nothing loaded: the offset stops at 0 (never reported below it),
+        // and a load that brought nothing is not asked again by the correction.
+        var loads = 0;
+        var list = new SkUiCollectionView
+        {
+            ItemsSource = new ObservableCollection<Row>(Rows(0, 20)), ItemTemplate = new DataTemplate(() => new RowView()),
+            LoadMoreMode = SkUiLoadMoreMode.Auto, LoadMorePosition = SkUiLoadMorePosition.Start,
+            LoadMoreCommand = new Command(_ => loads++), LoadMoreTemplate = new DataTemplate(() => new SkUiBox { HeightRequest = 40 }),
+            Overscroll = SkUiOverscrollMode.None, PrefetchBudget = TimeSpan.FromSeconds(10)
+        };
+        SkUiTestHelpers.Arrange(list, 300, 500);
+        SkUiTestHelpers.Arrange(list, 300, 500);
+        Assert.Equal(1, loads);
+        _ = list.ScrollToAsync(10, animated: false);
+        SkUiTestHelpers.Arrange(list, 300, 500);
+        var lowest = double.MaxValue;
+        list.Scrolled += (_, args) => lowest = Math.Min(lowest, args.ScrollY);
+
+        list.IsLoadMoreActive = false;
+        SkUiTestHelpers.Arrange(list, 300, 500);
+        Assert.False(list.LoadMoreRow!.IsVisible);
+        Assert.True(lowest >= 0, $"Scrolled reported {lowest}");
+        Assert.Equal(0, list.ScrollY, 1);
+        Assert.Equal(0, ItemOnScreen(list, 0).Y, 1);
+        Assert.Equal(1, loads);
+    }
+
     [Fact]
     public void TheSpinnerHidingAsOlderItemsArriveKeepsWhatShows()
     {
