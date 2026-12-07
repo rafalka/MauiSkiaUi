@@ -818,9 +818,11 @@ public partial class SkUiCollectionView : SkUiView, ISkUiItemsView, ISkUiRefresh
         if (Controller.Dragging)
             LoadMore.UserScrolled = true;
         Scrolled?.Invoke(this, args);
+        // The body correcting the offset for the load-more row in its layout: the arrange follows (and updates the header).
+        if (_correctingForLoadMoreRow)
+            return;
         UpdateStickyGroupHeader();
-        if (!_correctingForLoadMoreRow)
-            CheckLoadMore();
+        CheckLoadMore();
     }
 
     #endregion
