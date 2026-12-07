@@ -490,8 +490,25 @@ public partial class SkUiCollectionView
     /// <summary>The content of the scroller along the list's axis: the header, the load-more row at the start, the items (or the empty view), the load-more row at the end, the footer.</summary>
     private sealed class BodyPart : SkUiView, ISkUiSnapPointSource
     {
+        /// <summary>How much longer than its content (DIPs) the body is before it counts as filling the scroller's viewport.</summary>
+        private const double FillTolerance = 0.5;
+
+        /// <summary>How far past a start row's place (DIPs) the uncovered viewport starts before the row counts as scrolled away.</summary>
+        private const double ScrolledAwayTolerance = 0.01;
+
         private readonly SkUiCollectionView _owner;
         private bool _loadMoreAtStart;
+
+        // The load-more row's length as the last measure took it (0 while hidden) and the part of it before the items (0 at the
+        // end); both at the last arrange, with the scrolled header's length; the length of the parts then (NaN before it), and
+        // the correction of the offset made since then: see KeepWhatShows.
+        private double _rowLength;
+        private double _startRowLength;
+        private double _arrangedRowLength;
+        private double _arrangedStartRowLength;
+        private double _arrangedHeaderLength;
+        private double _arrangedLength = double.NaN;
+        private double _pendingCorrection;
 
         public BodyPart(SkUiCollectionView owner)
         {
@@ -579,16 +596,88 @@ public partial class SkUiCollectionView
         protected override Size MeasureContent(double widthConstraint, double heightConstraint)
         {
             var (along, across) = (0d, 0d);
+            var row = 0d;
             ((IView?)GhostHost)?.Measure(widthConstraint, heightConstraint);
             foreach (var part in SkiaChildren)
             {
                 if (part is not SkUiView { IsVisible: true } view || part is GhostPart)
                     continue;
                 var size = _owner.MeasurePart(view, widthConstraint, heightConstraint);
+                if (ReferenceEquals(view, LoadMoreHost))
+                    row = _owner.Along(size);
                 along += _owner.Along(size);
                 across = Math.Max(across, _owner.Across(size));
             }
+            // A start row's place: after the scrolled header as the last arrange placed it (the window is read as of then too;
+            // also when the row moves to the end now, or the header changes in the same layout).
+            KeepWhatShows(row, _loadMoreAtStart ? row : 0, _arrangedHeaderLength, along);
             return _owner._horizontal ? new Size(along, across) : new Size(across, along);
+        }
+
+        /// <summary>
+        /// The load-more row took <paramref name="length"/>, <paramref name="startLength"/> of it before the items (a start row
+        /// is at <paramref name="position"/>; the parts are <paramref name="bodyLength"/> long): the scroll offset follows a change of
+        /// it so what shows stays in place, as the virtual stack's own row does. A start row that grows or shrinks while the
+        /// start of the content is scrolled away (past the parts before the row) moves the offset with it; at the start it
+        /// pushes the items, so a spinner appearing there shows. Right to left (horizontal) the offset counts from the left
+        /// edge: it also follows the change of the width the content is mirrored in, which the end row changes too (it is left
+        /// of the items). Run after the items measured (their pass anchors at the offset it found), before the scroller is
+        /// arranged.
+        /// </summary>
+        private void KeepWhatShows(double length, double startLength, double position, double bodyLength)
+        {
+            _rowLength = length;
+            _startRowLength = startLength;
+            // Against the last arrange: a measure that did not reach it (a probe at another width) is corrected as a whole.
+            var startDelta = startLength - _arrangedStartRowLength;
+            var delta = length - _arrangedRowLength;
+            // Exact: whether the row changed at all since the last arrange, or a correction since then is to be undone.
+            if (startDelta == 0 && delta == 0 && _pendingCorrection == 0)
+                return;
+            var horizontal = _owner._horizontal;
+            var frameLength = horizontal ? Frame.Width : Frame.Height;
+            // Not laid out yet: nothing shows to keep in place.
+            if (double.IsNaN(_arrangedLength) || frameLength <= 0 || SkiaParent is not SkUiScrollView scroller)
+                return;
+            // The window in the body as the last arrange placed it (physical, then logical: mirrored right to left), before the
+            // change: the correction made since then waits for the arrange as the frame does. What a sticky header or a bar
+            // covers does not show: the window starts where the cover ends.
+            var (offset, viewport) = horizontal ? scroller.HorizontalWindow : scroller.VerticalWindow;
+            var arrangedOffset = offset - _pendingCorrection;
+            var start = arrangedOffset - ((horizontal ? Frame.X : Frame.Y) + scroller.PendingCoverShift(horizontal));
+            var cover = scroller.CoverAlong(horizontal);
+            var mirrored = horizontal && IsRightToLeft;
+            var logicalStart = mirrored ? frameLength - (start + viewport) + cover.After : start + cover.Before;
+            // How far the start of the window moves in the content: with the start row while the start is scrolled away.
+            var logicalShift = logicalStart > position + ScrolledAwayTolerance ? startDelta : 0;
+            var total = mirrored ? MirrorLength(bodyLength) - MirrorLength(bodyLength - delta) - logicalShift : logicalShift;
+            // Not before the start of the scroll range (a row hiding while scrolled into it).
+            total = Math.Max(total, -arrangedOffset);
+            var correction = total - _pendingCorrection;
+            // Exact: nothing more to correct.
+            if (correction == 0)
+                return;
+            _pendingCorrection = total;
+            // The items move as much with the coming arrange: they do not realize for the offset meanwhile (their frame is
+            // still the old one), and the list neither asks for more nor rebinds its sticky group header inside its layout
+            // (what shows did not change).
+            _owner._correctingForLoadMoreRow = true;
+            try
+            {
+                _owner.ItemsHost.CorrectScrollForMove(scroller, horizontal ? correction : 0, horizontal ? 0 : correction);
+            }
+            finally
+            {
+                _owner._correctingForLoadMoreRow = false;
+            }
+            return;
+
+            // The length the content is mirrored in for parts this long: the frame's, followed by the change of the parts since
+            // the last arrange; longer than that (the scroller makes short content fill its viewport), it stays so until the
+            // parts are longer.
+            double MirrorLength(double parts) => frameLength > _arrangedLength + FillTolerance
+                ? Math.Max(frameLength, parts)
+                : frameLength + parts - _arrangedLength;
         }
 
         protected override void ArrangeContent(Size size)
@@ -610,6 +699,11 @@ public partial class SkUiCollectionView
                 ((IView)view).Arrange(_owner.Slot(position, length, new Rect(Point.Zero, size)));
                 position += length;
             }
+            _arrangedLength = others + _owner.AlongOf(EmptyHost);
+            _arrangedRowLength = _rowLength;
+            _arrangedStartRowLength = _startRowLength;
+            _arrangedHeaderLength = _owner.AlongOf(HeaderHost);
+            _pendingCorrection = 0;
             // Over the items' own place: the fading views keep the places they had in it.
             ((IView?)GhostHost)?.Arrange(_owner.ItemsHost.Frame);
         }
