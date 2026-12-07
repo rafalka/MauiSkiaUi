@@ -42,6 +42,10 @@ internal sealed class SkUiLoadMore(ISkUiLoadMoreOwner owner, string ownerName)
     private bool _running;
     private bool _recheck;
     private int _itemsAtLoadMore; // the item count when the list last asked for more
+    private RowState _notified; // what the list was last told about the row
+
+    /// <summary>What the list lays out and anchors by: the row, its state and place, and the mode and position.</summary>
+    private readonly record struct RowState(bool Exists, bool Visible, bool Active, SkUiLoadMoreMode Mode, SkUiLoadMorePosition Position, ISkUiView? Content);
 
     public SkUiLoadMoreMode Mode { get; private set; }
 
@@ -193,6 +197,11 @@ internal sealed class SkUiLoadMore(ISkUiLoadMoreOwner owner, string ownerName)
             if (row.IsVisible != visible)
                 row.IsVisible = visible;
         }
+        // Only a change: CanExecuteChanged may be raised often without changing anything (each would lay the list out again).
+        var state = new RowState(Row is not null, visible, IsActive, Mode, Position, Row?.Content);
+        if (state == _notified)
+            return;
+        _notified = state;
         owner.OnLoadMoreRowChanged();
     }
 

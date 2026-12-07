@@ -487,6 +487,25 @@ public class VirtualStackLoadMoreTests
     }
 
     [Fact]
+    public void CanExecuteChangedThatChangesNothingDoesNotLayTheListOutAgain()
+    {
+        var command = new Command(_ => { });
+        var list = List(Rows(0, 3));
+        list.LoadMoreMode = SkUiLoadMoreMode.Manual;
+        list.LoadMoreCommand = command;
+        SkUiTestHelpers.Arrange(list, 300, 500);
+        Assert.True(list.Items.LoadMoreRow!.IsVisible);
+        Assert.True(list.Items.HasValidMeasure);
+
+        for (var raise = 0; raise < 5; raise++)
+            command.Raise();
+        Assert.True(list.Items.HasValidMeasure);
+
+        list.IsLoadMoreActive = true; // a real change (the spinner) still does
+        Assert.False(list.Items.HasValidMeasure);
+    }
+
+    [Fact]
     public void TheRowTemplateGetsTheListsBindingContext()
     {
         var context = new object();
