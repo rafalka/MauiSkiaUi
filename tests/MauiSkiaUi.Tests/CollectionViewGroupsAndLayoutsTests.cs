@@ -1108,6 +1108,132 @@ public class CollectionViewGroupsAndLayoutsTests
         Assert.Equal(10 * 50, list.ScrollY, 1);
     }
 
+    [Fact]
+    public void AStartRowShowingOrHidingKeepsWhatShowsWhileScrolledAndPushesTheItemsAtTheStart()
+    {
+        // A 40 DIP row at the start, 50 DIP items. Scrolled away from the start: the row hiding moves nothing that shows.
+        var more = true;
+        var command = new Command(_ => { }, () => more);
+        var list = new SkUiCollectionView
+        {
+            ItemsSource = new ObservableCollection<Row>(Rows(0, 100)), ItemTemplate = new DataTemplate(() => new RowView()),
+            LoadMoreMode = SkUiLoadMoreMode.Manual, LoadMorePosition = SkUiLoadMorePosition.Start, LoadMoreCommand = command,
+            LoadMoreTemplate = new DataTemplate(() => new SkUiBox { HeightRequest = 40 }),
+            Overscroll = SkUiOverscrollMode.None, PrefetchBudget = TimeSpan.FromSeconds(10)
+        };
+        SkUiTestHelpers.Arrange(list, 300, 500);
+        list.ScrollToAsync(540, animated: false);
+        SkUiTestHelpers.Arrange(list, 300, 500);
+        Assert.Equal(0, ItemOnScreen(list, 10).Y, 1);
+
+        more = false;
+        command.Raise();
+        SkUiTestHelpers.Arrange(list, 300, 500);
+        Assert.Equal(0, ItemOnScreen(list, 10).Y, 1); // it stayed
+        Assert.Equal(500, list.ScrollY, 1);
+        // Showing again: still in place.
+        more = true;
+        command.Raise();
+        SkUiTestHelpers.Arrange(list, 300, 500);
+        Assert.Equal(0, ItemOnScreen(list, 10).Y, 1);
+        Assert.Equal(540, list.ScrollY, 1);
+
+        // At the start the row pushes the items, so it shows; hiding there, the items take its place.
+        list.ScrollToAsync(0, animated: false);
+        SkUiTestHelpers.Arrange(list, 300, 500);
+        more = false;
+        command.Raise();
+        SkUiTestHelpers.Arrange(list, 300, 500);
+        Assert.Equal(0, ItemOnScreen(list, 0).Y, 1);
+        more = true;
+        command.Raise();
+        SkUiTestHelpers.Arrange(list, 300, 500);
+        Assert.Equal(0, list.ScrollY, 1);
+        Assert.Equal(0, OnScreen(list, list.LoadMoreRow!).Y, 1);
+        Assert.Equal(40, ItemOnScreen(list, 0).Y, 1);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AStartRowKeepsWhatShowsInHorizontalListsAlsoRightToLeft(bool rightToLeft)
+    {
+        // A 40 DIP row before 80 DIP items, at the left (right to left: at the right, where the offset does not count from).
+        var more = true;
+        var command = new Command(_ => { }, () => more);
+        var list = new SkUiCollectionView
+        {
+            Orientation = ItemsLayoutOrientation.Horizontal,
+            FlowDirection = rightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight,
+            ItemsSource = new ObservableCollection<Row>(Rows(0, 100, 80)), ItemTemplate = new DataTemplate(() => new ColumnView()),
+            LoadMoreMode = SkUiLoadMoreMode.Manual, LoadMorePosition = SkUiLoadMorePosition.Start, LoadMoreCommand = command,
+            LoadMoreTemplate = new DataTemplate(() => new SkUiBox { WidthRequest = 40 }),
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Never, Overscroll = SkUiOverscrollMode.None,
+            PrefetchBudget = TimeSpan.FromSeconds(10)
+        };
+        SkUiTestHelpers.Arrange(list, 400, 100);
+        SkUiTestHelpers.Arrange(list, 400, 100);
+        double StartEdge(Rect rect) => rightToLeft ? 400 - rect.Right : rect.X; // from the start of the viewport
+        Assert.Equal(0, StartEdge(OnScreen(list, list.LoadMoreRow!)), 1);
+        Assert.Equal(40, StartEdge(ItemOnScreen(list, 0)), 1);
+
+        list.ScrollToIndex(10, ScrollToPosition.Start, animated: false);
+        SkUiTestHelpers.Arrange(list, 400, 100);
+        var at = ItemOnScreen(list, 10).X;
+        more = false;
+        command.Raise();
+        SkUiTestHelpers.Arrange(list, 400, 100);
+        Assert.Equal(at, ItemOnScreen(list, 10).X, 1);
+        more = true;
+        command.Raise();
+        SkUiTestHelpers.Arrange(list, 400, 100);
+        Assert.Equal(at, ItemOnScreen(list, 10).X, 1);
+
+        // At the start, hidden then shown: the row shows at the start edge and pushes the items.
+        more = false;
+        command.Raise();
+        SkUiTestHelpers.Arrange(list, 400, 100);
+        list.ScrollToIndex(0, ScrollToPosition.Start, animated: false);
+        SkUiTestHelpers.Arrange(list, 400, 100);
+        Assert.Equal(0, StartEdge(ItemOnScreen(list, 0)), 1);
+        more = true;
+        command.Raise();
+        SkUiTestHelpers.Arrange(list, 400, 100);
+        Assert.Equal(0, StartEdge(OnScreen(list, list.LoadMoreRow!)), 1);
+        Assert.Equal(40, StartEdge(ItemOnScreen(list, 0)), 1);
+    }
+
+    [Fact]
+    public void TheSpinnerHidingAsOlderItemsArriveKeepsWhatShows()
+    {
+        // A chat: Auto at the start shows its spinner at the top and loads; the app inserts the older items and ends the load
+        // in the same layout. The former first item stays where it showed, below the spinner.
+        var rows = new ObservableCollection<Row>(Rows(100, 20));
+        var loads = 0;
+        var list = new SkUiCollectionView
+        {
+            ItemsSource = rows, ItemTemplate = new DataTemplate(() => new RowView()),
+            LoadMoreMode = SkUiLoadMoreMode.Auto, LoadMorePosition = SkUiLoadMorePosition.Start,
+            LoadMoreCommand = new Command(_ => loads++), LoadMoreTemplate = new DataTemplate(() => new SkUiBox { HeightRequest = 40 }),
+            Overscroll = SkUiOverscrollMode.None, PrefetchBudget = TimeSpan.FromSeconds(10)
+        };
+        SkUiTestHelpers.Arrange(list, 300, 500);
+        Assert.Equal(1, loads); // asked after the layout: the spinner shows with the next one
+        SkUiTestHelpers.Arrange(list, 300, 500);
+        Assert.True(list.LoadMoreRow!.IsVisible);
+        Assert.Equal(0, OnScreen(list, list.LoadMoreRow).Y, 1);
+        Assert.Equal(40, ItemOnScreen(list, 0).Y, 1);
+
+        for (var index = 0; index < 10; index++)
+            rows.Insert(0, new Row(99 - index));
+        list.IsLoadMoreActive = false;
+        SkUiTestHelpers.Arrange(list, 300, 500);
+        Assert.Equal(1, loads);
+        Assert.False(list.LoadMoreRow.IsVisible);
+        Assert.Equal(40, ItemOnScreen(list, 10).Y, 1); // the former first item stayed
+        Assert.Equal(10 * 50 - 40, list.ScrollY, 1);
+    }
+
     #endregion
 
     [Fact]

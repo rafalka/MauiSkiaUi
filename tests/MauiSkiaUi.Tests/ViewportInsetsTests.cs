@@ -962,6 +962,9 @@ public class ViewportInsetsTests
         _ = list.ScrollToAsync(600, animated: false);
         SkUiTestHelpers.Arrange(list, 300, 500);
         list.IsLoadMoreActive = false;
+        // The spinner goes with the next layout, keeping what shows (before a scroll the app makes after it).
+        SkUiTestHelpers.Arrange(list, 300, 500);
+        Assert.Equal(1, loads);
         loads = 0;
 
         // The first row (0..50 in the items, 100..150 in the extent) is under the top bar at 80, and shows below it at 40.
