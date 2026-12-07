@@ -88,6 +88,7 @@ internal sealed class SkUiLoadMore(ISkUiLoadMoreOwner owner, string ownerName)
     {
         Position = value;
         UpdateRow();
+        owner.RequestLoadMoreCheck(); // an automatic mode now watches the other end
     }
 
     public void SetCommand(ICommand? value)

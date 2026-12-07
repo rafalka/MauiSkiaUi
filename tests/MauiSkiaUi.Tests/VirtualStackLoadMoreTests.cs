@@ -461,6 +461,32 @@ public class VirtualStackLoadMoreTests
     }
 
     [Fact]
+    public void ChangingThePositionChecksTheOtherEnd()
+    {
+        // An automatic list at the top of a long list: nothing to load at the end; moved to the start, it loads at once.
+        var loads = 0;
+        var list = List(Rows(0, 30));
+        list.LoadMoreMode = SkUiLoadMoreMode.Auto;
+        list.LoadMoreCommand = new Command(_ => loads++);
+        SkUiTestHelpers.Arrange(list, 300, 500);
+        Assert.Equal(0, loads);
+        list.LoadMorePosition = SkUiLoadMorePosition.Start;
+        Assert.Equal(1, loads);
+
+        // The collection view, on the same engine.
+        var viewLoads = 0;
+        var view = new SkUiCollectionView
+        {
+            ItemsSource = Rows(0, 30), ItemTemplate = RowTemplate(), PrefetchBudget = TimeSpan.FromSeconds(10),
+            LoadMoreMode = SkUiLoadMoreMode.Auto, LoadMoreCommand = new Command(_ => viewLoads++)
+        };
+        SkUiTestHelpers.Arrange(view, 300, 500);
+        Assert.Equal(0, viewLoads);
+        view.LoadMorePosition = SkUiLoadMorePosition.Start;
+        Assert.Equal(1, viewLoads);
+    }
+
+    [Fact]
     public void TheRowTemplateGetsTheListsBindingContext()
     {
         var context = new object();
