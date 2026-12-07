@@ -500,12 +500,13 @@ public partial class SkUiCollectionView
         private bool _loadMoreAtStart;
 
         // The load-more row's length as the last measure took it (0 while hidden) and the part of it before the items (0 at the
-        // end); both at the last arrange; the length of the parts then (NaN before it), and the correction of the offset made
-        // since then: see KeepWhatShows.
+        // end); both at the last arrange, with the scrolled header's length; the length of the parts then (NaN before it), and
+        // the correction of the offset made since then: see KeepWhatShows.
         private double _rowLength;
         private double _startRowLength;
         private double _arrangedRowLength;
         private double _arrangedStartRowLength;
+        private double _arrangedHeaderLength;
         private double _arrangedLength = double.NaN;
         private double _pendingCorrection;
 
@@ -607,8 +608,9 @@ public partial class SkUiCollectionView
                 along += _owner.Along(size);
                 across = Math.Max(across, _owner.Across(size));
             }
-            // A row at the start is after the scrolled header (where it was, also when it moves to the end now).
-            KeepWhatShows(row, _loadMoreAtStart ? row : 0, _owner.AlongOf(HeaderHost), along);
+            // A start row's place: after the scrolled header as the last arrange placed it (the window is read as of then too;
+            // also when the row moves to the end now, or the header changes in the same layout).
+            KeepWhatShows(row, _loadMoreAtStart ? row : 0, _arrangedHeaderLength, along);
             return _owner._horizontal ? new Size(along, across) : new Size(across, along);
         }
 
@@ -700,6 +702,7 @@ public partial class SkUiCollectionView
             _arrangedLength = others + _owner.AlongOf(EmptyHost);
             _arrangedRowLength = _rowLength;
             _arrangedStartRowLength = _startRowLength;
+            _arrangedHeaderLength = _owner.AlongOf(HeaderHost);
             _pendingCorrection = 0;
             // Over the items' own place: the fading views keep the places they had in it.
             ((IView?)GhostHost)?.Arrange(_owner.ItemsHost.Frame);

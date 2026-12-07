@@ -1359,6 +1359,124 @@ public class CollectionViewGroupsAndLayoutsTests
         Assert.Equal(at, ItemOnScreen(list, 1).Y, 1);
     }
 
+    [Theory]
+    [InlineData(false, 60, 0)] // a sticky header
+    [InlineData(false, 0, 40)] // a sticky footer
+    [InlineData(false, 60, 40)]
+    [InlineData(true, 60, 0)]
+    [InlineData(true, 0, 40)]
+    [InlineData(true, 60, 40)]
+    public void AStartRowWithStickyPartsKeepsWhatShowsInHorizontalListsAlsoRightToLeft(bool rightToLeft, double header, double footer)
+    {
+        // A 40 DIP row before 80 DIP items, a sticky header at the start and a sticky footer at the end of a horizontal list
+        // (right to left: the header at the right). At the start the row shows after the header and pushes the items; while
+        // scrolled away it moves nothing that shows.
+        var more = false;
+        var command = new Command(_ => { }, () => more);
+        var list = new SkUiCollectionView
+        {
+            Orientation = ItemsLayoutOrientation.Horizontal,
+            FlowDirection = rightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight,
+            ItemsSource = new ObservableCollection<Row>(Rows(0, 100, 80)), ItemTemplate = new DataTemplate(() => new ColumnView()),
+            LoadMoreMode = SkUiLoadMoreMode.Manual, LoadMorePosition = SkUiLoadMorePosition.Start, LoadMoreCommand = command,
+            LoadMoreTemplate = new DataTemplate(() => new SkUiBox { WidthRequest = 40 }),
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Never, Overscroll = SkUiOverscrollMode.None,
+            PrefetchBudget = TimeSpan.FromSeconds(10)
+        };
+        if (header > 0)
+            list.SetHeader(new SkUiBox { WidthRequest = header }, sticky: true);
+        if (footer > 0)
+            list.SetFooter(new SkUiBox { WidthRequest = footer }, sticky: true);
+        SkUiTestHelpers.Arrange(list, 400, 100);
+        SkUiTestHelpers.Arrange(list, 400, 100);
+        double StartEdge(Rect rect) => rightToLeft ? 400 - rect.Right : rect.X;
+        Assert.Equal(header, StartEdge(ItemOnScreen(list, 0)), 1);
+
+        // At the start: the row shows after the header, the items move on.
+        more = true;
+        command.Raise();
+        SkUiTestHelpers.Arrange(list, 400, 100);
+        Assert.Equal(header, StartEdge(OnScreen(list, list.LoadMoreRow!)), 1);
+        Assert.Equal(header + 40, StartEdge(ItemOnScreen(list, 0)), 1);
+        Assert.Equal(rightToLeft ? list.ContentSize.Width - list.ViewportSize.Width : 0, list.ScrollX, 1);
+
+        // Scrolled away: hiding and showing again moves nothing.
+        list.ScrollToIndex(10, ScrollToPosition.Start, animated: false);
+        SkUiTestHelpers.Arrange(list, 400, 100);
+        var at = ItemOnScreen(list, 10).X;
+        more = false;
+        command.Raise();
+        SkUiTestHelpers.Arrange(list, 400, 100);
+        Assert.Equal(at, ItemOnScreen(list, 10).X, 1);
+        more = true;
+        command.Raise();
+        SkUiTestHelpers.Arrange(list, 400, 100);
+        Assert.Equal(at, ItemOnScreen(list, 10).X, 1);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AStartRowAppearingUnderAStickyHeaderKeepsWhatShowsAlsoRightToLeft(bool rightToLeft)
+    {
+        // Scrolled 30 from the start under a 60 DIP sticky header (right to left: at the right), less than the header: the
+        // row's place is under the header, scrolled away. The 40 DIP row appearing moves nothing that shows.
+        var more = false;
+        var command = new Command(_ => { }, () => more);
+        var list = new SkUiCollectionView
+        {
+            Orientation = ItemsLayoutOrientation.Horizontal,
+            FlowDirection = rightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight,
+            ItemsSource = new ObservableCollection<Row>(Rows(0, 100, 80)), ItemTemplate = new DataTemplate(() => new ColumnView()),
+            LoadMoreMode = SkUiLoadMoreMode.Manual, LoadMorePosition = SkUiLoadMorePosition.Start, LoadMoreCommand = command,
+            LoadMoreTemplate = new DataTemplate(() => new SkUiBox { WidthRequest = 40 }),
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Never, Overscroll = SkUiOverscrollMode.None,
+            PrefetchBudget = TimeSpan.FromSeconds(10)
+        };
+        list.SetHeader(new SkUiBox { WidthRequest = 60 }, sticky: true);
+        SkUiTestHelpers.Arrange(list, 400, 100);
+        SkUiTestHelpers.Arrange(list, 400, 100);
+        _ = list.ScrollToAsync(rightToLeft ? list.ContentSize.Width - list.ViewportSize.Width - 30 : 30, animated: false);
+        SkUiTestHelpers.Arrange(list, 400, 100);
+        var at = ItemOnScreen(list, 1).X;
+
+        more = true;
+        command.Raise();
+        SkUiTestHelpers.Arrange(list, 400, 100);
+        Assert.True(list.LoadMoreRow!.IsVisible);
+        Assert.Equal(at, ItemOnScreen(list, 1).X, 1);
+    }
+
+    [Fact]
+    public void AStartRowAppearingAsTheHeaderGrowsCountsWhereTheRowWas()
+    {
+        // Scrolled 30 into the items with no header and no row; the scrolled header grows to 60 as the 40 DIP row appears
+        // in the same layout. The row's place (0 at the last layout) was scrolled away: the offset follows the row (the
+        // header's own growth moves the items, as it always has).
+        var more = false;
+        var command = new Command(_ => { }, () => more);
+        var header = new SkUiBox { HeightRequest = 0 };
+        var list = new SkUiCollectionView
+        {
+            ItemsSource = new ObservableCollection<Row>(Rows(0, 100)), ItemTemplate = new DataTemplate(() => new RowView()),
+            Header = header,
+            LoadMoreMode = SkUiLoadMoreMode.Manual, LoadMorePosition = SkUiLoadMorePosition.Start, LoadMoreCommand = command,
+            LoadMoreTemplate = new DataTemplate(() => new SkUiBox { HeightRequest = 40 }),
+            Overscroll = SkUiOverscrollMode.None, PrefetchBudget = TimeSpan.FromSeconds(10)
+        };
+        SkUiTestHelpers.Arrange(list, 300, 500);
+        _ = list.ScrollToAsync(30, animated: false);
+        SkUiTestHelpers.Arrange(list, 300, 500);
+        Assert.Equal(-30, ItemOnScreen(list, 0).Y, 1);
+
+        header.HeightRequest = 60;
+        more = true;
+        command.Raise();
+        SkUiTestHelpers.Arrange(list, 300, 500);
+        Assert.Equal(70, list.ScrollY, 1);
+        Assert.Equal(30, ItemOnScreen(list, 0).Y, 1); // moved by the header only
+    }
+
     [Fact]
     public void TheItemsDoNotLayOutForTheCorrectionWithTheirOldPlace()
     {
