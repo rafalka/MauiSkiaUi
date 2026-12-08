@@ -66,6 +66,7 @@ Each container property has a direct setter (`SetDirection`, `SetWrap`, ...). `G
 - MAUI applies a 0.1 DIP wrap tolerance only on Android and Windows. Drawn layouts apply it on every platform, so a row that fits on one platform fits on all.
 - An explicit `WidthRequest` / `HeightRequest` on a child still caps its arranged frame, even when grow or basis give it more space (as in MAUI).
 - Child margins count once, as in CSS flexbox (issue #184). MAUI counts a self-sized child's margins twice (its desired size includes them and the engine adds them again), takes them off twice from a child with a size request or a stretched child (so `HeightRequest="32"` with a bottom margin of 8 is arranged 24 high), leaves the last line's margins out of the measured size, and centers (`AlignItems="Center"`) with the whole margin difference instead of half of it. `GetFlexFrame` returns the margin box, the rectangle the child is arranged in.
+- In a wrapping layout, a stretched child's own cross size (height in a row) counts toward its line, as CSS's hypothetical cross size, and the child is then stretched to the line minus its margins. MAUI drops it, so lines of stretched children get the free cross space in equal parts (`AlignContent="Stretch"`, a 40-high child among 24-high ones arranged 32 high) or are 0 high (other `AlignContent` values, every child 0 high and every line at the top).
 
 ## Related
 
