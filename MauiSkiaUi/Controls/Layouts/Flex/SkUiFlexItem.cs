@@ -214,6 +214,11 @@ internal sealed class SkUiFlexItem : List<SkUiFlexItem>
             // Call the self_sizing callback if provided. Only non-NAN values
             // are taken into account. If the item's cross-axis align property
             // is set to stretch, ignore the value returned by the callback.
+            // The ignored cross size still sizes the item's line in wrap mode
+            // (CSS's hypothetical cross size); the frame stays NaN so the line
+            // pass stretches it. MAUI drops it, so stretched items did not count
+            // toward their line at all.
+            var hypotheticalCross = float.NaN;
             if (child.SelfSizing != null)
             {
                 var sizeWidth = child.Frame[2];
@@ -226,6 +231,8 @@ internal sealed class SkUiFlexItem : List<SkUiFlexItem>
                     child.Frame[2] = sizeWidth;
                 if (!(layout.FrameSize2I == 3 && stretchCross) && !float.IsNaN(sizeHeight))
                     child.Frame[3] = sizeHeight;
+                if (stretchCross)
+                    hypotheticalCross = layout.FrameSize2I == 2 ? sizeWidth : sizeHeight;
             }
 
             // Honor the `basis' property which overrides the main-axis size.
@@ -261,6 +268,8 @@ internal sealed class SkUiFlexItem : List<SkUiFlexItem>
                 }
 
                 float childSize2 = child.Frame[layout.FrameSize2I];
+                if (float.IsNaN(childSize2))
+                    childSize2 = hypotheticalCross;
                 if (!float.IsNaN(childSize2) && childSize2 + child.MarginThickness(!layout.Vertical) > layout.LineDim)
                     layout.LineDim = childSize2 + child.MarginThickness(!layout.Vertical);
             }
