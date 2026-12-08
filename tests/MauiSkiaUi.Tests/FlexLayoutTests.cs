@@ -365,7 +365,7 @@ public class FlexLayoutTests
         Assert.Equal(new Rect(0, 38, 120, 24), children[2].Frame);
     }
 
-    /// <summary>Lines of 40 (children 0 and 1) and 24 (child 2) arranged in 84, so 20 is free.</summary>
+    // Lines of 40 (children 0 and 1) and 24 (child 2) arranged in 84, so 20 is free.
     [Theory]
     [InlineData(FlexWrap.Wrap, FlexAlignContent.Stretch, 0, 50, 50, 34)] // 10 more per line
     [InlineData(FlexWrap.Wrap, FlexAlignContent.Start, 0, 40, 40, 24)]
@@ -373,6 +373,7 @@ public class FlexLayoutTests
     [InlineData(FlexWrap.Wrap, FlexAlignContent.Center, 10, 40, 50, 24)]
     [InlineData(FlexWrap.Wrap, FlexAlignContent.SpaceBetween, 0, 40, 60, 24)]
     [InlineData(FlexWrap.Reverse, FlexAlignContent.Start, 44, 40, 20, 24)] // lines from the bottom up
+    [InlineData(FlexWrap.Reverse, FlexAlignContent.End, 24, 40, 0, 24)]
     public void WrappedStretchedChildrenShareFreeCrossSpacePerAlignContent(FlexWrap wrap, FlexAlignContent alignContent,
         double firstLineY, double firstLineHeight, double secondLineY, double secondLineHeight)
     {
@@ -388,6 +389,24 @@ public class FlexLayoutTests
         Assert.Equal(new Rect(0, firstLineY, 150, firstLineHeight), children[0].Frame);
         Assert.Equal(new Rect(150, firstLineY, 100, firstLineHeight), children[1].Frame);
         Assert.Equal(new Rect(0, secondLineY, 120, secondLineHeight), children[2].Frame);
+    }
+
+    [Fact]
+    public void WrappedStretchedColumnChildrenShareFreeCrossSpace()
+    {
+        var flex = new SkUiFlexLayout { Direction = FlexDirection.Column, Wrap = FlexWrap.Wrap };
+        var children = new[] { new Size(24, 50), new Size(40, 40), new Size(24, 30) }
+            .Select(size => new FixedSkView(size))
+            .ToArray();
+        foreach (var child in children)
+            flex.Children.Add(child);
+
+        // Lines 40 and 24 wide in 84: AlignContent Stretch adds 10 to each.
+        SkUiTestHelpers.Arrange(flex, 84, 110);
+
+        Assert.Equal(new Rect(0, 0, 50, 50), children[0].Frame);
+        Assert.Equal(new Rect(0, 50, 50, 40), children[1].Frame);
+        Assert.Equal(new Rect(50, 0, 34, 30), children[2].Frame);
     }
 
     [Fact]
