@@ -1170,6 +1170,23 @@ public static class LeakScenarios
                 focus.KeyDown(character == ' ' ? SkUiKey.Space : SkUiKey.Character, character: character);
         }
 
+        /// <summary>
+        /// Commits <paramref name="text"/> as the input method would. Android's input method edits a mirror of the field through its
+        /// <c>InputConnection</c>, which passes each batch on to the client: an edit made on the client directly would skip the mirror,
+        /// and the input method's next batch (a word long-pressed moves the selection) would undo it. Elsewhere, the client.
+        /// </summary>
+        private static void CommitFromInputMethod(object field, string text)
+        {
+#if ANDROID
+            if (SkUiSemantics.RootOf((MauiSkiaUi.Rendering.ISkUiRenderable)field)?.FocusManager.TextInput is SkUiAndroidTextInput { Connection: { } connection })
+            {
+                connection.CommitText(new Java.Lang.String(text), 1);
+                return;
+            }
+#endif
+            ((ISkUiTextInputNode)field).TextInputClient.InsertText(text);
+        }
+
         public override async Task InteractAsync(LeakScenarioContext context)
         {
             // The search button's image decodes off the UI thread, maybe queued behind other decodes: loaded before the page
@@ -1178,7 +1195,7 @@ public static class LeakScenarios
             await context.TapAsync(_entry!);
             Type(_entry!, "hello world");
             // What the input method would do: the same edits through the attached client.
-            ((ISkUiTextInputNode)_entry!).TextInputClient.InsertText("!");
+            CommitFromInputMethod(_entry!, "!");
             await context.LongPressAsync(_entry!);
             await context.WaitAsync(200);
             SkUiSemantics.RootOf(_entry!)?.FocusManager.KeyDown(SkUiKey.Enter); // Next: on to the password
