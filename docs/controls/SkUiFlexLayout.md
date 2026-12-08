@@ -13,7 +13,7 @@ A drawn flex layout with MAUI's `FlexLayout` API: direction, wrapping, justifica
 - Under an infinite constraint (inside a scroll view), shrinking and stretching are skipped on that axis, as in MAUI.
 - RTL mirrors the frames like every drawn layout.
 
-A headless test compares the frames with MAUI's own `FlexLayout` (children without margins, see [Differences](#differences-from-maui-flexlayout)) for every combination of `Direction`, `Wrap`, `JustifyContent`, `AlignItems` and `AlignContent`, with and without per-child properties, finite and infinite constraints.
+A headless test compares the frames with MAUI's own `FlexLayout` (children without margins, see [Differences](#differences-from-maui-flexlayout)) for every combination of `Direction`, `Wrap`, `JustifyContent`, `AlignItems` and `AlignContent`, with and without per-child properties, finite and infinite constraints. With `Wrap` on and `AlignItems="Stretch"` it compares only the main axis of the frames, and of the measured size when the cross axis is constrained: stretched children size their lines there, which MAUI's don't (see [Differences](#differences-from-maui-flexlayout)); hand-computed tests cover that cross axis.
 
 ## Shared conventions
 

@@ -72,18 +72,23 @@ public class FlexLayoutTests
         return (skia, maui);
     }
 
-    /// <param name="mainAxisOnly">Compares only the main axis (x and width for a row): wrapped stretched children
-    /// size their lines with their own cross size, which MAUI drops.</param>
+    /// <param name="mainAxisOnly">Compares only the main axis (x and width for a row) of the frames, and of the
+    /// measured size when the cross axis is constrained: wrapped stretched children size their lines with their own
+    /// cross size, which MAUI drops. Unconstrained, neither engine stretches while measuring, so the measured sizes
+    /// still match; the arrange at that size stretches.</param>
     private static void AssertSameFrames(SkUiFlexLayout skia, FlexLayout maui, double width, double height, string label,
         bool mainAxisOnly = false)
     {
         var horizontal = skia.Direction is FlexDirection.Row or FlexDirection.RowReverse;
         var compareX = !mainAxisOnly || horizontal;
         var compareY = !mainAxisOnly || !horizontal;
+        var crossUnconstrained = double.IsInfinity(horizontal ? height : width);
         var measured = maui.CrossPlatformMeasure(width, height);
         var skMeasured = ((IView)skia).Measure(width, height);
-        Assert.True((!compareX || Math.Abs(measured.Width - skMeasured.Width) < 0.01)
-                    && (!compareY || Math.Abs(measured.Height - skMeasured.Height) < 0.01),
+        var compareMeasuredX = compareX || crossUnconstrained;
+        var compareMeasuredY = compareY || crossUnconstrained;
+        Assert.True((!compareMeasuredX || Math.Abs(measured.Width - skMeasured.Width) < 0.01)
+                    && (!compareMeasuredY || Math.Abs(measured.Height - skMeasured.Height) < 0.01),
             $"{label}: measured {skMeasured} vs MAUI {measured}");
         var arrangeWidth = double.IsInfinity(width) ? measured.Width : width;
         var arrangeHeight = double.IsInfinity(height) ? measured.Height : height;
