@@ -1175,16 +1175,23 @@ public static class LeakScenarios
         /// <c>InputConnection</c>, which passes each batch on to the client: an edit made on the client directly would skip the mirror,
         /// and the input method's next batch (a word long-pressed moves the selection) would undo it. Elsewhere, the client.
         /// </summary>
-        private static void CommitFromInputMethod(object field, string text)
+        private static async Task CommitFromInputMethodAsync(LeakScenarioContext context, object field, string text)
         {
 #if ANDROID
-            if (SkUiSemantics.RootOf((MauiSkiaUi.Rendering.ISkUiRenderable)field)?.FocusManager.TextInput is SkUiAndroidTextInput { Connection: { } connection })
+            if (SkUiSemantics.RootOf((MauiSkiaUi.Rendering.ISkUiRenderable)field)?.FocusManager.TextInput is SkUiAndroidTextInput input)
             {
-                connection.CommitText(new Java.Lang.String(text), 1);
+                // The input method asks for its connection once the focus change has reached it.
+                for (var attempt = 0; input.Connection is null && attempt < 20; attempt++)
+                    await context.WaitAsync(100);
+                if (input.Connection is not { } connection)
+                    throw new InvalidOperationException("The input method never connected to the focused entry.");
+                using var committed = new Java.Lang.String(text);
+                connection.CommitText(committed, 1);
                 return;
             }
 #endif
             ((ISkUiTextInputNode)field).TextInputClient.InsertText(text);
+            await Task.CompletedTask;
         }
 
         public override async Task InteractAsync(LeakScenarioContext context)
@@ -1195,7 +1202,7 @@ public static class LeakScenarios
             await context.TapAsync(_entry!);
             Type(_entry!, "hello world");
             // What the input method would do: the same edits through the attached client.
-            CommitFromInputMethod(_entry!, "!");
+            await CommitFromInputMethodAsync(context, _entry!, "!");
             await context.LongPressAsync(_entry!);
             await context.WaitAsync(200);
             SkUiSemantics.RootOf(_entry!)?.FocusManager.KeyDown(SkUiKey.Enter); // Next: on to the password
