@@ -76,35 +76,45 @@ jobs:
           path: ${{ runner.temp }}/test-results
           if-no-files-found: ignore
 
+  # Which Apple legs run: macOS runners are scarce (5 at once per account), so pull requests run only the net11 leg; pushes
+  # (devel, master) and manual runs run all three.
+  plan:
+    name: Plan Apple legs
+    runs-on: ubuntu-24.04
+    outputs:
+      apple: ${{ steps.apple.outputs.matrix }}
+    steps:
+      - id: apple
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          legs='[
+            {"name": "SDK 11, Xcode 27.2", "xcode": "27.2", "runner": "xcode-27", "sdk-version": "", "workload-version": "",
+             "demo-tfm": "net11.0-ios", "device-tests": "11", "pr": true},
+            {"name": "SDK 10, Xcode 27.2", "xcode": "27.2", "runner": "xcode-27", "sdk-version": "10.0.404", "workload-version": "10.0.404",
+             "demo-tfm": "net10.0-ios", "device-tests": "10", "pr": false},
+            {"name": "SDK 10, Xcode 26.6", "xcode": "26.6", "runner": "macos-26", "sdk-version": "10.0.404", "workload-version": "10.0.401",
+             "demo-tfm": "net10.0-ios", "device-tests": "", "pr": false}
+          ]'
+          filter='.'
+          [[ "$EVENT" == pull_request ]] && filter='map(select(.pr))'
+          echo "matrix=$(jq -c "{include: ($filter)}" <<<"$legs")" >> "$GITHUB_OUTPUT"
+
   # The workload set picks the iOS / Mac Catalyst SDKs and so the Xcode (dotnet/macios release notes name the set
   # for each Xcode). SDK 11 builds both lines' libraries and the net11 demo. net10 Apple apps only build with SDK 10's own
   # workload (SDK 11's net10 Apple packs want Xcode 26), so the net10 legs run on SDK 10 as .NET 10 users do: Xcode 27.2 on
   # the xcode-27 image and Xcode 26.6 on macOS 26. On SDK 10, Directory.Build.props builds the net10 line only.
+  # The Mac Catalyst device tests run in the leg with the same runner and SDK (one macOS job instead of two): net11 (CoreCLR,
+  # SDK 11) and net10 (Mono, SDK 10: the only SDK that builds net10 Apple apps with Xcode 27.2).
   build-apple:
-    name: Build libraries and iOS demo (${{ matrix.name }})
+    name: Apple build${{ matrix.device-tests && ' and device tests' || '' }} (${{ matrix.name }})
+    needs: plan
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - name: SDK 11, Xcode 27.2
-            xcode: "27.2"
-            runner: xcode-27
-            sdk-version: ""
-            workload-version: ""
-            demo-tfm: net11.0-ios
-          - name: SDK 10, Xcode 27.2
-            xcode: "27.2"
-            runner: xcode-27
-            sdk-version: "10.0.404"
-            workload-version: "10.0.404"
-            demo-tfm: net10.0-ios
-          - name: SDK 10, Xcode 26.6
-            xcode: "26.6"
-            runner: macos-26
-            sdk-version: "10.0.404"
-            workload-version: "10.0.401"
-            demo-tfm: net10.0-ios
+      matrix: ${{ fromJSON(needs.plan.outputs.apple) }}
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -149,19 +159,25 @@ jobs:
           -p:TargetFrameworks=${{ matrix.demo-tfm }}
           -p:ContinuousIntegrationBuild=true
 
-  # Both runtimes: net11 (CoreCLR, SDK 11) and net10 (Mono, SDK 10: the only SDK that builds net10 Apple apps with Xcode 27.2).
-  device-tests-maccatalyst:
-    name: Device tests (Mac Catalyst, Native AOT, net${{ matrix.net }})
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - net: "11"
-            sdk-version: ""
-          - net: "10"
-            sdk-version: "10.0.404"
-    runs-on: xcode-27
-    timeout-minutes: 45
+      # Native AOT (full trimming): also fails on trim / AOT warnings from SkiaUi and checks that drawing works.
+      - name: Run Mac Catalyst device tests (memory leaks with real handlers and platform views)
+        if: matrix.device-tests != ''
+        run: scripts/device_tests.sh -t maccatalyst --net ${{ matrix.device-tests }} --aot -o artifacts/device-tests/ci
+
+      - name: Upload device test logs
+        if: always() && matrix.device-tests != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: device-tests-maccatalyst-net${{ matrix.device-tests }}
+          path: artifacts/device-tests/ci
+          if-no-files-found: ignore
+
+  # The same device tests on an Android emulator (x86_64, KVM): Linux runners, so no macOS slot. Fully trimmed build
+  # (fails on trim warnings from SkiaUi); the net11 line (net11.0-android, API 37).
+  device-tests-android:
+    name: Device tests (Android emulator, trimmed, net11)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -169,19 +185,36 @@ jobs:
       - name: Setup .NET MAUI
         uses: ./.github/actions/setup-dotnet-maui
         with:
-          workloads: maui-maccatalyst
-          java-version: ""
-          sdk-version: ${{ matrix.sdk-version }}
+          workloads: maui-android
+          java-version: "21"
 
-      # Native AOT (full trimming): also fails on trim / AOT warnings from SkiaUi and checks that drawing works.
-      - name: Run memory leak tests (real handlers and platform views)
-        run: scripts/device_tests.sh -t maccatalyst --net ${{ matrix.net }} --aot -o artifacts/device-tests/ci
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools platforms;android-37.0 build-tools;37.0.0
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run Android device tests (memory leaks with real handlers and platform views)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          # Animations stay on: off, SkiaUi reads the system's "remove animations" and skips its transitions (as on phones and Mac Catalyst).
+          disable-animations: false
+          script: scripts/device_tests.sh -t android --trim -o artifacts/device-tests/ci
 
       - name: Upload device test logs
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: device-tests-maccatalyst-net${{ matrix.net }}
+          name: device-tests-android-net11
           path: artifacts/device-tests/ci
           if-no-files-found: ignore
 
