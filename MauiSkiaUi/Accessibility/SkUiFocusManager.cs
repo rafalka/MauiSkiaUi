@@ -356,11 +356,18 @@ internal sealed class SkUiFocusManager(SkUiView root)
         if (surfaceY == _keyboardTop)
             return;
         _keyboardTop = surfaceY;
+        KeyboardTopChanged?.Invoke();
         // A root whose SafeAreaEdges keep its bottom clear of the keyboard lays out again and reveals the field after that,
         // in the smaller viewports; revealing now would scroll by the old geometry first.
         if (!root.OnKeyboardTopChanged(surfaceY, this))
             RevealFocusedField();
     }
+
+    /// <summary>Where the soft keyboard begins, in surface DIPs (<see cref="SetKeyboardTop"/>); positive infinity: none over the surface.</summary>
+    internal double KeyboardTop => _keyboardTop;
+
+    /// <summary>Raised when <see cref="KeyboardTop"/> changed (an autocomplete's list keeps above the keyboard).</summary>
+    internal event Action? KeyboardTopChanged;
 
     /// <summary>
     /// Where a keyboard <paramref name="height"/> DIPs tall, beginning at <paramref name="top"/> in a surface's coordinates, begins

@@ -208,6 +208,15 @@ public class SkUiStrings
     /// </summary>
     public virtual string RatingValueFormat { get; set => Set(ref field, value); } = "{0} of {1}";
 
+    /// <summary>What screen readers announce when an autocomplete shows one suggestion (1.20). Default "1 suggestion".</summary>
+    public virtual string OneSuggestionText { get; set => Set(ref field, value); } = "1 suggestion";
+
+    /// <summary>
+    /// What screen readers announce when an autocomplete shows several suggestions (1.20): a <c>string.Format</c> format with the
+    /// count as <c>{0}</c>. Default "{0} suggestions".
+    /// </summary>
+    public virtual string SuggestionsCountFormat { get; set => Set(ref field, value); } = "{0} suggestions";
+
     /// <summary>A calendar's button to the previous page (month, year, …), as screen readers read it. Default "Previous".</summary>
     public virtual string PreviousText { get; set => Set(ref field, value); } = "Previous";
 

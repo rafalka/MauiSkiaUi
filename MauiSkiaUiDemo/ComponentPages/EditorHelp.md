@@ -823,3 +823,9 @@ Turns on `SkUiColorScheme.FollowSystemTheme` and `UseSystemAccent` while this pa
 system accent (Android's dynamic color, the Windows and Mac accent colors; iOS has none). Pick `App's` for a part to see
 it follow; switch the OS theme or accent and the feedback line shows what the app took. Turning it off, or leaving the
 page, puts the app's theme and scheme back.
+
+## AutoCompleteDemoPage.Source
+
+Where the suggestions come from: `ItemsSource`, a list of European cities filtered as you type (by `FilterMode`), or
+`SuggestionsProvider`, a fake search that answers after 600 ms with the cities containing the text. Typing on cancels
+the search in progress, and an answer for an older text is dropped. `DebounceMilliseconds` applies to the search only.

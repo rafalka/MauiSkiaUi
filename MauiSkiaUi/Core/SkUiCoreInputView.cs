@@ -623,7 +623,10 @@ public abstract class SkUiCoreInputView : SkUiCoreNode, ISkUiFontElement, ISkUiF
     /// <inheritdoc />
     internal override bool ShowsFocusRing => false;
 
-    bool ISkUiKeyHandler.OnKeyDown(in SkUiKeyEvent key) => Model.OnKeyDown(key);
+    /// <summary>Sees keys before the field does (an autocomplete moves its list's highlight with Up / Down); <c>true</c>: used.</summary>
+    internal SkUiKeyPreview? KeyPreview { get; set; }
+
+    bool ISkUiKeyHandler.OnKeyDown(in SkUiKeyEvent key) => KeyPreview?.Invoke(key) == true || Model.OnKeyDown(key);
 
     ISkUiTextInputClient ISkUiTextInputNode.TextInputClient => Model;
 

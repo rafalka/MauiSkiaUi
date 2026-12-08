@@ -56,6 +56,7 @@ public partial class SkUiView
         view.Measure(size.Width, size.Height);
         view.Arrange(new Rect(0, 0, size.Width, size.Height));
         overlay.ReplaceHoisted();
+        overlay.OnArranged();
     }
 
     /// <summary>
@@ -112,6 +113,24 @@ internal sealed class SkUiSurfaceOverlay : SkUiView
 
     /// <summary>What the layer shows, back to front: its own views and the sheets drawn here, in the order they were opened.</summary>
     public IReadOnlyList<SkUiView> Shown => _shown;
+
+    /// <summary>
+    /// Raised on each press on the surface, with the deepest drawn node it hit (<c>null</c>: nothing), before any gesture sees it: a
+    /// view shown here that is not modal (an autocomplete's list) closes on a press outside it and the view it belongs to.
+    /// </summary>
+    public event Action<Rendering.ISkUiRenderable?>? SurfacePressed;
+
+    /// <summary>A press on the surface hit <paramref name="leaf"/> (the pointer router).</summary>
+    internal void OnSurfacePressed(Rendering.ISkUiRenderable? leaf) => SurfacePressed?.Invoke(leaf);
+
+    /// <summary>
+    /// Raised after the root laid out its content and this layer (an autocomplete's list re-places itself by its field, which a layout
+    /// pass may have moved: the soft keyboard's padding, a resize above it).
+    /// </summary>
+    public event Action? Arranged;
+
+    /// <summary>The root arranged this layer after its content.</summary>
+    internal void OnArranged() => Arranged?.Invoke();
 
     /// <summary>Places <paramref name="view"/> on top of the layer, as its own child.</summary>
     public void Add(SkUiView view)

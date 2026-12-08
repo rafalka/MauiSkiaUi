@@ -52,6 +52,8 @@ public static class ComponentDemos
         new(typeof(SkUiChipGroup), typeof(ChipGroupDemoPage), ComponentDemo.SkUiOnlyCounterpart, ComponentCategory.BasicControls,
             () => new ChipGroupDemoPage(), Scenario: "filters, recipients, a scrolling row"),
         new(typeof(SkUiEntry), typeof(EntryDemoPage), nameof(Entry), ComponentCategory.BasicControls, () => new EntryDemoPage()),
+        new(typeof(SkUiAutoComplete), typeof(AutoCompleteDemoPage), ComponentDemo.SkUiOnlyCounterpart, ComponentCategory.BasicControls,
+            () => new AutoCompleteDemoPage(), Scenario: "suggestions from a list or a slow search"),
         new(typeof(SkUiEditor), typeof(EditorDemoPage), nameof(Editor), ComponentCategory.BasicControls, () => new EditorDemoPage()),
         new(typeof(SkUiSearchBar), typeof(SearchBarDemoPage), nameof(SearchBar), ComponentCategory.BasicControls, () => new SearchBarDemoPage()),
         new(typeof(SkUiNumericEntry), typeof(NumericEntryDemoPage), "Entry (Keyboard = Numeric)", ComponentCategory.BasicControls, () => new NumericEntryDemoPage()),

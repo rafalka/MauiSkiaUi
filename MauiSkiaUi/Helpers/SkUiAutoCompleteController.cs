@@ -1,0 +1,288 @@
+using System.Globalization;
+
+namespace MauiSkiaUi;
+
+/// <summary>What the shared autocomplete logic (<see cref="SkUiAutoCompleteController"/>) needs from its control, on either layer.</summary>
+internal interface ISkUiAutoCompleteControl : ISkUiAutoCompleteOwner
+{
+    /// <summary>The field's text.</summary>
+    string? Text { get; }
+
+    /// <summary>The chosen item.</summary>
+    object? SelectedItem { get; }
+
+    /// <summary>The control's <c>IsOpen</c>.</summary>
+    bool IsOpen { get; }
+
+    /// <summary>Whether a typed text that is no item's stays when the field loses focus.</summary>
+    bool AllowsFreeText { get; }
+
+    /// <summary>Whether the list may show: enabled, visible, editable, on a surface.</summary>
+    bool CanOpen { get; }
+
+    /// <summary>Writes the chosen text into the field, caret at the end (not as the user's edit: it asks for no suggestions).</summary>
+    void WriteText(string text);
+
+    /// <summary>Writes <c>SelectedItem</c> (as a handler value: one-way bindings keep applying).</summary>
+    void WriteSelectedItem(object? item);
+
+    /// <summary>Writes <c>IsOpen</c> (as a handler value).</summary>
+    void WriteIsOpen(bool open);
+
+    /// <summary>Raises <c>SuggestionChosen</c>.</summary>
+    void RaiseSuggestionChosen(object item, string text);
+
+    /// <summary>Asks screen readers to read <paramref name="text"/>.</summary>
+    void Announce(string text);
+
+    /// <summary>What screen readers read changed (expanded or collapsed).</summary>
+    void InvalidateSemantics();
+}
+
+/// <summary>
+/// An autocomplete's behavior on either layer: the user's typing asks the model for suggestions and the dropdown shows them;
+/// Down, Up, Page Up / Down, Enter and Escape drive the list from the field; a choice writes the text and the item; leaving the
+/// field closes the list and, without free text, keeps only an item's text. <c>IsOpen</c> follows whether the list shows (or is
+/// asked to and waits for a provider).
+/// </summary>
+internal sealed class SkUiAutoCompleteController
+{
+    private readonly ISkUiAutoCompleteControl _control;
+    // Whether suggestions that arrive show (the user typed, Down, the app opened the list); a close forgets it.
+    private bool _wantsOpen;
+    // Writing IsOpen ourselves: its change callback is ours, not the app's.
+    private bool _writingIsOpen;
+    // The count last announced while the list shows (-1: none yet).
+    private int _announced = -1;
+    // The item the field goes back to without free text: the last one chosen or set, kept while the user's typing clears SelectedItem.
+    private object? _lastItem;
+    // The user's typing is clearing SelectedItem.
+    private bool _clearingByEdit;
+
+    public SkUiAutoCompleteController(ISkUiAutoCompleteControl control, Func<TimeSpan, CancellationToken, Task>? delay = null)
+    {
+        _control = control;
+        Model = new SkUiAutoCompleteModel(OnSuggestions, delay);
+        Dropdown = new SkUiAutoCompleteDropdown(control);
+    }
+
+    /// <summary>How the list's plain rows draw their text: the field's font and text color.</summary>
+    public static SkUiPickerRowStyle RowStyleOf(SkUiTextFieldModel field) =>
+        new(field.FontFamily, field.EffectiveFontSize, field.FontAttributes, field.FontAutoScalingEnabled, field.CharacterSpacing, field.TextColor);
+
+    /// <summary>What is suggested (the control copies its properties into it).</summary>
+    public SkUiAutoCompleteModel Model { get; }
+
+    /// <summary>The list.</summary>
+    public SkUiAutoCompleteDropdown Dropdown { get; }
+
+    /// <summary>The user edited the text: a chosen item the text no longer shows is let go of, and suggestions are asked for.</summary>
+    public void TextEdited()
+    {
+        if (_control.SelectedItem is { } selected && Model.Display(selected) != (_control.Text ?? string.Empty))
+        {
+            _clearingByEdit = true;
+            try
+            {
+                _control.WriteSelectedItem(null);
+            }
+            finally
+            {
+                _clearingByEdit = false;
+            }
+        }
+        if (!_control.CanOpen)
+            return;
+        _wantsOpen = true;
+        Model.Query(_control.Text);
+    }
+
+    /// <summary>Opens the list for the current text, whatever its length (Down, the app's <c>IsOpen</c>).</summary>
+    public void Open()
+    {
+        if (!_control.CanOpen)
+        {
+            SetIsOpen(false);
+            return;
+        }
+        _wantsOpen = true;
+        SetIsOpen(true);
+        Model.Query(_control.Text, force: true);
+    }
+
+    /// <summary>Closes the list and drops a pending answer.</summary>
+    public void Close()
+    {
+        _wantsOpen = false;
+        _announced = -1;
+        Model.Clear();
+        Dropdown.Close();
+        SetIsOpen(false);
+    }
+
+    /// <summary>The control's <c>IsOpen</c> changed: the app's change opens or closes the list.</summary>
+    public void IsOpenChanged(bool open)
+    {
+        if (_writingIsOpen || open == (_wantsOpen || Dropdown.IsShown))
+            return;
+        if (open)
+            Open();
+        else
+            Close();
+    }
+
+    /// <summary>The list's options changed while it shows (the items, the filter): the current text is asked for again.</summary>
+    public void Refresh()
+    {
+        if (_wantsOpen)
+            Model.Query(_control.Text, force: true);
+    }
+
+    /// <summary>The list's look changed while it shows (template, highlight): it opens again with the same suggestions.</summary>
+    public void Rebuild()
+    {
+        if (!Dropdown.IsShown)
+            return;
+        Dropdown.Close();
+        Show(Model.Suggestions);
+    }
+
+    /// <summary>
+    /// <c>SelectedItem</c> changed: an item is what the field goes back to without free text, and the field shows it (an item the app
+    /// or a binding set; the control's own writes set the text first); <c>null</c> set by the app (not typing) forgets it and leaves
+    /// the text.
+    /// </summary>
+    public void SelectedItemChanged(object? item)
+    {
+        if (item is not null || !_clearingByEdit)
+            _lastItem = item;
+        ShowSelectedItem();
+    }
+
+    /// <summary>How items show changed: the field shows the selected item's new text.</summary>
+    public void DisplayChanged() => ShowSelectedItem();
+
+    private void ShowSelectedItem()
+    {
+        if (_control.SelectedItem is { } item && Model.Display(item) is var text && text != (_control.Text ?? string.Empty))
+            _control.WriteText(text);
+    }
+
+    /// <summary>The field lost focus: the list closes and, without free text, only an item's text stays.</summary>
+    public void Unfocused()
+    {
+        Close();
+        if (_control.AllowsFreeText)
+            return;
+        var text = _control.Text ?? string.Empty;
+        var selected = _control.SelectedItem ?? _lastItem;
+        if (selected is not null && Model.Display(selected) == text)
+        {
+            _control.WriteSelectedItem(selected);
+            return;
+        }
+        if (SkUiAutoCompleteModel.ItemWithText(Model.Items, text, Model.Display) is { } item)
+        {
+            _control.WriteText(Model.Display(item));
+            _control.WriteSelectedItem(item);
+        }
+        else
+        {
+            _control.WriteText(selected is null ? string.Empty : Model.Display(selected));
+            _control.WriteSelectedItem(selected);
+        }
+    }
+
+    /// <summary>The user chose <paramref name="suggestion"/>: the field takes its text, <c>SelectedItem</c> its item; the list closes.</summary>
+    public void Choose(SkUiAutoCompleteSuggestion suggestion)
+    {
+        Close();
+        _control.WriteText(suggestion.Text);
+        _control.WriteSelectedItem(suggestion.Item);
+        _control.RaiseSuggestionChosen(suggestion.Item, suggestion.Text);
+    }
+
+    /// <summary>The list went away without the control (a press outside it, a presenter's dismissal).</summary>
+    public void DropdownClosed() => Close();
+
+    /// <summary>The field's return key: chooses the highlighted suggestion (<c>true</c>: used, not the entry's <c>Completed</c>), else closes the list.</summary>
+    public bool Return()
+    {
+        if (Dropdown.HighlightedSuggestion is { } highlighted)
+        {
+            Choose(highlighted);
+            return true;
+        }
+        if (_wantsOpen || Dropdown.IsShown)
+            Close();
+        return false;
+    }
+
+    /// <summary>A key on the focused field, before the field: the list's keys; <c>true</c>: used.</summary>
+    public bool OnKeyDown(in SkUiKeyEvent key)
+    {
+        if (key.Modifiers != SkUiKeyModifiers.None)
+            return false;
+        switch (key.Key)
+        {
+            case SkUiKey.Down when !Dropdown.IsShown:
+                Open();
+                return true;
+            case SkUiKey.Down:
+                return Dropdown.MoveHighlight(1);
+            case SkUiKey.Up:
+                return Dropdown.MoveHighlight(-1);
+            case SkUiKey.PageDown:
+                return Dropdown.MoveHighlight(Dropdown.PageRows);
+            case SkUiKey.PageUp:
+                return Dropdown.MoveHighlight(-Dropdown.PageRows);
+            case SkUiKey.Escape when _wantsOpen || Dropdown.IsShown:
+                Close();
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private void OnSuggestions()
+    {
+        if (_wantsOpen)
+            Show(Model.Suggestions);
+    }
+
+    private void Show(IReadOnlyList<SkUiAutoCompleteSuggestion> suggestions)
+    {
+        var shown = suggestions.Count > 0 && _control.CanOpen && Dropdown.Show(suggestions);
+        if (!shown)
+        {
+            Dropdown.Close();
+            _wantsOpen = false;
+            _announced = -1;
+            SetIsOpen(false);
+            return;
+        }
+        SetIsOpen(true);
+        if (suggestions.Count == _announced)
+            return;
+        _announced = suggestions.Count;
+        var strings = SkUiStrings.Current;
+        _control.Announce(suggestions.Count == 1 ? strings.OneSuggestionText : string.Format(CultureInfo.CurrentCulture, strings.SuggestionsCountFormat, suggestions.Count));
+    }
+
+    private void SetIsOpen(bool open)
+    {
+        if (_control.IsOpen != open)
+        {
+            _writingIsOpen = true;
+            try
+            {
+                _control.WriteIsOpen(open);
+            }
+            finally
+            {
+                _writingIsOpen = false;
+            }
+        }
+        _control.InvalidateSemantics();
+    }
+}

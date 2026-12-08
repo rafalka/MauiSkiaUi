@@ -82,6 +82,7 @@ The brief's seven steps for each control: page, math in `Helpers` with tests, lo
 - **U5** Keys (Down, Enter, Escape) and semantics (the list's count announced).
 - **U6** `SkUiCoreAutoComplete`.
 - **U7** Leak scenario, gallery page with a slow fake provider, docs and migration notes (how vendor and toolkit autocompletes map onto it).
+- *Done 8 December 2026* (D3 agreed that day): `SkUiAutoComplete` / `SkUiCoreAutoComplete`, the shared `SkUiAutoCompleteModel` (filtering, debounce, cancellation, matched ranges; `AutoCompleteModelTests` with a fake clock) and `SkUiAutoCompleteController`, the leak scenario `AutoCompleteSuggested`, `AutoCompleteDemoPage`, docs. U1 found that `SkUiTextFieldModel` needs nothing; the field gained only a key preview on the Core layer. **Changed from D3 / F7:** the suggestions are not shown through the app's popup presenter by default, since presenters take keyboard focus and typing would stop: the list is a non-modal dropdown drawn on the field's surface overlay (kept above the soft keyboard, following scrollers, closed by a press outside). A presenter set on the control (`PopupPresenter`, not the app-wide one) still gets an anchored request. The suggestion list is its own drawn content, not an `SkUiPickerPopupContent` (whose lifetime is a picker's). A sheet with its own field for phones moves to 1.21. *Unverified on devices:* the list under a finger, over the soft keyboard and with screen readers is on the verification backlog.
 
 ## Phase T: picker tokens as chips (D4, M)
 
