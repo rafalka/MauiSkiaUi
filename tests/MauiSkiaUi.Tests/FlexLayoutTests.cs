@@ -32,8 +32,9 @@ public class FlexLayoutTests
         switch (index)
         {
             case 0:
+                // No margin: MAUI counts a child's margins twice or takes them off twice (issue #184); margins are
+                // covered by the hand-computed Margin* tests instead.
                 FlexLayout.SetGrow(child, 1);
-                child.Margin = new Thickness(3, 2, 5, 1);
                 break;
             case 1:
                 FlexLayout.SetShrink(child, 0);
@@ -243,6 +244,152 @@ public class FlexLayoutTests
         first.IsVisible = true;
         SkUiTestHelpers.Arrange(flex, 100, 50);
         Assert.Equal(20, second.Frame.X);
+    }
+
+    private static Size MeasureAndArrange(SkUiFlexLayout flex, double width)
+    {
+        var size = ((IView)flex).Measure(width, double.PositiveInfinity);
+        ((IView)flex).Arrange(new Rect(0, 0, width, size.Height));
+        return size;
+    }
+
+    /// <summary>Issue #184: chips with a HeightRequest and a bottom margin wrapping inside a vertical stack.</summary>
+    [Theory]
+    [InlineData(FlexAlignItems.Center)]
+    [InlineData(FlexAlignItems.Start)]
+    [InlineData(FlexAlignItems.End)]
+    [InlineData(FlexAlignItems.Stretch)]
+    public void WrappedChildrenKeepTheirHeightRequestAndMarginsOnEveryLine(FlexAlignItems alignItems)
+    {
+        var flex = new SkUiFlexLayout { Wrap = FlexWrap.Wrap, AlignItems = alignItems };
+        var chips = new[] { 150d, 100, 120 }
+            .Select(width => new FixedSkView(new Size(width, 24)) { HeightRequest = 32, Margin = new Thickness(0, 0, 8, 8) })
+            .ToArray();
+        foreach (var chip in chips)
+            flex.Children.Add(chip);
+
+        var size = MeasureAndArrange(flex, 300);
+
+        // Two lines of 32 + 8, the last line's bottom margin included.
+        Assert.Equal(80, size.Height);
+        Assert.Equal(new Rect(0, 0, 150, 32), chips[0].Frame);
+        Assert.Equal(new Rect(158, 0, 100, 32), chips[1].Frame);
+        Assert.Equal(new Rect(0, 40, 120, 32), chips[2].Frame);
+    }
+
+    [Fact]
+    public void WrappedStretchedChildrenTakeTheLineMinusTheirMargins()
+    {
+        var flex = new SkUiFlexLayout { Wrap = FlexWrap.Wrap };
+        var chips = new[] { 150d, 100, 120 }
+            .Select(width => new FixedSkView(new Size(width, 24)) { Margin = new Thickness(0, 0, 8, 8) })
+            .ToArray();
+        foreach (var chip in chips)
+            flex.Children.Add(chip);
+
+        var size = MeasureAndArrange(flex, 300);
+
+        Assert.Equal(64, size.Height);
+        Assert.Equal(new Rect(0, 0, 150, 24), chips[0].Frame);
+        Assert.Equal(new Rect(158, 0, 100, 24), chips[1].Frame);
+        Assert.Equal(new Rect(0, 32, 120, 24), chips[2].Frame);
+    }
+
+    [Fact]
+    public void WrappedStretchedColumnChildrenTakeTheLineMinusTheirMargins()
+    {
+        var flex = new SkUiFlexLayout { Direction = FlexDirection.Column, Wrap = FlexWrap.Wrap };
+        var items = new[] { 50d, 40, 30 }
+            .Select(height => new FixedSkView(new Size(24, height)) { Margin = new Thickness(0, 0, 8, 8) })
+            .ToArray();
+        foreach (var child in items)
+            flex.Children.Add(child);
+
+        var size = ((IView)flex).Measure(double.PositiveInfinity, 110);
+        ((IView)flex).Arrange(new Rect(0, 0, size.Width, 110));
+
+        Assert.Equal(64, size.Width);
+        Assert.Equal(new Rect(0, 0, 24, 50), items[0].Frame);
+        Assert.Equal(new Rect(0, 58, 24, 40), items[1].Frame);
+        Assert.Equal(new Rect(32, 0, 24, 30), items[2].Frame);
+    }
+
+    [Fact]
+    public void BasisIsTheMarginBox()
+    {
+        var flex = new SkUiFlexLayout { AlignItems = FlexAlignItems.Start };
+        var first = new FixedSkView(new Size(20, 10)) { Margin = new Thickness(10, 0, 10, 0) };
+        var second = new FixedSkView(new Size(20, 10));
+        SkUiFlexLayout.SetBasis(first, new FlexBasis(100));
+        flex.Children.Add(first);
+        flex.Children.Add(second);
+        SkUiTestHelpers.Arrange(flex, 300, 50);
+        Assert.Equal(new Rect(10, 0, 80, 10), first.Frame);
+        Assert.Equal(100, second.Frame.X);
+    }
+
+    [Fact]
+    public void RowReverseMarginsCountOnce()
+    {
+        var flex = new SkUiFlexLayout { Direction = FlexDirection.RowReverse, AlignItems = FlexAlignItems.Start };
+        var first = new FixedSkView(new Size(40, 20)) { Margin = new Thickness(3, 2, 5, 1) };
+        var second = new FixedSkView(new Size(40, 20)) { Margin = new Thickness(3, 2, 5, 1) };
+        flex.Children.Add(first);
+        flex.Children.Add(second);
+        SkUiTestHelpers.Arrange(flex, 200, 50);
+        Assert.Equal(new Rect(155, 2, 40, 20), first.Frame);
+        Assert.Equal(new Rect(107, 2, 40, 20), second.Frame);
+    }
+
+    [Fact]
+    public void WrappedChildrenKeepTheirMinimumHeightRequest()
+    {
+        var flex = new SkUiFlexLayout { Wrap = FlexWrap.Wrap, AlignItems = FlexAlignItems.Center };
+        var chip = new FixedSkView(new Size(50, 24)) { MinimumHeightRequest = 32, Margin = new Thickness(0, 0, 8, 8) };
+        flex.Children.Add(chip);
+
+        var size = MeasureAndArrange(flex, 300);
+
+        Assert.Equal(40, size.Height);
+        Assert.Equal(new Rect(0, 0, 50, 32), chip.Frame);
+    }
+
+    [Fact]
+    public void SelfSizedChildMarginsCountOnce()
+    {
+        var flex = new SkUiFlexLayout { AlignItems = FlexAlignItems.Start };
+        var first = new FixedSkView(new Size(40, 20)) { Margin = new Thickness(3, 2, 5, 1) };
+        var second = new FixedSkView(new Size(40, 20)) { Margin = new Thickness(3, 2, 5, 1) };
+        flex.Children.Add(first);
+        flex.Children.Add(second);
+
+        var size = ((IView)flex).Measure(double.PositiveInfinity, double.PositiveInfinity);
+        ((IView)flex).Arrange(new Rect(Point.Zero, size));
+
+        Assert.Equal(new Size(96, 23), size);
+        Assert.Equal(new Rect(3, 2, 40, 20), first.Frame);
+        Assert.Equal(new Rect(51, 2, 40, 20), second.Frame);
+    }
+
+    [Fact]
+    public void StretchedChildFillsTheLineMinusItsMargins()
+    {
+        var flex = new SkUiFlexLayout();
+        var child = new FixedSkView(new Size(40, 20)) { Margin = new Thickness(3, 2, 5, 1) };
+        flex.Children.Add(child);
+        SkUiTestHelpers.Arrange(flex, 200, 150);
+        Assert.Equal(new Rect(3, 2, 40, 147), child.Frame);
+    }
+
+    [Fact]
+    public void ColumnChildKeepsItsWidthRequestAndCentersItsMarginBox()
+    {
+        var flex = new SkUiFlexLayout { Direction = FlexDirection.Column, AlignItems = FlexAlignItems.Center };
+        var child = new FixedSkView(new Size(20, 30)) { WidthRequest = 32, Margin = new Thickness(0, 0, 8, 4) };
+        flex.Children.Add(child);
+        SkUiTestHelpers.Arrange(flex, 100, 200);
+        // The margin box (40 wide) is centered in 100: 30 + left margin 0.
+        Assert.Equal(new Rect(30, 0, 32, 30), child.Frame);
     }
 
     [Fact]

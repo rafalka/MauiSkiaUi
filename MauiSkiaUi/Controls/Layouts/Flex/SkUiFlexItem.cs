@@ -323,9 +323,11 @@ internal sealed class SkUiFlexItem : List<SkUiFlexItem>
                     if (float.IsNaN(child.Frame[layout.FrameSize2I]))
                     {
                         // If the child's cross axis size hasn't been set it, it
-                        // defaults to the line size.
-                        child.Frame[layout.FrameSize2I] = line.Size
-                            + (item.AlignContent == FlexAlignContent.Stretch ? spacing : 0);
+                        // defaults to the line size. The line includes the child's
+                        // margins and the frame does not (MAUI keeps them, issue #184).
+                        child.Frame[layout.FrameSize2I] = Math.Max(0, line.Size
+                            + (item.AlignContent == FlexAlignContent.Stretch ? spacing : 0)
+                            - child.MarginThickness(!layout.Vertical));
                     }
                     child.Frame[layout.FramePos2I] = pos + (child.Frame[layout.FramePos2I] - oldPos);
                 }
@@ -502,9 +504,12 @@ internal sealed class SkUiFlexItem : List<SkUiFlexItem>
                     break;
 
                 case FlexAlignItems.Center:
+                    // Centers the margin box: (line - size - before - after) / 2 + before. MAUI (and the C library it
+                    // ports) adds the whole margin difference, which moves an item with a bottom margin out of its
+                    // line (issue #184).
                     alignPos += layout.LineDim / 2 - alignSize / 2
                         + ((layout.Vertical ? child.MarginLeft : child.MarginTop)
-                           - (layout.Vertical ? child.MarginRight : child.MarginBottom));
+                           - (layout.Vertical ? child.MarginRight : child.MarginBottom)) / 2;
                     break;
 
                 case FlexAlignItems.Stretch:

@@ -135,9 +135,20 @@ public class SkUiFlexLayout : SkUiLayout, IFlexLayout
     FlexAlignSelf IFlexLayout.GetAlignSelf(IView view) => AlignSelfOf((BindableObject)view);
     FlexBasis IFlexLayout.GetBasis(IView view) => FlexLayout.GetBasis((BindableObject)view);
 
-    /// <inheritdoc />
-    public Rect GetFlexFrame(IView view) =>
-        _items.TryGetValue((ISkUiView)view, out var item) ? item.GetFrame() : Rect.Zero;
+    /// <summary>
+    /// A child's frame including its margins: the rectangle <see cref="FlexLayoutManager"/> arranges it in (the child
+    /// takes its margins off) and measures the content from. MAUI returns the engine frame, which excludes the margins,
+    /// so a child with an explicit size or stretched lost its margins twice and the last line's margin was not measured
+    /// (issue #184).
+    /// </summary>
+    public Rect GetFlexFrame(IView view)
+    {
+        if (!_items.TryGetValue((ISkUiView)view, out var item))
+            return Rect.Zero;
+        var frame = item.GetFrame();
+        return new Rect(frame.X - item.MarginLeft, frame.Y - item.MarginTop,
+            frame.Width + item.MarginLeft + item.MarginRight, frame.Height + item.MarginTop + item.MarginBottom);
+    }
 
     /// <summary>Runs the flex engine for the content area (padding already removed by <see cref="FlexLayoutManager"/>).</summary>
     public void Layout(double width, double height)
@@ -220,19 +231,17 @@ public class SkUiFlexLayout : SkUiLayout, IFlexLayout
                 if (constraints.Height == 0)
                     constraints.Height = double.PositiveInfinity;
 
-                // dotnet/maui#27520: an item is never arranged larger than the container minus its own margins,
-                // so measure against that; and once the engine has fixed the cross-axis size (stretch or an
-                // explicit request), measure with exactly that. Only the cross axis is safe to clamp: the main
-                // axis is still the pre-flex basis here.
-                if (!double.IsPositiveInfinity(constraints.Width))
-                    constraints.Width = Math.Max(0, constraints.Width - (it.MarginLeft + it.MarginRight));
-                if (!double.IsPositiveInfinity(constraints.Height))
-                    constraints.Height = Math.Max(0, constraints.Height - (it.MarginTop + it.MarginBottom));
+                // dotnet/maui#27520: an item's margin box is never arranged larger than the container, and once
+                // the engine has fixed the cross-axis size (stretch or an explicit request), measure with exactly
+                // that. Constraints include the margins (the child removes them); the engine's sizes exclude them.
+                // Only the cross axis is safe to clamp: the main axis is still the pre-flex basis here.
+                var marginWidth = it.MarginLeft + it.MarginRight;
+                var marginHeight = it.MarginTop + it.MarginBottom;
                 var mainAxisIsHorizontal = _direction is FlexDirection.Row or FlexDirection.RowReverse;
-                if (!mainAxisIsHorizontal && !float.IsNaN(w) && w > 0 && w < constraints.Width)
-                    constraints.Width = w;
-                if (mainAxisIsHorizontal && !float.IsNaN(h) && h > 0 && h < constraints.Height)
-                    constraints.Height = h;
+                if (!mainAxisIsHorizontal && !float.IsNaN(w) && w > 0 && w + marginWidth < constraints.Width)
+                    constraints.Width = w + marginWidth;
+                if (mainAxisIsHorizontal && !float.IsNaN(h) && h > 0 && h + marginHeight < constraints.Height)
+                    constraints.Height = h + marginHeight;
 
                 // As MAUI does for Image: measure unconstrained for the intrinsic size.
                 if (child is SkUiImage)
@@ -245,8 +254,10 @@ public class SkUiFlexLayout : SkUiLayout, IFlexLayout
                 // Arrange pass: never measure. With an explicit size request the item already has it; NaN keeps it.
                 request = child.DesiredSize;
             }
-            w = !inMeasureMode && !float.IsNaN(it.Width) ? float.NaN : (float)request.Width;
-            h = !inMeasureMode && !float.IsNaN(it.Height) ? float.NaN : (float)request.Height;
+            // The engine's sizes exclude the margins (it adds them around each item); a desired size includes them.
+            // MAUI passes the desired size as is, which counts a self-sized child's margins twice.
+            w = !inMeasureMode && !float.IsNaN(it.Width) ? float.NaN : (float)Math.Max(0, request.Width - (it.MarginLeft + it.MarginRight));
+            h = !inMeasureMode && !float.IsNaN(it.Height) ? float.NaN : (float)Math.Max(0, request.Height - (it.MarginTop + it.MarginBottom));
         };
         return item;
     }

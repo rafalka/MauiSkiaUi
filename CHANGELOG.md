@@ -19,6 +19,7 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 
 ### Fixes
 
+- **Flex layout margins and size requests (#184):** in an `SkUiFlexLayout`, a child with a `HeightRequest` / `WidthRequest` (or a stretched child) and a margin no longer loses its margin twice: chips with `HeightRequest="32"` and a bottom margin in a wrapping layout are 32 high again, not 24. A self-sized child's margins count once instead of twice (the gap between `Margin="0,0,8,8"` chips is 8, not 16), the measured size includes the last line's margins, and `AlignItems="Center"` centers a child's margin box, so the first line is no longer cut at the top. MAUI's `FlexLayout` has these bugs; frames now differ from it for children with margins (see [Migration](docs/Migration.md)).
 - **Collection view load-more row at the start:** a load-more row before the items (`LoadMorePosition` `Start`) that shows, hides or changes length (button, spinner, gone) no longer moves what shows while the list is scrolled away from its start (a row under a sticky header or a bar of `ViewportInsets` counts as scrolled away): the scroll offset follows the row, as on the virtual stack. At the start it still pushes the items, so a spinner appearing there shows. In a chat loading older messages, the spinner hiding in the layout that inserts them no longer makes the content jump by its height. Right to left (horizontal), the row at the end, left of the items, no longer moves what shows when it changes either.
 
 ## 1.20.0-Prerelease01
