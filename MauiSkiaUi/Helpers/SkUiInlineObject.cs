@@ -1,6 +1,7 @@
 using MauiSkiaUi.Core;
 using MauiSkiaUi.Rendering;
 using SkiaSharp;
+using System.Diagnostics.CodeAnalysis;
 
 namespace MauiSkiaUi;
 
@@ -89,6 +90,10 @@ public sealed class SkUiInlineObject
 /// <summary>What SkiaUi adds to MAUI's <see cref="Span"/> in a <see cref="SkUiLabel"/>'s <c>FormattedText</c>; Core spans have these as properties.</summary>
 public static class SkUiSpan
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiSpan);
+
     /// <summary>A superscript's shift, as <see cref="SetBaselineShift"/> takes it: what <c>sup</c> in HTML text uses.</summary>
     public const double SuperscriptShift = 0.45;
 
@@ -96,18 +101,18 @@ public static class SkUiSpan
     public const double SubscriptShift = -0.2;
 
     /// <summary>How far the span sits above the line's baseline, as a fraction of its font size; see <see cref="SkUiCoreSpan.BaselineShift"/>.</summary>
-    public static readonly BindableProperty BaselineShiftProperty = BindableProperty.CreateAttached("BaselineShift", typeof(double), typeof(SkUiSpan), 0.0,
+    public static readonly BindableProperty BaselineShiftProperty = BindableProperty.CreateAttached("BaselineShift", typeof(double), BindableDeclaringType, 0.0,
         validateValue: SkUiValidate.Finite);
 
     /// <summary>What the span draws instead of its text; see <see cref="SkUiCoreSpan.InlineObject"/>.</summary>
-    public static readonly BindableProperty InlineObjectProperty = BindableProperty.CreateAttached("InlineObject", typeof(SkUiInlineObject), typeof(SkUiSpan), null);
+    public static readonly BindableProperty InlineObjectProperty = BindableProperty.CreateAttached("InlineObject", typeof(SkUiInlineObject), BindableDeclaringType, null);
 
     /// <summary>
     /// The span's own OpenType features, as <see cref="SkUiLabel.FontFeatures"/> takes them (in XAML,
     /// <c>skui:SkUiSpan.FontFeatures="smcp"</c>); <c>null</c> (default): the label's. They replace the label's for the span; an
     /// empty list shapes it with the font's defaults.
     /// </summary>
-    public static readonly BindableProperty FontFeaturesProperty = BindableProperty.CreateAttached("FontFeatures", typeof(SkUiFontFeatures), typeof(SkUiSpan), null);
+    public static readonly BindableProperty FontFeaturesProperty = BindableProperty.CreateAttached("FontFeatures", typeof(SkUiFontFeatures), BindableDeclaringType, null);
 
     /// <summary>Gets <see cref="FontFeaturesProperty"/>.</summary>
     public static SkUiFontFeatures? GetFontFeatures(Span span) => (SkUiFontFeatures?)span.GetValue(FontFeaturesProperty);

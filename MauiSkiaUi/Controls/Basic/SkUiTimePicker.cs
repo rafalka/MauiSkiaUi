@@ -1,4 +1,5 @@
 using System.Windows.Input;
+using System.Diagnostics.CodeAnalysis;
 
 namespace MauiSkiaUi;
 
@@ -20,6 +21,10 @@ namespace MauiSkiaUi;
 /// </remarks>
 public class SkUiTimePicker : SkUiDateTimePickerBase
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiTimePicker);
+
     private static readonly TimePickerOpenedEventArgs TimeOpenedArgs = new();
     private static readonly TimePickerClosedEventArgs TimeClosedArgs = new();
 
@@ -34,44 +39,44 @@ public class SkUiTimePicker : SkUiDateTimePickerBase
     private protected override SkUiDateTimeKind Kind => SkUiDateTimeKind.Time;
 
     /// <summary>Bindable property for <see cref="Time"/> (two-way by default).</summary>
-    public static readonly BindableProperty TimeProperty = BindableProperty.Create(nameof(Time), typeof(TimeSpan?), typeof(SkUiTimePicker), TimeSpan.Zero, BindingMode.TwoWay,
+    public static readonly BindableProperty TimeProperty = BindableProperty.Create(nameof(Time), typeof(TimeSpan?), BindableDeclaringType, TimeSpan.Zero, BindingMode.TwoWay,
         validateValue: (_, value) => value is not TimeSpan time || IsTimeOfDay(time),
         coerceValue: (picker, value) => ((SkUiTimePicker)picker).CoerceTime((TimeSpan?)value),
         propertyChanged: (picker, previous, value) => ((SkUiTimePicker)picker).OnTimeChanged((TimeSpan?)previous, (TimeSpan?)value));
 
     /// <summary>Bindable property for <see cref="MinimumTime"/>.</summary>
-    public static readonly BindableProperty MinimumTimeProperty = BindableProperty.Create(nameof(MinimumTime), typeof(TimeSpan), typeof(SkUiTimePicker), TimeSpan.Zero,
+    public static readonly BindableProperty MinimumTimeProperty = BindableProperty.Create(nameof(MinimumTime), typeof(TimeSpan), BindableDeclaringType, TimeSpan.Zero,
         validateValue: (picker, value) => value is TimeSpan minimum && IsTimeOfDay(minimum) && minimum <= ((SkUiTimePicker)picker).MaximumTime,
         propertyChanged: (picker, _, value) => ((SkUiTimePicker)picker).OnRangeChanged(dates => dates.Minimum = SkUiDateTimeWheels.TimeDate + (TimeSpan)value));
 
     /// <summary>Bindable property for <see cref="MaximumTime"/>.</summary>
-    public static readonly BindableProperty MaximumTimeProperty = BindableProperty.Create(nameof(MaximumTime), typeof(TimeSpan), typeof(SkUiTimePicker),
+    public static readonly BindableProperty MaximumTimeProperty = BindableProperty.Create(nameof(MaximumTime), typeof(TimeSpan), BindableDeclaringType,
         SkUiDateTimeModel.LastTime,
         validateValue: (picker, value) => value is TimeSpan maximum && IsTimeOfDay(maximum) && maximum >= ((SkUiTimePicker)picker).MinimumTime,
         propertyChanged: (picker, _, value) => ((SkUiTimePicker)picker).OnRangeChanged(dates => dates.Maximum = SkUiDateTimeWheels.TimeDate + (TimeSpan)value));
 
     /// <summary>Bindable property for <see cref="Format"/>.</summary>
-    public static readonly BindableProperty FormatProperty = BindableProperty.Create(nameof(Format), typeof(string), typeof(SkUiTimePicker), "t",
+    public static readonly BindableProperty FormatProperty = BindableProperty.Create(nameof(Format), typeof(string), BindableDeclaringType, "t",
         propertyChanged: (picker, _, value) => ((SkUiTimePicker)picker).OnFormatChanged((string?)value));
 
     /// <summary>Bindable property for <see cref="DefaultHighlightedTime"/>.</summary>
     public static readonly BindableProperty DefaultHighlightedTimeProperty = BindableProperty.Create(nameof(DefaultHighlightedTime), typeof(TimeSpan?),
-        typeof(SkUiTimePicker), null,
+        BindableDeclaringType, null,
         validateValue: (_, value) => value is not TimeSpan time || IsTimeOfDay(time),
         propertyChanged: (picker, _, value) => ((SkUiTimePicker)picker).ApplyWheels(dates => dates.Highlighted = SkUiDateTimeWheels.TimeDate + (TimeSpan?)value));
 
     /// <summary>Bindable property for <see cref="HourInterval"/>.</summary>
-    public static readonly BindableProperty HourIntervalProperty = BindableProperty.Create(nameof(HourInterval), typeof(int), typeof(SkUiTimePicker), 1,
+    public static readonly BindableProperty HourIntervalProperty = BindableProperty.Create(nameof(HourInterval), typeof(int), BindableDeclaringType, 1,
         validateValue: (_, value) => IsInterval(value, 24),
         propertyChanged: (picker, _, value) => ((SkUiTimePicker)picker).ApplyWheels(dates => dates.HourInterval = (int)value));
 
     /// <summary>Bindable property for <see cref="MinuteInterval"/>.</summary>
-    public static readonly BindableProperty MinuteIntervalProperty = BindableProperty.Create(nameof(MinuteInterval), typeof(int), typeof(SkUiTimePicker), 1,
+    public static readonly BindableProperty MinuteIntervalProperty = BindableProperty.Create(nameof(MinuteInterval), typeof(int), BindableDeclaringType, 1,
         validateValue: (_, value) => IsInterval(value, 60),
         propertyChanged: (picker, _, value) => ((SkUiTimePicker)picker).ApplyWheels(dates => dates.MinuteInterval = (int)value));
 
     /// <summary>Bindable property for <see cref="SecondInterval"/>.</summary>
-    public static readonly BindableProperty SecondIntervalProperty = BindableProperty.Create(nameof(SecondInterval), typeof(int), typeof(SkUiTimePicker), 1,
+    public static readonly BindableProperty SecondIntervalProperty = BindableProperty.Create(nameof(SecondInterval), typeof(int), BindableDeclaringType, 1,
         validateValue: (_, value) => IsInterval(value, 60),
         propertyChanged: (picker, _, value) => ((SkUiTimePicker)picker).ApplyWheels(dates => dates.SecondInterval = (int)value));
 

@@ -2,6 +2,7 @@ using System.Windows.Input;
 using System.Collections;
 using MauiSkiaUi.Rendering;
 using SkiaSharp;
+using System.Diagnostics.CodeAnalysis;
 
 namespace MauiSkiaUi;
 
@@ -34,6 +35,10 @@ public enum SkUiSelectedItemsDisplay
 /// </summary>
 public abstract class SkUiPickerBase : SkUiView, ISkUiFontElement, ISkUiFieldChromeElement, ISkUiPickerOwner, ISkUiKeyHandler
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiPickerBase);
+
     private static readonly PickerOpenedEventArgs OpenedArgs = new();
     private static readonly PickerClosedEventArgs ClosedArgs = new();
 
@@ -69,72 +74,72 @@ public abstract class SkUiPickerBase : SkUiView, ISkUiFontElement, ISkUiFieldChr
     #region Properties
 
     /// <summary>Bindable property for <see cref="Title"/>.</summary>
-    public static readonly BindableProperty TitleProperty = BindableProperty.Create(nameof(Title), typeof(string), typeof(SkUiPickerBase), null,
+    public static readonly BindableProperty TitleProperty = BindableProperty.Create(nameof(Title), typeof(string), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiPickerBase)view).Apply(model => model.Title = (string?)value, measure: true));
 
     /// <summary>Bindable property for <see cref="TitleColor"/>.</summary>
-    public static readonly BindableProperty TitleColorProperty = BindableProperty.Create(nameof(TitleColor), typeof(Color), typeof(SkUiPickerBase), null,
+    public static readonly BindableProperty TitleColorProperty = BindableProperty.Create(nameof(TitleColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiPickerBase)view).Apply(model => model.TitleColor = (Color?)value));
 
     /// <summary>Bindable property for <see cref="TextColor"/>.</summary>
-    public static readonly BindableProperty TextColorProperty = BindableProperty.Create(nameof(TextColor), typeof(Color), typeof(SkUiPickerBase), null,
+    public static readonly BindableProperty TextColorProperty = BindableProperty.Create(nameof(TextColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiPickerBase)view).Apply(model => model.TextColor = (Color?)value));
 
     /// <summary>Bindable property for <see cref="FontFamily"/>.</summary>
-    public static readonly BindableProperty FontFamilyProperty = BindableProperty.Create(nameof(FontFamily), typeof(string), typeof(SkUiPickerBase), null,
+    public static readonly BindableProperty FontFamilyProperty = BindableProperty.Create(nameof(FontFamily), typeof(string), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiPickerBase)view).Apply(model => model.FontFamily = (string?)value, measure: true));
 
     /// <summary>Bindable property for <see cref="FontSize"/>.</summary>
-    public static readonly BindableProperty FontSizeProperty = BindableProperty.Create(nameof(FontSize), typeof(double), typeof(SkUiPickerBase), 0d, defaultValueCreator: _ => SkUiPickerModel.DefaultFontSize,
+    public static readonly BindableProperty FontSizeProperty = BindableProperty.Create(nameof(FontSize), typeof(double), BindableDeclaringType, 0d, defaultValueCreator: _ => SkUiPickerModel.DefaultFontSize,
         validateValue: SkUiValidate.FinitePositive,
         propertyChanged: (view, _, value) => ((SkUiPickerBase)view).Apply(model => model.FontSize = view.IsSet(FontSizeProperty) ? (double)value : double.NaN, measure: true));
 
     /// <summary>Bindable property for <see cref="FontAttributes"/>.</summary>
-    public static readonly BindableProperty FontAttributesProperty = BindableProperty.Create(nameof(FontAttributes), typeof(FontAttributes), typeof(SkUiPickerBase), FontAttributes.None,
+    public static readonly BindableProperty FontAttributesProperty = BindableProperty.Create(nameof(FontAttributes), typeof(FontAttributes), BindableDeclaringType, FontAttributes.None,
         validateValue: SkUiValidate.Flags<FontAttributes>,
         propertyChanged: (view, _, value) => ((SkUiPickerBase)view).Apply(model => model.FontAttributes = (FontAttributes)value, measure: true));
 
     /// <summary>Bindable property for <see cref="FontAutoScalingEnabled"/>.</summary>
-    public static readonly BindableProperty FontAutoScalingEnabledProperty = BindableProperty.Create(nameof(FontAutoScalingEnabled), typeof(bool), typeof(SkUiPickerBase), true,
+    public static readonly BindableProperty FontAutoScalingEnabledProperty = BindableProperty.Create(nameof(FontAutoScalingEnabled), typeof(bool), BindableDeclaringType, true,
         propertyChanged: (view, _, value) => ((SkUiPickerBase)view).Apply(model => model.FontAutoScalingEnabled = (bool)value, measure: true));
 
     /// <summary>Bindable property for <see cref="CharacterSpacing"/>.</summary>
-    public static readonly BindableProperty CharacterSpacingProperty = BindableProperty.Create(nameof(CharacterSpacing), typeof(double), typeof(SkUiPickerBase), 0d,
+    public static readonly BindableProperty CharacterSpacingProperty = BindableProperty.Create(nameof(CharacterSpacing), typeof(double), BindableDeclaringType, 0d,
         validateValue: SkUiValidate.Finite,
         propertyChanged: (view, _, value) => ((SkUiPickerBase)view).Apply(model => model.CharacterSpacing = (double)value, measure: true));
 
     /// <summary>Bindable property for <see cref="HorizontalTextAlignment"/>.</summary>
-    public static readonly BindableProperty HorizontalTextAlignmentProperty = BindableProperty.Create(nameof(HorizontalTextAlignment), typeof(TextAlignment), typeof(SkUiPickerBase), TextAlignment.Start,
+    public static readonly BindableProperty HorizontalTextAlignmentProperty = BindableProperty.Create(nameof(HorizontalTextAlignment), typeof(TextAlignment), BindableDeclaringType, TextAlignment.Start,
         validateValue: (_, value) => Enum.IsDefined((TextAlignment)value),
         propertyChanged: (view, _, value) => ((SkUiPickerBase)view).Apply(model => model.HorizontalTextAlignment = (TextAlignment)value));
 
     /// <summary>Bindable property for <see cref="VerticalTextAlignment"/>.</summary>
-    public static readonly BindableProperty VerticalTextAlignmentProperty = BindableProperty.Create(nameof(VerticalTextAlignment), typeof(TextAlignment), typeof(SkUiPickerBase), TextAlignment.Center,
+    public static readonly BindableProperty VerticalTextAlignmentProperty = BindableProperty.Create(nameof(VerticalTextAlignment), typeof(TextAlignment), BindableDeclaringType, TextAlignment.Center,
         validateValue: (_, value) => Enum.IsDefined((TextAlignment)value),
         propertyChanged: (view, _, value) => ((SkUiPickerBase)view).Apply(model => model.VerticalTextAlignment = (TextAlignment)value));
 
     /// <summary>Bindable property for <see cref="IsOpen"/> (two-way by default).</summary>
-    public static readonly BindableProperty IsOpenProperty = BindableProperty.Create(nameof(IsOpen), typeof(bool), typeof(SkUiPickerBase), false, BindingMode.TwoWay,
+    public static readonly BindableProperty IsOpenProperty = BindableProperty.Create(nameof(IsOpen), typeof(bool), BindableDeclaringType, false, BindingMode.TwoWay,
         // A picker that cannot show a popup stays closed (as a MAUI picker without a handler; unlike MAUI's, it does not open later).
         coerceValue: (view, value) => (bool)value && !((SkUiPickerBase)view).CanOpen ? false : value,
         propertyChanged: (view, _, value) => ((SkUiPickerBase)view).OnIsOpenChanged((bool)value));
 
     /// <summary>Bindable property for <see cref="MaxPopupHeight"/>.</summary>
-    public static readonly BindableProperty MaxPopupHeightProperty = BindableProperty.Create(nameof(MaxPopupHeight), typeof(double), typeof(SkUiPickerBase), -1d,
+    public static readonly BindableProperty MaxPopupHeightProperty = BindableProperty.Create(nameof(MaxPopupHeight), typeof(double), BindableDeclaringType, -1d,
         validateValue: (_, value) => value is double number && SkUiPickerValidation.IsMaxPopupHeight(number),
         propertyChanged: (view, _, value) => ((SkUiPickerBase)view).Model.MaxPopupHeight = (double)value);
 
     /// <summary>Bindable property for <see cref="PopupPlacement"/>.</summary>
-    public static readonly BindableProperty PopupPlacementProperty = BindableProperty.Create(nameof(PopupPlacement), typeof(SkUiPopupPlacement), typeof(SkUiPickerBase), SkUiPopupPlacement.Default,
+    public static readonly BindableProperty PopupPlacementProperty = BindableProperty.Create(nameof(PopupPlacement), typeof(SkUiPopupPlacement), BindableDeclaringType, SkUiPopupPlacement.Default,
         validateValue: (_, value) => Enum.IsDefined((SkUiPopupPlacement)value),
         propertyChanged: (view, _, value) => ((SkUiPickerBase)view).Model.PopupPlacement = (SkUiPopupPlacement)value);
 
     /// <summary>Bindable property for <see cref="PopupBounds"/>.</summary>
-    public static readonly BindableProperty PopupBoundsProperty = BindableProperty.Create(nameof(PopupBounds), typeof(Rect), typeof(SkUiPickerBase), Rect.Zero,
+    public static readonly BindableProperty PopupBoundsProperty = BindableProperty.Create(nameof(PopupBounds), typeof(Rect), BindableDeclaringType, Rect.Zero,
         propertyChanged: (view, _, value) => ((SkUiPickerBase)view).Model.PopupBounds = (Rect)value);
 
     /// <summary>Bindable property for <see cref="PopupPresenter"/>.</summary>
-    public static readonly BindableProperty PopupPresenterProperty = BindableProperty.Create(nameof(PopupPresenter), typeof(ISkUiPopupPresenter), typeof(SkUiPickerBase), null,
+    public static readonly BindableProperty PopupPresenterProperty = BindableProperty.Create(nameof(PopupPresenter), typeof(ISkUiPopupPresenter), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiPickerBase)view).Model.PopupPresenter = (ISkUiPopupPresenter?)value);
 
     /// <summary>Shown while nothing is selected (in <see cref="TitleColor"/>), and as the title of window popups and action sheets.</summary>
@@ -194,16 +199,16 @@ public abstract class SkUiPickerBase : SkUiView, ISkUiFontElement, ISkUiFieldChr
     public ISkUiPopupPresenter? PopupPresenter { get => (ISkUiPopupPresenter?)GetValue(PopupPresenterProperty); set => SetValue(PopupPresenterProperty, value); }
 
     /// <summary>Bindable property for <see cref="UpdateMode"/>.</summary>
-    public static readonly BindableProperty UpdateModeProperty = BindableProperty.Create(nameof(UpdateMode), typeof(SkUiPickerUpdateMode), typeof(SkUiPickerBase),
+    public static readonly BindableProperty UpdateModeProperty = BindableProperty.Create(nameof(UpdateMode), typeof(SkUiPickerUpdateMode), BindableDeclaringType,
         SkUiPickerUpdateMode.Immediately, validateValue: (_, value) => Enum.IsDefined((SkUiPickerUpdateMode)value),
         propertyChanged: (view, _, value) => ((SkUiPickerBase)view).Model.UpdateMode = (SkUiPickerUpdateMode)value);
 
     /// <summary>Bindable property for <see cref="AcceptText"/>.</summary>
-    public static readonly BindableProperty AcceptTextProperty = BindableProperty.Create(nameof(AcceptText), typeof(string), typeof(SkUiPickerBase), null,
+    public static readonly BindableProperty AcceptTextProperty = BindableProperty.Create(nameof(AcceptText), typeof(string), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiPickerBase)view).Model.AcceptText = (string?)value);
 
     /// <summary>Bindable property for <see cref="CancelText"/>.</summary>
-    public static readonly BindableProperty CancelTextProperty = BindableProperty.Create(nameof(CancelText), typeof(string), typeof(SkUiPickerBase), null,
+    public static readonly BindableProperty CancelTextProperty = BindableProperty.Create(nameof(CancelText), typeof(string), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiPickerBase)view).Model.CancelText = (string?)value);
 
     /// <summary>
@@ -223,21 +228,21 @@ public abstract class SkUiPickerBase : SkUiView, ISkUiFontElement, ISkUiFieldChr
     public string? CancelText { get => (string?)GetValue(CancelTextProperty); set => SetValue(CancelTextProperty, value); }
 
     /// <summary>Bindable property for <see cref="Placeholder"/>.</summary>
-    public static readonly BindableProperty PlaceholderProperty = BindableProperty.Create(nameof(Placeholder), typeof(string), typeof(SkUiPickerBase), null,
+    public static readonly BindableProperty PlaceholderProperty = BindableProperty.Create(nameof(Placeholder), typeof(string), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiPickerBase)view).Apply(model => model.Placeholder = (string?)value, measure: true));
 
     /// <summary>Shown in the field while nothing is chosen (in <see cref="PlaceholderColor"/>); <c>null</c> (default): <see cref="Title"/>, as MAUI's picker, which shows its title there. Set it when the popup's title and the field's hint differ. SkiaUi extension.</summary>
     public string? Placeholder { get => (string?)GetValue(PlaceholderProperty); set => SetValue(PlaceholderProperty, value); }
 
     /// <summary>Bindable property for <see cref="PlaceholderColor"/>.</summary>
-    public static readonly BindableProperty PlaceholderColorProperty = BindableProperty.Create(nameof(PlaceholderColor), typeof(Color), typeof(SkUiPickerBase), null,
+    public static readonly BindableProperty PlaceholderColorProperty = BindableProperty.Create(nameof(PlaceholderColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiPickerBase)view).Apply(model => model.PlaceholderColor = (Color?)value));
 
     /// <summary>The color of the placeholder in the field; <c>null</c> (default): <see cref="TitleColor"/>, else the color scheme's muted color. SkiaUi extension.</summary>
     public Color? PlaceholderColor { get => (Color?)GetValue(PlaceholderColorProperty); set => SetValue(PlaceholderColorProperty, value); }
 
     /// <summary>Bindable property for <see cref="PlaceholderFontFamily"/>.</summary>
-    public static readonly BindableProperty PlaceholderFontFamilyProperty = BindableProperty.Create(nameof(PlaceholderFontFamily), typeof(string), typeof(SkUiPickerBase), null,
+    public static readonly BindableProperty PlaceholderFontFamilyProperty = BindableProperty.Create(nameof(PlaceholderFontFamily), typeof(string), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiPickerBase)view).Apply(model => model.PlaceholderFontFamily = (string?)value, measure: true));
 
     /// <summary>
@@ -247,7 +252,7 @@ public abstract class SkUiPickerBase : SkUiView, ISkUiFontElement, ISkUiFieldChr
     public string? PlaceholderFontFamily { get => (string?)GetValue(PlaceholderFontFamilyProperty); set => SetValue(PlaceholderFontFamilyProperty, value); }
 
     /// <summary>Bindable property for <see cref="PlaceholderFontAttributes"/>.</summary>
-    public static readonly BindableProperty PlaceholderFontAttributesProperty = BindableProperty.Create(nameof(PlaceholderFontAttributes), typeof(FontAttributes?), typeof(SkUiPickerBase), null,
+    public static readonly BindableProperty PlaceholderFontAttributesProperty = BindableProperty.Create(nameof(PlaceholderFontAttributes), typeof(FontAttributes?), BindableDeclaringType, null,
         validateValue: SkUiValidate.OptionalFlags<FontAttributes>,
         propertyChanged: (view, _, value) => ((SkUiPickerBase)view).Apply(model => model.PlaceholderFontAttributes = (FontAttributes?)value, measure: true));
 
@@ -255,7 +260,7 @@ public abstract class SkUiPickerBase : SkUiView, ISkUiFontElement, ISkUiFieldChr
     public FontAttributes? PlaceholderFontAttributes { get => (FontAttributes?)GetValue(PlaceholderFontAttributesProperty); set => SetValue(PlaceholderFontAttributesProperty, value); }
 
     /// <summary>Bindable property for <see cref="PopupWidth"/>.</summary>
-    public static readonly BindableProperty PopupWidthProperty = BindableProperty.Create(nameof(PopupWidth), typeof(double), typeof(SkUiPickerBase), -1d,
+    public static readonly BindableProperty PopupWidthProperty = BindableProperty.Create(nameof(PopupWidth), typeof(double), BindableDeclaringType, -1d,
         validateValue: (_, value) => value is double number && SkUiPickerValidation.IsMaxPopupHeight(number),
         propertyChanged: (view, _, value) => ((SkUiPickerBase)view).Model.PopupWidth = (double)value);
 
@@ -263,27 +268,27 @@ public abstract class SkUiPickerBase : SkUiView, ISkUiFontElement, ISkUiFieldChr
     public double PopupWidth { get => (double)GetValue(PopupWidthProperty); set => SetValue(PopupWidthProperty, value); }
 
     /// <summary>Bindable property for <see cref="SelectionChangedCommand"/>.</summary>
-    public static readonly BindableProperty SelectionChangedCommandProperty = BindableProperty.Create(nameof(SelectionChangedCommand), typeof(ICommand), typeof(SkUiPickerBase), null,
+    public static readonly BindableProperty SelectionChangedCommandProperty = BindableProperty.Create(nameof(SelectionChangedCommand), typeof(ICommand), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiPickerBase)view).Model.SelectionChangedCommand = (ICommand?)value);
 
     /// <summary>Runs with <see cref="SelectionChangedCommandParameter"/> after the choice changes (when it can execute), before the change event: the selected index, the chosen items, a column's item. SkiaUi extension.</summary>
     public ICommand? SelectionChangedCommand { get => (ICommand?)GetValue(SelectionChangedCommandProperty); set => SetValue(SelectionChangedCommandProperty, value); }
 
     /// <summary>Bindable property for <see cref="SelectionChangedCommandParameter"/>.</summary>
-    public static readonly BindableProperty SelectionChangedCommandParameterProperty = BindableProperty.Create(nameof(SelectionChangedCommandParameter), typeof(object), typeof(SkUiPickerBase), null);
+    public static readonly BindableProperty SelectionChangedCommandParameterProperty = BindableProperty.Create(nameof(SelectionChangedCommandParameter), typeof(object), BindableDeclaringType, null);
 
     /// <summary>The parameter of <see cref="SelectionChangedCommand"/>. SkiaUi extension.</summary>
     public object? SelectionChangedCommandParameter { get => (object?)GetValue(SelectionChangedCommandParameterProperty); set => SetValue(SelectionChangedCommandParameterProperty, value); }
 
     /// <summary>Bindable property for <see cref="IsClearButtonVisible"/>.</summary>
-    public static readonly BindableProperty IsClearButtonVisibleProperty = BindableProperty.Create(nameof(IsClearButtonVisible), typeof(bool), typeof(SkUiPickerBase), false,
+    public static readonly BindableProperty IsClearButtonVisibleProperty = BindableProperty.Create(nameof(IsClearButtonVisible), typeof(bool), BindableDeclaringType, false,
         propertyChanged: (view, _, value) => ((SkUiPickerBase)view).Apply(model => model.ShowsClearButton = (bool)value, measure: true));
 
     /// <summary>Whether the field shows a clear button (drawn by the look, before the chevron) while something is chosen: a tap on it, or Delete / Backspace on the focused field, clears the choice (<see cref="ClearSelection"/>) without opening the popup. Default <c>false</c>. SkiaUi extension.</summary>
     public bool IsClearButtonVisible { get => (bool)GetValue(IsClearButtonVisibleProperty); set => SetValue(IsClearButtonVisibleProperty, value); }
 
     /// <summary>Bindable property for <see cref="IsChevronVisible"/>.</summary>
-    public static readonly BindableProperty IsChevronVisibleProperty = BindableProperty.Create(nameof(IsChevronVisible), typeof(bool?), typeof(SkUiPickerBase), null,
+    public static readonly BindableProperty IsChevronVisibleProperty = BindableProperty.Create(nameof(IsChevronVisible), typeof(bool?), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiPickerBase)view).Apply(model => model.ShowsChevron = (bool?)value, measure: true));
 
     /// <summary>
@@ -295,14 +300,14 @@ public abstract class SkUiPickerBase : SkUiView, ISkUiFontElement, ISkUiFieldChr
     public bool? IsChevronVisible { get => (bool?)GetValue(IsChevronVisibleProperty); set => SetValue(IsChevronVisibleProperty, value); }
 
     /// <summary>Bindable property for <see cref="ChevronColor"/>.</summary>
-    public static readonly BindableProperty ChevronColorProperty = BindableProperty.Create(nameof(ChevronColor), typeof(Color), typeof(SkUiPickerBase), null,
+    public static readonly BindableProperty ChevronColorProperty = BindableProperty.Create(nameof(ChevronColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiPickerBase)view).Apply(model => model.ChevronColor = (Color?)value));
 
     /// <summary>The shown chevron's color; <c>null</c> (default): the look's (the text color, dimmed). Dimmed while disabled. SkiaUi extension.</summary>
     public Color? ChevronColor { get => (Color?)GetValue(ChevronColorProperty); set => SetValue(ChevronColorProperty, value); }
 
     /// <summary>Bindable property for <see cref="ChevronSize"/>.</summary>
-    public static readonly BindableProperty ChevronSizeProperty = BindableProperty.Create(nameof(ChevronSize), typeof(double?), typeof(SkUiPickerBase), null,
+    public static readonly BindableProperty ChevronSizeProperty = BindableProperty.Create(nameof(ChevronSize), typeof(double?), BindableDeclaringType, null,
         validateValue: SkUiValidate.OptionalNonNegative,
         propertyChanged: (view, _, value) => ((SkUiPickerBase)view).Apply(model => model.ChevronSize = (double?)value));
 
@@ -310,7 +315,7 @@ public abstract class SkUiPickerBase : SkUiView, ISkUiFontElement, ISkUiFieldChr
     public double? ChevronSize { get => (double?)GetValue(ChevronSizeProperty); set => SetValue(ChevronSizeProperty, value); }
 
     /// <summary>Bindable property for <see cref="ChevronAreaWidth"/>.</summary>
-    public static readonly BindableProperty ChevronAreaWidthProperty = BindableProperty.Create(nameof(ChevronAreaWidth), typeof(double?), typeof(SkUiPickerBase), null,
+    public static readonly BindableProperty ChevronAreaWidthProperty = BindableProperty.Create(nameof(ChevronAreaWidth), typeof(double?), BindableDeclaringType, null,
         validateValue: SkUiValidate.OptionalNonNegative,
         propertyChanged: (view, _, value) => ((SkUiPickerBase)view).Apply(model => model.ChevronAreaWidth = (double?)value, measure: true));
 
@@ -322,7 +327,7 @@ public abstract class SkUiPickerBase : SkUiView, ISkUiFontElement, ISkUiFieldChr
     public double? ChevronAreaWidth { get => (double?)GetValue(ChevronAreaWidthProperty); set => SetValue(ChevronAreaWidthProperty, value); }
 
     /// <summary>Bindable property for <see cref="TextPadding"/>.</summary>
-    public static readonly BindableProperty TextPaddingProperty = BindableProperty.Create(nameof(TextPadding), typeof(Thickness?), typeof(SkUiPickerBase), null,
+    public static readonly BindableProperty TextPaddingProperty = BindableProperty.Create(nameof(TextPadding), typeof(Thickness?), BindableDeclaringType, null,
         validateValue: SkUiValidate.OptionalThickness,
         propertyChanged: (view, _, value) => ((SkUiPickerBase)view).Apply(model => model.Padding = (Thickness?)value, measure: true));
 
@@ -335,7 +340,7 @@ public abstract class SkUiPickerBase : SkUiView, ISkUiFontElement, ISkUiFieldChr
     public Thickness? TextPadding { get => (Thickness?)GetValue(TextPaddingProperty); set => SetValue(TextPaddingProperty, value); }
 
     /// <summary>Bindable property for <see cref="LeadingView"/>.</summary>
-    public static readonly BindableProperty LeadingViewProperty = BindableProperty.Create(nameof(LeadingView), typeof(ISkUiView), typeof(SkUiPickerBase), null,
+    public static readonly BindableProperty LeadingViewProperty = BindableProperty.Create(nameof(LeadingView), typeof(ISkUiView), BindableDeclaringType, null,
         validateValue: (bindable, value) =>
         {
             if (value is ISkUiView child && !ReferenceEquals(bindable.GetValue(LeadingViewProperty), child))
@@ -355,35 +360,35 @@ public abstract class SkUiPickerBase : SkUiView, ISkUiFontElement, ISkUiFieldChr
     public ISkUiView? LeadingView { get => (ISkUiView?)GetValue(LeadingViewProperty); set => SetValue(LeadingViewProperty, value); }
 
     /// <summary>Bindable property for <see cref="IsPopupClearButtonVisible"/>.</summary>
-    public static readonly BindableProperty IsPopupClearButtonVisibleProperty = BindableProperty.Create(nameof(IsPopupClearButtonVisible), typeof(bool), typeof(SkUiPickerBase), false,
+    public static readonly BindableProperty IsPopupClearButtonVisibleProperty = BindableProperty.Create(nameof(IsPopupClearButtonVisible), typeof(bool), BindableDeclaringType, false,
         propertyChanged: (view, _, value) => ((SkUiPickerBase)view).Model.ShowsPopupClearButton = (bool)value);
 
     /// <summary>Whether the popup shows a Clear button (at the start of its footer): it clears the choice, at once and closing a single choice's list with <see cref="SkUiPickerUpdateMode.Immediately"/>, or in the draft OK applies with <see cref="SkUiPickerUpdateMode.WhenFinished"/>. Default <c>false</c>. SkiaUi extension.</summary>
     public bool IsPopupClearButtonVisible { get => (bool)GetValue(IsPopupClearButtonVisibleProperty); set => SetValue(IsPopupClearButtonVisibleProperty, value); }
 
     /// <summary>Bindable property for <see cref="ClearText"/>.</summary>
-    public static readonly BindableProperty ClearTextProperty = BindableProperty.Create(nameof(ClearText), typeof(string), typeof(SkUiPickerBase), null,
+    public static readonly BindableProperty ClearTextProperty = BindableProperty.Create(nameof(ClearText), typeof(string), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiPickerBase)view).Model.ClearText = (string?)value);
 
     /// <summary>The popup's Clear button's text; <c>null</c> (default): <see cref="SkUiStrings.ClearText"/> ("Clear"). SkiaUi extension.</summary>
     public string? ClearText { get => (string?)GetValue(ClearTextProperty); set => SetValue(ClearTextProperty, value); }
 
     /// <summary>Bindable property for <see cref="PopupHeaderTemplate"/>.</summary>
-    public static readonly BindableProperty PopupHeaderTemplateProperty = BindableProperty.Create(nameof(PopupHeaderTemplate), typeof(DataTemplate), typeof(SkUiPickerBase), null,
+    public static readonly BindableProperty PopupHeaderTemplateProperty = BindableProperty.Create(nameof(PopupHeaderTemplate), typeof(DataTemplate), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiPickerBase)view).Model.PopupHeaderTemplate = (DataTemplate?)value);
 
     /// <summary>Drawn views (<c>SkUi*</c>) of the app's above the popup's list or wheels (below the title): a hint, a filter of its own, actions. Created for each opening with the picker's binding context. SkiaUi extension.</summary>
     public DataTemplate? PopupHeaderTemplate { get => (DataTemplate?)GetValue(PopupHeaderTemplateProperty); set => SetValue(PopupHeaderTemplateProperty, value); }
 
     /// <summary>Bindable property for <see cref="PopupFooterTemplate"/>.</summary>
-    public static readonly BindableProperty PopupFooterTemplateProperty = BindableProperty.Create(nameof(PopupFooterTemplate), typeof(DataTemplate), typeof(SkUiPickerBase), null,
+    public static readonly BindableProperty PopupFooterTemplateProperty = BindableProperty.Create(nameof(PopupFooterTemplate), typeof(DataTemplate), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiPickerBase)view).Model.PopupFooterTemplate = (DataTemplate?)value);
 
     /// <summary>Drawn views (<c>SkUi*</c>) of the app's below the popup's list or wheels (above its buttons). Created for each opening with the picker's binding context. SkiaUi extension.</summary>
     public DataTemplate? PopupFooterTemplate { get => (DataTemplate?)GetValue(PopupFooterTemplateProperty); set => SetValue(PopupFooterTemplateProperty, value); }
 
     /// <summary>Bindable property for <see cref="MinPopupWidth"/>.</summary>
-    public static readonly BindableProperty MinPopupWidthProperty = BindableProperty.Create(nameof(MinPopupWidth), typeof(double), typeof(SkUiPickerBase), -1d,
+    public static readonly BindableProperty MinPopupWidthProperty = BindableProperty.Create(nameof(MinPopupWidth), typeof(double), BindableDeclaringType, -1d,
         validateValue: (_, value) => value is double number && SkUiPickerValidation.IsMaxPopupHeight(number),
         propertyChanged: (view, _, value) => ((SkUiPickerBase)view).Model.MinPopupWidth = (double)value);
 
@@ -391,7 +396,7 @@ public abstract class SkUiPickerBase : SkUiView, ISkUiFontElement, ISkUiFieldChr
     public double MinPopupWidth { get => (double)GetValue(MinPopupWidthProperty); set => SetValue(MinPopupWidthProperty, value); }
 
     /// <summary>Bindable property for <see cref="MaxPopupWidth"/>.</summary>
-    public static readonly BindableProperty MaxPopupWidthProperty = BindableProperty.Create(nameof(MaxPopupWidth), typeof(double), typeof(SkUiPickerBase), -1d,
+    public static readonly BindableProperty MaxPopupWidthProperty = BindableProperty.Create(nameof(MaxPopupWidth), typeof(double), BindableDeclaringType, -1d,
         validateValue: (_, value) => value is double number && SkUiPickerValidation.IsMaxPopupHeight(number),
         propertyChanged: (view, _, value) => ((SkUiPickerBase)view).Model.MaxPopupWidth = (double)value);
 
@@ -399,7 +404,7 @@ public abstract class SkUiPickerBase : SkUiView, ISkUiFontElement, ISkUiFieldChr
     public double MaxPopupWidth { get => (double)GetValue(MaxPopupWidthProperty); set => SetValue(MaxPopupWidthProperty, value); }
 
     /// <summary>Bindable property for <see cref="FieldStyle"/>.</summary>
-    public static readonly BindableProperty FieldStyleProperty = BindableProperty.Create(nameof(FieldStyle), typeof(SkUiPickerFieldStyle), typeof(SkUiPickerBase), SkUiPickerFieldStyle.Default,
+    public static readonly BindableProperty FieldStyleProperty = BindableProperty.Create(nameof(FieldStyle), typeof(SkUiPickerFieldStyle), BindableDeclaringType, SkUiPickerFieldStyle.Default,
         validateValue: (_, value) => Enum.IsDefined((SkUiPickerFieldStyle)value),
         propertyChanged: (view, _, value) => ((SkUiPickerBase)view).Apply(model => model.FieldStyle = (SkUiPickerFieldStyle)value));
 
@@ -411,21 +416,21 @@ public abstract class SkUiPickerBase : SkUiView, ISkUiFontElement, ISkUiFieldChr
     public SkUiPickerFieldStyle FieldStyle { get => (SkUiPickerFieldStyle)GetValue(FieldStyleProperty); set => SetValue(FieldStyleProperty, value); }
 
     /// <summary>Bindable property for <see cref="FillColor"/>.</summary>
-    public static readonly BindableProperty FillColorProperty = BindableProperty.Create(nameof(FillColor), typeof(Color), typeof(SkUiPickerBase), null,
+    public static readonly BindableProperty FillColorProperty = BindableProperty.Create(nameof(FillColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiPickerBase)view).Apply(model => model.Chrome.FillColor = (Color?)value));
 
     /// <summary>The field's fill; <c>null</c> (default): its style's (none for an outline or an underline). Drawn as set, also while disabled, inside <see cref="CornerRadii"/>. SkiaUi extension.</summary>
     public Color? FillColor { get => (Color?)GetValue(FillColorProperty); set => SetValue(FillColorProperty, value); }
 
     /// <summary>Bindable property for <see cref="BorderColor"/>.</summary>
-    public static readonly BindableProperty BorderColorProperty = BindableProperty.Create(nameof(BorderColor), typeof(Color), typeof(SkUiPickerBase), null,
+    public static readonly BindableProperty BorderColorProperty = BindableProperty.Create(nameof(BorderColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiPickerBase)view).Apply(model => model.Chrome.BorderColor = (Color?)value));
 
     /// <summary>The idle outline's or underline's color; <c>null</c> (default): the color scheme's muted color. A focused or open field still turns to the accent color. SkiaUi extension.</summary>
     public Color? BorderColor { get => (Color?)GetValue(BorderColorProperty); set => SetValue(BorderColorProperty, value); }
 
     /// <summary>Bindable property for <see cref="BorderWidth"/>.</summary>
-    public static readonly BindableProperty BorderWidthProperty = BindableProperty.Create(nameof(BorderWidth), typeof(double?), typeof(SkUiPickerBase), null,
+    public static readonly BindableProperty BorderWidthProperty = BindableProperty.Create(nameof(BorderWidth), typeof(double?), BindableDeclaringType, null,
         validateValue: SkUiValidate.OptionalNonNegative,
         propertyChanged: (view, _, value) => ((SkUiPickerBase)view).Apply(model => model.Chrome.BorderWidth = (double?)value));
 
@@ -433,7 +438,7 @@ public abstract class SkUiPickerBase : SkUiView, ISkUiFontElement, ISkUiFieldChr
     public double? BorderWidth { get => (double?)GetValue(BorderWidthProperty); set => SetValue(BorderWidthProperty, value); }
 
     /// <summary>Bindable property for <see cref="CornerRadii"/>.</summary>
-    public static readonly BindableProperty CornerRadiiProperty = BindableProperty.Create(nameof(CornerRadii), typeof(CornerRadius?), typeof(SkUiPickerBase), null,
+    public static readonly BindableProperty CornerRadiiProperty = BindableProperty.Create(nameof(CornerRadii), typeof(CornerRadius?), BindableDeclaringType, null,
         validateValue: SkUiValidate.OptionalCornerRadii,
         propertyChanged: (view, _, value) => ((SkUiPickerBase)view).OnCornerRadiiChanged((CornerRadius?)value));
 
@@ -442,7 +447,7 @@ public abstract class SkUiPickerBase : SkUiView, ISkUiFontElement, ISkUiFieldChr
     public CornerRadius? CornerRadii { get => (CornerRadius?)GetValue(CornerRadiiProperty); set => SetValue(CornerRadiiProperty, value); }
 
     /// <summary>Bindable property for <see cref="CornerRadius"/>.</summary>
-    public static readonly BindableProperty CornerRadiusProperty = BindableProperty.Create(nameof(CornerRadius), typeof(int?), typeof(SkUiPickerBase), null,
+    public static readonly BindableProperty CornerRadiusProperty = BindableProperty.Create(nameof(CornerRadius), typeof(int?), BindableDeclaringType, null,
         validateValue: SkUiValidate.OptionalNonNegative,
         propertyChanged: (view, _, value) => ((SkUiPickerBase)view).OnCornerRadiusChanged((int?)value));
 

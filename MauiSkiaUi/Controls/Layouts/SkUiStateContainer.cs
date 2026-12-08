@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 
 namespace MauiSkiaUi;
 
@@ -15,6 +16,10 @@ namespace MauiSkiaUi;
 /// </summary>
 public static class SkUiStateContainer
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiStateContainer);
+
     private const string CanStateChangeName = "CanStateChange";
     private const string CurrentStateName = "CurrentState";
 
@@ -25,7 +30,7 @@ public static class SkUiStateContainer
     /// state that could not be shown is shown once its view is added.
     /// </summary>
     public static readonly BindableProperty StateViewsProperty = BindableProperty.CreateAttached(
-        "StateViews", typeof(IList<View>), typeof(SkUiStateContainer), null, defaultValueCreator: _ => new ObservableCollection<View>(),
+        "StateViews", typeof(IList<View>), BindableDeclaringType, null, defaultValueCreator: _ => new ObservableCollection<View>(),
         propertyChanged: (bindable, _, newValue) => ObserveStateViews(bindable, newValue as IList<View>));
 
     /// <summary>
@@ -35,25 +40,25 @@ public static class SkUiStateContainer
     /// runs throws a <see cref="SkUiStateContainerException"/>.
     /// </summary>
     public static readonly BindableProperty CurrentStateProperty = BindableProperty.CreateAttached(
-        CurrentStateName, typeof(string), typeof(SkUiStateContainer), null, validateValue: ValidateCurrentState, propertyChanged: OnCurrentStateChanged);
+        CurrentStateName, typeof(string), BindableDeclaringType, null, validateValue: ValidateCurrentState, propertyChanged: OnCurrentStateChanged);
 
     /// <summary>Whether the state can change now: <c>false</c> while an animated change runs. Bind it one way to source.</summary>
     public static readonly BindableProperty CanStateChangeProperty = BindableProperty.CreateAttached(
-        CanStateChangeName, typeof(bool), typeof(SkUiStateContainer), true, BindingMode.OneWayToSource);
+        CanStateChangeName, typeof(bool), BindableDeclaringType, true, BindingMode.OneWayToSource);
 
     /// <summary>
     /// Runs on every shown view before each change of <see cref="CurrentStateProperty"/> (render thread; XAML:
     /// <c>"FadeOut"</c>). With either state change animation set, changes animate without code.
     /// </summary>
     public static readonly BindableProperty BeforeStateChangeAnimationProperty = BindableProperty.CreateAttached(
-        "BeforeStateChangeAnimation", typeof(SkUiViewAnimation), typeof(SkUiStateContainer), null, propertyChanged: OnAnimationChanged);
+        "BeforeStateChangeAnimation", typeof(SkUiViewAnimation), BindableDeclaringType, null, propertyChanged: OnAnimationChanged);
 
     /// <summary>Runs on every new view after each change of <see cref="CurrentStateProperty"/> (render thread; XAML: <c>"FadeIn"</c>).</summary>
     public static readonly BindableProperty AfterStateChangeAnimationProperty = BindableProperty.CreateAttached(
-        "AfterStateChangeAnimation", typeof(SkUiViewAnimation), typeof(SkUiStateContainer), null, propertyChanged: OnAnimationChanged);
+        "AfterStateChangeAnimation", typeof(SkUiViewAnimation), BindableDeclaringType, null, propertyChanged: OnAnimationChanged);
 
     private static readonly BindableProperty ControllerProperty = BindableProperty.CreateAttached(
-        "Controller", typeof(SkUiStateContainerController), typeof(SkUiStateContainer), null, defaultValueCreator: CreateController);
+        "Controller", typeof(SkUiStateContainerController), BindableDeclaringType, null, defaultValueCreator: CreateController);
 
     /// <summary>Gets the state views of <paramref name="bindable"/> (a list to add to).</summary>
     public static IList<View> GetStateViews(BindableObject bindable) => (IList<View>)bindable.GetValue(StateViewsProperty);
@@ -290,9 +295,13 @@ public static class SkUiStateContainer
 /// <summary>Names a view in <see cref="SkUiStateContainer.StateViewsProperty"/> by its state, as the Community Toolkit's <c>StateView</c>.</summary>
 public static class SkUiStateView
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiStateView);
+
     /// <summary>The state the view represents (unique within its container).</summary>
     public static readonly BindableProperty StateKeyProperty = BindableProperty.CreateAttached(
-        "StateKey", typeof(string), typeof(SkUiStateView), string.Empty);
+        "StateKey", typeof(string), BindableDeclaringType, string.Empty);
 
     /// <summary>Gets the state <paramref name="bindable"/> represents.</summary>
     public static string GetStateKey(BindableObject bindable) => (string)bindable.GetValue(StateKeyProperty);

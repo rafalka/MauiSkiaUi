@@ -1,5 +1,6 @@
 using Microsoft.Maui.Controls.Shapes;
 using SkiaSharp;
+using System.Diagnostics.CodeAnalysis;
 
 namespace MauiSkiaUi;
 
@@ -15,6 +16,10 @@ namespace MauiSkiaUi;
 /// </remarks>
 public class SkUiBorder : SkUiContentView
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiBorder);
+
     private Brush? _stroke;
     private double _strokeThickness = 1;
     private double _strokeDashOffset;
@@ -32,38 +37,38 @@ public class SkUiBorder : SkUiContentView
     private SkUiWeakListener<SkUiBorder> ShapeListener => _shapeListener ??= new(this, static (border, change) => border.OnStrokeShapeEdited(change.PropertyName));
 
     /// <summary>Bindable <see cref="StrokeShape"/>.</summary>
-    public static readonly BindableProperty StrokeShapeProperty = BindableProperty.Create(nameof(StrokeShape), typeof(IShape), typeof(SkUiBorder), null,
+    public static readonly BindableProperty StrokeShapeProperty = BindableProperty.Create(nameof(StrokeShape), typeof(IShape), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiBorder)view).OnStrokeShapeChanged((IShape?)value));
     /// <summary>Bindable <see cref="Stroke"/>.</summary>
-    public static readonly BindableProperty StrokeProperty = BindableProperty.Create(nameof(Stroke), typeof(Brush), typeof(SkUiBorder), null,
+    public static readonly BindableProperty StrokeProperty = BindableProperty.Create(nameof(Stroke), typeof(Brush), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiBorder)view).OnStrokeChanged((Brush?)value));
     /// <summary>Bindable <see cref="StrokeThickness"/>.</summary>
-    public static readonly BindableProperty StrokeThicknessProperty = BindableProperty.Create(nameof(StrokeThickness), typeof(double), typeof(SkUiBorder), 1d,
+    public static readonly BindableProperty StrokeThicknessProperty = BindableProperty.Create(nameof(StrokeThickness), typeof(double), BindableDeclaringType, 1d,
         validateValue: SkUiValidate.NonNegative,
         propertyChanged: (view, _, value) => ((SkUiBorder)view).OnStrokeThicknessChanged((double)value),
         coerceValue: (view, value) => ((SkUiBorder)view).OnSetOrCleared(StrokeThicknessProperty!, value)); // runs once the field is set
     /// <summary>Bindable <see cref="StrokeDashArray"/>.</summary>
-    public static readonly BindableProperty StrokeDashArrayProperty = BindableProperty.Create(nameof(StrokeDashArray), typeof(DoubleCollection), typeof(SkUiBorder), null,
+    public static readonly BindableProperty StrokeDashArrayProperty = BindableProperty.Create(nameof(StrokeDashArray), typeof(DoubleCollection), BindableDeclaringType, null,
         defaultValueCreator: _ => new DoubleCollection(),
         propertyChanged: (view, _, value) => ((SkUiBorder)view).OnStrokeDashArrayChanged((DoubleCollection?)value));
     /// <summary>Bindable <see cref="StrokeDashOffset"/>.</summary>
-    public static readonly BindableProperty StrokeDashOffsetProperty = BindableProperty.Create(nameof(StrokeDashOffset), typeof(double), typeof(SkUiBorder), 0d,
+    public static readonly BindableProperty StrokeDashOffsetProperty = BindableProperty.Create(nameof(StrokeDashOffset), typeof(double), BindableDeclaringType, 0d,
         validateValue: SkUiValidate.Finite,
         propertyChanged: (view, _, value) => ((SkUiBorder)view).OnStrokeDashOffsetChanged((double)value));
     /// <summary>Bindable <see cref="StrokeLineCap"/>.</summary>
-    public static readonly BindableProperty StrokeLineCapProperty = BindableProperty.Create(nameof(StrokeLineCap), typeof(PenLineCap), typeof(SkUiBorder), PenLineCap.Flat,
+    public static readonly BindableProperty StrokeLineCapProperty = BindableProperty.Create(nameof(StrokeLineCap), typeof(PenLineCap), BindableDeclaringType, PenLineCap.Flat,
         validateValue: SkUiValidate.Defined<PenLineCap>,
         propertyChanged: (view, _, value) => ((SkUiBorder)view).OnStrokeLineCapChanged((PenLineCap)value));
     /// <summary>Bindable <see cref="StrokeLineJoin"/>.</summary>
-    public static readonly BindableProperty StrokeLineJoinProperty = BindableProperty.Create(nameof(StrokeLineJoin), typeof(PenLineJoin), typeof(SkUiBorder), PenLineJoin.Miter,
+    public static readonly BindableProperty StrokeLineJoinProperty = BindableProperty.Create(nameof(StrokeLineJoin), typeof(PenLineJoin), BindableDeclaringType, PenLineJoin.Miter,
         validateValue: SkUiValidate.Defined<PenLineJoin>,
         propertyChanged: (view, _, value) => ((SkUiBorder)view).OnStrokeLineJoinChanged((PenLineJoin)value));
     /// <summary>Bindable <see cref="StrokeMiterLimit"/>.</summary>
-    public static readonly BindableProperty StrokeMiterLimitProperty = BindableProperty.Create(nameof(StrokeMiterLimit), typeof(double), typeof(SkUiBorder), 10d,
+    public static readonly BindableProperty StrokeMiterLimitProperty = BindableProperty.Create(nameof(StrokeMiterLimit), typeof(double), BindableDeclaringType, 10d,
         validateValue: SkUiValidate.NonNegative,
         propertyChanged: (view, _, value) => ((SkUiBorder)view).OnStrokeMiterLimitChanged((double)value));
     /// <summary>Bindable <see cref="CornerRadius"/>.</summary>
-    public static readonly BindableProperty CornerRadiusProperty = BindableProperty.Create(nameof(CornerRadius), typeof(CornerRadius), typeof(SkUiBorder), default(CornerRadius),
+    public static readonly BindableProperty CornerRadiusProperty = BindableProperty.Create(nameof(CornerRadius), typeof(CornerRadius), BindableDeclaringType, default(CornerRadius),
         validateValue: SkUiValidate.CornerRadii,
         propertyChanged: (view, _, value) => ((SkUiBorder)view).OnCornerRadiusChanged((CornerRadius)value),
         coerceValue: (view, value) => ((SkUiBorder)view).OnSetOrCleared(CornerRadiusProperty!, value)); // runs once the field is set

@@ -30,12 +30,16 @@ namespace MauiSkiaUi;
 // The annotation is what BindableProperty.Create asks of a property type (it may create a default value) under trimming.
 public abstract class SkUiValuePicker<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor)] T> : SkUiPickerBase
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiValuePicker<T>);
+
     /// <summary>Bindable property for <see cref="Value"/> (two-way by default).</summary>
-    public static readonly BindableProperty ValueProperty = BindableProperty.Create(nameof(Value), typeof(T), typeof(SkUiValuePicker<T>), default(T),
+    public static readonly BindableProperty ValueProperty = BindableProperty.Create(nameof(Value), typeof(T), BindableDeclaringType, default(T),
         BindingMode.TwoWay, propertyChanged: (picker, oldValue, newValue) => ((SkUiValuePicker<T>)picker).OnValueChanged((T)oldValue!, (T)newValue!));
 
     /// <summary>Bindable property for <see cref="ValueFormat"/>.</summary>
-    public static readonly BindableProperty ValueFormatProperty = BindableProperty.Create(nameof(ValueFormat), typeof(string), typeof(SkUiValuePicker<T>), null,
+    public static readonly BindableProperty ValueFormatProperty = BindableProperty.Create(nameof(ValueFormat), typeof(string), BindableDeclaringType, null,
         propertyChanged: (picker, _, _) => ((SkUiValuePicker<T>)picker).FieldTextChanged());
 
     private bool _fieldTextShown;

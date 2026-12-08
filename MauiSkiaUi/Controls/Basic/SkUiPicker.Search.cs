@@ -3,20 +3,20 @@ namespace MauiSkiaUi;
 public partial class SkUiPicker
 {
     /// <summary>Bindable property for <see cref="IsSearchEnabled"/>.</summary>
-    public static readonly BindableProperty IsSearchEnabledProperty = BindableProperty.Create(nameof(IsSearchEnabled), typeof(bool), typeof(SkUiPicker), false,
+    public static readonly BindableProperty IsSearchEnabledProperty = BindableProperty.Create(nameof(IsSearchEnabled), typeof(bool), BindableDeclaringType, false,
         propertyChanged: (view, _, value) => ((SkUiPicker)view).Model.IsSearchEnabled = (bool)value);
 
     /// <summary>Bindable property for <see cref="SearchMinimumItemCount"/>.</summary>
-    public static readonly BindableProperty SearchMinimumItemCountProperty = BindableProperty.Create(nameof(SearchMinimumItemCount), typeof(int), typeof(SkUiPicker), 0,
+    public static readonly BindableProperty SearchMinimumItemCountProperty = BindableProperty.Create(nameof(SearchMinimumItemCount), typeof(int), BindableDeclaringType, 0,
         validateValue: SkUiValidate.NonNegative,
         propertyChanged: (view, _, value) => ((SkUiPicker)view).Model.SearchMinimumItemCount = (int)value);
 
     /// <summary>Bindable property for <see cref="SearchFilter"/>.</summary>
-    public static readonly BindableProperty SearchFilterProperty = BindableProperty.Create(nameof(SearchFilter), typeof(Func<object?, string, bool>), typeof(SkUiPicker), null,
+    public static readonly BindableProperty SearchFilterProperty = BindableProperty.Create(nameof(SearchFilter), typeof(Func<object?, string, bool>), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiPicker)view).Model.SearchFilter = (Func<object?, string, bool>?)value);
 
     /// <summary>Bindable property for <see cref="SearchPlaceholder"/>.</summary>
-    public static readonly BindableProperty SearchPlaceholderProperty = BindableProperty.Create(nameof(SearchPlaceholder), typeof(string), typeof(SkUiPicker), null,
+    public static readonly BindableProperty SearchPlaceholderProperty = BindableProperty.Create(nameof(SearchPlaceholder), typeof(string), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiPicker)view).Model.SearchPlaceholder = (string?)value);
 
     /// <summary>

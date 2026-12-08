@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace MauiSkiaUi;
 
 /// <summary>
@@ -9,6 +11,10 @@ namespace MauiSkiaUi;
 /// </summary>
 public abstract class SkUiToggleControl : SkUiView
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiToggleControl);
+
     private SkUiCheckState _state;
     private bool _isThreeState;
     private bool _syncingIsChecked;
@@ -16,18 +22,18 @@ public abstract class SkUiToggleControl : SkUiView
     private SkUiPressAnimator? _press;
 
     /// <summary>Bindable <see cref="CheckState"/> (two-way by default).</summary>
-    public static readonly BindableProperty CheckStateProperty = BindableProperty.Create(nameof(CheckState), typeof(SkUiCheckState), typeof(SkUiToggleControl),
+    public static readonly BindableProperty CheckStateProperty = BindableProperty.Create(nameof(CheckState), typeof(SkUiCheckState), BindableDeclaringType,
         SkUiCheckState.Unchecked, BindingMode.TwoWay,
         validateValue: SkUiValidate.Defined<SkUiCheckState>,
         propertyChanged: (view, _, value) => ((SkUiToggleControl)view).OnCheckStatePropertyChanged((SkUiCheckState)value));
 
     /// <summary>Bindable <see cref="IsChecked"/> (two-way by default, as in MAUI).</summary>
-    public static readonly BindableProperty IsCheckedProperty = BindableProperty.Create(nameof(IsChecked), typeof(bool), typeof(SkUiToggleControl),
+    public static readonly BindableProperty IsCheckedProperty = BindableProperty.Create(nameof(IsChecked), typeof(bool), BindableDeclaringType,
         false, BindingMode.TwoWay,
         propertyChanged: (view, _, value) => ((SkUiToggleControl)view).OnIsCheckedPropertyChanged((bool)value));
 
     /// <summary>Bindable <see cref="IsThreeState"/>.</summary>
-    public static readonly BindableProperty IsThreeStateProperty = BindableProperty.Create(nameof(IsThreeState), typeof(bool), typeof(SkUiToggleControl), false,
+    public static readonly BindableProperty IsThreeStateProperty = BindableProperty.Create(nameof(IsThreeState), typeof(bool), BindableDeclaringType, false,
         propertyChanged: (view, _, value) => ((SkUiToggleControl)view).OnIsThreeStateChanged((bool)value));
 
     /// <summary>Unchecked, checked or indeterminate.</summary>

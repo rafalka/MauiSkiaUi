@@ -1,5 +1,6 @@
 using System.Numerics;
 using Microsoft.Maui.Controls.Shapes;
+using System.Diagnostics.CodeAnalysis;
 
 namespace MauiSkiaUi;
 
@@ -18,11 +19,15 @@ public class SkUiEllipse : SkUiShape
 /// <summary>A rectangle filling its bounds, optionally rounded by <see cref="RadiusX"/> / <see cref="RadiusY"/>, as MAUI's <c>Rectangle</c>.</summary>
 public class SkUiRectangle : SkUiShape
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiRectangle);
+
     /// <summary>Bindable <see cref="RadiusX"/>.</summary>
-    public static readonly BindableProperty RadiusXProperty = BindableProperty.Create(nameof(RadiusX), typeof(double), typeof(SkUiRectangle), 0d,
+    public static readonly BindableProperty RadiusXProperty = BindableProperty.Create(nameof(RadiusX), typeof(double), BindableDeclaringType, 0d,
         validateValue: SkUiValidate.NonNegative, propertyChanged: (view, _, _) => ((SkUiRectangle)view).InvalidatePaint());
     /// <summary>Bindable <see cref="RadiusY"/>.</summary>
-    public static readonly BindableProperty RadiusYProperty = BindableProperty.Create(nameof(RadiusY), typeof(double), typeof(SkUiRectangle), 0d,
+    public static readonly BindableProperty RadiusYProperty = BindableProperty.Create(nameof(RadiusY), typeof(double), BindableDeclaringType, 0d,
         validateValue: SkUiValidate.NonNegative, propertyChanged: (view, _, _) => ((SkUiRectangle)view).InvalidatePaint());
 
     /// <summary>The x-axis corner radius; as MAUI, the corners are rounded by the larger of the two radii.</summary>
@@ -49,8 +54,12 @@ public class SkUiRectangle : SkUiShape
 /// <summary>A rectangle filling its bounds with per-corner radii, as MAUI's <c>RoundRectangle</c>.</summary>
 public class SkUiRoundRectangle : SkUiShape
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiRoundRectangle);
+
     /// <summary>Bindable <see cref="CornerRadius"/>.</summary>
-    public static readonly BindableProperty CornerRadiusProperty = BindableProperty.Create(nameof(CornerRadius), typeof(CornerRadius), typeof(SkUiRoundRectangle), default(CornerRadius),
+    public static readonly BindableProperty CornerRadiusProperty = BindableProperty.Create(nameof(CornerRadius), typeof(CornerRadius), BindableDeclaringType, default(CornerRadius),
         validateValue: SkUiValidate.CornerRadii, propertyChanged: (view, _, _) => ((SkUiRoundRectangle)view).InvalidatePaint());
 
     /// <summary>Per-corner radii (top-left, top-right, bottom-left, bottom-right; <c>"10"</c> or <c>"10,10,0,0"</c> in XAML).</summary>
@@ -77,6 +86,10 @@ public class SkUiRoundRectangle : SkUiShape
 /// </summary>
 public class SkUiLine : SkUiShape
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiLine);
+
     /// <summary>Bindable <see cref="X1"/>.</summary>
     public static readonly BindableProperty X1Property = PointProperty(nameof(X1));
     /// <summary>Bindable <see cref="Y1"/>.</summary>
@@ -125,7 +138,7 @@ public class SkUiLine : SkUiShape
         return this;
     }
 
-    private static BindableProperty PointProperty(string name) => BindableProperty.Create(name, typeof(double), typeof(SkUiLine), 0d,
+    private static BindableProperty PointProperty(string name) => BindableProperty.Create(name, typeof(double), BindableDeclaringType, 0d,
         validateValue: SkUiValidate.Finite, propertyChanged: (bindable, _, _) => ((SkUiLine)bindable).InvalidateMeasureOverride());
 
     private protected override PathF CreatePath(Rect area) => SkUiShapeGeometry.Line(X1, Y1, X2, Y2);
@@ -158,15 +171,19 @@ public class SkUiPolyline : SkUiPolyShape
 /// <summary>Points and fill rule of <see cref="SkUiPolygon"/> and <see cref="SkUiPolyline"/>.</summary>
 public abstract class SkUiPolyShape : SkUiShape
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiPolyShape);
+
     private SkUiWeakListener<SkUiPolyShape>? _pointsListener;
     private SkUiWeakListener<SkUiPolyShape> PointsListener => _pointsListener ??= new(this, static (shape, _) => shape.InvalidateMeasureOverride());
 
     /// <summary>Bindable <see cref="Points"/>.</summary>
-    public static readonly BindableProperty PointsProperty = BindableProperty.Create(nameof(Points), typeof(PointCollection), typeof(SkUiPolyShape), null,
+    public static readonly BindableProperty PointsProperty = BindableProperty.Create(nameof(Points), typeof(PointCollection), BindableDeclaringType, null,
         defaultValueCreator: _ => new PointCollection(),
         propertyChanged: (view, _, value) => ((SkUiPolyShape)view).OnPointsChanged((PointCollection?)value));
     /// <summary>Bindable <see cref="FillRule"/>.</summary>
-    public static readonly BindableProperty FillRuleProperty = BindableProperty.Create(nameof(FillRule), typeof(FillRule), typeof(SkUiPolyShape), FillRule.EvenOdd,
+    public static readonly BindableProperty FillRuleProperty = BindableProperty.Create(nameof(FillRule), typeof(FillRule), BindableDeclaringType, FillRule.EvenOdd,
         validateValue: SkUiValidate.Defined<FillRule>,
         propertyChanged: (view, _, _) => ((SkUiPolyShape)view).InvalidatePaint());
 
@@ -213,6 +230,10 @@ public abstract class SkUiPolyShape : SkUiShape
 /// </remarks>
 public class SkUiPath : SkUiShape
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiPath);
+
     private SkUiWeakListener<SkUiPath>? _dataListener;
     private SkUiWeakListener<SkUiPath> DataListener => _dataListener ??= new(this, static (path, change) =>
     {
@@ -225,10 +246,10 @@ public class SkUiPath : SkUiShape
     private SkUiWeakListener<SkUiPath> TransformListener => _transformListener ??= new(this, static (path, _) => path.InvalidatePaint());
 
     /// <summary>Bindable <see cref="Data"/>.</summary>
-    public static readonly BindableProperty DataProperty = BindableProperty.Create(nameof(Data), typeof(Geometry), typeof(SkUiPath), null,
+    public static readonly BindableProperty DataProperty = BindableProperty.Create(nameof(Data), typeof(Geometry), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiPath)view).OnDataChanged((Geometry?)value));
     /// <summary>Bindable <see cref="RenderTransform"/>.</summary>
-    public static readonly BindableProperty RenderTransformProperty = BindableProperty.Create(nameof(RenderTransform), typeof(Transform), typeof(SkUiPath), null,
+    public static readonly BindableProperty RenderTransformProperty = BindableProperty.Create(nameof(RenderTransform), typeof(Transform), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiPath)view).OnRenderTransformChanged((Transform?)value));
 
     /// <summary>Creates an empty path.</summary>

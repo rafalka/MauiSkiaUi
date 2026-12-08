@@ -20,29 +20,29 @@ public abstract partial class SkUiVirtualVerticalStackLayoutBase : ISkUiLoadMore
     private SkUiLoadMore LoadMore => _loadMore ??= new SkUiLoadMore(this, GetType().Name);
 
     /// <summary>Bindable property for <see cref="LoadMoreMode"/>.</summary>
-    public static readonly BindableProperty LoadMoreModeProperty = BindableProperty.Create(nameof(LoadMoreMode), typeof(SkUiLoadMoreMode), typeof(SkUiVirtualVerticalStackLayoutBase), SkUiLoadMoreMode.None,
+    public static readonly BindableProperty LoadMoreModeProperty = BindableProperty.Create(nameof(LoadMoreMode), typeof(SkUiLoadMoreMode), BindableDeclaringType, SkUiLoadMoreMode.None,
         validateValue: SkUiValidate.Defined<SkUiLoadMoreMode>,
         propertyChanged: (view, _, value) => ((SkUiVirtualVerticalStackLayoutBase)view).LoadMore.SetMode((SkUiLoadMoreMode)value));
 
     /// <summary>Bindable property for <see cref="LoadMorePosition"/>.</summary>
-    public static readonly BindableProperty LoadMorePositionProperty = BindableProperty.Create(nameof(LoadMorePosition), typeof(SkUiLoadMorePosition), typeof(SkUiVirtualVerticalStackLayoutBase), SkUiLoadMorePosition.End,
+    public static readonly BindableProperty LoadMorePositionProperty = BindableProperty.Create(nameof(LoadMorePosition), typeof(SkUiLoadMorePosition), BindableDeclaringType, SkUiLoadMorePosition.End,
         validateValue: SkUiValidate.Defined<SkUiLoadMorePosition>,
         propertyChanged: (view, _, value) => ((SkUiVirtualVerticalStackLayoutBase)view).LoadMore.SetPosition((SkUiLoadMorePosition)value));
 
     /// <summary>Bindable property for <see cref="LoadMoreCommand"/>.</summary>
-    public static readonly BindableProperty LoadMoreCommandProperty = BindableProperty.Create(nameof(LoadMoreCommand), typeof(ICommand), typeof(SkUiVirtualVerticalStackLayoutBase), null,
+    public static readonly BindableProperty LoadMoreCommandProperty = BindableProperty.Create(nameof(LoadMoreCommand), typeof(ICommand), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiVirtualVerticalStackLayoutBase)view).LoadMore.SetCommand((ICommand?)value));
 
     /// <summary>Bindable property for <see cref="LoadMoreCommandParameter"/>.</summary>
-    public static readonly BindableProperty LoadMoreCommandParameterProperty = BindableProperty.Create(nameof(LoadMoreCommandParameter), typeof(object), typeof(SkUiVirtualVerticalStackLayoutBase), null,
+    public static readonly BindableProperty LoadMoreCommandParameterProperty = BindableProperty.Create(nameof(LoadMoreCommandParameter), typeof(object), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiVirtualVerticalStackLayoutBase)view).LoadMore.SetParameter(value));
 
     /// <summary>Bindable property for <see cref="LoadMoreTemplate"/>.</summary>
-    public static readonly BindableProperty LoadMoreTemplateProperty = BindableProperty.Create(nameof(LoadMoreTemplate), typeof(DataTemplate), typeof(SkUiVirtualVerticalStackLayoutBase), null,
+    public static readonly BindableProperty LoadMoreTemplateProperty = BindableProperty.Create(nameof(LoadMoreTemplate), typeof(DataTemplate), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiVirtualVerticalStackLayoutBase)view).LoadMore.SetTemplate((DataTemplate?)value));
 
     /// <summary>Bindable property for <see cref="IsLoadMoreActive"/> (two-way by default: the layout sets it when it loads more).</summary>
-    public static readonly BindableProperty IsLoadMoreActiveProperty = BindableProperty.Create(nameof(IsLoadMoreActive), typeof(bool), typeof(SkUiVirtualVerticalStackLayoutBase), false,
+    public static readonly BindableProperty IsLoadMoreActiveProperty = BindableProperty.Create(nameof(IsLoadMoreActive), typeof(bool), BindableDeclaringType, false,
         BindingMode.TwoWay,
         propertyChanged: (view, _, value) => ((SkUiVirtualVerticalStackLayoutBase)view).LoadMore.SetActive((bool)value));
 

@@ -11,7 +11,7 @@ public partial class SkUiCollectionView
 
     /// <summary>Bindable property for <see cref="SelectedItemTemplate"/>.</summary>
     public static readonly BindableProperty SelectedItemTemplateProperty = BindableProperty.Create(nameof(SelectedItemTemplate),
-        typeof(DataTemplate), typeof(SkUiCollectionView), null,
+        typeof(DataTemplate), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiCollectionView)view).OnSelectedItemTemplateChanged((DataTemplate?)value));
 
     /// <summary>

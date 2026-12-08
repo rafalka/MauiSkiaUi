@@ -35,7 +35,7 @@ public partial class SkUiCollectionView
 
     /// <summary>Bindable property for <see cref="AnimatesItemChanges"/>.</summary>
     public static readonly BindableProperty AnimatesItemChangesProperty = BindableProperty.Create(nameof(AnimatesItemChanges), typeof(bool?),
-        typeof(SkUiCollectionView), null,
+        BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiCollectionView)view)._animatesItemChanges = (bool?)value);
 
     /// <summary>

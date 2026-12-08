@@ -1,6 +1,7 @@
 using System.Windows.Input;
 using MauiSkiaUi.Rendering;
 using SkiaSharp;
+using System.Diagnostics.CodeAnalysis;
 
 namespace MauiSkiaUi;
 
@@ -13,6 +14,10 @@ namespace MauiSkiaUi;
 /// </summary>
 public abstract class SkUiInputView : SkUiView, ISkUiFontElement, ISkUiFieldChromeElement, ISkUiTextFieldOwner, ISkUiKeyHandler, ISkUiTextInputNode, ISkUiWheelHandler
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiInputView);
+
     private SkUiTextFieldModel? _model;
 
     /// <summary>
@@ -43,120 +48,120 @@ public abstract class SkUiInputView : SkUiView, ISkUiFontElement, ISkUiFieldChro
     #region Bindable properties
 
     /// <summary>Bindable property for <see cref="Text"/> (two-way by default).</summary>
-    public static readonly BindableProperty TextProperty = BindableProperty.Create(nameof(Text), typeof(string), typeof(SkUiInputView), null, BindingMode.TwoWay,
+    public static readonly BindableProperty TextProperty = BindableProperty.Create(nameof(Text), typeof(string), BindableDeclaringType, null, BindingMode.TwoWay,
         propertyChanged: (view, oldValue, newValue) => ((SkUiInputView)view).OnTextChanged((string?)oldValue, (string?)newValue));
 
     /// <summary>Bindable property for <see cref="Placeholder"/>.</summary>
-    public static readonly BindableProperty PlaceholderProperty = BindableProperty.Create(nameof(Placeholder), typeof(string), typeof(SkUiInputView), null,
+    public static readonly BindableProperty PlaceholderProperty = BindableProperty.Create(nameof(Placeholder), typeof(string), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiInputView)view).Apply(model => model.Placeholder = (string?)value, measure: true));
 
     /// <summary>Bindable property for <see cref="PlaceholderColor"/>.</summary>
-    public static readonly BindableProperty PlaceholderColorProperty = BindableProperty.Create(nameof(PlaceholderColor), typeof(Color), typeof(SkUiInputView), null,
+    public static readonly BindableProperty PlaceholderColorProperty = BindableProperty.Create(nameof(PlaceholderColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiInputView)view).Apply(model => model.PlaceholderColor = (Color?)value));
 
     /// <summary>Bindable property for <see cref="PlaceholderFontFamily"/>.</summary>
-    public static readonly BindableProperty PlaceholderFontFamilyProperty = BindableProperty.Create(nameof(PlaceholderFontFamily), typeof(string), typeof(SkUiInputView), null,
+    public static readonly BindableProperty PlaceholderFontFamilyProperty = BindableProperty.Create(nameof(PlaceholderFontFamily), typeof(string), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiInputView)view).Apply(model => model.PlaceholderFontFamily = (string?)value, measure: true));
 
     /// <summary>Bindable property for <see cref="PlaceholderFontAttributes"/>.</summary>
-    public static readonly BindableProperty PlaceholderFontAttributesProperty = BindableProperty.Create(nameof(PlaceholderFontAttributes), typeof(FontAttributes?), typeof(SkUiInputView), null,
+    public static readonly BindableProperty PlaceholderFontAttributesProperty = BindableProperty.Create(nameof(PlaceholderFontAttributes), typeof(FontAttributes?), BindableDeclaringType, null,
         validateValue: SkUiValidate.OptionalFlags<FontAttributes>,
         propertyChanged: (view, _, value) => ((SkUiInputView)view).Apply(model => model.PlaceholderFontAttributes = (FontAttributes?)value, measure: true));
 
     /// <summary>Bindable property for <see cref="TextColor"/>.</summary>
-    public static readonly BindableProperty TextColorProperty = BindableProperty.Create(nameof(TextColor), typeof(Color), typeof(SkUiInputView), null,
+    public static readonly BindableProperty TextColorProperty = BindableProperty.Create(nameof(TextColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiInputView)view).Apply(model => model.TextColor = (Color?)value));
 
     /// <summary>Bindable property for <see cref="CharacterSpacing"/>.</summary>
-    public static readonly BindableProperty CharacterSpacingProperty = BindableProperty.Create(nameof(CharacterSpacing), typeof(double), typeof(SkUiInputView), 0d,
+    public static readonly BindableProperty CharacterSpacingProperty = BindableProperty.Create(nameof(CharacterSpacing), typeof(double), BindableDeclaringType, 0d,
         validateValue: SkUiValidate.Finite,
         propertyChanged: (view, _, value) => ((SkUiInputView)view).Apply(model => model.CharacterSpacing = (double)value, measure: true));
 
     /// <summary>Bindable property for <see cref="FontFeatures"/>.</summary>
-    public static readonly BindableProperty FontFeaturesProperty = BindableProperty.Create(nameof(FontFeatures), typeof(SkUiFontFeatures), typeof(SkUiInputView), null,
+    public static readonly BindableProperty FontFeaturesProperty = BindableProperty.Create(nameof(FontFeatures), typeof(SkUiFontFeatures), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiInputView)view).Apply(model => model.FontFeatures = (SkUiFontFeatures?)value, measure: true));
 
     /// <summary>Bindable property for <see cref="TextTransform"/>.</summary>
-    public static readonly BindableProperty TextTransformProperty = BindableProperty.Create(nameof(TextTransform), typeof(TextTransform), typeof(SkUiInputView), TextTransform.Default,
+    public static readonly BindableProperty TextTransformProperty = BindableProperty.Create(nameof(TextTransform), typeof(TextTransform), BindableDeclaringType, TextTransform.Default,
         validateValue: (_, value) => Enum.IsDefined((TextTransform)value),
         propertyChanged: (view, _, value) => ((SkUiInputView)view).OnTextTransformChanged((TextTransform)value));
 
     /// <summary>Bindable property for <see cref="FontFamily"/>.</summary>
-    public static readonly BindableProperty FontFamilyProperty = BindableProperty.Create(nameof(FontFamily), typeof(string), typeof(SkUiInputView), null,
+    public static readonly BindableProperty FontFamilyProperty = BindableProperty.Create(nameof(FontFamily), typeof(string), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiInputView)view).Apply(model => model.FontFamily = (string?)value, measure: true));
 
     /// <summary>Bindable property for <see cref="FontSize"/>.</summary>
-    public static readonly BindableProperty FontSizeProperty = BindableProperty.Create(nameof(FontSize), typeof(double), typeof(SkUiInputView), 0d, defaultValueCreator: _ => SkUiTextFieldModel.DefaultFontSize,
+    public static readonly BindableProperty FontSizeProperty = BindableProperty.Create(nameof(FontSize), typeof(double), BindableDeclaringType, 0d, defaultValueCreator: _ => SkUiTextFieldModel.DefaultFontSize,
         validateValue: SkUiValidate.FinitePositive,
         propertyChanged: (view, _, value) => ((SkUiInputView)view).Apply(model => model.FontSize = view.IsSet(FontSizeProperty) ? (double)value : double.NaN, measure: true));
 
     /// <summary>Bindable property for <see cref="FontAttributes"/>.</summary>
-    public static readonly BindableProperty FontAttributesProperty = BindableProperty.Create(nameof(FontAttributes), typeof(FontAttributes), typeof(SkUiInputView), FontAttributes.None,
+    public static readonly BindableProperty FontAttributesProperty = BindableProperty.Create(nameof(FontAttributes), typeof(FontAttributes), BindableDeclaringType, FontAttributes.None,
         validateValue: SkUiValidate.Flags<FontAttributes>,
         propertyChanged: (view, _, value) => ((SkUiInputView)view).Apply(model => model.FontAttributes = (FontAttributes)value, measure: true));
 
     /// <summary>Bindable property for <see cref="FontAutoScalingEnabled"/>.</summary>
-    public static readonly BindableProperty FontAutoScalingEnabledProperty = BindableProperty.Create(nameof(FontAutoScalingEnabled), typeof(bool), typeof(SkUiInputView), true,
+    public static readonly BindableProperty FontAutoScalingEnabledProperty = BindableProperty.Create(nameof(FontAutoScalingEnabled), typeof(bool), BindableDeclaringType, true,
         propertyChanged: (view, _, value) => ((SkUiInputView)view).Apply(model => model.FontAutoScalingEnabled = (bool)value, measure: true));
 
     /// <summary>Bindable property for <see cref="HorizontalTextAlignment"/>.</summary>
-    public static readonly BindableProperty HorizontalTextAlignmentProperty = BindableProperty.Create(nameof(HorizontalTextAlignment), typeof(TextAlignment), typeof(SkUiInputView), TextAlignment.Start,
+    public static readonly BindableProperty HorizontalTextAlignmentProperty = BindableProperty.Create(nameof(HorizontalTextAlignment), typeof(TextAlignment), BindableDeclaringType, TextAlignment.Start,
         validateValue: (_, value) => Enum.IsDefined((TextAlignment)value),
         propertyChanged: (view, _, value) => ((SkUiInputView)view).Apply(model => model.HorizontalTextAlignment = (TextAlignment)value));
 
     /// <summary>Bindable property for <see cref="VerticalTextAlignment"/>.</summary>
-    public static readonly BindableProperty VerticalTextAlignmentProperty = BindableProperty.Create(nameof(VerticalTextAlignment), typeof(TextAlignment), typeof(SkUiInputView), TextAlignment.Center,
+    public static readonly BindableProperty VerticalTextAlignmentProperty = BindableProperty.Create(nameof(VerticalTextAlignment), typeof(TextAlignment), BindableDeclaringType, TextAlignment.Center,
         validateValue: (_, value) => Enum.IsDefined((TextAlignment)value),
         propertyChanged: (view, _, value) => ((SkUiInputView)view).Apply(model => model.VerticalTextAlignment = (TextAlignment)value, measure: true),
         defaultValueCreator: view => view is SkUiEditor ? TextAlignment.Start : TextAlignment.Center);
 
     /// <summary>Bindable property for <see cref="MaxLength"/>.</summary>
-    public static readonly BindableProperty MaxLengthProperty = BindableProperty.Create(nameof(MaxLength), typeof(int), typeof(SkUiInputView), int.MaxValue,
+    public static readonly BindableProperty MaxLengthProperty = BindableProperty.Create(nameof(MaxLength), typeof(int), BindableDeclaringType, int.MaxValue,
         validateValue: SkUiValidate.NonNegative,
         propertyChanged: (view, _, value) => ((SkUiInputView)view).OnMaxLengthChanged((int)value));
 
     /// <summary>Bindable property for <see cref="IsReadOnly"/>.</summary>
-    public static readonly BindableProperty IsReadOnlyProperty = BindableProperty.Create(nameof(IsReadOnly), typeof(bool), typeof(SkUiInputView), false,
+    public static readonly BindableProperty IsReadOnlyProperty = BindableProperty.Create(nameof(IsReadOnly), typeof(bool), BindableDeclaringType, false,
         propertyChanged: (view, _, value) => ((SkUiInputView)view).OnIsReadOnlyChanged((bool)value));
 
     /// <summary>Bindable property for <see cref="Keyboard"/>.</summary>
-    public static readonly BindableProperty KeyboardProperty = BindableProperty.Create(nameof(Keyboard), typeof(Keyboard), typeof(SkUiInputView), Keyboard.Default,
+    public static readonly BindableProperty KeyboardProperty = BindableProperty.Create(nameof(Keyboard), typeof(Keyboard), BindableDeclaringType, Keyboard.Default,
         coerceValue: (_, value) => (Keyboard?)value ?? Keyboard.Default,
         propertyChanged: (view, _, value) => ((SkUiInputView)view).ApplyOptions(model => model.Keyboard = (Keyboard)value));
 
     /// <summary>Bindable property for <see cref="IsSpellCheckEnabled"/>.</summary>
-    public static readonly BindableProperty IsSpellCheckEnabledProperty = BindableProperty.Create(nameof(IsSpellCheckEnabled), typeof(bool), typeof(SkUiInputView), true,
+    public static readonly BindableProperty IsSpellCheckEnabledProperty = BindableProperty.Create(nameof(IsSpellCheckEnabled), typeof(bool), BindableDeclaringType, true,
         propertyChanged: (view, _, value) => ((SkUiInputView)view).ApplyOptions(model => model.IsSpellCheckEnabled = (bool)value));
 
     /// <summary>Bindable property for <see cref="IsTextPredictionEnabled"/>.</summary>
-    public static readonly BindableProperty IsTextPredictionEnabledProperty = BindableProperty.Create(nameof(IsTextPredictionEnabled), typeof(bool), typeof(SkUiInputView), true,
+    public static readonly BindableProperty IsTextPredictionEnabledProperty = BindableProperty.Create(nameof(IsTextPredictionEnabled), typeof(bool), BindableDeclaringType, true,
         propertyChanged: (view, _, value) => ((SkUiInputView)view).ApplyOptions(model => model.IsTextPredictionEnabled = (bool)value));
 
     /// <summary>Bindable property for <see cref="CursorPosition"/>.</summary>
-    public static readonly BindableProperty CursorPositionProperty = BindableProperty.Create(nameof(CursorPosition), typeof(int), typeof(SkUiInputView), 0,
+    public static readonly BindableProperty CursorPositionProperty = BindableProperty.Create(nameof(CursorPosition), typeof(int), BindableDeclaringType, 0,
         validateValue: SkUiValidate.NonNegative,
         propertyChanged: (view, _, _) => ((SkUiInputView)view).OnCursorChanged());
 
     /// <summary>Bindable property for <see cref="SelectionLength"/>.</summary>
-    public static readonly BindableProperty SelectionLengthProperty = BindableProperty.Create(nameof(SelectionLength), typeof(int), typeof(SkUiInputView), 0,
+    public static readonly BindableProperty SelectionLengthProperty = BindableProperty.Create(nameof(SelectionLength), typeof(int), BindableDeclaringType, 0,
         validateValue: SkUiValidate.NonNegative,
         propertyChanged: (view, _, _) => ((SkUiInputView)view).OnCursorChanged());
 
     /// <summary>Bindable property for <see cref="CaretColor"/>.</summary>
-    public static readonly BindableProperty CaretColorProperty = BindableProperty.Create(nameof(CaretColor), typeof(Color), typeof(SkUiInputView), null,
+    public static readonly BindableProperty CaretColorProperty = BindableProperty.Create(nameof(CaretColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiInputView)view).Apply(model => model.CaretColor = (Color?)value));
 
     /// <summary>Bindable property for <see cref="SelectionColor"/>.</summary>
-    public static readonly BindableProperty SelectionColorProperty = BindableProperty.Create(nameof(SelectionColor), typeof(Color), typeof(SkUiInputView), null,
+    public static readonly BindableProperty SelectionColorProperty = BindableProperty.Create(nameof(SelectionColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiInputView)view).Apply(model => model.SelectionColor = (Color?)value));
 
     /// <summary>Bindable property for <see cref="AutofillHint"/>.</summary>
-    public static readonly BindableProperty AutofillHintProperty = BindableProperty.Create(nameof(AutofillHint), typeof(string), typeof(SkUiInputView), null,
+    public static readonly BindableProperty AutofillHintProperty = BindableProperty.Create(nameof(AutofillHint), typeof(string), BindableDeclaringType, null,
         validateValue: SkUiValidate.AutofillHint,
         propertyChanged: (view, _, value) => ((SkUiInputView)view).ApplyOptions(model => model.AutofillHint = (string?)value));
 
     /// <summary>Bindable property for <see cref="FormatsAssignedText"/>.</summary>
-    public static readonly BindableProperty FormatsAssignedTextProperty = BindableProperty.Create(nameof(FormatsAssignedText), typeof(bool), typeof(SkUiInputView), false,
+    public static readonly BindableProperty FormatsAssignedTextProperty = BindableProperty.Create(nameof(FormatsAssignedText), typeof(bool), BindableDeclaringType, false,
         propertyChanged: (view, _, value) => ((SkUiInputView)view).OnFormatsAssignedTextChanged((bool)value));
 
     /// <summary>Bindable property for <see cref="LeadingView"/>.</summary>
@@ -166,55 +171,55 @@ public abstract class SkUiInputView : SkUiView, ISkUiFontElement, ISkUiFieldChro
     public static readonly BindableProperty TrailingViewProperty = AdornmentProperty(nameof(TrailingView));
 
     /// <summary>Bindable property for <see cref="HasError"/>.</summary>
-    public static readonly BindableProperty HasErrorProperty = BindableProperty.Create(nameof(HasError), typeof(bool), typeof(SkUiInputView), false,
+    public static readonly BindableProperty HasErrorProperty = BindableProperty.Create(nameof(HasError), typeof(bool), BindableDeclaringType, false,
         propertyChanged: (view, _, value) => ((SkUiInputView)view).OnHasErrorChanged((bool)value));
 
     /// <summary>Bindable property for <see cref="ErrorText"/>.</summary>
-    public static readonly BindableProperty ErrorTextProperty = BindableProperty.Create(nameof(ErrorText), typeof(string), typeof(SkUiInputView), null,
+    public static readonly BindableProperty ErrorTextProperty = BindableProperty.Create(nameof(ErrorText), typeof(string), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiInputView)view).ApplyMessage(model => model.ErrorText = (string?)value));
 
     /// <summary>Bindable property for <see cref="HelperText"/>.</summary>
-    public static readonly BindableProperty HelperTextProperty = BindableProperty.Create(nameof(HelperText), typeof(string), typeof(SkUiInputView), null,
+    public static readonly BindableProperty HelperTextProperty = BindableProperty.Create(nameof(HelperText), typeof(string), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiInputView)view).ApplyMessage(model => model.HelperText = (string?)value));
 
     /// <summary>Bindable property for <see cref="ErrorColor"/>.</summary>
-    public static readonly BindableProperty ErrorColorProperty = BindableProperty.Create(nameof(ErrorColor), typeof(Color), typeof(SkUiInputView), null,
+    public static readonly BindableProperty ErrorColorProperty = BindableProperty.Create(nameof(ErrorColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiInputView)view).Apply(model => model.ErrorColor = (Color?)value));
 
     /// <summary>Bindable property for <see cref="FieldStyle"/>.</summary>
-    public static readonly BindableProperty FieldStyleProperty = BindableProperty.Create(nameof(FieldStyle), typeof(SkUiTextFieldStyle), typeof(SkUiInputView), SkUiTextFieldStyle.Default,
+    public static readonly BindableProperty FieldStyleProperty = BindableProperty.Create(nameof(FieldStyle), typeof(SkUiTextFieldStyle), BindableDeclaringType, SkUiTextFieldStyle.Default,
         validateValue: (_, value) => Enum.IsDefined((SkUiTextFieldStyle)value),
         propertyChanged: (view, _, value) => ((SkUiInputView)view).Apply(model => model.FieldStyle = (SkUiTextFieldStyle)value));
 
     /// <summary>Bindable property for <see cref="TextPadding"/>.</summary>
-    public static readonly BindableProperty TextPaddingProperty = BindableProperty.Create(nameof(TextPadding), typeof(Thickness?), typeof(SkUiInputView), null,
+    public static readonly BindableProperty TextPaddingProperty = BindableProperty.Create(nameof(TextPadding), typeof(Thickness?), BindableDeclaringType, null,
         validateValue: SkUiValidate.OptionalThickness,
         propertyChanged: (view, _, value) => ((SkUiInputView)view).Apply(model => model.Padding = (Thickness?)value, measure: true));
 
     /// <summary>Bindable property for <see cref="FillColor"/>.</summary>
-    public static readonly BindableProperty FillColorProperty = BindableProperty.Create(nameof(FillColor), typeof(Color), typeof(SkUiInputView), null,
+    public static readonly BindableProperty FillColorProperty = BindableProperty.Create(nameof(FillColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiInputView)view).Apply(model => model.Chrome.FillColor = (Color?)value));
 
     /// <summary>Bindable property for <see cref="BorderColor"/>.</summary>
-    public static readonly BindableProperty BorderColorProperty = BindableProperty.Create(nameof(BorderColor), typeof(Color), typeof(SkUiInputView), null,
+    public static readonly BindableProperty BorderColorProperty = BindableProperty.Create(nameof(BorderColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiInputView)view).Apply(model => model.Chrome.BorderColor = (Color?)value));
 
     /// <summary>Bindable property for <see cref="BorderWidth"/>.</summary>
-    public static readonly BindableProperty BorderWidthProperty = BindableProperty.Create(nameof(BorderWidth), typeof(double?), typeof(SkUiInputView), null,
+    public static readonly BindableProperty BorderWidthProperty = BindableProperty.Create(nameof(BorderWidth), typeof(double?), BindableDeclaringType, null,
         validateValue: SkUiValidate.OptionalNonNegative,
         propertyChanged: (view, _, value) => ((SkUiInputView)view).Apply(model => model.Chrome.BorderWidth = (double?)value));
 
     /// <summary>Bindable property for <see cref="CornerRadii"/>.</summary>
-    public static readonly BindableProperty CornerRadiiProperty = BindableProperty.Create(nameof(CornerRadii), typeof(CornerRadius?), typeof(SkUiInputView), null,
+    public static readonly BindableProperty CornerRadiiProperty = BindableProperty.Create(nameof(CornerRadii), typeof(CornerRadius?), BindableDeclaringType, null,
         validateValue: SkUiValidate.OptionalCornerRadii,
         propertyChanged: (view, _, value) => ((SkUiInputView)view).OnCornerRadiiChanged((CornerRadius?)value));
 
     /// <summary>Bindable property for <see cref="CornerRadius"/>.</summary>
-    public static readonly BindableProperty CornerRadiusProperty = BindableProperty.Create(nameof(CornerRadius), typeof(int?), typeof(SkUiInputView), null,
+    public static readonly BindableProperty CornerRadiusProperty = BindableProperty.Create(nameof(CornerRadius), typeof(int?), BindableDeclaringType, null,
         validateValue: SkUiValidate.OptionalNonNegative,
         propertyChanged: (view, _, value) => ((SkUiInputView)view).OnCornerRadiusChanged((int?)value));
 
-    private static BindableProperty AdornmentProperty(string name) => BindableProperty.Create(name, typeof(ISkUiView), typeof(SkUiInputView), null,
+    private static BindableProperty AdornmentProperty(string name) => BindableProperty.Create(name, typeof(ISkUiView), BindableDeclaringType, null,
         validateValue: (bindable, value) =>
         {
             var owner = (SkUiInputView)bindable;

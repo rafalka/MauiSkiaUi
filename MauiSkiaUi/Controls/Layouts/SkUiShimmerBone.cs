@@ -1,5 +1,6 @@
 using MauiSkiaUi.Rendering;
 using SkiaSharp;
+using System.Diagnostics.CodeAnalysis;
 
 namespace MauiSkiaUi;
 
@@ -16,16 +17,20 @@ namespace MauiSkiaUi;
 /// </remarks>
 public class SkUiShimmerBone : SkUiView, ISkUiShimmerBone
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiShimmerBone);
+
     private Color? _color;
     private CornerRadius _cornerRadius;
     private SkUiBoneSlot _drawable;
 
     /// <summary>Bindable <see cref="Color"/>.</summary>
-    public static readonly BindableProperty ColorProperty = BindableProperty.Create(nameof(Color), typeof(Color), typeof(SkUiShimmerBone), null,
+    public static readonly BindableProperty ColorProperty = BindableProperty.Create(nameof(Color), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiShimmerBone)view).OnColorChanged((Color?)value));
 
     /// <summary>Bindable <see cref="CornerRadius"/>.</summary>
-    public static readonly BindableProperty CornerRadiusProperty = BindableProperty.Create(nameof(CornerRadius), typeof(CornerRadius), typeof(SkUiShimmerBone), default(CornerRadius),
+    public static readonly BindableProperty CornerRadiusProperty = BindableProperty.Create(nameof(CornerRadius), typeof(CornerRadius), BindableDeclaringType, default(CornerRadius),
         validateValue: SkUiValidate.CornerRadii,
         propertyChanged: (view, _, value) => ((SkUiShimmerBone)view).OnCornerRadiusChanged((CornerRadius)value));
 

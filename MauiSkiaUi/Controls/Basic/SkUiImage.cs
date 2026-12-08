@@ -3,6 +3,7 @@ using System.Collections.Specialized;
 using System.ComponentModel;
 using MauiSkiaUi.Rendering;
 using SkiaSharp;
+using System.Diagnostics.CodeAnalysis;
 
 namespace MauiSkiaUi;
 
@@ -13,6 +14,10 @@ namespace MauiSkiaUi;
 /// </summary>
 public class SkUiImage : SkUiView
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiImage);
+
     private ImageSource? _source;
     private Aspect _aspect = Aspect.AspectFit;
     private SkUiImageOptions _options;
@@ -55,56 +60,56 @@ public class SkUiImage : SkUiView
     }
 
     /// <summary>Bindable MAUI image source.</summary>
-    public static readonly BindableProperty SourceProperty = BindableProperty.Create(nameof(Source), typeof(ImageSource), typeof(SkUiImage), null,
+    public static readonly BindableProperty SourceProperty = BindableProperty.Create(nameof(Source), typeof(ImageSource), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiImage)view).OnSourceChanged((ImageSource?)value));
     /// <summary>Bindable aspect mode.</summary>
-    public static readonly BindableProperty AspectProperty = BindableProperty.Create(nameof(Aspect), typeof(Aspect), typeof(SkUiImage), Aspect.AspectFit,
+    public static readonly BindableProperty AspectProperty = BindableProperty.Create(nameof(Aspect), typeof(Aspect), BindableDeclaringType, Aspect.AspectFit,
         validateValue: SkUiValidate.Defined<Aspect>,
         propertyChanged: (view, _, value) => ((SkUiImage)view).OnAspectChanged((Aspect)value));
     /// <summary>Bindable <see cref="IsAnimationPlaying"/>.</summary>
-    public static readonly BindableProperty IsAnimationPlayingProperty = BindableProperty.Create(nameof(IsAnimationPlaying), typeof(bool), typeof(SkUiImage), false,
+    public static readonly BindableProperty IsAnimationPlayingProperty = BindableProperty.Create(nameof(IsAnimationPlaying), typeof(bool), BindableDeclaringType, false,
         propertyChanged: (view, _, value) => ((SkUiImage)view).Slot.IsAnimationPlaying = (bool)value);
     /// <summary>Bindable <see cref="Transformations"/>.</summary>
-    public static readonly BindableProperty TransformationsProperty = BindableProperty.Create(nameof(Transformations), typeof(IList<ISkUiImageTransformation>), typeof(SkUiImage), null,
+    public static readonly BindableProperty TransformationsProperty = BindableProperty.Create(nameof(Transformations), typeof(IList<ISkUiImageTransformation>), BindableDeclaringType, null,
         defaultValueCreator: _ => new ObservableCollection<ISkUiImageTransformation>(),
         propertyChanged: (view, _, value) => ((SkUiImage)view).OnTransformationsChanged((IList<ISkUiImageTransformation>?)value));
     /// <summary>Bindable <see cref="CacheType"/>.</summary>
-    public static readonly BindableProperty CacheTypeProperty = BindableProperty.Create(nameof(CacheType), typeof(SkUiImageCacheType), typeof(SkUiImage), SkUiImageCacheType.All,
+    public static readonly BindableProperty CacheTypeProperty = BindableProperty.Create(nameof(CacheType), typeof(SkUiImageCacheType), BindableDeclaringType, SkUiImageCacheType.All,
         validateValue: SkUiValidate.Defined<SkUiImageCacheType>,
         propertyChanged: (view, _, value) => ((SkUiImage)view).OnOptionsChanged(((SkUiImage)view)._options with { CacheType = (SkUiImageCacheType)value }));
     /// <summary>Bindable <see cref="DownsampleWidth"/>.</summary>
-    public static readonly BindableProperty DownsampleWidthProperty = BindableProperty.Create(nameof(DownsampleWidth), typeof(double), typeof(SkUiImage), 0d,
+    public static readonly BindableProperty DownsampleWidthProperty = BindableProperty.Create(nameof(DownsampleWidth), typeof(double), BindableDeclaringType, 0d,
         validateValue: SkUiValidate.NonNegative,
         propertyChanged: (view, _, value) => ((SkUiImage)view).OnOptionsChanged(((SkUiImage)view)._options with { DownsampleWidth = (double)value }));
     /// <summary>Bindable <see cref="DownsampleHeight"/>.</summary>
-    public static readonly BindableProperty DownsampleHeightProperty = BindableProperty.Create(nameof(DownsampleHeight), typeof(double), typeof(SkUiImage), 0d,
+    public static readonly BindableProperty DownsampleHeightProperty = BindableProperty.Create(nameof(DownsampleHeight), typeof(double), BindableDeclaringType, 0d,
         validateValue: SkUiValidate.NonNegative,
         propertyChanged: (view, _, value) => ((SkUiImage)view).OnOptionsChanged(((SkUiImage)view)._options with { DownsampleHeight = (double)value }));
     /// <summary>Bindable <see cref="DownsampleToViewSize"/>.</summary>
-    public static readonly BindableProperty DownsampleToViewSizeProperty = BindableProperty.Create(nameof(DownsampleToViewSize), typeof(bool), typeof(SkUiImage), false,
+    public static readonly BindableProperty DownsampleToViewSizeProperty = BindableProperty.Create(nameof(DownsampleToViewSize), typeof(bool), BindableDeclaringType, false,
         propertyChanged: (view, _, value) => ((SkUiImage)view).OnDownsampleToViewSizeChanged((bool)value));
     /// <summary>Bindable <see cref="FadeAnimationEnabled"/>.</summary>
-    public static readonly BindableProperty FadeAnimationEnabledProperty = BindableProperty.Create(nameof(FadeAnimationEnabled), typeof(bool), typeof(SkUiImage), false,
+    public static readonly BindableProperty FadeAnimationEnabledProperty = BindableProperty.Create(nameof(FadeAnimationEnabled), typeof(bool), BindableDeclaringType, false,
         propertyChanged: (view, _, value) => ((SkUiImage)view)._fadeAnimationEnabled = (bool)value);
     /// <summary>Bindable <see cref="FadeAnimationDuration"/>.</summary>
-    public static readonly BindableProperty FadeAnimationDurationProperty = BindableProperty.Create(nameof(FadeAnimationDuration), typeof(int?), typeof(SkUiImage), null,
+    public static readonly BindableProperty FadeAnimationDurationProperty = BindableProperty.Create(nameof(FadeAnimationDuration), typeof(int?), BindableDeclaringType, null,
         validateValue: SkUiValidate.OptionalNonNegative,
         propertyChanged: (view, _, value) => ((SkUiImage)view)._fadeAnimationDuration = (int?)value);
     /// <summary>Bindable <see cref="FadeAnimationForCachedImages"/>.</summary>
-    public static readonly BindableProperty FadeAnimationForCachedImagesProperty = BindableProperty.Create(nameof(FadeAnimationForCachedImages), typeof(bool), typeof(SkUiImage), false,
+    public static readonly BindableProperty FadeAnimationForCachedImagesProperty = BindableProperty.Create(nameof(FadeAnimationForCachedImages), typeof(bool), BindableDeclaringType, false,
         propertyChanged: (view, _, value) => ((SkUiImage)view)._fadeAnimationForCachedImages = (bool)value);
     /// <summary>Bindable <see cref="CacheKey"/>.</summary>
-    public static readonly BindableProperty CacheKeyProperty = BindableProperty.Create(nameof(CacheKey), typeof(string), typeof(SkUiImage), null,
+    public static readonly BindableProperty CacheKeyProperty = BindableProperty.Create(nameof(CacheKey), typeof(string), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiImage)view).OnOptionsChanged(((SkUiImage)view)._options with { CacheKey = (string?)value }));
 
     /// <summary>Bindable <see cref="LoadingPlaceholder"/>.</summary>
-    public static readonly BindableProperty LoadingPlaceholderProperty = BindableProperty.Create(nameof(LoadingPlaceholder), typeof(ImageSource), typeof(SkUiImage), null,
+    public static readonly BindableProperty LoadingPlaceholderProperty = BindableProperty.Create(nameof(LoadingPlaceholder), typeof(ImageSource), BindableDeclaringType, null,
         propertyChanged: (view, old, value) => ((SkUiImage)view).OnPlaceholderChanged((ImageSource?)old, (ImageSource?)value));
     /// <summary>Bindable <see cref="ErrorPlaceholder"/>.</summary>
-    public static readonly BindableProperty ErrorPlaceholderProperty = BindableProperty.Create(nameof(ErrorPlaceholder), typeof(ImageSource), typeof(SkUiImage), null,
+    public static readonly BindableProperty ErrorPlaceholderProperty = BindableProperty.Create(nameof(ErrorPlaceholder), typeof(ImageSource), BindableDeclaringType, null,
         propertyChanged: (view, old, value) => ((SkUiImage)view).OnPlaceholderChanged((ImageSource?)old, (ImageSource?)value));
     /// <summary>Bindable <see cref="TransformPlaceholders"/>.</summary>
-    public static readonly BindableProperty TransformPlaceholdersProperty = BindableProperty.Create(nameof(TransformPlaceholders), typeof(bool), typeof(SkUiImage), true,
+    public static readonly BindableProperty TransformPlaceholdersProperty = BindableProperty.Create(nameof(TransformPlaceholders), typeof(bool), BindableDeclaringType, true,
         propertyChanged: (view, _, _) => ((SkUiImage)view).UpdatePlaceholders());
 
     /// <summary>Raised when a load of <see cref="Source"/> starts (also for a memory-cache hit, which finishes at once).</summary>
@@ -188,7 +193,7 @@ public class SkUiImage : SkUiView
     /// <summary>Current asynchronous load, including error-state publication.</summary>
     public Task LoadingTask => Slot.LoadingTask;
     private static readonly BindablePropertyKey IsLoadingPropertyKey =
-        BindableProperty.CreateReadOnly(nameof(IsLoading), typeof(bool), typeof(SkUiImage), false);
+        BindableProperty.CreateReadOnly(nameof(IsLoading), typeof(bool), BindableDeclaringType, false);
 
     /// <summary>Read-only bindable <see cref="IsLoading"/>, as MAUI's, for triggers and bindings.</summary>
     public static readonly BindableProperty IsLoadingProperty = IsLoadingPropertyKey.BindableProperty;
@@ -197,7 +202,7 @@ public class SkUiImage : SkUiView
     public bool IsLoading => Slot.IsLoading;
 
     private static readonly BindablePropertyKey LoadingProgressPropertyKey =
-        BindableProperty.CreateReadOnly(nameof(LoadingProgress), typeof(double), typeof(SkUiImage), 0d);
+        BindableProperty.CreateReadOnly(nameof(LoadingProgress), typeof(double), BindableDeclaringType, 0d);
 
     /// <summary>Read-only bindable <see cref="LoadingProgress"/>, for a progress bar or a trigger.</summary>
     public static readonly BindableProperty LoadingProgressProperty = LoadingProgressPropertyKey.BindableProperty;
@@ -241,7 +246,7 @@ public class SkUiImage : SkUiView
     }
 
     /// <summary>Bindable <see cref="IsOpaque"/>.</summary>
-    public static readonly BindableProperty IsOpaqueProperty = BindableProperty.Create(nameof(IsOpaque), typeof(bool), typeof(SkUiImage), false);
+    public static readonly BindableProperty IsOpaqueProperty = BindableProperty.Create(nameof(IsOpaque), typeof(bool), BindableDeclaringType, false);
 
     /// <summary>
     /// MAUI's hint that the image has no transparent pixels, which its handlers pass to the platform image view. Accepted

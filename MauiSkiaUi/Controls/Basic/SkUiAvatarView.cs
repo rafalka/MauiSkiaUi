@@ -32,6 +32,10 @@ namespace MauiSkiaUi;
 /// </remarks>
 public class SkUiAvatarView : SkUiBorder, ISkUiFontElement
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiAvatarView);
+
     private static readonly Thickness DefaultPadding = new(1);
     // Shared by every avatar with the default border color; never changed.
     private static readonly SolidPaint DefaultBorderPaint = new(Colors.White);
@@ -51,64 +55,64 @@ public class SkUiAvatarView : SkUiBorder, ISkUiFontElement
     private Action<SKCanvas, SkUiAvatarBadgePaint>? _badgePainter;
 
     /// <summary>Bindable <see cref="Text"/>.</summary>
-    public static readonly BindableProperty TextProperty = BindableProperty.Create(nameof(Text), typeof(string), typeof(SkUiAvatarView), SkUiAvatarContent.DefaultText,
+    public static readonly BindableProperty TextProperty = BindableProperty.Create(nameof(Text), typeof(string), BindableDeclaringType, SkUiAvatarContent.DefaultText,
         propertyChanged: (view, _, value) => ((SkUiAvatarView)view).OnTextChanged((string?)value));
     /// <summary>Bindable <see cref="ImageSource"/>.</summary>
-    public static readonly BindableProperty ImageSourceProperty = BindableProperty.Create(nameof(ImageSource), typeof(ImageSource), typeof(SkUiAvatarView), null,
+    public static readonly BindableProperty ImageSourceProperty = BindableProperty.Create(nameof(ImageSource), typeof(ImageSource), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiAvatarView)view).OnImageSourceChanged((ImageSource?)value));
     /// <summary>Bindable <see cref="TextColor"/>.</summary>
-    public static readonly BindableProperty TextColorProperty = BindableProperty.Create(nameof(TextColor), typeof(Color), typeof(SkUiAvatarView), null,
+    public static readonly BindableProperty TextColorProperty = BindableProperty.Create(nameof(TextColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiAvatarView)view).OnTextColorChanged((Color?)value));
     /// <summary>Bindable <see cref="TextTransform"/>.</summary>
-    public static readonly BindableProperty TextTransformProperty = BindableProperty.Create(nameof(TextTransform), typeof(TextTransform), typeof(SkUiAvatarView), TextTransform.Default,
+    public static readonly BindableProperty TextTransformProperty = BindableProperty.Create(nameof(TextTransform), typeof(TextTransform), BindableDeclaringType, TextTransform.Default,
         validateValue: SkUiValidate.Defined<TextTransform>,
         propertyChanged: (view, _, value) => ((SkUiAvatarView)view).OnTextTransformChanged((TextTransform)value));
     /// <summary>Bindable <see cref="FontFamily"/>.</summary>
-    public static readonly BindableProperty FontFamilyProperty = BindableProperty.Create(nameof(FontFamily), typeof(string), typeof(SkUiAvatarView), null,
+    public static readonly BindableProperty FontFamilyProperty = BindableProperty.Create(nameof(FontFamily), typeof(string), BindableDeclaringType, null,
         propertyChanged: (view, _, _) => ((SkUiAvatarView)view).OnFontChanged());
     /// <summary>Bindable <see cref="FontAttributes"/>.</summary>
-    public static readonly BindableProperty FontAttributesProperty = BindableProperty.Create(nameof(FontAttributes), typeof(FontAttributes), typeof(SkUiAvatarView), FontAttributes.None,
+    public static readonly BindableProperty FontAttributesProperty = BindableProperty.Create(nameof(FontAttributes), typeof(FontAttributes), BindableDeclaringType, FontAttributes.None,
         validateValue: SkUiValidate.Flags<FontAttributes>,
         propertyChanged: (view, _, _) => ((SkUiAvatarView)view).OnFontChanged());
     /// <summary>Bindable <see cref="FontSize"/>.</summary>
-    public static readonly BindableProperty FontSizeProperty = BindableProperty.Create(nameof(FontSize), typeof(double), typeof(SkUiAvatarView), -1d,
+    public static readonly BindableProperty FontSizeProperty = BindableProperty.Create(nameof(FontSize), typeof(double), BindableDeclaringType, -1d,
         validateValue: (_, value) => value is double size && double.IsFinite(size) && size is < 0 or > 0,
         propertyChanged: (view, _, value) => ((SkUiAvatarView)view).OnFontSizeChanged((double)value));
     /// <summary>Bindable <see cref="FontAutoScalingEnabled"/>.</summary>
-    public static readonly BindableProperty FontAutoScalingEnabledProperty = BindableProperty.Create(nameof(FontAutoScalingEnabled), typeof(bool), typeof(SkUiAvatarView), true,
+    public static readonly BindableProperty FontAutoScalingEnabledProperty = BindableProperty.Create(nameof(FontAutoScalingEnabled), typeof(bool), BindableDeclaringType, true,
         propertyChanged: (view, _, value) => ((SkUiAvatarView)view).OnFontAutoScalingEnabledChanged((bool)value));
     /// <summary>Bindable <see cref="CharacterSpacing"/>.</summary>
-    public static readonly BindableProperty CharacterSpacingProperty = BindableProperty.Create(nameof(CharacterSpacing), typeof(double), typeof(SkUiAvatarView), 0d,
+    public static readonly BindableProperty CharacterSpacingProperty = BindableProperty.Create(nameof(CharacterSpacing), typeof(double), BindableDeclaringType, 0d,
         validateValue: SkUiValidate.Finite,
         propertyChanged: (view, _, value) => ((SkUiAvatarView)view).OnCharacterSpacingChanged((double)value));
     /// <summary>Bindable <see cref="BorderColor"/>.</summary>
-    public static readonly BindableProperty BorderColorProperty = BindableProperty.Create(nameof(BorderColor), typeof(Color), typeof(SkUiAvatarView), null,
+    public static readonly BindableProperty BorderColorProperty = BindableProperty.Create(nameof(BorderColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiAvatarView)view).OnBorderColorChanged((Color?)value));
     /// <summary>Bindable <see cref="BorderWidth"/>.</summary>
-    public static readonly BindableProperty BorderWidthProperty = BindableProperty.Create(nameof(BorderWidth), typeof(double), typeof(SkUiAvatarView), 1d,
+    public static readonly BindableProperty BorderWidthProperty = BindableProperty.Create(nameof(BorderWidth), typeof(double), BindableDeclaringType, 1d,
         validateValue: SkUiValidate.NonNegative,
         propertyChanged: (view, _, value) => ((SkUiAvatarView)view).OnBorderWidthChanged((double)value));
     /// <summary>Bindable <see cref="Initials"/>.</summary>
-    public static readonly BindableProperty InitialsProperty = BindableProperty.Create(nameof(Initials), typeof(SkUiAvatarInitials), typeof(SkUiAvatarView), SkUiAvatarInitials.None,
+    public static readonly BindableProperty InitialsProperty = BindableProperty.Create(nameof(Initials), typeof(SkUiAvatarInitials), BindableDeclaringType, SkUiAvatarInitials.None,
         validateValue: SkUiValidate.Defined<SkUiAvatarInitials>,
         propertyChanged: (view, _, value) => ((SkUiAvatarView)view).OnInitialsChanged((SkUiAvatarInitials)value));
     /// <summary>Bindable <see cref="AvatarColorMode"/>.</summary>
-    public static readonly BindableProperty AvatarColorModeProperty = BindableProperty.Create(nameof(AvatarColorMode), typeof(SkUiAvatarColorMode), typeof(SkUiAvatarView), SkUiAvatarColorMode.Default,
+    public static readonly BindableProperty AvatarColorModeProperty = BindableProperty.Create(nameof(AvatarColorMode), typeof(SkUiAvatarColorMode), BindableDeclaringType, SkUiAvatarColorMode.Default,
         validateValue: SkUiValidate.Defined<SkUiAvatarColorMode>,
         propertyChanged: (view, _, value) => ((SkUiAvatarView)view).OnAvatarColorModeChanged((SkUiAvatarColorMode)value));
     /// <summary>Bindable <see cref="Aspect"/>.</summary>
-    public static readonly BindableProperty AspectProperty = BindableProperty.Create(nameof(Aspect), typeof(Aspect), typeof(SkUiAvatarView), Aspect.AspectFill,
+    public static readonly BindableProperty AspectProperty = BindableProperty.Create(nameof(Aspect), typeof(Aspect), BindableDeclaringType, Aspect.AspectFill,
         validateValue: SkUiValidate.Defined<Aspect>,
         propertyChanged: (view, _, value) => ((SkUiAvatarView)view).OnAspectChanged((Aspect)value));
     /// <summary>Bindable <see cref="BadgeColor"/>.</summary>
-    public static readonly BindableProperty BadgeColorProperty = BindableProperty.Create(nameof(BadgeColor), typeof(Color), typeof(SkUiAvatarView), null,
+    public static readonly BindableProperty BadgeColorProperty = BindableProperty.Create(nameof(BadgeColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiAvatarView)view).OnBadgeColorChanged((Color?)value));
     /// <summary>Bindable <see cref="BadgePosition"/>.</summary>
-    public static readonly BindableProperty BadgePositionProperty = BindableProperty.Create(nameof(BadgePosition), typeof(SkUiAvatarBadgePosition), typeof(SkUiAvatarView), SkUiAvatarBadgePosition.BottomRight,
+    public static readonly BindableProperty BadgePositionProperty = BindableProperty.Create(nameof(BadgePosition), typeof(SkUiAvatarBadgePosition), BindableDeclaringType, SkUiAvatarBadgePosition.BottomRight,
         validateValue: SkUiValidate.Defined<SkUiAvatarBadgePosition>,
         propertyChanged: (view, _, value) => ((SkUiAvatarView)view).OnBadgePositionChanged((SkUiAvatarBadgePosition)value));
     /// <summary>Bindable <see cref="BadgeBorderColor"/>.</summary>
-    public static readonly BindableProperty BadgeBorderColorProperty = BindableProperty.Create(nameof(BadgeBorderColor), typeof(Color), typeof(SkUiAvatarView), null,
+    public static readonly BindableProperty BadgeBorderColorProperty = BindableProperty.Create(nameof(BadgeBorderColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiAvatarView)view).OnBadgeBorderColorChanged((Color?)value));
 
     /// <summary>Creates an avatar showing <c>"?"</c>, centered, as the toolkit's.</summary>

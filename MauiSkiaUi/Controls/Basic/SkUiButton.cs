@@ -10,6 +10,10 @@ namespace MauiSkiaUi;
 /// </summary>
 public class SkUiButton : SkUiLabel, SkUiButtonImageLayout.IText
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiButton);
+
     private ICommand? _command;
     private Color? _fillColor; // null: the scheme's button fill
     private Color? _disabledFillColor;
@@ -23,7 +27,7 @@ public class SkUiButton : SkUiLabel, SkUiButtonImageLayout.IText
     internal static readonly Button.ButtonContentLayout DefaultContentLayout = new(Button.ButtonContentLayout.ImagePosition.Left, 10);
 
     private static readonly BindablePropertyKey IsPressedPropertyKey =
-        BindableProperty.CreateReadOnly(nameof(IsPressed), typeof(bool), typeof(SkUiButton), false);
+        BindableProperty.CreateReadOnly(nameof(IsPressed), typeof(bool), BindableDeclaringType, false);
 
     /// <summary>
     /// Read-only bindable <see cref="SkUiView.IsPressed"/>, as MAUI's, for triggers and bindings: set once per press and release.
@@ -31,20 +35,20 @@ public class SkUiButton : SkUiLabel, SkUiButtonImageLayout.IText
     public static readonly BindableProperty IsPressedProperty = IsPressedPropertyKey.BindableProperty;
 
     /// <summary>Bindable command executed on a valid release.</summary>
-    public static readonly BindableProperty CommandProperty = BindableProperty.Create(nameof(Command), typeof(ICommand), typeof(SkUiButton), null, propertyChanged: (view, _, value) => ((SkUiButton)view).OnCommandChanged((ICommand?)value));
+    public static readonly BindableProperty CommandProperty = BindableProperty.Create(nameof(Command), typeof(ICommand), BindableDeclaringType, null, propertyChanged: (view, _, value) => ((SkUiButton)view).OnCommandChanged((ICommand?)value));
     /// <summary>Bindable command argument.</summary>
-    public static readonly BindableProperty CommandParameterProperty = BindableProperty.Create(nameof(CommandParameter), typeof(object), typeof(SkUiButton), null, propertyChanged: (view, _, _) => ((SkUiButton)view).UpdateState());
+    public static readonly BindableProperty CommandParameterProperty = BindableProperty.Create(nameof(CommandParameter), typeof(object), BindableDeclaringType, null, propertyChanged: (view, _, _) => ((SkUiButton)view).UpdateState());
     /// <summary>Bindable button fill.</summary>
-    public static readonly BindableProperty FillColorProperty = BindableProperty.Create(nameof(FillColor), typeof(Color), typeof(SkUiButton), null,
+    public static readonly BindableProperty FillColorProperty = BindableProperty.Create(nameof(FillColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiButton)view).OnFillColorChanged((Color?)value));
     /// <summary>Bindable <see cref="DisabledFillColor"/>.</summary>
-    public static readonly BindableProperty DisabledFillColorProperty = BindableProperty.Create(nameof(DisabledFillColor), typeof(Color), typeof(SkUiButton), null,
+    public static readonly BindableProperty DisabledFillColorProperty = BindableProperty.Create(nameof(DisabledFillColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiButton)view).OnDisabledFillColorChanged((Color?)value));
     /// <summary>Bindable <see cref="ImageSource"/>.</summary>
-    public static readonly BindableProperty ImageSourceProperty = BindableProperty.Create(nameof(ImageSource), typeof(ImageSource), typeof(SkUiButton), null,
+    public static readonly BindableProperty ImageSourceProperty = BindableProperty.Create(nameof(ImageSource), typeof(ImageSource), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiButton)view).OnImageSourceChanged((ImageSource?)value));
     /// <summary>Bindable <see cref="ContentLayout"/> (MAUI's default: the image on the left, 10 DIPs from the text).</summary>
-    public static readonly BindableProperty ContentLayoutProperty = BindableProperty.Create(nameof(ContentLayout), typeof(Button.ButtonContentLayout), typeof(SkUiButton), DefaultContentLayout,
+    public static readonly BindableProperty ContentLayoutProperty = BindableProperty.Create(nameof(ContentLayout), typeof(Button.ButtonContentLayout), BindableDeclaringType, DefaultContentLayout,
         validateValue: SkUiValidate.NotNull,
         propertyChanged: (view, _, value) => ((SkUiButton)view).OnContentLayoutChanged((Button.ButtonContentLayout)value));
 

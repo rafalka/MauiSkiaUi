@@ -1,5 +1,6 @@
 using System.Windows.Input;
 using MauiSkiaUi.Rendering;
+using System.Diagnostics.CodeAnalysis;
 
 namespace MauiSkiaUi;
 
@@ -14,6 +15,10 @@ namespace MauiSkiaUi;
 /// </summary>
 public class SkUiTileLayout : SkUiLayout
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiTileLayout);
+
     /// <summary>The default <see cref="TileSize"/>, in DIPs.</summary>
     public const double DefaultTileSize = 120;
 
@@ -28,45 +33,45 @@ public class SkUiTileLayout : SkUiLayout
     private SkUiTileRenderSet _rendered;
 
     /// <summary>Bindable property for <see cref="TileSize"/>.</summary>
-    public static readonly BindableProperty TileSizeProperty = BindableProperty.Create(nameof(TileSize), typeof(double), typeof(SkUiTileLayout),
+    public static readonly BindableProperty TileSizeProperty = BindableProperty.Create(nameof(TileSize), typeof(double), BindableDeclaringType,
         DefaultTileSize, validateValue: SkUiValidate.FinitePositive,
         propertyChanged: (view, _, value) => ((SkUiTileLayout)view).OnOptionChanged(ref ((SkUiTileLayout)view)._tileSize, (double)value));
 
     /// <summary>Bindable property for <see cref="MinimumTileSize"/>.</summary>
     public static readonly BindableProperty MinimumTileSizeProperty = BindableProperty.Create(nameof(MinimumTileSize), typeof(double),
-        typeof(SkUiTileLayout), 0d, validateValue: SkUiValidate.NonNegative,
+        BindableDeclaringType, 0d, validateValue: SkUiValidate.NonNegative,
         propertyChanged: (view, _, value) => ((SkUiTileLayout)view).OnOptionChanged(ref ((SkUiTileLayout)view)._minimumTileSize, (double)value));
 
     /// <summary>Bindable property for <see cref="TileAspectRatio"/>.</summary>
     public static readonly BindableProperty TileAspectRatioProperty = BindableProperty.Create(nameof(TileAspectRatio), typeof(double),
-        typeof(SkUiTileLayout), 1d, validateValue: SkUiValidate.FinitePositive,
+        BindableDeclaringType, 1d, validateValue: SkUiValidate.FinitePositive,
         propertyChanged: (view, _, value) => ((SkUiTileLayout)view).OnOptionChanged(ref ((SkUiTileLayout)view)._aspectRatio, (double)value));
 
     /// <summary>Bindable property for <see cref="ColumnSpacing"/>.</summary>
     public static readonly BindableProperty ColumnSpacingProperty = BindableProperty.Create(nameof(ColumnSpacing), typeof(double),
-        typeof(SkUiTileLayout), 0d, validateValue: SkUiValidate.NonNegative,
+        BindableDeclaringType, 0d, validateValue: SkUiValidate.NonNegative,
         propertyChanged: (view, _, value) => ((SkUiTileLayout)view).OnOptionChanged(ref ((SkUiTileLayout)view)._columnSpacing, (double)value));
 
     /// <summary>Bindable property for <see cref="RowSpacing"/>.</summary>
     public static readonly BindableProperty RowSpacingProperty = BindableProperty.Create(nameof(RowSpacing), typeof(double),
-        typeof(SkUiTileLayout), 0d, validateValue: SkUiValidate.NonNegative,
+        BindableDeclaringType, 0d, validateValue: SkUiValidate.NonNegative,
         propertyChanged: (view, _, value) => ((SkUiTileLayout)view).OnOptionChanged(ref ((SkUiTileLayout)view)._rowSpacing, (double)value));
 
     /// <summary>Bindable property for <see cref="MaximumRows"/>.</summary>
-    public static readonly BindableProperty MaximumRowsProperty = BindableProperty.Create(nameof(MaximumRows), typeof(int), typeof(SkUiTileLayout),
+    public static readonly BindableProperty MaximumRowsProperty = BindableProperty.Create(nameof(MaximumRows), typeof(int), BindableDeclaringType,
         -1, validateValue: SkUiValidate.RowLimit,
         propertyChanged: (view, _, value) => ((SkUiTileLayout)view).OnMaximumRowsChanged((int)value));
 
     /// <summary>Bindable property for <see cref="OverflowTemplate"/>.</summary>
     public static readonly BindableProperty OverflowTemplateProperty = BindableProperty.Create(nameof(OverflowTemplate), typeof(DataTemplate),
-        typeof(SkUiTileLayout), propertyChanged: (view, _, _) => ((SkUiTileLayout)view).OnOverflowTemplateChanged());
+        BindableDeclaringType, propertyChanged: (view, _, _) => ((SkUiTileLayout)view).OnOverflowTemplateChanged());
 
     /// <summary>Bindable property for <see cref="OverflowCommand"/>.</summary>
-    public static readonly BindableProperty OverflowCommandProperty = BindableProperty.Create(nameof(OverflowCommand), typeof(ICommand), typeof(SkUiTileLayout));
+    public static readonly BindableProperty OverflowCommandProperty = BindableProperty.Create(nameof(OverflowCommand), typeof(ICommand), BindableDeclaringType);
 
     /// <summary>Bindable property for <see cref="OverflowCommandParameter"/>.</summary>
     public static readonly BindableProperty OverflowCommandParameterProperty = BindableProperty.Create(nameof(OverflowCommandParameter), typeof(object),
-        typeof(SkUiTileLayout));
+        BindableDeclaringType);
 
     /// <summary>The largest tile, in DIPs (default 120): the columns are the fewest whose tiles are at most this wide.</summary>
     public double TileSize { get => (double)GetValue(TileSizeProperty); set => SetValue(TileSizeProperty, value); }

@@ -36,7 +36,7 @@ public partial class SkUiCollectionView
 
     /// <summary>Bindable property for <see cref="IsExtendedSelectionEnabled"/>.</summary>
     public static readonly BindableProperty IsExtendedSelectionEnabledProperty = BindableProperty.Create(nameof(IsExtendedSelectionEnabled),
-        typeof(bool), typeof(SkUiCollectionView), false,
+        typeof(bool), BindableDeclaringType, false,
         propertyChanged: (view, _, value) => ((SkUiCollectionView)view)._extendedSelection = (bool)value);
 
     /// <summary>

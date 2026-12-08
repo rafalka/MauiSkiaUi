@@ -16,13 +16,13 @@ public partial class SkUiPicker
     public const string DefaultSelectedTextSeparator = ", ";
 
     /// <summary>Bindable property for <see cref="SelectionMode"/>.</summary>
-    public static readonly BindableProperty SelectionModeProperty = BindableProperty.Create(nameof(SelectionMode), typeof(SkUiSelectionMode), typeof(SkUiPicker),
+    public static readonly BindableProperty SelectionModeProperty = BindableProperty.Create(nameof(SelectionMode), typeof(SkUiSelectionMode), BindableDeclaringType,
         SkUiSelectionMode.Single,
         validateValue: (_, value) => (SkUiSelectionMode)value is SkUiSelectionMode.Single or SkUiSelectionMode.Multiple,
         propertyChanged: (view, _, value) => ((SkUiPicker)view).OnSelectionModeChanged((SkUiSelectionMode)value));
 
     /// <summary>Bindable property for <see cref="SelectedItems"/>.</summary>
-    public static readonly BindableProperty SelectedItemsProperty = BindableProperty.Create(nameof(SelectedItems), typeof(IList<object>), typeof(SkUiPicker), null,
+    public static readonly BindableProperty SelectedItemsProperty = BindableProperty.Create(nameof(SelectedItems), typeof(IList<object>), BindableDeclaringType, null,
         BindingMode.OneWay,
         defaultValueCreator: bindable =>
         {
@@ -37,7 +37,7 @@ public partial class SkUiPicker
         propertyChanged: (view, _, value) => ((SkUiPicker)view).OnSelectedItemsChanged((IList<object>?)value));
 
     /// <summary>Bindable property for <see cref="IsPopupClosedOnSelection"/>.</summary>
-    public static readonly BindableProperty IsPopupClosedOnSelectionProperty = BindableProperty.Create(nameof(IsPopupClosedOnSelection), typeof(bool), typeof(SkUiPicker), false);
+    public static readonly BindableProperty IsPopupClosedOnSelectionProperty = BindableProperty.Create(nameof(IsPopupClosedOnSelection), typeof(bool), BindableDeclaringType, false);
 
     /// <summary>
     /// With several choices (and <see cref="SkUiPickerUpdateMode.Immediately"/>): whether the list closes after each toggled row, as
@@ -51,11 +51,11 @@ public partial class SkUiPicker
 
     /// <summary>Bindable property for <see cref="SelectedItemsDisplay"/>.</summary>
     public static readonly BindableProperty SelectedItemsDisplayProperty = BindableProperty.Create(nameof(SelectedItemsDisplay), typeof(SkUiSelectedItemsDisplay),
-        typeof(SkUiPicker), SkUiSelectedItemsDisplay.Text, validateValue: (_, value) => Enum.IsDefined((SkUiSelectedItemsDisplay)value),
+        BindableDeclaringType, SkUiSelectedItemsDisplay.Text, validateValue: (_, value) => Enum.IsDefined((SkUiSelectedItemsDisplay)value),
         propertyChanged: (view, _, _) => ((SkUiPicker)view).UpdateMultipleState());
 
     /// <summary>Bindable property for <see cref="MaxTokenLines"/>.</summary>
-    public static readonly BindableProperty MaxTokenLinesProperty = BindableProperty.Create(nameof(MaxTokenLines), typeof(int), typeof(SkUiPicker), -1,
+    public static readonly BindableProperty MaxTokenLinesProperty = BindableProperty.Create(nameof(MaxTokenLines), typeof(int), BindableDeclaringType, -1,
         validateValue: (_, value) => (int)value is -1 or > 0,
         propertyChanged: (view, _, value) => ((SkUiPicker)view).OnMaxTokenLinesChanged((int)value));
 
@@ -103,10 +103,10 @@ public partial class SkUiPicker
     }
 
     /// <summary>Bindable property for <see cref="IsSelectAllVisible"/>.</summary>
-    public static readonly BindableProperty IsSelectAllVisibleProperty = BindableProperty.Create(nameof(IsSelectAllVisible), typeof(bool), typeof(SkUiPicker), false);
+    public static readonly BindableProperty IsSelectAllVisibleProperty = BindableProperty.Create(nameof(IsSelectAllVisible), typeof(bool), BindableDeclaringType, false);
 
     /// <summary>Bindable property for <see cref="SelectAllText"/>.</summary>
-    public static readonly BindableProperty SelectAllTextProperty = BindableProperty.Create(nameof(SelectAllText), typeof(string), typeof(SkUiPicker), null);
+    public static readonly BindableProperty SelectAllTextProperty = BindableProperty.Create(nameof(SelectAllText), typeof(string), BindableDeclaringType, null);
 
     /// <summary>
     /// With several choices: whether a "Select all" row shows above the rows, a check box that is checked when every item that can
@@ -125,12 +125,12 @@ public partial class SkUiPicker
     public SkUiPicker SetSelectAllText(string? value) { SelectAllText = value; return this; }
 
     /// <summary>Bindable property for <see cref="SelectedTextSeparator"/>.</summary>
-    public static readonly BindableProperty SelectedTextSeparatorProperty = BindableProperty.Create(nameof(SelectedTextSeparator), typeof(string), typeof(SkUiPicker),
+    public static readonly BindableProperty SelectedTextSeparatorProperty = BindableProperty.Create(nameof(SelectedTextSeparator), typeof(string), BindableDeclaringType,
         DefaultSelectedTextSeparator, validateValue: SkUiValidate.NotNull,
         propertyChanged: (view, _, _) => ((SkUiPicker)view).UpdateMultipleState());
 
     /// <summary>Bindable property for <see cref="SelectedCountFormat"/>.</summary>
-    public static readonly BindableProperty SelectedCountFormatProperty = BindableProperty.Create(nameof(SelectedCountFormat), typeof(string), typeof(SkUiPicker), null,
+    public static readonly BindableProperty SelectedCountFormatProperty = BindableProperty.Create(nameof(SelectedCountFormat), typeof(string), BindableDeclaringType, null,
         propertyChanged: (view, _, _) => ((SkUiPicker)view).UpdateMultipleState());
 
     /// <summary>

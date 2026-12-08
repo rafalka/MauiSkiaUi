@@ -1,5 +1,6 @@
 using System.Windows.Input;
 using MauiSkiaUi.Rendering;
+using System.Diagnostics.CodeAnalysis;
 
 namespace MauiSkiaUi;
 
@@ -29,6 +30,10 @@ public sealed class SkUiExpandedChangedEventArgs(bool isExpanded) : EventArgs
 [ContentProperty(nameof(Content))]
 public class SkUiExpander : SkUiView, ISkUiPadded
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiExpander);
+
     /// <summary>Bindable property for <see cref="CascadeInputTransparent"/>.</summary>
     public static readonly BindableProperty CascadeInputTransparentProperty = CascadeInputTransparentShared;
 
@@ -69,7 +74,7 @@ public class SkUiExpander : SkUiView, ISkUiPadded
 
     /// <summary>Bindable <see cref="Header"/>.</summary>
     public static readonly BindableProperty HeaderProperty = BindableProperty.Create(
-        nameof(Header), typeof(ISkUiView), typeof(SkUiExpander), null,
+        nameof(Header), typeof(ISkUiView), BindableDeclaringType, null,
         validateValue: (bindable, value) =>
         {
             if (value is ISkUiView child && !ReferenceEquals(((SkUiExpander)bindable).Header, child))
@@ -80,7 +85,7 @@ public class SkUiExpander : SkUiView, ISkUiPadded
 
     /// <summary>Bindable <see cref="Content"/>.</summary>
     public static readonly BindableProperty ContentProperty = BindableProperty.Create(
-        nameof(Content), typeof(ISkUiView), typeof(SkUiExpander), null,
+        nameof(Content), typeof(ISkUiView), BindableDeclaringType, null,
         validateValue: (bindable, value) =>
         {
             if (value is ISkUiView child && !ReferenceEquals(((SkUiExpander)bindable).Content, child))
@@ -91,46 +96,46 @@ public class SkUiExpander : SkUiView, ISkUiPadded
 
     /// <summary>Bindable <see cref="ContentTemplate"/>.</summary>
     public static readonly BindableProperty ContentTemplateProperty = BindableProperty.Create(
-        nameof(ContentTemplate), typeof(DataTemplate), typeof(SkUiExpander), null,
+        nameof(ContentTemplate), typeof(DataTemplate), BindableDeclaringType, null,
         propertyChanged: (bindable, _, _) => ((SkUiExpander)bindable).OnContentTemplateChanged());
 
     /// <summary>Bindable <see cref="IsExpanded"/> (two-way by default: a header tap changes it).</summary>
     public static readonly BindableProperty IsExpandedProperty = BindableProperty.Create(
-        nameof(IsExpanded), typeof(bool), typeof(SkUiExpander), false, BindingMode.TwoWay,
+        nameof(IsExpanded), typeof(bool), BindableDeclaringType, false, BindingMode.TwoWay,
         propertyChanged: (bindable, _, newValue) => ((SkUiExpander)bindable).OnIsExpandedChanged((bool)newValue));
 
     /// <summary>Bindable <see cref="Direction"/>.</summary>
     public static readonly BindableProperty DirectionProperty = BindableProperty.Create(
-        nameof(Direction), typeof(SkUiExpandDirection), typeof(SkUiExpander), SkUiExpandDirection.Down,
+        nameof(Direction), typeof(SkUiExpandDirection), BindableDeclaringType, SkUiExpandDirection.Down,
         validateValue: (_, value) => Enum.IsDefined((SkUiExpandDirection)value),
         propertyChanged: (bindable, _, newValue) => ((SkUiExpander)bindable).OnDirectionChanged((SkUiExpandDirection)newValue));
 
     /// <summary>Bindable <see cref="Command"/>.</summary>
     public static readonly BindableProperty CommandProperty = BindableProperty.Create(
-        nameof(Command), typeof(ICommand), typeof(SkUiExpander));
+        nameof(Command), typeof(ICommand), BindableDeclaringType);
 
     /// <summary>Bindable <see cref="CommandParameter"/>.</summary>
     public static readonly BindableProperty CommandParameterProperty = BindableProperty.Create(
-        nameof(CommandParameter), typeof(object), typeof(SkUiExpander));
+        nameof(CommandParameter), typeof(object), BindableDeclaringType);
 
     /// <summary>Bindable <see cref="LazyContentExpansion"/>.</summary>
     public static readonly BindableProperty LazyContentExpansionProperty = BindableProperty.Create(
-        nameof(LazyContentExpansion), typeof(bool), typeof(SkUiExpander), false,
+        nameof(LazyContentExpansion), typeof(bool), BindableDeclaringType, false,
         propertyChanged: (bindable, _, newValue) => ((SkUiExpander)bindable).OnLazyContentExpansionChanged((bool)newValue));
 
     /// <summary>Bindable <see cref="AnimationLength"/>.</summary>
     public static readonly BindableProperty AnimationLengthProperty = BindableProperty.Create(
-        nameof(AnimationLength), typeof(uint), typeof(SkUiExpander), 0u,
+        nameof(AnimationLength), typeof(uint), BindableDeclaringType, 0u,
         propertyChanged: (bindable, _, newValue) => ((SkUiExpander)bindable)._animationLength = (uint)newValue);
 
     /// <summary>Bindable <see cref="AnimationEasing"/> (XAML: an easing name, e.g. <c>"SpringOut"</c>).</summary>
     public static readonly BindableProperty AnimationEasingProperty = BindableProperty.Create(
-        nameof(AnimationEasing), typeof(Easing), typeof(SkUiExpander), Easing.CubicInOut,
+        nameof(AnimationEasing), typeof(Easing), BindableDeclaringType, Easing.CubicInOut,
         propertyChanged: (bindable, _, newValue) => ((SkUiExpander)bindable)._animationEasing = (Easing?)newValue);
 
     /// <summary>Bindable <see cref="Padding"/>.</summary>
     public static readonly BindableProperty PaddingProperty = BindableProperty.Create(
-        nameof(Padding), typeof(Thickness), typeof(SkUiExpander), default(Thickness),
+        nameof(Padding), typeof(Thickness), BindableDeclaringType, default(Thickness),
         propertyChanged: (bindable, _, newValue) => ((SkUiExpander)bindable).OnPaddingChanged((Thickness)newValue));
 
     /// <summary>Creates a collapsed expander (GPU-backed when it is a surface of its own, as content views are).</summary>

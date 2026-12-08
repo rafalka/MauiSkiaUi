@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using SkiaSharp;
+using System.Diagnostics.CodeAnalysis;
 
 namespace MauiSkiaUi;
 
@@ -13,6 +14,10 @@ namespace MauiSkiaUi;
 [ContentProperty(nameof(Content))]
 public class SkUiContentView : SkUiView, ISkUiTemplatedContent, ISkUiPadded
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiContentView);
+
     /// <summary>Bindable property for <see cref="CascadeInputTransparent"/>.</summary>
     public static readonly BindableProperty CascadeInputTransparentProperty = CascadeInputTransparentShared;
 
@@ -60,7 +65,7 @@ public class SkUiContentView : SkUiView, ISkUiTemplatedContent, ISkUiPadded
     private List<SkUiContentPresenter>? _presenters;
 
     /// <summary>Bindable inset around content.</summary>
-    public static readonly BindableProperty PaddingProperty = BindableProperty.Create(nameof(Padding), typeof(Thickness), typeof(SkUiContentView), default(Thickness),
+    public static readonly BindableProperty PaddingProperty = BindableProperty.Create(nameof(Padding), typeof(Thickness), BindableDeclaringType, default(Thickness),
         propertyChanged: (view, _, value) => ((SkUiContentView)view).OnPaddingChanged((Thickness)value),
         coerceValue: (view, value) => ((SkUiContentView)view).OnSetOrCleared(PaddingProperty!, value)); // runs once the field is set
     /// <summary>Inset around the hosted content.</summary>
@@ -84,7 +89,7 @@ public class SkUiContentView : SkUiView, ISkUiTemplatedContent, ISkUiPadded
 
     /// <summary>The bindable single-child content property.</summary>
     public static readonly BindableProperty ContentProperty = BindableProperty.Create(
-        nameof(Content), typeof(ISkUiView), typeof(SkUiContentView), null,
+        nameof(Content), typeof(ISkUiView), BindableDeclaringType, null,
         validateValue: (bindable, value) =>
         {
             if (value is ISkUiView child && !ReferenceEquals(((SkUiContentView)bindable).Content, child))
@@ -95,18 +100,18 @@ public class SkUiContentView : SkUiView, ISkUiTemplatedContent, ISkUiPadded
 
     /// <summary>Bindable <see cref="ContentTemplate"/>.</summary>
     public static readonly BindableProperty ContentTemplateProperty = BindableProperty.Create(
-        nameof(ContentTemplate), typeof(DataTemplate), typeof(SkUiContentView), null,
+        nameof(ContentTemplate), typeof(DataTemplate), BindableDeclaringType, null,
         propertyChanged: (bindable, _, _) => ((SkUiContentView)bindable).OnContentTemplateChanged());
 
     private static readonly BindablePropertyKey IsContentLoadedPropertyKey = BindableProperty.CreateReadOnly(
-        nameof(IsContentLoaded), typeof(bool), typeof(SkUiContentView), true);
+        nameof(IsContentLoaded), typeof(bool), BindableDeclaringType, true);
 
     /// <summary>Bindable read-only <see cref="IsContentLoaded"/> (for triggers).</summary>
     public static readonly BindableProperty IsContentLoadedProperty = IsContentLoadedPropertyKey.BindableProperty;
 
     /// <summary>Bindable <see cref="ControlTemplate"/>.</summary>
     public static readonly BindableProperty ControlTemplateProperty = BindableProperty.Create(
-        nameof(ControlTemplate), typeof(ControlTemplate), typeof(SkUiContentView), null,
+        nameof(ControlTemplate), typeof(ControlTemplate), BindableDeclaringType, null,
         propertyChanged: (bindable, _, newValue) => ((SkUiContentView)bindable).OnControlTemplateChanged((ControlTemplate?)newValue));
 
     /// <summary>Creates a GPU-backed composition root when used in the MAUI visual tree.</summary>

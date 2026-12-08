@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace MauiSkiaUi;
 
 /// <summary>
@@ -7,16 +9,20 @@ namespace MauiSkiaUi;
 /// </summary>
 public class SkUiWrapLayout : SkUiLayout
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiWrapLayout);
+
     private double _spacing;
     private double _rowSpacing;
     private SkUiWrapState _state;
 
     /// <summary>Bindable gap between items in a row, in DIPs.</summary>
-    public static readonly BindableProperty SpacingProperty = BindableProperty.Create(nameof(Spacing), typeof(double), typeof(SkUiWrapLayout), 0d,
+    public static readonly BindableProperty SpacingProperty = BindableProperty.Create(nameof(Spacing), typeof(double), BindableDeclaringType, 0d,
         validateValue: SkUiValidate.NonNegative,
         propertyChanged: (view, _, value) => ((SkUiWrapLayout)view).OnSpacingChanged((double)value));
     /// <summary>Bindable gap between rows, in DIPs.</summary>
-    public static readonly BindableProperty RowSpacingProperty = BindableProperty.Create(nameof(RowSpacing), typeof(double), typeof(SkUiWrapLayout), 0d,
+    public static readonly BindableProperty RowSpacingProperty = BindableProperty.Create(nameof(RowSpacing), typeof(double), BindableDeclaringType, 0d,
         validateValue: SkUiValidate.NonNegative,
         propertyChanged: (view, _, value) => ((SkUiWrapLayout)view).OnRowSpacingChanged((double)value));
 

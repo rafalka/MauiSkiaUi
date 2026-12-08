@@ -21,11 +21,11 @@ public partial class SkUiView : ISkUiAccessibleNode
     }
 
     /// <summary>Bindable <see cref="IsTabStop"/>.</summary>
-    public static readonly BindableProperty IsTabStopProperty = BindableProperty.Create(nameof(IsTabStop), typeof(bool), typeof(SkUiView), true,
+    public static readonly BindableProperty IsTabStopProperty = BindableProperty.Create(nameof(IsTabStop), typeof(bool), BindableDeclaringType, true,
         propertyChanged: (view, _, _) => SkUiFocusManager.ValidateAll());
 
     /// <summary>Bindable <see cref="IsAccessibilityEnabled"/>.</summary>
-    public static readonly BindableProperty IsAccessibilityEnabledProperty = BindableProperty.Create(nameof(IsAccessibilityEnabled), typeof(bool), typeof(SkUiView), true,
+    public static readonly BindableProperty IsAccessibilityEnabledProperty = BindableProperty.Create(nameof(IsAccessibilityEnabled), typeof(bool), BindableDeclaringType, true,
         propertyChanged: (view, _, _) =>
         {
             SkUiFocusManager.ValidateAll();
@@ -50,7 +50,7 @@ public partial class SkUiView : ISkUiAccessibleNode
     }
 
     /// <summary>Bindable <see cref="TabIndex"/>.</summary>
-    public static readonly BindableProperty TabIndexProperty = BindableProperty.Create(nameof(TabIndex), typeof(int), typeof(SkUiView), 0);
+    public static readonly BindableProperty TabIndexProperty = BindableProperty.Create(nameof(TabIndex), typeof(int), BindableDeclaringType, 0);
 
     /// <summary>
     /// Whether keyboard navigation (Tab) stops at this view (as Windows' and Xamarin.Forms' <c>IsTabStop</c>; MAUI has none).

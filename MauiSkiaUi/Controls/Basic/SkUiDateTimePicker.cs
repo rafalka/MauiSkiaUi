@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Windows.Input;
+using System.Diagnostics.CodeAnalysis;
 
 namespace MauiSkiaUi;
 
@@ -19,6 +20,10 @@ namespace MauiSkiaUi;
 /// </remarks>
 public class SkUiDateTimePicker : SkUiDateTimePickerBase
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiDateTimePicker);
+
     /// <summary>The latest moment by default: the end of 31 December 2100.</summary>
     private static readonly DateTime DefaultMaximum = SkUiDateTimeModel.DefaultMaximumDate + SkUiDateTimeModel.LastTime;
 
@@ -28,58 +33,58 @@ public class SkUiDateTimePicker : SkUiDateTimePickerBase
     private protected override SkUiDateTimeKind Kind => SkUiDateTimeKind.DateAndTime;
 
     /// <summary>Bindable property for <see cref="Date"/> (two-way by default).</summary>
-    public static readonly BindableProperty DateProperty = BindableProperty.Create(nameof(Date), typeof(DateTime?), typeof(SkUiDateTimePicker), null, BindingMode.TwoWay,
+    public static readonly BindableProperty DateProperty = BindableProperty.Create(nameof(Date), typeof(DateTime?), BindableDeclaringType, null, BindingMode.TwoWay,
         coerceValue: (picker, value) => ((SkUiDateTimePicker)picker).CoerceDate((DateTime?)value),
         propertyChanged: (picker, previous, value) => ((SkUiDateTimePicker)picker).OnDateChanged((DateTime?)previous, (DateTime?)value));
 
     /// <summary>Bindable property for <see cref="MinimumDate"/>.</summary>
-    public static readonly BindableProperty MinimumDateProperty = BindableProperty.Create(nameof(MinimumDate), typeof(DateTime?), typeof(SkUiDateTimePicker),
+    public static readonly BindableProperty MinimumDateProperty = BindableProperty.Create(nameof(MinimumDate), typeof(DateTime?), BindableDeclaringType,
         SkUiDateTimeModel.DefaultMinimumDate,
         validateValue: (picker, value) => value is not DateTime minimum || ((SkUiDateTimePicker)picker).MaximumDate is not { } maximum || minimum <= maximum,
         propertyChanged: (picker, _, value) => ((SkUiDateTimePicker)picker).OnRangeChanged(dates => dates.Minimum = (DateTime?)value ?? DateTime.MinValue));
 
     /// <summary>Bindable property for <see cref="MaximumDate"/>.</summary>
-    public static readonly BindableProperty MaximumDateProperty = BindableProperty.Create(nameof(MaximumDate), typeof(DateTime?), typeof(SkUiDateTimePicker),
+    public static readonly BindableProperty MaximumDateProperty = BindableProperty.Create(nameof(MaximumDate), typeof(DateTime?), BindableDeclaringType,
         DefaultMaximum,
         validateValue: (picker, value) => value is not DateTime maximum || ((SkUiDateTimePicker)picker).MinimumDate is not { } minimum || maximum >= minimum,
         propertyChanged: (picker, _, value) => ((SkUiDateTimePicker)picker).OnRangeChanged(dates => dates.Maximum = (DateTime?)value ?? DateTime.MaxValue));
 
     /// <summary>Bindable property for <see cref="Format"/>.</summary>
-    public static readonly BindableProperty FormatProperty = BindableProperty.Create(nameof(Format), typeof(string), typeof(SkUiDateTimePicker), "g",
+    public static readonly BindableProperty FormatProperty = BindableProperty.Create(nameof(Format), typeof(string), BindableDeclaringType, "g",
         propertyChanged: (picker, _, value) => ((SkUiDateTimePicker)picker).OnFormatChanged((string?)value));
 
     /// <summary>Bindable property for <see cref="DefaultHighlightedDate"/>.</summary>
     public static readonly BindableProperty DefaultHighlightedDateProperty = BindableProperty.Create(nameof(DefaultHighlightedDate), typeof(DateTime?),
-        typeof(SkUiDateTimePicker), null,
+        BindableDeclaringType, null,
         propertyChanged: (picker, _, value) => ((SkUiDateTimePicker)picker).ApplyWheels(dates => dates.Highlighted = (DateTime?)value));
 
     /// <summary>Bindable property for <see cref="BlackoutDates"/>.</summary>
-    public static readonly BindableProperty BlackoutDatesProperty = BindableProperty.Create(nameof(BlackoutDates), typeof(IList<DateTime>), typeof(SkUiDateTimePicker),
+    public static readonly BindableProperty BlackoutDatesProperty = BindableProperty.Create(nameof(BlackoutDates), typeof(IList<DateTime>), BindableDeclaringType,
         null, propertyChanged: (picker, _, value) => ((SkUiDateTimePicker)picker).ApplyWheels(dates => dates.BlackoutDates = (IList<DateTime>?)value),
         defaultValueCreator: picker => ((SkUiDateTimePicker)picker).CreateBlackoutDates());
 
     /// <summary>Bindable property for <see cref="HourInterval"/>.</summary>
-    public static readonly BindableProperty HourIntervalProperty = BindableProperty.Create(nameof(HourInterval), typeof(int), typeof(SkUiDateTimePicker), 1,
+    public static readonly BindableProperty HourIntervalProperty = BindableProperty.Create(nameof(HourInterval), typeof(int), BindableDeclaringType, 1,
         validateValue: (_, value) => IsInterval(value, 24),
         propertyChanged: (picker, _, value) => ((SkUiDateTimePicker)picker).ApplyWheels(dates => dates.HourInterval = (int)value));
 
     /// <summary>Bindable property for <see cref="MinuteInterval"/>.</summary>
-    public static readonly BindableProperty MinuteIntervalProperty = BindableProperty.Create(nameof(MinuteInterval), typeof(int), typeof(SkUiDateTimePicker), 1,
+    public static readonly BindableProperty MinuteIntervalProperty = BindableProperty.Create(nameof(MinuteInterval), typeof(int), BindableDeclaringType, 1,
         validateValue: (_, value) => IsInterval(value, 60),
         propertyChanged: (picker, _, value) => ((SkUiDateTimePicker)picker).ApplyWheels(dates => dates.MinuteInterval = (int)value));
 
     /// <summary>Bindable property for <see cref="SecondInterval"/>.</summary>
-    public static readonly BindableProperty SecondIntervalProperty = BindableProperty.Create(nameof(SecondInterval), typeof(int), typeof(SkUiDateTimePicker), 1,
+    public static readonly BindableProperty SecondIntervalProperty = BindableProperty.Create(nameof(SecondInterval), typeof(int), BindableDeclaringType, 1,
         validateValue: (_, value) => IsInterval(value, 60),
         propertyChanged: (picker, _, value) => ((SkUiDateTimePicker)picker).ApplyWheels(dates => dates.SecondInterval = (int)value));
 
     /// <summary>Bindable property for <see cref="PopupStyle"/>.</summary>
     public static readonly BindableProperty PopupStyleProperty = BindableProperty.Create(nameof(PopupStyle), typeof(SkUiDatePickerPopupStyle),
-        typeof(SkUiDateTimePicker), SkUiDatePickerPopupStyle.Default, validateValue: (_, value) => Enum.IsDefined((SkUiDatePickerPopupStyle)value),
+        BindableDeclaringType, SkUiDatePickerPopupStyle.Default, validateValue: (_, value) => Enum.IsDefined((SkUiDatePickerPopupStyle)value),
         propertyChanged: (picker, _, value) => ((SkUiDateTimePicker)picker).ApplyWheels(dates => dates.PopupStyle = (SkUiDatePickerPopupStyle)value));
 
     /// <summary>Bindable property for <see cref="CalendarStyle"/>.</summary>
-    public static readonly BindableProperty CalendarStyleProperty = BindableProperty.Create(nameof(CalendarStyle), typeof(Style), typeof(SkUiDateTimePicker), null,
+    public static readonly BindableProperty CalendarStyleProperty = BindableProperty.Create(nameof(CalendarStyle), typeof(Style), BindableDeclaringType, null,
         propertyChanged: (picker, _, value) => ((SkUiDateTimePicker)picker).ApplyWheels(dates => dates.CalendarStyle = (Style?)value));
 
     /// <summary>

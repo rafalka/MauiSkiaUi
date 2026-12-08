@@ -11,6 +11,10 @@ namespace MauiSkiaUi;
 /// </summary>
 public class SkUiImageButton : SkUiImage, ISkUiBorderElement, SkUiImageButtonDrawing.IImage, ISkUiPadded
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiImageButton);
+
     private ICommand? _command;
     private SkUiChromeState _chrome;
     private bool _syncingCornerRadius;
@@ -18,7 +22,7 @@ public class SkUiImageButton : SkUiImage, ISkUiBorderElement, SkUiImageButtonDra
     private Color? _disabledFillColor;
 
     private static readonly BindablePropertyKey IsPressedPropertyKey =
-        BindableProperty.CreateReadOnly(nameof(IsPressed), typeof(bool), typeof(SkUiImageButton), false);
+        BindableProperty.CreateReadOnly(nameof(IsPressed), typeof(bool), BindableDeclaringType, false);
 
     /// <summary>
     /// Read-only bindable <see cref="SkUiView.IsPressed"/>, as MAUI's, for triggers and bindings: set once per press and release.
@@ -26,32 +30,32 @@ public class SkUiImageButton : SkUiImage, ISkUiBorderElement, SkUiImageButtonDra
     public static readonly BindableProperty IsPressedProperty = IsPressedPropertyKey.BindableProperty;
 
     /// <summary>Bindable command executed on a valid release.</summary>
-    public static readonly BindableProperty CommandProperty = BindableProperty.Create(nameof(Command), typeof(ICommand), typeof(SkUiImageButton), null,
+    public static readonly BindableProperty CommandProperty = BindableProperty.Create(nameof(Command), typeof(ICommand), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiImageButton)view).OnCommandChanged((ICommand?)value));
     /// <summary>Bindable command argument.</summary>
-    public static readonly BindableProperty CommandParameterProperty = BindableProperty.Create(nameof(CommandParameter), typeof(object), typeof(SkUiImageButton), null,
+    public static readonly BindableProperty CommandParameterProperty = BindableProperty.Create(nameof(CommandParameter), typeof(object), BindableDeclaringType, null,
         propertyChanged: (view, _, _) => ((SkUiImageButton)view).UpdateState());
     /// <summary>Bindable per-corner radii (0: square).</summary>
-    public static readonly BindableProperty CornerRadiiProperty = BindableProperty.Create(nameof(CornerRadii), typeof(CornerRadius), typeof(SkUiImageButton), default(CornerRadius),
+    public static readonly BindableProperty CornerRadiiProperty = BindableProperty.Create(nameof(CornerRadii), typeof(CornerRadius), BindableDeclaringType, default(CornerRadius),
         validateValue: SkUiValidate.CornerRadii,
         propertyChanged: (view, _, value) => ((SkUiImageButton)view).OnCornerRadiiChanged((CornerRadius)value));
     /// <summary>Bindable uniform corner radius (MAUI ImageButton's <c>int</c> <c>CornerRadius</c>): sets all four <see cref="CornerRadii"/>.</summary>
-    public static readonly BindableProperty CornerRadiusProperty = BindableProperty.Create(nameof(CornerRadius), typeof(int), typeof(SkUiImageButton), 0,
+    public static readonly BindableProperty CornerRadiusProperty = BindableProperty.Create(nameof(CornerRadius), typeof(int), BindableDeclaringType, 0,
         validateValue: SkUiValidate.NonNegative,
         propertyChanged: (view, _, value) => ((SkUiImageButton)view).OnCornerRadiusChanged((int)value));
     /// <summary>Bindable <see cref="BorderColor"/>.</summary>
-    public static readonly BindableProperty BorderColorProperty = BindableProperty.Create(nameof(BorderColor), typeof(Color), typeof(SkUiImageButton), null,
+    public static readonly BindableProperty BorderColorProperty = BindableProperty.Create(nameof(BorderColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiImageButton)view).OnBorderColorChanged((Color?)value));
     /// <summary>Bindable <see cref="BorderWidth"/>.</summary>
-    public static readonly BindableProperty BorderWidthProperty = BindableProperty.Create(nameof(BorderWidth), typeof(double), typeof(SkUiImageButton), 0d,
+    public static readonly BindableProperty BorderWidthProperty = BindableProperty.Create(nameof(BorderWidth), typeof(double), BindableDeclaringType, 0d,
         validateValue: SkUiValidate.NonNegative,
         propertyChanged: (view, _, value) => ((SkUiImageButton)view).OnBorderWidthChanged((double)value));
     /// <summary>Bindable <see cref="Padding"/>.</summary>
-    public static readonly BindableProperty PaddingProperty = BindableProperty.Create(nameof(Padding), typeof(Thickness), typeof(SkUiImageButton), default(Thickness),
+    public static readonly BindableProperty PaddingProperty = BindableProperty.Create(nameof(Padding), typeof(Thickness), BindableDeclaringType, default(Thickness),
         propertyChanged: (view, _, value) => ((SkUiImageButton)view).OnPaddingChanged((Thickness)value));
 
     /// <summary>Bindable <see cref="DisabledFillColor"/>.</summary>
-    public static readonly BindableProperty DisabledFillColorProperty = BindableProperty.Create(nameof(DisabledFillColor), typeof(Color), typeof(SkUiImageButton), null,
+    public static readonly BindableProperty DisabledFillColorProperty = BindableProperty.Create(nameof(DisabledFillColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiImageButton)view).OnDisabledFillColorChanged((Color?)value));
 
     /// <summary>Raised for a valid enabled tap, even without a command.</summary>

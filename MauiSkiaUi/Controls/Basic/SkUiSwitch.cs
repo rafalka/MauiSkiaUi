@@ -10,24 +10,28 @@ namespace MauiSkiaUi;
 /// </summary>
 public class SkUiSwitch : SkUiToggleControl
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiSwitch);
+
     private Color? _onColor;
     private Color? _offColor;
     private Color? _thumbColor;
     private bool _syncingIsToggled;
 
     /// <summary>Bindable <see cref="IsToggled"/> (two-way by default, as in MAUI).</summary>
-    public static readonly BindableProperty IsToggledProperty = BindableProperty.Create(nameof(IsToggled), typeof(bool), typeof(SkUiSwitch),
+    public static readonly BindableProperty IsToggledProperty = BindableProperty.Create(nameof(IsToggled), typeof(bool), BindableDeclaringType,
         false, BindingMode.TwoWay,
         propertyChanged: (view, _, value) => ((SkUiSwitch)view).OnIsToggledPropertyChanged((bool)value));
 
     /// <summary>Bindable track color while toggled on.</summary>
-    public static readonly BindableProperty OnColorProperty = BindableProperty.Create(nameof(OnColor), typeof(Color), typeof(SkUiSwitch), null,
+    public static readonly BindableProperty OnColorProperty = BindableProperty.Create(nameof(OnColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiSwitch)view).OnOnColorChanged((Color?)value));
     /// <summary>Bindable <see cref="OffColor"/>.</summary>
-    public static readonly BindableProperty OffColorProperty = BindableProperty.Create(nameof(OffColor), typeof(Color), typeof(SkUiSwitch), null,
+    public static readonly BindableProperty OffColorProperty = BindableProperty.Create(nameof(OffColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiSwitch)view).OnOffColorChanged((Color?)value));
     /// <summary>Bindable thumb color.</summary>
-    public static readonly BindableProperty ThumbColorProperty = BindableProperty.Create(nameof(ThumbColor), typeof(Color), typeof(SkUiSwitch), null,
+    public static readonly BindableProperty ThumbColorProperty = BindableProperty.Create(nameof(ThumbColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiSwitch)view).OnThumbColorChanged((Color?)value));
 
     /// <summary>

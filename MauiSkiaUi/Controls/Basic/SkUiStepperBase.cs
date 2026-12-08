@@ -1,4 +1,5 @@
 using SkiaSharp;
+using System.Diagnostics.CodeAnalysis;
 
 namespace MauiSkiaUi;
 
@@ -13,6 +14,10 @@ namespace MauiSkiaUi;
 /// <remarks>Only SkiaUi's steppers derive from it; derive from <see cref="SkUiStepper"/> or <see cref="SkUiStepper{T}"/>.</remarks>
 public abstract class SkUiStepperBase : SkUiView, ISkUiFontElement, ISkUiStepperOwner, ISkUiKeyHandler
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiStepperBase);
+
     /// <summary>
     /// The engine shared with the Core steppers, created on first use: property callbacks can run before the constructor
     /// (see <see cref="SkUiView.StyledOr{T}"/>).
@@ -24,12 +29,12 @@ public abstract class SkUiStepperBase : SkUiView, ISkUiFontElement, ISkUiStepper
     #region Bindable properties
 
     /// <summary>Bindable property for <see cref="Orientation"/>.</summary>
-    public static readonly BindableProperty OrientationProperty = BindableProperty.Create(nameof(Orientation), typeof(StackOrientation), typeof(SkUiStepperBase),
+    public static readonly BindableProperty OrientationProperty = BindableProperty.Create(nameof(Orientation), typeof(StackOrientation), BindableDeclaringType,
         StackOrientation.Horizontal, validateValue: SkUiValidate.Orientation,
         propertyChanged: (view, _, value) => ((SkUiStepperBase)view).OnOrientationChanged((StackOrientation)value));
 
     /// <summary>Bindable property for <see cref="TextColor"/>.</summary>
-    public static readonly BindableProperty TextColorProperty = BindableProperty.Create(nameof(TextColor), typeof(Color), typeof(SkUiStepperBase), null,
+    public static readonly BindableProperty TextColorProperty = BindableProperty.Create(nameof(TextColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) =>
         {
             var stepper = (SkUiStepperBase)view;
@@ -38,43 +43,43 @@ public abstract class SkUiStepperBase : SkUiView, ISkUiFontElement, ISkUiStepper
         });
 
     /// <summary>Bindable property for <see cref="DecrementText"/>.</summary>
-    public static readonly BindableProperty DecrementTextProperty = BindableProperty.Create(nameof(DecrementText), typeof(string), typeof(SkUiStepperBase), null,
+    public static readonly BindableProperty DecrementTextProperty = BindableProperty.Create(nameof(DecrementText), typeof(string), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiStepperBase)view).OnTextStyleChanged(model => model.DecrementText = (string?)value));
 
     /// <summary>Bindable property for <see cref="IncrementText"/>.</summary>
-    public static readonly BindableProperty IncrementTextProperty = BindableProperty.Create(nameof(IncrementText), typeof(string), typeof(SkUiStepperBase), null,
+    public static readonly BindableProperty IncrementTextProperty = BindableProperty.Create(nameof(IncrementText), typeof(string), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiStepperBase)view).OnTextStyleChanged(model => model.IncrementText = (string?)value));
 
     /// <summary>Bindable property for <see cref="FontFamily"/>.</summary>
-    public static readonly BindableProperty FontFamilyProperty = BindableProperty.Create(nameof(FontFamily), typeof(string), typeof(SkUiStepperBase), null,
+    public static readonly BindableProperty FontFamilyProperty = BindableProperty.Create(nameof(FontFamily), typeof(string), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiStepperBase)view).OnTextStyleChanged(model => model.FontFamily = (string?)value));
 
     /// <summary>Bindable property for <see cref="FontSize"/>.</summary>
-    public static readonly BindableProperty FontSizeProperty = BindableProperty.Create(nameof(FontSize), typeof(double), typeof(SkUiStepperBase), 0d, defaultValueCreator: _ => SkUiStepperModel.DefaultFontSize,
+    public static readonly BindableProperty FontSizeProperty = BindableProperty.Create(nameof(FontSize), typeof(double), BindableDeclaringType, 0d, defaultValueCreator: _ => SkUiStepperModel.DefaultFontSize,
         validateValue: SkUiValidate.FinitePositive,
         propertyChanged: (view, _, value) => ((SkUiStepperBase)view).OnTextStyleChanged(model => model.FontSize = view.IsSet(FontSizeProperty) ? (double)value : double.NaN));
 
     /// <summary>Bindable property for <see cref="FontAttributes"/>.</summary>
-    public static readonly BindableProperty FontAttributesProperty = BindableProperty.Create(nameof(FontAttributes), typeof(FontAttributes), typeof(SkUiStepperBase), FontAttributes.None,
+    public static readonly BindableProperty FontAttributesProperty = BindableProperty.Create(nameof(FontAttributes), typeof(FontAttributes), BindableDeclaringType, FontAttributes.None,
         validateValue: SkUiValidate.Flags<FontAttributes>,
         propertyChanged: (view, _, value) => ((SkUiStepperBase)view).OnTextStyleChanged(model => model.FontAttributes = (FontAttributes)value));
 
     /// <summary>Bindable property for <see cref="FontAutoScalingEnabled"/>.</summary>
-    public static readonly BindableProperty FontAutoScalingEnabledProperty = BindableProperty.Create(nameof(FontAutoScalingEnabled), typeof(bool), typeof(SkUiStepperBase), true,
+    public static readonly BindableProperty FontAutoScalingEnabledProperty = BindableProperty.Create(nameof(FontAutoScalingEnabled), typeof(bool), BindableDeclaringType, true,
         propertyChanged: (view, _, value) => ((SkUiStepperBase)view).OnTextStyleChanged(model => model.FontAutoScalingEnabled = (bool)value));
 
     /// <summary>Bindable property for <see cref="CornerRadius"/>.</summary>
-    public static readonly BindableProperty CornerRadiusProperty = BindableProperty.Create(nameof(CornerRadius), typeof(int), typeof(SkUiStepperBase), 0,
+    public static readonly BindableProperty CornerRadiusProperty = BindableProperty.Create(nameof(CornerRadius), typeof(int), BindableDeclaringType, 0,
         defaultValueCreator: _ => (int)Math.Round(SkUiLook.Current.DefaultStepperCornerRadius), validateValue: SkUiValidate.NonNegative,
         propertyChanged: (view, _, value) => ((SkUiStepperBase)view).OnChromeChanged(model => model.CornerRadius = (int)value));
 
     /// <summary>Bindable property for <see cref="BorderWidth"/>.</summary>
-    public static readonly BindableProperty BorderWidthProperty = BindableProperty.Create(nameof(BorderWidth), typeof(double), typeof(SkUiStepperBase), 0d,
+    public static readonly BindableProperty BorderWidthProperty = BindableProperty.Create(nameof(BorderWidth), typeof(double), BindableDeclaringType, 0d,
         validateValue: SkUiValidate.NonNegative,
         propertyChanged: (view, _, value) => ((SkUiStepperBase)view).OnTextStyleChanged(model => model.BorderWidth = (double)value));
 
     /// <summary>Bindable property for <see cref="BorderColor"/>.</summary>
-    public static readonly BindableProperty BorderColorProperty = BindableProperty.Create(nameof(BorderColor), typeof(Color), typeof(SkUiStepperBase), null,
+    public static readonly BindableProperty BorderColorProperty = BindableProperty.Create(nameof(BorderColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiStepperBase)view).OnChromeChanged(model => model.BorderColor = (Color?)value));
 
     #endregion

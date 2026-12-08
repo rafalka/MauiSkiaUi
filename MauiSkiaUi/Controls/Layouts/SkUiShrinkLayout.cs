@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace MauiSkiaUi;
 
 /// <summary>
@@ -9,12 +11,16 @@ namespace MauiSkiaUi;
 /// </summary>
 public abstract class SkUiShrinkLayout : SkUiLayout
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiShrinkLayout);
+
     private readonly bool _vertical;
     private double _spacing;
     private SkUiShrinkState _state;
 
     /// <summary>Bindable gap between children in DIPs.</summary>
-    public static readonly BindableProperty SpacingProperty = BindableProperty.Create(nameof(Spacing), typeof(double), typeof(SkUiShrinkLayout), 0d,
+    public static readonly BindableProperty SpacingProperty = BindableProperty.Create(nameof(Spacing), typeof(double), BindableDeclaringType, 0d,
         validateValue: SkUiValidate.NonNegative,
         propertyChanged: (view, _, value) => ((SkUiShrinkLayout)view).OnSpacingChanged((double)value));
 
@@ -22,7 +28,7 @@ public abstract class SkUiShrinkLayout : SkUiLayout
     /// Attached: how a child gives up space when the children do not fit (<c>sk:SkUiShrinkLayout.Shrink="Auto"</c>,
     /// <c>"2"</c>); default <see cref="SkUiShrinkFactor.None"/>.
     /// </summary>
-    public static readonly BindableProperty ShrinkProperty = BindableProperty.CreateAttached("Shrink", typeof(SkUiShrinkFactor), typeof(SkUiShrinkLayout), SkUiShrinkFactor.None);
+    public static readonly BindableProperty ShrinkProperty = BindableProperty.CreateAttached("Shrink", typeof(SkUiShrinkFactor), BindableDeclaringType, SkUiShrinkFactor.None);
 
     /// <summary>Gets a child's shrink factor.</summary>
     public static SkUiShrinkFactor GetShrink(BindableObject view) => (SkUiShrinkFactor)view.GetValue(ShrinkProperty);

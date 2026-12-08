@@ -23,7 +23,7 @@ public partial class SkUiCollectionView
 
     /// <summary>Bindable property for <see cref="ClipItemsToBounds"/>.</summary>
     public static readonly BindableProperty ClipItemsToBoundsProperty = BindableProperty.Create(nameof(ClipItemsToBounds), typeof(bool),
-        typeof(SkUiCollectionView), true, propertyChanged: (view, _, value) => ((SkUiCollectionView)view).OnClipItemsToBoundsChanged((bool)value));
+        BindableDeclaringType, true, propertyChanged: (view, _, value) => ((SkUiCollectionView)view).OnClipItemsToBoundsChanged((bool)value));
 
     /// <summary>
     /// Whether each item and group header shows only what fits its slot (default <c>true</c>, as Android's list cells): content

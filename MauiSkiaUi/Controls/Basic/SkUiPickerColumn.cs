@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Specialized;
+using System.Diagnostics.CodeAnalysis;
 
 namespace MauiSkiaUi;
 
@@ -23,6 +24,10 @@ namespace MauiSkiaUi;
 /// </remarks>
 public class SkUiPickerColumn : Element
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiPickerColumn);
+
     /// <summary>
     /// The name this column raises <see cref="BindableObject.PropertyChanged"/> with once its selection changed and
     /// <see cref="SelectedIndex"/> and <see cref="SelectedItem"/> agree again (MAUI raises a property's change before its own callback
@@ -55,30 +60,30 @@ public class SkUiPickerColumn : Element
         });
 
     /// <summary>Bindable property for <see cref="ItemsSource"/>.</summary>
-    public static readonly BindableProperty ItemsSourceProperty = BindableProperty.Create(nameof(ItemsSource), typeof(IList), typeof(SkUiPickerColumn), null,
+    public static readonly BindableProperty ItemsSourceProperty = BindableProperty.Create(nameof(ItemsSource), typeof(IList), BindableDeclaringType, null,
         propertyChanged: (column, _, value) => ((SkUiPickerColumn)column).OnItemsSourceChanged((IList?)value));
 
     /// <summary>Bindable property for <see cref="SelectedIndex"/> (two-way by default).</summary>
-    public static readonly BindableProperty SelectedIndexProperty = BindableProperty.Create(nameof(SelectedIndex), typeof(int), typeof(SkUiPickerColumn), -1, BindingMode.TwoWay,
+    public static readonly BindableProperty SelectedIndexProperty = BindableProperty.Create(nameof(SelectedIndex), typeof(int), BindableDeclaringType, -1, BindingMode.TwoWay,
         validateValue: (_, value) => (int)value >= -1,
         coerceValue: (column, value) => ((SkUiPickerColumn)column).CoerceIndex((int)value),
         propertyChanged: (column, _, _) => ((SkUiPickerColumn)column).OnSelectedIndexChanged());
 
     /// <summary>Bindable property for <see cref="SelectedItem"/> (two-way by default).</summary>
-    public static readonly BindableProperty SelectedItemProperty = BindableProperty.Create(nameof(SelectedItem), typeof(object), typeof(SkUiPickerColumn), null, BindingMode.TwoWay,
+    public static readonly BindableProperty SelectedItemProperty = BindableProperty.Create(nameof(SelectedItem), typeof(object), BindableDeclaringType, null, BindingMode.TwoWay,
         propertyChanged: (column, _, value) => ((SkUiPickerColumn)column).OnSelectedItemChanged(value));
 
     /// <summary>Bindable property for <see cref="Loop"/>.</summary>
-    public static readonly BindableProperty LoopProperty = BindableProperty.Create(nameof(Loop), typeof(bool), typeof(SkUiPickerColumn), false);
+    public static readonly BindableProperty LoopProperty = BindableProperty.Create(nameof(Loop), typeof(bool), BindableDeclaringType, false);
 
     /// <summary>Bindable property for <see cref="Header"/>.</summary>
-    public static readonly BindableProperty HeaderProperty = BindableProperty.Create(nameof(Header), typeof(string), typeof(SkUiPickerColumn), null);
+    public static readonly BindableProperty HeaderProperty = BindableProperty.Create(nameof(Header), typeof(string), BindableDeclaringType, null);
 
     /// <summary>Bindable property for <see cref="ItemTemplate"/>.</summary>
-    public static readonly BindableProperty ItemTemplateProperty = BindableProperty.Create(nameof(ItemTemplate), typeof(DataTemplate), typeof(SkUiPickerColumn), null);
+    public static readonly BindableProperty ItemTemplateProperty = BindableProperty.Create(nameof(ItemTemplate), typeof(DataTemplate), BindableDeclaringType, null);
 
     /// <summary>Bindable property for <see cref="Width"/>.</summary>
-    public static readonly BindableProperty WidthProperty = BindableProperty.Create(nameof(Width), typeof(double), typeof(SkUiPickerColumn), -1d,
+    public static readonly BindableProperty WidthProperty = BindableProperty.Create(nameof(Width), typeof(double), BindableDeclaringType, -1d,
         validateValue: (_, value) => value is double width && IsValidWidth(width));
 
     /// <summary>

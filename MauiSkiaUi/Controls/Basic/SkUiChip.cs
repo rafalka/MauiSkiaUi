@@ -1,5 +1,6 @@
 using System.Windows.Input;
 using SkiaSharp;
+using System.Diagnostics.CodeAnalysis;
 
 namespace MauiSkiaUi;
 
@@ -14,6 +15,10 @@ namespace MauiSkiaUi;
 /// </summary>
 public class SkUiChip : SkUiButton, ISkUiKeyHandler
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiChip);
+
     private SkUiChipChrome? _chipChrome;
     private SkUiChipKind _kind;
     private bool _isSelected;
@@ -31,58 +36,58 @@ public class SkUiChip : SkUiButton, ISkUiKeyHandler
     private SkUiChipChrome ChipChrome => _chipChrome ??= new SkUiChipChrome(this);
 
     /// <summary>Bindable <see cref="Kind"/>.</summary>
-    public static readonly BindableProperty KindProperty = BindableProperty.Create(nameof(Kind), typeof(SkUiChipKind), typeof(SkUiChip), SkUiChipKind.Action,
+    public static readonly BindableProperty KindProperty = BindableProperty.Create(nameof(Kind), typeof(SkUiChipKind), BindableDeclaringType, SkUiChipKind.Action,
         validateValue: static (_, value) => value is SkUiChipKind kind && Enum.IsDefined(kind),
         propertyChanged: (view, _, value) => ((SkUiChip)view).OnKindChanged((SkUiChipKind)value));
 
     /// <summary>Bindable <see cref="IsSelected"/> (two-way by default: taps on a filter chip set it).</summary>
-    public static readonly BindableProperty IsSelectedProperty = BindableProperty.Create(nameof(IsSelected), typeof(bool), typeof(SkUiChip), false, BindingMode.TwoWay,
+    public static readonly BindableProperty IsSelectedProperty = BindableProperty.Create(nameof(IsSelected), typeof(bool), BindableDeclaringType, false, BindingMode.TwoWay,
         propertyChanged: (view, _, value) => ((SkUiChip)view).OnIsSelectedChanged((bool)value));
 
     /// <summary>Bindable <see cref="ShowsRemoveButton"/>.</summary>
-    public static readonly BindableProperty ShowsRemoveButtonProperty = BindableProperty.Create(nameof(ShowsRemoveButton), typeof(bool), typeof(SkUiChip), false,
+    public static readonly BindableProperty ShowsRemoveButtonProperty = BindableProperty.Create(nameof(ShowsRemoveButton), typeof(bool), BindableDeclaringType, false,
         propertyChanged: (view, _, value) => ((SkUiChip)view).OnShowsRemoveButtonChanged((bool)value),
         coerceValue: (view, value) => ((SkUiChip)view).OnShowsRemoveButtonSetOrCleared(value));
 
     /// <summary>Bindable <see cref="ShowsCheck"/>.</summary>
-    public static readonly BindableProperty ShowsCheckProperty = BindableProperty.Create(nameof(ShowsCheck), typeof(bool?), typeof(SkUiChip), null,
+    public static readonly BindableProperty ShowsCheckProperty = BindableProperty.Create(nameof(ShowsCheck), typeof(bool?), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiChip)view).OnShowsCheckChanged((bool?)value));
 
     /// <summary>Bindable <see cref="BadgeText"/>.</summary>
-    public static readonly BindableProperty BadgeTextProperty = BindableProperty.Create(nameof(BadgeText), typeof(string), typeof(SkUiChip), null,
+    public static readonly BindableProperty BadgeTextProperty = BindableProperty.Create(nameof(BadgeText), typeof(string), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiChip)view).OnBadgeTextChanged((string?)value));
 
     /// <summary>Bindable <see cref="BadgeColor"/>.</summary>
-    public static readonly BindableProperty BadgeColorProperty = BindableProperty.Create(nameof(BadgeColor), typeof(Color), typeof(SkUiChip), null,
+    public static readonly BindableProperty BadgeColorProperty = BindableProperty.Create(nameof(BadgeColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiChip)view).OnBadgeColorChanged((Color?)value));
 
     /// <summary>Bindable <see cref="BadgeTextColor"/>.</summary>
-    public static readonly BindableProperty BadgeTextColorProperty = BindableProperty.Create(nameof(BadgeTextColor), typeof(Color), typeof(SkUiChip), null,
+    public static readonly BindableProperty BadgeTextColorProperty = BindableProperty.Create(nameof(BadgeTextColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiChip)view).OnBadgeTextColorChanged((Color?)value));
 
     /// <summary>Bindable <see cref="BadgeFontSize"/>.</summary>
-    public static readonly BindableProperty BadgeFontSizeProperty = BindableProperty.Create(nameof(BadgeFontSize), typeof(double), typeof(SkUiChip), -1d,
+    public static readonly BindableProperty BadgeFontSizeProperty = BindableProperty.Create(nameof(BadgeFontSize), typeof(double), BindableDeclaringType, -1d,
         validateValue: static (_, value) => value is double size && SkUiChipChrome.IsBadgeFontSize(size),
         propertyChanged: (view, _, value) => ((SkUiChip)view).OnBadgeFontChanged(fontSize: (double)value));
 
     /// <summary>Bindable <see cref="BadgeFontFamily"/>.</summary>
-    public static readonly BindableProperty BadgeFontFamilyProperty = BindableProperty.Create(nameof(BadgeFontFamily), typeof(string), typeof(SkUiChip), null,
+    public static readonly BindableProperty BadgeFontFamilyProperty = BindableProperty.Create(nameof(BadgeFontFamily), typeof(string), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiChip)view).OnBadgeFontChanged(fontFamily: (string?)value, familyChanged: true));
 
     /// <summary>Bindable <see cref="BadgeFontAttributes"/>.</summary>
-    public static readonly BindableProperty BadgeFontAttributesProperty = BindableProperty.Create(nameof(BadgeFontAttributes), typeof(FontAttributes), typeof(SkUiChip),
+    public static readonly BindableProperty BadgeFontAttributesProperty = BindableProperty.Create(nameof(BadgeFontAttributes), typeof(FontAttributes), BindableDeclaringType,
         FontAttributes.Bold, validateValue: SkUiValidate.Flags<FontAttributes>, propertyChanged: (view, _, value) => ((SkUiChip)view).OnBadgeFontChanged(attributes: (FontAttributes)value));
 
     /// <summary>Bindable <see cref="SelectedColor"/>.</summary>
-    public static readonly BindableProperty SelectedColorProperty = BindableProperty.Create(nameof(SelectedColor), typeof(Color), typeof(SkUiChip), null,
+    public static readonly BindableProperty SelectedColorProperty = BindableProperty.Create(nameof(SelectedColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiChip)view).OnSelectedColorChanged((Color?)value));
 
     /// <summary>Bindable <see cref="StrokeColor"/>.</summary>
-    public static readonly BindableProperty StrokeColorProperty = BindableProperty.Create(nameof(StrokeColor), typeof(Color), typeof(SkUiChip), null,
+    public static readonly BindableProperty StrokeColorProperty = BindableProperty.Create(nameof(StrokeColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiChip)view).OnStrokeColorChanged((Color?)value));
 
     /// <summary>Bindable <see cref="RemoveCommand"/>.</summary>
-    public static readonly BindableProperty RemoveCommandProperty = BindableProperty.Create(nameof(RemoveCommand), typeof(ICommand), typeof(SkUiChip), null,
+    public static readonly BindableProperty RemoveCommandProperty = BindableProperty.Create(nameof(RemoveCommand), typeof(ICommand), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiChip)view)._removeCommand = (ICommand?)value);
 
     private readonly Action<SKCanvas> _chipPainter;

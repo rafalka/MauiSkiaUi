@@ -11,6 +11,10 @@ namespace MauiSkiaUi;
 /// </summary>
 public class SkUiProgressBar : SkUiView
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiProgressBar);
+
     private double _progress;
     private bool _isIndeterminate;
     private Color? _progressColor;
@@ -21,20 +25,20 @@ public class SkUiProgressBar : SkUiView
     private SKSize _clipSize;
 
     /// <summary>Bindable <see cref="Progress"/>.</summary>
-    public static readonly BindableProperty ProgressProperty = BindableProperty.Create(nameof(Progress), typeof(double), typeof(SkUiProgressBar), 0d,
+    public static readonly BindableProperty ProgressProperty = BindableProperty.Create(nameof(Progress), typeof(double), BindableDeclaringType, 0d,
         coerceValue: (_, value) => SkUiProgressTween.Clamp((double)value),
         propertyChanged: (view, _, value) => ((SkUiProgressBar)view).OnProgressChanged((double)value));
 
     /// <summary>Bindable <see cref="IsIndeterminate"/>.</summary>
-    public static readonly BindableProperty IsIndeterminateProperty = BindableProperty.Create(nameof(IsIndeterminate), typeof(bool), typeof(SkUiProgressBar), false,
+    public static readonly BindableProperty IsIndeterminateProperty = BindableProperty.Create(nameof(IsIndeterminate), typeof(bool), BindableDeclaringType, false,
         propertyChanged: (view, _, value) => ((SkUiProgressBar)view).OnIsIndeterminateChanged((bool)value));
 
     /// <summary>Bindable <see cref="ProgressColor"/>.</summary>
-    public static readonly BindableProperty ProgressColorProperty = BindableProperty.Create(nameof(ProgressColor), typeof(Color), typeof(SkUiProgressBar), null,
+    public static readonly BindableProperty ProgressColorProperty = BindableProperty.Create(nameof(ProgressColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiProgressBar)view).OnProgressColorChanged((Color?)value));
 
     /// <summary>Bindable <see cref="TrackColor"/>.</summary>
-    public static readonly BindableProperty TrackColorProperty = BindableProperty.Create(nameof(TrackColor), typeof(Color), typeof(SkUiProgressBar), null,
+    public static readonly BindableProperty TrackColorProperty = BindableProperty.Create(nameof(TrackColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiProgressBar)view).OnTrackColorChanged((Color?)value));
 
     /// <summary>Completed fraction, 0–1 (clamped; NaN becomes 0).</summary>

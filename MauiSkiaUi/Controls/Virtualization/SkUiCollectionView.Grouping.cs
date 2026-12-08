@@ -10,27 +10,27 @@ public partial class SkUiCollectionView
     private bool _updatingSticky;
 
     /// <summary>Bindable property for <see cref="IsGrouped"/>.</summary>
-    public static readonly BindableProperty IsGroupedProperty = BindableProperty.Create(nameof(IsGrouped), typeof(bool), typeof(SkUiCollectionView), false,
+    public static readonly BindableProperty IsGroupedProperty = BindableProperty.Create(nameof(IsGrouped), typeof(bool), BindableDeclaringType, false,
         propertyChanged: (view, _, _) => ((SkUiCollectionView)view).ApplyStructure());
 
     /// <summary>Bindable property for <see cref="GroupHeaderTemplate"/>.</summary>
-    public static readonly BindableProperty GroupHeaderTemplateProperty = BindableProperty.Create(nameof(GroupHeaderTemplate), typeof(DataTemplate), typeof(SkUiCollectionView), null,
+    public static readonly BindableProperty GroupHeaderTemplateProperty = BindableProperty.Create(nameof(GroupHeaderTemplate), typeof(DataTemplate), BindableDeclaringType, null,
         propertyChanged: (view, _, _) => ((SkUiCollectionView)view).OnGroupTemplateChanged());
 
     /// <summary>Bindable property for <see cref="GroupFooterTemplate"/>.</summary>
-    public static readonly BindableProperty GroupFooterTemplateProperty = BindableProperty.Create(nameof(GroupFooterTemplate), typeof(DataTemplate), typeof(SkUiCollectionView), null,
+    public static readonly BindableProperty GroupFooterTemplateProperty = BindableProperty.Create(nameof(GroupFooterTemplate), typeof(DataTemplate), BindableDeclaringType, null,
         propertyChanged: (view, _, _) => ((SkUiCollectionView)view).OnGroupTemplateChanged());
 
     /// <summary>Bindable property for <see cref="IsStickyGroupHeader"/>.</summary>
-    public static readonly BindableProperty IsStickyGroupHeaderProperty = BindableProperty.Create(nameof(IsStickyGroupHeader), typeof(bool), typeof(SkUiCollectionView), false,
+    public static readonly BindableProperty IsStickyGroupHeaderProperty = BindableProperty.Create(nameof(IsStickyGroupHeader), typeof(bool), BindableDeclaringType, false,
         propertyChanged: (view, _, _) => ((SkUiCollectionView)view).UpdateStickyGroupHeader());
 
     /// <summary>Bindable property for <see cref="AllowGroupExpandCollapse"/>.</summary>
-    public static readonly BindableProperty AllowGroupExpandCollapseProperty = BindableProperty.Create(nameof(AllowGroupExpandCollapse), typeof(bool), typeof(SkUiCollectionView), false,
+    public static readonly BindableProperty AllowGroupExpandCollapseProperty = BindableProperty.Create(nameof(AllowGroupExpandCollapse), typeof(bool), BindableDeclaringType, false,
         propertyChanged: (view, _, _) => ((SkUiCollectionView)view).OnCurrentStopsChanged());
 
     /// <summary>Bindable property for <see cref="AutoExpandGroups"/>.</summary>
-    public static readonly BindableProperty AutoExpandGroupsProperty = BindableProperty.Create(nameof(AutoExpandGroups), typeof(bool), typeof(SkUiCollectionView), true);
+    public static readonly BindableProperty AutoExpandGroupsProperty = BindableProperty.Create(nameof(AutoExpandGroups), typeof(bool), BindableDeclaringType, true);
 
     /// <summary>
     /// Whether <see cref="ItemsSource"/> is a list of groups, each the list of its items (MAUI's grouped source: a

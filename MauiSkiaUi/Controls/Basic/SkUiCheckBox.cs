@@ -7,15 +7,19 @@ namespace MauiSkiaUi;
 /// <summary>A drawn checkbox, similar to MAUI's CheckBox.</summary>
 public class SkUiCheckBox : SkUiToggleControl
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiCheckBox);
+
     private Color? _color;
     private SkUiCommandSlot<SkUiCheckBox>? _command;
 
     /// <summary>Bindable <see cref="Command"/>.</summary>
-    public static readonly BindableProperty CommandProperty = BindableProperty.Create(nameof(Command), typeof(ICommand), typeof(SkUiCheckBox), null,
+    public static readonly BindableProperty CommandProperty = BindableProperty.Create(nameof(Command), typeof(ICommand), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiCheckBox)view).CommandSlot.SetCommand((ICommand?)value));
 
     /// <summary>Bindable <see cref="CommandParameter"/>.</summary>
-    public static readonly BindableProperty CommandParameterProperty = BindableProperty.Create(nameof(CommandParameter), typeof(object), typeof(SkUiCheckBox), null,
+    public static readonly BindableProperty CommandParameterProperty = BindableProperty.Create(nameof(CommandParameter), typeof(object), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiCheckBox)view).CommandSlot.SetParameter(value));
 
     /// <summary>
@@ -60,7 +64,7 @@ public class SkUiCheckBox : SkUiToggleControl
     }
 
     /// <summary>Bindable checkmark/fill color while checked.</summary>
-    public static readonly BindableProperty ColorProperty = BindableProperty.Create(nameof(Color), typeof(Color), typeof(SkUiCheckBox), null,
+    public static readonly BindableProperty ColorProperty = BindableProperty.Create(nameof(Color), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiCheckBox)view).OnColorChanged((Color?)value));
 
     /// <summary>Fill/checkmark color while checked; unchecked always draws a neutral outline.</summary>

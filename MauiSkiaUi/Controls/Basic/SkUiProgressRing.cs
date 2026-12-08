@@ -14,6 +14,10 @@ namespace MauiSkiaUi;
 /// </summary>
 public class SkUiProgressRing : SkUiContentView
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiProgressRing);
+
     private double _progress;
     private bool _isIndeterminate;
     private Color? _progressColor;
@@ -26,38 +30,38 @@ public class SkUiProgressRing : SkUiContentView
     private SkUiTween? _fill;
 
     /// <summary>Bindable <see cref="Progress"/>.</summary>
-    public static readonly BindableProperty ProgressProperty = BindableProperty.Create(nameof(Progress), typeof(double), typeof(SkUiProgressRing), 0d,
+    public static readonly BindableProperty ProgressProperty = BindableProperty.Create(nameof(Progress), typeof(double), BindableDeclaringType, 0d,
         coerceValue: (_, value) => SkUiProgressTween.Clamp((double)value),
         propertyChanged: (view, _, value) => ((SkUiProgressRing)view).OnProgressChanged((double)value));
 
     /// <summary>Bindable <see cref="IsIndeterminate"/>.</summary>
-    public static readonly BindableProperty IsIndeterminateProperty = BindableProperty.Create(nameof(IsIndeterminate), typeof(bool), typeof(SkUiProgressRing), false,
+    public static readonly BindableProperty IsIndeterminateProperty = BindableProperty.Create(nameof(IsIndeterminate), typeof(bool), BindableDeclaringType, false,
         propertyChanged: (view, _, value) => ((SkUiProgressRing)view).OnIsIndeterminateChanged((bool)value));
 
     /// <summary>Bindable <see cref="ProgressColor"/>.</summary>
-    public static readonly BindableProperty ProgressColorProperty = BindableProperty.Create(nameof(ProgressColor), typeof(Color), typeof(SkUiProgressRing), null,
+    public static readonly BindableProperty ProgressColorProperty = BindableProperty.Create(nameof(ProgressColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiProgressRing)view).OnProgressColorChanged((Color?)value));
 
     /// <summary>Bindable <see cref="TrackColor"/>.</summary>
-    public static readonly BindableProperty TrackColorProperty = BindableProperty.Create(nameof(TrackColor), typeof(Color), typeof(SkUiProgressRing), null,
+    public static readonly BindableProperty TrackColorProperty = BindableProperty.Create(nameof(TrackColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiProgressRing)view).OnTrackColorChanged((Color?)value));
 
     /// <summary>Bindable <see cref="Thickness"/>.</summary>
-    public static readonly BindableProperty ThicknessProperty = BindableProperty.Create(nameof(Thickness), typeof(double), typeof(SkUiProgressRing), -1d,
+    public static readonly BindableProperty ThicknessProperty = BindableProperty.Create(nameof(Thickness), typeof(double), BindableDeclaringType, -1d,
         validateValue: SkUiValidate.NonNegativeOrLook,
         propertyChanged: (view, _, value) => ((SkUiProgressRing)view).OnThicknessChanged((double)value));
 
     /// <summary>Bindable <see cref="StartAngle"/>.</summary>
-    public static readonly BindableProperty StartAngleProperty = BindableProperty.Create(nameof(StartAngle), typeof(double), typeof(SkUiProgressRing), -90d,
+    public static readonly BindableProperty StartAngleProperty = BindableProperty.Create(nameof(StartAngle), typeof(double), BindableDeclaringType, -90d,
         validateValue: SkUiValidate.Finite,
         propertyChanged: (view, _, value) => ((SkUiProgressRing)view).OnStartAngleChanged((double)value));
 
     /// <summary>Bindable <see cref="IsClockwise"/>.</summary>
-    public static readonly BindableProperty IsClockwiseProperty = BindableProperty.Create(nameof(IsClockwise), typeof(bool), typeof(SkUiProgressRing), true,
+    public static readonly BindableProperty IsClockwiseProperty = BindableProperty.Create(nameof(IsClockwise), typeof(bool), BindableDeclaringType, true,
         propertyChanged: (view, _, value) => ((SkUiProgressRing)view).OnIsClockwiseChanged((bool)value));
 
     /// <summary>Bindable <see cref="LineCap"/>.</summary>
-    public static readonly BindableProperty LineCapProperty = BindableProperty.Create(nameof(LineCap), typeof(PenLineCap), typeof(SkUiProgressRing), PenLineCap.Round,
+    public static readonly BindableProperty LineCapProperty = BindableProperty.Create(nameof(LineCap), typeof(PenLineCap), BindableDeclaringType, PenLineCap.Round,
         validateValue: SkUiValidate.LineCap,
         propertyChanged: (view, _, value) => ((SkUiProgressRing)view).OnLineCapChanged((PenLineCap)value));
 

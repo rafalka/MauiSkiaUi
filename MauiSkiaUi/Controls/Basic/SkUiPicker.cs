@@ -2,6 +2,7 @@ using System.Collections;
 using System.Collections.Specialized;
 using System.Windows.Input;
 using MauiSkiaUi.Rendering;
+using System.Diagnostics.CodeAnalysis;
 
 namespace MauiSkiaUi;
 
@@ -37,6 +38,10 @@ namespace MauiSkiaUi;
 /// </remarks>
 public partial class SkUiPicker : SkUiPickerBase
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiPicker);
+
     private readonly SkUiPickerItems _items = new();
     private SkUiWeakListener<SkUiPicker>? _itemsSourceListener;
     private IList? _itemsSource;
@@ -60,28 +65,28 @@ public partial class SkUiPicker : SkUiPickerBase
     #region Properties
 
     /// <summary>Bindable property for <see cref="ItemsSource"/>.</summary>
-    public static readonly BindableProperty ItemsSourceProperty = BindableProperty.Create(nameof(ItemsSource), typeof(IList), typeof(SkUiPicker), null,
+    public static readonly BindableProperty ItemsSourceProperty = BindableProperty.Create(nameof(ItemsSource), typeof(IList), BindableDeclaringType, null,
         propertyChanged: (view, old, value) => ((SkUiPicker)view).OnItemsSourceChanged((IList?)value));
 
     /// <summary>Bindable property for <see cref="SelectedIndex"/> (two-way by default).</summary>
-    public static readonly BindableProperty SelectedIndexProperty = BindableProperty.Create(nameof(SelectedIndex), typeof(int), typeof(SkUiPicker), -1, BindingMode.TwoWay,
+    public static readonly BindableProperty SelectedIndexProperty = BindableProperty.Create(nameof(SelectedIndex), typeof(int), BindableDeclaringType, -1, BindingMode.TwoWay,
         coerceValue: (view, value) => ((SkUiPicker)view).CoerceSelectedIndex((int)value),
         propertyChanged: (view, _, value) => ((SkUiPicker)view).OnSelectedIndexChanged());
 
     /// <summary>Bindable property for <see cref="SelectedItem"/> (two-way by default).</summary>
-    public static readonly BindableProperty SelectedItemProperty = BindableProperty.Create(nameof(SelectedItem), typeof(object), typeof(SkUiPicker), null, BindingMode.TwoWay,
+    public static readonly BindableProperty SelectedItemProperty = BindableProperty.Create(nameof(SelectedItem), typeof(object), BindableDeclaringType, null, BindingMode.TwoWay,
         propertyChanged: (view, _, value) => ((SkUiPicker)view).OnSelectedItemChanged(value));
 
     /// <summary>Bindable property for <see cref="SelectedItemTemplate"/>.</summary>
-    public static readonly BindableProperty SelectedItemTemplateProperty = BindableProperty.Create(nameof(SelectedItemTemplate), typeof(DataTemplate), typeof(SkUiPicker), null,
+    public static readonly BindableProperty SelectedItemTemplateProperty = BindableProperty.Create(nameof(SelectedItemTemplate), typeof(DataTemplate), BindableDeclaringType, null,
         propertyChanged: (view, _, _) => ((SkUiPicker)view).UpdateFieldView(templateChanged: true));
 
     /// <summary>Bindable property for <see cref="SelectionBackground"/>.</summary>
-    public static readonly BindableProperty SelectionBackgroundProperty = BindableProperty.Create(nameof(SelectionBackground), typeof(Brush), typeof(SkUiPicker), null,
+    public static readonly BindableProperty SelectionBackgroundProperty = BindableProperty.Create(nameof(SelectionBackground), typeof(Brush), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiPicker)view).Model.SelectionBackground = (Brush?)value);
 
     /// <summary>Bindable property for <see cref="ItemTemplate"/>.</summary>
-    public static readonly BindableProperty ItemTemplateProperty = BindableProperty.Create(nameof(ItemTemplate), typeof(DataTemplate), typeof(SkUiPicker), null,
+    public static readonly BindableProperty ItemTemplateProperty = BindableProperty.Create(nameof(ItemTemplate), typeof(DataTemplate), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiPicker)view).Model.ItemTemplate = (DataTemplate?)value);
 
     /// <summary>
