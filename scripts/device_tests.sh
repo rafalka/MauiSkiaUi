@@ -119,10 +119,17 @@ TFM="$(dotnet msbuild "$PROJECT" -getProperty:TargetFrameworks | tr ';' '\n' | g
 RID=""
 HOST_ARCH="$(uname -m | sed 's/x86_64/x64/')"
 if [[ "$TARGET" == ios ]]; then RID=ios-arm64; ios_is_simulator && RID="iossimulator-$HOST_ARCH"; fi
-if [[ "$AOT" == true ]]; then
-    # Native AOT compiles one runtime identifier.
-    [[ "$TARGET" == maccatalyst ]] && RID="maccatalyst-$HOST_ARCH"
-    [[ "$TARGET" == android ]] && RID=android-arm64
+if [[ "$TARGET" == android ]]; then
+    # Only the device's ABI (an x86_64 emulator on CI, arm64 phones): a quarter of the all-ABI build; Native AOT needs one anyway.
+    case "$(adb -s "$DEVICE" shell getprop ro.product.cpu.abi | tr -d '\r')" in
+        x86_64) RID=android-x64 ;;
+        x86) RID=android-x86 ;;
+        armeabi-v7a) RID=android-arm ;;
+        *) RID=android-arm64 ;;
+    esac
+fi
+if [[ "$AOT" == true && "$TARGET" == maccatalyst ]]; then
+    RID="maccatalyst-$HOST_ARCH" # Native AOT compiles one runtime identifier.
 fi
 IOS_MLAUNCH=false
 if [[ "$TARGET" == ios && "$RID" == ios-arm64 ]] && ! xcrun devicectl list devices 2>/dev/null | grep -q "$DEVICE"; then
@@ -207,7 +214,9 @@ filter() { grep "$PREFIX" | sed "s/.*$PREFIX/$PREFIX/"; }
 
 run_android() {
     local apk
-    apk="$(output "*-Signed.apk")"
+    # The build holds only the ABI of the device it was made for (above).
+    apk="$({ ls -d "$APP_DIR"/bin/$CONFIG/$TFM/$RID/*-Signed.apk 2>/dev/null || true; } | head -1)"
+    [[ -n "$apk" ]] || { echo "no $RID build under $APP_DIR/bin/$CONFIG/$TFM for $DEVICE: build without --no-build" >&2; exit 1; }
     adb -s "$DEVICE" install -r "$apk" >/dev/null
     adb -s "$DEVICE" shell am force-stop "$APP_ID"
     adb -s "$DEVICE" logcat -c
