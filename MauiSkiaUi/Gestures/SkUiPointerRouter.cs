@@ -604,6 +604,9 @@ internal sealed class SkUiPointerRouter(ISkUiInputNode root)
         var leaf = handle ?? FindTarget(root, ToSk(touch.Position), isRoot: true, requireParticipant: true);
         if (handle is null && SkUiHitSlop.Any)
             leaf = SlopTargetAt(touch.Position, leaf) ?? leaf;
+        // What the overlay shows without being modal (an autocomplete's list) closes on a press outside it, which goes on to its target.
+        if (root is SkUiView { OverlayIfAny: { } overlay })
+            overlay.OnSurfacePressed(leaf);
         if (leaf is null)
             return false;
         if (root is SkUiView { FocusManagerIfCreated: { PointerPressFocuses: true } focus })

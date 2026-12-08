@@ -13,8 +13,17 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 
 ## Unreleased
 
+### New features
+
+- **Autocomplete (1.20 U):** `SkUiAutoComplete` and its Core twin `SkUiCoreAutoComplete`, entries that suggest as you type. See [SkUiAutoComplete](docs/controls/SkUiAutoComplete.md).
+  - **Suggestions:** the items of `ItemsSource` matching the text (`FilterMode` `StartsWith`, `Contains` or `Custom` with `Filter`; case and accents ignored), shown as `ItemDisplayBinding` (Core: `ItemDisplay`), at most `MaxSuggestions`, from `MinimumPrefixLength` characters; or `SuggestionsProvider(text, token)`, asked `DebounceMilliseconds` after the last keystroke, each call cancelled by the next and a late answer dropped.
+  - **The list:** drawn on the field's surface under it (above when there is more room), kept above the soft keyboard and following scrollers; not modal, so the field keeps focus and typing goes on. The match is bold (`HighlightsMatch`); `ItemTemplate` for rows of your own. It closes on a choice, Escape, a press outside, and when the field loses focus. `PopupPresenter` on the control shows it through your popup system instead.
+  - **Choosing:** a tap, or Enter on the row Down / Up highlighted, writes the text and `SelectedItem` (two-way) and raises `SuggestionChosen`; `IsOpen` (two-way) opens and closes the list. `AllowsFreeText="False"` keeps only an item's text when the field loses focus.
+  - **Screen readers:** the field reads as expanded while the list shows, and the count is announced (`SkUiStrings.OneSuggestionText`, `SuggestionsCountFormat`).
+
 ### Fixes
 
+- **Tab in a field on Mac and iPad:** Tab past a surface's last drawn control no longer types a tab character into a single-line field (drawn as boxes); the field keeps focus.
 - **Android edit menu leak on focus change:** a drawn text field whose edit menu was open (a word long-pressed) no longer stays alive, with its whole page, after focus moves to another field and the page closes. The field let go of the platform's text input before it heard it lost focus, so the menu's hide never reached Android, and its floating action mode kept the field. A field now hides the edit menu and the magnifier when it is detached from the platform's input, on every platform.
 
 ## 1.20.0-Prerelease02

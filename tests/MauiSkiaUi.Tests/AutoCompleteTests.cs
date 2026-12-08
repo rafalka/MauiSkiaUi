@@ -1,0 +1,576 @@
+using System.Globalization;
+using Xunit;
+
+namespace MauiSkiaUi.Tests;
+
+/// <summary>
+/// 1.20 U4–U5 <see cref="SkUiAutoComplete"/>: typing opens the drawn list on the surface overlay (under the field, above the soft
+/// keyboard, following a scroller), a tap or Enter chooses, the keys drive the list from the field, a press outside closes it,
+/// leaving the field keeps only an item's text without free text, <c>IsOpen</c> both ways, a provider, a presenter of the app's,
+/// and what screen readers hear.
+/// </summary>
+public sealed class AutoCompleteTests : IDisposable
+{
+    private static readonly string[] Cities = ["Zürich", "Zug", "Bern", "Basel", "Lausanne", "Lugano", "Luzern", "Geneva"];
+    private static long _pointer = 220_000;
+
+    private readonly TestUiContext _ui = TestUiContext.Install();
+    private readonly IDisposable _font = SkUiTestHelpers.UseBundledFont();
+    private readonly CultureInfo _culture = CultureInfo.CurrentCulture;
+
+    public AutoCompleteTests() => CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+
+    public void Dispose()
+    {
+        CultureInfo.CurrentCulture = _culture;
+        _font.Dispose();
+        _ui.Dispose();
+    }
+
+    private static SkUiAutoComplete Field(SkUiAutoComplete? field = null)
+    {
+        field ??= new SkUiAutoComplete();
+        field.FontFamily = SkUiTestHelpers.BundledFontFamily;
+        field.ItemsSource ??= Cities;
+        return field;
+    }
+
+    private static (SkUiVerticalStackLayout Root, SkUiAutoComplete Field, SkUiTestSurface Surface) Page(SkUiAutoComplete? field = null, int height = 600)
+    {
+        var autoComplete = Field(field);
+        var root = new SkUiVerticalStackLayout { Padding = new Thickness(20), Children = { autoComplete, new SkUiButton { Text = "Other" } } };
+        var surface = new SkUiTestSurface(root, 400, height);
+        surface.Frame();
+        return (root, autoComplete, surface);
+    }
+
+    private static void Type(SkUiView root, string text)
+    {
+        foreach (var character in text)
+            root.FocusManager.KeyDown(character == ' ' ? SkUiKey.Space : SkUiKey.Character, character: character);
+    }
+
+    private static bool Key(SkUiView root, SkUiKey key) => root.FocusManager.KeyDown(key);
+
+    private static void Tap(SkUiView root, Point at)
+    {
+        var id = ++_pointer;
+        root.Touch(new(id, SkUiTouchAction.Pressed, at, TimeSpan.FromSeconds(1)));
+        root.Touch(new(id, SkUiTouchAction.Released, at, TimeSpan.FromSeconds(1.02)));
+    }
+
+    private static string[] Shown(SkUiAutoComplete field) =>
+        field.Dropdown.Popup is { } popup ? [.. popup.Suggestions.Select(static suggestion => suggestion.Text)] : [];
+
+    private static IEnumerable<SkUiView> Descendants(SkUiView view)
+    {
+        yield return view;
+        foreach (var child in view.SkiaChildren.OfType<SkUiView>())
+            foreach (var descendant in Descendants(child))
+                yield return descendant;
+    }
+
+    private static Rect Bounds(object element) => SkUiDiagnostics.GetRootBounds(element) ?? Rect.Zero;
+
+    [Fact]
+    public void TypingOpensTheListUnderTheFieldOnTheOverlay()
+    {
+        var (root, field, surface) = Page();
+        using var _ = surface;
+        Assert.True(field.Focus());
+        Type(root, "lu");
+        surface.Frame();
+        Assert.True(field.IsOpen);
+        Assert.Equal(["Lugano", "Luzern"], Shown(field));
+        var popup = field.Dropdown.Popup!;
+        Assert.Contains(root.SurfaceOverlay.Views, view => ReferenceEquals(view, popup.Parent));
+        var fieldBounds = Bounds(field);
+        var listBounds = Bounds(popup);
+        Assert.Equal(fieldBounds.Width, listBounds.Width, 1);
+        Assert.Equal(fieldBounds.Left, listBounds.Left, 1);
+        Assert.True(listBounds.Top >= fieldBounds.Bottom - 0.5, $"{listBounds} under {fieldBounds}");
+        Assert.Equal(2 * SkUiLook.Current.PopupItemHeight, listBounds.Height, 1);
+        // The field keeps keyboard focus, and typing on narrows the list.
+        Assert.True(field.IsFocused);
+        Type(root, "z");
+        Assert.Equal(["Luzern"], Shown(field));
+        Type(root, "x");
+        Assert.False(field.IsOpen);
+        Assert.False(root.SurfaceOverlay.HasViews);
+    }
+
+    [Fact]
+    public void ASelectedItemTheAppOrABindingSetsShowsInTheField()
+    {
+        using var dispatcher = SkUiTestHelpers.UseTestDispatcher(); // the binding writes back to the view model
+        var model = new CountryModel { Country = "Bern" };
+        var field = new SkUiAutoComplete { AllowsFreeText = false };
+        field.SetBinding(SkUiAutoComplete.SelectedItemProperty, new Binding(nameof(CountryModel.Country), BindingMode.TwoWay));
+        field.BindingContext = model;
+        var (root, _, surface) = Page(field);
+        using var _ = surface;
+        Assert.Equal("Bern", field.Text);
+        // Focused and left untouched, the item stays, and the view model keeps its value.
+        field.Focus();
+        field.Unfocus();
+        Assert.Equal("Bern", field.Text);
+        Assert.Equal("Bern", model.Country);
+        // Set by the app: shown; null leaves the text.
+        field.SelectedItem = "Zug";
+        Assert.Equal("Zug", field.Text);
+        Assert.Equal("Zug", model.Country);
+        field.SelectedItem = null;
+        Assert.Equal("Zug", field.Text);
+    }
+
+    [Fact]
+    public void TheListFollowsItsFieldWhenALayoutPassMovesIt()
+    {
+        var above = new SkUiBox { HeightRequest = 20 };
+        var field = Field();
+        var root = new SkUiVerticalStackLayout { Padding = new Thickness(20), Children = { above, field } };
+        using var surface = new SkUiTestSurface(root, 400, 600);
+        surface.Frame();
+        field.Focus();
+        Type(root, "lu");
+        surface.Frame();
+        var popup = field.Dropdown.Popup!;
+        var gap = Bounds(popup).Top - Bounds(field).Bottom;
+        above.HeightRequest = 120;
+        surface.Frame();
+        surface.Frame();
+        Assert.Equal(Bounds(field).Bottom + gap, Bounds(popup).Top, 1);
+        Assert.True(field.IsOpen);
+    }
+
+    [Fact]
+    public void AWindowResizeClosesTheList()
+    {
+        var field = Field();
+        var root = new SkUiVerticalStackLayout { Padding = new Thickness(20), Children = { field } };
+        var window = new Window(new ContentPage { Content = root });
+        ((IWindow)window).FrameChanged(new Rect(0, 0, 400, 600));
+        using var surface = new SkUiTestSurface(root, 400, 600);
+        surface.Frame();
+        field.Focus();
+        Type(root, "lu");
+        Assert.True(field.IsOpen);
+        ((IWindow)window).FrameChanged(new Rect(0, 0, 500, 600));
+        Assert.False(field.IsOpen);
+        Assert.False(root.SurfaceOverlay.HasViews);
+    }
+
+    [Fact]
+    public void TheListLetsGoWhenItsSurfaceIsReleased()
+    {
+        var (root, field, surface) = Page();
+        field.IsOpen = true;
+        surface.Frame();
+        Assert.True(field.Dropdown.IsShown);
+        // The page went away with the list open (opened by the app, the field unfocused): nothing else would close it.
+        surface.Dispose();
+        Assert.False(field.Dropdown.IsShown);
+        Assert.False(field.IsOpen);
+        Assert.False(root.SurfaceOverlay.HasViews);
+    }
+
+    [Fact]
+    public void ShorterThanTheMinimumPrefixAndAppTextDoNotOpen()
+    {
+        var (root, field, surface) = Page(new SkUiAutoComplete { MinimumPrefixLength = 2 });
+        using var _ = surface;
+        field.Focus();
+        Type(root, "l");
+        Assert.False(field.IsOpen);
+        field.Text = "Lu";
+        Assert.False(field.IsOpen);
+        Type(root, "g");
+        Assert.True(field.IsOpen);
+        Assert.Equal(["Lugano"], Shown(field));
+    }
+
+    [Fact]
+    public void ATapOnASuggestionChoosesIt()
+    {
+        var (root, field, surface) = Page();
+        using var _ = surface;
+        var chosen = new List<(object Item, string Text)>();
+        field.SuggestionChosen += (_, args) => chosen.Add((args.Item, args.Text));
+        field.Focus();
+        Type(root, "z");
+        surface.Frame();
+        var popup = field.Dropdown.Popup!;
+        var row = Bounds(popup);
+        Tap(root, new Point(row.Center.X, row.Top + SkUiLook.Current.PopupItemHeight * 1.5)); // the second row
+        surface.Frame();
+        Assert.Equal("Zug", field.Text);
+        Assert.Equal("Zug", field.SelectedItem);
+        Assert.Equal([("Zug", "Zug")], chosen.Select(static choice => (choice.Item, choice.Text)));
+        Assert.False(field.IsOpen);
+        Assert.False(root.SurfaceOverlay.HasViews);
+        Assert.Equal(3, field.CursorPosition);
+        Assert.True(field.IsFocused);
+        // Typing on lets go of the chosen item once the text is no longer its.
+        Type(root, "x");
+        Assert.Null(field.SelectedItem);
+    }
+
+    [Fact]
+    public void KeysDriveTheListFromTheField()
+    {
+        var (root, field, surface) = Page(new SkUiAutoComplete { MaxSuggestions = 20 });
+        using var _ = surface;
+        var completed = 0;
+        field.Completed += (_, _) => completed++;
+        field.Focus();
+        // Down on an empty field: every item.
+        Assert.True(Key(root, SkUiKey.Down));
+        Assert.True(field.IsOpen);
+        Assert.Equal(Cities, Shown(field));
+        Assert.Equal(-1, field.Dropdown.Highlighted);
+        Key(root, SkUiKey.Down);
+        Key(root, SkUiKey.Down);
+        Assert.Equal(1, field.Dropdown.Highlighted);
+        Assert.Same(field.Dropdown.Popup!.List.SelectedItem, field.Dropdown.Popup.List.ItemsSource!.Cast<object>().ElementAt(1));
+        Key(root, SkUiKey.Up);
+        Key(root, SkUiKey.Up);
+        Assert.Equal(-1, field.Dropdown.Highlighted);
+        Key(root, SkUiKey.End); // the field's: the caret
+        Assert.True(field.IsOpen);
+        Key(root, SkUiKey.PageDown);
+        Assert.True(field.Dropdown.Highlighted > 0);
+        Key(root, SkUiKey.Escape);
+        Assert.False(field.IsOpen);
+        Assert.False(Key(root, SkUiKey.Escape)); // closed: not used
+
+        // Enter chooses the highlighted suggestion, not the entry's Completed.
+        Type(root, "ba");
+        Key(root, SkUiKey.Down);
+        Key(root, SkUiKey.Enter);
+        Assert.Equal("Basel", field.Text);
+        Assert.Equal("Basel", field.SelectedItem);
+        Assert.Equal(0, completed);
+        // Without a highlight, Enter closes the list and completes.
+        field.Text = string.Empty;
+        Type(root, "b");
+        Assert.True(field.IsOpen);
+        Key(root, SkUiKey.Enter);
+        Assert.False(field.IsOpen);
+        Assert.Equal(1, completed);
+    }
+
+    [Fact]
+    public void APressOutsideTheListAndTheFieldClosesIt()
+    {
+        var (root, field, surface) = Page();
+        using var _ = surface;
+        field.Focus();
+        Type(root, "b");
+        surface.Frame();
+        // A press on the field keeps it open.
+        var fieldBounds = Bounds(field);
+        Tap(root, fieldBounds.Center);
+        Assert.True(field.IsOpen);
+        // A press elsewhere closes it.
+        Tap(root, new Point(390, 590));
+        Assert.False(field.IsOpen);
+        Assert.False(root.SurfaceOverlay.HasViews);
+    }
+
+    [Fact]
+    public void LeavingTheFieldClosesTheListAndKeepsOnlyAnItemWithoutFreeText()
+    {
+        var (root, field, surface) = Page(new SkUiAutoComplete { AllowsFreeText = false });
+        using var _ = surface;
+        field.Focus();
+        Type(root, "zurich");
+        Assert.True(field.IsOpen);
+        field.Unfocus();
+        Assert.False(field.IsOpen);
+        Assert.Equal("Zürich", field.Text); // an item's text: that item
+        Assert.Equal("Zürich", field.SelectedItem);
+
+        field.Focus();
+        Type(root, "xx");
+        field.Unfocus();
+        Assert.Equal("Zürich", field.Text); // no item's: back to the selected item's
+        Assert.Equal("Zürich", field.SelectedItem);
+
+        field.SelectedItem = null;
+        field.Focus();
+        Type(root, "q");
+        field.Unfocus();
+        Assert.Equal(string.Empty, field.Text);
+
+        // Free text stays.
+        field.AllowsFreeText = true;
+        field.Focus();
+        Type(root, "Bernina");
+        field.Unfocus();
+        Assert.Equal("Bernina", field.Text);
+        Assert.Null(field.SelectedItem);
+    }
+
+    [Fact]
+    public void IsOpenOpensAndClosesTheList()
+    {
+        var (root, field, surface) = Page(new SkUiAutoComplete { Text = "L" });
+        using var _ = surface;
+        field.IsOpen = true;
+        Assert.Equal(["Lausanne", "Lugano", "Luzern"], Shown(field));
+        Assert.True(root.SurfaceOverlay.HasViews);
+        field.IsOpen = false;
+        Assert.Null(field.Dropdown.Popup);
+        Assert.False(root.SurfaceOverlay.HasViews);
+        // Nothing matches: it does not stay open.
+        field.Text = "q";
+        field.IsOpen = true;
+        Assert.False(field.IsOpen);
+        // Disabled: it closes.
+        field.Text = "b";
+        field.IsOpen = true;
+        field.IsEnabled = false;
+        Assert.False(field.IsOpen);
+        Assert.False(root.SurfaceOverlay.HasViews);
+    }
+
+    [Fact]
+    public void AProviderAnswersAfterTheDebounceAndALateAnswerIsDropped()
+    {
+        var answers = new List<(string Text, TaskCompletionSource<IReadOnlyList<object>> Answer)>();
+        var field = new SkUiAutoComplete
+        {
+            DebounceMilliseconds = 0,
+            SuggestionsProvider = (text, _) =>
+            {
+                var answer = new TaskCompletionSource<IReadOnlyList<object>>();
+                answers.Add((text, answer));
+                return answer.Task;
+            }
+        };
+        var (root, _, surface) = Page(field);
+        using var _ = surface;
+        field.Focus();
+        Type(root, "p");
+        Type(root, "a");
+        Assert.Equal(["p", "pa"], answers.Select(static asked => asked.Text));
+        Assert.False(field.Dropdown.IsShown);
+        answers[1].Answer.SetResult(["Paris", "Panama"]);
+        _ui.RunPending();
+        Assert.Equal(["Paris", "Panama"], Shown(field));
+        answers[0].Answer.SetResult(["Prague"]); // for "p": dropped
+        _ui.RunPending();
+        Assert.Equal(["Paris", "Panama"], Shown(field));
+    }
+
+    [Fact]
+    public void IsOpenIsTrueWhileTheProviderIsAskedAndFalseCancelsIt()
+    {
+        var answers = new List<TaskCompletionSource<IReadOnlyList<object>>>();
+        var field = new SkUiAutoComplete
+        {
+            DebounceMilliseconds = 0,
+            SuggestionsProvider = (_, _) =>
+            {
+                var answer = new TaskCompletionSource<IReadOnlyList<object>>();
+                answers.Add(answer);
+                return answer.Task;
+            }
+        };
+        var (root, _, surface) = Page(field);
+        using var _ = surface;
+        field.Focus();
+        Type(root, "p");
+        Assert.True(field.IsOpen); // awaiting the answer
+        Assert.False(field.Dropdown.IsShown);
+        field.IsOpen = false; // the app: cancelled
+        answers[0].SetResult(["Paris"]);
+        _ui.RunPending();
+        Assert.False(field.Dropdown.IsShown);
+        Assert.False(field.IsOpen);
+        // Escape cancels too.
+        Type(root, "a");
+        Assert.True(field.IsOpen);
+        Key(root, SkUiKey.Escape);
+        Assert.False(field.IsOpen);
+        answers[1].SetResult(["Panama"]);
+        _ui.RunPending();
+        Assert.False(field.Dropdown.IsShown);
+    }
+
+    [Fact]
+    public void WithoutFreeTextAProvidersExactItemIsKeptOnLeaving()
+    {
+        var field = new SkUiAutoComplete
+        {
+            AllowsFreeText = false,
+            DebounceMilliseconds = 0,
+            SuggestionsProvider = static (text, _) => Task.FromResult<IReadOnlyList<object>>(["Paris", "Panama"])
+        };
+        var (root, _, surface) = Page(field); // the provider's items are not in ItemsSource
+        using var _ = surface;
+        field.Focus();
+        Type(root, "paris");
+        _ui.RunPending();
+        field.Unfocus();
+        Assert.Equal("Paris", field.Text);
+        Assert.Equal("Paris", field.SelectedItem);
+    }
+
+    [Fact]
+    public void AChangedMinimumPrefixLengthAppliesToTheTypedText()
+    {
+        var (root, field, surface) = Page(new SkUiAutoComplete { MinimumPrefixLength = 2 });
+        using var _ = surface;
+        field.Focus();
+        Type(root, "l");
+        Assert.False(field.IsOpen);
+        field.MinimumPrefixLength = 1; // lowered: the list opens for the text
+        Assert.True(field.IsOpen);
+        Assert.Equal(["Lausanne", "Lugano", "Luzern"], Shown(field));
+        field.MinimumPrefixLength = 3; // raised: it closes
+        Assert.False(field.IsOpen);
+        Assert.False(field.Dropdown.IsShown);
+        // Opened with Down (whatever the length), it stays.
+        Key(root, SkUiKey.Down);
+        Assert.True(field.IsOpen);
+        field.MinimumPrefixLength = 4;
+        Assert.True(field.Dropdown.IsShown);
+    }
+
+    [Fact]
+    public void TheListStaysAboveTheSoftKeyboard()
+    {
+        var (root, field, surface) = Page(new SkUiAutoComplete { MaxSuggestions = 20 });
+        using var _ = surface;
+        field.Focus();
+        Key(root, SkUiKey.Down);
+        surface.Frame();
+        var tall = Bounds(field.Dropdown.Popup!);
+        Assert.Equal(Cities.Length * SkUiLook.Current.PopupItemHeight, tall.Height, 1);
+        root.FocusManager.SetKeyboardTop(250);
+        surface.Frame();
+        var shortened = Bounds(field.Dropdown.Popup!);
+        Assert.True(shortened.Bottom <= 250, $"{shortened} above the keyboard");
+        Assert.True(shortened.Top >= Bounds(field).Bottom - 0.5);
+    }
+
+    [Fact]
+    public void TheListFollowsAScrollerAroundTheField()
+    {
+        var field = Field();
+        var scroll = new SkUiScrollView
+        {
+            Content = new SkUiVerticalStackLayout { Children = { new SkUiContentView { HeightRequest = 200 }, field, new SkUiContentView { HeightRequest = 1000 } } }
+        };
+        var root = new SkUiContentView { Content = scroll };
+        using var surface = new SkUiTestSurface(root, 400, 600);
+        surface.Frame();
+        field.Focus();
+        Type(root, "b");
+        surface.Frame();
+        var before = Bounds(field.Dropdown.Popup!).Top;
+        _ = scroll.ScrollToAsync(0, 50, false);
+        surface.Frame();
+        Assert.True(field.IsOpen);
+        Assert.Equal(before - 50, Bounds(field.Dropdown.Popup!).Top, 1);
+        Assert.Equal(Bounds(field).Bottom, Bounds(field.Dropdown.Popup!).Top - SkUiLook.Current.PopupAnchorGap, 1);
+    }
+
+    [Fact]
+    public void RowsDrawTheMatchBold()
+    {
+        var (root, field, surface) = Page(new SkUiAutoComplete { FilterMode = SkUiAutoCompleteFilterMode.Contains });
+        using var _ = surface;
+        field.Focus();
+        Type(root, "er");
+        surface.Frame();
+        var labels = Descendants(field.Dropdown.Popup!).OfType<SkUiLabel>().Where(static label => label.FormattedText is not null).ToList();
+        var bern = Assert.Single(labels, static label => label.FormattedText!.ToString() == "Bern");
+        Assert.Equal(["B", "er", "n"], bern.FormattedText!.Spans.Select(static span => span.Text));
+        Assert.Equal(FontAttributes.Bold, bern.FormattedText.Spans[1].FontAttributes);
+        field.HighlightsMatch = false;
+        Assert.DoesNotContain(Descendants(field.Dropdown.Popup!).OfType<SkUiLabel>(), static label => label.FormattedText is not null);
+    }
+
+    [Fact]
+    public void ScreenReadersHearTheCountAndTheExpandedState()
+    {
+        var (root, field, surface) = Page();
+        using var _ = surface;
+        var owner = new SkUiSemanticsOwner(root);
+        var read = new List<string>();
+        owner.Announcement += (_, text, _) => read.Add(text);
+        field.Focus();
+        Type(root, "l");
+        Type(root, "u");
+        Assert.Equal(["3 suggestions", "2 suggestions"], read);
+        Assert.True(SkUiSemanticsTree.Build(root).Find(field)!.IsExpanded);
+        Type(root, "g");
+        Assert.Equal("1 suggestion", read[^1]);
+        Key(root, SkUiKey.Escape);
+        Assert.False(SkUiSemanticsTree.Build(root).Find(field)!.IsExpanded);
+    }
+
+    [Fact]
+    public void APresenterOfTheAppsShowsTheListAnchored()
+    {
+        var presenter = new HoldingPresenter();
+        var (root, field, surface) = Page(new SkUiAutoComplete { PopupPresenter = presenter });
+        using var _ = surface;
+        field.Focus();
+        Type(root, "lu");
+        var request = Assert.Single(presenter.Requests);
+        Assert.Equal(SkUiPopupPlacement.Anchored, request.Placement);
+        Assert.Same(field.Dropdown.Popup, request.Content);
+        Assert.False(root.SurfaceOverlay.HasViews);
+        // It moves with the suggestions.
+        Type(root, "g");
+        Assert.Equal(SkUiLook.Current.PopupItemHeight, request.Bounds.Height, 1);
+        // Dismissed by the presenter: IsOpen follows.
+        presenter.Dismiss();
+        _ui.RunPending();
+        Assert.False(field.IsOpen);
+        Assert.Null(field.Dropdown.Popup);
+        // Closed by the control: the presenter's token is cancelled.
+        Type(root, "x");
+        field.Text = "b";
+        field.IsOpen = true;
+        var second = presenter.Requests[^1];
+        field.IsOpen = false;
+        Assert.True(second.CloseRequested.IsCancellationRequested);
+    }
+
+    private sealed class HoldingPresenter : ISkUiPopupPresenter
+    {
+        private TaskCompletionSource? _shown;
+
+        public List<SkUiPopupRequest> Requests { get; } = [];
+
+        public async Task ShowAsync(SkUiPopupRequest request, CancellationToken cancellationToken)
+        {
+            Requests.Add(request);
+            request.BoundsChanged += (_, _) => { };
+            _shown = new TaskCompletionSource();
+            await using var _ = cancellationToken.Register(() => _shown.TrySetResult());
+            await _shown.Task;
+        }
+
+        public void Dismiss() => _shown?.TrySetResult();
+    }
+
+    private sealed class CountryModel : System.ComponentModel.INotifyPropertyChanged
+    {
+        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+
+        public object? Country
+        {
+            get;
+            set
+            {
+                field = value;
+                PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(Country)));
+            }
+        }
+    }
+}

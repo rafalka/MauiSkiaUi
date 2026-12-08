@@ -195,6 +195,7 @@ public sealed class ControlsGalleryPage : ContentPage
         _ when type == typeof(SkUiChipGroup) => new SkUiChipGroup { ItemsSource = new[] { "Today", "This week", "This month" },
             SelectionMode = SkUiChipSelectionMode.Single, SelectedItem = "This week", WidthRequest = 280 },
         _ when type == typeof(SkUiEntry) => new SkUiEntry { Placeholder = "Type here", WidthRequest = 220 },
+        _ when type == typeof(SkUiAutoComplete) => new SkUiAutoComplete { Placeholder = "City", ItemsSource = AutoCompleteDemoPage.Cities, WidthRequest = 220 },
         _ when type == typeof(SkUiEditor) => new SkUiEditor { Placeholder = "Several lines", WidthRequest = 220, HeightRequest = 72 },
         _ when type == typeof(SkUiSearchBar) => new SkUiSearchBar { Placeholder = "Search", WidthRequest = 220 },
         _ when type == typeof(SkUiNumericEntry) => new SkUiNumericEntry { Value = 42, ButtonPlacement = SkUiStepButtonPlacement.End, WidthRequest = 160 },

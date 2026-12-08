@@ -41,6 +41,7 @@ Shared pipelines: [Architecture.md](../design/Architecture.md) · [LayoutSystem.
 | `SkUiSlider` | [SkUiSlider.md](SkUiSlider.md) | Slider (plus vertical) |
 | `SkUiRangeSlider` / `SkUiCoreRangeSlider` | [SkUiRangeSlider.md](SkUiRangeSlider.md) | None (1.20; Core twin included): two thumbs picking a range, a minimum range, steps, a draggable range |
 | `SkUiRating` / `SkUiCoreRating` | [SkUiRating.md](SkUiRating.md) | None (1.20; Core twin included): stars or any shape, whole, half or exact values, read-only |
+| `SkUiAutoComplete` / `SkUiCoreAutoComplete` | [SkUiAutoComplete.md](SkUiAutoComplete.md) | None (1.20; Core twin included): an entry suggesting from a list or an async provider, the match bold, a non-modal drawn list |
 | `SkUiProgressBar` | [SkUiProgressBar.md](SkUiProgressBar.md) | ProgressBar (plus indeterminate) |
 | `SkUiProgressRing` / `SkUiCoreProgressRing` | [SkUiProgressRing.md](SkUiProgressRing.md) | None (1.18; Core twin included): circular progress with content in the middle |
 | `SkUiStackedBar` / `SkUiCoreStackedBar` | [SkUiStackedBar.md](SkUiStackedBar.md) | None (1.18; Core twin included): one bar of several coloured parts |

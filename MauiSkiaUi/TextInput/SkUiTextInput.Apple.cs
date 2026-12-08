@@ -483,6 +483,10 @@ internal sealed class SkUiTextInputView : UIView, IUITextInput
             client.PerformReturn();
             return;
         }
+        // Tab past the surface's last drawn control (the focus manager did not use it): UIKit types it into a text input view, which a
+        // single-line field never takes (as a native one).
+        if (text == "\t" && !client.Options.IsMultiline)
+            return;
         Edit(client, text, static (client, text) => client.InsertText(text));
     }
 

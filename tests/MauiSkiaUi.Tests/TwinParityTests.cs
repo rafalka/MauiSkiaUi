@@ -203,12 +203,13 @@ public partial class TwinParityTests
             "SkUiCoreRadioButton.CornerRadius",
             "SkUiRadioButton.SetRadioValue(Object)",
         ]),
-        ("Core takes delegates where the SkUi layer takes MAUI bindings: ItemDisplayBinding, ItemEnabledBinding, SelectedItemDisplayBinding", [
+        ("Core takes delegates where the SkUi layer takes MAUI bindings: ItemDisplayBinding, ItemEnabledBinding, SelectedItemDisplayBinding (pickers, chips, segments, autocomplete)", [
             "SkUiPicker.ItemDisplay",
             "SkUiPicker.ItemEnabled",
             "SkUiPicker.SelectedItemDisplay",
             "SkUiChipGroup.ItemDisplay",
             "SkUiSegmentedControl.ItemDisplay",
+            "SkUiAutoComplete.ItemDisplay",
         ]),
         ("A Core node's bounds and flags set in one call; the SkUi layer sets the attached LayoutBounds and LayoutFlags", [
             "SkUiCoreAbsoluteLayout.SetLayoutBounds(Node, Rect, AbsoluteLayoutFlags)",

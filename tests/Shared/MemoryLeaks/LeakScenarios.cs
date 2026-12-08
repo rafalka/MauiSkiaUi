@@ -66,6 +66,7 @@ public static class LeakScenarios
         new("ChipsShown", Controls, "SkUiChipGroup and SkUiCoreChipGroup over a long-lived collection (input chips removed through a long-lived command and ChipRemoved, a filter group selecting several, a single-choice group in a scrolling row with edge padding), and chips with a long-lived icon, a badge and a long-lived command: chips tapped and removed, items added, the selection set by code, a group switched between wrapping and scrolling; closed with chips pressed.", () => new ChipsRun()),
         new("SheetOpenedAndClosed", Controls, "SkUiSheet placed on a page (a scrolled list inside, a title, an action button with a long-lived command, a one-way binding to a long-lived source) and sheets opened by SkUiSheet.ShowAsync over the surface: opened, dragged to the full detent and flung back, the inner list scrolled and handed over, a sheet placed before it opened over it and a dialog from that one's content, closed by the scrim, by Escape and with a result; a dialog shown and closed with a result; a picker opened through SkUiSheetPopupPresenter and dismissed; closed with a sheet open mid-motion.", () => new SheetRun()),
         new("SegmentedControlShown", Controls, "SkUiSegmentedControl and SkUiCoreSegmentedControl with segments (one with a long-lived icon) and a long-lived command, and over a long-lived collection (a long-lived display binding / a display function): segments tapped (the marker sliding), the selection set by code, a segment added, disabled and removed, an item added and one removed, the items replaced; closed while a marker slides.", () => new SegmentedControlRun()),
+        new("AutoCompleteSuggested", Controls, "SkUiAutoComplete over a long-lived list (a long-lived display binding) and one with a long-lived slow provider, and a SkUiCoreAutoComplete: typed in so their lists open on the surface overlay, a suggestion tapped, the list narrowed to nothing, opened by Down and moved through, chosen with Enter (Core), closed by Escape; closed with a list open and a provider call pending.", () => new AutoCompleteRun()),
         new("PickerOpened", Controls, "SkUiPicker and SkUiCorePicker over a long-lived collection (a display binding, an item template), opened on a long-lived presenter that keeps the last request (as a popup stack does): tapped open and an item chosen in the drawn list, dismissed, closed by IsOpen = false and by hiding the picker, opened by the keyboard, the Core picker chosen; closed with a popup open.", () => new PickerRun()),
         new("DisplayBindingChips", Controls, "Chips an app control builds from view-model items through a long-lived SkUiDisplayBinding over a long-lived binding (as one in app resources), fading on press: texts read from a list, from a sequence and one item alone, chips tapped, the items replaced and read again.", () => new DisplayBindingRun()),
         new("PickerWheelsOpened", Controls, "SkUiPicker with several choices and SkUiMultiColumnPicker, and their Core twins, over long-lived collections (columns' items, a long-lived presenter that keeps the last request): tapped open, rows toggled and wheels set through the request, completed with a selection, a draft accepted (UpdateMode WhenFinished), dismissed, closed by IsOpen = false and by hiding, columns removed while open; inline SkUiPickerWheels over the same items: chosen with a key, set by the app, built again when a column comes and goes; pickers of your own (a value picker and one on SkUiPickerBase) whose popup bodies hold their picker, completed through the request the presenter keeps; closed with a popup open.", () => new PickerWheelsRun()),
@@ -1155,7 +1156,7 @@ public static class LeakScenarios
         /// the input method's insertions through the attached client where the platform delivers typed characters itself (Apple,
         /// Windows: their proxies ignore character keys).
         /// </summary>
-        private static void Type(object field, string text)
+        internal static void Type(object field, string text)
         {
             if (SkUiSemantics.RootOf((MauiSkiaUi.Rendering.ISkUiRenderable)field)?.FocusManager is not { } focus)
                 return;
@@ -1356,6 +1357,72 @@ public static class LeakScenarios
             _changes < 5 ? $"{_changes} range or rating changes, expected at least 5."
             : _drags < 1 ? "No range slider drag completed."
             : null;
+    }
+
+    private sealed class AutoCompleteRun : LeakScenarioRun
+    {
+        private static readonly string[] Cities = ["Basel", "Bern", "Geneva", "Lausanne", "Lugano", "Luzern", "Zug", "Zürich"];
+        private static readonly BindingBase CityDisplay = new Binding(".");
+
+        private SkUiAutoComplete? _list;
+        private SkUiAutoComplete? _slow;
+        private SkUiCoreAutoComplete? _core;
+        private int _chosen;
+
+        /// <summary>A long-lived provider (a static method): its pending call must not keep the field alive.</summary>
+        private static async Task<IReadOnlyList<object>> SearchAsync(string text, CancellationToken token)
+        {
+            await Task.Delay(400, token);
+            return [.. Cities.Where(city => city.Contains(text, StringComparison.OrdinalIgnoreCase))];
+        }
+
+        public override View Build(LeakScenarioContext context)
+        {
+            _list = new SkUiAutoComplete { Placeholder = "City", ItemsSource = Cities, ItemDisplayBinding = CityDisplay, MaxSuggestions = 20 };
+            _list.SuggestionChosen += (_, _) => _chosen++;
+            _slow = new SkUiAutoComplete { Placeholder = "Search", SuggestionsProvider = SearchAsync, DebounceMilliseconds = 50 };
+            _core = new SkUiCoreAutoComplete().SetItemsSource(Cities);
+            _core.SuggestionChosen += (_, _) => _chosen++;
+            var host = new SkUiCoreHost { HeightRequest = 48 };
+            host.SetContent(_core);
+            return Root(new SkUiVerticalStackLayout { Spacing = 12, Padding = new Thickness(12), Children = { _list, host, _slow } });
+        }
+
+        public override async Task InteractAsync(LeakScenarioContext context)
+        {
+            // The platform's text input attached once (the device run moves the focus off it at the end), then a tap focuses for typing.
+            await context.FocusAsync(_slow!);
+            await context.TapAsync(_list!);
+            TextFieldsRun.Type(_list!, "lu");
+            await context.SettleAsync();
+            if (_list!.Dropdown.Popup is { } popup)
+                await context.TapAsync(popup);
+            await context.SettleAsync();
+            TextFieldsRun.Type(_list, "qq");
+            await context.SettleAsync();
+            var focus = SkUiSemantics.RootOf(_list)?.FocusManager;
+            _list.Text = string.Empty;
+            focus?.KeyDown(SkUiKey.Down);
+            focus?.KeyDown(SkUiKey.Down);
+            focus?.KeyDown(SkUiKey.Down);
+            await context.SettleAsync();
+            focus?.KeyDown(SkUiKey.Escape);
+
+            _core!.Focus();
+            TextFieldsRun.Type(_core, "b");
+            focus?.KeyDown(SkUiKey.Down);
+            focus?.KeyDown(SkUiKey.Enter);
+            await context.SettleAsync();
+
+            // Closed with the SkUi list open and the provider's call pending.
+            _slow!.Focus();
+            TextFieldsRun.Type(_slow, "ge");
+            await context.WaitAsync(100);
+            _list.IsOpen = true;
+            await context.SettleAsync();
+        }
+
+        public override string? CheckInteraction() => _chosen < 2 ? $"{_chosen} suggestions chosen, expected 2." : null;
     }
 
     // ---- Layouts ----------------------------------------------------------------------------------------------
