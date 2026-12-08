@@ -2126,7 +2126,17 @@ internal sealed class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTextEditor
     /// <summary>The proxy the field is attached to (tests).</summary>
     internal ISkUiTextInputProxy? Proxy => _proxy;
 
-    void ISkUiTextInputClient.InputAttached(ISkUiTextInputProxy? proxy) => _proxy = proxy;
+    void ISkUiTextInputClient.InputAttached(ISkUiTextInputProxy? proxy)
+    {
+        // What the field showed through the platform goes with it. Focus moving on detaches the field before the field hears it
+        // lost focus, so the blur's hide would find no proxy: Android's edit menu (an action mode) would stay up and hold the field.
+        if (!ReferenceEquals(_proxy, proxy))
+        {
+            HideEditMenu();
+            HideMagnifier();
+        }
+        _proxy = proxy;
+    }
 
     string? ISkUiTextInputClient.Placeholder => Placeholder;
 

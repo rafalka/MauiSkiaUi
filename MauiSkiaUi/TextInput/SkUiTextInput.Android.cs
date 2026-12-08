@@ -28,6 +28,9 @@ internal sealed class SkUiAndroidTextInput(SkUiOverlayContainer container) : ISk
     private InputMethodManager? _imm;
     private SkUiInputConnection? _connection;
 
+    /// <summary>The input method's connection to the attached field, once it asked for one (tests).</summary>
+    internal SkUiInputConnection? Connection => _connection;
+
     /// <summary>
     /// The input method manager, looked up again when its peer was disposed: it is one peer for the whole app, and others dispose
     /// it (MAUI's native fields until 11.0.10, issue #140).

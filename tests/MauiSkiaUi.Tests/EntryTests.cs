@@ -786,6 +786,34 @@ public class EntryTests
     }
 
     [Fact]
+    public void FocusMovingOnHidesThePlatformsEditMenu()
+    {
+        // The focus manager detaches the field before the field hears it lost focus: the menu must still go (on Android it is an
+        // action mode that holds the field, and with it the page).
+        using var _ = SkUiTestHelpers.UseBundledFont();
+        using var dispatcher = SkUiTestHelpers.UseTestDispatcher();
+        var proxy = new TestProxy(receivesCharacters: true);
+        var entry = new SkUiEntry { Text = "one two three", FontFamily = SkUiTestHelpers.BundledFontFamily };
+        var other = new SkUiEntry { FontFamily = SkUiTestHelpers.BundledFontFamily };
+        var root = new SkUiVerticalStackLayout { Children = { entry, other } };
+        SkUiTestHelpers.Arrange(root, 300, 200);
+        root.FocusManager.TextInput = proxy;
+        entry.Model.Measure(300, 200);
+        var at = new Point(SkUiLook.Current.TextFieldPadding.Left + entry.Model.Layout.Width / 13 * 5, entry.Height / 2);
+        root.Touch(new SkUiTouchEvent(1, SkUiTouchAction.Pressed, at, TimeSpan.Zero));
+        TestDispatcherProvider.RunDelayed();
+        root.Touch(new SkUiTouchEvent(1, SkUiTouchAction.Released, at, TimeSpan.FromSeconds(1)));
+        Assert.True(entry.Model.IsEditMenuShown);
+        proxy.Calls.Clear();
+
+        Assert.True(other.Focus());
+
+        Assert.False(entry.Model.IsEditMenuShown);
+        Assert.Equal(["hide menu", "detach", "attach"], proxy.Calls.Where(call => call is "hide menu" or "detach" or "attach"));
+        Assert.Same(other.Model, proxy.Client);
+    }
+
+    [Fact]
     public void AFingersDoubleTapSelectsTheWord()
     {
         using var _ = SkUiTestHelpers.UseBundledFont();
