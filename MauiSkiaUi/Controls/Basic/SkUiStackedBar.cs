@@ -18,6 +18,10 @@ namespace MauiSkiaUi;
 [ContentProperty(nameof(Segments))]
 public class SkUiStackedBar : SkUiView
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiStackedBar);
+
     private ObservableCollection<SkUiBarSegment>? _segments;
     private bool _batching;
     private static readonly NotifyCollectionChangedEventArgs ResetArgs = new(NotifyCollectionChangedAction.Reset);
@@ -32,22 +36,22 @@ public class SkUiStackedBar : SkUiView
     private SkUiStackedBarModel Model => _model ??= new SkUiStackedBarModel(this);
 
     /// <summary>Bindable <see cref="Maximum"/>.</summary>
-    public static readonly BindableProperty MaximumProperty = BindableProperty.Create(nameof(Maximum), typeof(double), typeof(SkUiStackedBar), -1d,
+    public static readonly BindableProperty MaximumProperty = BindableProperty.Create(nameof(Maximum), typeof(double), BindableDeclaringType, -1d,
         validateValue: SkUiValidate.NonNegativeOrLook,
         propertyChanged: (view, _, value) => ((SkUiStackedBar)view).OnMaximumChanged((double)value));
 
     /// <summary>Bindable <see cref="SegmentSpacing"/>.</summary>
-    public static readonly BindableProperty SegmentSpacingProperty = BindableProperty.Create(nameof(SegmentSpacing), typeof(double), typeof(SkUiStackedBar), -1d,
+    public static readonly BindableProperty SegmentSpacingProperty = BindableProperty.Create(nameof(SegmentSpacing), typeof(double), BindableDeclaringType, -1d,
         validateValue: SkUiValidate.NonNegativeOrLook,
         propertyChanged: (view, _, value) => ((SkUiStackedBar)view).OnSegmentSpacingChanged((double)value));
 
     /// <summary>Bindable <see cref="CornerRadius"/>.</summary>
-    public static readonly BindableProperty CornerRadiusProperty = BindableProperty.Create(nameof(CornerRadius), typeof(double), typeof(SkUiStackedBar), -1d,
+    public static readonly BindableProperty CornerRadiusProperty = BindableProperty.Create(nameof(CornerRadius), typeof(double), BindableDeclaringType, -1d,
         validateValue: SkUiValidate.NonNegativeOrLook,
         propertyChanged: (view, _, value) => ((SkUiStackedBar)view).OnCornerRadiusChanged((double)value));
 
     /// <summary>Bindable <see cref="TrackColor"/>.</summary>
-    public static readonly BindableProperty TrackColorProperty = BindableProperty.Create(nameof(TrackColor), typeof(Color), typeof(SkUiStackedBar), null,
+    public static readonly BindableProperty TrackColorProperty = BindableProperty.Create(nameof(TrackColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiStackedBar)view).OnTrackColorChanged((Color?)value));
 
     /// <summary>The parts, in order from the start. Each takes the bar's binding context, so its properties can bind.</summary>
@@ -214,14 +218,18 @@ public class SkUiStackedBar : SkUiView
 /// </summary>
 public class SkUiBarSegment : Element
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiBarSegment);
+
     /// <summary>Bindable property for <see cref="Value"/>.</summary>
-    public static readonly BindableProperty ValueProperty = BindableProperty.Create(nameof(Value), typeof(double), typeof(SkUiBarSegment), 0d);
+    public static readonly BindableProperty ValueProperty = BindableProperty.Create(nameof(Value), typeof(double), BindableDeclaringType, 0d);
 
     /// <summary>Bindable property for <see cref="Color"/>.</summary>
-    public static readonly BindableProperty ColorProperty = BindableProperty.Create(nameof(Color), typeof(Color), typeof(SkUiBarSegment), null);
+    public static readonly BindableProperty ColorProperty = BindableProperty.Create(nameof(Color), typeof(Color), BindableDeclaringType, null);
 
     /// <summary>Bindable property for <see cref="Label"/>.</summary>
-    public static readonly BindableProperty LabelProperty = BindableProperty.Create(nameof(Label), typeof(string), typeof(SkUiBarSegment), null);
+    public static readonly BindableProperty LabelProperty = BindableProperty.Create(nameof(Label), typeof(string), BindableDeclaringType, null);
 
     /// <summary>Creates a part of value 0.</summary>
     public SkUiBarSegment() { }

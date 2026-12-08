@@ -3,6 +3,7 @@ using System.Collections;
 using System.ComponentModel;
 using MauiSkiaUi.Rendering;
 using ILayout = Microsoft.Maui.ILayout;
+using System.Diagnostics.CodeAnalysis;
 
 namespace MauiSkiaUi;
 
@@ -10,6 +11,10 @@ namespace MauiSkiaUi;
 [ContentProperty(nameof(Children))]
 public class SkUiLayout : SkUiView, ILayout, IBindableLayout, ISkUiPadded
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiLayout);
+
     /// <summary>Bindable property for <see cref="CascadeInputTransparent"/>.</summary>
     public static readonly BindableProperty CascadeInputTransparentProperty = CascadeInputTransparentShared;
 
@@ -53,7 +58,7 @@ public class SkUiLayout : SkUiView, ILayout, IBindableLayout, ISkUiPadded
 
     /// <summary>Bindable space inside the layout.</summary>
     public static readonly BindableProperty PaddingProperty = BindableProperty.Create(
-        nameof(Padding), typeof(Thickness), typeof(SkUiLayout), default(Thickness),
+        nameof(Padding), typeof(Thickness), BindableDeclaringType, default(Thickness),
         propertyChanged: (view, _, value) => ((SkUiLayout)view).OnPaddingChanged((Thickness)value));
 
     /// <summary>Space inside the layout in DIPs.</summary>

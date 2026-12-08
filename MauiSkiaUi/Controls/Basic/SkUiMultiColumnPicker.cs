@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Windows.Input;
+using System.Diagnostics.CodeAnalysis;
 
 namespace MauiSkiaUi;
 
@@ -43,6 +44,10 @@ public sealed class SkUiColumnSelectionChangedEventArgs(int columnIndex, int pre
 [ContentProperty(nameof(Columns))]
 public class SkUiMultiColumnPicker : SkUiPickerBase
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiMultiColumnPicker);
+
     /// <summary>The default for <see cref="Separator"/>: a space.</summary>
     public const string DefaultSeparator = SkUiColumnsModel.DefaultSeparator;
 
@@ -74,16 +79,16 @@ public class SkUiMultiColumnPicker : SkUiPickerBase
     }
 
     /// <summary>Bindable property for <see cref="Separator"/>.</summary>
-    public static readonly BindableProperty SeparatorProperty = BindableProperty.Create(nameof(Separator), typeof(string), typeof(SkUiMultiColumnPicker),
+    public static readonly BindableProperty SeparatorProperty = BindableProperty.Create(nameof(Separator), typeof(string), BindableDeclaringType,
         DefaultSeparator, validateValue: SkUiValidate.NotNull,
         propertyChanged: (picker, _, value) => ((SkUiMultiColumnPicker)picker).ApplyText(model => model.Separator = (string)value));
 
     /// <summary>Bindable property for <see cref="Format"/>.</summary>
-    public static readonly BindableProperty FormatProperty = BindableProperty.Create(nameof(Format), typeof(string), typeof(SkUiMultiColumnPicker), null,
+    public static readonly BindableProperty FormatProperty = BindableProperty.Create(nameof(Format), typeof(string), BindableDeclaringType, null,
         propertyChanged: (picker, _, value) => ((SkUiMultiColumnPicker)picker).ApplyText(model => model.Format = (string?)value));
 
     /// <summary>Bindable property for <see cref="VisibleRows"/>.</summary>
-    public static readonly BindableProperty VisibleRowsProperty = BindableProperty.Create(nameof(VisibleRows), typeof(int), typeof(SkUiMultiColumnPicker),
+    public static readonly BindableProperty VisibleRowsProperty = BindableProperty.Create(nameof(VisibleRows), typeof(int), BindableDeclaringType,
         SkUiColumnsModel.DefaultVisibleRows, validateValue: (_, value) => (int)value is >= 1 and <= SkUiColumnsModel.MaximumVisibleRows,
         propertyChanged: (picker, _, value) => ((SkUiMultiColumnPicker)picker).ColumnsModel.VisibleRows = (int)value);
 

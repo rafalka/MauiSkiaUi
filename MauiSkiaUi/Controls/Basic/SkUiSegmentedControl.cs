@@ -4,6 +4,7 @@ using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Windows.Input;
 using SkiaSharp;
+using System.Diagnostics.CodeAnalysis;
 
 namespace MauiSkiaUi;
 
@@ -17,6 +18,10 @@ namespace MauiSkiaUi;
 [ContentProperty(nameof(Segments))]
 public class SkUiSegmentedControl : SkUiView, ISkUiFontElement, ISkUiSegmentedOwner, ISkUiKeyHandler
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiSegmentedControl);
+
     /// <summary>The engine shared with the Core control, created on first use: property callbacks can run before the constructor.</summary>
     internal SkUiSegmentedModel Model => field ??= new SkUiSegmentedModel(this);
 
@@ -36,66 +41,66 @@ public class SkUiSegmentedControl : SkUiView, ISkUiFontElement, ISkUiSegmentedOw
     #region Bindable properties
 
     /// <summary>Bindable property for <see cref="ItemsSource"/>.</summary>
-    public static readonly BindableProperty ItemsSourceProperty = BindableProperty.Create(nameof(ItemsSource), typeof(IEnumerable), typeof(SkUiSegmentedControl), null,
+    public static readonly BindableProperty ItemsSourceProperty = BindableProperty.Create(nameof(ItemsSource), typeof(IEnumerable), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiSegmentedControl)view).OnItemsSourceChanged((IEnumerable?)value));
 
     /// <summary>Bindable property for <see cref="SelectedIndex"/> (two-way by default: a tap sets it).</summary>
-    public static readonly BindableProperty SelectedIndexProperty = BindableProperty.Create(nameof(SelectedIndex), typeof(int), typeof(SkUiSegmentedControl), -1,
+    public static readonly BindableProperty SelectedIndexProperty = BindableProperty.Create(nameof(SelectedIndex), typeof(int), BindableDeclaringType, -1,
         BindingMode.TwoWay, validateValue: static (_, value) => value is >= -1,
         propertyChanged: (view, _, value) => ((SkUiSegmentedControl)view).OnSelectedIndexChanged((int)value));
 
     /// <summary>Bindable property for <see cref="SelectedItem"/> (two-way by default).</summary>
-    public static readonly BindableProperty SelectedItemProperty = BindableProperty.Create(nameof(SelectedItem), typeof(object), typeof(SkUiSegmentedControl), null,
+    public static readonly BindableProperty SelectedItemProperty = BindableProperty.Create(nameof(SelectedItem), typeof(object), BindableDeclaringType, null,
         BindingMode.TwoWay, propertyChanged: (view, _, value) => ((SkUiSegmentedControl)view).OnSelectedItemChanged(value));
 
     /// <summary>Bindable property for <see cref="SegmentWidthMode"/>.</summary>
     public static readonly BindableProperty SegmentWidthModeProperty = BindableProperty.Create(nameof(SegmentWidthMode), typeof(SkUiSegmentWidthMode),
-        typeof(SkUiSegmentedControl), SkUiSegmentWidthMode.Equal, validateValue: static (_, value) => Enum.IsDefined((SkUiSegmentWidthMode)value),
+        BindableDeclaringType, SkUiSegmentWidthMode.Equal, validateValue: static (_, value) => Enum.IsDefined((SkUiSegmentWidthMode)value),
         propertyChanged: (view, _, value) => ((SkUiSegmentedControl)view).Model.WidthMode = (SkUiSegmentWidthMode)value);
 
     /// <summary>Bindable property for <see cref="TextColor"/>.</summary>
-    public static readonly BindableProperty TextColorProperty = BindableProperty.Create(nameof(TextColor), typeof(Color), typeof(SkUiSegmentedControl), null,
+    public static readonly BindableProperty TextColorProperty = BindableProperty.Create(nameof(TextColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiSegmentedControl)view).OnColorChanged(model => model.TextColor = (Color?)value));
 
     /// <summary>Bindable property for <see cref="SelectedTextColor"/>.</summary>
-    public static readonly BindableProperty SelectedTextColorProperty = BindableProperty.Create(nameof(SelectedTextColor), typeof(Color), typeof(SkUiSegmentedControl), null,
+    public static readonly BindableProperty SelectedTextColorProperty = BindableProperty.Create(nameof(SelectedTextColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiSegmentedControl)view).OnColorChanged(model => model.SelectedTextColor = (Color?)value));
 
     /// <summary>Bindable property for <see cref="SelectionColor"/>.</summary>
-    public static readonly BindableProperty SelectionColorProperty = BindableProperty.Create(nameof(SelectionColor), typeof(Color), typeof(SkUiSegmentedControl), null,
+    public static readonly BindableProperty SelectionColorProperty = BindableProperty.Create(nameof(SelectionColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiSegmentedControl)view).OnColorChanged(model => model.SelectionColor = (Color?)value));
 
     /// <summary>Bindable property for <see cref="TrackColor"/>.</summary>
-    public static readonly BindableProperty TrackColorProperty = BindableProperty.Create(nameof(TrackColor), typeof(Color), typeof(SkUiSegmentedControl), null,
+    public static readonly BindableProperty TrackColorProperty = BindableProperty.Create(nameof(TrackColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiSegmentedControl)view).OnColorChanged(model => model.TrackColor = (Color?)value));
 
     /// <summary>Bindable property for <see cref="CornerRadius"/>.</summary>
-    public static readonly BindableProperty CornerRadiusProperty = BindableProperty.Create(nameof(CornerRadius), typeof(double), typeof(SkUiSegmentedControl), -1d,
+    public static readonly BindableProperty CornerRadiusProperty = BindableProperty.Create(nameof(CornerRadius), typeof(double), BindableDeclaringType, -1d,
         validateValue: static (_, value) => value is double radius && IsCornerRadius(radius),
         propertyChanged: (view, _, value) => ((SkUiSegmentedControl)view).OnColorChanged(model => model.CornerRadius = (double)value));
 
     /// <summary>Bindable property for <see cref="FontFamily"/>.</summary>
-    public static readonly BindableProperty FontFamilyProperty = BindableProperty.Create(nameof(FontFamily), typeof(string), typeof(SkUiSegmentedControl), null,
+    public static readonly BindableProperty FontFamilyProperty = BindableProperty.Create(nameof(FontFamily), typeof(string), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiSegmentedControl)view).OnTextStyleChanged(model => model.FontFamily = (string?)value));
 
     /// <summary>Bindable property for <see cref="FontSize"/>.</summary>
-    public static readonly BindableProperty FontSizeProperty = BindableProperty.Create(nameof(FontSize), typeof(double), typeof(SkUiSegmentedControl), 0d,
+    public static readonly BindableProperty FontSizeProperty = BindableProperty.Create(nameof(FontSize), typeof(double), BindableDeclaringType, 0d,
         defaultValueCreator: static _ => SkUiLook.Current.DefaultFontSize, validateValue: SkUiValidate.FinitePositive,
         propertyChanged: (view, _, value) => ((SkUiSegmentedControl)view).OnTextStyleChanged(model => model.FontSize = view.IsSet(FontSizeProperty) ? (double)value : double.NaN));
 
     /// <summary>Bindable property for <see cref="FontAttributes"/>.</summary>
-    public static readonly BindableProperty FontAttributesProperty = BindableProperty.Create(nameof(FontAttributes), typeof(FontAttributes), typeof(SkUiSegmentedControl),
+    public static readonly BindableProperty FontAttributesProperty = BindableProperty.Create(nameof(FontAttributes), typeof(FontAttributes), BindableDeclaringType,
         FontAttributes.None, validateValue: SkUiValidate.Flags<FontAttributes>, propertyChanged: (view, _, value) => ((SkUiSegmentedControl)view).OnTextStyleChanged(model => model.FontAttributes = (FontAttributes)value));
 
     /// <summary>Bindable property for <see cref="FontAutoScalingEnabled"/>.</summary>
-    public static readonly BindableProperty FontAutoScalingEnabledProperty = BindableProperty.Create(nameof(FontAutoScalingEnabled), typeof(bool), typeof(SkUiSegmentedControl),
+    public static readonly BindableProperty FontAutoScalingEnabledProperty = BindableProperty.Create(nameof(FontAutoScalingEnabled), typeof(bool), BindableDeclaringType,
         true, propertyChanged: (view, _, value) => ((SkUiSegmentedControl)view).OnTextStyleChanged(model => model.FontAutoScalingEnabled = (bool)value));
 
     /// <summary>Bindable property for <see cref="Command"/>.</summary>
-    public static readonly BindableProperty CommandProperty = BindableProperty.Create(nameof(Command), typeof(ICommand), typeof(SkUiSegmentedControl));
+    public static readonly BindableProperty CommandProperty = BindableProperty.Create(nameof(Command), typeof(ICommand), BindableDeclaringType);
 
     /// <summary>Bindable property for <see cref="CommandParameter"/>.</summary>
-    public static readonly BindableProperty CommandParameterProperty = BindableProperty.Create(nameof(CommandParameter), typeof(object), typeof(SkUiSegmentedControl));
+    public static readonly BindableProperty CommandParameterProperty = BindableProperty.Create(nameof(CommandParameter), typeof(object), BindableDeclaringType);
 
     private static bool IsCornerRadius(double radius) => double.IsFinite(radius) && (radius >= 0 || radius == -1); // exact: -1 is the look's
 

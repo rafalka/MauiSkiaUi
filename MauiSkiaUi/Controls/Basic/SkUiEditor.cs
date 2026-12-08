@@ -1,4 +1,5 @@
 using System.Windows.Input;
+using System.Diagnostics.CodeAnalysis;
 
 namespace MauiSkiaUi;
 
@@ -10,6 +11,10 @@ namespace MauiSkiaUi;
 /// </summary>
 public class SkUiEditor : SkUiInputView
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiEditor);
+
     /// <summary>Creates an empty editor.</summary>
     public SkUiEditor()
     {
@@ -18,7 +23,7 @@ public class SkUiEditor : SkUiInputView
     private protected override bool IsMultiline => true;
 
     /// <summary>Bindable property for <see cref="AutoSize"/>.</summary>
-    public static readonly BindableProperty AutoSizeProperty = BindableProperty.Create(nameof(AutoSize), typeof(EditorAutoSizeOption), typeof(SkUiEditor),
+    public static readonly BindableProperty AutoSizeProperty = BindableProperty.Create(nameof(AutoSize), typeof(EditorAutoSizeOption), BindableDeclaringType,
         EditorAutoSizeOption.Disabled,
         validateValue: (_, value) => Enum.IsDefined((EditorAutoSizeOption)value),
         propertyChanged: (view, _, value) => ((SkUiEditor)view).OnAutoSizeChanged((EditorAutoSizeOption)value));
@@ -30,10 +35,10 @@ public class SkUiEditor : SkUiInputView
     public EditorAutoSizeOption AutoSize { get => (EditorAutoSizeOption)GetValue(AutoSizeProperty); set => SetValue(AutoSizeProperty, value); }
 
     /// <summary>Bindable property for <see cref="ReturnCommand"/>.</summary>
-    public static readonly BindableProperty ReturnCommandProperty = BindableProperty.Create(nameof(ReturnCommand), typeof(ICommand), typeof(SkUiEditor));
+    public static readonly BindableProperty ReturnCommandProperty = BindableProperty.Create(nameof(ReturnCommand), typeof(ICommand), BindableDeclaringType);
 
     /// <summary>Bindable property for <see cref="ReturnCommandParameter"/>.</summary>
-    public static readonly BindableProperty ReturnCommandParameterProperty = BindableProperty.Create(nameof(ReturnCommandParameter), typeof(object), typeof(SkUiEditor));
+    public static readonly BindableProperty ReturnCommandParameterProperty = BindableProperty.Create(nameof(ReturnCommandParameter), typeof(object), BindableDeclaringType);
 
     /// <summary>
     /// Runs when the editor completes (after <see cref="Completed"/>, when it loses focus) and can execute, as MAUI 11's

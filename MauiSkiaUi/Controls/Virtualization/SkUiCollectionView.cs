@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Windows.Input;
 using MauiSkiaUi.Core;
 using MauiSkiaUi.Rendering;
+using System.Diagnostics.CodeAnalysis;
 
 namespace MauiSkiaUi;
 
@@ -39,6 +40,10 @@ namespace MauiSkiaUi;
 [ContentProperty(nameof(ItemTemplate))]
 public partial class SkUiCollectionView : SkUiView, ISkUiItemsView, ISkUiRefreshOwner, ISkUiViewportInsets, ISkUiScrollEffectSource
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiCollectionView);
+
     /// <summary>Scroll effects follow the list's scroller (a sticky header's nearest scrolling ancestor is the collection view).</summary>
     ISkUiScrollHost? ISkUiScrollEffectSource.ScrollEffectHost => _scroller;
 
@@ -117,20 +122,20 @@ public partial class SkUiCollectionView : SkUiView, ISkUiItemsView, ISkUiRefresh
 
     /// <summary>A bindable property of this view that sets the same property of the items layout.</summary>
     private static BindableProperty ForwardedToItems(BindableProperty itemsProperty, BindableProperty.ValidateValueDelegate? validate = null) =>
-        BindableProperty.Create(itemsProperty.PropertyName, itemsProperty.ReturnType, typeof(SkUiCollectionView), itemsProperty.DefaultValue,
+        BindableProperty.Create(itemsProperty.PropertyName, itemsProperty.ReturnType, BindableDeclaringType, itemsProperty.DefaultValue,
             validateValue: validate,
             propertyChanged: (view, _, value) => ((SkUiCollectionView)view).ItemsHost.SetValue(itemsProperty, value));
 
     /// <summary>Bindable property for <see cref="ItemsSource"/>.</summary>
-    public static readonly BindableProperty ItemsSourceProperty = BindableProperty.Create(nameof(ItemsSource), typeof(IEnumerable), typeof(SkUiCollectionView), null,
+    public static readonly BindableProperty ItemsSourceProperty = BindableProperty.Create(nameof(ItemsSource), typeof(IEnumerable), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiCollectionView)view).OnItemsSourceChanged((IEnumerable?)value));
 
     /// <summary>Bindable property for <see cref="ItemTemplate"/>.</summary>
-    public static readonly BindableProperty ItemTemplateProperty = BindableProperty.Create(nameof(ItemTemplate), typeof(DataTemplate), typeof(SkUiCollectionView), null,
+    public static readonly BindableProperty ItemTemplateProperty = BindableProperty.Create(nameof(ItemTemplate), typeof(DataTemplate), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiCollectionView)view).OnItemTemplateChanged((DataTemplate?)value));
 
     /// <summary>Bindable property for <see cref="ItemSpacing"/>.</summary>
-    public static readonly BindableProperty ItemSpacingProperty = BindableProperty.Create(nameof(ItemSpacing), typeof(double), typeof(SkUiCollectionView),
+    public static readonly BindableProperty ItemSpacingProperty = BindableProperty.Create(nameof(ItemSpacing), typeof(double), BindableDeclaringType,
         SkUiVirtualVerticalStackLayoutBase.ItemSpacingProperty.DefaultValue, validateValue: SkUiValidate.NonNegative,
         propertyChanged: (view, _, _) => ((SkUiCollectionView)view).OnLayoutPropertyChanged());
 
@@ -418,7 +423,7 @@ public partial class SkUiCollectionView : SkUiView, ISkUiItemsView, ISkUiRefresh
 
     /// <summary>Bindable property for <see cref="ItemsUpdatingScrollMode"/>.</summary>
     public static readonly BindableProperty ItemsUpdatingScrollModeProperty = BindableProperty.Create(nameof(ItemsUpdatingScrollMode),
-        typeof(ItemsUpdatingScrollMode), typeof(SkUiCollectionView), ItemsUpdatingScrollMode.KeepItemsInView,
+        typeof(ItemsUpdatingScrollMode), BindableDeclaringType, ItemsUpdatingScrollMode.KeepItemsInView,
         validateValue: (_, value) => Enum.IsDefined((ItemsUpdatingScrollMode)value),
         propertyChanged: (view, _, value) =>
             ((SkUiCollectionView)view).ItemsHost.KeepsScrollOffset = (ItemsUpdatingScrollMode)value == ItemsUpdatingScrollMode.KeepScrollOffset);
@@ -474,17 +479,17 @@ public partial class SkUiCollectionView : SkUiView, ISkUiItemsView, ISkUiRefresh
 
     /// <summary>Bindable property for <see cref="Orientation"/>.</summary>
     public static readonly BindableProperty OrientationProperty = BindableProperty.Create(nameof(Orientation), typeof(ItemsLayoutOrientation),
-        typeof(SkUiCollectionView), ItemsLayoutOrientation.Vertical,
+        BindableDeclaringType, ItemsLayoutOrientation.Vertical,
         validateValue: (_, value) => Enum.IsDefined((ItemsLayoutOrientation)value),
         propertyChanged: (view, _, _) => ((SkUiCollectionView)view).OnLayoutPropertyChanged());
 
     /// <summary>Bindable property for <see cref="Span"/>.</summary>
-    public static readonly BindableProperty SpanProperty = BindableProperty.Create(nameof(Span), typeof(int), typeof(SkUiCollectionView), 1,
+    public static readonly BindableProperty SpanProperty = BindableProperty.Create(nameof(Span), typeof(int), BindableDeclaringType, 1,
         validateValue: (_, value) => value is int span && span >= 1,
         propertyChanged: (view, _, _) => ((SkUiCollectionView)view).OnLayoutPropertyChanged());
 
     /// <summary>Bindable property for <see cref="SpanSpacing"/>.</summary>
-    public static readonly BindableProperty SpanSpacingProperty = BindableProperty.Create(nameof(SpanSpacing), typeof(double), typeof(SkUiCollectionView), 0d,
+    public static readonly BindableProperty SpanSpacingProperty = BindableProperty.Create(nameof(SpanSpacing), typeof(double), BindableDeclaringType, 0d,
         validateValue: SkUiValidate.NonNegative,
         propertyChanged: (view, _, _) => ((SkUiCollectionView)view).OnLayoutPropertyChanged());
 
@@ -611,7 +616,7 @@ public partial class SkUiCollectionView : SkUiView, ISkUiItemsView, ISkUiRefresh
     }
 
     /// <summary>Bindable property for <see cref="ItemsLayout"/>.</summary>
-    public static readonly BindableProperty ItemsLayoutProperty = BindableProperty.Create(nameof(ItemsLayout), typeof(IItemsLayout), typeof(SkUiCollectionView), null,
+    public static readonly BindableProperty ItemsLayoutProperty = BindableProperty.Create(nameof(ItemsLayout), typeof(IItemsLayout), BindableDeclaringType, null,
         validateValue: SkUiValidate.NotNull,
         propertyChanged: (view, _, value) => ((SkUiCollectionView)view).OnItemsLayoutChanged((IItemsLayout?)value),
         defaultValueCreator: _ => new LinearItemsLayout(ItemsLayoutOrientation.Vertical));
@@ -656,7 +661,7 @@ public partial class SkUiCollectionView : SkUiView, ISkUiItemsView, ISkUiRefresh
 
     /// <summary>Bindable property for <see cref="ItemSizingStrategy"/>.</summary>
     public static readonly BindableProperty ItemSizingStrategyProperty = BindableProperty.Create(nameof(ItemSizingStrategy), typeof(ItemSizingStrategy),
-        typeof(SkUiCollectionView), ItemSizingStrategy.MeasureAllItems,
+        BindableDeclaringType, ItemSizingStrategy.MeasureAllItems,
         validateValue: (_, value) => Enum.IsDefined((ItemSizingStrategy)value),
         propertyChanged: (view, _, _) => ((SkUiCollectionView)view).UpdateItemSizing());
 
@@ -684,19 +689,19 @@ public partial class SkUiCollectionView : SkUiView, ISkUiItemsView, ISkUiRefresh
 
     /// <summary>Bindable property for <see cref="VerticalScrollBarVisibility"/>.</summary>
     public static readonly BindableProperty VerticalScrollBarVisibilityProperty = BindableProperty.Create(nameof(VerticalScrollBarVisibility),
-        typeof(ScrollBarVisibility), typeof(SkUiCollectionView), ScrollBarVisibility.Default,
+        typeof(ScrollBarVisibility), BindableDeclaringType, ScrollBarVisibility.Default,
         validateValue: (_, value) => Enum.IsDefined((ScrollBarVisibility)value),
         propertyChanged: (view, _, value) => ((SkUiCollectionView)view).Scroller.VerticalScrollBarVisibility = (ScrollBarVisibility)value);
 
     /// <summary>Bindable property for <see cref="HorizontalScrollBarVisibility"/>.</summary>
     public static readonly BindableProperty HorizontalScrollBarVisibilityProperty = BindableProperty.Create(nameof(HorizontalScrollBarVisibility),
-        typeof(ScrollBarVisibility), typeof(SkUiCollectionView), ScrollBarVisibility.Default,
+        typeof(ScrollBarVisibility), BindableDeclaringType, ScrollBarVisibility.Default,
         validateValue: (_, value) => Enum.IsDefined((ScrollBarVisibility)value),
         propertyChanged: (view, _, value) => ((SkUiCollectionView)view).Scroller.HorizontalScrollBarVisibility = (ScrollBarVisibility)value);
 
     /// <summary>Bindable property for <see cref="Overscroll"/>.</summary>
     public static readonly BindableProperty OverscrollProperty = BindableProperty.Create(nameof(Overscroll), typeof(SkUiOverscrollMode),
-        typeof(SkUiCollectionView), SkUiOverscrollMode.Default,
+        BindableDeclaringType, SkUiOverscrollMode.Default,
         validateValue: (_, value) => Enum.IsDefined((SkUiOverscrollMode)value),
         propertyChanged: (view, _, value) => ((SkUiCollectionView)view).Scroller.Overscroll = (SkUiOverscrollMode)value);
 
@@ -733,7 +738,7 @@ public partial class SkUiCollectionView : SkUiView, ISkUiItemsView, ISkUiRefresh
     }
 
     /// <summary>Bindable property for <see cref="ViewportInsets"/>.</summary>
-    public static readonly BindableProperty ViewportInsetsProperty = BindableProperty.Create(nameof(ViewportInsets), typeof(Thickness), typeof(SkUiCollectionView), default(Thickness),
+    public static readonly BindableProperty ViewportInsetsProperty = BindableProperty.Create(nameof(ViewportInsets), typeof(Thickness), BindableDeclaringType, default(Thickness),
         validateValue: SkUiValidate.ThicknessValue,
         propertyChanged: (view, _, value) => ((SkUiCollectionView)view).OnViewportInsetsChanged((Thickness)value));
 
@@ -830,7 +835,7 @@ public partial class SkUiCollectionView : SkUiView, ISkUiItemsView, ISkUiRefresh
     #region Header, footer, empty view
 
     private static BindableProperty ViewProperty(string name, Action<SkUiCollectionView> changed) => BindableProperty.Create(
-        name, typeof(ISkUiView), typeof(SkUiCollectionView), null,
+        name, typeof(ISkUiView), BindableDeclaringType, null,
         validateValue: (bindable, value) =>
         {
             var owner = (SkUiCollectionView)bindable;
@@ -851,29 +856,29 @@ public partial class SkUiCollectionView : SkUiView, ISkUiItemsView, ISkUiRefresh
     public static readonly BindableProperty HeaderProperty = ViewProperty(nameof(Header), view => view.OnHeaderChanged());
 
     /// <summary>Bindable property for <see cref="HeaderTemplate"/>.</summary>
-    public static readonly BindableProperty HeaderTemplateProperty = BindableProperty.Create(nameof(HeaderTemplate), typeof(DataTemplate), typeof(SkUiCollectionView), null,
+    public static readonly BindableProperty HeaderTemplateProperty = BindableProperty.Create(nameof(HeaderTemplate), typeof(DataTemplate), BindableDeclaringType, null,
         propertyChanged: (bindable, _, _) => ((SkUiCollectionView)bindable).OnTemplateChanged(((SkUiCollectionView)bindable).HeaderSlot));
 
     /// <summary>Bindable property for <see cref="IsStickyHeader"/>.</summary>
-    public static readonly BindableProperty IsStickyHeaderProperty = BindableProperty.Create(nameof(IsStickyHeader), typeof(bool), typeof(SkUiCollectionView), false,
+    public static readonly BindableProperty IsStickyHeaderProperty = BindableProperty.Create(nameof(IsStickyHeader), typeof(bool), BindableDeclaringType, false,
         propertyChanged: (bindable, _, _) => ((SkUiCollectionView)bindable).PlaceHeader());
 
     /// <summary>Bindable property for <see cref="Footer"/>.</summary>
     public static readonly BindableProperty FooterProperty = ViewProperty(nameof(Footer), view => view.OnFooterChanged());
 
     /// <summary>Bindable property for <see cref="FooterTemplate"/>.</summary>
-    public static readonly BindableProperty FooterTemplateProperty = BindableProperty.Create(nameof(FooterTemplate), typeof(DataTemplate), typeof(SkUiCollectionView), null,
+    public static readonly BindableProperty FooterTemplateProperty = BindableProperty.Create(nameof(FooterTemplate), typeof(DataTemplate), BindableDeclaringType, null,
         propertyChanged: (bindable, _, _) => ((SkUiCollectionView)bindable).OnTemplateChanged(((SkUiCollectionView)bindable).FooterSlot));
 
     /// <summary>Bindable property for <see cref="IsStickyFooter"/>.</summary>
-    public static readonly BindableProperty IsStickyFooterProperty = BindableProperty.Create(nameof(IsStickyFooter), typeof(bool), typeof(SkUiCollectionView), false,
+    public static readonly BindableProperty IsStickyFooterProperty = BindableProperty.Create(nameof(IsStickyFooter), typeof(bool), BindableDeclaringType, false,
         propertyChanged: (bindable, _, _) => ((SkUiCollectionView)bindable).PlaceFooter());
 
     /// <summary>Bindable property for <see cref="EmptyView"/>.</summary>
     public static readonly BindableProperty EmptyViewProperty = ViewProperty(nameof(EmptyView), view => view.OnEmptyViewChanged());
 
     /// <summary>Bindable property for <see cref="EmptyViewTemplate"/>.</summary>
-    public static readonly BindableProperty EmptyViewTemplateProperty = BindableProperty.Create(nameof(EmptyViewTemplate), typeof(DataTemplate), typeof(SkUiCollectionView), null,
+    public static readonly BindableProperty EmptyViewTemplateProperty = BindableProperty.Create(nameof(EmptyViewTemplate), typeof(DataTemplate), BindableDeclaringType, null,
         propertyChanged: (bindable, _, _) => ((SkUiCollectionView)bindable).OnTemplateChanged(((SkUiCollectionView)bindable).EmptySlot));
 
     /// <summary>
@@ -1073,7 +1078,7 @@ public partial class SkUiCollectionView : SkUiView, ISkUiItemsView, ISkUiRefresh
     #region Pull to refresh
 
     /// <summary>Bindable property for <see cref="IsPullToRefreshEnabled"/>.</summary>
-    public static readonly BindableProperty IsPullToRefreshEnabledProperty = BindableProperty.Create(nameof(IsPullToRefreshEnabled), typeof(bool), typeof(SkUiCollectionView), false,
+    public static readonly BindableProperty IsPullToRefreshEnabledProperty = BindableProperty.Create(nameof(IsPullToRefreshEnabled), typeof(bool), BindableDeclaringType, false,
         propertyChanged: (bindable, _, value) =>
         {
             var view = (SkUiCollectionView)bindable;
@@ -1081,36 +1086,36 @@ public partial class SkUiCollectionView : SkUiView, ISkUiItemsView, ISkUiRefresh
         });
 
     /// <summary>Bindable property for <see cref="IsRefreshing"/> (two-way by default: a pull sets it).</summary>
-    public static readonly BindableProperty IsRefreshingProperty = BindableProperty.Create(nameof(IsRefreshing), typeof(bool), typeof(SkUiCollectionView), false,
+    public static readonly BindableProperty IsRefreshingProperty = BindableProperty.Create(nameof(IsRefreshing), typeof(bool), BindableDeclaringType, false,
         BindingMode.TwoWay,
         propertyChanged: (bindable, _, value) => ((SkUiCollectionView)bindable).Refresh.OnIsRefreshingChanged((bool)value));
 
     /// <summary>Bindable property for <see cref="RefreshCommand"/>.</summary>
-    public static readonly BindableProperty RefreshCommandProperty = BindableProperty.Create(nameof(RefreshCommand), typeof(ICommand), typeof(SkUiCollectionView));
+    public static readonly BindableProperty RefreshCommandProperty = BindableProperty.Create(nameof(RefreshCommand), typeof(ICommand), BindableDeclaringType);
 
     /// <summary>Bindable property for <see cref="RefreshCommandParameter"/>.</summary>
-    public static readonly BindableProperty RefreshCommandParameterProperty = BindableProperty.Create(nameof(RefreshCommandParameter), typeof(object), typeof(SkUiCollectionView));
+    public static readonly BindableProperty RefreshCommandParameterProperty = BindableProperty.Create(nameof(RefreshCommandParameter), typeof(object), BindableDeclaringType);
 
     /// <summary>Bindable property for <see cref="RefreshColor"/>.</summary>
-    public static readonly BindableProperty RefreshColorProperty = BindableProperty.Create(nameof(RefreshColor), typeof(Color), typeof(SkUiCollectionView), null,
+    public static readonly BindableProperty RefreshColorProperty = BindableProperty.Create(nameof(RefreshColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (bindable, _, value) => ((SkUiCollectionView)bindable).Refresh.Indicator.SetColor((Color?)value));
 
     /// <summary>Bindable property for <see cref="RefreshStyle"/>.</summary>
-    public static readonly BindableProperty RefreshStyleProperty = BindableProperty.Create(nameof(RefreshStyle), typeof(SkUiRefreshStyle), typeof(SkUiCollectionView),
+    public static readonly BindableProperty RefreshStyleProperty = BindableProperty.Create(nameof(RefreshStyle), typeof(SkUiRefreshStyle), BindableDeclaringType,
         SkUiRefreshStyle.Default, validateValue: (_, value) => Enum.IsDefined((SkUiRefreshStyle)value),
         propertyChanged: (bindable, _, _) => ((SkUiCollectionView)bindable).Refresh.OnSettingsChanged());
 
     /// <summary>Bindable property for <see cref="RefreshTriggerDistance"/>.</summary>
-    public static readonly BindableProperty RefreshTriggerDistanceProperty = BindableProperty.Create(nameof(RefreshTriggerDistance), typeof(double), typeof(SkUiCollectionView),
+    public static readonly BindableProperty RefreshTriggerDistanceProperty = BindableProperty.Create(nameof(RefreshTriggerDistance), typeof(double), BindableDeclaringType,
         0d, validateValue: SkUiValidate.NonNegative,
         propertyChanged: (bindable, _, _) => ((SkUiCollectionView)bindable).Refresh.OnSettingsChanged());
 
     /// <summary>Bindable property for <see cref="IsMousePullEnabled"/>.</summary>
-    public static readonly BindableProperty IsMousePullEnabledProperty = BindableProperty.Create(nameof(IsMousePullEnabled), typeof(bool), typeof(SkUiCollectionView), false,
+    public static readonly BindableProperty IsMousePullEnabledProperty = BindableProperty.Create(nameof(IsMousePullEnabled), typeof(bool), BindableDeclaringType, false,
         propertyChanged: (bindable, _, _) => ((SkUiCollectionView)bindable).Refresh.OnSettingsChanged());
 
     /// <summary>Bindable property for <see cref="RefreshCompletion"/>.</summary>
-    public static readonly BindableProperty RefreshCompletionProperty = BindableProperty.Create(nameof(RefreshCompletion), typeof(SkUiRefreshCompletion), typeof(SkUiCollectionView),
+    public static readonly BindableProperty RefreshCompletionProperty = BindableProperty.Create(nameof(RefreshCompletion), typeof(SkUiRefreshCompletion), BindableDeclaringType,
         SkUiRefreshCompletion.Manual, validateValue: (_, value) => Enum.IsDefined((SkUiRefreshCompletion)value));
 
     /// <summary>

@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using SkiaSharp;
+using System.Diagnostics.CodeAnalysis;
 
 namespace MauiSkiaUi;
 
@@ -26,6 +27,10 @@ namespace MauiSkiaUi;
 /// </remarks>
 public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiFontElement
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiCalendar);
+
     private SkUiCalendarModel? _model;
     /// <summary>Created on first use: property callbacks can run before the constructor (see <see cref="SkUiView.StyledOr{T}"/>).</summary>
     private SkUiCalendarModel Model => _model ??= new SkUiCalendarModel(this);
@@ -105,7 +110,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
     #region Display
 
     /// <summary>Bindable property for <see cref="DisplayDate"/> (two-way by default: the user moves the page).</summary>
-    public static readonly BindableProperty DisplayDateProperty = BindableProperty.Create(nameof(DisplayDate), typeof(DateTime), typeof(SkUiCalendar), default(DateTime),
+    public static readonly BindableProperty DisplayDateProperty = BindableProperty.Create(nameof(DisplayDate), typeof(DateTime), BindableDeclaringType, default(DateTime),
         BindingMode.TwoWay,
         coerceValue: (view, value) => ((SkUiCalendar)view).Model.ClampToRange((DateTime)value),
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).OnDisplayDateChanged((DateTime)value),
@@ -118,7 +123,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
     public SkUiCalendar SetDisplayDate(DateTime value) { DisplayDate = value; return this; }
 
     /// <summary>Bindable property for <see cref="DisplayMode"/> (two-way by default: the user changes it).</summary>
-    public static readonly BindableProperty DisplayModeProperty = BindableProperty.Create(nameof(DisplayMode), typeof(SkUiCalendarDisplayMode), typeof(SkUiCalendar),
+    public static readonly BindableProperty DisplayModeProperty = BindableProperty.Create(nameof(DisplayMode), typeof(SkUiCalendarDisplayMode), BindableDeclaringType,
         SkUiCalendarDisplayMode.Month, BindingMode.TwoWay,
         validateValue: (_, value) => Enum.IsDefined((SkUiCalendarDisplayMode)value),
         coerceValue: (view, value) => ((SkUiCalendar)view).Model.ClampMode((SkUiCalendarDisplayMode)value),
@@ -131,7 +136,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
     public SkUiCalendar SetDisplayMode(SkUiCalendarDisplayMode value) { ThrowIfUndefined(value); DisplayMode = value; return this; }
 
     /// <summary>Bindable property for <see cref="MinimumDisplayMode"/>.</summary>
-    public static readonly BindableProperty MinimumDisplayModeProperty = BindableProperty.Create(nameof(MinimumDisplayMode), typeof(SkUiCalendarDisplayMode), typeof(SkUiCalendar),
+    public static readonly BindableProperty MinimumDisplayModeProperty = BindableProperty.Create(nameof(MinimumDisplayMode), typeof(SkUiCalendarDisplayMode), BindableDeclaringType,
         SkUiCalendarDisplayMode.Month,
         validateValue: (_, value) => Enum.IsDefined((SkUiCalendarDisplayMode)value),
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).Revalidated(model => model.MinimumDisplayMode = (SkUiCalendarDisplayMode)value, measure: false));
@@ -143,7 +148,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
     public SkUiCalendar SetMinimumDisplayMode(SkUiCalendarDisplayMode value) { ThrowIfUndefined(value); MinimumDisplayMode = value; return this; }
 
     /// <summary>Bindable property for <see cref="MaximumDisplayMode"/>.</summary>
-    public static readonly BindableProperty MaximumDisplayModeProperty = BindableProperty.Create(nameof(MaximumDisplayMode), typeof(SkUiCalendarDisplayMode), typeof(SkUiCalendar),
+    public static readonly BindableProperty MaximumDisplayModeProperty = BindableProperty.Create(nameof(MaximumDisplayMode), typeof(SkUiCalendarDisplayMode), BindableDeclaringType,
         SkUiCalendarDisplayMode.Century,
         validateValue: (_, value) => Enum.IsDefined((SkUiCalendarDisplayMode)value),
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).Revalidated(model => model.MaximumDisplayMode = (SkUiCalendarDisplayMode)value, measure: false));
@@ -155,7 +160,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
     public SkUiCalendar SetMaximumDisplayMode(SkUiCalendarDisplayMode value) { ThrowIfUndefined(value); MaximumDisplayMode = value; return this; }
 
     /// <summary>Bindable property for <see cref="VisibleWeeks"/>.</summary>
-    public static readonly BindableProperty VisibleWeeksProperty = BindableProperty.Create(nameof(VisibleWeeks), typeof(int), typeof(SkUiCalendar), SkUiCalendarGrid.MaxWeeks,
+    public static readonly BindableProperty VisibleWeeksProperty = BindableProperty.Create(nameof(VisibleWeeks), typeof(int), BindableDeclaringType, SkUiCalendarGrid.MaxWeeks,
         validateValue: (_, value) => value is int weeks and >= 1 and <= SkUiCalendarGrid.MaxWeeks,
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).Revalidated(model => model.VisibleWeeks = (int)value, measure: true));
 
@@ -172,13 +177,13 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
     }
 
     /// <summary>Bindable property for <see cref="FirstDayOfWeek"/>.</summary>
-    public static readonly BindableProperty FirstDayOfWeekProperty = BindableProperty.Create(nameof(FirstDayOfWeek), typeof(DayOfWeek?), typeof(SkUiCalendar), null,
+    public static readonly BindableProperty FirstDayOfWeekProperty = BindableProperty.Create(nameof(FirstDayOfWeek), typeof(DayOfWeek?), BindableDeclaringType, null,
         validateValue: (_, value) => value is null || Enum.IsDefined((DayOfWeek)value),
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).Revalidated(model => model.FirstDayOfWeek = (DayOfWeek?)value, measure: false));
 
     /// <summary>Bindable property for <see cref="CalendarSystem"/>.</summary>
     public static readonly BindableProperty CalendarSystemProperty = BindableProperty.Create(nameof(CalendarSystem), typeof(System.Globalization.Calendar),
-        typeof(SkUiCalendar), null, validateValue: (_, value) => SkUiCalendarSystem.IsSupported((System.Globalization.Calendar?)value),
+        BindableDeclaringType, null, validateValue: (_, value) => SkUiCalendarSystem.IsSupported((System.Globalization.Calendar?)value),
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).Revalidated(model => model.CalendarSystem = (System.Globalization.Calendar?)value, measure: false));
 
     /// <summary>
@@ -220,7 +225,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
     }
 
     /// <summary>Bindable property for <see cref="TitleFormat"/>.</summary>
-    public static readonly BindableProperty TitleFormatProperty = BindableProperty.Create(nameof(TitleFormat), typeof(string), typeof(SkUiCalendar), null,
+    public static readonly BindableProperty TitleFormatProperty = BindableProperty.Create(nameof(TitleFormat), typeof(string), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).Revalidated(model => model.TitleFormat = (string?)value, measure: false));
 
     /// <summary>The title's .NET date format on month pages (<c>"MMM yyyy"</c>); <c>null</c> (default): the culture's year-month pattern.</summary>
@@ -234,7 +239,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
     #region Selection and rules
 
     /// <summary>Bindable property for <see cref="SelectionMode"/>.</summary>
-    public static readonly BindableProperty SelectionModeProperty = BindableProperty.Create(nameof(SelectionMode), typeof(SkUiCalendarSelectionMode), typeof(SkUiCalendar),
+    public static readonly BindableProperty SelectionModeProperty = BindableProperty.Create(nameof(SelectionMode), typeof(SkUiCalendarSelectionMode), BindableDeclaringType,
         SkUiCalendarSelectionMode.Single,
         validateValue: (_, value) => Enum.IsDefined((SkUiCalendarSelectionMode)value),
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).Painted(model => model.SelectionMode = (SkUiCalendarSelectionMode)value));
@@ -247,7 +252,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
 
     /// <summary>Bindable property for <see cref="RangeSelectionTarget"/> (two-way by default: a tap on the start moves it to the end).</summary>
     public static readonly BindableProperty RangeSelectionTargetProperty = BindableProperty.Create(nameof(RangeSelectionTarget), typeof(SkUiCalendarRangeTarget),
-        typeof(SkUiCalendar), SkUiCalendarRangeTarget.Auto, BindingMode.TwoWay,
+        BindableDeclaringType, SkUiCalendarRangeTarget.Auto, BindingMode.TwoWay,
         validateValue: (_, value) => Enum.IsDefined((SkUiCalendarRangeTarget)value),
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).Applied(model => model.RangeSelectionTarget = (SkUiCalendarRangeTarget)value));
 
@@ -263,7 +268,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
     public SkUiCalendar SetRangeSelectionTarget(SkUiCalendarRangeTarget value) { ThrowIfUndefined(value); RangeSelectionTarget = value; return this; }
 
     /// <summary>Bindable property for <see cref="DayMarkerAreaHeight"/>.</summary>
-    public static readonly BindableProperty DayMarkerAreaHeightProperty = BindableProperty.Create(nameof(DayMarkerAreaHeight), typeof(double), typeof(SkUiCalendar), -1d,
+    public static readonly BindableProperty DayMarkerAreaHeightProperty = BindableProperty.Create(nameof(DayMarkerAreaHeight), typeof(double), BindableDeclaringType, -1d,
         validateValue: SkUiValidate.Finite,
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).Measured(model => model.DayMarkerAreaHeight = (double)value));
 
@@ -279,7 +284,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
 
     /// <summary>Bindable property for <see cref="DayMarkerLayout"/>.</summary>
     public static readonly BindableProperty DayMarkerLayoutProperty = BindableProperty.Create(nameof(DayMarkerLayout), typeof(SkUiCalendarDayMarkerLayout),
-        typeof(SkUiCalendar), SkUiCalendarDayMarkerLayout.Row, validateValue: (_, value) => Enum.IsDefined((SkUiCalendarDayMarkerLayout)value),
+        BindableDeclaringType, SkUiCalendarDayMarkerLayout.Row, validateValue: (_, value) => Enum.IsDefined((SkUiCalendarDayMarkerLayout)value),
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).Measured(model => model.DayMarkerLayout = (SkUiCalendarDayMarkerLayout)value));
 
     /// <summary>
@@ -304,7 +309,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
     }
 
     /// <summary>Bindable property for <see cref="DayMarkerLineHeight"/>.</summary>
-    public static readonly BindableProperty DayMarkerLineHeightProperty = BindableProperty.Create(nameof(DayMarkerLineHeight), typeof(double), typeof(SkUiCalendar), -1d,
+    public static readonly BindableProperty DayMarkerLineHeightProperty = BindableProperty.Create(nameof(DayMarkerLineHeight), typeof(double), BindableDeclaringType, -1d,
         validateValue: SkUiValidate.Finite,
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).Measured(model => model.DayMarkerLineHeight = (double)value));
 
@@ -341,7 +346,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
     public SkUiCalendar SetDayPainter(SkUiCalendarDayPainter? value) { DayPainter = value; return this; }
 
     /// <summary>Bindable property for <see cref="SelectedDate"/> (two-way by default: the user chooses).</summary>
-    public static readonly BindableProperty SelectedDateProperty = BindableProperty.Create(nameof(SelectedDate), typeof(DateTime?), typeof(SkUiCalendar), null,
+    public static readonly BindableProperty SelectedDateProperty = BindableProperty.Create(nameof(SelectedDate), typeof(DateTime?), BindableDeclaringType, null,
         BindingMode.TwoWay,
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).OnSelectedDateChanged((DateTime?)value));
 
@@ -352,7 +357,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
     public SkUiCalendar SetSelectedDate(DateTime? value) { SelectedDate = value; return this; }
 
     /// <summary>Bindable property for <see cref="SelectedDates"/> (two-way by default: the user chooses).</summary>
-    public static readonly BindableProperty SelectedDatesProperty = BindableProperty.Create(nameof(SelectedDates), typeof(IReadOnlyList<DateTime>), typeof(SkUiCalendar),
+    public static readonly BindableProperty SelectedDatesProperty = BindableProperty.Create(nameof(SelectedDates), typeof(IReadOnlyList<DateTime>), BindableDeclaringType,
         Array.Empty<DateTime>(), BindingMode.TwoWay,
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).OnSelectedDatesChanged((IReadOnlyList<DateTime>?)value));
 
@@ -366,7 +371,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
     public SkUiCalendar SetSelectedDates(IReadOnlyList<DateTime> value) { ArgumentNullException.ThrowIfNull(value); SelectedDates = value; return this; }
 
     /// <summary>Bindable property for <see cref="SelectedRange"/> (two-way by default: the user chooses).</summary>
-    public static readonly BindableProperty SelectedRangeProperty = BindableProperty.Create(nameof(SelectedRange), typeof(SkUiDateRange?), typeof(SkUiCalendar), null,
+    public static readonly BindableProperty SelectedRangeProperty = BindableProperty.Create(nameof(SelectedRange), typeof(SkUiDateRange?), BindableDeclaringType, null,
         BindingMode.TwoWay,
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).OnSelectedRangeChanged((SkUiDateRange?)value));
 
@@ -378,7 +383,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
 
     /// <summary>Bindable property for <see cref="SelectedRanges"/> (two-way by default: the user chooses).</summary>
     public static readonly BindableProperty SelectedRangesProperty = BindableProperty.Create(nameof(SelectedRanges), typeof(IReadOnlyList<SkUiDateRange>),
-        typeof(SkUiCalendar), Array.Empty<SkUiDateRange>(), BindingMode.TwoWay,
+        BindableDeclaringType, Array.Empty<SkUiDateRange>(), BindingMode.TwoWay,
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).OnSelectedRangesChanged((IReadOnlyList<SkUiDateRange>?)value));
 
     /// <summary>
@@ -395,7 +400,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
     public SkUiCalendar SetSelectedRanges(IReadOnlyList<SkUiDateRange> value) { ArgumentNullException.ThrowIfNull(value); SelectedRanges = value; return this; }
 
     /// <summary>Bindable property for <see cref="MinimumDate"/>.</summary>
-    public static readonly BindableProperty MinimumDateProperty = BindableProperty.Create(nameof(MinimumDate), typeof(DateTime?), typeof(SkUiCalendar), null,
+    public static readonly BindableProperty MinimumDateProperty = BindableProperty.Create(nameof(MinimumDate), typeof(DateTime?), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).OnRangeChanged(model => model.MinimumDate = ((DateTime?)value)?.Date));
 
     /// <summary>The earliest day that can be chosen and shown; <c>null</c> (default): none.</summary>
@@ -405,7 +410,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
     public SkUiCalendar SetMinimumDate(DateTime? value) { MinimumDate = value; return this; }
 
     /// <summary>Bindable property for <see cref="MaximumDate"/>.</summary>
-    public static readonly BindableProperty MaximumDateProperty = BindableProperty.Create(nameof(MaximumDate), typeof(DateTime?), typeof(SkUiCalendar), null,
+    public static readonly BindableProperty MaximumDateProperty = BindableProperty.Create(nameof(MaximumDate), typeof(DateTime?), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).OnRangeChanged(model => model.MaximumDate = ((DateTime?)value)?.Date));
 
     /// <summary>The latest day that can be chosen and shown; <c>null</c> (default): none.</summary>
@@ -415,7 +420,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
     public SkUiCalendar SetMaximumDate(DateTime? value) { MaximumDate = value; return this; }
 
     /// <summary>Bindable property for <see cref="BlackoutDates"/>.</summary>
-    public static readonly BindableProperty BlackoutDatesProperty = BindableProperty.Create(nameof(BlackoutDates), typeof(IList<DateTime>), typeof(SkUiCalendar), null,
+    public static readonly BindableProperty BlackoutDatesProperty = BindableProperty.Create(nameof(BlackoutDates), typeof(IList<DateTime>), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).OnBlackoutDatesSet((IList<DateTime>?)value),
         defaultValueCreator: view => ((SkUiCalendar)view).CreateBlackoutDates());
 
@@ -470,7 +475,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
     #region Appearance and behavior
 
     /// <summary>Bindable property for <see cref="NavigationOrientation"/>.</summary>
-    public static readonly BindableProperty NavigationOrientationProperty = BindableProperty.Create(nameof(NavigationOrientation), typeof(StackOrientation), typeof(SkUiCalendar), StackOrientation.Horizontal,
+    public static readonly BindableProperty NavigationOrientationProperty = BindableProperty.Create(nameof(NavigationOrientation), typeof(StackOrientation), BindableDeclaringType, StackOrientation.Horizontal,
         validateValue: SkUiValidate.Orientation,
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).Painted(model => model.NavigationOrientation = (StackOrientation)value));
 
@@ -486,7 +491,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
     }
 
     /// <summary>Bindable property for <see cref="IsSwipeEnabled"/>.</summary>
-    public static readonly BindableProperty IsSwipeEnabledProperty = BindableProperty.Create(nameof(IsSwipeEnabled), typeof(bool), typeof(SkUiCalendar), true,
+    public static readonly BindableProperty IsSwipeEnabledProperty = BindableProperty.Create(nameof(IsSwipeEnabled), typeof(bool), BindableDeclaringType, true,
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).Applied(model => model.IsSwipeEnabled = (bool)value));
 
     /// <summary>Whether a swipe moves between pages (default <c>true</c>).</summary>
@@ -500,7 +505,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
     }
 
     /// <summary>Bindable property for <see cref="IsPinchEnabled"/>.</summary>
-    public static readonly BindableProperty IsPinchEnabledProperty = BindableProperty.Create(nameof(IsPinchEnabled), typeof(bool), typeof(SkUiCalendar), true,
+    public static readonly BindableProperty IsPinchEnabledProperty = BindableProperty.Create(nameof(IsPinchEnabled), typeof(bool), BindableDeclaringType, true,
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).Applied(model => model.IsPinchEnabled = (bool)value));
 
     /// <summary>Whether a pinch zooms out (a display mode up) or in (default <c>true</c>).</summary>
@@ -514,7 +519,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
     }
 
     /// <summary>Bindable property for <see cref="IsHeaderVisible"/>.</summary>
-    public static readonly BindableProperty IsHeaderVisibleProperty = BindableProperty.Create(nameof(IsHeaderVisible), typeof(bool), typeof(SkUiCalendar), true,
+    public static readonly BindableProperty IsHeaderVisibleProperty = BindableProperty.Create(nameof(IsHeaderVisible), typeof(bool), BindableDeclaringType, true,
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).Measured(model => model.IsHeaderVisible = (bool)value));
 
     /// <summary>Whether the header (title and previous / next buttons) shows (default <c>true</c>).</summary>
@@ -528,7 +533,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
     }
 
     /// <summary>Bindable property for <see cref="HeaderLayout"/>.</summary>
-    public static readonly BindableProperty HeaderLayoutProperty = BindableProperty.Create(nameof(HeaderLayout), typeof(SkUiCalendarHeaderLayout), typeof(SkUiCalendar), SkUiCalendarHeaderLayout.TitleFirst,
+    public static readonly BindableProperty HeaderLayoutProperty = BindableProperty.Create(nameof(HeaderLayout), typeof(SkUiCalendarHeaderLayout), BindableDeclaringType, SkUiCalendarHeaderLayout.TitleFirst,
         validateValue: (_, value) => Enum.IsDefined((SkUiCalendarHeaderLayout)value),
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).Painted(model => model.HeaderLayout = (SkUiCalendarHeaderLayout)value));
 
@@ -544,7 +549,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
     }
 
     /// <summary>Bindable property for <see cref="AreNavigationButtonsVisible"/>.</summary>
-    public static readonly BindableProperty AreNavigationButtonsVisibleProperty = BindableProperty.Create(nameof(AreNavigationButtonsVisible), typeof(bool), typeof(SkUiCalendar), true,
+    public static readonly BindableProperty AreNavigationButtonsVisibleProperty = BindableProperty.Create(nameof(AreNavigationButtonsVisible), typeof(bool), BindableDeclaringType, true,
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).Painted(model => model.AreNavigationButtonsVisible = (bool)value));
 
     /// <summary>Whether the header's previous / next buttons show (default <c>true</c>).</summary>
@@ -558,7 +563,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
     }
 
     /// <summary>Bindable property for <see cref="HeaderTextColor"/>.</summary>
-    public static readonly BindableProperty HeaderTextColorProperty = BindableProperty.Create(nameof(HeaderTextColor), typeof(Color), typeof(SkUiCalendar), null,
+    public static readonly BindableProperty HeaderTextColorProperty = BindableProperty.Create(nameof(HeaderTextColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).Painted(model => model.HeaderTextColor = (Color?)value));
 
     /// <summary>The title's color; <c>null</c>: <see cref="TextColor"/>.</summary>
@@ -572,7 +577,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
     }
 
     /// <summary>Bindable property for <see cref="HeaderFontSize"/>.</summary>
-    public static readonly BindableProperty HeaderFontSizeProperty = BindableProperty.Create(nameof(HeaderFontSize), typeof(double), typeof(SkUiCalendar), double.NaN,
+    public static readonly BindableProperty HeaderFontSizeProperty = BindableProperty.Create(nameof(HeaderFontSize), typeof(double), BindableDeclaringType, double.NaN,
         validateValue: FontSizeValue,
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).Painted(model => model.HeaderFontSize = (double)value));
 
@@ -588,7 +593,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
     }
 
     /// <summary>Bindable property for <see cref="HeaderFontAttributes"/>.</summary>
-    public static readonly BindableProperty HeaderFontAttributesProperty = BindableProperty.Create(nameof(HeaderFontAttributes), typeof(FontAttributes), typeof(SkUiCalendar), FontAttributes.Bold,
+    public static readonly BindableProperty HeaderFontAttributesProperty = BindableProperty.Create(nameof(HeaderFontAttributes), typeof(FontAttributes), BindableDeclaringType, FontAttributes.Bold,
         validateValue: SkUiValidate.Flags<FontAttributes>,
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).Painted(model => model.HeaderFontAttributes = (FontAttributes)value));
 
@@ -604,7 +609,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
     }
 
     /// <summary>Bindable property for <see cref="NavigationButtonColor"/>.</summary>
-    public static readonly BindableProperty NavigationButtonColorProperty = BindableProperty.Create(nameof(NavigationButtonColor), typeof(Color), typeof(SkUiCalendar), null,
+    public static readonly BindableProperty NavigationButtonColorProperty = BindableProperty.Create(nameof(NavigationButtonColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).Painted(model => model.NavigationButtonColor = (Color?)value));
 
     /// <summary>The buttons' chevron color; <c>null</c>: the color scheme's accent.</summary>
@@ -618,7 +623,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
     }
 
     /// <summary>Bindable property for <see cref="NavigationButtonBackgroundColor"/>.</summary>
-    public static readonly BindableProperty NavigationButtonBackgroundColorProperty = BindableProperty.Create(nameof(NavigationButtonBackgroundColor), typeof(Color), typeof(SkUiCalendar), null,
+    public static readonly BindableProperty NavigationButtonBackgroundColorProperty = BindableProperty.Create(nameof(NavigationButtonBackgroundColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).Painted(model => model.NavigationButtonBackgroundColor = (Color?)value));
 
     /// <summary>A circle behind each button; <c>null</c> (default): none.</summary>
@@ -632,7 +637,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
     }
 
     /// <summary>Bindable property for <see cref="NavigationButtonSize"/>.</summary>
-    public static readonly BindableProperty NavigationButtonSizeProperty = BindableProperty.Create(nameof(NavigationButtonSize), typeof(double), typeof(SkUiCalendar), -1d,
+    public static readonly BindableProperty NavigationButtonSizeProperty = BindableProperty.Create(nameof(NavigationButtonSize), typeof(double), BindableDeclaringType, -1d,
         validateValue: SkUiValidate.Finite,
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).Painted(model => model.NavigationButtonSize = (double)value));
 
@@ -648,7 +653,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
     }
 
     /// <summary>Bindable property for <see cref="NavigationButtonSpacing"/>.</summary>
-    public static readonly BindableProperty NavigationButtonSpacingProperty = BindableProperty.Create(nameof(NavigationButtonSpacing), typeof(double), typeof(SkUiCalendar), -1d,
+    public static readonly BindableProperty NavigationButtonSpacingProperty = BindableProperty.Create(nameof(NavigationButtonSpacing), typeof(double), BindableDeclaringType, -1d,
         validateValue: SkUiValidate.Finite,
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).Painted(model => model.NavigationButtonSpacing = (double)value));
 
@@ -664,7 +669,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
     }
 
     /// <summary>Bindable property for <see cref="NavigationButtonCornerRadius"/>.</summary>
-    public static readonly BindableProperty NavigationButtonCornerRadiusProperty = BindableProperty.Create(nameof(NavigationButtonCornerRadius), typeof(double), typeof(SkUiCalendar), -1d,
+    public static readonly BindableProperty NavigationButtonCornerRadiusProperty = BindableProperty.Create(nameof(NavigationButtonCornerRadius), typeof(double), BindableDeclaringType, -1d,
         validateValue: SkUiValidate.Finite,
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).Painted(model => model.NavigationButtonCornerRadius = (double)value));
 
@@ -680,7 +685,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
     }
 
     /// <summary>Bindable property for <see cref="NavigationButtonBorderColor"/>.</summary>
-    public static readonly BindableProperty NavigationButtonBorderColorProperty = BindableProperty.Create(nameof(NavigationButtonBorderColor), typeof(Color), typeof(SkUiCalendar), null,
+    public static readonly BindableProperty NavigationButtonBorderColorProperty = BindableProperty.Create(nameof(NavigationButtonBorderColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).Painted(model => model.NavigationButtonBorderColor = (Color?)value));
 
     /// <summary>The buttons' border color; <c>null</c> (default): none.</summary>
@@ -694,7 +699,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
     }
 
     /// <summary>Bindable property for <see cref="NavigationButtonBorderWidth"/>.</summary>
-    public static readonly BindableProperty NavigationButtonBorderWidthProperty = BindableProperty.Create(nameof(NavigationButtonBorderWidth), typeof(double), typeof(SkUiCalendar), 0d,
+    public static readonly BindableProperty NavigationButtonBorderWidthProperty = BindableProperty.Create(nameof(NavigationButtonBorderWidth), typeof(double), BindableDeclaringType, 0d,
         validateValue: NonNegativeNumber,
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).Painted(model => model.NavigationButtonBorderWidth = (double)value));
 
@@ -710,7 +715,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
     }
 
     /// <summary>Bindable property for <see cref="PreviousButtonGlyph"/>.</summary>
-    public static readonly BindableProperty PreviousButtonGlyphProperty = BindableProperty.Create(nameof(PreviousButtonGlyph), typeof(string), typeof(SkUiCalendar), null,
+    public static readonly BindableProperty PreviousButtonGlyphProperty = BindableProperty.Create(nameof(PreviousButtonGlyph), typeof(string), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).Painted(model => model.PreviousButtonGlyph = (string?)value));
 
     /// <summary>An icon for the previous button instead of the look's chevron: a glyph of <see cref="NavigationButtonFontFamily"/> (an icon font), in <see cref="NavigationButtonColor"/>; mirrored right-to-left. <c>null</c> (default): the chevron.</summary>
@@ -724,7 +729,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
     }
 
     /// <summary>Bindable property for <see cref="NextButtonGlyph"/>.</summary>
-    public static readonly BindableProperty NextButtonGlyphProperty = BindableProperty.Create(nameof(NextButtonGlyph), typeof(string), typeof(SkUiCalendar), null,
+    public static readonly BindableProperty NextButtonGlyphProperty = BindableProperty.Create(nameof(NextButtonGlyph), typeof(string), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).Painted(model => model.NextButtonGlyph = (string?)value));
 
     /// <summary>An icon for the next button instead of the look's chevron (see <see cref="PreviousButtonGlyph"/>).</summary>
@@ -738,7 +743,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
     }
 
     /// <summary>Bindable property for <see cref="PreviousButtonIcon"/>.</summary>
-    public static readonly BindableProperty PreviousButtonIconProperty = BindableProperty.Create(nameof(PreviousButtonIcon), typeof(ImageSource), typeof(SkUiCalendar), null,
+    public static readonly BindableProperty PreviousButtonIconProperty = BindableProperty.Create(nameof(PreviousButtonIcon), typeof(ImageSource), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).Painted(model => model.PreviousButtonIcon = SkUiImageSource.FromMaui((ImageSource?)value)));
 
     /// <summary>An image for the previous button instead of the glyph or the look's chevron (a PNG, an SVG, a URL: any source the image loader reads), drawn at <see cref="NavigationButtonGlyphSize"/> and mirrored right-to-left; tint an SVG with <c>SkUiImageSource.FromVector(source, color)</c>. <c>null</c> (default): none.</summary>
@@ -748,7 +753,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
     public SkUiCalendar SetPreviousButtonIcon(ImageSource? value) { PreviousButtonIcon = value; return this; }
 
     /// <summary>Bindable property for <see cref="NextButtonIcon"/>.</summary>
-    public static readonly BindableProperty NextButtonIconProperty = BindableProperty.Create(nameof(NextButtonIcon), typeof(ImageSource), typeof(SkUiCalendar), null,
+    public static readonly BindableProperty NextButtonIconProperty = BindableProperty.Create(nameof(NextButtonIcon), typeof(ImageSource), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).Painted(model => model.NextButtonIcon = SkUiImageSource.FromMaui((ImageSource?)value)));
 
     /// <summary>An image for the next button (see <see cref="PreviousButtonIcon"/>).</summary>
@@ -758,7 +763,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
     public SkUiCalendar SetNextButtonIcon(ImageSource? value) { NextButtonIcon = value; return this; }
 
     /// <summary>Bindable property for <see cref="NavigationButtonFontFamily"/>.</summary>
-    public static readonly BindableProperty NavigationButtonFontFamilyProperty = BindableProperty.Create(nameof(NavigationButtonFontFamily), typeof(string), typeof(SkUiCalendar), null,
+    public static readonly BindableProperty NavigationButtonFontFamilyProperty = BindableProperty.Create(nameof(NavigationButtonFontFamily), typeof(string), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).Painted(model => model.NavigationButtonFontFamily = (string?)value));
 
     /// <summary>The font of <see cref="PreviousButtonGlyph"/> and <see cref="NextButtonGlyph"/> (an icon font registered with the app); <c>null</c>: <see cref="FontFamily"/>.</summary>
@@ -772,7 +777,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
     }
 
     /// <summary>Bindable property for <see cref="NavigationButtonGlyphSize"/>.</summary>
-    public static readonly BindableProperty NavigationButtonGlyphSizeProperty = BindableProperty.Create(nameof(NavigationButtonGlyphSize), typeof(double), typeof(SkUiCalendar), double.NaN,
+    public static readonly BindableProperty NavigationButtonGlyphSizeProperty = BindableProperty.Create(nameof(NavigationButtonGlyphSize), typeof(double), BindableDeclaringType, double.NaN,
         validateValue: FontSizeValue,
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).Painted(model => model.NavigationButtonGlyphSize = (double)value));
 
@@ -788,7 +793,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
     }
 
     /// <summary>Bindable property for <see cref="HeaderFontFamily"/>.</summary>
-    public static readonly BindableProperty HeaderFontFamilyProperty = BindableProperty.Create(nameof(HeaderFontFamily), typeof(string), typeof(SkUiCalendar), null,
+    public static readonly BindableProperty HeaderFontFamilyProperty = BindableProperty.Create(nameof(HeaderFontFamily), typeof(string), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).Painted(model => model.HeaderFontFamily = (string?)value));
 
     /// <summary>The title's font family; <c>null</c>: <see cref="FontFamily"/>.</summary>
@@ -802,7 +807,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
     }
 
     /// <summary>Bindable property for <see cref="HeaderHeight"/>.</summary>
-    public static readonly BindableProperty HeaderHeightProperty = BindableProperty.Create(nameof(HeaderHeight), typeof(double), typeof(SkUiCalendar), -1d,
+    public static readonly BindableProperty HeaderHeightProperty = BindableProperty.Create(nameof(HeaderHeight), typeof(double), BindableDeclaringType, -1d,
         validateValue: SkUiValidate.Finite,
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).Measured(model => model.HeaderHeight = (double)value));
 
@@ -818,7 +823,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
     }
 
     /// <summary>Bindable property for <see cref="HeaderPadding"/>.</summary>
-    public static readonly BindableProperty HeaderPaddingProperty = BindableProperty.Create(nameof(HeaderPadding), typeof(Thickness), typeof(SkUiCalendar), new Thickness(8, 0),
+    public static readonly BindableProperty HeaderPaddingProperty = BindableProperty.Create(nameof(HeaderPadding), typeof(Thickness), BindableDeclaringType, new Thickness(8, 0),
         validateValue: SkUiValidate.ThicknessValue,
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).Painted(model => model.HeaderPadding = (Thickness)value));
 
@@ -834,7 +839,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
     }
 
     /// <summary>Bindable property for <see cref="AreDayNamesVisible"/>.</summary>
-    public static readonly BindableProperty AreDayNamesVisibleProperty = BindableProperty.Create(nameof(AreDayNamesVisible), typeof(bool), typeof(SkUiCalendar), true,
+    public static readonly BindableProperty AreDayNamesVisibleProperty = BindableProperty.Create(nameof(AreDayNamesVisible), typeof(bool), BindableDeclaringType, true,
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).Measured(model => model.AreDayNamesVisible = (bool)value));
 
     /// <summary>Whether the row of day names shows above the days (default <c>true</c>).</summary>
@@ -848,7 +853,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
     }
 
     /// <summary>Bindable property for <see cref="DayNameFormat"/>.</summary>
-    public static readonly BindableProperty DayNameFormatProperty = BindableProperty.Create(nameof(DayNameFormat), typeof(SkUiCalendarDayNameFormat), typeof(SkUiCalendar), SkUiCalendarDayNameFormat.Shortest,
+    public static readonly BindableProperty DayNameFormatProperty = BindableProperty.Create(nameof(DayNameFormat), typeof(SkUiCalendarDayNameFormat), BindableDeclaringType, SkUiCalendarDayNameFormat.Shortest,
         validateValue: (_, value) => Enum.IsDefined((SkUiCalendarDayNameFormat)value),
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).Painted(model => model.DayNameFormat = (SkUiCalendarDayNameFormat)value));
 
@@ -864,7 +869,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
     }
 
     /// <summary>Bindable property for <see cref="DayNameTextColor"/>.</summary>
-    public static readonly BindableProperty DayNameTextColorProperty = BindableProperty.Create(nameof(DayNameTextColor), typeof(Color), typeof(SkUiCalendar), null,
+    public static readonly BindableProperty DayNameTextColorProperty = BindableProperty.Create(nameof(DayNameTextColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).Painted(model => model.DayNameTextColor = (Color?)value));
 
     /// <summary>The day names' and week numbers' color; <c>null</c>: the color scheme's muted color.</summary>
@@ -878,7 +883,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
     }
 
     /// <summary>Bindable property for <see cref="DayNameFontSize"/>.</summary>
-    public static readonly BindableProperty DayNameFontSizeProperty = BindableProperty.Create(nameof(DayNameFontSize), typeof(double), typeof(SkUiCalendar), double.NaN,
+    public static readonly BindableProperty DayNameFontSizeProperty = BindableProperty.Create(nameof(DayNameFontSize), typeof(double), BindableDeclaringType, double.NaN,
         validateValue: FontSizeValue,
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).Painted(model => model.DayNameFontSize = (double)value));
 
@@ -894,7 +899,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
     }
 
     /// <summary>Bindable property for <see cref="DayNameFontAttributes"/>.</summary>
-    public static readonly BindableProperty DayNameFontAttributesProperty = BindableProperty.Create(nameof(DayNameFontAttributes), typeof(FontAttributes), typeof(SkUiCalendar), FontAttributes.None,
+    public static readonly BindableProperty DayNameFontAttributesProperty = BindableProperty.Create(nameof(DayNameFontAttributes), typeof(FontAttributes), BindableDeclaringType, FontAttributes.None,
         validateValue: SkUiValidate.Flags<FontAttributes>,
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).Painted(model => model.DayNameFontAttributes = (FontAttributes)value));
 
@@ -911,7 +916,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
 
     /// <summary>Bindable property for <see cref="IsTodayDayNameHighlighted"/>.</summary>
     public static readonly BindableProperty IsTodayDayNameHighlightedProperty = BindableProperty.Create(nameof(IsTodayDayNameHighlighted), typeof(bool),
-        typeof(SkUiCalendar), true,
+        BindableDeclaringType, true,
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).Painted(model => model.IsTodayDayNameHighlighted = (bool)value));
 
     /// <summary>Whether today's day name is drawn in <see cref="TodayDayNameTextColor"/> while the page shows today (default <c>true</c>).</summary>
@@ -922,7 +927,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
 
     /// <summary>Bindable property for <see cref="TodayDayNameTextColor"/>.</summary>
     public static readonly BindableProperty TodayDayNameTextColorProperty = BindableProperty.Create(nameof(TodayDayNameTextColor), typeof(Color),
-        typeof(SkUiCalendar), null,
+        BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).Painted(model => model.TodayDayNameTextColor = (Color?)value));
 
     /// <summary>Today's day name color; <c>null</c>: <see cref="TodayColor"/> (the color scheme's accent).</summary>
@@ -932,7 +937,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
     public SkUiCalendar SetTodayDayNameTextColor(Color? value) { TodayDayNameTextColor = value; return this; }
 
     /// <summary>Bindable property for <see cref="AreAdjacentDaysVisible"/>.</summary>
-    public static readonly BindableProperty AreAdjacentDaysVisibleProperty = BindableProperty.Create(nameof(AreAdjacentDaysVisible), typeof(bool), typeof(SkUiCalendar), true,
+    public static readonly BindableProperty AreAdjacentDaysVisibleProperty = BindableProperty.Create(nameof(AreAdjacentDaysVisible), typeof(bool), BindableDeclaringType, true,
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).Painted(model => model.AreAdjacentDaysVisible = (bool)value));
 
     /// <summary>Whether the neighbor months' days fill the first and last weeks (default <c>true</c>; a tap on one shows its month). Also the first and last cells of decade and century pages.</summary>
@@ -946,7 +951,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
     }
 
     /// <summary>Bindable property for <see cref="AreWeekNumbersVisible"/>.</summary>
-    public static readonly BindableProperty AreWeekNumbersVisibleProperty = BindableProperty.Create(nameof(AreWeekNumbersVisible), typeof(bool), typeof(SkUiCalendar), false,
+    public static readonly BindableProperty AreWeekNumbersVisibleProperty = BindableProperty.Create(nameof(AreWeekNumbersVisible), typeof(bool), BindableDeclaringType, false,
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).Measured(model => model.AreWeekNumbersVisible = (bool)value));
 
     /// <summary>Whether a column of week numbers shows at the start (default <c>false</c>), by the culture's week rule (ISO 8601 for Monday weeks).</summary>
@@ -960,7 +965,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
     }
 
     /// <summary>Bindable property for <see cref="TextColor"/>.</summary>
-    public static readonly BindableProperty TextColorProperty = BindableProperty.Create(nameof(TextColor), typeof(Color), typeof(SkUiCalendar), null,
+    public static readonly BindableProperty TextColorProperty = BindableProperty.Create(nameof(TextColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).Painted(model => model.TextColor = (Color?)value));
 
     /// <summary>The days', months' and years' color; <c>null</c>: the color scheme's foreground.</summary>
@@ -974,7 +979,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
     }
 
     /// <summary>Bindable property for <see cref="FontFamily"/>.</summary>
-    public static readonly BindableProperty FontFamilyProperty = BindableProperty.Create(nameof(FontFamily), typeof(string), typeof(SkUiCalendar), null,
+    public static readonly BindableProperty FontFamilyProperty = BindableProperty.Create(nameof(FontFamily), typeof(string), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).Painted(model => model.FontFamily = (string?)value));
 
     /// <summary>The font family of every text of the calendar; <c>null</c>: the look's.</summary>
@@ -988,7 +993,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
     }
 
     /// <summary>Bindable property for <see cref="FontSize"/>.</summary>
-    public static readonly BindableProperty FontSizeProperty = BindableProperty.Create(nameof(FontSize), typeof(double), typeof(SkUiCalendar), double.NaN,
+    public static readonly BindableProperty FontSizeProperty = BindableProperty.Create(nameof(FontSize), typeof(double), BindableDeclaringType, double.NaN,
         validateValue: FontSizeValue,
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).Painted(model => model.FontSize = (double)value));
 
@@ -1004,7 +1009,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
     }
 
     /// <summary>Bindable property for <see cref="FontAttributes"/>.</summary>
-    public static readonly BindableProperty FontAttributesProperty = BindableProperty.Create(nameof(FontAttributes), typeof(FontAttributes), typeof(SkUiCalendar), FontAttributes.None,
+    public static readonly BindableProperty FontAttributesProperty = BindableProperty.Create(nameof(FontAttributes), typeof(FontAttributes), BindableDeclaringType, FontAttributes.None,
         validateValue: SkUiValidate.Flags<FontAttributes>,
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).Painted(model => model.FontAttributes = (FontAttributes)value));
 
@@ -1020,7 +1025,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
     }
 
     /// <summary>Bindable property for <see cref="FontAutoScalingEnabled"/>.</summary>
-    public static readonly BindableProperty FontAutoScalingEnabledProperty = BindableProperty.Create(nameof(FontAutoScalingEnabled), typeof(bool), typeof(SkUiCalendar), true,
+    public static readonly BindableProperty FontAutoScalingEnabledProperty = BindableProperty.Create(nameof(FontAutoScalingEnabled), typeof(bool), BindableDeclaringType, true,
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).Painted(model => model.FontAutoScalingEnabled = (bool)value));
 
     /// <summary>Whether the texts follow the system's text size (default <c>true</c>).</summary>
@@ -1034,7 +1039,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
     }
 
     /// <summary>Bindable property for <see cref="DayRowHeight"/>.</summary>
-    public static readonly BindableProperty DayRowHeightProperty = BindableProperty.Create(nameof(DayRowHeight), typeof(double), typeof(SkUiCalendar), -1d,
+    public static readonly BindableProperty DayRowHeightProperty = BindableProperty.Create(nameof(DayRowHeight), typeof(double), BindableDeclaringType, -1d,
         validateValue: SkUiValidate.Finite,
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).Measured(model => model.DayRowHeight = (double)value));
 
@@ -1050,7 +1055,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
     }
 
     /// <summary>Bindable property for <see cref="TodayStyle"/>.</summary>
-    public static readonly BindableProperty TodayStyleProperty = BindableProperty.Create(nameof(TodayStyle), typeof(SkUiCalendarTodayStyle), typeof(SkUiCalendar), SkUiCalendarTodayStyle.Ring,
+    public static readonly BindableProperty TodayStyleProperty = BindableProperty.Create(nameof(TodayStyle), typeof(SkUiCalendarTodayStyle), BindableDeclaringType, SkUiCalendarTodayStyle.Ring,
         validateValue: (_, value) => Enum.IsDefined((SkUiCalendarTodayStyle)value),
         propertyChanged: (view, _, _) => ((SkUiCalendar)view).Painted(static _ => { }));
 
@@ -1070,7 +1075,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
     }
 
     /// <summary>Bindable property for <see cref="TodayColor"/>.</summary>
-    public static readonly BindableProperty TodayColorProperty = BindableProperty.Create(nameof(TodayColor), typeof(Color), typeof(SkUiCalendar), null,
+    public static readonly BindableProperty TodayColorProperty = BindableProperty.Create(nameof(TodayColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).Painted(model => model.TodayColor = (Color?)value));
 
     /// <summary>Today's ring, fill or text color; <c>null</c>: the color scheme's accent.</summary>
@@ -1084,7 +1089,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
     }
 
     /// <summary>Bindable property for <see cref="TodayTextColor"/>.</summary>
-    public static readonly BindableProperty TodayTextColorProperty = BindableProperty.Create(nameof(TodayTextColor), typeof(Color), typeof(SkUiCalendar), null,
+    public static readonly BindableProperty TodayTextColorProperty = BindableProperty.Create(nameof(TodayTextColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).Painted(model => model.TodayTextColor = (Color?)value));
 
     /// <summary>Today's number color; <c>null</c>: <see cref="TextColor"/> (a contrasting color when filled, <see cref="TodayColor"/> for the text style).</summary>
@@ -1098,7 +1103,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
     }
 
     /// <summary>Bindable property for <see cref="TodayFontAttributes"/>.</summary>
-    public static readonly BindableProperty TodayFontAttributesProperty = BindableProperty.Create(nameof(TodayFontAttributes), typeof(FontAttributes), typeof(SkUiCalendar), FontAttributes.Bold,
+    public static readonly BindableProperty TodayFontAttributesProperty = BindableProperty.Create(nameof(TodayFontAttributes), typeof(FontAttributes), BindableDeclaringType, FontAttributes.Bold,
         validateValue: SkUiValidate.Flags<FontAttributes>,
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).Painted(model => model.TodayFontAttributes = (FontAttributes)value));
 
@@ -1114,7 +1119,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
     }
 
     /// <summary>Bindable property for <see cref="SelectionShape"/>.</summary>
-    public static readonly BindableProperty SelectionShapeProperty = BindableProperty.Create(nameof(SelectionShape), typeof(SkUiCalendarSelectionShape), typeof(SkUiCalendar), SkUiCalendarSelectionShape.Circle,
+    public static readonly BindableProperty SelectionShapeProperty = BindableProperty.Create(nameof(SelectionShape), typeof(SkUiCalendarSelectionShape), BindableDeclaringType, SkUiCalendarSelectionShape.Circle,
         validateValue: (_, value) => Enum.IsDefined((SkUiCalendarSelectionShape)value),
         propertyChanged: (view, _, _) => ((SkUiCalendar)view).Painted(static _ => { }));
 
@@ -1133,7 +1138,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
     }
 
     /// <summary>Bindable property for <see cref="SelectionColor"/>.</summary>
-    public static readonly BindableProperty SelectionColorProperty = BindableProperty.Create(nameof(SelectionColor), typeof(Color), typeof(SkUiCalendar), null,
+    public static readonly BindableProperty SelectionColorProperty = BindableProperty.Create(nameof(SelectionColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).Painted(model => model.SelectionColor = (Color?)value));
 
     /// <summary>The selected days' fill (and a range's ends); <c>null</c>: the look's from the color scheme's accent (<see cref="SkUiLook.CalendarSelectionColor"/>: the accent itself, a light tint of it on iOS).</summary>
@@ -1147,7 +1152,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
     }
 
     /// <summary>Bindable property for <see cref="SelectedTextColor"/>.</summary>
-    public static readonly BindableProperty SelectedTextColorProperty = BindableProperty.Create(nameof(SelectedTextColor), typeof(Color), typeof(SkUiCalendar), null,
+    public static readonly BindableProperty SelectedTextColorProperty = BindableProperty.Create(nameof(SelectedTextColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).Painted(model => model.SelectedTextColor = (Color?)value));
 
     /// <summary>The selected days' number color; <c>null</c>: the look's (<see cref="SkUiLook.CalendarSelectedTextColor"/>: white or near black, whichever reads on the selection; the accent on iOS's light tint).</summary>
@@ -1161,7 +1166,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
     }
 
     /// <summary>Bindable property for <see cref="RangeColor"/>.</summary>
-    public static readonly BindableProperty RangeColorProperty = BindableProperty.Create(nameof(RangeColor), typeof(Color), typeof(SkUiCalendar), null,
+    public static readonly BindableProperty RangeColorProperty = BindableProperty.Create(nameof(RangeColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).Painted(model => model.RangeColor = (Color?)value));
 
     /// <summary>The band between a range's first and last days; <c>null</c>: <see cref="SelectionColor"/>, light.</summary>
@@ -1175,7 +1180,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
     }
 
     /// <summary>Bindable property for <see cref="RangeTextColor"/>.</summary>
-    public static readonly BindableProperty RangeTextColorProperty = BindableProperty.Create(nameof(RangeTextColor), typeof(Color), typeof(SkUiCalendar), null,
+    public static readonly BindableProperty RangeTextColorProperty = BindableProperty.Create(nameof(RangeTextColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).Painted(model => model.RangeTextColor = (Color?)value));
 
     /// <summary>The number color of the days between a range's ends; <c>null</c>: <see cref="TextColor"/>.</summary>
@@ -1189,7 +1194,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
     }
 
     /// <summary>Bindable property for <see cref="AdjacentDayTextColor"/>.</summary>
-    public static readonly BindableProperty AdjacentDayTextColorProperty = BindableProperty.Create(nameof(AdjacentDayTextColor), typeof(Color), typeof(SkUiCalendar), null,
+    public static readonly BindableProperty AdjacentDayTextColorProperty = BindableProperty.Create(nameof(AdjacentDayTextColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).Painted(model => model.AdjacentDayTextColor = (Color?)value));
 
     /// <summary>The neighbor months' days' color; <c>null</c>: the color scheme's muted color.</summary>
@@ -1203,7 +1208,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
     }
 
     /// <summary>Bindable property for <see cref="DisabledDayTextColor"/>.</summary>
-    public static readonly BindableProperty DisabledDayTextColorProperty = BindableProperty.Create(nameof(DisabledDayTextColor), typeof(Color), typeof(SkUiCalendar), null,
+    public static readonly BindableProperty DisabledDayTextColorProperty = BindableProperty.Create(nameof(DisabledDayTextColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).Painted(model => model.DisabledDayTextColor = (Color?)value));
 
     /// <summary>The color of days that cannot be chosen; <c>null</c>: the color scheme's disabled color.</summary>
@@ -1217,7 +1222,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
     }
 
     /// <summary>Bindable property for <see cref="WeekendTextColor"/>.</summary>
-    public static readonly BindableProperty WeekendTextColorProperty = BindableProperty.Create(nameof(WeekendTextColor), typeof(Color), typeof(SkUiCalendar), null,
+    public static readonly BindableProperty WeekendTextColorProperty = BindableProperty.Create(nameof(WeekendTextColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).Painted(model => model.WeekendTextColor = (Color?)value));
 
     /// <summary>Saturdays' and Sundays' color; <c>null</c>: <see cref="TextColor"/>.</summary>
@@ -1231,7 +1236,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
     }
 
     /// <summary>Bindable property for <see cref="AllowsDeselection"/>.</summary>
-    public static readonly BindableProperty AllowsDeselectionProperty = BindableProperty.Create(nameof(AllowsDeselection), typeof(bool), typeof(SkUiCalendar), false,
+    public static readonly BindableProperty AllowsDeselectionProperty = BindableProperty.Create(nameof(AllowsDeselection), typeof(bool), BindableDeclaringType, false,
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).Applied(model => model.AllowsDeselection = (bool)value));
 
     /// <summary>Whether a tap on the selected day clears the single selection (default <c>false</c>). Multiple selection always toggles.</summary>
@@ -1245,7 +1250,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
     }
 
     /// <summary>Bindable property for <see cref="MinimumRangeDays"/>.</summary>
-    public static readonly BindableProperty MinimumRangeDaysProperty = BindableProperty.Create(nameof(MinimumRangeDays), typeof(int), typeof(SkUiCalendar), 0,
+    public static readonly BindableProperty MinimumRangeDaysProperty = BindableProperty.Create(nameof(MinimumRangeDays), typeof(int), BindableDeclaringType, 0,
         validateValue: (_, value) => (int)value >= 0,
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).Painted(model => model.MinimumRangeDays = (int)value));
 
@@ -1265,7 +1270,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
     }
 
     /// <summary>Bindable property for <see cref="MaximumRangeDays"/>.</summary>
-    public static readonly BindableProperty MaximumRangeDaysProperty = BindableProperty.Create(nameof(MaximumRangeDays), typeof(int), typeof(SkUiCalendar), 0,
+    public static readonly BindableProperty MaximumRangeDaysProperty = BindableProperty.Create(nameof(MaximumRangeDays), typeof(int), BindableDeclaringType, 0,
         validateValue: (_, value) => (int)value >= 0,
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).Painted(model => model.MaximumRangeDays = (int)value));
 
@@ -1285,7 +1290,7 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
 
     /// <summary>Bindable property for <see cref="AllowsDisabledDaysInRange"/>.</summary>
     public static readonly BindableProperty AllowsDisabledDaysInRangeProperty = BindableProperty.Create(nameof(AllowsDisabledDaysInRange), typeof(bool),
-        typeof(SkUiCalendar), true,
+        BindableDeclaringType, true,
         propertyChanged: (view, _, value) => ((SkUiCalendar)view).Painted(model => model.AllowsDisabledDaysInRange = (bool)value));
 
     /// <summary>

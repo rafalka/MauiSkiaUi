@@ -11,29 +11,29 @@ public partial class SkUiCollectionView : ISkUiLoadMoreOwner
     private SkUiLoadMore LoadMore => field ??= new SkUiLoadMore(this, nameof(SkUiCollectionView));
 
     /// <summary>Bindable property for <see cref="LoadMoreMode"/>.</summary>
-    public static readonly BindableProperty LoadMoreModeProperty = BindableProperty.Create(nameof(LoadMoreMode), typeof(SkUiLoadMoreMode), typeof(SkUiCollectionView), SkUiLoadMoreMode.None,
+    public static readonly BindableProperty LoadMoreModeProperty = BindableProperty.Create(nameof(LoadMoreMode), typeof(SkUiLoadMoreMode), BindableDeclaringType, SkUiLoadMoreMode.None,
         validateValue: SkUiValidate.Defined<SkUiLoadMoreMode>,
         propertyChanged: (view, _, value) => ((SkUiCollectionView)view).LoadMore.SetMode((SkUiLoadMoreMode)value));
 
     /// <summary>Bindable property for <see cref="LoadMorePosition"/>.</summary>
-    public static readonly BindableProperty LoadMorePositionProperty = BindableProperty.Create(nameof(LoadMorePosition), typeof(SkUiLoadMorePosition), typeof(SkUiCollectionView), SkUiLoadMorePosition.End,
+    public static readonly BindableProperty LoadMorePositionProperty = BindableProperty.Create(nameof(LoadMorePosition), typeof(SkUiLoadMorePosition), BindableDeclaringType, SkUiLoadMorePosition.End,
         validateValue: SkUiValidate.Defined<SkUiLoadMorePosition>,
         propertyChanged: (view, _, value) => ((SkUiCollectionView)view).LoadMore.SetPosition((SkUiLoadMorePosition)value));
 
     /// <summary>Bindable property for <see cref="LoadMoreCommand"/>.</summary>
-    public static readonly BindableProperty LoadMoreCommandProperty = BindableProperty.Create(nameof(LoadMoreCommand), typeof(ICommand), typeof(SkUiCollectionView), null,
+    public static readonly BindableProperty LoadMoreCommandProperty = BindableProperty.Create(nameof(LoadMoreCommand), typeof(ICommand), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiCollectionView)view).LoadMore.SetCommand((ICommand?)value));
 
     /// <summary>Bindable property for <see cref="LoadMoreCommandParameter"/>.</summary>
-    public static readonly BindableProperty LoadMoreCommandParameterProperty = BindableProperty.Create(nameof(LoadMoreCommandParameter), typeof(object), typeof(SkUiCollectionView), null,
+    public static readonly BindableProperty LoadMoreCommandParameterProperty = BindableProperty.Create(nameof(LoadMoreCommandParameter), typeof(object), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiCollectionView)view).LoadMore.SetParameter(value));
 
     /// <summary>Bindable property for <see cref="LoadMoreTemplate"/>.</summary>
-    public static readonly BindableProperty LoadMoreTemplateProperty = BindableProperty.Create(nameof(LoadMoreTemplate), typeof(DataTemplate), typeof(SkUiCollectionView), null,
+    public static readonly BindableProperty LoadMoreTemplateProperty = BindableProperty.Create(nameof(LoadMoreTemplate), typeof(DataTemplate), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiCollectionView)view).LoadMore.SetTemplate((DataTemplate?)value));
 
     /// <summary>Bindable property for <see cref="IsLoadMoreActive"/> (two-way by default: the list sets it when it loads more).</summary>
-    public static readonly BindableProperty IsLoadMoreActiveProperty = BindableProperty.Create(nameof(IsLoadMoreActive), typeof(bool), typeof(SkUiCollectionView), false,
+    public static readonly BindableProperty IsLoadMoreActiveProperty = BindableProperty.Create(nameof(IsLoadMoreActive), typeof(bool), BindableDeclaringType, false,
         BindingMode.TwoWay,
         propertyChanged: (view, _, value) => ((SkUiCollectionView)view).LoadMore.SetActive((bool)value));
 

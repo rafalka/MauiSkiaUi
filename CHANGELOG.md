@@ -24,6 +24,10 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 - **Flex layout `Wrap="Reverse"`:** an `SkUiFlexLayout` with reversed wrapping in a vertical stack or scroll view (unconstrained on the cross axis) measured 0 and drew its lines above itself; it now measures its lines and stacks them from the bottom (the end, for a column), the first line last. With a fixed height and `AlignContent="Stretch"` (the default), stretched children are placed in their lines: the first line was below the layout. MAUI's `FlexLayout` has the same bugs.
 - **Collection view load-more row at the start:** a load-more row before the items (`LoadMorePosition` `Start`) that shows, hides or changes length (button, spinner, gone) no longer moves what shows while the list is scrolled away from its start (a row under a sticky header or a bar of `ViewportInsets` counts as scrolled away): the scroll offset follows the row, as on the virtual stack. At the start it still pushes the items, so a spinner appearing there shows. In a chat loading older messages, the spinner hiding in the layout that inserts them no longer makes the content jump by its height. Right to left (horizontal), the row at the end, left of the items, no longer moves what shows when it changes either.
 
+### Other
+
+- **Faster library builds:** the trim analyzer (ILLink's `DynamicallyAccessedMembersAnalyzer`) no longer takes ~80 s of every library build. Each class now passes its type to `BindableProperty.Create` through one annotated `BindableDeclaringType` property instead of `typeof(...)` at every call. For a `typeof`, the analyzer walked every public method and property of the control and its MAUI base types at each of the ~850 calls. An incremental `net11.0` library build went from ~90 s to ~10 s. The trimmer keeps the same members, and the API is unchanged.
+
 ## 1.20.0-Prerelease01
 
 ### New features

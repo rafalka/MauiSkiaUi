@@ -5,12 +5,12 @@ namespace MauiSkiaUi;
 public partial class SkUiCarouselView : ISkUiAutoPlayHost
 {
     /// <summary>Bindable property for <see cref="AutoPlayInterval"/>.</summary>
-    public static readonly BindableProperty AutoPlayIntervalProperty = BindableProperty.Create(nameof(AutoPlayInterval), typeof(TimeSpan), typeof(SkUiCarouselView),
+    public static readonly BindableProperty AutoPlayIntervalProperty = BindableProperty.Create(nameof(AutoPlayInterval), typeof(TimeSpan), BindableDeclaringType,
         TimeSpan.Zero, validateValue: SkUiValidate.NonNegative,
         propertyChanged: (view, _, value) => ((SkUiCarouselView)view).OnAutoPlayIntervalChanged((TimeSpan)value));
 
     /// <summary>Bindable property for <see cref="IsAutoPlayPaused"/>.</summary>
-    public static readonly BindableProperty IsAutoPlayPausedProperty = BindableProperty.Create(nameof(IsAutoPlayPaused), typeof(bool), typeof(SkUiCarouselView), false,
+    public static readonly BindableProperty IsAutoPlayPausedProperty = BindableProperty.Create(nameof(IsAutoPlayPaused), typeof(bool), BindableDeclaringType, false,
         propertyChanged: (view, _, value) => ((SkUiCarouselView)view).OnAutoPlayPausedChanged((bool)value));
 
     private SkUiAutoPlay? _autoPlay;

@@ -8,11 +8,11 @@ public partial class SkUiCollectionView
     #region Reordering
 
     /// <summary>Bindable property for <see cref="CanReorderItems"/>.</summary>
-    public static readonly BindableProperty CanReorderItemsProperty = BindableProperty.Create(nameof(CanReorderItems), typeof(bool), typeof(SkUiCollectionView), false,
+    public static readonly BindableProperty CanReorderItemsProperty = BindableProperty.Create(nameof(CanReorderItems), typeof(bool), BindableDeclaringType, false,
         propertyChanged: (view, _, value) => ((SkUiCollectionView)view).OnCanReorderItemsChanged((bool)value));
 
     /// <summary>Bindable property for <see cref="CanMixGroups"/>.</summary>
-    public static readonly BindableProperty CanMixGroupsProperty = BindableProperty.Create(nameof(CanMixGroups), typeof(bool), typeof(SkUiCollectionView), false,
+    public static readonly BindableProperty CanMixGroupsProperty = BindableProperty.Create(nameof(CanMixGroups), typeof(bool), BindableDeclaringType, false,
         propertyChanged: (view, _, value) => ((SkUiCollectionView)view).OnCanMixGroupsChanged((bool)value));
 
     /// <summary>
@@ -40,7 +40,7 @@ public partial class SkUiCollectionView
     /// not lift with any pointer (touch, pen or mouse) until the handle shows. Screen readers keep the moves on the item.
     /// </summary>
     public static readonly BindableProperty IsReorderHandleProperty = BindableProperty.CreateAttached(
-        "IsReorderHandle", typeof(bool), typeof(SkUiCollectionView), false);
+        "IsReorderHandle", typeof(bool), BindableDeclaringType, false);
 
     /// <summary>Whether <paramref name="view"/> is its item's reorder handle (<see cref="IsReorderHandleProperty"/>).</summary>
     public static bool GetIsReorderHandle(BindableObject view) => (bool)view.GetValue(IsReorderHandleProperty);

@@ -1,10 +1,15 @@
 using Microsoft.Maui.Layouts;
+using System.Diagnostics.CodeAnalysis;
 
 namespace MauiSkiaUi;
 
 /// <summary>A drawn grid using MAUI's Auto, absolute, and star layout manager.</summary>
 public class SkUiGrid : SkUiLayout, IGridLayout
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiGrid);
+
     private readonly GridLayoutManager _manager;
     private RowDefinitionCollection _rows = new();
     private ColumnDefinitionCollection _columns = new();
@@ -15,24 +20,24 @@ public class SkUiGrid : SkUiLayout, IGridLayout
 
     /// <summary>Bindable row definitions, including XAML shorthand such as Auto,*.</summary>
     public static readonly BindableProperty RowDefinitionsProperty = BindableProperty.Create(
-        nameof(RowDefinitions), typeof(RowDefinitionCollection), typeof(SkUiGrid), null,
+        nameof(RowDefinitions), typeof(RowDefinitionCollection), BindableDeclaringType, null,
         defaultValueCreator: view => ((SkUiGrid)view)._rows,
         validateValue: SkUiValidate.NotNull,
         propertyChanged: (view, _, value) => ((SkUiGrid)view).OnRowDefinitionsChanged((RowDefinitionCollection)value));
     /// <summary>Bindable column definitions.</summary>
     public static readonly BindableProperty ColumnDefinitionsProperty = BindableProperty.Create(
-        nameof(ColumnDefinitions), typeof(ColumnDefinitionCollection), typeof(SkUiGrid), null,
+        nameof(ColumnDefinitions), typeof(ColumnDefinitionCollection), BindableDeclaringType, null,
         defaultValueCreator: view => ((SkUiGrid)view)._columns,
         validateValue: SkUiValidate.NotNull,
         propertyChanged: (view, _, value) => ((SkUiGrid)view).OnColumnDefinitionsChanged((ColumnDefinitionCollection)value));
     /// <summary>Bindable gap between rows.</summary>
     public static readonly BindableProperty RowSpacingProperty = BindableProperty.Create(
-        nameof(RowSpacing), typeof(double), typeof(SkUiGrid), 0d,
+        nameof(RowSpacing), typeof(double), BindableDeclaringType, 0d,
         validateValue: SkUiValidate.NonNegative,
         propertyChanged: (view, _, value) => ((SkUiGrid)view).OnRowSpacingChanged((double)value));
     /// <summary>Bindable gap between columns.</summary>
     public static readonly BindableProperty ColumnSpacingProperty = BindableProperty.Create(
-        nameof(ColumnSpacing), typeof(double), typeof(SkUiGrid), 0d,
+        nameof(ColumnSpacing), typeof(double), BindableDeclaringType, 0d,
         validateValue: SkUiValidate.NonNegative,
         propertyChanged: (view, _, value) => ((SkUiGrid)view).OnColumnSpacingChanged((double)value));
 

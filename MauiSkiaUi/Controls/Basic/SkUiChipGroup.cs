@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
+using System.Diagnostics.CodeAnalysis;
 
 namespace MauiSkiaUi;
 
@@ -14,6 +15,10 @@ namespace MauiSkiaUi;
 /// </summary>
 public class SkUiChipGroup : SkUiView, ISkUiKeyHandler, ISkUiPadded
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiChipGroup);
+
     private readonly List<SkUiChip> _chips = [];
     private readonly List<object?> _items = [];
     private SkUiDisplayBinding? _itemDisplay;
@@ -39,25 +44,25 @@ public class SkUiChipGroup : SkUiView, ISkUiKeyHandler, ISkUiPadded
     #region Bindable properties
 
     /// <summary>Bindable <see cref="ItemsSource"/>.</summary>
-    public static readonly BindableProperty ItemsSourceProperty = BindableProperty.Create(nameof(ItemsSource), typeof(IEnumerable), typeof(SkUiChipGroup), null,
+    public static readonly BindableProperty ItemsSourceProperty = BindableProperty.Create(nameof(ItemsSource), typeof(IEnumerable), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiChipGroup)view).OnItemsSourceChanged((IEnumerable?)value));
 
     /// <summary>Bindable <see cref="ChipKind"/>.</summary>
-    public static readonly BindableProperty ChipKindProperty = BindableProperty.Create(nameof(ChipKind), typeof(SkUiChipKind), typeof(SkUiChipGroup),
+    public static readonly BindableProperty ChipKindProperty = BindableProperty.Create(nameof(ChipKind), typeof(SkUiChipKind), BindableDeclaringType,
         SkUiChipKind.Filter, validateValue: static (_, value) => value is SkUiChipKind kind && Enum.IsDefined(kind),
         propertyChanged: (view, _, value) => ((SkUiChipGroup)view).OnChipKindChanged((SkUiChipKind)value));
 
     /// <summary>Bindable <see cref="SelectionMode"/>.</summary>
-    public static readonly BindableProperty SelectionModeProperty = BindableProperty.Create(nameof(SelectionMode), typeof(SkUiChipSelectionMode), typeof(SkUiChipGroup),
+    public static readonly BindableProperty SelectionModeProperty = BindableProperty.Create(nameof(SelectionMode), typeof(SkUiChipSelectionMode), BindableDeclaringType,
         SkUiChipSelectionMode.Multiple, validateValue: static (_, value) => value is SkUiChipSelectionMode mode && Enum.IsDefined(mode),
         propertyChanged: (view, _, value) => ((SkUiChipGroup)view).OnSelectionModeChanged((SkUiChipSelectionMode)value));
 
     /// <summary>Bindable <see cref="SelectedItem"/> (two-way by default).</summary>
-    public static readonly BindableProperty SelectedItemProperty = BindableProperty.Create(nameof(SelectedItem), typeof(object), typeof(SkUiChipGroup), null,
+    public static readonly BindableProperty SelectedItemProperty = BindableProperty.Create(nameof(SelectedItem), typeof(object), BindableDeclaringType, null,
         BindingMode.TwoWay, propertyChanged: (view, old, value) => ((SkUiChipGroup)view).OnSelectedItemChanged(old, value));
 
     /// <summary>Bindable <see cref="SelectedItems"/>.</summary>
-    public static readonly BindableProperty SelectedItemsProperty = BindableProperty.Create(nameof(SelectedItems), typeof(IList<object>), typeof(SkUiChipGroup), null,
+    public static readonly BindableProperty SelectedItemsProperty = BindableProperty.Create(nameof(SelectedItems), typeof(IList<object>), BindableDeclaringType, null,
         BindingMode.OneWay,
         defaultValueCreator: bindable =>
         {
@@ -71,25 +76,25 @@ public class SkUiChipGroup : SkUiView, ISkUiKeyHandler, ISkUiPadded
         propertyChanged: (view, _, value) => ((SkUiChipGroup)view).OnSelectedItemsChanged((IList<object>)value));
 
     /// <summary>Bindable <see cref="Wraps"/>.</summary>
-    public static readonly BindableProperty WrapsProperty = BindableProperty.Create(nameof(Wraps), typeof(bool), typeof(SkUiChipGroup), true,
+    public static readonly BindableProperty WrapsProperty = BindableProperty.Create(nameof(Wraps), typeof(bool), BindableDeclaringType, true,
         propertyChanged: (view, _, value) => ((SkUiChipGroup)view).OnWrapsChanged((bool)value));
 
     /// <summary>Bindable <see cref="Spacing"/>.</summary>
-    public static readonly BindableProperty SpacingProperty = BindableProperty.Create(nameof(Spacing), typeof(double), typeof(SkUiChipGroup), 8d,
+    public static readonly BindableProperty SpacingProperty = BindableProperty.Create(nameof(Spacing), typeof(double), BindableDeclaringType, 8d,
         validateValue: SkUiValidate.NonNegative,
         propertyChanged: (view, _, value) => ((SkUiChipGroup)view).OnSpacingChanged((double)value));
 
     /// <summary>Bindable <see cref="RowSpacing"/>.</summary>
-    public static readonly BindableProperty RowSpacingProperty = BindableProperty.Create(nameof(RowSpacing), typeof(double), typeof(SkUiChipGroup), 8d,
+    public static readonly BindableProperty RowSpacingProperty = BindableProperty.Create(nameof(RowSpacing), typeof(double), BindableDeclaringType, 8d,
         validateValue: SkUiValidate.NonNegative,
         propertyChanged: (view, _, value) => ((SkUiChipGroup)view).OnRowSpacingChanged((double)value));
 
     /// <summary>Bindable <see cref="ShowsChecks"/>.</summary>
-    public static readonly BindableProperty ShowsChecksProperty = BindableProperty.Create(nameof(ShowsChecks), typeof(bool), typeof(SkUiChipGroup), true,
+    public static readonly BindableProperty ShowsChecksProperty = BindableProperty.Create(nameof(ShowsChecks), typeof(bool), BindableDeclaringType, true,
         propertyChanged: (view, _, value) => ((SkUiChipGroup)view).OnShowsChecksChanged((bool)value));
 
     /// <summary>Bindable <see cref="Padding"/>.</summary>
-    public static readonly BindableProperty PaddingProperty = BindableProperty.Create(nameof(Padding), typeof(Thickness), typeof(SkUiChipGroup), default(Thickness),
+    public static readonly BindableProperty PaddingProperty = BindableProperty.Create(nameof(Padding), typeof(Thickness), BindableDeclaringType, default(Thickness),
         validateValue: SkUiValidate.ThicknessValue,
         propertyChanged: (view, _, value) => ((SkUiChipGroup)view).OnPaddingChanged((Thickness)value));
 

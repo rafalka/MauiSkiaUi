@@ -18,17 +18,17 @@ public partial class SkUiCollectionView
 
     /// <summary>Bindable property for <see cref="SelectionMode"/>.</summary>
     public static readonly BindableProperty SelectionModeProperty = BindableProperty.Create(nameof(SelectionMode), typeof(SkUiSelectionMode),
-        typeof(SkUiCollectionView), SkUiSelectionMode.None,
+        BindableDeclaringType, SkUiSelectionMode.None,
         validateValue: (_, value) => Enum.IsDefined((SkUiSelectionMode)value),
         propertyChanged: (bindable, _, value) => ((SkUiCollectionView)bindable).OnSelectionModeChanged((SkUiSelectionMode)value));
 
     /// <summary>Bindable property for <see cref="SelectedItem"/> (two-way by default: taps change it).</summary>
-    public static readonly BindableProperty SelectedItemProperty = BindableProperty.Create(nameof(SelectedItem), typeof(object), typeof(SkUiCollectionView), null,
+    public static readonly BindableProperty SelectedItemProperty = BindableProperty.Create(nameof(SelectedItem), typeof(object), BindableDeclaringType, null,
         BindingMode.TwoWay,
         propertyChanged: (bindable, oldValue, newValue) => ((SkUiCollectionView)bindable).OnSelectedItemChanged(oldValue, newValue));
 
     /// <summary>Bindable property for <see cref="SelectedItems"/>.</summary>
-    public static readonly BindableProperty SelectedItemsProperty = BindableProperty.Create(nameof(SelectedItems), typeof(IList<object>), typeof(SkUiCollectionView), null,
+    public static readonly BindableProperty SelectedItemsProperty = BindableProperty.Create(nameof(SelectedItems), typeof(IList<object>), BindableDeclaringType, null,
         BindingMode.OneWay,
         defaultValueCreator: bindable =>
         {
@@ -43,24 +43,24 @@ public partial class SkUiCollectionView
         propertyChanged: (bindable, _, value) => ((SkUiCollectionView)bindable).OnSelectedItemsChanged((IList<object>?)value));
 
     /// <summary>Bindable property for <see cref="SelectionChangedCommand"/>.</summary>
-    public static readonly BindableProperty SelectionChangedCommandProperty = BindableProperty.Create(nameof(SelectionChangedCommand), typeof(ICommand), typeof(SkUiCollectionView));
+    public static readonly BindableProperty SelectionChangedCommandProperty = BindableProperty.Create(nameof(SelectionChangedCommand), typeof(ICommand), BindableDeclaringType);
 
     /// <summary>Bindable property for <see cref="SelectionChangedCommandParameter"/>.</summary>
-    public static readonly BindableProperty SelectionChangedCommandParameterProperty = BindableProperty.Create(nameof(SelectionChangedCommandParameter), typeof(object), typeof(SkUiCollectionView));
+    public static readonly BindableProperty SelectionChangedCommandParameterProperty = BindableProperty.Create(nameof(SelectionChangedCommandParameter), typeof(object), BindableDeclaringType);
 
     /// <summary>Bindable property for <see cref="SelectionBackground"/>.</summary>
-    public static readonly BindableProperty SelectionBackgroundProperty = BindableProperty.Create(nameof(SelectionBackground), typeof(Brush), typeof(SkUiCollectionView), null,
+    public static readonly BindableProperty SelectionBackgroundProperty = BindableProperty.Create(nameof(SelectionBackground), typeof(Brush), BindableDeclaringType, null,
         propertyChanged: (bindable, _, value) => ((SkUiCollectionView)bindable).OnSelectionBackgroundChanged((Brush?)value));
 
     /// <summary>Bindable property for <see cref="ItemTappedCommand"/>.</summary>
-    public static readonly BindableProperty ItemTappedCommandProperty = BindableProperty.Create(nameof(ItemTappedCommand), typeof(ICommand), typeof(SkUiCollectionView),
+    public static readonly BindableProperty ItemTappedCommandProperty = BindableProperty.Create(nameof(ItemTappedCommand), typeof(ICommand), BindableDeclaringType,
         propertyChanged: (view, _, _) => ((SkUiCollectionView)view).RevalidateFocus()); // a list without item taps takes no keyboard focus
 
     /// <summary>Bindable property for <see cref="ItemTappedCommandParameter"/>.</summary>
-    public static readonly BindableProperty ItemTappedCommandParameterProperty = BindableProperty.Create(nameof(ItemTappedCommandParameter), typeof(object), typeof(SkUiCollectionView));
+    public static readonly BindableProperty ItemTappedCommandParameterProperty = BindableProperty.Create(nameof(ItemTappedCommandParameter), typeof(object), BindableDeclaringType);
 
     /// <summary>Bindable property for <see cref="ShowsItemPressEffect"/>.</summary>
-    public static readonly BindableProperty ShowsItemPressEffectProperty = BindableProperty.Create(nameof(ShowsItemPressEffect), typeof(bool), typeof(SkUiCollectionView), false,
+    public static readonly BindableProperty ShowsItemPressEffectProperty = BindableProperty.Create(nameof(ShowsItemPressEffect), typeof(bool), BindableDeclaringType, false,
         propertyChanged: (bindable, _, value) => ((SkUiCollectionView)bindable).OnShowsItemPressEffectChanged((bool)value));
 
     /// <summary>

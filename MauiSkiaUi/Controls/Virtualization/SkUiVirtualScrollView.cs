@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Windows.Input;
+using System.Diagnostics.CodeAnalysis;
 
 namespace MauiSkiaUi;
 
@@ -20,6 +21,10 @@ namespace MauiSkiaUi;
 [ContentProperty(nameof(ItemTemplate))]
 public class SkUiVirtualScrollView : SkUiScrollView, ISkUiVirtualList
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiVirtualScrollView);
+
     /// <summary>Creates a vertical scroll view with an empty virtual stack.</summary>
     public SkUiVirtualScrollView()
     {
@@ -77,7 +82,7 @@ public class SkUiVirtualScrollView : SkUiScrollView, ISkUiVirtualList
     /// <see cref="Items"/>. Validated as the layout's, so a value the layout refuses is refused here too.
     /// </summary>
     private static BindableProperty Forwarded(BindableProperty itemsProperty, BindableProperty.ValidateValueDelegate? validate = null) =>
-        BindableProperty.Create(itemsProperty.PropertyName, itemsProperty.ReturnType, typeof(SkUiVirtualScrollView), itemsProperty.DefaultValue,
+        BindableProperty.Create(itemsProperty.PropertyName, itemsProperty.ReturnType, BindableDeclaringType, itemsProperty.DefaultValue,
             validateValue: validate,
             propertyChanged: (view, _, value) => ((SkUiVirtualScrollView)view).Items.SetValue(itemsProperty, value));
 
@@ -136,7 +141,7 @@ public class SkUiVirtualScrollView : SkUiScrollView, ISkUiVirtualList
     public static readonly BindableProperty LoadMoreTemplateProperty = Forwarded(SkUiVirtualVerticalStackLayout.LoadMoreTemplateProperty);
 
     /// <summary>Bindable property for <see cref="IsLoadMoreActive"/> (two-way by default: the list sets it when it loads more).</summary>
-    public static readonly BindableProperty IsLoadMoreActiveProperty = BindableProperty.Create(nameof(IsLoadMoreActive), typeof(bool), typeof(SkUiVirtualScrollView), false,
+    public static readonly BindableProperty IsLoadMoreActiveProperty = BindableProperty.Create(nameof(IsLoadMoreActive), typeof(bool), BindableDeclaringType, false,
         BindingMode.TwoWay,
         propertyChanged: (view, _, value) => ((SkUiVirtualScrollView)view).OnIsLoadMoreActiveChanged((bool)value));
 

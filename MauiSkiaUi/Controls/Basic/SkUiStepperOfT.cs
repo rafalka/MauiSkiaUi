@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Numerics;
+using System.Diagnostics.CodeAnalysis;
 
 namespace MauiSkiaUi;
 
@@ -20,6 +21,10 @@ namespace MauiSkiaUi;
 /// </remarks>
 public class SkUiStepper<T> : SkUiStepperBase where T : struct, INumber<T>, IMinMaxValue<T>
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiStepper<T>);
+
     private int _digits = SkUiStepperMath<T>.Digits(T.One);
     // The value the app asked for before it was clamped: restored when the range widens again (as MAUI's).
     private T _requestedValue;
@@ -56,24 +61,24 @@ public class SkUiStepper<T> : SkUiStepperBase where T : struct, INumber<T>, IMin
     #region Bindable properties
 
     /// <summary>Bindable property for <see cref="Maximum"/>.</summary>
-    public static readonly BindableProperty MaximumProperty = BindableProperty.Create(nameof(Maximum), typeof(T), typeof(SkUiStepper<T>),
+    public static readonly BindableProperty MaximumProperty = BindableProperty.Create(nameof(Maximum), typeof(T), BindableDeclaringType,
         SkUiStepperMath<T>.DefaultMaximum,
         validateValue: (view, value) => SkUiValidate.FiniteNumber<T>(view, value) && (T)value >= ((SkUiStepper<T>)view).Minimum,
         propertyChanged: (view, _, _) => ((SkUiStepper<T>)view).Recoerce());
 
     /// <summary>Bindable property for <see cref="Minimum"/>.</summary>
-    public static readonly BindableProperty MinimumProperty = BindableProperty.Create(nameof(Minimum), typeof(T), typeof(SkUiStepper<T>), T.Zero,
+    public static readonly BindableProperty MinimumProperty = BindableProperty.Create(nameof(Minimum), typeof(T), BindableDeclaringType, T.Zero,
         validateValue: (view, value) => SkUiValidate.FiniteNumber<T>(view, value) && (T)value <= ((SkUiStepper<T>)view).Maximum,
         propertyChanged: (view, _, _) => ((SkUiStepper<T>)view).Recoerce());
 
     /// <summary>Bindable property for <see cref="Value"/> (two-way by default).</summary>
-    public static readonly BindableProperty ValueProperty = BindableProperty.Create(nameof(Value), typeof(T), typeof(SkUiStepper<T>), T.Zero, BindingMode.TwoWay,
+    public static readonly BindableProperty ValueProperty = BindableProperty.Create(nameof(Value), typeof(T), BindableDeclaringType, T.Zero, BindingMode.TwoWay,
         validateValue: SkUiValidate.FiniteNumber<T>,
         coerceValue: (view, value) => ((SkUiStepper<T>)view).Coerce((T)value),
         propertyChanged: (view, oldValue, newValue) => ((SkUiStepper<T>)view).OnValueChanged((T)oldValue, (T)newValue));
 
     /// <summary>Bindable property for <see cref="Increment"/>.</summary>
-    public static readonly BindableProperty IncrementProperty = BindableProperty.Create(nameof(Increment), typeof(T), typeof(SkUiStepper<T>), T.One,
+    public static readonly BindableProperty IncrementProperty = BindableProperty.Create(nameof(Increment), typeof(T), BindableDeclaringType, T.One,
         validateValue: SkUiValidate.PositiveNumber<T>,
         propertyChanged: (view, _, value) => ((SkUiStepper<T>)view)._digits = SkUiStepperMath<T>.Digits((T)value));
 

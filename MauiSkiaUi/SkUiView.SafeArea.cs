@@ -9,12 +9,12 @@ public partial class SkUiView
     /// surface root applies it (<see cref="SafeAreaInset"/>): drawn views inside a surface accept it and ignore it.
     /// </summary>
     internal static readonly BindableProperty SafeAreaEdgesShared = BindableProperty.Create(
-        "SafeAreaEdges", typeof(SafeAreaEdges), typeof(SkUiView), SafeAreaEdges.Default,
+        "SafeAreaEdges", typeof(SafeAreaEdges), BindableDeclaringType, SafeAreaEdges.Default,
         propertyChanged: (bindable, _, _) => ((SkUiView)bindable).OnSafeAreaEdgesChanged(),
         defaultValueCreator: bindable => ((SkUiView)bindable).DefaultSafeAreaEdges);
 
     private static readonly BindablePropertyKey SafeAreaInsetsPropertyKey = BindableProperty.CreateReadOnly(
-        nameof(SafeAreaInsets), typeof(Thickness), typeof(SkUiView), default(Thickness),
+        nameof(SafeAreaInsets), typeof(Thickness), BindableDeclaringType, default(Thickness),
         defaultValueCreator: bindable => ((SkUiView)bindable).StartTrackingSafeAreaInsets());
 
     /// <summary>Bindable property for <see cref="SafeAreaInsets"/> (read-only).</summary>

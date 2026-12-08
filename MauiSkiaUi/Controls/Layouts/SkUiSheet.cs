@@ -1,6 +1,7 @@
 using System.Collections.Specialized;
 using System.ComponentModel;
 using MauiSkiaUi.Rendering;
+using System.Diagnostics.CodeAnalysis;
 
 namespace MauiSkiaUi;
 
@@ -26,6 +27,10 @@ namespace MauiSkiaUi;
 [ContentProperty(nameof(Content))]
 public partial class SkUiSheet : SkUiView, ISkUiKeyHandler
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiSheet);
+
     /// <summary>Appended to the sheet's <c>AutomationId</c> for its scrim's.</summary>
     public const string ScrimAutomationIdSuffix = "_Scrim";
 
@@ -74,69 +79,69 @@ public partial class SkUiSheet : SkUiView, ISkUiKeyHandler
     #region Bindable properties
 
     /// <summary>Bindable property for <see cref="Content"/>.</summary>
-    public static readonly BindableProperty ContentProperty = BindableProperty.Create(nameof(Content), typeof(View), typeof(SkUiSheet), null,
+    public static readonly BindableProperty ContentProperty = BindableProperty.Create(nameof(Content), typeof(View), BindableDeclaringType, null,
         validateValue: static (_, value) => value is null or ISkUiView,
         propertyChanged: (view, _, value) => ((SkUiSheet)view).PanelView.SetContent((View?)value));
 
     /// <summary>Bindable property for <see cref="Edge"/>.</summary>
-    public static readonly BindableProperty EdgeProperty = BindableProperty.Create(nameof(Edge), typeof(SkUiSheetEdge), typeof(SkUiSheet), SkUiSheetEdge.Bottom,
+    public static readonly BindableProperty EdgeProperty = BindableProperty.Create(nameof(Edge), typeof(SkUiSheetEdge), BindableDeclaringType, SkUiSheetEdge.Bottom,
         validateValue: static (_, value) => value is SkUiSheetEdge edge && Enum.IsDefined(edge),
         propertyChanged: (view, _, _) => ((SkUiSheet)view).OnGeometryChanged());
 
     /// <summary>Bindable property for <see cref="Detents"/>.</summary>
-    public static readonly BindableProperty DetentsProperty = BindableProperty.Create(nameof(Detents), typeof(IList<SkUiSheetDetent>), typeof(SkUiSheet), null,
+    public static readonly BindableProperty DetentsProperty = BindableProperty.Create(nameof(Detents), typeof(IList<SkUiSheetDetent>), BindableDeclaringType, null,
         validateValue: SkUiValidate.NotNull,
         defaultValueCreator: _ => new List<SkUiSheetDetent> { SkUiSheetDetent.Fraction(0.5), SkUiSheetDetent.Fraction(1) },
         propertyChanged: (view, _, value) => ((SkUiSheet)view).OnDetentsChanged((IList<SkUiSheetDetent>)value));
 
     /// <summary>Bindable property for <see cref="SelectedDetentIndex"/> (two-way by default: drags and flings set it).</summary>
-    public static readonly BindableProperty SelectedDetentIndexProperty = BindableProperty.Create(nameof(SelectedDetentIndex), typeof(int), typeof(SkUiSheet), 0,
+    public static readonly BindableProperty SelectedDetentIndexProperty = BindableProperty.Create(nameof(SelectedDetentIndex), typeof(int), BindableDeclaringType, 0,
         BindingMode.TwoWay, validateValue: static (_, value) => value is >= 0,
         propertyChanged: (view, oldValue, value) => ((SkUiSheet)view).OnSelectedDetentIndexChanged((int)oldValue, (int)value));
 
     /// <summary>Bindable property for <see cref="IsOpen"/> (two-way by default: the user closes it).</summary>
-    public static readonly BindableProperty IsOpenProperty = BindableProperty.Create(nameof(IsOpen), typeof(bool), typeof(SkUiSheet), false,
+    public static readonly BindableProperty IsOpenProperty = BindableProperty.Create(nameof(IsOpen), typeof(bool), BindableDeclaringType, false,
         BindingMode.TwoWay, propertyChanged: (view, _, value) => ((SkUiSheet)view).OnIsOpenChanged((bool)value));
 
     /// <summary>Bindable property for <see cref="IsModal"/>.</summary>
-    public static readonly BindableProperty IsModalProperty = BindableProperty.Create(nameof(IsModal), typeof(bool), typeof(SkUiSheet), true,
+    public static readonly BindableProperty IsModalProperty = BindableProperty.Create(nameof(IsModal), typeof(bool), BindableDeclaringType, true,
         propertyChanged: (view, _, _) => ((SkUiSheet)view).OnIsModalChanged());
 
     /// <summary>Bindable property for <see cref="ScrimColor"/>.</summary>
-    public static readonly BindableProperty ScrimColorProperty = BindableProperty.Create(nameof(ScrimColor), typeof(Color), typeof(SkUiSheet), null,
+    public static readonly BindableProperty ScrimColorProperty = BindableProperty.Create(nameof(ScrimColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, _) => ((SkUiSheet)view).ScrimView.InvalidatePaint());
 
     /// <summary>Bindable property for <see cref="DismissOnScrimTap"/>.</summary>
-    public static readonly BindableProperty DismissOnScrimTapProperty = BindableProperty.Create(nameof(DismissOnScrimTap), typeof(bool), typeof(SkUiSheet), true);
+    public static readonly BindableProperty DismissOnScrimTapProperty = BindableProperty.Create(nameof(DismissOnScrimTap), typeof(bool), BindableDeclaringType, true);
 
     /// <summary>Bindable property for <see cref="IsDragEnabled"/>.</summary>
-    public static readonly BindableProperty IsDragEnabledProperty = BindableProperty.Create(nameof(IsDragEnabled), typeof(bool), typeof(SkUiSheet), true,
+    public static readonly BindableProperty IsDragEnabledProperty = BindableProperty.Create(nameof(IsDragEnabled), typeof(bool), BindableDeclaringType, true,
         propertyChanged: (view, _, _) => ((SkUiSheet)view).OnIsDragEnabledChanged());
 
     /// <summary>Bindable property for <see cref="HasGrabber"/>.</summary>
-    public static readonly BindableProperty HasGrabberProperty = BindableProperty.Create(nameof(HasGrabber), typeof(bool), typeof(SkUiSheet), true,
+    public static readonly BindableProperty HasGrabberProperty = BindableProperty.Create(nameof(HasGrabber), typeof(bool), BindableDeclaringType, true,
         propertyChanged: (view, _, _) => ((SkUiSheet)view).OnGeometryChanged());
 
     /// <summary>Bindable property for <see cref="CornerRadius"/>.</summary>
-    public static readonly BindableProperty CornerRadiusProperty = BindableProperty.Create(nameof(CornerRadius), typeof(double), typeof(SkUiSheet), -1d,
+    public static readonly BindableProperty CornerRadiusProperty = BindableProperty.Create(nameof(CornerRadius), typeof(double), BindableDeclaringType, -1d,
         validateValue: SkUiValidate.NonNegativeOrLook,
         propertyChanged: (view, _, _) => ((SkUiSheet)view).PanelView.InvalidateShape());
 
     /// <summary>Bindable property for <see cref="Presentation"/>.</summary>
-    public static readonly BindableProperty PresentationProperty = BindableProperty.Create(nameof(Presentation), typeof(SkUiSheetPresentation), typeof(SkUiSheet),
+    public static readonly BindableProperty PresentationProperty = BindableProperty.Create(nameof(Presentation), typeof(SkUiSheetPresentation), BindableDeclaringType,
         SkUiSheetPresentation.Sheet, validateValue: static (_, value) => value is SkUiSheetPresentation presentation && Enum.IsDefined(presentation),
         propertyChanged: (view, _, _) => ((SkUiSheet)view).OnGeometryChanged());
 
     /// <summary>Bindable property for <see cref="Title"/>.</summary>
-    public static readonly BindableProperty TitleProperty = BindableProperty.Create(nameof(Title), typeof(string), typeof(SkUiSheet), null,
+    public static readonly BindableProperty TitleProperty = BindableProperty.Create(nameof(Title), typeof(string), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiSheet)view).PanelView.SetTitle((string?)value));
 
     /// <summary>Bindable property for <see cref="Description"/>.</summary>
-    public static readonly BindableProperty DescriptionProperty = BindableProperty.Create(nameof(Description), typeof(string), typeof(SkUiSheet), null,
+    public static readonly BindableProperty DescriptionProperty = BindableProperty.Create(nameof(Description), typeof(string), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiSheet)view).PanelView.SetDescription((string?)value));
 
     /// <summary>Bindable property for <see cref="Actions"/>.</summary>
-    public static readonly BindableProperty ActionsProperty = BindableProperty.Create(nameof(Actions), typeof(View), typeof(SkUiSheet), null,
+    public static readonly BindableProperty ActionsProperty = BindableProperty.Create(nameof(Actions), typeof(View), BindableDeclaringType, null,
         validateValue: static (_, value) => value is null or ISkUiView,
         propertyChanged: (view, _, value) => ((SkUiSheet)view).PanelView.SetActions((View?)value));
 

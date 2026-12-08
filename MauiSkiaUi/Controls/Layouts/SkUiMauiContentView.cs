@@ -1,5 +1,6 @@
 using MauiSkiaUi.Rendering;
 using SkiaSharp;
+using System.Diagnostics.CodeAnalysis;
 
 namespace MauiSkiaUi;
 
@@ -51,13 +52,17 @@ internal readonly record struct SkUiOverlayPlacement(Rect Frame, Rect Visible, b
 [ContentProperty(nameof(Content))]
 public partial class SkUiMauiContentView : SkUiView
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiMauiContentView);
+
     private VisualElement? _content;
     /// <summary>Ancestor scrollers this overlay registered with while parented (for O(1) detach cleanup).</summary>
     private List<SkUiScrollView>? _registeredScrollers;
 
     /// <summary>Bindable hosted MAUI control.</summary>
     public static readonly BindableProperty ContentProperty = BindableProperty.Create(
-        nameof(Content), typeof(VisualElement), typeof(SkUiMauiContentView), null,
+        nameof(Content), typeof(VisualElement), BindableDeclaringType, null,
         validateValue: (bindable, value) => IsHostable((SkUiMauiContentView)bindable, (VisualElement?)value),
         propertyChanged: (view, _, value) => ((SkUiMauiContentView)view).OnContentChanged((VisualElement?)value));
 
@@ -66,7 +71,7 @@ public partial class SkUiMauiContentView : SkUiView
 
     /// <summary>Bindable <see cref="ScrollMode"/>.</summary>
     public static readonly BindableProperty ScrollModeProperty = BindableProperty.Create(
-        nameof(ScrollMode), typeof(SkUiOverlayScrollMode), typeof(SkUiMauiContentView), SkUiOverlayScrollMode.Auto,
+        nameof(ScrollMode), typeof(SkUiOverlayScrollMode), BindableDeclaringType, SkUiOverlayScrollMode.Auto,
         validateValue: SkUiValidate.Defined<SkUiOverlayScrollMode>,
         propertyChanged: (view, _, _) => ((SkUiMauiContentView)view).OnScrollModeChanged());
 

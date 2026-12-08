@@ -17,6 +17,10 @@ namespace MauiSkiaUi;
 /// </summary>
 public class SkUiDragger : SkUiView, ISkUiDraggerOwner, ISkUiKeyHandler
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiDragger);
+
     // Field initializers, not constructor assignments: an implicit style applies before the constructor body runs.
     private SkUiPanAxis _dragAxis;
     private bool _showsGrip = true;
@@ -32,43 +36,43 @@ public class SkUiDragger : SkUiView, ISkUiDraggerOwner, ISkUiKeyHandler
     public const double DefaultKeyboardIncrement = 10;
 
     /// <summary>Bindable <see cref="DragAxis"/>.</summary>
-    public static readonly BindableProperty DragAxisProperty = BindableProperty.Create(nameof(DragAxis), typeof(SkUiPanAxis), typeof(SkUiDragger),
+    public static readonly BindableProperty DragAxisProperty = BindableProperty.Create(nameof(DragAxis), typeof(SkUiPanAxis), BindableDeclaringType,
         SkUiPanAxis.Both, validateValue: SkUiValidate.PanAxis,
         propertyChanged: (view, _, value) => ((SkUiDragger)view).OnDragAxisChanged((SkUiPanAxis)value));
 
     /// <summary>Bindable <see cref="ShowsGrip"/>.</summary>
-    public static readonly BindableProperty ShowsGripProperty = BindableProperty.Create(nameof(ShowsGrip), typeof(bool), typeof(SkUiDragger), true,
+    public static readonly BindableProperty ShowsGripProperty = BindableProperty.Create(nameof(ShowsGrip), typeof(bool), BindableDeclaringType, true,
         propertyChanged: (view, _, value) => ((SkUiDragger)view).OnPaintChanged(ref ((SkUiDragger)view)._showsGrip, (bool)value));
 
     /// <summary>Bindable <see cref="GripColor"/>.</summary>
-    public static readonly BindableProperty GripColorProperty = BindableProperty.Create(nameof(GripColor), typeof(Color), typeof(SkUiDragger), null,
+    public static readonly BindableProperty GripColorProperty = BindableProperty.Create(nameof(GripColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiDragger)view).OnPaintChanged(ref ((SkUiDragger)view)._gripColor, (Color?)value));
 
     /// <summary>Bindable <see cref="GripAlignment"/>.</summary>
-    public static readonly BindableProperty GripAlignmentProperty = BindableProperty.Create(nameof(GripAlignment), typeof(LayoutAlignment), typeof(SkUiDragger),
+    public static readonly BindableProperty GripAlignmentProperty = BindableProperty.Create(nameof(GripAlignment), typeof(LayoutAlignment), BindableDeclaringType,
         LayoutAlignment.Center, validateValue: SkUiValidate.Alignment,
         propertyChanged: (view, _, value) => ((SkUiDragger)view).OnPaintChanged(ref ((SkUiDragger)view)._gripAlignment, (LayoutAlignment)value));
 
     /// <summary>Bindable <see cref="GripLength"/>.</summary>
-    public static readonly BindableProperty GripLengthProperty = BindableProperty.Create(nameof(GripLength), typeof(double), typeof(SkUiDragger), -1d,
+    public static readonly BindableProperty GripLengthProperty = BindableProperty.Create(nameof(GripLength), typeof(double), BindableDeclaringType, -1d,
         validateValue: SkUiValidate.Finite,
         propertyChanged: (view, _, value) => ((SkUiDragger)view).OnPaintChanged(ref ((SkUiDragger)view)._gripLength, (double)value));
 
     /// <summary>Bindable <see cref="ShowsLine"/>.</summary>
-    public static readonly BindableProperty ShowsLineProperty = BindableProperty.Create(nameof(ShowsLine), typeof(bool), typeof(SkUiDragger), false,
+    public static readonly BindableProperty ShowsLineProperty = BindableProperty.Create(nameof(ShowsLine), typeof(bool), BindableDeclaringType, false,
         propertyChanged: (view, _, value) => ((SkUiDragger)view).OnPaintChanged(ref ((SkUiDragger)view)._showsLine, (bool)value));
 
     /// <summary>Bindable <see cref="LineColor"/>.</summary>
-    public static readonly BindableProperty LineColorProperty = BindableProperty.Create(nameof(LineColor), typeof(Color), typeof(SkUiDragger), null,
+    public static readonly BindableProperty LineColorProperty = BindableProperty.Create(nameof(LineColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiDragger)view).OnPaintChanged(ref ((SkUiDragger)view)._lineColor, (Color?)value));
 
     /// <summary>Bindable <see cref="KeyboardIncrement"/>.</summary>
     public static readonly BindableProperty KeyboardIncrementProperty = BindableProperty.Create(nameof(KeyboardIncrement), typeof(double),
-        typeof(SkUiDragger), DefaultKeyboardIncrement, validateValue: SkUiValidate.FinitePositive,
+        BindableDeclaringType, DefaultKeyboardIncrement, validateValue: SkUiValidate.FinitePositive,
         propertyChanged: (view, _, value) => ((SkUiDragger)view)._keyboardIncrement = (double)value);
 
     /// <summary>Bindable <see cref="TouchThickness"/>.</summary>
-    public static readonly BindableProperty TouchThicknessProperty = BindableProperty.Create(nameof(TouchThickness), typeof(double), typeof(SkUiDragger),
+    public static readonly BindableProperty TouchThicknessProperty = BindableProperty.Create(nameof(TouchThickness), typeof(double), BindableDeclaringType,
         -1d, validateValue: SkUiValidate.Finite,
         propertyChanged: (view, _, value) => ((SkUiDragger)view).OnTouchThicknessChanged((double)value));
 

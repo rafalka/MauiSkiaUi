@@ -1,5 +1,6 @@
 using MauiSkiaUi.Rendering;
 using System.Windows.Input;
+using System.Diagnostics.CodeAnalysis;
 
 namespace MauiSkiaUi;
 
@@ -26,6 +27,10 @@ namespace MauiSkiaUi;
 [ContentProperty(nameof(Columns))]
 public class SkUiPickerWheels : SkUiView, ISkUiFontElement, ISkUiKeyHandler, ISkUiColumnsHost
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiPickerWheels);
+
     /// <summary>The default for <see cref="CommitDelay"/>: 100 ms.</summary>
     public static readonly TimeSpan DefaultCommitDelay = TimeSpan.FromMilliseconds(100);
 
@@ -58,59 +63,59 @@ public class SkUiPickerWheels : SkUiView, ISkUiFontElement, ISkUiKeyHandler, ISk
     #region Properties
 
     /// <summary>Bindable property for <see cref="VisibleRows"/>.</summary>
-    public static readonly BindableProperty VisibleRowsProperty = BindableProperty.Create(nameof(VisibleRows), typeof(int), typeof(SkUiPickerWheels),
+    public static readonly BindableProperty VisibleRowsProperty = BindableProperty.Create(nameof(VisibleRows), typeof(int), BindableDeclaringType,
         SkUiColumnsModel.DefaultVisibleRows, validateValue: (_, value) => (int)value is >= 1 and <= SkUiColumnsModel.MaximumVisibleRows,
         propertyChanged: (view, _, _) => ((SkUiPickerWheels)view).InvalidateWheels());
 
     /// <summary>Bindable property for <see cref="RowHeight"/>.</summary>
-    public static readonly BindableProperty RowHeightProperty = BindableProperty.Create(nameof(RowHeight), typeof(double), typeof(SkUiPickerWheels), -1d,
+    public static readonly BindableProperty RowHeightProperty = BindableProperty.Create(nameof(RowHeight), typeof(double), BindableDeclaringType, -1d,
         validateValue: (_, value) => IsRowHeight((double)value),
         propertyChanged: (view, _, _) => ((SkUiPickerWheels)view).InvalidateWheels());
 
     /// <summary>Bindable property for <see cref="CommitDelay"/>.</summary>
-    public static readonly BindableProperty CommitDelayProperty = BindableProperty.Create(nameof(CommitDelay), typeof(TimeSpan), typeof(SkUiPickerWheels),
+    public static readonly BindableProperty CommitDelayProperty = BindableProperty.Create(nameof(CommitDelay), typeof(TimeSpan), BindableDeclaringType,
         DefaultCommitDelay, validateValue: (_, value) => (TimeSpan)value >= TimeSpan.Zero);
 
     /// <summary>Bindable property for <see cref="IsHapticFeedbackEnabled"/>.</summary>
     public static readonly BindableProperty IsHapticFeedbackEnabledProperty = BindableProperty.Create(nameof(IsHapticFeedbackEnabled), typeof(bool?),
-        typeof(SkUiPickerWheels), null, propertyChanged: (view, _, value) =>
+        BindableDeclaringType, null, propertyChanged: (view, _, value) =>
         {
             if (((SkUiPickerWheels)view)._wheels is { } wheels)
                 wheels.IsHapticFeedbackEnabled = (bool?)value;
         });
 
     /// <summary>Bindable property for <see cref="TextColor"/>.</summary>
-    public static readonly BindableProperty TextColorProperty = BindableProperty.Create(nameof(TextColor), typeof(Color), typeof(SkUiPickerWheels), null,
+    public static readonly BindableProperty TextColorProperty = BindableProperty.Create(nameof(TextColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, _) => ((SkUiPickerWheels)view).InvalidateWheels());
 
     /// <summary>Bindable property for <see cref="FontFamily"/>.</summary>
-    public static readonly BindableProperty FontFamilyProperty = BindableProperty.Create(nameof(FontFamily), typeof(string), typeof(SkUiPickerWheels), null,
+    public static readonly BindableProperty FontFamilyProperty = BindableProperty.Create(nameof(FontFamily), typeof(string), BindableDeclaringType, null,
         propertyChanged: (view, _, _) => ((SkUiPickerWheels)view).InvalidateWheels());
 
     /// <summary>Bindable property for <see cref="FontSize"/>.</summary>
-    public static readonly BindableProperty FontSizeProperty = BindableProperty.Create(nameof(FontSize), typeof(double), typeof(SkUiPickerWheels), 0d,
+    public static readonly BindableProperty FontSizeProperty = BindableProperty.Create(nameof(FontSize), typeof(double), BindableDeclaringType, 0d,
         defaultValueCreator: _ => SkUiPickerModel.DefaultFontSize, validateValue: SkUiValidate.FinitePositive,
         propertyChanged: (view, _, _) => ((SkUiPickerWheels)view).InvalidateWheels());
 
     /// <summary>Bindable property for <see cref="FontAttributes"/>.</summary>
-    public static readonly BindableProperty FontAttributesProperty = BindableProperty.Create(nameof(FontAttributes), typeof(FontAttributes), typeof(SkUiPickerWheels),
+    public static readonly BindableProperty FontAttributesProperty = BindableProperty.Create(nameof(FontAttributes), typeof(FontAttributes), BindableDeclaringType,
         FontAttributes.None, validateValue: SkUiValidate.Flags<FontAttributes>, propertyChanged: (view, _, _) => ((SkUiPickerWheels)view).InvalidateWheels());
 
     /// <summary>Bindable property for <see cref="FontAutoScalingEnabled"/>.</summary>
-    public static readonly BindableProperty FontAutoScalingEnabledProperty = BindableProperty.Create(nameof(FontAutoScalingEnabled), typeof(bool), typeof(SkUiPickerWheels),
+    public static readonly BindableProperty FontAutoScalingEnabledProperty = BindableProperty.Create(nameof(FontAutoScalingEnabled), typeof(bool), BindableDeclaringType,
         true, propertyChanged: (view, _, _) => ((SkUiPickerWheels)view).InvalidateWheels());
 
     /// <summary>Bindable property for <see cref="CharacterSpacing"/>.</summary>
-    public static readonly BindableProperty CharacterSpacingProperty = BindableProperty.Create(nameof(CharacterSpacing), typeof(double), typeof(SkUiPickerWheels), 0d,
+    public static readonly BindableProperty CharacterSpacingProperty = BindableProperty.Create(nameof(CharacterSpacing), typeof(double), BindableDeclaringType, 0d,
         validateValue: SkUiValidate.Finite, propertyChanged: (view, _, _) => ((SkUiPickerWheels)view).InvalidateWheels());
 
     /// <summary>Bindable property for <see cref="SelectionChangedCommand"/>.</summary>
     public static readonly BindableProperty SelectionChangedCommandProperty = BindableProperty.Create(nameof(SelectionChangedCommand), typeof(ICommand),
-        typeof(SkUiPickerWheels), null);
+        BindableDeclaringType, null);
 
     /// <summary>Bindable property for <see cref="SelectionChangedCommandParameter"/>.</summary>
     public static readonly BindableProperty SelectionChangedCommandParameterProperty = BindableProperty.Create(nameof(SelectionChangedCommandParameter),
-        typeof(object), typeof(SkUiPickerWheels), null);
+        typeof(object), BindableDeclaringType, null);
 
     /// <summary>
     /// The columns, left to right (right to left in right-to-left layouts). Changing them, or a column's items, loop, width, header or

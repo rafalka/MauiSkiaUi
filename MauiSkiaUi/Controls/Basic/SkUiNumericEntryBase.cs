@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Diagnostics.CodeAnalysis;
 
 namespace MauiSkiaUi;
 
@@ -17,6 +18,10 @@ namespace MauiSkiaUi;
 /// <remarks>Only SkiaUi's numeric entries derive from it; derive from <see cref="SkUiNumericEntry"/> or <see cref="SkUiNumericEntry{T}"/>.</remarks>
 public abstract class SkUiNumericEntryBase : SkUiEntry, ISkUiNumericEntryHost
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiNumericEntryBase);
+
     private protected SkUiNumericEntryBase() { }
 
     /// <summary>
@@ -47,29 +52,29 @@ public abstract class SkUiNumericEntryBase : SkUiEntry, ISkUiNumericEntryHost
 
     /// <summary>Bindable property for <see cref="ButtonPlacement"/>.</summary>
     public static readonly BindableProperty ButtonPlacementProperty = BindableProperty.Create(nameof(ButtonPlacement), typeof(SkUiStepButtonPlacement),
-        typeof(SkUiNumericEntryBase), SkUiStepButtonPlacement.None,
+        BindableDeclaringType, SkUiStepButtonPlacement.None,
         validateValue: (_, value) => Enum.IsDefined((SkUiStepButtonPlacement)value),
         propertyChanged: (view, _, value) => ((SkUiNumericEntryBase)view).ApplySteps(steps => steps.Placement = (SkUiStepButtonPlacement)value));
 
     /// <summary>Bindable property for <see cref="ButtonOrientation"/>.</summary>
     public static readonly BindableProperty ButtonOrientationProperty = BindableProperty.Create(nameof(ButtonOrientation), typeof(StackOrientation),
-        typeof(SkUiNumericEntryBase), StackOrientation.Horizontal, validateValue: SkUiValidate.Orientation,
+        BindableDeclaringType, StackOrientation.Horizontal, validateValue: SkUiValidate.Orientation,
         propertyChanged: (view, _, value) => ((SkUiNumericEntryBase)view).ApplySteps(steps => steps.Orientation = (StackOrientation)value));
 
     /// <summary>Bindable property for <see cref="DecrementText"/>.</summary>
-    public static readonly BindableProperty DecrementTextProperty = BindableProperty.Create(nameof(DecrementText), typeof(string), typeof(SkUiNumericEntryBase), null,
+    public static readonly BindableProperty DecrementTextProperty = BindableProperty.Create(nameof(DecrementText), typeof(string), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiNumericEntryBase)view).ApplySteps(steps => steps.DecrementText = (string?)value));
 
     /// <summary>Bindable property for <see cref="IncrementText"/>.</summary>
-    public static readonly BindableProperty IncrementTextProperty = BindableProperty.Create(nameof(IncrementText), typeof(string), typeof(SkUiNumericEntryBase), null,
+    public static readonly BindableProperty IncrementTextProperty = BindableProperty.Create(nameof(IncrementText), typeof(string), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiNumericEntryBase)view).ApplySteps(steps => steps.IncrementText = (string?)value));
 
     /// <summary>Bindable property for <see cref="ButtonFontFamily"/>.</summary>
-    public static readonly BindableProperty ButtonFontFamilyProperty = BindableProperty.Create(nameof(ButtonFontFamily), typeof(string), typeof(SkUiNumericEntryBase), null,
+    public static readonly BindableProperty ButtonFontFamilyProperty = BindableProperty.Create(nameof(ButtonFontFamily), typeof(string), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiNumericEntryBase)view).ApplySteps(steps => steps.FontFamily = (string?)value));
 
     /// <summary>Bindable property for <see cref="ButtonTextColor"/>.</summary>
-    public static readonly BindableProperty ButtonTextColorProperty = BindableProperty.Create(nameof(ButtonTextColor), typeof(Color), typeof(SkUiNumericEntryBase), null,
+    public static readonly BindableProperty ButtonTextColorProperty = BindableProperty.Create(nameof(ButtonTextColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) =>
         {
             var entry = (SkUiNumericEntryBase)view;
@@ -78,35 +83,35 @@ public abstract class SkUiNumericEntryBase : SkUiEntry, ISkUiNumericEntryHost
         });
 
     /// <summary>Bindable property for <see cref="AllowNull"/>.</summary>
-    public static readonly BindableProperty AllowNullProperty = BindableProperty.Create(nameof(AllowNull), typeof(bool), typeof(SkUiNumericEntryBase), true,
+    public static readonly BindableProperty AllowNullProperty = BindableProperty.Create(nameof(AllowNull), typeof(bool), BindableDeclaringType, true,
         propertyChanged: (view, _, value) => ((SkUiNumericEntryBase)view).ApplyValueRule(numeric => numeric.AllowNull = (bool)value));
 
     /// <summary>Bindable property for <see cref="Format"/>.</summary>
-    public static readonly BindableProperty FormatProperty = BindableProperty.Create(nameof(Format), typeof(string), typeof(SkUiNumericEntryBase), null,
+    public static readonly BindableProperty FormatProperty = BindableProperty.Create(nameof(Format), typeof(string), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiNumericEntryBase)view).ApplyOptions(numeric => numeric.Format = (string?)value));
 
     /// <summary>Bindable property for <see cref="Culture"/>.</summary>
-    public static readonly BindableProperty CultureProperty = BindableProperty.Create(nameof(Culture), typeof(CultureInfo), typeof(SkUiNumericEntryBase), null,
+    public static readonly BindableProperty CultureProperty = BindableProperty.Create(nameof(Culture), typeof(CultureInfo), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiNumericEntryBase)view).ApplyOptions(numeric => numeric.Culture = (CultureInfo?)value));
 
     /// <summary>Bindable property for <see cref="ValueChangeMode"/>.</summary>
     public static readonly BindableProperty ValueChangeModeProperty = BindableProperty.Create(nameof(ValueChangeMode), typeof(SkUiValueChangeMode),
-        typeof(SkUiNumericEntryBase), SkUiValueChangeMode.OnCompleted,
+        BindableDeclaringType, SkUiValueChangeMode.OnCompleted,
         validateValue: (_, value) => Enum.IsDefined((SkUiValueChangeMode)value),
         propertyChanged: (view, _, value) => ((SkUiNumericEntryBase)view).Numeric.ValueChangeMode = (SkUiValueChangeMode)value);
 
     /// <summary>Bindable property for <see cref="MaximumDecimalDigits"/>.</summary>
     public static readonly BindableProperty MaximumDecimalDigitsProperty = BindableProperty.Create(nameof(MaximumDecimalDigits), typeof(int?),
-        typeof(SkUiNumericEntryBase), null,
+        BindableDeclaringType, null,
         validateValue: (_, value) => value is null or int and >= 0 and <= MaxDecimalDigits,
         propertyChanged: (view, _, value) => ((SkUiNumericEntryBase)view).ApplyValueRule(numeric => numeric.MaximumDecimalDigits = (int?)value, options: true));
 
     /// <summary>Bindable property for <see cref="IsEditable"/>.</summary>
-    public static readonly BindableProperty IsEditableProperty = BindableProperty.Create(nameof(IsEditable), typeof(bool), typeof(SkUiNumericEntryBase), true,
+    public static readonly BindableProperty IsEditableProperty = BindableProperty.Create(nameof(IsEditable), typeof(bool), BindableDeclaringType, true,
         propertyChanged: (view, _, value) => ((SkUiNumericEntryBase)view).OnIsEditableChanged((bool)value));
 
     /// <summary>Bindable property for <see cref="AutoReverse"/>.</summary>
-    public static readonly BindableProperty AutoReverseProperty = BindableProperty.Create(nameof(AutoReverse), typeof(bool), typeof(SkUiNumericEntryBase), false,
+    public static readonly BindableProperty AutoReverseProperty = BindableProperty.Create(nameof(AutoReverse), typeof(bool), BindableDeclaringType, false,
         propertyChanged: (view, _, value) =>
         {
             var entry = (SkUiNumericEntryBase)view;

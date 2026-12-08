@@ -1,15 +1,20 @@
 using Microsoft.Maui.Layouts;
+using System.Diagnostics.CodeAnalysis;
 
 namespace MauiSkiaUi;
 
 /// <summary>A drawn horizontal stack using MAUI's <see cref="HorizontalStackLayoutManager"/>.</summary>
 public class SkUiHorizontalStackLayout : SkUiLayout, IStackLayout
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiHorizontalStackLayout);
+
     private readonly HorizontalStackLayoutManager _manager;
     private double _spacing = 0;
 
     /// <summary>Bindable gap between children in DIPs.</summary>
-    public static readonly BindableProperty SpacingProperty = BindableProperty.Create(nameof(Spacing), typeof(double), typeof(SkUiHorizontalStackLayout), 0d,
+    public static readonly BindableProperty SpacingProperty = BindableProperty.Create(nameof(Spacing), typeof(double), BindableDeclaringType, 0d,
         validateValue: SkUiValidate.NonNegative,
         propertyChanged: (view, _, value) => ((SkUiHorizontalStackLayout)view).OnSpacingChanged((double)value));
 

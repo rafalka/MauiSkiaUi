@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace MauiSkiaUi;
 
 /// <summary>
@@ -7,8 +9,12 @@ namespace MauiSkiaUi;
 /// </summary>
 public class SkUiZoomView : SkUiContentView, ISkUiZoomTarget, ISkUiWheelHandler
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiZoomView);
+
     /// <summary>Bindable <see cref="MinimumZoomScale"/>.</summary>
-    public static readonly BindableProperty MinimumZoomScaleProperty = BindableProperty.Create(nameof(MinimumZoomScale), typeof(double), typeof(SkUiZoomView), 1.0,
+    public static readonly BindableProperty MinimumZoomScaleProperty = BindableProperty.Create(nameof(MinimumZoomScale), typeof(double), BindableDeclaringType, 1.0,
         validateValue: SkUiValidate.FinitePositive,
         propertyChanged: static (view, _, value) =>
         {
@@ -18,7 +24,7 @@ public class SkUiZoomView : SkUiContentView, ISkUiZoomTarget, ISkUiWheelHandler
         });
 
     /// <summary>Bindable <see cref="MaximumZoomScale"/>.</summary>
-    public static readonly BindableProperty MaximumZoomScaleProperty = BindableProperty.Create(nameof(MaximumZoomScale), typeof(double), typeof(SkUiZoomView), 5.0,
+    public static readonly BindableProperty MaximumZoomScaleProperty = BindableProperty.Create(nameof(MaximumZoomScale), typeof(double), BindableDeclaringType, 5.0,
         validateValue: SkUiValidate.FinitePositive,
         propertyChanged: static (view, _, value) =>
         {
@@ -28,12 +34,12 @@ public class SkUiZoomView : SkUiContentView, ISkUiZoomTarget, ISkUiWheelHandler
         });
 
     /// <summary>Bindable <see cref="DoubleTapZoomScale"/>.</summary>
-    public static readonly BindableProperty DoubleTapZoomScaleProperty = BindableProperty.Create(nameof(DoubleTapZoomScale), typeof(double), typeof(SkUiZoomView), 2.5,
+    public static readonly BindableProperty DoubleTapZoomScaleProperty = BindableProperty.Create(nameof(DoubleTapZoomScale), typeof(double), BindableDeclaringType, 2.5,
         validateValue: SkUiValidate.FinitePositive,
         propertyChanged: static (view, _, value) => ((SkUiZoomView)view).Zoom.DoubleTapScale = (double)value);
 
     /// <summary>Bindable <see cref="IsWheelZoomEnabled"/>.</summary>
-    public static readonly BindableProperty IsWheelZoomEnabledProperty = BindableProperty.Create(nameof(IsWheelZoomEnabled), typeof(bool), typeof(SkUiZoomView), true,
+    public static readonly BindableProperty IsWheelZoomEnabledProperty = BindableProperty.Create(nameof(IsWheelZoomEnabled), typeof(bool), BindableDeclaringType, true,
         propertyChanged: static (view, _, value) => ((SkUiZoomView)view).Zoom.IsWheelEnabled = (bool)value);
 
     private SkUiZoomState? _zoom;

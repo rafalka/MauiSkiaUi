@@ -15,6 +15,10 @@ namespace MauiSkiaUi;
 /// </remarks>
 public static class SkUiBadge
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiBadge);
+
     private static bool _warned;
 
     /// <summary>Attached: the badge's text. <c>null</c> (the default): no badge; <c>""</c>: a dot; anything else: the text in a pill.</summary>
@@ -113,7 +117,7 @@ public static class SkUiBadge
 
     private static BindableProperty Create(string name, [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor)] Type type, object? defaultValue, BindableProperty.ValidateValueDelegate? validate,
         Action<SkUiBadgeState, object?> apply, bool semantics = false, bool adornment = true) =>
-        BindableProperty.CreateAttached(name, type, typeof(SkUiBadge), defaultValue, validateValue: validate,
+        BindableProperty.CreateAttached(name, type, BindableDeclaringType, defaultValue, validateValue: validate,
             propertyChanged: (bindable, _, value) =>
             {
                 if (bindable is SkUiView view)

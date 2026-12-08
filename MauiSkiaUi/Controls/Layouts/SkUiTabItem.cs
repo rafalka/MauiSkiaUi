@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace MauiSkiaUi;
 
 /// <summary>
@@ -9,34 +11,38 @@ namespace MauiSkiaUi;
 [ContentProperty(nameof(Content))]
 public class SkUiTabItem : Element
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiTabItem);
+
     /// <summary>Bindable property for <see cref="Header"/>.</summary>
-    public static readonly BindableProperty HeaderProperty = BindableProperty.Create(nameof(Header), typeof(string), typeof(SkUiTabItem), null);
+    public static readonly BindableProperty HeaderProperty = BindableProperty.Create(nameof(Header), typeof(string), BindableDeclaringType, null);
 
     /// <summary>Bindable property for <see cref="Icon"/>.</summary>
-    public static readonly BindableProperty IconProperty = BindableProperty.Create(nameof(Icon), typeof(ImageSource), typeof(SkUiTabItem), null,
+    public static readonly BindableProperty IconProperty = BindableProperty.Create(nameof(Icon), typeof(ImageSource), BindableDeclaringType, null,
         propertyChanged: static (item, previous, _) => ((SkUiTabItem)item).OnIconChanged((ImageSource?)previous));
 
     /// <summary>Bindable property for <see cref="BadgeText"/>.</summary>
-    public static readonly BindableProperty BadgeTextProperty = BindableProperty.Create(nameof(BadgeText), typeof(string), typeof(SkUiTabItem), null);
+    public static readonly BindableProperty BadgeTextProperty = BindableProperty.Create(nameof(BadgeText), typeof(string), BindableDeclaringType, null);
 
     /// <summary>Bindable property for <see cref="IsEnabled"/>.</summary>
-    public static readonly BindableProperty IsEnabledProperty = BindableProperty.Create(nameof(IsEnabled), typeof(bool), typeof(SkUiTabItem), true);
+    public static readonly BindableProperty IsEnabledProperty = BindableProperty.Create(nameof(IsEnabled), typeof(bool), BindableDeclaringType, true);
 
     /// <summary>Bindable property for <see cref="Content"/>.</summary>
-    public static readonly BindableProperty ContentProperty = BindableProperty.Create(nameof(Content), typeof(View), typeof(SkUiTabItem), null);
+    public static readonly BindableProperty ContentProperty = BindableProperty.Create(nameof(Content), typeof(View), BindableDeclaringType, null);
 
     /// <summary>Bindable property for <see cref="ContentTemplate"/>.</summary>
-    public static readonly BindableProperty ContentTemplateProperty = BindableProperty.Create(nameof(ContentTemplate), typeof(DataTemplate), typeof(SkUiTabItem), null);
+    public static readonly BindableProperty ContentTemplateProperty = BindableProperty.Create(nameof(ContentTemplate), typeof(DataTemplate), BindableDeclaringType, null);
 
     /// <summary>Bindable property for <see cref="HeaderTemplate"/>.</summary>
-    public static readonly BindableProperty HeaderTemplateProperty = BindableProperty.Create(nameof(HeaderTemplate), typeof(DataTemplate), typeof(SkUiTabItem), null);
+    public static readonly BindableProperty HeaderTemplateProperty = BindableProperty.Create(nameof(HeaderTemplate), typeof(DataTemplate), BindableDeclaringType, null);
 
-    private static readonly BindablePropertyKey IsSelectedPropertyKey = BindableProperty.CreateReadOnly(nameof(IsSelected), typeof(bool), typeof(SkUiTabItem), false);
+    private static readonly BindablePropertyKey IsSelectedPropertyKey = BindableProperty.CreateReadOnly(nameof(IsSelected), typeof(bool), BindableDeclaringType, false);
 
     /// <summary>Bindable property for <see cref="IsSelected"/> (read-only).</summary>
     public static readonly BindableProperty IsSelectedProperty = IsSelectedPropertyKey.BindableProperty;
 
-    private static readonly BindablePropertyKey CurrentTextColorPropertyKey = BindableProperty.CreateReadOnly(nameof(CurrentTextColor), typeof(Color), typeof(SkUiTabItem), null);
+    private static readonly BindablePropertyKey CurrentTextColorPropertyKey = BindableProperty.CreateReadOnly(nameof(CurrentTextColor), typeof(Color), BindableDeclaringType, null);
 
     /// <summary>Bindable property for <see cref="CurrentTextColor"/> (read-only).</summary>
     public static readonly BindableProperty CurrentTextColorProperty = CurrentTextColorPropertyKey.BindableProperty;

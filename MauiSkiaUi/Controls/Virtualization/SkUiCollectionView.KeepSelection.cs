@@ -11,7 +11,7 @@ public partial class SkUiCollectionView
     private Size _revealSize;
 
     /// <summary>Bindable property for <see cref="KeepSelectionVisible"/>.</summary>
-    public static readonly BindableProperty KeepSelectionVisibleProperty = BindableProperty.Create(nameof(KeepSelectionVisible), typeof(bool), typeof(SkUiCollectionView), false,
+    public static readonly BindableProperty KeepSelectionVisibleProperty = BindableProperty.Create(nameof(KeepSelectionVisible), typeof(bool), BindableDeclaringType, false,
         propertyChanged: (view, _, value) =>
         {
             if ((bool)value)

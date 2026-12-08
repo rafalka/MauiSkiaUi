@@ -1,4 +1,5 @@
 using System.Windows.Input;
+using System.Diagnostics.CodeAnalysis;
 
 namespace MauiSkiaUi;
 
@@ -11,17 +12,21 @@ namespace MauiSkiaUi;
 /// </summary>
 public class SkUiSwipeItemView : SkUiContentView, Microsoft.Maui.Controls.ISwipeItem
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiSwipeItemView);
+
     private ICommand? _command;
     private SkUiWeakListener<SkUiSwipeItemView>? _commandListener; // a long-lived command must not keep the view alive
 
     /// <summary>Bindable <see cref="Command"/>.</summary>
     public static readonly BindableProperty CommandProperty = BindableProperty.Create(
-        nameof(Command), typeof(ICommand), typeof(SkUiSwipeItemView), null,
+        nameof(Command), typeof(ICommand), BindableDeclaringType, null,
         propertyChanged: (bindable, _, newValue) => ((SkUiSwipeItemView)bindable).OnCommandChanged((ICommand?)newValue));
 
     /// <summary>Bindable <see cref="CommandParameter"/>.</summary>
     public static readonly BindableProperty CommandParameterProperty = BindableProperty.Create(
-        nameof(CommandParameter), typeof(object), typeof(SkUiSwipeItemView), null,
+        nameof(CommandParameter), typeof(object), BindableDeclaringType, null,
         propertyChanged: (bindable, _, _) => ((SkUiSwipeItemView)bindable).OnCanExecuteChanged());
 
     /// <summary>Runs with <see cref="CommandParameter"/> when the item is invoked (when it can execute).</summary>

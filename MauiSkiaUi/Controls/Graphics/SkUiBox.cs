@@ -1,4 +1,5 @@
 using SkiaSharp;
+using System.Diagnostics.CodeAnalysis;
 
 namespace MauiSkiaUi;
 
@@ -9,6 +10,10 @@ namespace MauiSkiaUi;
 /// </summary>
 public class SkUiBox : SkUiView
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiBox);
+
     private Color? _color;
     private Brush? _fill;
     private SkUiFill _fillResolved;
@@ -17,15 +22,15 @@ public class SkUiBox : SkUiView
     private SkUiRoundedClip _shape;
 
     /// <summary>Bindable <see cref="Color"/>.</summary>
-    public static readonly BindableProperty ColorProperty = BindableProperty.Create(nameof(Color), typeof(Color), typeof(SkUiBox), null,
+    public static readonly BindableProperty ColorProperty = BindableProperty.Create(nameof(Color), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiBox)view).OnColorChanged((Color?)value));
 
     /// <summary>Bindable <see cref="Fill"/>.</summary>
-    public static readonly BindableProperty FillProperty = BindableProperty.Create(nameof(Fill), typeof(Brush), typeof(SkUiBox), null,
+    public static readonly BindableProperty FillProperty = BindableProperty.Create(nameof(Fill), typeof(Brush), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiBox)view).OnFillChanged((Brush?)value));
 
     /// <summary>Bindable <see cref="CornerRadius"/>.</summary>
-    public static readonly BindableProperty CornerRadiusProperty = BindableProperty.Create(nameof(CornerRadius), typeof(CornerRadius), typeof(SkUiBox), default(CornerRadius),
+    public static readonly BindableProperty CornerRadiusProperty = BindableProperty.Create(nameof(CornerRadius), typeof(CornerRadius), BindableDeclaringType, default(CornerRadius),
         validateValue: SkUiValidate.CornerRadii,
         propertyChanged: (view, _, value) => ((SkUiBox)view).OnCornerRadiusChanged((CornerRadius)value));
 

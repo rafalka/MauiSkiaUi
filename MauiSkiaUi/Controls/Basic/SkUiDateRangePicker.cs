@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
+using System.Diagnostics.CodeAnalysis;
 
 namespace MauiSkiaUi;
 
@@ -19,36 +20,40 @@ namespace MauiSkiaUi;
 /// </remarks>
 public class SkUiDateRangePicker : SkUiValuePicker<SkUiDateRange?>
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiDateRangePicker);
+
     /// <summary>The default for <see cref="DisplayFormat"/>: both days in the culture's short date format, with a dash between.</summary>
     public const string DefaultDisplayFormat = "{0:d} – {1:d}";
 
     /// <summary>Bindable property for <see cref="MinimumDate"/>.</summary>
-    public static readonly BindableProperty MinimumDateProperty = BindableProperty.Create(nameof(MinimumDate), typeof(DateTime?), typeof(SkUiDateRangePicker), null,
+    public static readonly BindableProperty MinimumDateProperty = BindableProperty.Create(nameof(MinimumDate), typeof(DateTime?), BindableDeclaringType, null,
         coerceValue: (_, value) => ((DateTime?)value)?.Date);
 
     /// <summary>Bindable property for <see cref="MaximumDate"/>.</summary>
-    public static readonly BindableProperty MaximumDateProperty = BindableProperty.Create(nameof(MaximumDate), typeof(DateTime?), typeof(SkUiDateRangePicker), null,
+    public static readonly BindableProperty MaximumDateProperty = BindableProperty.Create(nameof(MaximumDate), typeof(DateTime?), BindableDeclaringType, null,
         coerceValue: (_, value) => ((DateTime?)value)?.Date);
 
     /// <summary>Bindable property for <see cref="BlackoutDates"/>.</summary>
-    public static readonly BindableProperty BlackoutDatesProperty = BindableProperty.Create(nameof(BlackoutDates), typeof(IList<DateTime>), typeof(SkUiDateRangePicker),
+    public static readonly BindableProperty BlackoutDatesProperty = BindableProperty.Create(nameof(BlackoutDates), typeof(IList<DateTime>), BindableDeclaringType,
         null, defaultValueCreator: _ => new ObservableCollection<DateTime>());
 
     /// <summary>Bindable property for <see cref="MinimumRangeDays"/>.</summary>
-    public static readonly BindableProperty MinimumRangeDaysProperty = BindableProperty.Create(nameof(MinimumRangeDays), typeof(int), typeof(SkUiDateRangePicker), 0,
+    public static readonly BindableProperty MinimumRangeDaysProperty = BindableProperty.Create(nameof(MinimumRangeDays), typeof(int), BindableDeclaringType, 0,
         validateValue: (_, value) => (int)value >= 0);
 
     /// <summary>Bindable property for <see cref="MaximumRangeDays"/>.</summary>
-    public static readonly BindableProperty MaximumRangeDaysProperty = BindableProperty.Create(nameof(MaximumRangeDays), typeof(int), typeof(SkUiDateRangePicker), 0,
+    public static readonly BindableProperty MaximumRangeDaysProperty = BindableProperty.Create(nameof(MaximumRangeDays), typeof(int), BindableDeclaringType, 0,
         validateValue: (_, value) => (int)value >= 0);
 
     /// <summary>Bindable property for <see cref="AllowsDisabledDaysInRange"/>.</summary>
     public static readonly BindableProperty AllowsDisabledDaysInRangeProperty = BindableProperty.Create(nameof(AllowsDisabledDaysInRange), typeof(bool),
-        typeof(SkUiDateRangePicker), true);
+        BindableDeclaringType, true);
 
     /// <summary>Bindable property for <see cref="CalendarSystem"/>.</summary>
     public static readonly BindableProperty CalendarSystemProperty = BindableProperty.Create(nameof(CalendarSystem), typeof(System.Globalization.Calendar),
-        typeof(SkUiDateRangePicker), null, validateValue: (_, value) => SkUiCalendarSystem.IsSupported((System.Globalization.Calendar?)value));
+        BindableDeclaringType, null, validateValue: (_, value) => SkUiCalendarSystem.IsSupported((System.Globalization.Calendar?)value));
 
     /// <summary>The popup calendar's calendar system (1.15; <see cref="SkUiCalendar.CalendarSystem"/>); <c>null</c>: Gregorian. The field's text follows <see cref="DisplayFormat"/> and the culture.</summary>
     public System.Globalization.Calendar? CalendarSystem
@@ -67,12 +72,12 @@ public class SkUiDateRangePicker : SkUiValuePicker<SkUiDateRange?>
     }
 
     /// <summary>Bindable property for <see cref="DisplayFormat"/>.</summary>
-    public static readonly BindableProperty DisplayFormatProperty = BindableProperty.Create(nameof(DisplayFormat), typeof(string), typeof(SkUiDateRangePicker),
+    public static readonly BindableProperty DisplayFormatProperty = BindableProperty.Create(nameof(DisplayFormat), typeof(string), BindableDeclaringType,
         DefaultDisplayFormat, validateValue: SkUiValidate.NotNull,
         propertyChanged: (picker, _, _) => ((SkUiDateRangePicker)picker).RefreshFieldText());
 
     /// <summary>Bindable property for <see cref="CalendarStyle"/>.</summary>
-    public static readonly BindableProperty CalendarStyleProperty = BindableProperty.Create(nameof(CalendarStyle), typeof(Style), typeof(SkUiDateRangePicker), null);
+    public static readonly BindableProperty CalendarStyleProperty = BindableProperty.Create(nameof(CalendarStyle), typeof(Style), BindableDeclaringType, null);
 
     /// <summary>The earliest day that can be chosen; <c>null</c> (default): none.</summary>
     public DateTime? MinimumDate { get => (DateTime?)GetValue(MinimumDateProperty); set => SetValue(MinimumDateProperty, value); }

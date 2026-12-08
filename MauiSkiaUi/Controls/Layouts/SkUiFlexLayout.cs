@@ -1,5 +1,6 @@
 using MauiSkiaUi.Flex;
 using Microsoft.Maui.Layouts;
+using System.Diagnostics.CodeAnalysis;
 
 namespace MauiSkiaUi;
 
@@ -11,6 +12,10 @@ namespace MauiSkiaUi;
 /// </summary>
 public class SkUiFlexLayout : SkUiLayout, IFlexLayout
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiFlexLayout);
+
     private readonly FlexLayoutManager _manager;
     private readonly SkUiFlexItem _root = new();
     private Dictionary<ISkUiView, SkUiFlexItem> _items = [];
@@ -26,32 +31,32 @@ public class SkUiFlexLayout : SkUiLayout, IFlexLayout
 
     /// <summary>Bindable main-axis direction.</summary>
     public static readonly BindableProperty DirectionProperty = BindableProperty.Create(
-        nameof(Direction), typeof(FlexDirection), typeof(SkUiFlexLayout), FlexDirection.Row,
+        nameof(Direction), typeof(FlexDirection), BindableDeclaringType, FlexDirection.Row,
         validateValue: SkUiValidate.Defined<FlexDirection>,
         propertyChanged: (view, _, value) => ((SkUiFlexLayout)view).OnDirectionChanged((FlexDirection)value));
     /// <summary>Bindable wrapping mode.</summary>
     public static readonly BindableProperty WrapProperty = BindableProperty.Create(
-        nameof(Wrap), typeof(FlexWrap), typeof(SkUiFlexLayout), FlexWrap.NoWrap,
+        nameof(Wrap), typeof(FlexWrap), BindableDeclaringType, FlexWrap.NoWrap,
         validateValue: SkUiValidate.Defined<FlexWrap>,
         propertyChanged: (view, _, value) => ((SkUiFlexLayout)view).OnWrapChanged((FlexWrap)value));
     /// <summary>Bindable main-axis distribution of free space.</summary>
     public static readonly BindableProperty JustifyContentProperty = BindableProperty.Create(
-        nameof(JustifyContent), typeof(FlexJustify), typeof(SkUiFlexLayout), FlexJustify.Start,
+        nameof(JustifyContent), typeof(FlexJustify), BindableDeclaringType, FlexJustify.Start,
         validateValue: SkUiValidate.Defined<FlexJustify>,
         propertyChanged: (view, _, value) => ((SkUiFlexLayout)view).OnJustifyContentChanged((FlexJustify)value));
     /// <summary>Bindable cross-axis alignment of the children within a line.</summary>
     public static readonly BindableProperty AlignItemsProperty = BindableProperty.Create(
-        nameof(AlignItems), typeof(FlexAlignItems), typeof(SkUiFlexLayout), FlexAlignItems.Stretch,
+        nameof(AlignItems), typeof(FlexAlignItems), BindableDeclaringType, FlexAlignItems.Stretch,
         validateValue: SkUiValidate.Defined<FlexAlignItems>,
         propertyChanged: (view, _, value) => ((SkUiFlexLayout)view).OnAlignItemsChanged((FlexAlignItems)value));
     /// <summary>Bindable cross-axis distribution of the lines when wrapping.</summary>
     public static readonly BindableProperty AlignContentProperty = BindableProperty.Create(
-        nameof(AlignContent), typeof(FlexAlignContent), typeof(SkUiFlexLayout), FlexAlignContent.Stretch,
+        nameof(AlignContent), typeof(FlexAlignContent), BindableDeclaringType, FlexAlignContent.Stretch,
         validateValue: SkUiValidate.Defined<FlexAlignContent>,
         propertyChanged: (view, _, value) => ((SkUiFlexLayout)view).OnAlignContentChanged((FlexAlignContent)value));
     /// <summary>Bindable <see cref="IFlexLayout.Position"/>; kept for MAUI API parity, it does not affect the layout (as in MAUI).</summary>
     public static readonly BindableProperty PositionProperty = BindableProperty.Create(
-        nameof(Position), typeof(FlexPosition), typeof(SkUiFlexLayout), FlexPosition.Relative,
+        nameof(Position), typeof(FlexPosition), BindableDeclaringType, FlexPosition.Relative,
         validateValue: SkUiValidate.Defined<FlexPosition>,
         propertyChanged: (view, _, value) => ((SkUiFlexLayout)view).OnPositionChanged((FlexPosition)value));
 

@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Diagnostics.CodeAnalysis;
 
 namespace MauiSkiaUi;
 
@@ -104,11 +105,15 @@ public sealed class SkUiDisplayBinding
 /// </summary>
 internal sealed class SkUiItemBindingProbe : BindableObject
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiItemBindingProbe);
+
     /// <summary>A text, converted by the binding as MAUI converts to a <c>string</c> property.</summary>
-    internal static readonly BindableProperty TextProperty = BindableProperty.Create("Text", typeof(string), typeof(SkUiItemBindingProbe), null);
+    internal static readonly BindableProperty TextProperty = BindableProperty.Create("Text", typeof(string), BindableDeclaringType, null);
 
     /// <summary>A flag that is <c>true</c> unless the binding gives <c>false</c>.</summary>
-    internal static readonly BindableProperty FlagProperty = BindableProperty.Create("Flag", typeof(bool), typeof(SkUiItemBindingProbe), true);
+    internal static readonly BindableProperty FlagProperty = BindableProperty.Create("Flag", typeof(bool), BindableDeclaringType, true);
 
     private readonly BindingBase _binding;
     private readonly BindableProperty _property;

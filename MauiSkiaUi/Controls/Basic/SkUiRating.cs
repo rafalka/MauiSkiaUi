@@ -11,6 +11,10 @@ namespace MauiSkiaUi;
 /// </summary>
 public class SkUiRating : SkUiView, ISkUiKeyHandler
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiRating);
+
     private double _value;
     private double _requestedValue;
     private bool _recoercing;
@@ -25,43 +29,43 @@ public class SkUiRating : SkUiView, ISkUiKeyHandler
     private SkUiSliderGestureRecognizer? _gesture;
 
     /// <summary>Bindable <see cref="Value"/> (two-way by default).</summary>
-    public static readonly BindableProperty ValueProperty = BindableProperty.Create(nameof(Value), typeof(double), typeof(SkUiRating), 0d, BindingMode.TwoWay,
+    public static readonly BindableProperty ValueProperty = BindableProperty.Create(nameof(Value), typeof(double), BindableDeclaringType, 0d, BindingMode.TwoWay,
         validateValue: SkUiValidate.Finite,
         coerceValue: (view, value) => ((SkUiRating)view).CoerceValue((double)value),
         propertyChanged: (view, _, value) => ((SkUiRating)view).ApplyValue((double)value));
 
     /// <summary>Bindable <see cref="Maximum"/>.</summary>
-    public static readonly BindableProperty MaximumProperty = BindableProperty.Create(nameof(Maximum), typeof(int), typeof(SkUiRating), 5,
+    public static readonly BindableProperty MaximumProperty = BindableProperty.Create(nameof(Maximum), typeof(int), BindableDeclaringType, 5,
         validateValue: SkUiValidate.PositiveNumber<int>,
         propertyChanged: (view, _, value) => ((SkUiRating)view).OnMaximumChanged((int)value));
 
     /// <summary>Bindable <see cref="Precision"/>.</summary>
-    public static readonly BindableProperty PrecisionProperty = BindableProperty.Create(nameof(Precision), typeof(SkUiRatingPrecision), typeof(SkUiRating),
+    public static readonly BindableProperty PrecisionProperty = BindableProperty.Create(nameof(Precision), typeof(SkUiRatingPrecision), BindableDeclaringType,
         SkUiRatingPrecision.Full, validateValue: SkUiValidate.Defined<SkUiRatingPrecision>,
         propertyChanged: (view, _, value) => ((SkUiRating)view).OnPrecisionChanged((SkUiRatingPrecision)value));
 
     /// <summary>Bindable <see cref="IsReadOnly"/>.</summary>
-    public static readonly BindableProperty IsReadOnlyProperty = BindableProperty.Create(nameof(IsReadOnly), typeof(bool), typeof(SkUiRating), false,
+    public static readonly BindableProperty IsReadOnlyProperty = BindableProperty.Create(nameof(IsReadOnly), typeof(bool), BindableDeclaringType, false,
         propertyChanged: (view, _, value) => ((SkUiRating)view).OnIsReadOnlyChanged((bool)value));
 
     /// <summary>Bindable <see cref="ItemSize"/>.</summary>
-    public static readonly BindableProperty ItemSizeProperty = BindableProperty.Create(nameof(ItemSize), typeof(double), typeof(SkUiRating), 24d,
+    public static readonly BindableProperty ItemSizeProperty = BindableProperty.Create(nameof(ItemSize), typeof(double), BindableDeclaringType, 24d,
         validateValue: SkUiValidate.FinitePositive, propertyChanged: (view, _, value) => ((SkUiRating)view).OnSizeChanged(ref ((SkUiRating)view)._itemSize, (double)value));
 
     /// <summary>Bindable <see cref="Spacing"/>.</summary>
-    public static readonly BindableProperty SpacingProperty = BindableProperty.Create(nameof(Spacing), typeof(double), typeof(SkUiRating), 4d,
+    public static readonly BindableProperty SpacingProperty = BindableProperty.Create(nameof(Spacing), typeof(double), BindableDeclaringType, 4d,
         validateValue: SkUiValidate.NonNegative, propertyChanged: (view, _, value) => ((SkUiRating)view).OnSizeChanged(ref ((SkUiRating)view)._spacing, (double)value));
 
     /// <summary>Bindable <see cref="Shape"/>.</summary>
-    public static readonly BindableProperty ShapeProperty = BindableProperty.Create(nameof(Shape), typeof(Geometry), typeof(SkUiRating), null,
+    public static readonly BindableProperty ShapeProperty = BindableProperty.Create(nameof(Shape), typeof(Geometry), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiRating)view).OnShapeChanged((Geometry?)value));
 
     /// <summary>Bindable <see cref="FilledColor"/>.</summary>
-    public static readonly BindableProperty FilledColorProperty = BindableProperty.Create(nameof(FilledColor), typeof(Color), typeof(SkUiRating), null,
+    public static readonly BindableProperty FilledColorProperty = BindableProperty.Create(nameof(FilledColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiRating)view).OnColorChanged(ref ((SkUiRating)view)._filledColor, (Color?)value));
 
     /// <summary>Bindable <see cref="EmptyColor"/>.</summary>
-    public static readonly BindableProperty EmptyColorProperty = BindableProperty.Create(nameof(EmptyColor), typeof(Color), typeof(SkUiRating), null,
+    public static readonly BindableProperty EmptyColorProperty = BindableProperty.Create(nameof(EmptyColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiRating)view).OnColorChanged(ref ((SkUiRating)view)._emptyColor, (Color?)value));
 
     /// <summary>

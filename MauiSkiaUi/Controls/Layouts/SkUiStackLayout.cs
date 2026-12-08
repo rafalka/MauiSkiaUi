@@ -1,4 +1,5 @@
 using Microsoft.Maui.Layouts;
+using System.Diagnostics.CodeAnalysis;
 
 namespace MauiSkiaUi;
 
@@ -10,17 +11,21 @@ namespace MauiSkiaUi;
 /// </summary>
 public class SkUiStackLayout : SkUiLayout, IStackLayout
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiStackLayout);
+
     private ILayoutManager? _manager;
     private StackOrientation _orientation = StackOrientation.Vertical;
     private double _spacing;
 
     /// <summary>Bindable <see cref="Orientation"/>.</summary>
-    public static readonly BindableProperty OrientationProperty = BindableProperty.Create(nameof(Orientation), typeof(StackOrientation), typeof(SkUiStackLayout),
+    public static readonly BindableProperty OrientationProperty = BindableProperty.Create(nameof(Orientation), typeof(StackOrientation), BindableDeclaringType,
         StackOrientation.Vertical, validateValue: SkUiValidate.Orientation,
         propertyChanged: (view, _, value) => ((SkUiStackLayout)view).OnOrientationChanged((StackOrientation)value));
 
     /// <summary>Bindable gap between children in DIPs.</summary>
-    public static readonly BindableProperty SpacingProperty = BindableProperty.Create(nameof(Spacing), typeof(double), typeof(SkUiStackLayout), 0d,
+    public static readonly BindableProperty SpacingProperty = BindableProperty.Create(nameof(Spacing), typeof(double), BindableDeclaringType, 0d,
         validateValue: SkUiValidate.NonNegative,
         propertyChanged: (view, _, value) => ((SkUiStackLayout)view).OnSpacingChanged((double)value));
 

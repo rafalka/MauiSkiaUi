@@ -18,6 +18,10 @@ namespace MauiSkiaUi;
 [ContentProperty(nameof(Text))]
 public class SkUiLabel : SkUiView, ISkUiFontElement, ISkUiBorderElement, ISkUiPadded
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiLabel);
+
     private string _text = string.Empty;
     private string _displayText = string.Empty; // _text after _textTransform
     private Color? _textColor; // null: DefaultTextColor, read when drawn
@@ -59,88 +63,88 @@ public class SkUiLabel : SkUiView, ISkUiFontElement, ISkUiBorderElement, ISkUiPa
     private ICommand? _linkTappedCommand;
 
     /// <summary>Bindable text.</summary>
-    public static readonly BindableProperty TextProperty = BindableProperty.Create(nameof(Text), typeof(string), typeof(SkUiLabel), string.Empty, propertyChanged: (view, _, value) => ((SkUiLabel)view).OnTextChanged((string?)value));
+    public static readonly BindableProperty TextProperty = BindableProperty.Create(nameof(Text), typeof(string), BindableDeclaringType, string.Empty, propertyChanged: (view, _, value) => ((SkUiLabel)view).OnTextChanged((string?)value));
     /// <summary>Bindable foreground color.</summary>
-    public static readonly BindableProperty TextColorProperty = BindableProperty.Create(nameof(TextColor), typeof(Color), typeof(SkUiLabel), null, propertyChanged: (view, _, value) => ((SkUiLabel)view).OnTextColorChanged((Color?)value));
+    public static readonly BindableProperty TextColorProperty = BindableProperty.Create(nameof(TextColor), typeof(Color), BindableDeclaringType, null, propertyChanged: (view, _, value) => ((SkUiLabel)view).OnTextColorChanged((Color?)value));
     /// <summary>Bindable font size in DIPs.</summary>
-    public static readonly BindableProperty FontSizeProperty = BindableProperty.Create(nameof(FontSize), typeof(double), typeof(SkUiLabel), 0d, defaultValueCreator: _ => SkUiLook.Current.DefaultFontSize, validateValue: SkUiValidate.FinitePositive, propertyChanged: (view, _, value) => ((SkUiLabel)view).OnFontSizeChanged((double)value));
+    public static readonly BindableProperty FontSizeProperty = BindableProperty.Create(nameof(FontSize), typeof(double), BindableDeclaringType, 0d, defaultValueCreator: _ => SkUiLook.Current.DefaultFontSize, validateValue: SkUiValidate.FinitePositive, propertyChanged: (view, _, value) => ((SkUiLabel)view).OnFontSizeChanged((double)value));
     /// <summary>Bindable <see cref="FontAutoScalingEnabled"/>.</summary>
-    public static readonly BindableProperty FontAutoScalingEnabledProperty = BindableProperty.Create(nameof(FontAutoScalingEnabled), typeof(bool), typeof(SkUiLabel), true, propertyChanged: (view, _, value) => ((SkUiLabel)view).OnFontAutoScalingEnabledChanged((bool)value));
+    public static readonly BindableProperty FontAutoScalingEnabledProperty = BindableProperty.Create(nameof(FontAutoScalingEnabled), typeof(bool), BindableDeclaringType, true, propertyChanged: (view, _, value) => ((SkUiLabel)view).OnFontAutoScalingEnabledChanged((bool)value));
     /// <summary>Bindable system font family name.</summary>
-    public static readonly BindableProperty FontFamilyProperty = BindableProperty.Create(nameof(FontFamily), typeof(string), typeof(SkUiLabel), null, propertyChanged: (view, _, value) => ((SkUiLabel)view).OnFontFamilyChanged((string?)value));
+    public static readonly BindableProperty FontFamilyProperty = BindableProperty.Create(nameof(FontFamily), typeof(string), BindableDeclaringType, null, propertyChanged: (view, _, value) => ((SkUiLabel)view).OnFontFamilyChanged((string?)value));
     /// <summary>Bindable bold and italic attributes.</summary>
-    public static readonly BindableProperty FontAttributesProperty = BindableProperty.Create(nameof(FontAttributes), typeof(FontAttributes), typeof(SkUiLabel), FontAttributes.None, validateValue: SkUiValidate.Flags<FontAttributes>, propertyChanged: (view, _, value) => ((SkUiLabel)view).OnFontAttributesChanged((FontAttributes)value));
+    public static readonly BindableProperty FontAttributesProperty = BindableProperty.Create(nameof(FontAttributes), typeof(FontAttributes), BindableDeclaringType, FontAttributes.None, validateValue: SkUiValidate.Flags<FontAttributes>, propertyChanged: (view, _, value) => ((SkUiLabel)view).OnFontAttributesChanged((FontAttributes)value));
     /// <summary>Bindable wrapping or truncation mode.</summary>
-    public static readonly BindableProperty LineBreakModeProperty = BindableProperty.Create(nameof(LineBreakMode), typeof(LineBreakMode), typeof(SkUiLabel), LineBreakMode.WordWrap, defaultValueCreator: view => ((SkUiLabel)view).DefaultLineBreakMode, validateValue: SkUiValidate.Defined<LineBreakMode>, propertyChanged: (view, _, value) => ((SkUiLabel)view).OnLineBreakModeChanged((LineBreakMode)value));
+    public static readonly BindableProperty LineBreakModeProperty = BindableProperty.Create(nameof(LineBreakMode), typeof(LineBreakMode), BindableDeclaringType, LineBreakMode.WordWrap, defaultValueCreator: view => ((SkUiLabel)view).DefaultLineBreakMode, validateValue: SkUiValidate.Defined<LineBreakMode>, propertyChanged: (view, _, value) => ((SkUiLabel)view).OnLineBreakModeChanged((LineBreakMode)value));
     /// <summary>Bindable horizontal text alignment.</summary>
-    public static readonly BindableProperty HorizontalTextAlignmentProperty = BindableProperty.Create(nameof(HorizontalTextAlignment), typeof(TextAlignment), typeof(SkUiLabel), TextAlignment.Start, defaultValueCreator: view => ((SkUiLabel)view).DefaultTextAlignment, validateValue: SkUiValidate.Defined<TextAlignment>, propertyChanged: (view, _, value) => ((SkUiLabel)view).OnHorizontalTextAlignmentChanged((TextAlignment)value));
+    public static readonly BindableProperty HorizontalTextAlignmentProperty = BindableProperty.Create(nameof(HorizontalTextAlignment), typeof(TextAlignment), BindableDeclaringType, TextAlignment.Start, defaultValueCreator: view => ((SkUiLabel)view).DefaultTextAlignment, validateValue: SkUiValidate.Defined<TextAlignment>, propertyChanged: (view, _, value) => ((SkUiLabel)view).OnHorizontalTextAlignmentChanged((TextAlignment)value));
     /// <summary>Bindable vertical text alignment.</summary>
-    public static readonly BindableProperty VerticalTextAlignmentProperty = BindableProperty.Create(nameof(VerticalTextAlignment), typeof(TextAlignment), typeof(SkUiLabel), TextAlignment.Start, defaultValueCreator: view => ((SkUiLabel)view).DefaultTextAlignment, validateValue: SkUiValidate.Defined<TextAlignment>, propertyChanged: (view, _, value) => ((SkUiLabel)view).OnVerticalTextAlignmentChanged((TextAlignment)value));
+    public static readonly BindableProperty VerticalTextAlignmentProperty = BindableProperty.Create(nameof(VerticalTextAlignment), typeof(TextAlignment), BindableDeclaringType, TextAlignment.Start, defaultValueCreator: view => ((SkUiLabel)view).DefaultTextAlignment, validateValue: SkUiValidate.Defined<TextAlignment>, propertyChanged: (view, _, value) => ((SkUiLabel)view).OnVerticalTextAlignmentChanged((TextAlignment)value));
     /// <summary>
     /// Bindable text rendering mode: <see cref="SkUiTextRendering.Auto"/> (via <see cref="SkUiTextRendering.Default"/>) takes a
     /// fast path for plain Latin text and shapes everything else with HarfBuzz; <see cref="SkUiTextRendering.Simple"/> never
     /// shapes (fastest, for dense plain text / numbers); <see cref="SkUiTextRendering.Shaped"/> always shapes (kerning, ligatures).
     /// </summary>
-    public static readonly BindableProperty TextRenderingProperty = BindableProperty.Create(nameof(TextRendering), typeof(SkUiTextRendering), typeof(SkUiLabel), SkUiTextRendering.Default,
+    public static readonly BindableProperty TextRenderingProperty = BindableProperty.Create(nameof(TextRendering), typeof(SkUiTextRendering), BindableDeclaringType, SkUiTextRendering.Default,
         validateValue: SkUiValidate.Defined<SkUiTextRendering>,
         propertyChanged: (view, _, value) => ((SkUiLabel)view).OnTextRenderingChanged((SkUiTextRendering)value));
     /// <summary>Bindable custom line breaker (<c>null</c>: <see cref="LineBreakMode"/>).</summary>
-    public static readonly BindableProperty LineBreakerProperty = BindableProperty.Create(nameof(LineBreaker), typeof(SkUiTextLineBreaker), typeof(SkUiLabel), null, propertyChanged: (view, _, value) => ((SkUiLabel)view).OnLineBreakerChanged((SkUiTextLineBreaker?)value));
+    public static readonly BindableProperty LineBreakerProperty = BindableProperty.Create(nameof(LineBreaker), typeof(SkUiTextLineBreaker), BindableDeclaringType, null, propertyChanged: (view, _, value) => ((SkUiLabel)view).OnLineBreakerChanged((SkUiTextLineBreaker?)value));
     /// <summary>Bindable maximum number of lines (-1: no limit).</summary>
-    public static readonly BindableProperty MaxLinesProperty = BindableProperty.Create(nameof(MaxLines), typeof(int), typeof(SkUiLabel), -1, propertyChanged: (view, _, value) => ((SkUiLabel)view).OnMaxLinesChanged((int)value));
+    public static readonly BindableProperty MaxLinesProperty = BindableProperty.Create(nameof(MaxLines), typeof(int), BindableDeclaringType, -1, propertyChanged: (view, _, value) => ((SkUiLabel)view).OnMaxLinesChanged((int)value));
     /// <summary>Bindable line height multiplier (-1: the font's).</summary>
-    public static readonly BindableProperty LineHeightProperty = BindableProperty.Create(nameof(LineHeight), typeof(double), typeof(SkUiLabel), -1d, validateValue: SkUiValidate.Finite, propertyChanged: (view, _, value) => ((SkUiLabel)view).OnLineHeightChanged((double)value));
+    public static readonly BindableProperty LineHeightProperty = BindableProperty.Create(nameof(LineHeight), typeof(double), BindableDeclaringType, -1d, validateValue: SkUiValidate.Finite, propertyChanged: (view, _, value) => ((SkUiLabel)view).OnLineHeightChanged((double)value));
     /// <summary>Bindable <see cref="FontFeatures"/>.</summary>
-    public static readonly BindableProperty FontFeaturesProperty = BindableProperty.Create(nameof(FontFeatures), typeof(SkUiFontFeatures), typeof(SkUiLabel), null, propertyChanged: (view, _, value) => ((SkUiLabel)view).OnFontFeaturesChanged((SkUiFontFeatures?)value));
+    public static readonly BindableProperty FontFeaturesProperty = BindableProperty.Create(nameof(FontFeatures), typeof(SkUiFontFeatures), BindableDeclaringType, null, propertyChanged: (view, _, value) => ((SkUiLabel)view).OnFontFeaturesChanged((SkUiFontFeatures?)value));
     /// <summary>Bindable spacing between characters in DIPs.</summary>
-    public static readonly BindableProperty CharacterSpacingProperty = BindableProperty.Create(nameof(CharacterSpacing), typeof(double), typeof(SkUiLabel), 0d, validateValue: SkUiValidate.Finite, propertyChanged: (view, _, value) => ((SkUiLabel)view).OnCharacterSpacingChanged((double)value));
+    public static readonly BindableProperty CharacterSpacingProperty = BindableProperty.Create(nameof(CharacterSpacing), typeof(double), BindableDeclaringType, 0d, validateValue: SkUiValidate.Finite, propertyChanged: (view, _, value) => ((SkUiLabel)view).OnCharacterSpacingChanged((double)value));
     /// <summary>Bindable underline / strikethrough.</summary>
-    public static readonly BindableProperty TextDecorationsProperty = BindableProperty.Create(nameof(TextDecorations), typeof(TextDecorations), typeof(SkUiLabel), TextDecorations.None, validateValue: SkUiValidate.Flags<TextDecorations>, propertyChanged: (view, _, value) => ((SkUiLabel)view).OnTextDecorationsChanged((TextDecorations)value));
+    public static readonly BindableProperty TextDecorationsProperty = BindableProperty.Create(nameof(TextDecorations), typeof(TextDecorations), BindableDeclaringType, TextDecorations.None, validateValue: SkUiValidate.Flags<TextDecorations>, propertyChanged: (view, _, value) => ((SkUiLabel)view).OnTextDecorationsChanged((TextDecorations)value));
     /// <summary>Bindable case transform of the displayed text.</summary>
-    public static readonly BindableProperty TextTransformProperty = BindableProperty.Create(nameof(TextTransform), typeof(TextTransform), typeof(SkUiLabel), TextTransform.Default, validateValue: SkUiValidate.Defined<TextTransform>, propertyChanged: (view, _, value) => ((SkUiLabel)view).OnTextTransformChanged((TextTransform)value));
+    public static readonly BindableProperty TextTransformProperty = BindableProperty.Create(nameof(TextTransform), typeof(TextTransform), BindableDeclaringType, TextTransform.Default, validateValue: SkUiValidate.Defined<TextTransform>, propertyChanged: (view, _, value) => ((SkUiLabel)view).OnTextTransformChanged((TextTransform)value));
     /// <summary>Bindable formatted text (MAUI's <see cref="Microsoft.Maui.Controls.FormattedString"/> of <see cref="Span"/>s).</summary>
-    public static readonly BindableProperty FormattedTextProperty = BindableProperty.Create(nameof(FormattedText), typeof(FormattedString), typeof(SkUiLabel), null,
+    public static readonly BindableProperty FormattedTextProperty = BindableProperty.Create(nameof(FormattedText), typeof(FormattedString), BindableDeclaringType, null,
         propertyChanging: (view, value, _) => ((SkUiLabel)view).DetachFormattedText((FormattedString?)value),
         propertyChanged: (view, _, value) => ((SkUiLabel)view).OnFormattedTextChanged((FormattedString?)value));
     /// <summary>Bindable text type: <see cref="TextType.Html"/> draws <see cref="Text"/> as HTML.</summary>
-    public static readonly BindableProperty TextTypeProperty = BindableProperty.Create(nameof(TextType), typeof(TextType), typeof(SkUiLabel), TextType.Text,
+    public static readonly BindableProperty TextTypeProperty = BindableProperty.Create(nameof(TextType), typeof(TextType), BindableDeclaringType, TextType.Text,
         validateValue: SkUiValidate.Defined<TextType>,
         propertyChanged: (view, _, value) => ((SkUiLabel)view).OnTextTypeChanged((TextType)value));
     /// <summary>Bindable command run with the <c>href</c> of a tapped HTML link.</summary>
-    public static readonly BindableProperty LinkTappedCommandProperty = BindableProperty.Create(nameof(LinkTappedCommand), typeof(ICommand), typeof(SkUiLabel), null,
+    public static readonly BindableProperty LinkTappedCommandProperty = BindableProperty.Create(nameof(LinkTappedCommand), typeof(ICommand), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiLabel)view)._linkTappedCommand = (ICommand?)value);
     /// <summary>Bindable <see cref="ShrinkToFit"/>.</summary>
-    public static readonly BindableProperty ShrinkToFitProperty = BindableProperty.Create(nameof(ShrinkToFit), typeof(bool), typeof(SkUiLabel), false,
+    public static readonly BindableProperty ShrinkToFitProperty = BindableProperty.Create(nameof(ShrinkToFit), typeof(bool), BindableDeclaringType, false,
         propertyChanged: (view, _, value) => ((SkUiLabel)view).OnShrinkToFitChanged((bool)value));
     /// <summary>Bindable <see cref="MinimumFontScale"/>.</summary>
-    public static readonly BindableProperty MinimumFontScaleProperty = BindableProperty.Create(nameof(MinimumFontScale), typeof(double), typeof(SkUiLabel), SkUiTextFit.DefaultMinimumScale,
+    public static readonly BindableProperty MinimumFontScaleProperty = BindableProperty.Create(nameof(MinimumFontScale), typeof(double), BindableDeclaringType, SkUiTextFit.DefaultMinimumScale,
         validateValue: SkUiValidate.Fraction, propertyChanged: (view, _, value) => ((SkUiLabel)view).OnMinimumFontScaleChanged((double)value));
     /// <summary>Bindable <see cref="GrowToFill"/>.</summary>
-    public static readonly BindableProperty GrowToFillProperty = BindableProperty.Create(nameof(GrowToFill), typeof(bool), typeof(SkUiLabel), false,
+    public static readonly BindableProperty GrowToFillProperty = BindableProperty.Create(nameof(GrowToFill), typeof(bool), BindableDeclaringType, false,
         propertyChanged: (view, _, value) => ((SkUiLabel)view).OnGrowToFillChanged((bool)value));
     /// <summary>Bindable <see cref="MaximumFontScale"/>.</summary>
-    public static readonly BindableProperty MaximumFontScaleProperty = BindableProperty.Create(nameof(MaximumFontScale), typeof(double), typeof(SkUiLabel), SkUiTextFit.DefaultMaximumScale,
+    public static readonly BindableProperty MaximumFontScaleProperty = BindableProperty.Create(nameof(MaximumFontScale), typeof(double), BindableDeclaringType, SkUiTextFit.DefaultMaximumScale,
         validateValue: SkUiValidate.AtLeastOne, propertyChanged: (view, _, value) => ((SkUiLabel)view).OnMaximumFontScaleChanged((double)value));
     /// <summary>Bindable <see cref="AllowsTightening"/>.</summary>
-    public static readonly BindableProperty AllowsTighteningProperty = BindableProperty.Create(nameof(AllowsTightening), typeof(bool), typeof(SkUiLabel), false,
+    public static readonly BindableProperty AllowsTighteningProperty = BindableProperty.Create(nameof(AllowsTightening), typeof(bool), BindableDeclaringType, false,
         propertyChanged: (view, _, value) => ((SkUiLabel)view).OnAllowsTighteningChanged((bool)value));
     /// <summary>Bindable text inset.</summary>
-    public static readonly BindableProperty PaddingProperty = BindableProperty.Create(nameof(Padding), typeof(Thickness), typeof(SkUiLabel), default(Thickness), defaultValueCreator: view => ((SkUiLabel)view).DefaultPadding, propertyChanged: (view, _, value) => ((SkUiLabel)view).OnPaddingChanged((Thickness)value));
+    public static readonly BindableProperty PaddingProperty = BindableProperty.Create(nameof(Padding), typeof(Thickness), BindableDeclaringType, default(Thickness), defaultValueCreator: view => ((SkUiLabel)view).DefaultPadding, propertyChanged: (view, _, value) => ((SkUiLabel)view).OnPaddingChanged((Thickness)value));
 
     /// <summary>Bindable per-corner radii of the background and border (0: square).</summary>
-    public static readonly BindableProperty CornerRadiiProperty = BindableProperty.Create(nameof(CornerRadii), typeof(Microsoft.Maui.CornerRadius), typeof(SkUiLabel), default(Microsoft.Maui.CornerRadius),
+    public static readonly BindableProperty CornerRadiiProperty = BindableProperty.Create(nameof(CornerRadii), typeof(Microsoft.Maui.CornerRadius), BindableDeclaringType, default(Microsoft.Maui.CornerRadius),
         defaultValueCreator: view => new Microsoft.Maui.CornerRadius(((SkUiLabel)view).DefaultCornerRadius),
         validateValue: SkUiValidate.CornerRadii,
         propertyChanged: (view, _, value) => ((SkUiLabel)view).OnCornerRadiiChanged((Microsoft.Maui.CornerRadius)value));
     /// <summary>Bindable uniform corner radius (MAUI Button's <c>int</c> <c>CornerRadius</c>): sets all four <see cref="CornerRadii"/>.</summary>
-    public static readonly BindableProperty CornerRadiusProperty = BindableProperty.Create(nameof(CornerRadius), typeof(int), typeof(SkUiLabel), 0,
+    public static readonly BindableProperty CornerRadiusProperty = BindableProperty.Create(nameof(CornerRadius), typeof(int), BindableDeclaringType, 0,
         defaultValueCreator: view => (int)Math.Round(((SkUiLabel)view).DefaultCornerRadius),
         validateValue: SkUiValidate.NonNegative,
         propertyChanged: (view, _, value) => ((SkUiLabel)view).OnCornerRadiusChanged((int)value));
     /// <summary>Bindable border color.</summary>
-    public static readonly BindableProperty BorderColorProperty = BindableProperty.Create(nameof(BorderColor), typeof(Color), typeof(SkUiLabel), null, propertyChanged: (view, _, value) => ((SkUiLabel)view).OnBorderColorChanged((Color?)value));
+    public static readonly BindableProperty BorderColorProperty = BindableProperty.Create(nameof(BorderColor), typeof(Color), BindableDeclaringType, null, propertyChanged: (view, _, value) => ((SkUiLabel)view).OnBorderColorChanged((Color?)value));
     /// <summary>Bindable border width.</summary>
-    public static readonly BindableProperty BorderWidthProperty = BindableProperty.Create(nameof(BorderWidth), typeof(double), typeof(SkUiLabel), 0d, defaultValueCreator: view => ((SkUiLabel)view).DefaultBorderWidth, validateValue: SkUiValidate.NonNegative, propertyChanged: (view, _, value) => ((SkUiLabel)view).OnBorderWidthChanged((double)value));
+    public static readonly BindableProperty BorderWidthProperty = BindableProperty.Create(nameof(BorderWidth), typeof(double), BindableDeclaringType, 0d, defaultValueCreator: view => ((SkUiLabel)view).DefaultBorderWidth, validateValue: SkUiValidate.NonNegative, propertyChanged: (view, _, value) => ((SkUiLabel)view).OnBorderWidthChanged((double)value));
 
     /// <summary>
     /// Starts the applied state from the same defaults the bindable store reports (the <c>Default*</c> members, which

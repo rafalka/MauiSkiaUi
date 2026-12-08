@@ -11,15 +11,19 @@ namespace MauiSkiaUi;
 /// </summary>
 public class SkUiActivityIndicator : SkUiView
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiActivityIndicator);
+
     private bool _isRunning;
     private Color? _color;
     private SKPaint? _strokePaint;
 
     /// <summary>Bindable running state; animates only while true.</summary>
-    public static readonly BindableProperty IsRunningProperty = BindableProperty.Create(nameof(IsRunning), typeof(bool), typeof(SkUiActivityIndicator), false,
+    public static readonly BindableProperty IsRunningProperty = BindableProperty.Create(nameof(IsRunning), typeof(bool), BindableDeclaringType, false,
         propertyChanged: (view, _, value) => ((SkUiActivityIndicator)view).OnIsRunningChanged((bool)value));
     /// <summary>Bindable spinner color (default: the color scheme's <see cref="SkUiColorScheme.ActivityIndicator"/>).</summary>
-    public static readonly BindableProperty ColorProperty = BindableProperty.Create(nameof(Color), typeof(Color), typeof(SkUiActivityIndicator), null,
+    public static readonly BindableProperty ColorProperty = BindableProperty.Create(nameof(Color), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiActivityIndicator)view).OnColorChanged((Color?)value));
 
     /// <summary>Whether the spinner is animating.</summary>

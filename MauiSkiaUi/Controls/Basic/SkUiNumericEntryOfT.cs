@@ -23,6 +23,10 @@ namespace MauiSkiaUi;
 // The annotation is for the trimmer's view of typeof(T?) in the bindable properties: a value type has its parameterless constructor anyway.
 public class SkUiNumericEntry<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor)] T> : SkUiNumericEntryBase, ISkUiNumericValueHost<T> where T : struct, INumber<T>, IMinMaxValue<T>
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiNumericEntry<T>);
+
     private readonly SkUiNumericEntryModel<T> _numeric = new();
     // The value the app asked for before it was clamped: restored when the range widens again (as the steppers').
     private T? _requestedValue;
@@ -48,28 +52,28 @@ public class SkUiNumericEntry<[DynamicallyAccessedMembers(DynamicallyAccessedMem
     #region Bindable properties
 
     /// <summary>Bindable property for <see cref="Value"/> (two-way by default).</summary>
-    public static readonly BindableProperty ValueProperty = BindableProperty.Create(nameof(Value), typeof(T?), typeof(SkUiNumericEntry<T>), null, BindingMode.TwoWay,
+    public static readonly BindableProperty ValueProperty = BindableProperty.Create(nameof(Value), typeof(T?), BindableDeclaringType, null, BindingMode.TwoWay,
         validateValue: (view, value) => value is null || SkUiValidate.FiniteNumber<T>(view, value),
         coerceValue: (view, value) => ((SkUiNumericEntry<T>)view).CoerceValue((T?)value),
         propertyChanged: (view, oldValue, newValue) => ((SkUiNumericEntry<T>)view).OnValueChanged((T?)oldValue, (T?)newValue));
 
     /// <summary>Bindable property for <see cref="Minimum"/>.</summary>
-    public static readonly BindableProperty MinimumProperty = BindableProperty.Create(nameof(Minimum), typeof(T), typeof(SkUiNumericEntry<T>), T.MinValue,
+    public static readonly BindableProperty MinimumProperty = BindableProperty.Create(nameof(Minimum), typeof(T), BindableDeclaringType, T.MinValue,
         validateValue: (view, value) => SkUiValidate.FiniteNumber<T>(view, value) && (T)value <= ((SkUiNumericEntry<T>)view).Maximum,
         propertyChanged: (view, _, value) => ((SkUiNumericEntry<T>)view).OnRangeChanged(numeric => numeric.Minimum = (T)value));
 
     /// <summary>Bindable property for <see cref="Maximum"/>.</summary>
-    public static readonly BindableProperty MaximumProperty = BindableProperty.Create(nameof(Maximum), typeof(T), typeof(SkUiNumericEntry<T>), T.MaxValue,
+    public static readonly BindableProperty MaximumProperty = BindableProperty.Create(nameof(Maximum), typeof(T), BindableDeclaringType, T.MaxValue,
         validateValue: (view, value) => SkUiValidate.FiniteNumber<T>(view, value) && (T)value >= ((SkUiNumericEntry<T>)view).Minimum,
         propertyChanged: (view, _, value) => ((SkUiNumericEntry<T>)view).OnRangeChanged(numeric => numeric.Maximum = (T)value));
 
     /// <summary>Bindable property for <see cref="Increment"/>.</summary>
-    public static readonly BindableProperty IncrementProperty = BindableProperty.Create(nameof(Increment), typeof(T), typeof(SkUiNumericEntry<T>), T.One,
+    public static readonly BindableProperty IncrementProperty = BindableProperty.Create(nameof(Increment), typeof(T), BindableDeclaringType, T.One,
         validateValue: SkUiValidate.PositiveNumber<T>,
         propertyChanged: (view, _, value) => ((SkUiNumericEntry<T>)view).OnRangeChanged(numeric => numeric.Increment = (T)value));
 
     /// <summary>Bindable property for <see cref="LargeIncrement"/>.</summary>
-    public static readonly BindableProperty LargeIncrementProperty = BindableProperty.Create(nameof(LargeIncrement), typeof(T?), typeof(SkUiNumericEntry<T>), null,
+    public static readonly BindableProperty LargeIncrementProperty = BindableProperty.Create(nameof(LargeIncrement), typeof(T?), BindableDeclaringType, null,
         validateValue: (view, value) => value is null || SkUiValidate.PositiveNumber<T>(view, value),
         propertyChanged: (view, _, value) => ((SkUiNumericEntry<T>)view).Engine.LargeIncrement = (T?)value);
 

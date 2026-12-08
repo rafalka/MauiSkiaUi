@@ -1,4 +1,5 @@
 using System.Windows.Input;
+using System.Diagnostics.CodeAnalysis;
 
 namespace MauiSkiaUi;
 
@@ -10,6 +11,10 @@ namespace MauiSkiaUi;
 /// </summary>
 public class SkUiSearchBar : SkUiInputView
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiSearchBar);
+
     /// <summary>Creates an empty search bar.</summary>
     public SkUiSearchBar()
     {
@@ -22,21 +27,21 @@ public class SkUiSearchBar : SkUiInputView
     }
 
     /// <summary>Bindable property for <see cref="SearchCommand"/>.</summary>
-    public static readonly BindableProperty SearchCommandProperty = BindableProperty.Create(nameof(SearchCommand), typeof(ICommand), typeof(SkUiSearchBar));
+    public static readonly BindableProperty SearchCommandProperty = BindableProperty.Create(nameof(SearchCommand), typeof(ICommand), BindableDeclaringType);
 
     /// <summary>Bindable property for <see cref="SearchCommandParameter"/>.</summary>
-    public static readonly BindableProperty SearchCommandParameterProperty = BindableProperty.Create(nameof(SearchCommandParameter), typeof(object), typeof(SkUiSearchBar));
+    public static readonly BindableProperty SearchCommandParameterProperty = BindableProperty.Create(nameof(SearchCommandParameter), typeof(object), BindableDeclaringType);
 
     /// <summary>Bindable property for <see cref="CancelButtonColor"/>.</summary>
-    public static readonly BindableProperty CancelButtonColorProperty = BindableProperty.Create(nameof(CancelButtonColor), typeof(Color), typeof(SkUiSearchBar), null,
+    public static readonly BindableProperty CancelButtonColorProperty = BindableProperty.Create(nameof(CancelButtonColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiSearchBar)view).Apply(model => model.ClearButtonColor = (Color?)value));
 
     /// <summary>Bindable property for <see cref="SearchIconColor"/>.</summary>
-    public static readonly BindableProperty SearchIconColorProperty = BindableProperty.Create(nameof(SearchIconColor), typeof(Color), typeof(SkUiSearchBar), null,
+    public static readonly BindableProperty SearchIconColorProperty = BindableProperty.Create(nameof(SearchIconColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiSearchBar)view).Apply(model => model.SearchIconColor = (Color?)value));
 
     /// <summary>Bindable property for <see cref="ReturnType"/>.</summary>
-    public static readonly BindableProperty ReturnTypeProperty = BindableProperty.Create(nameof(ReturnType), typeof(ReturnType), typeof(SkUiSearchBar), ReturnType.Search,
+    public static readonly BindableProperty ReturnTypeProperty = BindableProperty.Create(nameof(ReturnType), typeof(ReturnType), BindableDeclaringType, ReturnType.Search,
         validateValue: (_, value) => Enum.IsDefined((ReturnType)value),
         propertyChanged: (view, _, value) => ((SkUiSearchBar)view).ApplyOptions(model => model.ReturnType = (ReturnType)value));
 

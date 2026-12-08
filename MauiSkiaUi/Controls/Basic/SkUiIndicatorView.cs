@@ -31,6 +31,10 @@ namespace MauiSkiaUi;
 [ContentProperty(nameof(IndicatorLayout))]
 public class SkUiIndicatorView : SkUiView, ISkUiKeyHandler, ISkUiPadded
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiIndicatorView);
+
     /// <summary>Bindable property for <see cref="CascadeInputTransparent"/>.</summary>
     public static readonly BindableProperty CascadeInputTransparentProperty = CascadeInputTransparentShared;
 
@@ -67,18 +71,18 @@ public class SkUiIndicatorView : SkUiView, ISkUiKeyHandler, ISkUiPadded
     #region Properties
 
     /// <summary>Bindable property for <see cref="Position"/> (two-way by default: a tap sets it).</summary>
-    public static readonly BindableProperty PositionProperty = BindableProperty.Create(nameof(Position), typeof(int), typeof(SkUiIndicatorView), 0, BindingMode.TwoWay,
+    public static readonly BindableProperty PositionProperty = BindableProperty.Create(nameof(Position), typeof(int), BindableDeclaringType, 0, BindingMode.TwoWay,
         validateValue: SkUiValidate.NonNegative,
         coerceValue: (view, value) => ((SkUiIndicatorView)view).CoercePosition((int)value),
         propertyChanged: (view, old, value) => ((SkUiIndicatorView)view).OnPositionChanged((int)old, (int)value));
 
     /// <summary>Bindable property for <see cref="Count"/>.</summary>
-    public static readonly BindableProperty CountProperty = BindableProperty.Create(nameof(Count), typeof(int), typeof(SkUiIndicatorView), 0,
+    public static readonly BindableProperty CountProperty = BindableProperty.Create(nameof(Count), typeof(int), BindableDeclaringType, 0,
         validateValue: SkUiValidate.NonNegative,
         propertyChanged: (view, _, value) => ((SkUiIndicatorView)view).OnCountChanged((int)value));
 
     /// <summary>Bindable property for <see cref="ItemsSource"/>.</summary>
-    public static readonly BindableProperty ItemsSourceProperty = BindableProperty.Create(nameof(ItemsSource), typeof(IEnumerable), typeof(SkUiIndicatorView), null,
+    public static readonly BindableProperty ItemsSourceProperty = BindableProperty.Create(nameof(ItemsSource), typeof(IEnumerable), BindableDeclaringType, null,
         propertyChanged: (view, _, value) =>
         {
             var indicator = (SkUiIndicatorView)view;
@@ -96,50 +100,50 @@ public class SkUiIndicatorView : SkUiView, ISkUiKeyHandler, ISkUiPadded
         });
 
     /// <summary>Bindable property for <see cref="IndicatorColor"/>.</summary>
-    public static readonly BindableProperty IndicatorColorProperty = BindableProperty.Create(nameof(IndicatorColor), typeof(Color), typeof(SkUiIndicatorView), null,
+    public static readonly BindableProperty IndicatorColorProperty = BindableProperty.Create(nameof(IndicatorColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiIndicatorView)view).OnLookChanged(model => model.IndicatorColor = (Color?)value));
 
     /// <summary>Bindable property for <see cref="SelectedIndicatorColor"/>.</summary>
-    public static readonly BindableProperty SelectedIndicatorColorProperty = BindableProperty.Create(nameof(SelectedIndicatorColor), typeof(Color), typeof(SkUiIndicatorView), null,
+    public static readonly BindableProperty SelectedIndicatorColorProperty = BindableProperty.Create(nameof(SelectedIndicatorColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiIndicatorView)view).OnLookChanged(model => model.SelectedColor = (Color?)value));
 
     /// <summary>Bindable property for <see cref="IndicatorSize"/>.</summary>
-    public static readonly BindableProperty IndicatorSizeProperty = BindableProperty.Create(nameof(IndicatorSize), typeof(double), typeof(SkUiIndicatorView), 6d,
+    public static readonly BindableProperty IndicatorSizeProperty = BindableProperty.Create(nameof(IndicatorSize), typeof(double), BindableDeclaringType, 6d,
         validateValue: SkUiValidate.NonNegative,
         propertyChanged: (view, _, value) => ((SkUiIndicatorView)view).OnSizeChanged(model => model.IndicatorSize = (double)value));
 
     /// <summary>Bindable property for <see cref="IndicatorsShape"/>.</summary>
-    public static readonly BindableProperty IndicatorsShapeProperty = BindableProperty.Create(nameof(IndicatorsShape), typeof(IndicatorShape), typeof(SkUiIndicatorView), IndicatorShape.Circle,
+    public static readonly BindableProperty IndicatorsShapeProperty = BindableProperty.Create(nameof(IndicatorsShape), typeof(IndicatorShape), BindableDeclaringType, IndicatorShape.Circle,
         validateValue: (_, value) => Enum.IsDefined((IndicatorShape)value),
         propertyChanged: (view, _, value) => ((SkUiIndicatorView)view).OnSizeChanged(model => model.Shape = (IndicatorShape)value));
 
     /// <summary>Bindable property for <see cref="MaximumVisible"/>.</summary>
-    public static readonly BindableProperty MaximumVisibleProperty = BindableProperty.Create(nameof(MaximumVisible), typeof(int), typeof(SkUiIndicatorView), int.MaxValue,
+    public static readonly BindableProperty MaximumVisibleProperty = BindableProperty.Create(nameof(MaximumVisible), typeof(int), BindableDeclaringType, int.MaxValue,
         validateValue: SkUiValidate.NonNegative,
         propertyChanged: (view, _, value) => ((SkUiIndicatorView)view).OnSizeChanged(model => model.MaximumVisible = (int)value));
 
     /// <summary>Bindable property for <see cref="HideSingle"/>.</summary>
-    public static readonly BindableProperty HideSingleProperty = BindableProperty.Create(nameof(HideSingle), typeof(bool), typeof(SkUiIndicatorView), true,
+    public static readonly BindableProperty HideSingleProperty = BindableProperty.Create(nameof(HideSingle), typeof(bool), BindableDeclaringType, true,
         propertyChanged: (view, _, value) => ((SkUiIndicatorView)view).OnLookChanged(model => model.HideSingle = (bool)value));
 
     /// <summary>Bindable property for <see cref="IndicatorSpacing"/>.</summary>
-    public static readonly BindableProperty IndicatorSpacingProperty = BindableProperty.Create(nameof(IndicatorSpacing), typeof(double), typeof(SkUiIndicatorView), -1d,
+    public static readonly BindableProperty IndicatorSpacingProperty = BindableProperty.Create(nameof(IndicatorSpacing), typeof(double), BindableDeclaringType, -1d,
         validateValue: SkUiValidate.Finite,
         propertyChanged: (view, _, value) => ((SkUiIndicatorView)view).OnSizeChanged(model => model.Spacing = (double)value));
 
     /// <summary>Bindable property for <see cref="Padding"/>.</summary>
-    public static readonly BindableProperty PaddingProperty = BindableProperty.Create(nameof(Padding), typeof(Thickness), typeof(SkUiIndicatorView), default(Thickness),
+    public static readonly BindableProperty PaddingProperty = BindableProperty.Create(nameof(Padding), typeof(Thickness), BindableDeclaringType, default(Thickness),
         validateValue: SkUiValidate.OptionalThickness,
         propertyChanged: (view, _, value) => ((SkUiIndicatorView)view).OnSizeChanged(model => model.Padding = (Thickness)value));
 
     /// <summary>Bindable property for <see cref="Orientation"/>.</summary>
-    public static readonly BindableProperty OrientationProperty = BindableProperty.Create(nameof(Orientation), typeof(StackOrientation), typeof(SkUiIndicatorView), StackOrientation.Horizontal,
+    public static readonly BindableProperty OrientationProperty = BindableProperty.Create(nameof(Orientation), typeof(StackOrientation), BindableDeclaringType, StackOrientation.Horizontal,
         validateValue: (_, value) => Enum.IsDefined((StackOrientation)value),
         propertyChanged: (view, _, value) => ((SkUiIndicatorView)view).OnSizeChanged(model => model.Orientation = (StackOrientation)value));
 
     /// <summary>Bindable property for <see cref="NavigationButtonVisibility"/>.</summary>
     public static readonly BindableProperty NavigationButtonVisibilityProperty = BindableProperty.Create(nameof(NavigationButtonVisibility),
-        typeof(SkUiIndicatorButtonVisibility), typeof(SkUiIndicatorView), SkUiIndicatorButtonVisibility.Collapsed,
+        typeof(SkUiIndicatorButtonVisibility), BindableDeclaringType, SkUiIndicatorButtonVisibility.Collapsed,
         validateValue: (_, value) => Enum.IsDefined((SkUiIndicatorButtonVisibility)value),
         propertyChanged: (view, _, value) => ((SkUiIndicatorView)view).OnSizeChanged(model => model.NavigationButtons = (SkUiIndicatorButtonVisibility)value));
 
@@ -388,10 +392,10 @@ public class SkUiIndicatorView : SkUiView, ISkUiKeyHandler, ISkUiPadded
     private const double TemplateSpacing = 4;
 
     /// <summary>Bindable property for <see cref="IndicatorTemplate"/>.</summary>
-    public static readonly BindableProperty IndicatorTemplateProperty = BindableProperty.Create(nameof(IndicatorTemplate), typeof(DataTemplate), typeof(SkUiIndicatorView), null,
+    public static readonly BindableProperty IndicatorTemplateProperty = BindableProperty.Create(nameof(IndicatorTemplate), typeof(DataTemplate), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiIndicatorView)view).OnIndicatorTemplateChanged((DataTemplate?)value));
 
-    private static readonly BindableProperty IndicatorLayoutProperty = BindableProperty.Create(nameof(IndicatorLayout), typeof(IBindableLayout), typeof(SkUiIndicatorView), null,
+    private static readonly BindableProperty IndicatorLayoutProperty = BindableProperty.Create(nameof(IndicatorLayout), typeof(IBindableLayout), BindableDeclaringType, null,
         validateValue: (_, value) => value is null or SkUiLayout, // drawn layouts only (MAUI ignores others with a warning)
         propertyChanged: (view, old, value) => ((SkUiIndicatorView)view).OnIndicatorLayoutChanged((SkUiLayout?)old, (SkUiLayout?)value));
 

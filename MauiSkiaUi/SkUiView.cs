@@ -2,12 +2,17 @@ using Microsoft.Maui.Layouts;
 using MauiSkiaUi.Rendering;
 using SkiaSharp;
 using System.Windows.Input;
+using System.Diagnostics.CodeAnalysis;
 
 namespace MauiSkiaUi;
 
 /// <summary>Base for Skia-drawn views, with layout that does not require a handler.</summary>
 public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureElement, ISkUiTransitionHost, ISkUiShadowCaster, ISkUiAnimationTarget
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiView);
+
     private bool _measureDirty = true;
     private bool _arrangeDirty = true;
     private Rect _lastArrangeBounds;
@@ -58,11 +63,11 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
 
     /// <summary>Bindable opt-in tap command.</summary>
     public static readonly BindableProperty TappedCommandProperty = BindableProperty.Create(
-        nameof(TappedCommand), typeof(ICommand), typeof(SkUiView), null,
+        nameof(TappedCommand), typeof(ICommand), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiView)view).OnTappedCommandChanged((ICommand?)value));
     /// <summary>Bindable tap command parameter.</summary>
     public static readonly BindableProperty TappedCommandParameterProperty = BindableProperty.Create(
-        nameof(TappedCommandParameter), typeof(object), typeof(SkUiView), null);
+        nameof(TappedCommandParameter), typeof(object), BindableDeclaringType, null);
     /// <summary>Optional command; passive nodes participate when it can execute.</summary>
     public ICommand? TappedCommand { get => (ICommand?)GetValue(TappedCommandProperty); set => SetValue(TappedCommandProperty, value); }
     /// <summary>Parameter supplied to the tap command.</summary>
@@ -119,7 +124,7 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
     private SkUiPressAnimator? _pressScaleEffect;
 
     /// <summary>Bindable <see cref="ShowsPressEffect"/>.</summary>
-    public static readonly BindableProperty ShowsPressEffectProperty = BindableProperty.Create(nameof(ShowsPressEffect), typeof(bool), typeof(SkUiView), false,
+    public static readonly BindableProperty ShowsPressEffectProperty = BindableProperty.Create(nameof(ShowsPressEffect), typeof(bool), BindableDeclaringType, false,
         propertyChanged: (view, _, value) => ((SkUiView)view).OnShowsPressEffectChanged((bool)value));
 
     /// <summary>
@@ -147,7 +152,7 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
     }
 
     /// <summary>Bindable <see cref="PressFeedback"/>.</summary>
-    public static readonly BindableProperty PressFeedbackProperty = BindableProperty.Create(nameof(PressFeedback), typeof(SkUiPressFeedback), typeof(SkUiView),
+    public static readonly BindableProperty PressFeedbackProperty = BindableProperty.Create(nameof(PressFeedback), typeof(SkUiPressFeedback), BindableDeclaringType,
         SkUiPressFeedback.Overlay, validateValue: SkUiValidate.PressFeedback,
         propertyChanged: (view, _, value) => ((SkUiView)view).OnPressFeedbackChanged((SkUiPressFeedback)value));
 
@@ -179,11 +184,11 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
     }
 
     /// <summary>Bindable <see cref="HitSlop"/>.</summary>
-    public static readonly BindableProperty HitSlopProperty = BindableProperty.Create(nameof(HitSlop), typeof(Thickness), typeof(SkUiView), default(Thickness),
+    public static readonly BindableProperty HitSlopProperty = BindableProperty.Create(nameof(HitSlop), typeof(Thickness), BindableDeclaringType, default(Thickness),
         validateValue: SkUiValidate.ThicknessValue, propertyChanged: (view, _, value) => ((SkUiView)view).OnHitSlopChanged((Thickness)value, ((SkUiView)view)._minimumTouchTargetSize));
 
     /// <summary>Bindable <see cref="MinimumTouchTargetSize"/>.</summary>
-    public static readonly BindableProperty MinimumTouchTargetSizeProperty = BindableProperty.Create(nameof(MinimumTouchTargetSize), typeof(double), typeof(SkUiView), 0d,
+    public static readonly BindableProperty MinimumTouchTargetSizeProperty = BindableProperty.Create(nameof(MinimumTouchTargetSize), typeof(double), BindableDeclaringType, 0d,
         validateValue: SkUiValidate.NonNegative, propertyChanged: (view, _, value) => ((SkUiView)view).OnHitSlopChanged(((SkUiView)view)._hitSlop, (double)value));
 
     /// <summary>
@@ -229,7 +234,7 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
     Thickness ISkUiInputNode.HitSlop => SkUiHitSlop.Effective(_hitSlop, _minimumTouchTargetSize, Width, Height);
 
     /// <summary>Bindable <see cref="PressedScale"/>.</summary>
-    public static readonly BindableProperty PressedScaleProperty = BindableProperty.Create(nameof(PressedScale), typeof(double), typeof(SkUiView), -1d,
+    public static readonly BindableProperty PressedScaleProperty = BindableProperty.Create(nameof(PressedScale), typeof(double), BindableDeclaringType, -1d,
         validateValue: SkUiValidate.PressedScale, propertyChanged: (view, _, value) => ((SkUiView)view).OnPressedScaleChanged((double)value));
 
     /// <summary>
@@ -426,7 +431,7 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
     /// so children can overflow (e.g. shadows, press scale). Scroll viewports always clip their children.
     /// </summary>
     public static readonly BindableProperty ClipToBoundsProperty = BindableProperty.Create(
-        nameof(ClipToBounds), typeof(bool), typeof(SkUiView), true,
+        nameof(ClipToBounds), typeof(bool), BindableDeclaringType, true,
         defaultValueCreator: view => ((SkUiView)view).DefaultClipToBounds);
 
     /// <inheritdoc cref="ClipToBoundsProperty" />
@@ -457,7 +462,7 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
     /// pointers. Other views read the default. Unlike MAUI, the children's own <c>InputTransparent</c> is not changed.
     /// </summary>
     internal static readonly BindableProperty CascadeInputTransparentShared = BindableProperty.Create(
-        "CascadeInputTransparent", typeof(bool), typeof(SkUiView), true, propertyChanged: OnCascadeInputTransparentChanged);
+        "CascadeInputTransparent", typeof(bool), BindableDeclaringType, true, propertyChanged: OnCascadeInputTransparentChanged);
 
     private static void OnCascadeInputTransparentChanged(BindableObject bindable, object oldValue, object newValue)
     {
@@ -1206,7 +1211,7 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
     SkUiColorScheme? ISkUiRenderable.TreeScheme => _treeLook.GetScheme(this);
 
     /// <summary>Bindable <see cref="Look"/>.</summary>
-    public static readonly BindableProperty LookProperty = BindableProperty.Create(nameof(Look), typeof(SkUiLook), typeof(SkUiView), null,
+    public static readonly BindableProperty LookProperty = BindableProperty.Create(nameof(Look), typeof(SkUiLook), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiView)view).OnLookChanged((SkUiLook?)value));
 
     /// <summary>
@@ -1246,7 +1251,7 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
 
     /// <summary>Bindable <see cref="ColorScheme"/>.</summary>
     public static readonly BindableProperty ColorSchemeProperty = BindableProperty.Create(nameof(ColorScheme), typeof(SkUiColorScheme),
-        typeof(SkUiView), null, propertyChanged: (view, _, value) => ((SkUiView)view).OnColorSchemeChanged((SkUiColorScheme?)value));
+        BindableDeclaringType, null, propertyChanged: (view, _, value) => ((SkUiView)view).OnColorSchemeChanged((SkUiColorScheme?)value));
 
     /// <summary>
     /// A color scheme for this view and its drawn descendants, instead of <see cref="SkUiColorScheme.Current"/> (the nearest
@@ -2163,27 +2168,27 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
     public event EventHandler<SkUiPinchUpdatedEventArgs>? PinchUpdated { add => GestureSet.PinchUpdated += value; remove => GestureSet.PinchUpdated -= value; }
 
     /// <summary>Bindable double-tap command.</summary>
-    public static readonly BindableProperty DoubleTappedCommandProperty = BindableProperty.Create(nameof(DoubleTappedCommand), typeof(ICommand), typeof(SkUiView), null,
+    public static readonly BindableProperty DoubleTappedCommandProperty = BindableProperty.Create(nameof(DoubleTappedCommand), typeof(ICommand), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiView)view).GestureSet.DoubleTappedCommand = (ICommand?)value);
     /// <summary>Bindable double-tap command parameter.</summary>
-    public static readonly BindableProperty DoubleTappedCommandParameterProperty = BindableProperty.Create(nameof(DoubleTappedCommandParameter), typeof(object), typeof(SkUiView), null);
+    public static readonly BindableProperty DoubleTappedCommandParameterProperty = BindableProperty.Create(nameof(DoubleTappedCommandParameter), typeof(object), BindableDeclaringType, null);
     /// <summary>Bindable long-press command.</summary>
-    public static readonly BindableProperty LongPressedCommandProperty = BindableProperty.Create(nameof(LongPressedCommand), typeof(ICommand), typeof(SkUiView), null,
+    public static readonly BindableProperty LongPressedCommandProperty = BindableProperty.Create(nameof(LongPressedCommand), typeof(ICommand), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiView)view).GestureSet.LongPressedCommand = (ICommand?)value);
     /// <summary>Bindable long-press command parameter.</summary>
-    public static readonly BindableProperty LongPressedCommandParameterProperty = BindableProperty.Create(nameof(LongPressedCommandParameter), typeof(object), typeof(SkUiView), null);
+    public static readonly BindableProperty LongPressedCommandParameterProperty = BindableProperty.Create(nameof(LongPressedCommandParameter), typeof(object), BindableDeclaringType, null);
     /// <summary>Bindable swipe command (parameter defaults to the <see cref="SwipeDirection"/>).</summary>
-    public static readonly BindableProperty SwipedCommandProperty = BindableProperty.Create(nameof(SwipedCommand), typeof(ICommand), typeof(SkUiView), null,
+    public static readonly BindableProperty SwipedCommandProperty = BindableProperty.Create(nameof(SwipedCommand), typeof(ICommand), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiView)view).GestureSet.SwipedCommand = (ICommand?)value);
     /// <summary>Bindable swipe command parameter.</summary>
-    public static readonly BindableProperty SwipedCommandParameterProperty = BindableProperty.Create(nameof(SwipedCommandParameter), typeof(object), typeof(SkUiView), null);
+    public static readonly BindableProperty SwipedCommandParameterProperty = BindableProperty.Create(nameof(SwipedCommandParameter), typeof(object), BindableDeclaringType, null);
     /// <summary>Bindable swipe directions.</summary>
-    public static readonly BindableProperty SwipeDirectionsProperty = BindableProperty.Create(nameof(SwipeDirections), typeof(SwipeDirection), typeof(SkUiView),
+    public static readonly BindableProperty SwipeDirectionsProperty = BindableProperty.Create(nameof(SwipeDirections), typeof(SwipeDirection), BindableDeclaringType,
         SwipeDirection.Left | SwipeDirection.Right | SwipeDirection.Up | SwipeDirection.Down,
         validateValue: (_, value) => SkUiValidate.IsSwipeDirections((SwipeDirection)value),
         propertyChanged: (view, _, value) => ((SkUiView)view).GestureSet.SwipeDirections = (SwipeDirection)value);
     /// <summary>Bindable pan axis.</summary>
-    public static readonly BindableProperty PanAxisProperty = BindableProperty.Create(nameof(PanAxis), typeof(SkUiPanAxis), typeof(SkUiView), SkUiPanAxis.Both,
+    public static readonly BindableProperty PanAxisProperty = BindableProperty.Create(nameof(PanAxis), typeof(SkUiPanAxis), BindableDeclaringType, SkUiPanAxis.Both,
         validateValue: SkUiValidate.PanAxis,
         propertyChanged: (view, _, value) => ((SkUiView)view).GestureSet.PanAxis = (SkUiPanAxis)value);
 

@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace MauiSkiaUi;
 
 /// <summary>
@@ -7,15 +9,19 @@ namespace MauiSkiaUi;
 /// </summary>
 public class SkUiSegment : Element
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiSegment);
+
     /// <summary>Bindable property for <see cref="Text"/>.</summary>
-    public static readonly BindableProperty TextProperty = BindableProperty.Create(nameof(Text), typeof(string), typeof(SkUiSegment), null);
+    public static readonly BindableProperty TextProperty = BindableProperty.Create(nameof(Text), typeof(string), BindableDeclaringType, null);
 
     /// <summary>Bindable property for <see cref="Icon"/>.</summary>
-    public static readonly BindableProperty IconProperty = BindableProperty.Create(nameof(Icon), typeof(ImageSource), typeof(SkUiSegment), null,
+    public static readonly BindableProperty IconProperty = BindableProperty.Create(nameof(Icon), typeof(ImageSource), BindableDeclaringType, null,
         propertyChanged: static (item, previous, _) => ((SkUiSegment)item).OnIconChanged((ImageSource?)previous));
 
     /// <summary>Bindable property for <see cref="IsEnabled"/>.</summary>
-    public static readonly BindableProperty IsEnabledProperty = BindableProperty.Create(nameof(IsEnabled), typeof(bool), typeof(SkUiSegment), true);
+    public static readonly BindableProperty IsEnabledProperty = BindableProperty.Create(nameof(IsEnabled), typeof(bool), BindableDeclaringType, true);
 
     /// <summary>Creates an empty segment.</summary>
     public SkUiSegment() { }

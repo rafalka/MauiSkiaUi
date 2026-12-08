@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace MauiSkiaUi;
 
 /// <summary>
@@ -13,32 +15,36 @@ namespace MauiSkiaUi;
 /// </summary>
 public class SkUiGridSplitter : SkUiDragger, ISkUiGridSplitterOwner
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiGridSplitter);
+
     // Field initializers, not constructor assignments: an implicit style applies before the constructor body runs.
     private SkUiGridResizeDirection _resizeDirection;
     private SkUiGridResizeBehavior _resizeBehavior;
 
     /// <summary>Bindable <see cref="ResizeDirection"/>.</summary>
     public static readonly BindableProperty ResizeDirectionProperty = BindableProperty.Create(nameof(ResizeDirection), typeof(SkUiGridResizeDirection),
-        typeof(SkUiGridSplitter), SkUiGridResizeDirection.Auto, validateValue: SkUiValidate.ResizeDirection,
+        BindableDeclaringType, SkUiGridResizeDirection.Auto, validateValue: SkUiValidate.ResizeDirection,
         propertyChanged: (view, _, value) => ((SkUiGridSplitter)view).OnResizeDirectionChanged((SkUiGridResizeDirection)value));
 
     /// <summary>Bindable <see cref="ResizeBehavior"/>.</summary>
     public static readonly BindableProperty ResizeBehaviorProperty = BindableProperty.Create(nameof(ResizeBehavior), typeof(SkUiGridResizeBehavior),
-        typeof(SkUiGridSplitter), SkUiGridResizeBehavior.BasedOnAlignment, validateValue: SkUiValidate.ResizeBehavior,
+        BindableDeclaringType, SkUiGridResizeBehavior.BasedOnAlignment, validateValue: SkUiValidate.ResizeBehavior,
         propertyChanged: (view, _, value) => ((SkUiGridSplitter)view)._resizeBehavior = (SkUiGridResizeBehavior)value);
 
     /// <summary>
     /// Attached to a <see cref="RowDefinition"/> or <see cref="ColumnDefinition"/>: the smallest size, in DIPs, a splitter
     /// drag leaves that track (default 0). MAUI's definitions have no minimum of their own; this one limits splitters only.
     /// </summary>
-    public static readonly BindableProperty MinimumLengthProperty = BindableProperty.CreateAttached("MinimumLength", typeof(double), typeof(SkUiGridSplitter), 0d,
+    public static readonly BindableProperty MinimumLengthProperty = BindableProperty.CreateAttached("MinimumLength", typeof(double), BindableDeclaringType, 0d,
         validateValue: SkUiValidate.NonNegative);
 
     /// <summary>
     /// Attached to a <see cref="RowDefinition"/> or <see cref="ColumnDefinition"/>: the largest size, in DIPs, a splitter
     /// drag gives that track (default: no limit).
     /// </summary>
-    public static readonly BindableProperty MaximumLengthProperty = BindableProperty.CreateAttached("MaximumLength", typeof(double), typeof(SkUiGridSplitter),
+    public static readonly BindableProperty MaximumLengthProperty = BindableProperty.CreateAttached("MaximumLength", typeof(double), BindableDeclaringType,
         double.PositiveInfinity, validateValue: SkUiValidate.SizeLimit);
 
     /// <summary>The smallest size a splitter drag leaves <paramref name="definition"/>'s track.</summary>

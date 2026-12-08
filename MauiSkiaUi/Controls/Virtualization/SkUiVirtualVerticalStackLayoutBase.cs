@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Windows.Input;
 using MauiSkiaUi.Rendering;
+using System.Diagnostics.CodeAnalysis;
 
 namespace MauiSkiaUi;
 
@@ -70,6 +71,10 @@ namespace MauiSkiaUi;
 /// </remarks>
 public abstract partial class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiScrollListener, ISkUiPadded
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiVirtualVerticalStackLayoutBase);
+
     /// <summary>A container in a skeleton made from content, also while empty: its children are the bones.</summary>
     internal override bool IsSkeletonContainer => true;
 
@@ -156,7 +161,7 @@ public abstract partial class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISk
     #region Properties
 
     /// <summary>Bindable property for <see cref="ItemSpacing"/>.</summary>
-    public static readonly BindableProperty ItemSpacingProperty = BindableProperty.Create(nameof(ItemSpacing), typeof(double), typeof(SkUiVirtualVerticalStackLayoutBase), 0d,
+    public static readonly BindableProperty ItemSpacingProperty = BindableProperty.Create(nameof(ItemSpacing), typeof(double), BindableDeclaringType, 0d,
         validateValue: SkUiValidate.NonNegative,
         propertyChanged: (view, _, value) => ((SkUiVirtualVerticalStackLayoutBase)view).OnSizingChanged(() => ((SkUiVirtualVerticalStackLayoutBase)view)._sizes.Spacing = (double)value));
 
@@ -164,14 +169,14 @@ public abstract partial class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISk
     public double ItemSpacing { get => (double)GetValue(ItemSpacingProperty); set => SetValue(ItemSpacingProperty, value); }
 
     /// <summary>Bindable property for <see cref="Padding"/>.</summary>
-    public static readonly BindableProperty PaddingProperty = BindableProperty.Create(nameof(Padding), typeof(Thickness), typeof(SkUiVirtualVerticalStackLayoutBase), default(Thickness),
+    public static readonly BindableProperty PaddingProperty = BindableProperty.Create(nameof(Padding), typeof(Thickness), BindableDeclaringType, default(Thickness),
         propertyChanged: (view, _, value) => ((SkUiVirtualVerticalStackLayoutBase)view).OnPaddingChanged((Thickness)value));
 
     /// <summary>Space around the items in DIPs.</summary>
     public Thickness Padding { get => (Thickness)GetValue(PaddingProperty); set => SetValue(PaddingProperty, value); }
 
     /// <summary>Bindable property for <see cref="ItemExtent"/>.</summary>
-    public static readonly BindableProperty ItemExtentProperty = BindableProperty.Create(nameof(ItemExtent), typeof(double), typeof(SkUiVirtualVerticalStackLayoutBase), 0d,
+    public static readonly BindableProperty ItemExtentProperty = BindableProperty.Create(nameof(ItemExtent), typeof(double), BindableDeclaringType, 0d,
         validateValue: SkUiValidate.NonNegative,
         propertyChanged: (view, _, value) => ((SkUiVirtualVerticalStackLayoutBase)view).OnSizingChanged(() => ((SkUiVirtualVerticalStackLayoutBase)view)._sizes.FixedExtent = (double)value, forget: true));
 
@@ -183,7 +188,7 @@ public abstract partial class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISk
     public double ItemExtent { get => (double)GetValue(ItemExtentProperty); set => SetValue(ItemExtentProperty, value); }
 
     /// <summary>Bindable property for <see cref="EstimatedItemSize"/>.</summary>
-    public static readonly BindableProperty EstimatedItemSizeProperty = BindableProperty.Create(nameof(EstimatedItemSize), typeof(double), typeof(SkUiVirtualVerticalStackLayoutBase), 0d,
+    public static readonly BindableProperty EstimatedItemSizeProperty = BindableProperty.Create(nameof(EstimatedItemSize), typeof(double), BindableDeclaringType, 0d,
         validateValue: SkUiValidate.NonNegative,
         propertyChanged: (view, _, value) => ((SkUiVirtualVerticalStackLayoutBase)view).OnSizingChanged(() => ((SkUiVirtualVerticalStackLayoutBase)view)._sizes.EstimatedSize = (double)value));
 
@@ -195,7 +200,7 @@ public abstract partial class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISk
     public double EstimatedItemSize { get => (double)GetValue(EstimatedItemSizeProperty); set => SetValue(EstimatedItemSizeProperty, value); }
 
     /// <summary>Bindable property for <see cref="PrefetchFactor"/>.</summary>
-    public static readonly BindableProperty PrefetchFactorProperty = BindableProperty.Create(nameof(PrefetchFactor), typeof(double), typeof(SkUiVirtualVerticalStackLayoutBase), 1d,
+    public static readonly BindableProperty PrefetchFactorProperty = BindableProperty.Create(nameof(PrefetchFactor), typeof(double), BindableDeclaringType, 1d,
         validateValue: SkUiValidate.NonNegative,
         propertyChanged: (view, _, value) => ((SkUiVirtualVerticalStackLayoutBase)view).OnWindowSettingChanged(() => ((SkUiVirtualVerticalStackLayoutBase)view)._prefetchFactor = (double)value));
 
@@ -207,7 +212,7 @@ public abstract partial class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISk
     public double PrefetchFactor { get => (double)GetValue(PrefetchFactorProperty); set => SetValue(PrefetchFactorProperty, value); }
 
     /// <summary>Bindable property for <see cref="PrefetchDistance"/>.</summary>
-    public static readonly BindableProperty PrefetchDistanceProperty = BindableProperty.Create(nameof(PrefetchDistance), typeof(double), typeof(SkUiVirtualVerticalStackLayoutBase), -1d,
+    public static readonly BindableProperty PrefetchDistanceProperty = BindableProperty.Create(nameof(PrefetchDistance), typeof(double), BindableDeclaringType, -1d,
         validateValue: IsValidPrefetchDistance,
         propertyChanged: (view, _, value) => ((SkUiVirtualVerticalStackLayoutBase)view).OnWindowSettingChanged(() => ((SkUiVirtualVerticalStackLayoutBase)view)._prefetchDistance = (double)value));
 
@@ -221,7 +226,7 @@ public abstract partial class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISk
     public double PrefetchDistance { get => (double)GetValue(PrefetchDistanceProperty); set => SetValue(PrefetchDistanceProperty, value); }
 
     /// <summary>Bindable property for <see cref="PrefetchBehindFactor"/>.</summary>
-    public static readonly BindableProperty PrefetchBehindFactorProperty = BindableProperty.Create(nameof(PrefetchBehindFactor), typeof(double), typeof(SkUiVirtualVerticalStackLayoutBase), 0.5,
+    public static readonly BindableProperty PrefetchBehindFactorProperty = BindableProperty.Create(nameof(PrefetchBehindFactor), typeof(double), BindableDeclaringType, 0.5,
         validateValue: SkUiValidate.NonNegative,
         propertyChanged: (view, _, value) => ((SkUiVirtualVerticalStackLayoutBase)view).OnWindowSettingChanged(() => ((SkUiVirtualVerticalStackLayoutBase)view)._prefetchBehindFactor = (double)value));
 
@@ -229,7 +234,7 @@ public abstract partial class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISk
     public double PrefetchBehindFactor { get => (double)GetValue(PrefetchBehindFactorProperty); set => SetValue(PrefetchBehindFactorProperty, value); }
 
     /// <summary>Bindable property for <see cref="ReleaseFactor"/>.</summary>
-    public static readonly BindableProperty ReleaseFactorProperty = BindableProperty.Create(nameof(ReleaseFactor), typeof(double), typeof(SkUiVirtualVerticalStackLayoutBase), 2d,
+    public static readonly BindableProperty ReleaseFactorProperty = BindableProperty.Create(nameof(ReleaseFactor), typeof(double), BindableDeclaringType, 2d,
         validateValue: IsValidReleaseFactor,
         propertyChanged: (view, _, value) => ((SkUiVirtualVerticalStackLayoutBase)view).OnWindowSettingChanged(() => ((SkUiVirtualVerticalStackLayoutBase)view)._releaseFactor = (double)value));
 
@@ -241,7 +246,7 @@ public abstract partial class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISk
     public double ReleaseFactor { get => (double)GetValue(ReleaseFactorProperty); set => SetValue(ReleaseFactorProperty, value); }
 
     /// <summary>Bindable property for <see cref="PrefetchBudget"/>.</summary>
-    public static readonly BindableProperty PrefetchBudgetProperty = BindableProperty.Create(nameof(PrefetchBudget), typeof(TimeSpan?), typeof(SkUiVirtualVerticalStackLayoutBase), null,
+    public static readonly BindableProperty PrefetchBudgetProperty = BindableProperty.Create(nameof(PrefetchBudget), typeof(TimeSpan?), BindableDeclaringType, null,
         validateValue: IsValidPrefetchBudget,
         propertyChanged: (view, _, value) => ((SkUiVirtualVerticalStackLayoutBase)view)._prefetchBudget = (TimeSpan?)value);
 
@@ -307,7 +312,7 @@ public abstract partial class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISk
     }
 
     /// <summary>Bindable property for <see cref="RemainingItemsThreshold"/>.</summary>
-    public static readonly BindableProperty RemainingItemsThresholdProperty = BindableProperty.Create(nameof(RemainingItemsThreshold), typeof(int), typeof(SkUiVirtualVerticalStackLayoutBase), -1,
+    public static readonly BindableProperty RemainingItemsThresholdProperty = BindableProperty.Create(nameof(RemainingItemsThreshold), typeof(int), BindableDeclaringType, -1,
         validateValue: IsValidThreshold,
         propertyChanged: (view, _, value) => ((SkUiVirtualVerticalStackLayoutBase)view).OnRemainingItemsThresholdChanged((int)value));
 
@@ -320,7 +325,7 @@ public abstract partial class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISk
 
     /// <summary>Bindable property for <see cref="RemainingItemsThresholdReachedCommand"/>.</summary>
     public static readonly BindableProperty RemainingItemsThresholdReachedCommandProperty = BindableProperty.Create(nameof(RemainingItemsThresholdReachedCommand),
-        typeof(ICommand), typeof(SkUiVirtualVerticalStackLayoutBase), null);
+        typeof(ICommand), BindableDeclaringType, null);
 
     /// <summary>Runs with <see cref="RemainingItemsThresholdReached"/> (when it can execute).</summary>
     public ICommand? RemainingItemsThresholdReachedCommand
@@ -331,7 +336,7 @@ public abstract partial class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISk
 
     /// <summary>Bindable property for <see cref="RemainingItemsThresholdReachedCommandParameter"/>.</summary>
     public static readonly BindableProperty RemainingItemsThresholdReachedCommandParameterProperty = BindableProperty.Create(nameof(RemainingItemsThresholdReachedCommandParameter),
-        typeof(object), typeof(SkUiVirtualVerticalStackLayoutBase), null);
+        typeof(object), BindableDeclaringType, null);
 
     /// <summary>The parameter of <see cref="RemainingItemsThresholdReachedCommand"/>.</summary>
     public object? RemainingItemsThresholdReachedCommandParameter

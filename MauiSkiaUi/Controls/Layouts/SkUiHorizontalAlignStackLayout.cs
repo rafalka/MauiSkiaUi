@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace MauiSkiaUi;
 
 /// <summary>
@@ -11,18 +13,22 @@ namespace MauiSkiaUi;
 /// </summary>
 public class SkUiHorizontalAlignStackLayout : SkUiLayout
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiHorizontalAlignStackLayout);
+
     private double _spacing;
     private SkUiCenterStrategy _centerStrategy;
     private SkUiAlignStackState _state;
 
     /// <summary>Bindable gap between children in DIPs (also the least gap between the sides and the centered children).</summary>
-    public static readonly BindableProperty SpacingProperty = BindableProperty.Create(nameof(Spacing), typeof(double), typeof(SkUiHorizontalAlignStackLayout), 0d,
+    public static readonly BindableProperty SpacingProperty = BindableProperty.Create(nameof(Spacing), typeof(double), BindableDeclaringType, 0d,
         validateValue: SkUiValidate.NonNegative,
         propertyChanged: (view, _, value) => ((SkUiHorizontalAlignStackLayout)view).OnSpacingChanged((double)value));
 
     /// <summary>Bindable placement of the centered children; default <see cref="SkUiCenterStrategy.Parent"/>.</summary>
     public static readonly BindableProperty CenterStrategyProperty = BindableProperty.Create(nameof(CenterStrategy), typeof(SkUiCenterStrategy),
-        typeof(SkUiHorizontalAlignStackLayout), SkUiCenterStrategy.Parent,
+        BindableDeclaringType, SkUiCenterStrategy.Parent,
         validateValue: SkUiValidate.CenterStrategy,
         propertyChanged: (view, _, value) => ((SkUiHorizontalAlignStackLayout)view).OnCenterStrategyChanged((SkUiCenterStrategy)value));
 

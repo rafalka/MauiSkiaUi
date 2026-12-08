@@ -1,4 +1,5 @@
 using System.Windows.Input;
+using System.Diagnostics.CodeAnalysis;
 
 namespace MauiSkiaUi;
 
@@ -11,46 +12,50 @@ namespace MauiSkiaUi;
 /// </summary>
 public class SkUiEntry : SkUiInputView
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiEntry);
+
     /// <summary>Creates an empty entry.</summary>
     public SkUiEntry()
     {
     }
 
     /// <summary>Bindable property for <see cref="IsPassword"/>.</summary>
-    public static readonly BindableProperty IsPasswordProperty = BindableProperty.Create(nameof(IsPassword), typeof(bool), typeof(SkUiEntry), false,
+    public static readonly BindableProperty IsPasswordProperty = BindableProperty.Create(nameof(IsPassword), typeof(bool), BindableDeclaringType, false,
         propertyChanged: (view, _, value) => ((SkUiEntry)view).OnIsPasswordChanged((bool)value));
 
     /// <summary>Bindable property for <see cref="IsPasswordRevealed"/>.</summary>
-    public static readonly BindableProperty IsPasswordRevealedProperty = BindableProperty.Create(nameof(IsPasswordRevealed), typeof(bool), typeof(SkUiEntry), false,
+    public static readonly BindableProperty IsPasswordRevealedProperty = BindableProperty.Create(nameof(IsPasswordRevealed), typeof(bool), BindableDeclaringType, false,
         BindingMode.TwoWay, propertyChanged: (view, _, value) => ((SkUiEntry)view).Model.SetPasswordRevealed((bool)value));
 
     /// <summary>Bindable property for <see cref="ShowsPasswordRevealButton"/>.</summary>
     public static readonly BindableProperty ShowsPasswordRevealButtonProperty = BindableProperty.Create(nameof(ShowsPasswordRevealButton), typeof(bool),
-        typeof(SkUiEntry), false, propertyChanged: (view, _, value) => ((SkUiEntry)view).Model.SetShowsPasswordRevealButton((bool)value));
+        BindableDeclaringType, false, propertyChanged: (view, _, value) => ((SkUiEntry)view).Model.SetShowsPasswordRevealButton((bool)value));
 
     /// <summary>Bindable property for <see cref="HidesPasswordOnUnfocus"/>.</summary>
     public static readonly BindableProperty HidesPasswordOnUnfocusProperty = BindableProperty.Create(nameof(HidesPasswordOnUnfocus), typeof(bool),
-        typeof(SkUiEntry), true, propertyChanged: (view, _, value) => ((SkUiEntry)view).Model.HidesPasswordOnUnfocus = (bool)value);
+        BindableDeclaringType, true, propertyChanged: (view, _, value) => ((SkUiEntry)view).Model.HidesPasswordOnUnfocus = (bool)value);
 
     /// <summary>Bindable property for <see cref="PasswordRevealMode"/>.</summary>
     public static readonly BindableProperty PasswordRevealModeProperty = BindableProperty.Create(nameof(PasswordRevealMode), typeof(SkUiPasswordRevealMode),
-        typeof(SkUiEntry), SkUiPasswordRevealMode.Toggle,
+        BindableDeclaringType, SkUiPasswordRevealMode.Toggle,
         validateValue: (_, value) => Enum.IsDefined((SkUiPasswordRevealMode)value),
         propertyChanged: (view, _, value) => ((SkUiEntry)view).Model.PasswordRevealMode = (SkUiPasswordRevealMode)value);
 
     /// <summary>Bindable property for <see cref="ReturnType"/>.</summary>
-    public static readonly BindableProperty ReturnTypeProperty = BindableProperty.Create(nameof(ReturnType), typeof(ReturnType), typeof(SkUiEntry), ReturnType.Default,
+    public static readonly BindableProperty ReturnTypeProperty = BindableProperty.Create(nameof(ReturnType), typeof(ReturnType), BindableDeclaringType, ReturnType.Default,
         validateValue: (_, value) => Enum.IsDefined((ReturnType)value),
         propertyChanged: (view, _, value) => ((SkUiEntry)view).ApplyOptions(model => model.ReturnType = (ReturnType)value));
 
     /// <summary>Bindable property for <see cref="ReturnCommand"/>.</summary>
-    public static readonly BindableProperty ReturnCommandProperty = BindableProperty.Create(nameof(ReturnCommand), typeof(ICommand), typeof(SkUiEntry));
+    public static readonly BindableProperty ReturnCommandProperty = BindableProperty.Create(nameof(ReturnCommand), typeof(ICommand), BindableDeclaringType);
 
     /// <summary>Bindable property for <see cref="ReturnCommandParameter"/>.</summary>
-    public static readonly BindableProperty ReturnCommandParameterProperty = BindableProperty.Create(nameof(ReturnCommandParameter), typeof(object), typeof(SkUiEntry));
+    public static readonly BindableProperty ReturnCommandParameterProperty = BindableProperty.Create(nameof(ReturnCommandParameter), typeof(object), BindableDeclaringType);
 
     /// <summary>Bindable property for <see cref="ClearButtonVisibility"/>.</summary>
-    public static readonly BindableProperty ClearButtonVisibilityProperty = BindableProperty.Create(nameof(ClearButtonVisibility), typeof(ClearButtonVisibility), typeof(SkUiEntry),
+    public static readonly BindableProperty ClearButtonVisibilityProperty = BindableProperty.Create(nameof(ClearButtonVisibility), typeof(ClearButtonVisibility), BindableDeclaringType,
         ClearButtonVisibility.Never,
         validateValue: (_, value) => Enum.IsDefined((ClearButtonVisibility)value),
         propertyChanged: (view, _, value) => ((SkUiEntry)view).Apply(model => model.ClearButtonVisibility = (ClearButtonVisibility)value));

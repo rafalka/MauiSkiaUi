@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using MauiSkiaUi.Rendering;
+using System.Diagnostics.CodeAnalysis;
 
 namespace MauiSkiaUi;
 
@@ -27,6 +28,10 @@ internal interface ISkUiScrollListener
 /// </summary>
 public class SkUiScrollView : SkUiContentView, ISkUiScrollHost, ISkUiViewportInsets, ISkUiScrollEffectSource
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiScrollView);
+
     ISkUiScrollHost? ISkUiScrollEffectSource.ScrollEffectHost => this;
 
 
@@ -71,7 +76,7 @@ public class SkUiScrollView : SkUiContentView, ISkUiScrollHost, ISkUiViewportIns
     double ISkUiScrollHost.KeyboardInset { get => KeyboardInset; set => KeyboardInset = value; }
 
     /// <summary>Bindable enabled scroll axes.</summary>
-    public static readonly BindableProperty OrientationProperty = BindableProperty.Create(nameof(Orientation), typeof(ScrollOrientation), typeof(SkUiScrollView), ScrollOrientation.Vertical,
+    public static readonly BindableProperty OrientationProperty = BindableProperty.Create(nameof(Orientation), typeof(ScrollOrientation), BindableDeclaringType, ScrollOrientation.Vertical,
         validateValue: (_, value) => Enum.IsDefined((ScrollOrientation)value),
         propertyChanged: (view, _, value) => ((SkUiScrollView)view).OnOrientationChanged((ScrollOrientation)value));
     /// <summary>Enabled axes; Neither disables scrolling.</summary>
@@ -93,13 +98,13 @@ public class SkUiScrollView : SkUiContentView, ISkUiScrollHost, ISkUiViewportIns
 
     /// <summary>Bindable property for <see cref="HorizontalScrollBarVisibility"/>.</summary>
     public static readonly BindableProperty HorizontalScrollBarVisibilityProperty = BindableProperty.Create(nameof(HorizontalScrollBarVisibility),
-        typeof(ScrollBarVisibility), typeof(SkUiScrollView), ScrollBarVisibility.Default,
+        typeof(ScrollBarVisibility), BindableDeclaringType, ScrollBarVisibility.Default,
         validateValue: (_, value) => Enum.IsDefined((ScrollBarVisibility)value),
         propertyChanged: (view, _, value) => ((SkUiScrollView)view).OnScrollBarVisibilityChanged(horizontal: true, (ScrollBarVisibility)value));
 
     /// <summary>Bindable property for <see cref="VerticalScrollBarVisibility"/>.</summary>
     public static readonly BindableProperty VerticalScrollBarVisibilityProperty = BindableProperty.Create(nameof(VerticalScrollBarVisibility),
-        typeof(ScrollBarVisibility), typeof(SkUiScrollView), ScrollBarVisibility.Default,
+        typeof(ScrollBarVisibility), BindableDeclaringType, ScrollBarVisibility.Default,
         validateValue: (_, value) => Enum.IsDefined((ScrollBarVisibility)value),
         propertyChanged: (view, _, value) => ((SkUiScrollView)view).OnScrollBarVisibilityChanged(horizontal: false, (ScrollBarVisibility)value));
 
@@ -123,7 +128,7 @@ public class SkUiScrollView : SkUiContentView, ISkUiScrollHost, ISkUiViewportIns
 
     /// <summary>Bindable property for <see cref="Overscroll"/>.</summary>
     public static readonly BindableProperty OverscrollProperty = BindableProperty.Create(nameof(Overscroll), typeof(SkUiOverscrollMode),
-        typeof(SkUiScrollView), SkUiOverscrollMode.Default,
+        BindableDeclaringType, SkUiOverscrollMode.Default,
         validateValue: (_, value) => Enum.IsDefined((SkUiOverscrollMode)value),
         propertyChanged: (view, _, value) => ((SkUiScrollView)view).OnOverscrollChanged((SkUiOverscrollMode)value));
 
@@ -140,7 +145,7 @@ public class SkUiScrollView : SkUiContentView, ISkUiScrollHost, ISkUiViewportIns
 
     /// <summary>Bindable property for <see cref="PullEdges"/>.</summary>
     public static readonly BindableProperty PullEdgesProperty = BindableProperty.Create(nameof(PullEdges), typeof(SkUiScrollEdges),
-        typeof(SkUiScrollView), SkUiScrollEdges.None,
+        BindableDeclaringType, SkUiScrollEdges.None,
         validateValue: (_, value) => ((SkUiScrollEdges)value & ~SkUiScrollEdges.All) == 0,
         propertyChanged: (view, _, value) => ((SkUiScrollView)view).Scroller.PullEdges = (SkUiScrollEdges)value);
 
@@ -178,7 +183,7 @@ public class SkUiScrollView : SkUiContentView, ISkUiScrollHost, ISkUiViewportIns
 
     /// <summary>Bindable property for <see cref="ViewportInsets"/>.</summary>
     public static readonly BindableProperty ViewportInsetsProperty = BindableProperty.Create(nameof(ViewportInsets), typeof(Thickness),
-        typeof(SkUiScrollView), default(Thickness),
+        BindableDeclaringType, default(Thickness),
         validateValue: SkUiValidate.ThicknessValue,
         propertyChanged: (view, _, value) => ((SkUiScrollView)view).OnViewportInsetsChanged((Thickness)value));
 
@@ -244,13 +249,13 @@ public class SkUiScrollView : SkUiContentView, ISkUiScrollHost, ISkUiViewportIns
 
     /// <summary>Bindable property for <see cref="SnapPointsType"/>.</summary>
     public static readonly BindableProperty SnapPointsTypeProperty = BindableProperty.Create(nameof(SnapPointsType), typeof(SnapPointsType),
-        typeof(SkUiScrollView), SnapPointsType.None,
+        BindableDeclaringType, SnapPointsType.None,
         validateValue: (_, value) => Enum.IsDefined((SnapPointsType)value),
         propertyChanged: (view, _, value) => ((SkUiScrollView)view).Scroller.SnapPointsType = (SnapPointsType)value);
 
     /// <summary>Bindable property for <see cref="SnapPointsAlignment"/>.</summary>
     public static readonly BindableProperty SnapPointsAlignmentProperty = BindableProperty.Create(nameof(SnapPointsAlignment), typeof(SnapPointsAlignment),
-        typeof(SkUiScrollView), SnapPointsAlignment.Start,
+        BindableDeclaringType, SnapPointsAlignment.Start,
         validateValue: (_, value) => Enum.IsDefined((SnapPointsAlignment)value),
         propertyChanged: (view, _, value) => ((SkUiScrollView)view).Scroller.SnapPointsAlignment = (SnapPointsAlignment)value);
 

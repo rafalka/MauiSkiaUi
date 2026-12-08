@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using MauiSkiaUi.Rendering;
 using Microsoft.Maui.Converters;
+using System.Diagnostics.CodeAnalysis;
 
 namespace MauiSkiaUi;
 
@@ -29,6 +30,10 @@ namespace MauiSkiaUi;
 [ContentProperty(nameof(Content))]
 public class SkUiShimmer : SkUiContentView, ISkUiShimmer
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiShimmer);
+
     private SkUiContentSlot? _skeletonSlot;
     /// <summary>Created on first use (as <see cref="Styles"/>): property callbacks can run before the constructor (see <see cref="SkUiView.StyledOr{T}"/>).</summary>
     private SkUiContentSlot SkeletonSlot => _skeletonSlot ??= new SkUiContentSlot(this, SkeletonContentProperty, SkeletonContentTemplateProperty);
@@ -42,7 +47,7 @@ public class SkUiShimmer : SkUiContentView, ISkUiShimmer
 
     /// <summary>Bindable <see cref="SkeletonContent"/>.</summary>
     public static readonly BindableProperty SkeletonContentProperty = BindableProperty.Create(
-        nameof(SkeletonContent), typeof(ISkUiView), typeof(SkUiShimmer), null,
+        nameof(SkeletonContent), typeof(ISkUiView), BindableDeclaringType, null,
         validateValue: (bindable, value) =>
         {
             if (value is ISkUiView child && !ReferenceEquals(((SkUiShimmer)bindable).SkeletonContent, child))
@@ -53,7 +58,7 @@ public class SkUiShimmer : SkUiContentView, ISkUiShimmer
 
     /// <summary>Bindable <see cref="SkeletonContentTemplate"/>.</summary>
     public static readonly BindableProperty SkeletonContentTemplateProperty = BindableProperty.Create(
-        nameof(SkeletonContentTemplate), typeof(DataTemplate), typeof(SkUiShimmer), null,
+        nameof(SkeletonContentTemplate), typeof(DataTemplate), BindableDeclaringType, null,
         propertyChanged: (bindable, _, _) => ((SkUiShimmer)bindable).OnSkeletonContentTemplateChanged());
 
     /// <summary>
@@ -61,7 +66,7 @@ public class SkUiShimmer : SkUiContentView, ISkUiShimmer
     /// its own bones). XAML: <c>sk:SkUiShimmer.Skeleton="Keep"</c>.
     /// </summary>
     public static readonly BindableProperty SkeletonProperty = BindableProperty.CreateAttached(
-        "Skeleton", typeof(SkUiSkeleton), typeof(SkUiShimmer), SkUiSkeleton.Default,
+        "Skeleton", typeof(SkUiSkeleton), BindableDeclaringType, SkUiSkeleton.Default,
         validateValue: (_, value) => Enum.IsDefined((SkUiSkeleton)value),
         propertyChanged: (bindable, _, newValue) =>
         {
@@ -74,7 +79,7 @@ public class SkUiShimmer : SkUiContentView, ISkUiShimmer
     /// as that many lines of its font (default 1; 0: none, the label keeps its size).
     /// </summary>
     public static readonly BindableProperty SkeletonLinesProperty = BindableProperty.CreateAttached(
-        "SkeletonLines", typeof(int), typeof(SkUiShimmer), 1,
+        "SkeletonLines", typeof(int), BindableDeclaringType, 1,
         validateValue: (_, value) => (int)value >= 0,
         propertyChanged: (bindable, _, _) =>
         {
@@ -87,7 +92,7 @@ public class SkUiShimmer : SkUiContentView, ISkUiShimmer
     /// made from its item template without an item (default -1: enough rows to fill it; 0: none, its empty view shows).
     /// </summary>
     public static readonly BindableProperty SkeletonItemCountProperty = BindableProperty.CreateAttached(
-        "SkeletonItemCount", typeof(int), typeof(SkUiShimmer), -1,
+        "SkeletonItemCount", typeof(int), BindableDeclaringType, -1,
         validateValue: (_, value) => (int)value >= -1,
         propertyChanged: (bindable, _, _) =>
         {
@@ -126,69 +131,69 @@ public class SkUiShimmer : SkUiContentView, ISkUiShimmer
     }
 
     /// <summary>Bindable <see cref="IsLoading"/>.</summary>
-    public static readonly BindableProperty IsLoadingProperty = BindableProperty.Create(nameof(IsLoading), typeof(bool), typeof(SkUiShimmer), true,
+    public static readonly BindableProperty IsLoadingProperty = BindableProperty.Create(nameof(IsLoading), typeof(bool), BindableDeclaringType, true,
         propertyChanged: (bindable, _, newValue) => ((SkUiShimmer)bindable).OnIsLoadingChanged((bool)newValue));
 
     /// <summary>Bindable <see cref="Effect"/>.</summary>
-    public static readonly BindableProperty EffectProperty = BindableProperty.Create(nameof(Effect), typeof(SkUiShimmerEffect), typeof(SkUiShimmer), SkUiShimmerEffect.Wave,
+    public static readonly BindableProperty EffectProperty = BindableProperty.Create(nameof(Effect), typeof(SkUiShimmerEffect), BindableDeclaringType, SkUiShimmerEffect.Wave,
         validateValue: (_, value) => Enum.IsDefined((SkUiShimmerEffect)value),
         propertyChanged: (bindable, _, newValue) => ((SkUiShimmer)bindable).UpdateSettings(settings => settings with { Effect = (SkUiShimmerEffect)newValue }));
 
     /// <summary>Bindable <see cref="Mode"/>.</summary>
-    public static readonly BindableProperty ModeProperty = BindableProperty.Create(nameof(Mode), typeof(SkUiShimmerMode), typeof(SkUiShimmer), SkUiShimmerMode.Silhouette,
+    public static readonly BindableProperty ModeProperty = BindableProperty.Create(nameof(Mode), typeof(SkUiShimmerMode), BindableDeclaringType, SkUiShimmerMode.Silhouette,
         validateValue: (_, value) => Enum.IsDefined((SkUiShimmerMode)value),
         propertyChanged: (bindable, _, newValue) => ((SkUiShimmer)bindable).UpdateSettings(settings => settings with { Mode = (SkUiShimmerMode)newValue }));
 
     /// <summary>Bindable <see cref="BoneColor"/>.</summary>
-    public static readonly BindableProperty BoneColorProperty = BindableProperty.Create(nameof(BoneColor), typeof(Color), typeof(SkUiShimmer), null,
+    public static readonly BindableProperty BoneColorProperty = BindableProperty.Create(nameof(BoneColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (bindable, _, newValue) => ((SkUiShimmer)bindable).UpdateSettings(settings => settings with { BoneColor = (Color?)newValue }));
 
     /// <summary>Bindable <see cref="HighlightColor"/>.</summary>
-    public static readonly BindableProperty HighlightColorProperty = BindableProperty.Create(nameof(HighlightColor), typeof(Color), typeof(SkUiShimmer), null,
+    public static readonly BindableProperty HighlightColorProperty = BindableProperty.Create(nameof(HighlightColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (bindable, _, newValue) => ((SkUiShimmer)bindable).UpdateSettings(settings => settings with { HighlightColor = (Color?)newValue }));
 
     /// <summary>Bindable <see cref="WaveWidth"/>.</summary>
-    public static readonly BindableProperty WaveWidthProperty = BindableProperty.Create(nameof(WaveWidth), typeof(double), typeof(SkUiShimmer), SkUiShimmerSettings.DefaultWaveWidth,
+    public static readonly BindableProperty WaveWidthProperty = BindableProperty.Create(nameof(WaveWidth), typeof(double), BindableDeclaringType, SkUiShimmerSettings.DefaultWaveWidth,
         validateValue: (_, value) => SkUiShimmerSettings.IsValidWaveWidth((double)value),
         propertyChanged: (bindable, _, newValue) => ((SkUiShimmer)bindable).UpdateSettings(settings => settings with { WaveWidth = (double)newValue }));
 
     /// <summary>Bindable <see cref="WaveDirection"/>.</summary>
-    public static readonly BindableProperty WaveDirectionProperty = BindableProperty.Create(nameof(WaveDirection), typeof(SkUiShimmerWaveDirection), typeof(SkUiShimmer), SkUiShimmerWaveDirection.Default,
+    public static readonly BindableProperty WaveDirectionProperty = BindableProperty.Create(nameof(WaveDirection), typeof(SkUiShimmerWaveDirection), BindableDeclaringType, SkUiShimmerWaveDirection.Default,
         validateValue: (_, value) => Enum.IsDefined((SkUiShimmerWaveDirection)value),
         propertyChanged: (bindable, _, newValue) => ((SkUiShimmer)bindable).UpdateSettings(settings => settings with { WaveDirection = (SkUiShimmerWaveDirection)newValue }));
 
     /// <summary>Bindable <see cref="WaveRegion"/>.</summary>
-    public static readonly BindableProperty WaveRegionProperty = BindableProperty.Create(nameof(WaveRegion), typeof(SkUiShimmerWaveRegion), typeof(SkUiShimmer), SkUiShimmerWaveRegion.Shimmer,
+    public static readonly BindableProperty WaveRegionProperty = BindableProperty.Create(nameof(WaveRegion), typeof(SkUiShimmerWaveRegion), BindableDeclaringType, SkUiShimmerWaveRegion.Shimmer,
         validateValue: (_, value) => Enum.IsDefined((SkUiShimmerWaveRegion)value),
         propertyChanged: (bindable, _, newValue) => ((SkUiShimmer)bindable).UpdateSettings(settings => settings with { WaveRegion = (SkUiShimmerWaveRegion)newValue }));
 
     /// <summary>Bindable <see cref="Duration"/>.</summary>
-    public static readonly BindableProperty DurationProperty = BindableProperty.Create(nameof(Duration), typeof(double), typeof(SkUiShimmer), SkUiShimmerSettings.DefaultDuration,
+    public static readonly BindableProperty DurationProperty = BindableProperty.Create(nameof(Duration), typeof(double), BindableDeclaringType, SkUiShimmerSettings.DefaultDuration,
         validateValue: (_, value) => SkUiShimmerSettings.IsValidDuration((double)value),
         propertyChanged: (bindable, _, newValue) => ((SkUiShimmer)bindable).UpdateSettings(settings => settings with { Duration = (double)newValue }));
 
     /// <summary>Bindable <see cref="RepeatMode"/>.</summary>
-    public static readonly BindableProperty RepeatModeProperty = BindableProperty.Create(nameof(RepeatMode), typeof(SkUiShimmerRepeatMode), typeof(SkUiShimmer), SkUiShimmerRepeatMode.Default,
+    public static readonly BindableProperty RepeatModeProperty = BindableProperty.Create(nameof(RepeatMode), typeof(SkUiShimmerRepeatMode), BindableDeclaringType, SkUiShimmerRepeatMode.Default,
         validateValue: (_, value) => Enum.IsDefined((SkUiShimmerRepeatMode)value),
         propertyChanged: (bindable, _, newValue) => ((SkUiShimmer)bindable).UpdateSettings(settings => settings with { RepeatMode = (SkUiShimmerRepeatMode)newValue }));
 
     /// <summary>Bindable <see cref="Easing"/>.</summary>
-    public static readonly BindableProperty EasingProperty = BindableProperty.Create(nameof(Easing), typeof(Easing), typeof(SkUiShimmer), null,
+    public static readonly BindableProperty EasingProperty = BindableProperty.Create(nameof(Easing), typeof(Easing), BindableDeclaringType, null,
         propertyChanged: (bindable, _, newValue) => ((SkUiShimmer)bindable).UpdateSettings(settings => settings with { Easing = (Easing?)newValue }));
 
     /// <summary>Bindable <see cref="PulseOpacity"/>.</summary>
-    public static readonly BindableProperty PulseOpacityProperty = BindableProperty.Create(nameof(PulseOpacity), typeof(double), typeof(SkUiShimmer), SkUiShimmerSettings.DefaultPulseOpacity,
+    public static readonly BindableProperty PulseOpacityProperty = BindableProperty.Create(nameof(PulseOpacity), typeof(double), BindableDeclaringType, SkUiShimmerSettings.DefaultPulseOpacity,
         validateValue: (_, value) => SkUiShimmerSettings.IsValidPulseOpacity((double)value),
         propertyChanged: (bindable, _, newValue) => ((SkUiShimmer)bindable).UpdateSettings(settings => settings with { PulseOpacity = (double)newValue }));
 
     /// <summary>Bindable <see cref="BeforeStateChangeAnimation"/> (XAML: <c>"FadeOut"</c>).</summary>
     public static readonly BindableProperty BeforeStateChangeAnimationProperty = BindableProperty.Create(
-        nameof(BeforeStateChangeAnimation), typeof(SkUiViewAnimation), typeof(SkUiShimmer), null,
+        nameof(BeforeStateChangeAnimation), typeof(SkUiViewAnimation), BindableDeclaringType, null,
         propertyChanged: (_, _, newValue) => (newValue as SkUiViewAnimation)?.Freeze());
 
     /// <summary>Bindable <see cref="AfterStateChangeAnimation"/> (XAML: <c>"FadeIn"</c>).</summary>
     public static readonly BindableProperty AfterStateChangeAnimationProperty = BindableProperty.Create(
-        nameof(AfterStateChangeAnimation), typeof(SkUiViewAnimation), typeof(SkUiShimmer), null,
+        nameof(AfterStateChangeAnimation), typeof(SkUiViewAnimation), BindableDeclaringType, null,
         propertyChanged: (_, _, newValue) => (newValue as SkUiViewAnimation)?.Freeze());
 
     /// <summary>Creates a loading shimmer (it shows its skeleton until <see cref="IsLoading"/> is set to <c>false</c>).</summary>

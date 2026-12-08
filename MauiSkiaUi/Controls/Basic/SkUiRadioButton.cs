@@ -19,6 +19,10 @@ namespace MauiSkiaUi;
 [ContentProperty(nameof(Content))]
 public class SkUiRadioButton : SkUiToggleControl, ISkUiFontElement, ISkUiTemplatedContent, ISkUiPadded
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiRadioButton);
+
     /// <summary>Bindable property for <see cref="CascadeInputTransparent"/>.</summary>
     public static readonly BindableProperty CascadeInputTransparentProperty = CascadeInputTransparentShared;
 
@@ -58,16 +62,16 @@ public class SkUiRadioButton : SkUiToggleControl, ISkUiFontElement, ISkUiTemplat
     private List<SkUiContentPresenter>? _presenters;
 
     /// <summary>Bindable dot/ring color while checked.</summary>
-    public static readonly BindableProperty ColorProperty = BindableProperty.Create(nameof(Color), typeof(Color), typeof(SkUiRadioButton), null,
+    public static readonly BindableProperty ColorProperty = BindableProperty.Create(nameof(Color), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiRadioButton)view).OnColorChanged((Color?)value));
     /// <summary>Bindable <see cref="GroupName"/>.</summary>
-    public static readonly BindableProperty GroupNameProperty = BindableProperty.Create(nameof(GroupName), typeof(string), typeof(SkUiRadioButton), null,
+    public static readonly BindableProperty GroupNameProperty = BindableProperty.Create(nameof(GroupName), typeof(string), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiRadioButton)view).OnGroupNameChanged((string?)value));
     /// <summary>Bindable <see cref="Value"/>.</summary>
-    public static readonly BindableProperty ValueProperty = BindableProperty.Create(nameof(Value), typeof(object), typeof(SkUiRadioButton), null,
+    public static readonly BindableProperty ValueProperty = BindableProperty.Create(nameof(Value), typeof(object), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiRadioButton)view).OnValueChanged(value));
     /// <summary>Bindable <see cref="Content"/>.</summary>
-    public static readonly BindableProperty ContentProperty = BindableProperty.Create(nameof(Content), typeof(object), typeof(SkUiRadioButton), null,
+    public static readonly BindableProperty ContentProperty = BindableProperty.Create(nameof(Content), typeof(object), BindableDeclaringType, null,
         validateValue: (bindable, value) =>
         {
             var radio = (SkUiRadioButton)bindable;
@@ -77,46 +81,46 @@ public class SkUiRadioButton : SkUiToggleControl, ISkUiFontElement, ISkUiTemplat
         },
         propertyChanged: (view, _, value) => ((SkUiRadioButton)view).OnContentChanged(value));
     /// <summary>Bindable <see cref="TextColor"/>.</summary>
-    public static readonly BindableProperty TextColorProperty = BindableProperty.Create(nameof(TextColor), typeof(Color), typeof(SkUiRadioButton), null,
+    public static readonly BindableProperty TextColorProperty = BindableProperty.Create(nameof(TextColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiRadioButton)view).OnTextColorChanged((Color?)value));
     /// <summary>Bindable <see cref="FontSize"/>.</summary>
-    public static readonly BindableProperty FontSizeProperty = BindableProperty.Create(nameof(FontSize), typeof(double), typeof(SkUiRadioButton), 0d, defaultValueCreator: _ => SkUiLook.Current.DefaultFontSize,
+    public static readonly BindableProperty FontSizeProperty = BindableProperty.Create(nameof(FontSize), typeof(double), BindableDeclaringType, 0d, defaultValueCreator: _ => SkUiLook.Current.DefaultFontSize,
         validateValue: SkUiValidate.FinitePositive,
         propertyChanged: (view, _, value) => ((SkUiRadioButton)view).OnTextStyleChanged(radio => radio._fontSize = view.IsSet(FontSizeProperty) ? (double)value : double.NaN));
     /// <summary>Bindable <see cref="FontAutoScalingEnabled"/>.</summary>
-    public static readonly BindableProperty FontAutoScalingEnabledProperty = BindableProperty.Create(nameof(FontAutoScalingEnabled), typeof(bool), typeof(SkUiRadioButton), true,
+    public static readonly BindableProperty FontAutoScalingEnabledProperty = BindableProperty.Create(nameof(FontAutoScalingEnabled), typeof(bool), BindableDeclaringType, true,
         propertyChanged: (view, _, value) => ((SkUiRadioButton)view).OnTextStyleChanged(radio => radio._fontAutoScalingEnabled = (bool)value));
     /// <summary>Bindable <see cref="FontFamily"/>.</summary>
-    public static readonly BindableProperty FontFamilyProperty = BindableProperty.Create(nameof(FontFamily), typeof(string), typeof(SkUiRadioButton), null,
+    public static readonly BindableProperty FontFamilyProperty = BindableProperty.Create(nameof(FontFamily), typeof(string), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiRadioButton)view).OnTextStyleChanged(radio => radio._fontFamily = (string?)value));
     /// <summary>Bindable <see cref="FontAttributes"/>.</summary>
-    public static readonly BindableProperty FontAttributesProperty = BindableProperty.Create(nameof(FontAttributes), typeof(FontAttributes), typeof(SkUiRadioButton), FontAttributes.None,
+    public static readonly BindableProperty FontAttributesProperty = BindableProperty.Create(nameof(FontAttributes), typeof(FontAttributes), BindableDeclaringType, FontAttributes.None,
         validateValue: SkUiValidate.Flags<FontAttributes>,
         propertyChanged: (view, _, value) => ((SkUiRadioButton)view).OnTextStyleChanged(radio => radio._fontAttributes = (FontAttributes)value));
     /// <summary>Bindable <see cref="CharacterSpacing"/>.</summary>
-    public static readonly BindableProperty CharacterSpacingProperty = BindableProperty.Create(nameof(CharacterSpacing), typeof(double), typeof(SkUiRadioButton), 0d,
+    public static readonly BindableProperty CharacterSpacingProperty = BindableProperty.Create(nameof(CharacterSpacing), typeof(double), BindableDeclaringType, 0d,
         validateValue: SkUiValidate.Finite,
         propertyChanged: (view, _, value) => ((SkUiRadioButton)view).OnTextStyleChanged(radio => radio._characterSpacing = (double)value));
     /// <summary>Bindable <see cref="TextTransform"/>.</summary>
-    public static readonly BindableProperty TextTransformProperty = BindableProperty.Create(nameof(TextTransform), typeof(TextTransform), typeof(SkUiRadioButton), TextTransform.Default,
+    public static readonly BindableProperty TextTransformProperty = BindableProperty.Create(nameof(TextTransform), typeof(TextTransform), BindableDeclaringType, TextTransform.Default,
         validateValue: SkUiValidate.Defined<TextTransform>,
         propertyChanged: (view, _, value) => ((SkUiRadioButton)view).OnTextStyleChanged(radio => radio._textTransform = (TextTransform)value));
     /// <summary>Bindable <see cref="BorderColor"/>.</summary>
-    public static readonly BindableProperty BorderColorProperty = BindableProperty.Create(nameof(BorderColor), typeof(Color), typeof(SkUiRadioButton), null,
+    public static readonly BindableProperty BorderColorProperty = BindableProperty.Create(nameof(BorderColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiRadioButton)view).OnBorderColorChanged((Color?)value));
     /// <summary>Bindable <see cref="BorderWidth"/>.</summary>
-    public static readonly BindableProperty BorderWidthProperty = BindableProperty.Create(nameof(BorderWidth), typeof(double), typeof(SkUiRadioButton), 0d,
+    public static readonly BindableProperty BorderWidthProperty = BindableProperty.Create(nameof(BorderWidth), typeof(double), BindableDeclaringType, 0d,
         validateValue: SkUiValidate.NonNegative,
         propertyChanged: (view, _, value) => ((SkUiRadioButton)view).OnBorderWidthChanged((double)value));
     /// <summary>Bindable <see cref="CornerRadius"/>.</summary>
-    public static readonly BindableProperty CornerRadiusProperty = BindableProperty.Create(nameof(CornerRadius), typeof(int), typeof(SkUiRadioButton), 0,
+    public static readonly BindableProperty CornerRadiusProperty = BindableProperty.Create(nameof(CornerRadius), typeof(int), BindableDeclaringType, 0,
         validateValue: SkUiValidate.NonNegative,
         propertyChanged: (view, _, value) => ((SkUiRadioButton)view).OnCornerRadiusChanged((int)value));
     /// <summary>Bindable <see cref="Padding"/>.</summary>
-    public static readonly BindableProperty PaddingProperty = BindableProperty.Create(nameof(Padding), typeof(Thickness), typeof(SkUiRadioButton), default(Thickness),
+    public static readonly BindableProperty PaddingProperty = BindableProperty.Create(nameof(Padding), typeof(Thickness), BindableDeclaringType, default(Thickness),
         propertyChanged: (view, _, value) => ((SkUiRadioButton)view).OnPaddingChanged((Thickness)value));
     /// <summary>Bindable <see cref="ControlTemplate"/>.</summary>
-    public static readonly BindableProperty ControlTemplateProperty = BindableProperty.Create(nameof(ControlTemplate), typeof(ControlTemplate), typeof(SkUiRadioButton), null,
+    public static readonly BindableProperty ControlTemplateProperty = BindableProperty.Create(nameof(ControlTemplate), typeof(ControlTemplate), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiRadioButton)view).OnControlTemplateChanged((ControlTemplate?)value));
 
     /// <summary>Ring/dot color while checked.</summary>

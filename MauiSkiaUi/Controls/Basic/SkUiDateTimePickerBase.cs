@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace MauiSkiaUi;
 
 /// <summary>
@@ -21,6 +23,10 @@ namespace MauiSkiaUi;
 /// </remarks>
 public abstract class SkUiDateTimePickerBase : SkUiPickerBase
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiDateTimePickerBase);
+
     private SkUiDateTimeModel? _dates;
 
     private protected SkUiDateTimePickerBase() { }
@@ -48,20 +54,20 @@ public abstract class SkUiDateTimePickerBase : SkUiPickerBase
     private protected abstract void ChooseValue(DateTime? value);
 
     /// <summary>Bindable property for <see cref="WheelFormat"/>.</summary>
-    public static readonly BindableProperty WheelFormatProperty = BindableProperty.Create(nameof(WheelFormat), typeof(string), typeof(SkUiDateTimePickerBase), null,
+    public static readonly BindableProperty WheelFormatProperty = BindableProperty.Create(nameof(WheelFormat), typeof(string), BindableDeclaringType, null,
         propertyChanged: (picker, _, value) => ((SkUiDateTimePickerBase)picker).ApplyWheels(dates => dates.WheelFormat = (string?)value));
 
     /// <summary>Bindable property for <see cref="IsLooping"/>.</summary>
-    public static readonly BindableProperty IsLoopingProperty = BindableProperty.Create(nameof(IsLooping), typeof(bool), typeof(SkUiDateTimePickerBase), true,
+    public static readonly BindableProperty IsLoopingProperty = BindableProperty.Create(nameof(IsLooping), typeof(bool), BindableDeclaringType, true,
         propertyChanged: (picker, _, value) => ((SkUiDateTimePickerBase)picker).ApplyWheels(dates => dates.Loop = (bool)value));
 
     /// <summary>Bindable property for <see cref="AreColumnHeadersVisible"/>.</summary>
     public static readonly BindableProperty AreColumnHeadersVisibleProperty = BindableProperty.Create(nameof(AreColumnHeadersVisible), typeof(bool),
-        typeof(SkUiDateTimePickerBase), false,
+        BindableDeclaringType, false,
         propertyChanged: (picker, _, value) => ((SkUiDateTimePickerBase)picker).ApplyWheels(dates => dates.ShowsHeaders = (bool)value));
 
     /// <summary>Bindable property for <see cref="VisibleRows"/>.</summary>
-    public static readonly BindableProperty VisibleRowsProperty = BindableProperty.Create(nameof(VisibleRows), typeof(int), typeof(SkUiDateTimePickerBase),
+    public static readonly BindableProperty VisibleRowsProperty = BindableProperty.Create(nameof(VisibleRows), typeof(int), BindableDeclaringType,
         SkUiDateTimeModel.DefaultVisibleRows, validateValue: (_, value) => (int)value is >= 1 and <= SkUiColumnsModel.MaximumVisibleRows,
         propertyChanged: (picker, _, value) => ((SkUiDateTimePickerBase)picker).ApplyWheels(dates => dates.VisibleRows = (int)value));
 

@@ -1,5 +1,6 @@
 using MauiSkiaUi.Rendering;
 using ISwipeItem = Microsoft.Maui.Controls.ISwipeItem;
+using System.Diagnostics.CodeAnalysis;
 
 namespace MauiSkiaUi;
 
@@ -28,6 +29,10 @@ namespace MauiSkiaUi;
 [ContentProperty(nameof(Content))]
 public partial class SkUiSwipeView : SkUiView, ISkUiPadded
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiSwipeView);
+
     /// <summary>Bindable property for <see cref="CascadeInputTransparent"/>.</summary>
     public static readonly BindableProperty CascadeInputTransparentProperty = CascadeInputTransparentShared;
 
@@ -101,7 +106,7 @@ public partial class SkUiSwipeView : SkUiView, ISkUiPadded
 
     /// <summary>Bindable <see cref="Content"/>.</summary>
     public static readonly BindableProperty ContentProperty = BindableProperty.Create(
-        nameof(Content), typeof(ISkUiView), typeof(SkUiSwipeView), null,
+        nameof(Content), typeof(ISkUiView), BindableDeclaringType, null,
         validateValue: (bindable, value) =>
         {
             if (value is ISkUiView child && !ReferenceEquals(((SkUiSwipeView)bindable).Content, child))
@@ -124,26 +129,26 @@ public partial class SkUiSwipeView : SkUiView, ISkUiPadded
 
     /// <summary>Bindable <see cref="Threshold"/>.</summary>
     public static readonly BindableProperty ThresholdProperty = BindableProperty.Create(
-        nameof(Threshold), typeof(double), typeof(SkUiSwipeView), 0d, validateValue: SkUiValidate.Finite);
+        nameof(Threshold), typeof(double), BindableDeclaringType, 0d, validateValue: SkUiValidate.Finite);
 
     /// <summary>Bindable <see cref="Padding"/>.</summary>
     public static readonly BindableProperty PaddingProperty = BindableProperty.Create(
-        nameof(Padding), typeof(Thickness), typeof(SkUiSwipeView), default(Thickness),
+        nameof(Padding), typeof(Thickness), BindableDeclaringType, default(Thickness),
         propertyChanged: (bindable, _, newValue) => ((SkUiSwipeView)bindable).OnPaddingChanged((Thickness)newValue));
 
     /// <summary>Bindable <see cref="ExclusiveGroup"/>.</summary>
     public static readonly BindableProperty ExclusiveGroupProperty = BindableProperty.Create(
-        nameof(ExclusiveGroup), typeof(string), typeof(SkUiSwipeView), null,
+        nameof(ExclusiveGroup), typeof(string), BindableDeclaringType, null,
         propertyChanged: (bindable, _, newValue) => ((SkUiSwipeView)bindable)._exclusiveGroup = string.IsNullOrEmpty((string?)newValue) ? null : (string)newValue);
 
     private static readonly BindablePropertyKey IsOpenPropertyKey = BindableProperty.CreateReadOnly(
-        nameof(IsOpen), typeof(bool), typeof(SkUiSwipeView), false);
+        nameof(IsOpen), typeof(bool), BindableDeclaringType, false);
 
     /// <summary>Bindable read-only <see cref="IsOpen"/> (for triggers).</summary>
     public static readonly BindableProperty IsOpenProperty = IsOpenPropertyKey.BindableProperty;
 
     private static BindableProperty CreateItemsProperty(string name, OpenSwipeItem side) => BindableProperty.Create(
-        name, typeof(SwipeItems), typeof(SkUiSwipeView), null,
+        name, typeof(SwipeItems), BindableDeclaringType, null,
         validateValue: (_, value) =>
         {
             if (value is SwipeItems items)

@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.ComponentModel;
+using System.Diagnostics.CodeAnalysis;
 
 namespace MauiSkiaUi;
 
@@ -14,6 +15,10 @@ namespace MauiSkiaUi;
 [ContentProperty(nameof(Tabs))]
 public partial class SkUiTabView : SkUiView, ISkUiFontElement, ISkUiKeyHandler, ISkUiScrollStepper, ISkUiScrollRevealer, ISkUiTabStripOwner
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiTabView);
+
     private ObservableCollection<SkUiTabItem>? _tabs;
     private readonly HashSet<SkUiTabItem> _attached = [];
     private PaneScroller? _paneScroller;
@@ -40,64 +45,64 @@ public partial class SkUiTabView : SkUiView, ISkUiFontElement, ISkUiKeyHandler, 
     #region Bindable properties
 
     /// <summary>Bindable property for <see cref="SelectedIndex"/> (two-way by default: taps and swipes set it).</summary>
-    public static readonly BindableProperty SelectedIndexProperty = BindableProperty.Create(nameof(SelectedIndex), typeof(int), typeof(SkUiTabView), 0,
+    public static readonly BindableProperty SelectedIndexProperty = BindableProperty.Create(nameof(SelectedIndex), typeof(int), BindableDeclaringType, 0,
         BindingMode.TwoWay, validateValue: static (_, value) => value is >= -1,
         propertyChanged: (view, _, value) => ((SkUiTabView)view).OnSelectedIndexChanged((int)value));
 
     /// <summary>Bindable property for <see cref="TabStripPlacement"/>.</summary>
     public static readonly BindableProperty TabStripPlacementProperty = BindableProperty.Create(nameof(TabStripPlacement), typeof(SkUiTabStripPlacement),
-        typeof(SkUiTabView), SkUiTabStripPlacement.Top, validateValue: static (_, value) => Enum.IsDefined((SkUiTabStripPlacement)value),
+        BindableDeclaringType, SkUiTabStripPlacement.Top, validateValue: static (_, value) => Enum.IsDefined((SkUiTabStripPlacement)value),
         propertyChanged: (view, _, _) => ((SkUiTabView)view).OnStripLayoutChanged());
 
     /// <summary>Bindable property for <see cref="TabWidthMode"/>.</summary>
-    public static readonly BindableProperty TabWidthModeProperty = BindableProperty.Create(nameof(TabWidthMode), typeof(SkUiSegmentWidthMode), typeof(SkUiTabView),
+    public static readonly BindableProperty TabWidthModeProperty = BindableProperty.Create(nameof(TabWidthMode), typeof(SkUiSegmentWidthMode), BindableDeclaringType,
         SkUiSegmentWidthMode.Equal, validateValue: static (_, value) => Enum.IsDefined((SkUiSegmentWidthMode)value),
         propertyChanged: (view, _, _) => ((SkUiTabView)view).OnStripLayoutChanged());
 
     /// <summary>Bindable property for <see cref="IndicatorStyle"/>.</summary>
-    public static readonly BindableProperty IndicatorStyleProperty = BindableProperty.Create(nameof(IndicatorStyle), typeof(SkUiTabIndicatorStyle), typeof(SkUiTabView),
+    public static readonly BindableProperty IndicatorStyleProperty = BindableProperty.Create(nameof(IndicatorStyle), typeof(SkUiTabIndicatorStyle), BindableDeclaringType,
         SkUiTabIndicatorStyle.Underline, validateValue: static (_, value) => Enum.IsDefined((SkUiTabIndicatorStyle)value),
         propertyChanged: (view, _, _) => ((SkUiTabView)view).OnStripLayoutChanged());
 
     /// <summary>Bindable property for <see cref="IsSwipeEnabled"/>.</summary>
-    public static readonly BindableProperty IsSwipeEnabledProperty = BindableProperty.Create(nameof(IsSwipeEnabled), typeof(bool), typeof(SkUiTabView), true,
+    public static readonly BindableProperty IsSwipeEnabledProperty = BindableProperty.Create(nameof(IsSwipeEnabled), typeof(bool), BindableDeclaringType, true,
         propertyChanged: (view, _, value) => ((SkUiTabView)view).OnSwipeEnabledChanged((bool)value));
 
     /// <summary>Bindable property for <see cref="HeaderTextColor"/>.</summary>
-    public static readonly BindableProperty HeaderTextColorProperty = BindableProperty.Create(nameof(HeaderTextColor), typeof(Color), typeof(SkUiTabView), null,
+    public static readonly BindableProperty HeaderTextColorProperty = BindableProperty.Create(nameof(HeaderTextColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, _) => ((SkUiTabView)view).OnStripColorChanged());
 
     /// <summary>Bindable property for <see cref="SelectedHeaderTextColor"/>.</summary>
-    public static readonly BindableProperty SelectedHeaderTextColorProperty = BindableProperty.Create(nameof(SelectedHeaderTextColor), typeof(Color), typeof(SkUiTabView),
+    public static readonly BindableProperty SelectedHeaderTextColorProperty = BindableProperty.Create(nameof(SelectedHeaderTextColor), typeof(Color), BindableDeclaringType,
         null, propertyChanged: (view, _, _) => ((SkUiTabView)view).OnStripColorChanged());
 
     /// <summary>Bindable property for <see cref="IndicatorColor"/>.</summary>
-    public static readonly BindableProperty IndicatorColorProperty = BindableProperty.Create(nameof(IndicatorColor), typeof(Color), typeof(SkUiTabView), null,
+    public static readonly BindableProperty IndicatorColorProperty = BindableProperty.Create(nameof(IndicatorColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, _) => ((SkUiTabView)view).OnStripColorChanged());
 
     /// <summary>Bindable property for <see cref="StripBackgroundColor"/>.</summary>
-    public static readonly BindableProperty StripBackgroundColorProperty = BindableProperty.Create(nameof(StripBackgroundColor), typeof(Color), typeof(SkUiTabView),
+    public static readonly BindableProperty StripBackgroundColorProperty = BindableProperty.Create(nameof(StripBackgroundColor), typeof(Color), BindableDeclaringType,
         null, propertyChanged: (view, _, _) => ((SkUiTabView)view).OnStripColorChanged());
 
     /// <summary>Bindable property for <see cref="HeaderTemplate"/>.</summary>
-    public static readonly BindableProperty HeaderTemplateProperty = BindableProperty.Create(nameof(HeaderTemplate), typeof(DataTemplate), typeof(SkUiTabView), null,
+    public static readonly BindableProperty HeaderTemplateProperty = BindableProperty.Create(nameof(HeaderTemplate), typeof(DataTemplate), BindableDeclaringType, null,
         propertyChanged: (view, _, _) => ((SkUiTabView)view).Strip.TabsChanged());
 
     /// <summary>Bindable property for <see cref="FontFamily"/>.</summary>
-    public static readonly BindableProperty FontFamilyProperty = BindableProperty.Create(nameof(FontFamily), typeof(string), typeof(SkUiTabView), null,
+    public static readonly BindableProperty FontFamilyProperty = BindableProperty.Create(nameof(FontFamily), typeof(string), BindableDeclaringType, null,
         propertyChanged: (view, _, _) => ((SkUiTabView)view).OnStripLayoutChanged());
 
     /// <summary>Bindable property for <see cref="FontSize"/>.</summary>
-    public static readonly BindableProperty FontSizeProperty = BindableProperty.Create(nameof(FontSize), typeof(double), typeof(SkUiTabView), 0d,
+    public static readonly BindableProperty FontSizeProperty = BindableProperty.Create(nameof(FontSize), typeof(double), BindableDeclaringType, 0d,
         defaultValueCreator: static _ => SkUiLook.Current.DefaultFontSize, validateValue: SkUiValidate.FinitePositive,
         propertyChanged: (view, _, _) => ((SkUiTabView)view).OnStripLayoutChanged());
 
     /// <summary>Bindable property for <see cref="FontAttributes"/>.</summary>
-    public static readonly BindableProperty FontAttributesProperty = BindableProperty.Create(nameof(FontAttributes), typeof(FontAttributes), typeof(SkUiTabView),
+    public static readonly BindableProperty FontAttributesProperty = BindableProperty.Create(nameof(FontAttributes), typeof(FontAttributes), BindableDeclaringType,
         FontAttributes.None, validateValue: SkUiValidate.Flags<FontAttributes>, propertyChanged: (view, _, _) => ((SkUiTabView)view).OnStripLayoutChanged());
 
     /// <summary>Bindable property for <see cref="FontAutoScalingEnabled"/>.</summary>
-    public static readonly BindableProperty FontAutoScalingEnabledProperty = BindableProperty.Create(nameof(FontAutoScalingEnabled), typeof(bool), typeof(SkUiTabView),
+    public static readonly BindableProperty FontAutoScalingEnabledProperty = BindableProperty.Create(nameof(FontAutoScalingEnabled), typeof(bool), BindableDeclaringType,
         true, propertyChanged: (view, _, _) => ((SkUiTabView)view).OnStripLayoutChanged());
 
     #endregion

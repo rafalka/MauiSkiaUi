@@ -1,6 +1,7 @@
 using System.Windows.Input;
 using MauiSkiaUi.Core;
 using MauiSkiaUi.Rendering;
+using System.Diagnostics.CodeAnalysis;
 
 namespace MauiSkiaUi;
 
@@ -43,6 +44,10 @@ namespace MauiSkiaUi;
 [ContentProperty(nameof(Content))]
 public class SkUiRefreshView : SkUiView, ISkUiRefreshOwner, ISkUiScrollEffectSource, ISkUiPadded
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiRefreshView);
+
     /// <summary>Scroll effects follow the scroller it pulls (its content's first vertical scroller).</summary>
     ISkUiScrollHost? ISkUiScrollEffectSource.ScrollEffectHost => PulledScroller ?? FirstContentScrollHost();
 
@@ -100,7 +105,7 @@ public class SkUiRefreshView : SkUiView, ISkUiRefreshOwner, ISkUiScrollEffectSou
 
     /// <summary>Bindable <see cref="Content"/>.</summary>
     public static readonly BindableProperty ContentProperty = BindableProperty.Create(
-        nameof(Content), typeof(ISkUiView), typeof(SkUiRefreshView), null,
+        nameof(Content), typeof(ISkUiView), BindableDeclaringType, null,
         validateValue: (bindable, value) =>
         {
             if (value is ISkUiView child && !ReferenceEquals(((SkUiRefreshView)bindable).Content, child))
@@ -110,35 +115,35 @@ public class SkUiRefreshView : SkUiView, ISkUiRefreshOwner, ISkUiScrollEffectSou
         propertyChanged: (bindable, _, newValue) => ((SkUiRefreshView)bindable).OnContentChanged((ISkUiView?)newValue));
 
     /// <summary>Bindable <see cref="Padding"/>.</summary>
-    public static readonly BindableProperty PaddingProperty = BindableProperty.Create(nameof(Padding), typeof(Thickness), typeof(SkUiRefreshView), default(Thickness),
+    public static readonly BindableProperty PaddingProperty = BindableProperty.Create(nameof(Padding), typeof(Thickness), BindableDeclaringType, default(Thickness),
         validateValue: SkUiValidate.OptionalThickness,
         // The content part exists already: field initializers run before an implicit style applies.
         propertyChanged: (bindable, _, value) => ((SkUiRefreshView)bindable)._contentPart.Padding = (Thickness)value);
 
     /// <summary>Bindable <see cref="IsRefreshing"/> (two-way by default: a pull sets it).</summary>
     public static readonly BindableProperty IsRefreshingProperty = BindableProperty.Create(
-        nameof(IsRefreshing), typeof(bool), typeof(SkUiRefreshView), false, BindingMode.TwoWay,
+        nameof(IsRefreshing), typeof(bool), BindableDeclaringType, false, BindingMode.TwoWay,
         coerceValue: (bindable, value) => (bool)value && !((SkUiRefreshView)bindable).CanRefresh ? false : value,
         propertyChanged: (bindable, _, newValue) => ((SkUiRefreshView)bindable).OnIsRefreshingChanged((bool)newValue));
 
     /// <summary>Bindable <see cref="Command"/>.</summary>
     public static readonly BindableProperty CommandProperty = BindableProperty.Create(
-        nameof(Command), typeof(ICommand), typeof(SkUiRefreshView), null,
+        nameof(Command), typeof(ICommand), BindableDeclaringType, null,
         propertyChanged: (bindable, _, newValue) => ((SkUiRefreshView)bindable).OnCommandChanged((ICommand?)newValue));
 
     /// <summary>Bindable <see cref="CommandParameter"/>.</summary>
     public static readonly BindableProperty CommandParameterProperty = BindableProperty.Create(
-        nameof(CommandParameter), typeof(object), typeof(SkUiRefreshView), null,
+        nameof(CommandParameter), typeof(object), BindableDeclaringType, null,
         propertyChanged: (bindable, _, _) => ((SkUiRefreshView)bindable).OnCanRefreshChanged());
 
     /// <summary>Bindable <see cref="RefreshColor"/>.</summary>
     public static readonly BindableProperty RefreshColorProperty = BindableProperty.Create(
-        nameof(RefreshColor), typeof(Color), typeof(SkUiRefreshView), null,
+        nameof(RefreshColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (bindable, _, newValue) => ((SkUiRefreshView)bindable).Refresh.Indicator.SetColor((Color?)newValue));
 
     /// <summary>Bindable <see cref="IsRefreshEnabled"/>.</summary>
     public static readonly BindableProperty IsRefreshEnabledProperty = BindableProperty.Create(
-        nameof(IsRefreshEnabled), typeof(bool), typeof(SkUiRefreshView), true,
+        nameof(IsRefreshEnabled), typeof(bool), BindableDeclaringType, true,
         propertyChanged: (bindable, _, newValue) =>
         {
             var view = (SkUiRefreshView)bindable;
@@ -149,23 +154,23 @@ public class SkUiRefreshView : SkUiView, ISkUiRefreshOwner, ISkUiScrollEffectSou
 
     /// <summary>Bindable <see cref="RefreshStyle"/>.</summary>
     public static readonly BindableProperty RefreshStyleProperty = BindableProperty.Create(
-        nameof(RefreshStyle), typeof(SkUiRefreshStyle), typeof(SkUiRefreshView), SkUiRefreshStyle.Default,
+        nameof(RefreshStyle), typeof(SkUiRefreshStyle), BindableDeclaringType, SkUiRefreshStyle.Default,
         validateValue: (_, value) => Enum.IsDefined((SkUiRefreshStyle)value),
         propertyChanged: (bindable, _, _) => ((SkUiRefreshView)bindable).OnPullSettingsChanged());
 
     /// <summary>Bindable <see cref="RefreshTriggerDistance"/>.</summary>
     public static readonly BindableProperty RefreshTriggerDistanceProperty = BindableProperty.Create(
-        nameof(RefreshTriggerDistance), typeof(double), typeof(SkUiRefreshView), 0d, validateValue: SkUiValidate.NonNegative,
+        nameof(RefreshTriggerDistance), typeof(double), BindableDeclaringType, 0d, validateValue: SkUiValidate.NonNegative,
         propertyChanged: (bindable, _, _) => ((SkUiRefreshView)bindable).OnPullSettingsChanged());
 
     /// <summary>Bindable <see cref="IsMousePullEnabled"/>.</summary>
     public static readonly BindableProperty IsMousePullEnabledProperty = BindableProperty.Create(
-        nameof(IsMousePullEnabled), typeof(bool), typeof(SkUiRefreshView), false,
+        nameof(IsMousePullEnabled), typeof(bool), BindableDeclaringType, false,
         propertyChanged: (bindable, _, _) => ((SkUiRefreshView)bindable).OnPullSettingsChanged());
 
     /// <summary>Bindable <see cref="RefreshCompletion"/>.</summary>
     public static readonly BindableProperty RefreshCompletionProperty = BindableProperty.Create(
-        nameof(RefreshCompletion), typeof(SkUiRefreshCompletion), typeof(SkUiRefreshView), SkUiRefreshCompletion.Manual,
+        nameof(RefreshCompletion), typeof(SkUiRefreshCompletion), BindableDeclaringType, SkUiRefreshCompletion.Manual,
         validateValue: (_, value) => Enum.IsDefined((SkUiRefreshCompletion)value));
 
     /// <summary>Creates an empty refresh view (GPU-backed when it is a surface of its own, as content views are).</summary>

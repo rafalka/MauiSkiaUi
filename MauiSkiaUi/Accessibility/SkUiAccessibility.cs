@@ -1,4 +1,5 @@
 using MauiSkiaUi.Core;
+using System.Diagnostics.CodeAnalysis;
 
 namespace MauiSkiaUi;
 
@@ -22,6 +23,10 @@ public enum SkUiLiveRegion
 /// </summary>
 public static class SkUiAccessibility
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiAccessibility);
+
     private static readonly SkUiWeakEvent _changed = new();
     private static bool _isEnabled = true;
 
@@ -74,7 +79,7 @@ public static class SkUiAccessibility
     /// reader runs.
     /// </summary>
     public static readonly BindableProperty LiveRegionProperty = BindableProperty.CreateAttached("LiveRegion", typeof(SkUiLiveRegion),
-        typeof(SkUiAccessibility), SkUiLiveRegion.None, validateValue: static (_, value) => value is SkUiLiveRegion region && Enum.IsDefined(region));
+        BindableDeclaringType, SkUiLiveRegion.None, validateValue: static (_, value) => value is SkUiLiveRegion region && Enum.IsDefined(region));
 
     /// <summary>The view's <see cref="LiveRegionProperty"/>.</summary>
     public static SkUiLiveRegion GetLiveRegion(BindableObject view) => (SkUiLiveRegion)view.GetValue(LiveRegionProperty);
@@ -93,7 +98,7 @@ public static class SkUiAccessibility
     /// TalkBack is told about its changes at most once a second. Core nodes: <see cref="SkUiCoreNode.SetUpdatesFrequently"/>.
     /// </summary>
     public static readonly BindableProperty UpdatesFrequentlyProperty = BindableProperty.CreateAttached("UpdatesFrequently", typeof(bool),
-        typeof(SkUiAccessibility), false);
+        BindableDeclaringType, false);
 
     /// <summary>The view's <see cref="UpdatesFrequentlyProperty"/>.</summary>
     public static bool GetUpdatesFrequently(BindableObject view) => (bool)view.GetValue(UpdatesFrequentlyProperty);

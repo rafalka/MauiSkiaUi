@@ -32,6 +32,10 @@ public sealed class SkUiRangeChangedEventArgs(double oldStart, double oldEnd, do
 /// </summary>
 public class SkUiRangeSlider : SkUiView, ISkUiRangeSliderOwner, ISkUiKeyHandler, ISkUiTabEntry
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiRangeSlider);
+
     private Color? _minimumTrackColor;
     private Color? _maximumTrackColor;
     private Color? _thumbColor;
@@ -40,52 +44,52 @@ public class SkUiRangeSlider : SkUiView, ISkUiRangeSliderOwner, ISkUiKeyHandler,
     private bool _focusRing;
 
     /// <summary>Bindable <see cref="Minimum"/>.</summary>
-    public static readonly BindableProperty MinimumProperty = BindableProperty.Create(nameof(Minimum), typeof(double), typeof(SkUiRangeSlider), 0d,
+    public static readonly BindableProperty MinimumProperty = BindableProperty.Create(nameof(Minimum), typeof(double), BindableDeclaringType, 0d,
         validateValue: SkUiValidate.Finite, propertyChanged: (view, _, value) => ((SkUiRangeSlider)view).OnRulesChanged(minimum: (double)value));
 
     /// <summary>Bindable <see cref="Maximum"/>.</summary>
-    public static readonly BindableProperty MaximumProperty = BindableProperty.Create(nameof(Maximum), typeof(double), typeof(SkUiRangeSlider), 1d,
+    public static readonly BindableProperty MaximumProperty = BindableProperty.Create(nameof(Maximum), typeof(double), BindableDeclaringType, 1d,
         validateValue: SkUiValidate.Finite, propertyChanged: (view, _, value) => ((SkUiRangeSlider)view).OnRulesChanged(maximum: (double)value));
 
     /// <summary>Bindable <see cref="RangeStart"/> (two-way by default).</summary>
-    public static readonly BindableProperty RangeStartProperty = BindableProperty.Create(nameof(RangeStart), typeof(double), typeof(SkUiRangeSlider), 0d,
+    public static readonly BindableProperty RangeStartProperty = BindableProperty.Create(nameof(RangeStart), typeof(double), BindableDeclaringType, 0d,
         BindingMode.TwoWay, validateValue: SkUiValidate.Finite,
         coerceValue: (view, value) => ((SkUiRangeSlider)view).CoerceStart((double)value),
         propertyChanged: (view, _, _) => ((SkUiRangeSlider)view).Sync());
 
     /// <summary>Bindable <see cref="RangeEnd"/> (two-way by default).</summary>
-    public static readonly BindableProperty RangeEndProperty = BindableProperty.Create(nameof(RangeEnd), typeof(double), typeof(SkUiRangeSlider), 1d,
+    public static readonly BindableProperty RangeEndProperty = BindableProperty.Create(nameof(RangeEnd), typeof(double), BindableDeclaringType, 1d,
         BindingMode.TwoWay, validateValue: SkUiValidate.Finite,
         coerceValue: (view, value) => ((SkUiRangeSlider)view).CoerceEnd((double)value),
         propertyChanged: (view, _, _) => ((SkUiRangeSlider)view).Sync());
 
     /// <summary>Bindable <see cref="MinimumRange"/>.</summary>
-    public static readonly BindableProperty MinimumRangeProperty = BindableProperty.Create(nameof(MinimumRange), typeof(double), typeof(SkUiRangeSlider), 0d,
+    public static readonly BindableProperty MinimumRangeProperty = BindableProperty.Create(nameof(MinimumRange), typeof(double), BindableDeclaringType, 0d,
         validateValue: SkUiValidate.NonNegative, propertyChanged: (view, _, value) => ((SkUiRangeSlider)view).OnRulesChanged(minimumRange: (double)value));
 
     /// <summary>Bindable <see cref="Step"/>.</summary>
-    public static readonly BindableProperty StepProperty = BindableProperty.Create(nameof(Step), typeof(double), typeof(SkUiRangeSlider), 0d,
+    public static readonly BindableProperty StepProperty = BindableProperty.Create(nameof(Step), typeof(double), BindableDeclaringType, 0d,
         validateValue: SkUiValidate.NonNegative, propertyChanged: (view, _, value) => ((SkUiRangeSlider)view).OnRulesChanged(step: (double)value));
 
     /// <summary>Bindable <see cref="Orientation"/>.</summary>
-    public static readonly BindableProperty OrientationProperty = BindableProperty.Create(nameof(Orientation), typeof(StackOrientation), typeof(SkUiRangeSlider),
+    public static readonly BindableProperty OrientationProperty = BindableProperty.Create(nameof(Orientation), typeof(StackOrientation), BindableDeclaringType,
         StackOrientation.Horizontal, validateValue: SkUiValidate.Orientation,
         propertyChanged: (view, _, value) => ((SkUiRangeSlider)view).OnOrientationChanged((StackOrientation)value));
 
     /// <summary>Bindable <see cref="IsRangeDraggable"/>.</summary>
-    public static readonly BindableProperty IsRangeDraggableProperty = BindableProperty.Create(nameof(IsRangeDraggable), typeof(bool), typeof(SkUiRangeSlider), false,
+    public static readonly BindableProperty IsRangeDraggableProperty = BindableProperty.Create(nameof(IsRangeDraggable), typeof(bool), BindableDeclaringType, false,
         propertyChanged: (view, _, value) => ((SkUiRangeSlider)view).Engine.IsRangeDraggable = (bool)value);
 
     /// <summary>Bindable <see cref="MinimumTrackColor"/>.</summary>
-    public static readonly BindableProperty MinimumTrackColorProperty = BindableProperty.Create(nameof(MinimumTrackColor), typeof(Color), typeof(SkUiRangeSlider), null,
+    public static readonly BindableProperty MinimumTrackColorProperty = BindableProperty.Create(nameof(MinimumTrackColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiRangeSlider)view).OnColorChanged(ref ((SkUiRangeSlider)view)._minimumTrackColor, (Color?)value));
 
     /// <summary>Bindable <see cref="MaximumTrackColor"/>.</summary>
-    public static readonly BindableProperty MaximumTrackColorProperty = BindableProperty.Create(nameof(MaximumTrackColor), typeof(Color), typeof(SkUiRangeSlider), null,
+    public static readonly BindableProperty MaximumTrackColorProperty = BindableProperty.Create(nameof(MaximumTrackColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiRangeSlider)view).OnColorChanged(ref ((SkUiRangeSlider)view)._maximumTrackColor, (Color?)value));
 
     /// <summary>Bindable <see cref="ThumbColor"/>.</summary>
-    public static readonly BindableProperty ThumbColorProperty = BindableProperty.Create(nameof(ThumbColor), typeof(Color), typeof(SkUiRangeSlider), null,
+    public static readonly BindableProperty ThumbColorProperty = BindableProperty.Create(nameof(ThumbColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiRangeSlider)view).OnColorChanged(ref ((SkUiRangeSlider)view)._thumbColor, (Color?)value));
 
     // Created on first use: change callbacks can run inside the base constructor (app-level implicit styles).

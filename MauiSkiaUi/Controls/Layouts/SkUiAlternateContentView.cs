@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 
 namespace MauiSkiaUi;
 
@@ -13,6 +14,10 @@ namespace MauiSkiaUi;
 [ContentProperty(nameof(Content))]
 public class SkUiAlternateContentView : SkUiContentView
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiAlternateContentView);
+
     private SkUiContentSlot? _alternate;
     /// <summary>Created on first use: property callbacks can run before the constructor (see <see cref="SkUiView.StyledOr{T}"/>).</summary>
     private SkUiContentSlot AlternateSlot => _alternate ??= new SkUiContentSlot(this, AlternateContentProperty, AlternateContentTemplateProperty);
@@ -22,7 +27,7 @@ public class SkUiAlternateContentView : SkUiContentView
 
     /// <summary>Bindable <see cref="AlternateContent"/>.</summary>
     public static readonly BindableProperty AlternateContentProperty = BindableProperty.Create(
-        nameof(AlternateContent), typeof(ISkUiView), typeof(SkUiAlternateContentView), null,
+        nameof(AlternateContent), typeof(ISkUiView), BindableDeclaringType, null,
         validateValue: (bindable, value) =>
         {
             if (value is ISkUiView child && !ReferenceEquals(((SkUiAlternateContentView)bindable).AlternateContent, child))
@@ -33,22 +38,22 @@ public class SkUiAlternateContentView : SkUiContentView
 
     /// <summary>Bindable <see cref="AlternateContentTemplate"/>.</summary>
     public static readonly BindableProperty AlternateContentTemplateProperty = BindableProperty.Create(
-        nameof(AlternateContentTemplate), typeof(DataTemplate), typeof(SkUiAlternateContentView), null,
+        nameof(AlternateContentTemplate), typeof(DataTemplate), BindableDeclaringType, null,
         propertyChanged: (bindable, _, _) => ((SkUiAlternateContentView)bindable).OnAlternateContentTemplateChanged());
 
     /// <summary>Bindable <see cref="ShowsAlternate"/>.</summary>
     public static readonly BindableProperty ShowsAlternateProperty = BindableProperty.Create(
-        nameof(ShowsAlternate), typeof(bool?), typeof(SkUiAlternateContentView), null,
+        nameof(ShowsAlternate), typeof(bool?), BindableDeclaringType, null,
         propertyChanged: (bindable, _, newValue) => ((SkUiAlternateContentView)bindable).OnShowsAlternateChanged((bool?)newValue));
 
     /// <summary>Bindable <see cref="BeforeStateChangeAnimation"/> (XAML: <c>"FadeOut"</c>).</summary>
     public static readonly BindableProperty BeforeStateChangeAnimationProperty = BindableProperty.Create(
-        nameof(BeforeStateChangeAnimation), typeof(SkUiViewAnimation), typeof(SkUiAlternateContentView), null,
+        nameof(BeforeStateChangeAnimation), typeof(SkUiViewAnimation), BindableDeclaringType, null,
         propertyChanged: (_, _, newValue) => (newValue as SkUiViewAnimation)?.Freeze());
 
     /// <summary>Bindable <see cref="AfterStateChangeAnimation"/> (XAML: <c>"FadeIn"</c>).</summary>
     public static readonly BindableProperty AfterStateChangeAnimationProperty = BindableProperty.Create(
-        nameof(AfterStateChangeAnimation), typeof(SkUiViewAnimation), typeof(SkUiAlternateContentView), null,
+        nameof(AfterStateChangeAnimation), typeof(SkUiViewAnimation), BindableDeclaringType, null,
         propertyChanged: (_, _, newValue) => (newValue as SkUiViewAnimation)?.Freeze());
 
     /// <summary>Creates a view that shows nothing until <see cref="ShowsAlternate"/> is set.</summary>

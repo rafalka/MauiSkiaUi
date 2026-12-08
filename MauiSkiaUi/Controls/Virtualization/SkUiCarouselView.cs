@@ -4,6 +4,7 @@ using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Windows.Input;
 using MauiSkiaUi.Rendering;
+using System.Diagnostics.CodeAnalysis;
 
 namespace MauiSkiaUi;
 
@@ -41,6 +42,10 @@ namespace MauiSkiaUi;
 [ContentProperty(nameof(ItemTemplate))]
 public partial class SkUiCarouselView : SkUiView, ISkUiScrollStepper
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiCarouselView);
+
     /// <summary>A container in a skeleton made from content, also while empty: its children are the bones.</summary>
     internal override bool IsSkeletonContainer => true;
 
@@ -167,11 +172,11 @@ public partial class SkUiCarouselView : SkUiView, ISkUiScrollStepper
     #region Items
 
     /// <summary>Bindable property for <see cref="ItemsSource"/>.</summary>
-    public static readonly BindableProperty ItemsSourceProperty = BindableProperty.Create(nameof(ItemsSource), typeof(IEnumerable), typeof(SkUiCarouselView), null,
+    public static readonly BindableProperty ItemsSourceProperty = BindableProperty.Create(nameof(ItemsSource), typeof(IEnumerable), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiCarouselView)view).OnItemsSourceChanged((IEnumerable?)value));
 
     /// <summary>Bindable property for <see cref="ItemTemplate"/>.</summary>
-    public static readonly BindableProperty ItemTemplateProperty = BindableProperty.Create(nameof(ItemTemplate), typeof(DataTemplate), typeof(SkUiCarouselView), null,
+    public static readonly BindableProperty ItemTemplateProperty = BindableProperty.Create(nameof(ItemTemplate), typeof(DataTemplate), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiCarouselView)view).OnItemTemplateChanged((DataTemplate?)value));
 
     /// <summary>
@@ -219,7 +224,7 @@ public partial class SkUiCarouselView : SkUiView, ISkUiScrollStepper
 
     /// <summary>Bindable property for <see cref="ItemsUpdatingScrollMode"/>.</summary>
     public static readonly BindableProperty ItemsUpdatingScrollModeProperty = BindableProperty.Create(nameof(ItemsUpdatingScrollMode),
-        typeof(ItemsUpdatingScrollMode), typeof(SkUiCarouselView), ItemsUpdatingScrollMode.KeepItemsInView,
+        typeof(ItemsUpdatingScrollMode), BindableDeclaringType, ItemsUpdatingScrollMode.KeepItemsInView,
         validateValue: (_, value) => Enum.IsDefined((ItemsUpdatingScrollMode)value));
 
     /// <summary>
@@ -299,7 +304,7 @@ public partial class SkUiCarouselView : SkUiView, ISkUiScrollStepper
     private object? ItemAt(int index) => _source is { } source && index >= 0 && index < source.Count ? source[index] : null;
 
     private static readonly BindablePropertyKey VisibleViewsPropertyKey = BindableProperty.CreateReadOnly(nameof(VisibleViews),
-        typeof(ObservableCollection<View>), typeof(SkUiCarouselView), null,
+        typeof(ObservableCollection<View>), BindableDeclaringType, null,
         defaultValueCreator: static view => ((SkUiCarouselView)view).CreateVisibleViews());
 
     /// <summary>Bindable property for <see cref="VisibleViews"/> (read-only).</summary>
@@ -331,28 +336,28 @@ public partial class SkUiCarouselView : SkUiView, ISkUiScrollStepper
     #region Position
 
     /// <summary>Bindable property for <see cref="Position"/> (two-way by default: scrolling sets it).</summary>
-    public static readonly BindableProperty PositionProperty = BindableProperty.Create(nameof(Position), typeof(int), typeof(SkUiCarouselView), 0, BindingMode.TwoWay,
+    public static readonly BindableProperty PositionProperty = BindableProperty.Create(nameof(Position), typeof(int), BindableDeclaringType, 0, BindingMode.TwoWay,
         validateValue: SkUiValidate.NonNegative,
         propertyChanged: (view, old, value) => ((SkUiCarouselView)view).OnPositionChanged((int)value));
 
     /// <summary>Bindable property for <see cref="CurrentItem"/> (two-way by default: scrolling sets it).</summary>
-    public static readonly BindableProperty CurrentItemProperty = BindableProperty.Create(nameof(CurrentItem), typeof(object), typeof(SkUiCarouselView), null, BindingMode.TwoWay,
+    public static readonly BindableProperty CurrentItemProperty = BindableProperty.Create(nameof(CurrentItem), typeof(object), BindableDeclaringType, null, BindingMode.TwoWay,
         propertyChanged: (view, old, value) => ((SkUiCarouselView)view).OnCurrentItemChanged(old, value));
 
     /// <summary>Bindable property for <see cref="PositionChangedCommand"/>.</summary>
-    public static readonly BindableProperty PositionChangedCommandProperty = BindableProperty.Create(nameof(PositionChangedCommand), typeof(ICommand), typeof(SkUiCarouselView));
+    public static readonly BindableProperty PositionChangedCommandProperty = BindableProperty.Create(nameof(PositionChangedCommand), typeof(ICommand), BindableDeclaringType);
 
     /// <summary>Bindable property for <see cref="PositionChangedCommandParameter"/>.</summary>
-    public static readonly BindableProperty PositionChangedCommandParameterProperty = BindableProperty.Create(nameof(PositionChangedCommandParameter), typeof(object), typeof(SkUiCarouselView));
+    public static readonly BindableProperty PositionChangedCommandParameterProperty = BindableProperty.Create(nameof(PositionChangedCommandParameter), typeof(object), BindableDeclaringType);
 
     /// <summary>Bindable property for <see cref="CurrentItemChangedCommand"/>.</summary>
-    public static readonly BindableProperty CurrentItemChangedCommandProperty = BindableProperty.Create(nameof(CurrentItemChangedCommand), typeof(ICommand), typeof(SkUiCarouselView));
+    public static readonly BindableProperty CurrentItemChangedCommandProperty = BindableProperty.Create(nameof(CurrentItemChangedCommand), typeof(ICommand), BindableDeclaringType);
 
     /// <summary>Bindable property for <see cref="CurrentItemChangedCommandParameter"/>.</summary>
-    public static readonly BindableProperty CurrentItemChangedCommandParameterProperty = BindableProperty.Create(nameof(CurrentItemChangedCommandParameter), typeof(object), typeof(SkUiCarouselView));
+    public static readonly BindableProperty CurrentItemChangedCommandParameterProperty = BindableProperty.Create(nameof(CurrentItemChangedCommandParameter), typeof(object), BindableDeclaringType);
 
     /// <summary>Bindable property for <see cref="IsScrollAnimated"/>.</summary>
-    public static readonly BindableProperty IsScrollAnimatedProperty = BindableProperty.Create(nameof(IsScrollAnimated), typeof(bool), typeof(SkUiCarouselView), true,
+    public static readonly BindableProperty IsScrollAnimatedProperty = BindableProperty.Create(nameof(IsScrollAnimated), typeof(bool), BindableDeclaringType, true,
         propertyChanged: (view, _, value) => ((SkUiCarouselView)view)._scrollAnimated = (bool)value);
 
     /// <summary>
@@ -652,22 +657,22 @@ public partial class SkUiCarouselView : SkUiView, ISkUiScrollStepper
     #region Scrolling
 
     /// <summary>Bindable property for <see cref="IsSwipeEnabled"/>.</summary>
-    public static readonly BindableProperty IsSwipeEnabledProperty = BindableProperty.Create(nameof(IsSwipeEnabled), typeof(bool), typeof(SkUiCarouselView), true,
+    public static readonly BindableProperty IsSwipeEnabledProperty = BindableProperty.Create(nameof(IsSwipeEnabled), typeof(bool), BindableDeclaringType, true,
         propertyChanged: (view, _, value) => ((SkUiCarouselView)view).OnSwipeEnabledChanged((bool)value));
 
     /// <summary>Bindable property for <see cref="IsBounceEnabled"/>.</summary>
-    public static readonly BindableProperty IsBounceEnabledProperty = BindableProperty.Create(nameof(IsBounceEnabled), typeof(bool), typeof(SkUiCarouselView), true,
+    public static readonly BindableProperty IsBounceEnabledProperty = BindableProperty.Create(nameof(IsBounceEnabled), typeof(bool), BindableDeclaringType, true,
         propertyChanged: (view, _, _) => ((SkUiCarouselView)view).UpdateOverscroll());
 
     /// <summary>Bindable property for <see cref="HorizontalScrollBarVisibility"/>.</summary>
     public static readonly BindableProperty HorizontalScrollBarVisibilityProperty = BindableProperty.Create(nameof(HorizontalScrollBarVisibility),
-        typeof(ScrollBarVisibility), typeof(SkUiCarouselView), ScrollBarVisibility.Default,
+        typeof(ScrollBarVisibility), BindableDeclaringType, ScrollBarVisibility.Default,
         validateValue: (_, value) => Enum.IsDefined((ScrollBarVisibility)value),
         propertyChanged: (view, _, _) => ((SkUiCarouselView)view).UpdateScrollBars());
 
     /// <summary>Bindable property for <see cref="VerticalScrollBarVisibility"/>.</summary>
     public static readonly BindableProperty VerticalScrollBarVisibilityProperty = BindableProperty.Create(nameof(VerticalScrollBarVisibility),
-        typeof(ScrollBarVisibility), typeof(SkUiCarouselView), ScrollBarVisibility.Default,
+        typeof(ScrollBarVisibility), BindableDeclaringType, ScrollBarVisibility.Default,
         validateValue: (_, value) => Enum.IsDefined((ScrollBarVisibility)value),
         propertyChanged: (view, _, _) => ((SkUiCarouselView)view).UpdateScrollBars());
 
@@ -725,7 +730,7 @@ public partial class SkUiCarouselView : SkUiView, ISkUiScrollStepper
     public bool IsBounceEnabled { get => (bool)GetValue(IsBounceEnabledProperty); set => SetValue(IsBounceEnabledProperty, value); }
 
     private static readonly BindablePropertyKey IsDraggingPropertyKey =
-        BindableProperty.CreateReadOnly(nameof(IsDragging), typeof(bool), typeof(SkUiCarouselView), false);
+        BindableProperty.CreateReadOnly(nameof(IsDragging), typeof(bool), BindableDeclaringType, false);
 
     /// <summary>Read-only bindable <see cref="IsDragging"/>, as MAUI's: set when a drag starts and ends, not per frame.</summary>
     public static readonly BindableProperty IsDraggingProperty = IsDraggingPropertyKey.BindableProperty;
@@ -822,36 +827,36 @@ public partial class SkUiCarouselView : SkUiView, ISkUiScrollStepper
     #region Layout properties
 
     /// <summary>Bindable property for <see cref="Loop"/>.</summary>
-    public static readonly BindableProperty LoopProperty = BindableProperty.Create(nameof(Loop), typeof(bool), typeof(SkUiCarouselView), true,
+    public static readonly BindableProperty LoopProperty = BindableProperty.Create(nameof(Loop), typeof(bool), BindableDeclaringType, true,
         propertyChanged: (view, _, value) => ((SkUiCarouselView)view).OnLayoutChanged(carousel => carousel._loop = (bool)value));
 
     /// <summary>Bindable property for <see cref="PeekAreaInsets"/>.</summary>
-    public static readonly BindableProperty PeekAreaInsetsProperty = BindableProperty.Create(nameof(PeekAreaInsets), typeof(Thickness), typeof(SkUiCarouselView), default(Thickness),
+    public static readonly BindableProperty PeekAreaInsetsProperty = BindableProperty.Create(nameof(PeekAreaInsets), typeof(Thickness), BindableDeclaringType, default(Thickness),
         validateValue: (_, value) => value is Thickness insets && IsValidInsets(insets),
         propertyChanged: (view, _, _) => ((SkUiCarouselView)view).OnLayoutChanged(null));
 
     /// <summary>Bindable property for <see cref="ItemExtent"/>.</summary>
-    public static readonly BindableProperty ItemExtentProperty = BindableProperty.Create(nameof(ItemExtent), typeof(double), typeof(SkUiCarouselView), 0d,
+    public static readonly BindableProperty ItemExtentProperty = BindableProperty.Create(nameof(ItemExtent), typeof(double), BindableDeclaringType, 0d,
         validateValue: SkUiValidate.NonNegative,
         propertyChanged: (view, _, _) => ((SkUiCarouselView)view).OnLayoutChanged(null));
 
     /// <summary>Bindable property for <see cref="ItemSpacing"/>.</summary>
-    public static readonly BindableProperty ItemSpacingProperty = BindableProperty.Create(nameof(ItemSpacing), typeof(double), typeof(SkUiCarouselView), 0d,
+    public static readonly BindableProperty ItemSpacingProperty = BindableProperty.Create(nameof(ItemSpacing), typeof(double), BindableDeclaringType, 0d,
         validateValue: SkUiValidate.NonNegative,
         propertyChanged: (view, _, _) => ((SkUiCarouselView)view).OnLayoutPropertyChanged());
 
     /// <summary>Bindable property for <see cref="Orientation"/>.</summary>
-    public static readonly BindableProperty OrientationProperty = BindableProperty.Create(nameof(Orientation), typeof(ItemsLayoutOrientation), typeof(SkUiCarouselView),
+    public static readonly BindableProperty OrientationProperty = BindableProperty.Create(nameof(Orientation), typeof(ItemsLayoutOrientation), BindableDeclaringType,
         ItemsLayoutOrientation.Horizontal, validateValue: (_, value) => Enum.IsDefined((ItemsLayoutOrientation)value),
         propertyChanged: (view, _, _) => ((SkUiCarouselView)view).OnLayoutPropertyChanged());
 
     /// <summary>Bindable property for <see cref="SnapPointsType"/>.</summary>
-    public static readonly BindableProperty SnapPointsTypeProperty = BindableProperty.Create(nameof(SnapPointsType), typeof(SnapPointsType), typeof(SkUiCarouselView),
+    public static readonly BindableProperty SnapPointsTypeProperty = BindableProperty.Create(nameof(SnapPointsType), typeof(SnapPointsType), BindableDeclaringType,
         SnapPointsType.MandatorySingle, validateValue: (_, value) => Enum.IsDefined((SnapPointsType)value),
         propertyChanged: (view, _, _) => ((SkUiCarouselView)view).OnLayoutPropertyChanged());
 
     /// <summary>Bindable property for <see cref="SnapPointsAlignment"/>.</summary>
-    public static readonly BindableProperty SnapPointsAlignmentProperty = BindableProperty.Create(nameof(SnapPointsAlignment), typeof(SnapPointsAlignment), typeof(SkUiCarouselView),
+    public static readonly BindableProperty SnapPointsAlignmentProperty = BindableProperty.Create(nameof(SnapPointsAlignment), typeof(SnapPointsAlignment), BindableDeclaringType,
         SnapPointsAlignment.Center, validateValue: (_, value) => Enum.IsDefined((SnapPointsAlignment)value),
         propertyChanged: (view, _, _) => ((SkUiCarouselView)view).OnLayoutPropertyChanged());
 
@@ -897,7 +902,7 @@ public partial class SkUiCarouselView : SkUiView, ISkUiScrollStepper
     public SnapPointsAlignment SnapPointsAlignment { get => (SnapPointsAlignment)GetValue(SnapPointsAlignmentProperty); set => SetValue(SnapPointsAlignmentProperty, value); }
 
     /// <summary>Bindable property for <see cref="ItemsPerSnapPoint"/>.</summary>
-    public static readonly BindableProperty ItemsPerSnapPointProperty = BindableProperty.Create(nameof(ItemsPerSnapPoint), typeof(int), typeof(SkUiCarouselView), 1,
+    public static readonly BindableProperty ItemsPerSnapPointProperty = BindableProperty.Create(nameof(ItemsPerSnapPoint), typeof(int), BindableDeclaringType, 1,
         validateValue: SkUiValidate.PositiveNumber<int>,
         propertyChanged: (view, _, value) => ((SkUiCarouselView)view).OnItemsPerSnapPointChanged((int)value));
 
@@ -955,7 +960,7 @@ public partial class SkUiCarouselView : SkUiView, ISkUiScrollStepper
     }
 
     /// <summary>Bindable property for <see cref="ItemsLayout"/>.</summary>
-    public static readonly BindableProperty ItemsLayoutProperty = BindableProperty.Create(nameof(ItemsLayout), typeof(LinearItemsLayout), typeof(SkUiCarouselView), null,
+    public static readonly BindableProperty ItemsLayoutProperty = BindableProperty.Create(nameof(ItemsLayout), typeof(LinearItemsLayout), BindableDeclaringType, null,
         validateValue: SkUiValidate.NotNull,
         propertyChanged: (view, _, value) => ((SkUiCarouselView)view).OnItemsLayoutChanged((LinearItemsLayout?)value),
         defaultValueCreator: _ => new LinearItemsLayout(ItemsLayoutOrientation.Horizontal)
@@ -1112,7 +1117,7 @@ public partial class SkUiCarouselView : SkUiView, ISkUiScrollStepper
     #region Effects
 
     /// <summary>Bindable property for <see cref="ItemEffect"/>.</summary>
-    public static readonly BindableProperty ItemEffectProperty = BindableProperty.Create(nameof(ItemEffect), typeof(SkUiCarouselEffect), typeof(SkUiCarouselView), null,
+    public static readonly BindableProperty ItemEffectProperty = BindableProperty.Create(nameof(ItemEffect), typeof(SkUiCarouselEffect), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiCarouselView)view).OnItemEffectChanged((SkUiCarouselEffect?)value));
 
     /// <summary>
@@ -1150,7 +1155,7 @@ public partial class SkUiCarouselView : SkUiView, ISkUiScrollStepper
     #region Indicator
 
     /// <summary>Bindable property for <see cref="IndicatorView"/>.</summary>
-    public static readonly BindableProperty IndicatorViewProperty = BindableProperty.Create(nameof(IndicatorView), typeof(SkUiIndicatorView), typeof(SkUiCarouselView), null,
+    public static readonly BindableProperty IndicatorViewProperty = BindableProperty.Create(nameof(IndicatorView), typeof(SkUiIndicatorView), BindableDeclaringType, null,
         propertyChanged: (view, old, value) => ((SkUiCarouselView)view).OnIndicatorViewChanged((SkUiIndicatorView?)old, (SkUiIndicatorView?)value));
 
     /// <summary>
@@ -1217,17 +1222,17 @@ public partial class SkUiCarouselView : SkUiView, ISkUiScrollStepper
     #region Loading more
 
     /// <summary>Bindable property for <see cref="RemainingItemsThreshold"/>.</summary>
-    public static readonly BindableProperty RemainingItemsThresholdProperty = BindableProperty.Create(nameof(RemainingItemsThreshold), typeof(int), typeof(SkUiCarouselView), -1,
+    public static readonly BindableProperty RemainingItemsThresholdProperty = BindableProperty.Create(nameof(RemainingItemsThreshold), typeof(int), BindableDeclaringType, -1,
         validateValue: SkUiVirtualVerticalStackLayoutBase.IsValidThreshold,
         propertyChanged: (view, _, value) => ((SkUiCarouselView)view).OnRemainingItemsThresholdChanged((int)value));
 
     /// <summary>Bindable property for <see cref="RemainingItemsThresholdReachedCommand"/>.</summary>
     public static readonly BindableProperty RemainingItemsThresholdReachedCommandProperty = BindableProperty.Create(nameof(RemainingItemsThresholdReachedCommand),
-        typeof(ICommand), typeof(SkUiCarouselView));
+        typeof(ICommand), BindableDeclaringType);
 
     /// <summary>Bindable property for <see cref="RemainingItemsThresholdReachedCommandParameter"/>.</summary>
     public static readonly BindableProperty RemainingItemsThresholdReachedCommandParameterProperty = BindableProperty.Create(nameof(RemainingItemsThresholdReachedCommandParameter),
-        typeof(object), typeof(SkUiCarouselView));
+        typeof(object), BindableDeclaringType);
 
     /// <summary>
     /// When the last item in view (in a looping carousel, the current item) is this many items (or fewer) from the end,
@@ -1289,7 +1294,7 @@ public partial class SkUiCarouselView : SkUiView, ISkUiScrollStepper
     #region Empty view
 
     /// <summary>Bindable property for <see cref="EmptyView"/>.</summary>
-    public static readonly BindableProperty EmptyViewProperty = BindableProperty.Create(nameof(EmptyView), typeof(ISkUiView), typeof(SkUiCarouselView), null,
+    public static readonly BindableProperty EmptyViewProperty = BindableProperty.Create(nameof(EmptyView), typeof(ISkUiView), BindableDeclaringType, null,
         validateValue: (bindable, value) =>
         {
             var carousel = (SkUiCarouselView)bindable;
@@ -1300,7 +1305,7 @@ public partial class SkUiCarouselView : SkUiView, ISkUiScrollStepper
         propertyChanged: (view, _, _) => ((SkUiCarouselView)view).OnEmptyViewChanged());
 
     /// <summary>Bindable property for <see cref="EmptyViewTemplate"/>.</summary>
-    public static readonly BindableProperty EmptyViewTemplateProperty = BindableProperty.Create(nameof(EmptyViewTemplate), typeof(DataTemplate), typeof(SkUiCarouselView), null,
+    public static readonly BindableProperty EmptyViewTemplateProperty = BindableProperty.Create(nameof(EmptyViewTemplate), typeof(DataTemplate), BindableDeclaringType, null,
         propertyChanged: (view, _, _) =>
         {
             var carousel = (SkUiCarouselView)view;

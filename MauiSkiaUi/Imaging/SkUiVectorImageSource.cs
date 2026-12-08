@@ -1,5 +1,6 @@
 using System.Globalization;
 using SkiaSharp;
+using System.Diagnostics.CodeAnalysis;
 
 namespace MauiSkiaUi;
 
@@ -11,16 +12,20 @@ namespace MauiSkiaUi;
 [ContentProperty(nameof(Source))]
 public class SkUiVectorImageSource : ImageSource
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiVectorImageSource);
+
     /// <summary>Bindable <see cref="Source"/>.</summary>
-    public static readonly BindableProperty SourceProperty = BindableProperty.Create(nameof(Source), typeof(string), typeof(SkUiVectorImageSource),
+    public static readonly BindableProperty SourceProperty = BindableProperty.Create(nameof(Source), typeof(string), BindableDeclaringType,
         propertyChanged: static (source, _, _) => ((SkUiVectorImageSource)source).OnSourceChanged());
 
     /// <summary>Bindable <see cref="Color"/>.</summary>
-    public static readonly BindableProperty ColorProperty = BindableProperty.Create(nameof(Color), typeof(Color), typeof(SkUiVectorImageSource),
+    public static readonly BindableProperty ColorProperty = BindableProperty.Create(nameof(Color), typeof(Color), BindableDeclaringType,
         propertyChanged: static (source, _, _) => ((SkUiVectorImageSource)source).OnSourceChanged());
 
     /// <summary>Bindable <see cref="Size"/>.</summary>
-    public static readonly BindableProperty SizeProperty = BindableProperty.Create(nameof(Size), typeof(double), typeof(SkUiVectorImageSource), 0d,
+    public static readonly BindableProperty SizeProperty = BindableProperty.Create(nameof(Size), typeof(double), BindableDeclaringType, 0d,
         validateValue: SkUiValidate.NonNegative,
         propertyChanged: static (source, _, _) => ((SkUiVectorImageSource)source).OnSourceChanged());
 

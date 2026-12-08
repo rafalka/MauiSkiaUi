@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Specialized;
+using System.Diagnostics.CodeAnalysis;
 
 namespace MauiSkiaUi;
 
@@ -26,6 +27,10 @@ namespace MauiSkiaUi;
 /// </remarks>
 public class SkUiVirtualVerticalStackLayout : SkUiVirtualVerticalStackLayoutBase, ISkUiVirtualList
 {
+    /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
+    [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
+    private static Type BindableDeclaringType => typeof(SkUiVirtualVerticalStackLayout);
+
     private static readonly object DefaultTemplateKey = new();
 
     private CollectionObserver? _observer;
@@ -44,7 +49,7 @@ public class SkUiVirtualVerticalStackLayout : SkUiVirtualVerticalStackLayoutBase
 
     /// <summary>Bindable property for <see cref="ItemsSource"/>.</summary>
     public static readonly BindableProperty ItemsSourceProperty = BindableProperty.Create(nameof(ItemsSource), typeof(IEnumerable),
-        typeof(SkUiVirtualVerticalStackLayout), null,
+        BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiVirtualVerticalStackLayout)view).OnItemsSourceChanged((IEnumerable?)value));
 
     /// <summary>
@@ -59,7 +64,7 @@ public class SkUiVirtualVerticalStackLayout : SkUiVirtualVerticalStackLayoutBase
 
     /// <summary>Bindable property for <see cref="ItemTemplate"/>.</summary>
     public static readonly BindableProperty ItemTemplateProperty = BindableProperty.Create(nameof(ItemTemplate), typeof(DataTemplate),
-        typeof(SkUiVirtualVerticalStackLayout), null,
+        BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiVirtualVerticalStackLayout)view).OnItemTemplateChanged((DataTemplate?)value));
 
     /// <summary>
