@@ -13,7 +13,7 @@ A drawn flex layout with MAUI's `FlexLayout` API: direction, wrapping, justifica
 - Under an infinite constraint (inside a scroll view), shrinking and stretching are skipped on that axis, as in MAUI.
 - RTL mirrors the frames like every drawn layout.
 
-A headless test compares the frames with MAUI's own `FlexLayout` for every combination of `Direction`, `Wrap`, `JustifyContent`, `AlignItems` and `AlignContent`, with and without per-child properties, finite and infinite constraints.
+A headless test compares the frames with MAUI's own `FlexLayout` (children without margins, see [Differences](#differences-from-maui-flexlayout)) for every combination of `Direction`, `Wrap`, `JustifyContent`, `AlignItems` and `AlignContent`, with and without per-child properties, finite and infinite constraints.
 
 ## Shared conventions
 
@@ -65,6 +65,7 @@ Each container property has a direct setter (`SetDirection`, `SetWrap`, ...). `G
 - MAUI shares a nested `FlexLayout`'s engine item with its parent. A nested `SkUiFlexLayout` is an ordinary child that measures itself.
 - MAUI applies a 0.1 DIP wrap tolerance only on Android and Windows. Drawn layouts apply it on every platform, so a row that fits on one platform fits on all.
 - An explicit `WidthRequest` / `HeightRequest` on a child still caps its arranged frame, even when grow or basis give it more space (as in MAUI).
+- Child margins count once, as in CSS flexbox (issue #184). MAUI counts a self-sized child's margins twice (its desired size includes them and the engine adds them again), takes them off twice from a child with a size request or a stretched child (so `HeightRequest="32"` with a bottom margin of 8 is arranged 24 high), leaves the last line's margins out of the measured size, and centers (`AlignItems="Center"`) with the whole margin difference instead of half of it. `GetFlexFrame` returns the margin box, the rectangle the child is arranged in.
 
 ## Related
 
