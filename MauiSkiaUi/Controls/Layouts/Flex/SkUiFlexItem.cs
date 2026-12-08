@@ -305,13 +305,17 @@ internal sealed class SkUiFlexItem : List<SkUiFlexItem>
                 oldPos = layout.AlignDim;
             }
 
+            // What AlignContent Stretch adds to each line (the spacing is a gap between lines otherwise).
+            float stretch = item.AlignContent == FlexAlignContent.Stretch ? spacing : 0;
             var lines = item._lines!;
             for (int i = 0; i < layout.LineCount; i++)
             {
                 var line = lines[i];
 
                 // Re-position the children of this line, honoring any child
-                // alignment previously set within the line.
+                // alignment previously set within the line. The line was laid out
+                // from oldPos and now starts at pos; both are its end edge when
+                // reversed, so a stretched line grows toward the start.
                 for (int j = line.ChildBegin; j < line.ChildEnd; j++)
                 {
                     var child = layout.ChildAt(item, j);
@@ -325,9 +329,19 @@ internal sealed class SkUiFlexItem : List<SkUiFlexItem>
                         // If the child's cross axis size hasn't been set it, it
                         // defaults to the line size. The line includes the child's
                         // margins and the frame does not (MAUI keeps them, issue #184).
-                        child.Frame[layout.FrameSize2I] = Math.Max(0, line.Size
-                            + (item.AlignContent == FlexAlignContent.Stretch ? spacing : 0)
+                        child.Frame[layout.FrameSize2I] = Math.Max(0, line.Size + stretch
                             - child.MarginThickness(!layout.Vertical));
+
+                        // It fills the line from its top (left) edge. When reversed that
+                        // edge moves with the stretch: MAUI keeps the child's offset from
+                        // the end edge, which puts it past the line, even past the
+                        // container for the first line.
+                        if (layout.Reverse2)
+                        {
+                            child.Frame[layout.FramePos2I] = pos - line.Size - stretch
+                                + (child.Frame[layout.FramePos2I] - (oldPos - line.Size));
+                            continue;
+                        }
                     }
                     child.Frame[layout.FramePos2I] = pos + (child.Frame[layout.FramePos2I] - oldPos);
                 }
@@ -344,6 +358,18 @@ internal sealed class SkUiFlexItem : List<SkUiFlexItem>
                     pos += spacing;
                     oldPos += line.Size;
                 }
+            }
+        }
+
+        if (layout.Wrap && layout.Reverse2 && layout.AlignDim == 0)
+        {
+            // Reversed lines in an unconstrained cross axis were stacked up from 0 into negative positions (MAUI
+            // measures them as 0). Move them by their total size, which Pos2 has tracked, so they end at it.
+            for (int i = 0; i < item.Count; i++)
+            {
+                var child = item[i];
+                if (child.IsVisible && child.Position != FlexPosition.Absolute)
+                    child.Frame[layout.FramePos2I] -= layout.Pos2;
             }
         }
     }
