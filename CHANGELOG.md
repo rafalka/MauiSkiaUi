@@ -13,6 +13,10 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 
 ## Unreleased
 
+### Fixes
+
+- **Android edit menu leak on focus change:** a drawn text field whose edit menu was open (a word long-pressed) no longer stays alive, with its whole page, after focus moves to another field and the page closes. The field let go of the platform's text input before it heard it lost focus, so the menu's hide never reached Android, and its floating action mode kept the field. A field now hides the edit menu and the magnifier when it is detached from the platform's input, on every platform.
+
 ## 1.20.0-Prerelease02
 
 ### New features
