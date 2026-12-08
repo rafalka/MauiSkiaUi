@@ -72,11 +72,23 @@ public class FlexLayoutTests
         return (skia, maui);
     }
 
-    private static void AssertSameFrames(SkUiFlexLayout skia, FlexLayout maui, double width, double height, string label)
+    /// <param name="mainAxisOnly">Compares only the main axis (x and width for a row) of the frames, and of the
+    /// measured size when the cross axis is constrained: wrapped stretched children size their lines with their own
+    /// cross size, which MAUI drops. Unconstrained, neither engine stretches while measuring, so the measured sizes
+    /// still match; the arrange at that size stretches.</param>
+    private static void AssertSameFrames(SkUiFlexLayout skia, FlexLayout maui, double width, double height, string label,
+        bool mainAxisOnly = false)
     {
+        var horizontal = skia.Direction is FlexDirection.Row or FlexDirection.RowReverse;
+        var compareX = !mainAxisOnly || horizontal;
+        var compareY = !mainAxisOnly || !horizontal;
+        var crossUnconstrained = double.IsInfinity(horizontal ? height : width);
         var measured = maui.CrossPlatformMeasure(width, height);
         var skMeasured = ((IView)skia).Measure(width, height);
-        Assert.True(Math.Abs(measured.Width - skMeasured.Width) < 0.01 && Math.Abs(measured.Height - skMeasured.Height) < 0.01,
+        var compareMeasuredX = compareX || crossUnconstrained;
+        var compareMeasuredY = compareY || crossUnconstrained;
+        Assert.True((!compareMeasuredX || Math.Abs(measured.Width - skMeasured.Width) < 0.01)
+                    && (!compareMeasuredY || Math.Abs(measured.Height - skMeasured.Height) < 0.01),
             $"{label}: measured {skMeasured} vs MAUI {measured}");
         var arrangeWidth = double.IsInfinity(width) ? measured.Width : width;
         var arrangeHeight = double.IsInfinity(height) ? measured.Height : height;
@@ -86,8 +98,8 @@ public class FlexLayoutTests
         {
             var expected = maui.Children[i].Frame;
             var actual = ((SkUiView)skia.Children[i]).Frame;
-            Assert.True(Math.Abs(expected.X - actual.X) < 0.01 && Math.Abs(expected.Y - actual.Y) < 0.01
-                && Math.Abs(expected.Width - actual.Width) < 0.01 && Math.Abs(expected.Height - actual.Height) < 0.01,
+            Assert.True((!compareX || (Math.Abs(expected.X - actual.X) < 0.01 && Math.Abs(expected.Width - actual.Width) < 0.01))
+                && (!compareY || (Math.Abs(expected.Y - actual.Y) < 0.01 && Math.Abs(expected.Height - actual.Height) < 0.01)),
                 $"{label}: child {i} frame {actual} vs MAUI {expected}");
         }
     }
@@ -113,7 +125,8 @@ public class FlexLayoutTests
             foreach (var (width, height) in sizes)
             {
                 AssertSameFrames(skia, maui, width, height,
-                    $"{direction}/{wrap}/{justify}/{alignItems}/{alignContent}/v{variant} @ {width}x{height}");
+                    $"{direction}/{wrap}/{justify}/{alignItems}/{alignContent}/v{variant} @ {width}x{height}",
+                    mainAxisOnly: wrap != FlexWrap.NoWrap && alignItems == FlexAlignItems.Stretch);
                 cases++;
             }
         }
@@ -312,6 +325,170 @@ public class FlexLayoutTests
         Assert.Equal(new Rect(0, 0, 24, 50), items[0].Frame);
         Assert.Equal(new Rect(0, 58, 24, 40), items[1].Frame);
         Assert.Equal(new Rect(32, 0, 24, 30), items[2].Frame);
+    }
+
+    // A stretched child's own cross size counts toward its line (CSS's hypothetical cross size), and the child is then
+    // stretched to the line minus its margins. MAUI's FlexLayout drops it, so its lines come only from the
+    // AlignContent Stretch spacing (equal lines) or are 0 high (other AlignContent values).
+    [Theory]
+    [InlineData(FlexAlignContent.Stretch)]
+    [InlineData(FlexAlignContent.Start)]
+    public void WrappedStretchedChildrenOfMixedHeightsSizeTheirLines(FlexAlignContent alignContent)
+    {
+        var flex = new SkUiFlexLayout { Wrap = FlexWrap.Wrap, AlignContent = alignContent };
+        var children = new[] { new Size(150, 24), new Size(100, 40), new Size(120, 24) }
+            .Select(size => new FixedSkView(size))
+            .ToArray();
+        foreach (var child in children)
+            flex.Children.Add(child);
+
+        var size = MeasureAndArrange(flex, 300);
+
+        Assert.Equal(64, size.Height);
+        Assert.Equal(new Rect(0, 0, 150, 40), children[0].Frame);
+        Assert.Equal(new Rect(150, 0, 100, 40), children[1].Frame);
+        Assert.Equal(new Rect(0, 40, 120, 24), children[2].Frame);
+    }
+
+    [Fact]
+    public void WrappedStretchedChildrenNextToAHeightRequestSizeTheirLines()
+    {
+        var flex = new SkUiFlexLayout { Wrap = FlexWrap.Wrap };
+        var children = new[] { 150d, 100, 120 }
+            .Select(width => new FixedSkView(new Size(width, 24)) { Margin = new Thickness(0, 0, 8, 8) })
+            .ToArray();
+        children[0].HeightRequest = 30;
+        foreach (var child in children)
+            flex.Children.Add(child);
+
+        var size = MeasureAndArrange(flex, 300);
+
+        // Lines of 30 + 8 and 24 + 8.
+        Assert.Equal(70, size.Height);
+        Assert.Equal(new Rect(0, 0, 150, 30), children[0].Frame);
+        Assert.Equal(new Rect(158, 0, 100, 30), children[1].Frame);
+        Assert.Equal(new Rect(0, 38, 120, 24), children[2].Frame);
+    }
+
+    // Lines of 40 (children 0 and 1) and 24 (child 2) arranged in 84, so 20 is free.
+    [Theory]
+    [InlineData(FlexWrap.Wrap, FlexAlignContent.Stretch, 0, 50, 50, 34)] // 10 more per line
+    [InlineData(FlexWrap.Wrap, FlexAlignContent.Start, 0, 40, 40, 24)]
+    [InlineData(FlexWrap.Wrap, FlexAlignContent.End, 20, 40, 60, 24)]
+    [InlineData(FlexWrap.Wrap, FlexAlignContent.Center, 10, 40, 50, 24)]
+    [InlineData(FlexWrap.Wrap, FlexAlignContent.SpaceBetween, 0, 40, 60, 24)]
+    [InlineData(FlexWrap.Reverse, FlexAlignContent.Start, 44, 40, 20, 24)] // lines from the bottom up
+    [InlineData(FlexWrap.Reverse, FlexAlignContent.End, 24, 40, 0, 24)]
+    public void WrappedStretchedChildrenShareFreeCrossSpacePerAlignContent(FlexWrap wrap, FlexAlignContent alignContent,
+        double firstLineY, double firstLineHeight, double secondLineY, double secondLineHeight)
+    {
+        var flex = new SkUiFlexLayout { Wrap = wrap, AlignContent = alignContent };
+        var children = new[] { new Size(150, 24), new Size(100, 40), new Size(120, 24) }
+            .Select(size => new FixedSkView(size))
+            .ToArray();
+        foreach (var child in children)
+            flex.Children.Add(child);
+
+        SkUiTestHelpers.Arrange(flex, 300, 84);
+
+        Assert.Equal(new Rect(0, firstLineY, 150, firstLineHeight), children[0].Frame);
+        Assert.Equal(new Rect(150, firstLineY, 100, firstLineHeight), children[1].Frame);
+        Assert.Equal(new Rect(0, secondLineY, 120, secondLineHeight), children[2].Frame);
+    }
+
+    [Fact]
+    public void WrappedStretchedColumnChildrenShareFreeCrossSpace()
+    {
+        var flex = new SkUiFlexLayout { Direction = FlexDirection.Column, Wrap = FlexWrap.Wrap };
+        var children = new[] { new Size(24, 50), new Size(40, 40), new Size(24, 30) }
+            .Select(size => new FixedSkView(size))
+            .ToArray();
+        foreach (var child in children)
+            flex.Children.Add(child);
+
+        // Lines 40 and 24 wide in 84: AlignContent Stretch adds 10 to each.
+        SkUiTestHelpers.Arrange(flex, 84, 110);
+
+        Assert.Equal(new Rect(0, 0, 50, 50), children[0].Frame);
+        Assert.Equal(new Rect(0, 50, 50, 40), children[1].Frame);
+        Assert.Equal(new Rect(50, 0, 34, 30), children[2].Frame);
+    }
+
+    [Fact]
+    public void WrappedChildAlignedEndSitsAtTheBottomOfALineAStretchedSiblingSized()
+    {
+        var flex = new SkUiFlexLayout { Wrap = FlexWrap.Wrap };
+        var end = new FixedSkView(new Size(100, 24));
+        FlexLayout.SetAlignSelf(end, FlexAlignSelf.End);
+        var tall = new FixedSkView(new Size(100, 40));
+        var next = new FixedSkView(new Size(120, 24));
+        flex.Children.Add(end);
+        flex.Children.Add(tall);
+        flex.Children.Add(next);
+
+        var size = MeasureAndArrange(flex, 300);
+
+        Assert.Equal(64, size.Height);
+        Assert.Equal(new Rect(0, 16, 100, 24), end.Frame);
+        Assert.Equal(new Rect(100, 0, 100, 40), tall.Frame);
+        Assert.Equal(new Rect(0, 40, 120, 24), next.Frame);
+    }
+
+    [Fact]
+    public void WrappedChildAlignedStretchAmongStartChildrenSizesItsLine()
+    {
+        var flex = new SkUiFlexLayout { Wrap = FlexWrap.Wrap, AlignItems = FlexAlignItems.Start };
+        var children = new[] { new Size(150, 24), new Size(100, 40), new Size(120, 24) }
+            .Select(size => new FixedSkView(size))
+            .ToArray();
+        FlexLayout.SetAlignSelf(children[1], FlexAlignSelf.Stretch);
+        foreach (var child in children)
+            flex.Children.Add(child);
+
+        var size = MeasureAndArrange(flex, 300);
+
+        Assert.Equal(64, size.Height);
+        Assert.Equal(new Rect(0, 0, 150, 24), children[0].Frame);
+        Assert.Equal(new Rect(150, 0, 100, 40), children[1].Frame);
+        Assert.Equal(new Rect(0, 40, 120, 24), children[2].Frame);
+    }
+
+    [Fact]
+    public void WrappedStretchedChildrenWithMarginsInAPaddedLayoutSizeTheirLines()
+    {
+        var flex = new SkUiFlexLayout { Wrap = FlexWrap.Wrap, Padding = new Thickness(10, 6, 4, 2) };
+        var children = new[] { new Size(150, 24), new Size(100, 40), new Size(120, 24) }
+            .Select(size => new FixedSkView(size) { Margin = new Thickness(2, 3, 4, 5) })
+            .ToArray();
+        foreach (var child in children)
+            flex.Children.Add(child);
+
+        var size = MeasureAndArrange(flex, 300);
+
+        // Content 286 wide: 156 + 106 fit, 126 wraps. Lines of 40 + 8 and 24 + 8, plus the padding.
+        Assert.Equal(88, size.Height);
+        Assert.Equal(new Rect(12, 9, 150, 40), children[0].Frame);
+        Assert.Equal(new Rect(168, 9, 100, 40), children[1].Frame);
+        Assert.Equal(new Rect(12, 57, 120, 24), children[2].Frame);
+    }
+
+    [Fact]
+    public void WrappedStretchedColumnChildrenOfMixedWidthsSizeTheirLines()
+    {
+        var flex = new SkUiFlexLayout { Direction = FlexDirection.Column, Wrap = FlexWrap.Wrap };
+        var children = new[] { new Size(24, 50), new Size(40, 40), new Size(24, 30) }
+            .Select(size => new FixedSkView(size))
+            .ToArray();
+        foreach (var child in children)
+            flex.Children.Add(child);
+
+        var size = ((IView)flex).Measure(double.PositiveInfinity, 110);
+        ((IView)flex).Arrange(new Rect(0, 0, size.Width, 110));
+
+        Assert.Equal(64, size.Width);
+        Assert.Equal(new Rect(0, 0, 40, 50), children[0].Frame);
+        Assert.Equal(new Rect(0, 50, 40, 40), children[1].Frame);
+        Assert.Equal(new Rect(40, 0, 24, 30), children[2].Frame);
     }
 
     [Fact]
