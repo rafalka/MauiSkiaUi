@@ -13,6 +13,8 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 
 ## Unreleased
 
+## 1.20.0-Prerelease02
+
 ### New features
 
 - **Load more on the virtual stack (1.20 L3):** the collection view's load-more is now in the virtual stack's engine, so `SkUiVirtualVerticalStackLayout`, `SkUiVirtualHorizontalStackLayout`, `SkUiVirtualScrollView` and lists built on `SkUiVirtualVerticalStackLayoutBase` have `LoadMoreMode` (`Manual`, `Auto`, `AutoOnUserScroll`), `LoadMorePosition` (`End`, `Start`), `LoadMoreCommand` (+ `…Parameter`), `LoadMoreTemplate`, `IsLoadMoreActive` (two-way) and `LoadingMore`, with the collection view's behavior. The load-more row is laid out inside the layout's `Padding`, before the first item or after the last, and counts in the extent and in `ScrollToIndex`; at the start, inserted items keep what shows in place. Fluent `SetLoadMoreMode`, `SetLoadMorePosition`, `SetLoadMoreCommand`, `SetLoadMoreCommandParameter` and `SetLoadMoreTemplate`. `SkUiCollectionView`'s API is unchanged. See [Load more](docs/controls/SkUiVirtualVerticalStackLayout.md#load-more).
