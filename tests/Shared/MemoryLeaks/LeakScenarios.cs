@@ -1173,7 +1173,7 @@ public static class LeakScenarios
         /// <summary>
         /// Commits <paramref name="text"/> as the input method would. Android's input method edits a mirror of the field through its
         /// <c>InputConnection</c>, which passes each batch on to the client: an edit made on the client directly would skip the mirror,
-        /// and the input method's next batch (a word long-pressed moves the selection) would undo it. Elsewhere, the client.
+        /// and the input method's next batch (a word long-pressed moves the selection) would undo it. Elsewhere it goes straight to the client.
         /// </summary>
         private static async Task CommitFromInputMethodAsync(LeakScenarioContext context, object field, string text)
         {
