@@ -58,6 +58,10 @@ internal sealed class SkUiAutoCompleteController
     private object? _lastItem;
     // The user's typing is clearing SelectedItem.
     private bool _clearingByEdit;
+    // The user is typing in the field (since the list last closed): a changed MinimumPrefixLength applies to the text at once.
+    private bool _typing;
+    // The list was opened whatever the text's length (Down, the app's IsOpen): MinimumPrefixLength does not close it.
+    private bool _forced;
 
     public SkUiAutoCompleteController(ISkUiAutoCompleteControl control, Func<TimeSpan, CancellationToken, Task>? delay = null)
     {
@@ -93,6 +97,20 @@ internal sealed class SkUiAutoCompleteController
         }
         if (!_control.CanOpen)
             return;
+        _typing = true;
+        _forced = false;
+        _wantsOpen = true;
+        Model.Query(_control.Text);
+    }
+
+    /// <summary>
+    /// <c>MinimumPrefixLength</c> changed: while the user types (or the list shows for what they typed), the text is asked for again, so
+    /// a raised minimum closes the list and a lowered one opens it.
+    /// </summary>
+    public void MinimumPrefixLengthChanged()
+    {
+        if (_forced || !(_typing || _wantsOpen) || !_control.CanOpen)
+            return;
         _wantsOpen = true;
         Model.Query(_control.Text);
     }
@@ -106,6 +124,7 @@ internal sealed class SkUiAutoCompleteController
             return;
         }
         _wantsOpen = true;
+        _forced = true;
         SetIsOpen(true);
         Model.Query(_control.Text, force: true);
     }
@@ -114,6 +133,8 @@ internal sealed class SkUiAutoCompleteController
     public void Close()
     {
         _wantsOpen = false;
+        _typing = false;
+        _forced = false;
         _announced = -1;
         Model.Clear();
         Dropdown.Close();
@@ -171,6 +192,8 @@ internal sealed class SkUiAutoCompleteController
     /// <summary>The field lost focus: the list closes and, without free text, only an item's text stays.</summary>
     public void Unfocused()
     {
+        // A provider's items are not in Items: an exact match among the last suggestions (a provider's answer) counts too.
+        var suggestions = Model.Suggestions;
         Close();
         if (_control.AllowsFreeText)
             return;
@@ -181,7 +204,8 @@ internal sealed class SkUiAutoCompleteController
             _control.WriteSelectedItem(selected);
             return;
         }
-        if (SkUiAutoCompleteModel.ItemWithText(Model.Items, text, Model.Display) is { } item)
+        if ((SkUiAutoCompleteModel.ItemWithText(Model.Items, text, Model.Display)
+                ?? SkUiAutoCompleteModel.ItemWithText(suggestions.Select(static suggestion => suggestion.Item), text, Model.Display)) is { } item)
         {
             _control.WriteText(Model.Display(item));
             _control.WriteSelectedItem(item);

@@ -58,7 +58,12 @@ public class SkUiAutoComplete : SkUiEntry, ISkUiAutoCompleteControl
     /// <summary>Bindable property for <see cref="MinimumPrefixLength"/>.</summary>
     public static readonly BindableProperty MinimumPrefixLengthProperty = BindableProperty.Create(nameof(MinimumPrefixLength), typeof(int), BindableDeclaringType, 1,
         validateValue: SkUiValidate.NonNegative,
-        propertyChanged: (view, _, value) => ((SkUiAutoComplete)view).Controller.Model.MinimumPrefixLength = (int)value);
+        propertyChanged: (view, _, value) =>
+        {
+            var autoComplete = (SkUiAutoComplete)view;
+            autoComplete.Controller.Model.MinimumPrefixLength = (int)value;
+            autoComplete.Controller.MinimumPrefixLengthChanged();
+        });
 
     /// <summary>Bindable property for <see cref="DebounceMilliseconds"/>.</summary>
     public static readonly BindableProperty DebounceMillisecondsProperty = BindableProperty.Create(nameof(DebounceMilliseconds), typeof(int), BindableDeclaringType, 150,

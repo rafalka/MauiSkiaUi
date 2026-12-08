@@ -364,6 +364,46 @@ public sealed class AutoCompleteTests : IDisposable
     }
 
     [Fact]
+    public void WithoutFreeTextAProvidersExactItemIsKeptOnLeaving()
+    {
+        var field = new SkUiAutoComplete
+        {
+            AllowsFreeText = false,
+            DebounceMilliseconds = 0,
+            SuggestionsProvider = static (text, _) => Task.FromResult<IReadOnlyList<object>>(["Paris", "Panama"])
+        };
+        var (root, _, surface) = Page(field); // the provider's items are not in ItemsSource
+        using var _ = surface;
+        field.Focus();
+        Type(root, "paris");
+        _ui.RunPending();
+        field.Unfocus();
+        Assert.Equal("Paris", field.Text);
+        Assert.Equal("Paris", field.SelectedItem);
+    }
+
+    [Fact]
+    public void AChangedMinimumPrefixLengthAppliesToTheTypedText()
+    {
+        var (root, field, surface) = Page(new SkUiAutoComplete { MinimumPrefixLength = 2 });
+        using var _ = surface;
+        field.Focus();
+        Type(root, "l");
+        Assert.False(field.IsOpen);
+        field.MinimumPrefixLength = 1; // lowered: the list opens for the text
+        Assert.True(field.IsOpen);
+        Assert.Equal(["Lausanne", "Lugano", "Luzern"], Shown(field));
+        field.MinimumPrefixLength = 3; // raised: it closes
+        Assert.False(field.IsOpen);
+        Assert.False(field.Dropdown.IsShown);
+        // Opened with Down (whatever the length), it stays.
+        Key(root, SkUiKey.Down);
+        Assert.True(field.IsOpen);
+        field.MinimumPrefixLength = 4;
+        Assert.True(field.Dropdown.IsShown);
+    }
+
+    [Fact]
     public void TheListStaysAboveTheSoftKeyboard()
     {
         var (root, field, surface) = Page(new SkUiAutoComplete { MaxSuggestions = 20 });

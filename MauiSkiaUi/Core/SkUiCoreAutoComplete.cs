@@ -137,7 +137,10 @@ public class SkUiCoreAutoComplete : SkUiCoreEntry, ISkUiAutoCompleteControl
     {
         ArgumentOutOfRangeException.ThrowIfNegative(value);
         if (SetProperty(ref _minimumPrefixLength, value, nameof(MinimumPrefixLength)))
+        {
             Controller.Model.MinimumPrefixLength = value;
+            Controller.MinimumPrefixLengthChanged();
+        }
         return this;
     }
 

@@ -50,6 +50,20 @@ public sealed class CoreAutoCompleteTests : IDisposable
     private static Rect Bounds(object element) => SkUiDiagnostics.GetRootBounds(element) ?? Rect.Zero;
 
     [Fact]
+    public void AChangedMinimumPrefixLengthAppliesToTheTypedText()
+    {
+        var (root, field, surface) = Page(static field => field.SetMinimumPrefixLength(2));
+        using var _ = surface;
+        field.Focus();
+        Type(root, "l");
+        Assert.False(field.IsOpen);
+        field.SetMinimumPrefixLength(1);
+        Assert.Equal(["Lausanne", "Lugano", "Luzern"], Shown(field));
+        field.SetMinimumPrefixLength(3);
+        Assert.False(field.IsOpen);
+    }
+
+    [Fact]
     public void ASelectedItemTheAppSetsShowsInTheFieldAsItsDisplay()
     {
         var (_, field, surface) = Page(static field => field.SetSelectedItem("Bern"));
