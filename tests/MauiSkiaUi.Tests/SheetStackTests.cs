@@ -77,7 +77,7 @@ public class SheetStackTests
     }
 
     [Fact]
-    public void ShownSheetsGoOnTheOverlayLayerAboveEverything()
+    public async Task ShownSheetsGoOnTheOverlayLayerAboveEverything()
     {
         var page = new SkUiButton { Text = "Page" };
         var xamlSheet = new SkUiSheet { Content = new SkUiButton { Text = "Placed" } };
@@ -104,7 +104,7 @@ public class SheetStackTests
         Assert.True(root.FocusManager.KeyDown(SkUiKey.Escape) || shown.OnBackPressed());
         Settle(surface, ref time);
         Assert.True(task.IsCompleted);
-        Assert.Null(task.Result);
+        Assert.Null(await task);
         Assert.Null(shown.Parent); // off the layer once closed
         Assert.Empty(root.SurfaceOverlay.Views);
         Assert.Equal([xamlSheet], root.SurfaceOverlay.Shown);

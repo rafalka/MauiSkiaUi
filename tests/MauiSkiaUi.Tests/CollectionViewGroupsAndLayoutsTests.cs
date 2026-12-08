@@ -1327,7 +1327,7 @@ public class CollectionViewGroupsAndLayoutsTests
         command.Raise();
         SkUiTestHelpers.Arrange(list, 300, 500);
         Assert.Equal(0, list.ScrollY, 1);
-        Assert.Equal(60, OnScreen(list, list.LoadMoreRow).Y, 1);
+        Assert.Equal(60, OnScreen(list, list.LoadMoreRow!).Y, 1);
         Assert.Equal(100, ItemOnScreen(list, 0).Y, 1);
     }
 

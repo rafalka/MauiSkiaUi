@@ -650,7 +650,7 @@ public class CollectionViewTests
         var measured = last + 1;
         Assert.Equal(measured * 100 + (200 - measured) * 20, before); // the rows below them count at 20
         // Measuring the last rows grows the range; scrolled to its end, the last row ends at the bottom of the viewport.
-        estimated.ScrollToIndex(199, ScrollToPosition.End, animated: false);
+        await estimated.ScrollToIndex(199, ScrollToPosition.End, animated: false);
         SkUiTestHelpers.Arrange(estimated, 300, 500);
         Assert.True(estimated.ContentSize.Height > before, $"{estimated.ContentSize.Height} vs {before}");
         await estimated.ScrollToAsync(1e6, animated: false);
