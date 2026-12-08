@@ -92,20 +92,60 @@ public class FlexLayoutTests
         }
     }
 
-    /// <summary>Measures with an unbounded cross axis, arranges at the measured size and checks every child is inside it.</summary>
-    private static void AssertCrossAxisInside(SkUiFlexLayout skia, double width, double height, bool horizontal, string label)
+    /// <summary>
+    /// The <c>Wrap="Reverse"</c> cases MAUI gets wrong (WrapReverse* tests). With an unbounded cross axis MAUI measures
+    /// 0: the measured size equals the same layout's with <c>Wrap="Wrap"</c> (reversing only reorders the lines). With
+    /// AlignContent and AlignItems Stretch MAUI moves the stretched children past their line: the measured size, the
+    /// main axis and the frames of children that are not stretched still equal MAUI's. Every child is inside the layout.
+    /// </summary>
+    private static void AssertReverseWrapFrames(SkUiFlexLayout skia, FlexLayout maui, double width, double height,
+        bool horizontal, bool crossUnbounded, string label)
     {
-        var measured = ((IView)skia).Measure(width, height);
+        Size measured;
+        if (crossUnbounded)
+        {
+            skia.Wrap = FlexWrap.Wrap;
+            var wrapped = ((IView)skia).Measure(width, height);
+            skia.Wrap = FlexWrap.Reverse;
+            measured = ((IView)skia).Measure(width, height);
+            Assert.True(Math.Abs(wrapped.Width - measured.Width) < 0.01 && Math.Abs(wrapped.Height - measured.Height) < 0.01,
+                $"{label}: measured {measured} vs {wrapped} with Wrap");
+        }
+        else
+        {
+            var mauiMeasured = maui.CrossPlatformMeasure(width, height);
+            measured = ((IView)skia).Measure(width, height);
+            Assert.True(Math.Abs(mauiMeasured.Width - measured.Width) < 0.01 && Math.Abs(mauiMeasured.Height - measured.Height) < 0.01,
+                $"{label}: measured {measured} vs MAUI {mauiMeasured}");
+        }
+
         var arranged = new Rect(0, 0, double.IsInfinity(width) ? measured.Width : width, double.IsInfinity(height) ? measured.Height : height);
         ((IView)skia).Arrange(arranged);
+        if (!crossUnbounded)
+            ((Microsoft.Maui.ILayout)maui).CrossPlatformArrange(arranged);
         var content = new Rect(skia.Padding.Left, skia.Padding.Top, arranged.Width - skia.Padding.HorizontalThickness,
             arranged.Height - skia.Padding.VerticalThickness);
-        foreach (var child in skia.Children.Cast<SkUiView>())
+        for (var i = 0; i < skia.Children.Count; i++)
         {
+            var child = (SkUiView)skia.Children[i];
             var (start, end, min, max) = horizontal
                 ? (child.Frame.Top - child.Margin.Top, child.Frame.Bottom + child.Margin.Bottom, content.Top, content.Bottom)
                 : (child.Frame.Left - child.Margin.Left, child.Frame.Right + child.Margin.Right, content.Left, content.Right);
-            Assert.True(start > min - 0.01 && end < max + 0.01, $"{label}: child frame {child.Frame} outside {content}");
+            Assert.True(start > min - 0.01 && end < max + 0.01, $"{label}: child {i} frame {child.Frame} outside {content}");
+            if (crossUnbounded)
+                continue;
+
+            var expected = maui.Children[i].Frame;
+            var actual = child.Frame;
+            var stretched = FlexLayout.GetAlignSelf(child) is FlexAlignSelf.Auto or FlexAlignSelf.Stretch
+                && (horizontal ? child.HeightRequest : child.WidthRequest) < 0;
+            var same = stretched
+                ? horizontal
+                    ? Math.Abs(expected.X - actual.X) < 0.01 && Math.Abs(expected.Width - actual.Width) < 0.01
+                    : Math.Abs(expected.Y - actual.Y) < 0.01 && Math.Abs(expected.Height - actual.Height) < 0.01
+                : Math.Abs(expected.X - actual.X) < 0.01 && Math.Abs(expected.Y - actual.Y) < 0.01
+                    && Math.Abs(expected.Width - actual.Width) < 0.01 && Math.Abs(expected.Height - actual.Height) < 0.01;
+            Assert.True(same, $"{label}: child {i} frame {actual} vs MAUI {expected}");
         }
     }
 
@@ -132,12 +172,9 @@ public class FlexLayoutTests
                 var label = $"{direction}/{wrap}/{justify}/{alignItems}/{alignContent}/v{variant} @ {width}x{height}";
                 var horizontal = direction is FlexDirection.Row or FlexDirection.RowReverse;
                 var crossUnbounded = double.IsInfinity(horizontal ? height : width);
-                if (wrap == FlexWrap.Reverse && crossUnbounded)
-                    // MAUI stacks reversed lines into negative positions and measures 0 (WrapReverse* tests).
-                    AssertCrossAxisInside(skia, width, height, horizontal, label);
-                else if (wrap == FlexWrap.Reverse && alignContent == FlexAlignContent.Stretch && alignItems == FlexAlignItems.Stretch)
-                    // MAUI moves stretched children of stretched reversed lines past their line (WrapReverse* tests).
-                    continue;
+                if (wrap == FlexWrap.Reverse
+                    && (crossUnbounded || alignContent == FlexAlignContent.Stretch && alignItems == FlexAlignItems.Stretch))
+                    AssertReverseWrapFrames(skia, maui, width, height, horizontal, crossUnbounded, label);
                 else
                     AssertSameFrames(skia, maui, width, height, label);
                 cases++;
