@@ -57,7 +57,7 @@ SkUiFlexLayout.SetAlignSelf(child, FlexAlignSelf.End);
 | `Position` | `Relative` | MAUI API parity; no effect on the layout (as in MAUI) |
 | Attached `Order`, `Grow`, `Shrink`, `AlignSelf`, `Basis` | 0, 0, 1, `Auto`, `Auto` | MAUI's `FlexLayout.*Property` objects, exposed on `SkUiFlexLayout` too |
 
-Each container property has a direct setter (`SetDirection`, `SetWrap`, ...). `GetFlexFrame(child)` returns a child's engine frame.
+Each container property has a direct setter (`SetDirection`, `SetWrap`, ...). `GetFlexFrame(child)` returns the rectangle the child is arranged in, its margins included (its margin box).
 
 ## Differences from MAUI FlexLayout
 
