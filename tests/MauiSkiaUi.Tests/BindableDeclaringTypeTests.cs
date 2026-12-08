@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using Xunit;
@@ -42,6 +43,45 @@ public partial class BindableDeclaringTypeTests
         Assert.True(calls > 500, $"found only {calls} BindableProperty.Create calls under {library}");
         Assert.True(offenders.Count == 0, "Pass BindableDeclaringType, not typeof(...):\n" + string.Join("\n", offenders));
     }
+
+    // The source scan cannot see a wrong BindableDeclaringType (typeof(Sibling)) or a nested class that falls back to its
+    // outer class's: both compile and pass the analyzer, but give the properties the wrong declaring type. A field that
+    // reuses another class's property (SkUiLayout.IsClippedToBoundsProperty = SkUiView's) is fine when that class holds it.
+    [Fact]
+    public void EveryBindablePropertyIsDeclaredByTheClassThatCreatesIt()
+    {
+        var checkedFields = 0;
+        var offenders = new List<string>();
+        // Generic controls (SkUiValuePicker<T>, SkUiStepper<T>, SkUiNumericEntry<T>) are read closed over int.
+        foreach (var type in typeof(SkUiView).Assembly.GetTypes().Where(type => BindableFields(type).Any()))
+        {
+            var owner = type.IsGenericTypeDefinition
+                ? type.MakeGenericType(type.GetGenericArguments().Select(_ => typeof(int)).ToArray())
+                : type;
+            foreach (var field in BindableFields(owner))
+            {
+                if (PropertyOf(field.GetValue(null)) is not { } property)
+                    continue;
+                checkedFields++;
+                if (property.DeclaringType == owner || IsHeldBy(property.DeclaringType, property))
+                    continue;
+                offenders.Add($"{owner.Name}.{field.Name}: declared by {property.DeclaringType.Name}");
+            }
+        }
+
+        Assert.True(checkedFields > 500, $"checked only {checkedFields} bindable property fields");
+        Assert.True(offenders.Count == 0, "Each class passes its own BindableDeclaringType:\n" + string.Join("\n", offenders));
+    }
+
+    private static IEnumerable<FieldInfo> BindableFields(Type type) =>
+        type.GetFields(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly)
+            .Where(field => field.FieldType == typeof(BindableProperty) || field.FieldType == typeof(BindablePropertyKey));
+
+    private static BindableProperty? PropertyOf(object? value) =>
+        value as BindableProperty ?? (value as BindablePropertyKey)?.BindableProperty;
+
+    private static bool IsHeldBy(Type type, BindableProperty property) =>
+        BindableFields(type).Any(field => ReferenceEquals(PropertyOf(field.GetValue(null)), property));
 
     // The third positional argument of the call whose argument list starts at start (null when it is named or missing).
     private static string? ThirdArgument(string source, int start)
