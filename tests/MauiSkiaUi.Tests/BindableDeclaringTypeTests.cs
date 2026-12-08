@@ -1,5 +1,5 @@
 using System.Reflection;
-using System.Runtime.CompilerServices;
+using System.Text;
 using System.Text.RegularExpressions;
 using Xunit;
 
@@ -16,8 +16,7 @@ public partial class BindableDeclaringTypeTests
     [Fact]
     public void BindablePropertiesTakeTheAnnotatedDeclaringType()
     {
-        var library = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(ThisFile())!, "..", "..", "MauiSkiaUi"));
-        Assert.True(Directory.Exists(library), library);
+        var library = LibrarySources();
         var sep = Path.DirectorySeparatorChar;
         var files = Directory.EnumerateFiles(library, "*.cs", SearchOption.AllDirectories)
             .Where(path => !path.Contains($"{sep}obj{sep}") && !path.Contains($"{sep}bin{sep}"))
@@ -31,8 +30,8 @@ public partial class BindableDeclaringTypeTests
             foreach (Match match in CreateCall().Matches(source))
             {
                 calls++;
-                var declaringType = ThirdArgument(source, match.Index + match.Length);
-                if (declaringType is not null && declaringType.StartsWith("typeof(", StringComparison.Ordinal))
+                var declaringType = DeclaringTypeArgument(source, match.Index + match.Length);
+                if (declaringType is not null && TypeOf().IsMatch(declaringType))
                 {
                     var line = source.AsSpan(0, match.Index).Count('\n') + 1;
                     offenders.Add($"{Path.GetRelativePath(library, path)}:{line} {declaringType}");
@@ -83,20 +82,58 @@ public partial class BindableDeclaringTypeTests
     private static bool IsHeldBy(Type type, BindableProperty property) =>
         BindableFields(type).Any(field => ReferenceEquals(PropertyOf(field.GetValue(null)), property));
 
-    // The third positional argument of the call whose argument list starts at start (null when it is named or missing).
-    private static string? ThirdArgument(string source, int start)
+    // The library's sources, found from the test's output folder: CI builds map source paths to /_/, so CallerFilePath
+    // cannot locate them there.
+    private static string LibrarySources()
     {
+        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
+        {
+            var library = Path.Combine(dir.FullName, "MauiSkiaUi");
+            if (File.Exists(Path.Combine(library, "MauiSkiaUi.csproj")))
+                return library;
+        }
+        Assert.Fail($"MauiSkiaUi/MauiSkiaUi.csproj not found above {AppContext.BaseDirectory}");
+        return "";
+    }
+
+    // The declaringType argument of the call whose argument list starts at start: a named "declaringType:" argument
+    // anywhere, else the third positional one (null when neither is there).
+    private static string? DeclaringTypeArgument(string source, int start)
+    {
+        var arguments = TopLevelArguments(source, start);
+        foreach (var argument in arguments)
+        {
+            if (NamedDeclaringType().Match(argument) is { Success: true } named)
+                return argument[named.Length..].Trim();
+        }
+        return arguments.Count > 2 && !NamedArgument().IsMatch(arguments[2]) ? arguments[2] : null;
+    }
+
+    // The top-level arguments of the call whose argument list starts at start (after its opening parenthesis), trimmed and
+    // without comments, so a comment before an argument cannot hide a typeof.
+    private static List<string> TopLevelArguments(string source, int start)
+    {
+        var arguments = new List<string>();
+        var current = new StringBuilder();
         var depth = 0;
-        var index = 0;
-        var argumentStart = start;
         for (var i = start; i < source.Length; i++)
         {
             var c = source[i];
-            if (c == '"')
+            var next = i + 1 < source.Length ? source[i + 1] : '\0';
+            if (c == '/' && next is '/' or '*')
             {
-                i = source.IndexOf('"', i + 1);
-                if (i < 0)
-                    return null;
+                var end = next == '/' ? source.IndexOf('\n', i) : source.IndexOf("*/", i + 2, StringComparison.Ordinal) + 1;
+                if (end <= 0)
+                    break;
+                current.Append(' ');
+                i = end;
+                continue;
+            }
+            if (c is '"' or '\'')
+            {
+                var end = LiteralEnd(source, i);
+                current.Append(source, i, end - i + 1);
+                i = end;
                 continue;
             }
             if (c is '(' or '[' or '{')
@@ -104,28 +141,69 @@ public partial class BindableDeclaringTypeTests
             else if (c is ')' or ']' or '}')
             {
                 if (depth == 0)
-                    return index == 2 ? Argument(source, argumentStart, i) : null;
+                {
+                    arguments.Add(current.ToString().Trim());
+                    return arguments;
+                }
                 depth--;
             }
             else if (c == ',' && depth == 0)
             {
-                if (index == 2)
-                    return Argument(source, argumentStart, i);
-                index++;
-                argumentStart = i + 1;
+                arguments.Add(current.ToString().Trim());
+                current.Clear();
+                continue;
+            }
+            current.Append(c);
+        }
+        return arguments;
+    }
+
+    // The index of the quote that closes the literal opening at start: raw strings ("""...""") close on the same number of
+    // quotes, verbatim strings (@"..." or $@"...") take "" as their only escape, other literals take backslash escapes.
+    private static int LiteralEnd(string source, int start)
+    {
+        var quote = source[start];
+        var verbatim = quote == '"' && start > 0 &&
+                       (source[start - 1] == '@' || (source[start - 1] == '$' && start > 1 && source[start - 2] == '@'));
+        if (quote == '"' && !verbatim)
+        {
+            var run = 0;
+            while (start + run < source.Length && source[start + run] == '"')
+                run++;
+            if (run >= 3)
+            {
+                var close = source.IndexOf(new string('"', run), start + run, StringComparison.Ordinal);
+                return close < 0 ? source.Length - 1 : close + run - 1;
             }
         }
-        return null;
+        for (var i = start + 1; i < source.Length; i++)
+        {
+            if (verbatim && source[i] == '"')
+            {
+                if (i + 1 < source.Length && source[i + 1] == '"')
+                {
+                    i++;
+                    continue;
+                }
+                return i;
+            }
+            if (!verbatim && source[i] == '\\')
+                i++;
+            else if (source[i] == quote)
+                return i;
+        }
+        return source.Length - 1;
     }
-
-    private static string? Argument(string source, int from, int to)
-    {
-        var argument = source[from..to].Trim();
-        return argument.Contains(':') && !argument.StartsWith("typeof(", StringComparison.Ordinal) ? null : argument;
-    }
-
-    private static string ThisFile([CallerFilePath] string path = "") => path;
 
     [GeneratedRegex(@"\bBindableProperty\.Create(?:Attached)?(?:ReadOnly)?\(")]
     private static partial Regex CreateCall();
+
+    [GeneratedRegex(@"^typeof\s*\(")]
+    private static partial Regex TypeOf();
+
+    [GeneratedRegex(@"^declaringType\s*:")]
+    private static partial Regex NamedDeclaringType();
+
+    [GeneratedRegex(@"^@?[A-Za-z_]\w*\s*:(?!:)")]
+    private static partial Regex NamedArgument();
 }
