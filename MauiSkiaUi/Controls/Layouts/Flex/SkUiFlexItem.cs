@@ -323,9 +323,11 @@ internal sealed class SkUiFlexItem : List<SkUiFlexItem>
                     if (float.IsNaN(child.Frame[layout.FrameSize2I]))
                     {
                         // If the child's cross axis size hasn't been set it, it
-                        // defaults to the line size.
-                        child.Frame[layout.FrameSize2I] = line.Size
-                            + (item.AlignContent == FlexAlignContent.Stretch ? spacing : 0);
+                        // defaults to the line size. The line includes the child's
+                        // margins and the frame does not (MAUI keeps them, issue #184).
+                        child.Frame[layout.FrameSize2I] = Math.Max(0, line.Size
+                            + (item.AlignContent == FlexAlignContent.Stretch ? spacing : 0)
+                            - child.MarginThickness(!layout.Vertical));
                     }
                     child.Frame[layout.FramePos2I] = pos + (child.Frame[layout.FramePos2I] - oldPos);
                 }
