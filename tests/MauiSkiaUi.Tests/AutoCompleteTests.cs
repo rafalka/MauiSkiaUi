@@ -364,6 +364,41 @@ public sealed class AutoCompleteTests : IDisposable
     }
 
     [Fact]
+    public void IsOpenIsTrueWhileTheProviderIsAskedAndFalseCancelsIt()
+    {
+        var answers = new List<TaskCompletionSource<IReadOnlyList<object>>>();
+        var field = new SkUiAutoComplete
+        {
+            DebounceMilliseconds = 0,
+            SuggestionsProvider = (_, _) =>
+            {
+                var answer = new TaskCompletionSource<IReadOnlyList<object>>();
+                answers.Add(answer);
+                return answer.Task;
+            }
+        };
+        var (root, _, surface) = Page(field);
+        using var _ = surface;
+        field.Focus();
+        Type(root, "p");
+        Assert.True(field.IsOpen); // awaiting the answer
+        Assert.False(field.Dropdown.IsShown);
+        field.IsOpen = false; // the app: cancelled
+        answers[0].SetResult(["Paris"]);
+        _ui.RunPending();
+        Assert.False(field.Dropdown.IsShown);
+        Assert.False(field.IsOpen);
+        // Escape cancels too.
+        Type(root, "a");
+        Assert.True(field.IsOpen);
+        Key(root, SkUiKey.Escape);
+        Assert.False(field.IsOpen);
+        answers[1].SetResult(["Panama"]);
+        _ui.RunPending();
+        Assert.False(field.Dropdown.IsShown);
+    }
+
+    [Fact]
     public void WithoutFreeTextAProvidersExactItemIsKeptOnLeaving()
     {
         var field = new SkUiAutoComplete

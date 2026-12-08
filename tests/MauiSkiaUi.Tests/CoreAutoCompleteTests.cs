@@ -50,6 +50,21 @@ public sealed class CoreAutoCompleteTests : IDisposable
     private static Rect Bounds(object element) => SkUiDiagnostics.GetRootBounds(element) ?? Rect.Zero;
 
     [Fact]
+    public void IsOpenIsTrueWhileTheProviderIsAsked()
+    {
+        var answer = new TaskCompletionSource<IReadOnlyList<object>>();
+        var (root, field, surface) = Page(field => field.SetDebounceMilliseconds(0).SetSuggestionsProvider((_, _) => answer.Task));
+        using var _ = surface;
+        field.Focus();
+        Type(root, "p");
+        Assert.True(field.IsOpen);
+        answer.SetResult(["Paris"]);
+        _ui.RunPending();
+        Assert.Equal(["Paris"], Shown(field));
+        Assert.True(field.IsOpen);
+    }
+
+    [Fact]
     public void AChangedMinimumPrefixLengthAppliesToTheTypedText()
     {
         var (root, field, surface) = Page(static field => field.SetMinimumPrefixLength(2));

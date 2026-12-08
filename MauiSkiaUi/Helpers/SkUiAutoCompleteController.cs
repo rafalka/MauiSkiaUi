@@ -99,8 +99,7 @@ internal sealed class SkUiAutoCompleteController
             return;
         _typing = true;
         _forced = false;
-        _wantsOpen = true;
-        Model.Query(_control.Text);
+        QueryTyped();
     }
 
     /// <summary>
@@ -111,8 +110,19 @@ internal sealed class SkUiAutoCompleteController
     {
         if (_forced || !(_typing || _wantsOpen) || !_control.CanOpen)
             return;
+        QueryTyped();
+    }
+
+    /// <summary>
+    /// Suggests for the typed text; <c>IsOpen</c> turns true at once while a provider is asked (as <see cref="Open"/> does), so the app
+    /// sees the list as open while its answer is awaited, and setting <c>IsOpen</c> false cancels it.
+    /// </summary>
+    private void QueryTyped()
+    {
         _wantsOpen = true;
         Model.Query(_control.Text);
+        if (_wantsOpen && Model.IsQuerying)
+            SetIsOpen(true);
     }
 
     /// <summary>Opens the list for the current text, whatever its length (Down, the app's <c>IsOpen</c>).</summary>
