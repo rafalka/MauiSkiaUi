@@ -105,14 +105,16 @@ public class FlexLayoutTests
     }
 
     /// <summary>
-    /// The <c>Wrap="Reverse"</c> cases MAUI gets wrong (WrapReverse* tests); every child must be inside the layout.
-    /// With an unbounded cross axis MAUI measures 0: the measured size equals the same layout's with <c>Wrap="Wrap"</c>
-    /// (reversing only reorders the lines). With a bounded one (AlignContent and AlignItems Stretch are the only bounded
-    /// cases sent here) the measured size equals MAUI's. Arranged, the frames equal MAUI's, except that with AlignContent
-    /// Stretch MAUI moves the stretched children past their line: a stretched child (the sweep's children have no
-    /// margins) fills its line, the mirror of its frame in MAUI's <c>Wrap="Wrap"</c> layout.
-    /// With <paramref name="mainAxisOnly"/> (as in <see cref="AssertSameFrames"/>) only the main axis is compared with
-    /// MAUI: wrapped stretched children size their lines with their own cross size, which MAUI drops.
+    /// The <c>Wrap="Reverse"</c> cases MAUI gets wrong (WrapReverse* tests). Every child must be inside the layout when
+    /// the same layout with <c>Wrap="Wrap"</c> fits; otherwise the lines overflow past the start (as CSS's wrap-reverse)
+    /// and only the end edge is checked. With an unbounded cross axis MAUI measures 0: the measured size equals the same
+    /// layout's with <c>Wrap="Wrap"</c> (reversing only reorders the lines). With a bounded one (AlignContent and
+    /// AlignItems Stretch are the only bounded cases sent here) the measured size equals MAUI's on the main axis.
+    /// Arranged, the frames equal MAUI's. With <paramref name="mainAxisOnly"/> (as in <see cref="AssertSameFrames"/>:
+    /// wrapped stretched children size their lines with their own cross size, which MAUI drops, and MAUI moves them past
+    /// their line when reversed) only the main axis is compared with MAUI, and a stretched child's cross axis, when the
+    /// lines fit, with the mirror of its frame in this layout's own <c>Wrap="Wrap"</c> layout (the sweep's children have
+    /// no margins).
     /// </summary>
     private static void AssertReverseWrapFrames(SkUiFlexLayout skia, FlexLayout maui, double width, double height,
         bool horizontal, bool crossUnbounded, bool mainAxisOnly, string label)
@@ -139,13 +141,6 @@ public class FlexLayoutTests
         var arranged = new Rect(0, 0, double.IsInfinity(width) ? measured.Width : width, double.IsInfinity(height) ? measured.Height : height);
         var content = new Rect(skia.Padding.Left, skia.Padding.Top, arranged.Width - skia.Padding.HorizontalThickness,
             arranged.Height - skia.Padding.VerticalThickness);
-        var wrapFrames = new Rect[maui.Children.Count];
-        maui.Wrap = FlexWrap.Wrap;
-        maui.CrossPlatformMeasure(arranged.Width, arranged.Height);
-        ((Microsoft.Maui.ILayout)maui).CrossPlatformArrange(arranged);
-        for (var i = 0; i < wrapFrames.Length; i++)
-            wrapFrames[i] = maui.Children[i].Frame;
-        maui.Wrap = FlexWrap.Reverse;
         maui.CrossPlatformMeasure(arranged.Width, arranged.Height);
         ((Microsoft.Maui.ILayout)maui).CrossPlatformArrange(arranged);
 
@@ -154,6 +149,7 @@ public class FlexLayoutTests
         skia.Wrap = FlexWrap.Wrap;
         ((IView)skia).Measure(width, height);
         ((IView)skia).Arrange(arranged);
+        var wrapFrames = skia.Children.Cast<SkUiView>().Select(child => child.Frame).ToArray();
         var linesFit = skia.Children.Cast<SkUiView>().All(child => horizontal
             ? child.Frame.Bottom + child.Margin.Bottom < content.Bottom + 0.01
             : child.Frame.Right + child.Margin.Right < content.Right + 0.01);
@@ -170,23 +166,26 @@ public class FlexLayoutTests
                 : (actual.Left - child.Margin.Left, actual.Right + child.Margin.Right, content.Left, content.Right);
             Assert.True((!linesFit || start > min - 0.01) && end < max + 0.01, $"{label}: child {i} frame {actual} outside {content}");
 
-            var alignSelf = FlexLayout.GetAlignSelf(child);
-            var stretched = skia.AlignContent == FlexAlignContent.Stretch
-                && (alignSelf == FlexAlignSelf.Stretch || alignSelf == FlexAlignSelf.Auto && skia.AlignItems == FlexAlignItems.Stretch)
-                && (horizontal ? child.HeightRequest : child.WidthRequest) < 0;
             var expected = maui.Children[i].Frame;
-            if (stretched)
+            // Only a stretched child (no cross size request) mirrors: a sized one keeps its offset from its line's end
+            // edge, and its line's position differs from MAUI's, so its cross axis is not compared.
+            var alignSelf = FlexLayout.GetAlignSelf(child);
+            var stretched = (alignSelf == FlexAlignSelf.Stretch || alignSelf == FlexAlignSelf.Auto && skia.AlignItems == FlexAlignItems.Stretch)
+                && (horizontal ? child.HeightRequest : child.WidthRequest) < 0;
+            var mirrored = mainAxisOnly && linesFit && stretched;
+            if (mirrored)
             {
                 var wrap = wrapFrames[i];
                 expected = horizontal
                     ? new Rect(expected.X, content.Top + content.Bottom - wrap.Bottom, expected.Width, wrap.Height)
                     : new Rect(content.Left + content.Right - wrap.Right, expected.Y, wrap.Width, expected.Height);
             }
-            var compareX = !mainAxisOnly || horizontal;
-            var compareY = !mainAxisOnly || !horizontal;
+            var compareCross = !mainAxisOnly || mirrored;
+            var compareX = horizontal || compareCross;
+            var compareY = !horizontal || compareCross;
             Assert.True((!compareX || (Math.Abs(expected.X - actual.X) < 0.01 && Math.Abs(expected.Width - actual.Width) < 0.01))
                 && (!compareY || (Math.Abs(expected.Y - actual.Y) < 0.01 && Math.Abs(expected.Height - actual.Height) < 0.01)),
-                $"{label}: child {i} frame {actual} vs {expected}{(stretched ? " (mirrored from MAUI's Wrap)" : " (MAUI)")}");
+                $"{label}: child {i} frame {actual} vs {expected}{(mirrored ? " (cross axis mirrored from Wrap)" : " (MAUI)")}");
         }
     }
 
@@ -466,8 +465,9 @@ public class FlexLayoutTests
     }
 
     /// <summary>
-    /// Wrap=Reverse in a bounded cross axis with AlignContent Stretch: the stretched lines (size 0, they take the
-    /// spacing) fill the container from the end. Before, the first line was placed below the container (100..142).
+    /// Wrap=Reverse in a bounded cross axis with AlignContent Stretch: the stretched lines (24 + 8 each, plus 18 of the
+    /// 36 to spare) fill the container from the end. Before, the first line was placed below the container (100..142).
+    /// Lines of different sizes: WrappedStretchedChildrenShareFreeCrossSpacePerAlignContent.
     /// </summary>
     [Theory]
     [InlineData(false)]
@@ -478,7 +478,7 @@ public class FlexLayoutTests
 
         SkUiTestHelpers.Arrange(flex, column ? 100 : 300, column ? 300 : 100);
 
-        // Each line takes half of the 100, minus the item's margin of 8.
+        // Each line is 32 + 18 = 50, minus the item's margin of 8.
         Assert.Equal(Axes(column, 0, 50, 150, 42), items[0].Frame);
         Assert.Equal(Axes(column, 158, 50, 100, 42), items[1].Frame);
         Assert.Equal(Axes(column, 0, 0, 120, 42), items[2].Frame);
@@ -561,6 +561,7 @@ public class FlexLayoutTests
     [InlineData(FlexWrap.Wrap, FlexAlignContent.SpaceBetween, 0, 40, 60, 24)]
     [InlineData(FlexWrap.Reverse, FlexAlignContent.Start, 44, 40, 20, 24)] // lines from the bottom up
     [InlineData(FlexWrap.Reverse, FlexAlignContent.End, 24, 40, 0, 24)]
+    [InlineData(FlexWrap.Reverse, FlexAlignContent.Stretch, 34, 50, 0, 34)] // 10 more per line, from the bottom up
     public void WrappedStretchedChildrenShareFreeCrossSpacePerAlignContent(FlexWrap wrap, FlexAlignContent alignContent,
         double firstLineY, double firstLineHeight, double secondLineY, double secondLineHeight)
     {
@@ -576,6 +577,26 @@ public class FlexLayoutTests
         Assert.Equal(new Rect(0, firstLineY, 150, firstLineHeight), children[0].Frame);
         Assert.Equal(new Rect(150, firstLineY, 100, firstLineHeight), children[1].Frame);
         Assert.Equal(new Rect(0, secondLineY, 120, secondLineHeight), children[2].Frame);
+    }
+
+    [Theory]
+    [InlineData(FlexWrap.Wrap, 0, 40)]
+    [InlineData(FlexWrap.Reverse, 10, -14)]
+    public void WrappedStretchedLinesThatNeedMoreThanTheCrossAxisOverflow(FlexWrap wrap, double firstLineY, double secondLineY)
+    {
+        var flex = new SkUiFlexLayout { Wrap = wrap };
+        var children = new[] { new Size(150, 24), new Size(100, 40), new Size(120, 24) }
+            .Select(size => new FixedSkView(size))
+            .ToArray();
+        foreach (var child in children)
+            flex.Children.Add(child);
+
+        // Lines of 40 and 24 in 50: Wrap overflows past the end, Reverse past the start (as CSS's wrap-reverse).
+        SkUiTestHelpers.Arrange(flex, 300, 50);
+
+        Assert.Equal(new Rect(0, firstLineY, 150, 40), children[0].Frame);
+        Assert.Equal(new Rect(150, firstLineY, 100, 40), children[1].Frame);
+        Assert.Equal(new Rect(0, secondLineY, 120, 24), children[2].Frame);
     }
 
     [Fact]
