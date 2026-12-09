@@ -71,6 +71,8 @@ internal sealed class SkUiSemanticsNode
     public int PartIndex = -1;
     /// <summary>An editable text field's selection and flags; <c>null</c> for other elements.</summary>
     public SkUiSemanticsTextField? TextField;
+    /// <summary>The element is a pane (an open sheet's panel); <c>null</c>: not one.</summary>
+    public SkUiSemanticsPane? Pane;
     public SemanticHeadingLevel HeadingLevel;
     public string? AutomationId;
     public bool IsFocusable;
@@ -101,7 +103,7 @@ internal sealed class SkUiSemanticsNode
         Id == other.Id && ReferenceEquals(Source, other.Source) && Bounds == other.Bounds && Role == other.Role && Label == other.Label
         && Hint == other.Hint && Value == other.Value && CheckState == other.CheckState && Range == other.Range && IsEnabled == other.IsEnabled
         && Actions == other.Actions && IsHorizontal == other.IsHorizontal && IsExpanded == other.IsExpanded && TextField == other.TextField
-        && HeadingLevel == other.HeadingLevel
+        && Pane == other.Pane && HeadingLevel == other.HeadingLevel
         && AutomationId == other.AutomationId && IsFocusable == other.IsFocusable && IsFocused == other.IsFocused && IsNative == other.IsNative
         && IsIdOnly == other.IsIdOnly && PartIndex == other.PartIndex && LiveRegion == other.LiveRegion && UpdatesFrequently == other.UpdatesFrequently
         && (ReferenceEquals(CustomActions, other.CustomActions)
@@ -168,6 +170,14 @@ internal sealed class SkUiSemanticsTree
     public IReadOnlyList<SkUiSemanticsNode> LiveNodes => (IReadOnlyList<SkUiSemanticsNode>?)_live ?? [];
 
     private List<SkUiSemanticsNode>? _live;
+
+    /// <summary>The panes (<see cref="SkUiSemanticsNode.Pane"/>), in reading order: the last is the topmost.</summary>
+    public IReadOnlyList<SkUiSemanticsNode> Panes => (IReadOnlyList<SkUiSemanticsNode>?)_panes ?? [];
+
+    private List<SkUiSemanticsNode>? _panes;
+
+    /// <summary>Whether a modal pane shows: the rest of the surface left the tree (iOS: the surface is an accessibility-modal view).</summary>
+    public bool HasModalPane => _panes is { } panes && panes.Exists(static pane => pane.Pane is { IsModal: true });
 
     /// <summary>The element with <paramref name="id"/>, or <c>null</c>.</summary>
     public SkUiSemanticsNode? Find(int id) => _byId.GetValueOrDefault(id);
@@ -409,6 +419,8 @@ internal sealed class SkUiSemanticsTree
                     {
                         element = NewNode(accessible, SlopFrame(node, props, toRoot, clip) ?? visible, text, native: false);
                         Add(parent, element);
+                        if (element.Pane is not null)
+                            (tree._panes ??= []).Add(element);
                         if (live != SkUiLiveRegion.None)
                             SetLive(element, live);
                         parts = NewPartNodes(accessible, toRoot, visible);
@@ -535,7 +547,7 @@ internal sealed class SkUiSemanticsTree
         {
             if (info.IsInAccessibleTree is { } forced)
                 return forced;
-            if (Clean(info.Description) is not null || info.HeadingLevel != SemanticHeadingLevel.None)
+            if (Clean(info.Description) is not null || info.HeadingLevel != SemanticHeadingLevel.None || info.Pane is not null)
                 return true;
             return info.Role switch
             {
@@ -578,6 +590,7 @@ internal sealed class SkUiSemanticsTree
                 IsExpanded = info.IsExpanded,
                 CustomActions = info.HasCustomActions ? info.CustomActions!.ToArray() : null,
                 TextField = info.TextField,
+                Pane = info.Pane,
                 HeadingLevel = info.HeadingLevel,
                 AutomationId = info.AutomationId,
                 IsFocusable = !native && source.IsKeyboardFocusable,

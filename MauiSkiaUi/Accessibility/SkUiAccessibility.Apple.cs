@@ -20,6 +20,7 @@ internal sealed class SkUiAccessibilityBridge
     private SkUiSemanticsOwner? _owner;
     private NSArray? _array;
     private bool _listening;
+    private bool _watchingModal;
     private SkUiTextInputView? _idleTextInput;
 
     public SkUiAccessibilityBridge(SkUiOverlayContainer container, SkUiView root)
@@ -71,17 +72,64 @@ internal sealed class SkUiAccessibilityBridge
             return;
         _listening = listen;
         if (listen)
+        {
             _owner.Changed += OnSemanticsChanged;
+            _owner.PaneChanged += OnPaneChanged;
+        }
         else
+        {
             _owner.Changed -= OnSemanticsChanged;
+            _owner.PaneChanged -= OnPaneChanged;
+        }
     }
+
+    /// <summary>
+    /// A pane without a title of its own (an untitled sheet) appeared: VoiceOver moves to its first element, and UIKit has no pane
+    /// title, so what it is ("Sheet", "Dialog") is announced after that element. A titled pane is read by its title element.
+    /// </summary>
+    private static void OnPaneChanged(SkUiSemanticsNode node, SkUiPaneChange change)
+    {
+        if (change == SkUiPaneChange.Appeared && node.Pane is { HasTitle: false } pane)
+            OnAnnouncement(node, pane.Title, SkUiLiveRegion.Polite);
+    }
+
+    /// <summary>
+    /// While a modal pane shows (a modal sheet), the surface's container is accessibility-modal: VoiceOver leaves out the views beside it
+    /// (the drawn page behind the pane already left the tree). While the flag is set, changes are watched whether VoiceOver runs or not,
+    /// so it goes when the pane does (other clients, and VoiceOver started later, must not find a stale modal surface).
+    /// </summary>
+    private void ApplyModal(SkUiSemanticsTree tree)
+    {
+        var modal = tree.HasModalPane;
+        if (_container.AccessibilityViewIsModal != modal)
+            _container.AccessibilityViewIsModal = modal;
+        WatchModal(modal);
+    }
+
+    private void WatchModal(bool watch)
+    {
+        if (_owner is null || watch == _watchingModal)
+            return;
+        _watchingModal = watch;
+        if (watch)
+            _owner.Changed += OnModalChanged;
+        else
+            _owner.Changed -= OnModalChanged;
+    }
+
+    private void OnModalChanged(bool structureChanged, IReadOnlyList<int> changed) => ApplyModal(Tree);
+
+    /// <summary>VoiceOver's escape (two-finger scrub) on element <paramref name="id"/> or the surface (<c>null</c>): closes the pane around it.</summary>
+    public bool Escape(int? id) => _owner?.Escape(id) == true;
 
     /// <summary>Stops keeping the tree (the handler disconnects).</summary>
     public void Detach()
     {
+        _container.AccessibilityViewIsModal = false;
         if (ReferenceEquals(_root.SemanticFocusRequested?.Target, this))
             _root.SemanticFocusRequested = null;
         Listen(false);
+        WatchModal(false);
         _owner?.Detach();
         _owner = null;
         _elements.Clear();
@@ -116,6 +164,10 @@ internal sealed class SkUiAccessibilityBridge
             if (node.Role == SkUiSemanticsRole.ScrollView && node.Label is null
                 && (voiceOver || node.AutomationId is null || !SkUiAccessibility.ExposeAutomationIds))
                 continue;
+            // A pane (an open sheet's panel) is only a container: VoiceOver moves to its title when it opens, and the surface is
+            // accessibility-modal while a modal pane shows.
+            if (node.Pane is not null && node.Label is null)
+                continue;
             if (!_elements.TryGetValue(node.Id, out var element) || element is SkUiTextFieldAccessibilityElement != NavigatesText(node))
                 _elements[node.Id] = element = NavigatesText(node)
                     ? new SkUiTextFieldAccessibilityElement(_container, this, node.Id)
@@ -126,6 +178,7 @@ internal sealed class SkUiAccessibilityBridge
         }
         foreach (var id in _elements.Keys.Where(id => !live.Contains(id)).ToList())
             _elements.Remove(id);
+        ApplyModal(tree);
         ReleaseIdleTextInput();
         _builtVersion = _owner!.Version;
         _builtForVoiceOver = voiceOver;
@@ -140,12 +193,14 @@ internal sealed class SkUiAccessibilityBridge
 
     private void OnSemanticsChanged(bool structureChanged, IReadOnlyList<int> changed)
     {
+        var tree = Tree;
+        // Before the VoiceOver check: a pane that went (or became modal) while VoiceOver stopped must not leave the flag behind.
+        ApplyModal(tree);
         if (!UIAccessibility.IsVoiceOverRunning)
         {
             Listen(false);
             return;
         }
-        var tree = Tree;
         // A field became or stopped being a password: its element changes kind, as when the structure changes.
         if (!structureChanged)
             foreach (var id in changed)
@@ -428,6 +483,9 @@ internal class SkUiAccessibilityElement : UIAccessibilityElement
     public override bool AccessibilityScroll(UIAccessibilityScrollDirection direction) => Bridge?.Scroll(Id, direction) == true;
 
     public override void AccessibilityElementDidBecomeFocused() => Bridge?.OnFocused(Id);
+
+    /// <summary>VoiceOver's escape (two-finger scrub): the pane around the element (an open sheet) closes, as with Escape and Back.</summary>
+    public override bool AccessibilityPerformEscape() => Bridge?.Escape(Id) == true;
 
     /// <summary>
     /// An element asked for the element at a screen point (UIKit's private hit test, as Flutter's iOS engine overrides it): the

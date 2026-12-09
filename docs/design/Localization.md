@@ -24,6 +24,8 @@ SkiaUi shows or reads out only a few texts of its own; everything else (labels, 
 | `MoveUpText`, `MoveDownText`, `MoveLeftText`, `MoveRightText` | "Move up", "Move down", "Move left", "Move right" | The screen-reader actions that move an item of a reorderable collection view (`CanReorderItems`) one place, named by the way one place goes on screen |
 | `OneSuggestionText` / `SuggestionsCountFormat` | "1 suggestion" / "{0} suggestions" | What screen readers announce when an autocomplete's list opens or its count changes (1.20), the count as `{0}` |
 | `SheetGrabberText` | "Drag handle" | What screen readers read for a sheet's grabber, the button that moves the sheet to its next detent (1.18) |
+| `SheetPaneText` | "Sheet" | What screen readers call an open sheet without a `Title` when it appears (its pane title, Narrator's landmark type) (1.20) |
+| `DialogPaneText` | "Dialog" | The same for a sheet shown as a dialog (1.20) |
 
 A calendar with a `CalendarSystem` (1.15) writes its titles, month and day names with the current culture when it offers that calendar, else with the calendar's own culture ([SkUiCalendar](../controls/SkUiCalendar.md#how-it-works)). The date and time pickers' month names, AM / PM, the order of their wheels and their fields' texts come from `CultureInfo.CurrentCulture` (read when the field's value changes and at each opening), not from `SkUiStrings`.
 

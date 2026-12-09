@@ -274,7 +274,7 @@ internal sealed partial class SkUiElementAutomationPeer(SkUiAccessibilityBridge 
     /// <summary>Raises property changes a client may be watching (name, toggle state, range value).</summary>
     internal void RaiseChanges(SkUiSemanticsNode node)
     {
-        var name = node.Label ?? string.Empty;
+        var name = NameOf(node);
         if (name != _name)
             RaisePropertyChangedEvent(AutomationElementIdentifiers.NameProperty, _name, name);
         _name = name;
@@ -317,7 +317,21 @@ internal sealed partial class SkUiElementAutomationPeer(SkUiAccessibilityBridge 
     protected override IList<AutomationPeer> GetChildrenCore() => Node is { } node ? bridge.ChildPeers(node) : [];
 
     /// <inheritdoc />
-    protected override string GetNameCore() => _name = Node?.Label ?? string.Empty;
+    protected override string GetNameCore() => _name = Node is { } node ? NameOf(node) : string.Empty;
+
+    /// <summary>What Narrator reads as the name: the label, else a pane's title (an open sheet's).</summary>
+    private static string NameOf(SkUiSemanticsNode node) => node.Label ?? node.Pane?.Title ?? string.Empty;
+
+    /// <inheritdoc />
+    /// <remarks>A modal pane (a modal sheet) is a dialog: Narrator reads it as one.</remarks>
+    protected override bool IsDialogCore() => Node?.Pane is { IsModal: true };
+
+    /// <inheritdoc />
+    /// <remarks>A pane is a landmark of its own kind ("Sheet", "Dialog"), so Narrator's landmark navigation reaches it.</remarks>
+    protected override AutomationLandmarkType GetLandmarkTypeCore() => Node?.Pane is not null ? AutomationLandmarkType.Custom : AutomationLandmarkType.None;
+
+    /// <inheritdoc />
+    protected override string GetLocalizedLandmarkTypeCore() => Node?.Pane?.Kind ?? string.Empty;
 
     /// <inheritdoc />
     protected override string GetHelpTextCore() => Node?.Hint ?? string.Empty;
@@ -350,7 +364,8 @@ internal sealed partial class SkUiElementAutomationPeer(SkUiAccessibilityBridge 
         SkUiSemanticsRole.ScrollView => AutomationControlType.Pane,
         SkUiSemanticsRole.ComboBox => AutomationControlType.ComboBox,
         SkUiSemanticsRole.TextField => AutomationControlType.Edit,
-        _ => Node is { Actions: var actions } && (actions & SkUiSemanticsActions.Activate) != 0 ? AutomationControlType.Button : AutomationControlType.Group
+        _ => Node is { Pane: not null } ? AutomationControlType.Pane
+            : Node is { Actions: var actions } && (actions & SkUiSemanticsActions.Activate) != 0 ? AutomationControlType.Button : AutomationControlType.Group
     };
 
     /// <inheritdoc />

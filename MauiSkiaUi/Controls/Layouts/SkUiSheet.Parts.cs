@@ -319,6 +319,32 @@ public partial class SkUiSheet
             }
         }
 
+        /// <summary>
+        /// A pane for screen readers: read by the sheet's title (else "Sheet" or "Dialog") when it appears, modal while the sheet is its
+        /// surface's modal pane, and closed by their escape (VoiceOver's scrub, TalkBack's dismiss) as by Escape and Back.
+        /// </summary>
+        protected override void OnPopulateSemantics(SkUiSemanticsInfo info)
+        {
+            base.OnPopulateSemantics(info);
+            var strings = SkUiStrings.Current;
+            var kind = _owner._isDialog ? strings.DialogPaneText : strings.SheetPaneText;
+            var title = _owner.Title;
+            var hasTitle = !string.IsNullOrWhiteSpace(title);
+            info.Pane = new SkUiSemanticsPane(hasTitle ? title!.Trim() : kind, _owner._modalRoot is not null, kind, hasTitle);
+            if (_owner._state is SheetState.Opening or SheetState.Open)
+                info.Actions |= SkUiSemanticsActions.Dismiss;
+        }
+
+        protected override bool OnSemanticsAction(SkUiSemanticsActions action)
+        {
+            if (action != SkUiSemanticsActions.Dismiss)
+                return base.OnSemanticsAction(action);
+            if (_owner._state is not (SheetState.Opening or SheetState.Open))
+                return false;
+            _owner.DismissTopmost();
+            return true;
+        }
+
         protected override Size MeasureContent(double widthConstraint, double heightConstraint) =>
             new(double.IsFinite(widthConstraint) ? widthConstraint : 0, double.IsFinite(heightConstraint) ? heightConstraint : 0);
 
