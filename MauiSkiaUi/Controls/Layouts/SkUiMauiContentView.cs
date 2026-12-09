@@ -59,6 +59,8 @@ public partial class SkUiMauiContentView : SkUiView
     private VisualElement? _content;
     /// <summary>Ancestor scrollers this overlay registered with while parented (for O(1) detach cleanup).</summary>
     private List<SkUiScrollView>? _registeredScrollers;
+    /// <summary>The outermost drawn ancestor this overlay registered with while parented (<see cref="SkUiView.NativeHosts"/>).</summary>
+    private SkUiView? _registeredRoot;
 
     /// <summary>Bindable hosted MAUI control.</summary>
     public static readonly BindableProperty ContentProperty = BindableProperty.Create(
@@ -112,6 +114,10 @@ public partial class SkUiMauiContentView : SkUiView
     private bool _watchingShown;
     private bool _notShown; // this view or a drawn ancestor is invisible (or the tree has no live surface)
     private bool _capturing;
+    // A drawn overlay (a sheet, a dialog, a dropdown on the surface's overlay layer) covers part of this view: it is frozen.
+    private bool _covered;
+    // Covered, and it could not be captured: hidden, with nothing drawn in its place (it would show over the overlay otherwise).
+    private bool _coveredWithoutSnapshot;
     // Bumped whenever an in-flight capture becomes stale (restore, mode change, reset): its completion is ignored.
     private int _captureGeneration;
     private IDisposable? _restoreTimer;
@@ -172,8 +178,82 @@ public partial class SkUiMauiContentView : SkUiView
 
     private int AnimatingAncestors => _ancestorAnimations?.Count ?? 0;
 
-    /// <summary>Whether a snapshot should stand in for the native view: an ancestor animates, or scrolls in snapshot mode.</summary>
-    private bool WantsSnapshot => AnimatingAncestors > 0 || (_movingScrollers > 0 && UsesSnapshotWhileScrolling);
+    /// <summary>
+    /// Whether a snapshot should stand in for the native view: a drawn overlay covers it, an ancestor animates, or one scrolls in snapshot
+    /// mode.
+    /// </summary>
+    private bool WantsSnapshot => _covered || AnimatingAncestors > 0 || (_movingScrollers > 0 && UsesSnapshotWhileScrolling);
+
+    /// <summary>Whether a drawn overlay covers part of this view, which is frozen meanwhile (<see cref="SetCovered"/>).</summary>
+    internal bool IsCovered => _covered;
+
+    /// <summary>Test hook: replaces <see cref="VisualElement.Unfocus"/> of a covered focused control (the headless target has no handler).</summary>
+    internal static Action<VisualElement>? UnfocusOverride { get; set; }
+
+    /// <summary>
+    /// A drawn overlay on the surface's overlay layer started or stopped covering part of this view (<see cref="SkUiSurfaceOverlay.UpdateCoverage"/>).
+    /// Covered, a native view would show over it: it is frozen, captured, hidden and drawn as its snapshot under the overlay, so it takes
+    /// no input, and a focused control is unfocused first (a focused control stays live, and the keyboard would stay up for a field the
+    /// user cannot see). One that cannot be captured is hidden. Uncovered, it is live again at once.
+    /// </summary>
+    internal void SetCovered(bool covered)
+    {
+        if (covered == _covered)
+            return;
+        _covered = covered;
+        if (SkUiDiagnostics.TraceOn)
+            SkUiDiagnostics.Write($"overlay {TraceName} covered={covered} snapshot={_snapshot is not null} capturing={_capturing}");
+        _restoreTimer?.Dispose();
+        _restoreTimer = null;
+        if (covered)
+        {
+            if (_content is { IsFocused: true } content)
+            {
+                if (UnfocusOverride is { } unfocus)
+                    unfocus(content);
+                else
+                    content.Unfocus();
+            }
+            BeginSnapshot();
+            return;
+        }
+        if (!WantsSnapshot)
+        {
+            RestoreLive();
+            return;
+        }
+        // Still scrolling or animating: the snapshot stays for that, and one that could not be captured shows live again.
+        if (_coveredWithoutSnapshot)
+        {
+            _coveredWithoutSnapshot = false;
+            SyncOverlayBounds();
+            ApplyNativeHidden();
+        }
+    }
+
+    /// <summary>
+    /// Checks whether a view on the surface's overlay layer covers this one where it is now: when it moved (laid out, an ancestor scrolled
+    /// or moved, while an overlay layer covers something) and when what the layer covers changed. On a surface that shows no native views
+    /// (none attached yet) nothing is covered, as the layer does not check its hosts there.
+    /// </summary>
+    internal void UpdateCovered()
+    {
+        if (SkUiSurfaceOverlay.CoveringCount == 0 && !_covered)
+            return;
+        SkUiView root = this;
+        while (root.SkiaParent is { } parent)
+            root = parent;
+        SetCovered(root.OverlayIfAny is { IsCovering: true } overlay && SurfaceHostsNativeViews && overlay.Covers(this));
+    }
+
+    /// <summary>Covered, it could not be captured (no capture started, or none came back): hidden rather than shown over the overlay.</summary>
+    private void HideCoveredWithoutSnapshot()
+    {
+        if (!_covered || _coveredWithoutSnapshot || _snapshot is not null || _content is null or { IsFocused: true })
+            return;
+        _coveredWithoutSnapshot = true;
+        ApplyNativeHidden();
+    }
 
     private void BeginSnapshot()
     {
@@ -193,9 +273,12 @@ public partial class SkUiMauiContentView : SkUiView
             if (image is null || !WantsSnapshot || _content is null || _content.IsFocused)
             {
                 SyncOverlayBounds();
+                if (image is null)
+                    HideCoveredWithoutSnapshot();
                 return;
             }
             _snapshot = image;
+            _coveredWithoutSnapshot = false;
             ApplyNativeHidden();
             InvalidatePaint();
             OnPropertyChanged(nameof(IsShowingSnapshot));
@@ -205,15 +288,18 @@ public partial class SkUiMauiContentView : SkUiView
         else
             StartCapture(Done, ref started);
         if (!started && generation == _captureGeneration)
+        {
             _capturing = false;
+            HideCoveredWithoutSnapshot();
+        }
     }
 
     private void EndSnapshot()
     {
         _restoreTimer = null;
         if (SkUiDiagnostics.TraceOn)
-            SkUiDiagnostics.Write($"overlay {TraceName} restore timer movingScrollers={_movingScrollers} animatingAncestors={AnimatingAncestors} snapshot={_snapshot is not null} -> {(_movingScrollers > 0 || AnimatingAncestors > 0 ? "keep snapshot" : "restore live")}");
-        if (_movingScrollers > 0 || AnimatingAncestors > 0)
+            SkUiDiagnostics.Write($"overlay {TraceName} restore timer movingScrollers={_movingScrollers} animatingAncestors={AnimatingAncestors} snapshot={_snapshot is not null} -> {(_movingScrollers > 0 || AnimatingAncestors > 0 || _covered ? "keep snapshot" : "restore live")}");
+        if (_movingScrollers > 0 || AnimatingAncestors > 0 || _covered)
             return;
         RestoreLive();
     }
@@ -225,8 +311,17 @@ public partial class SkUiMauiContentView : SkUiView
     {
         _captureGeneration++;
         _capturing = false;
+        var hidden = _coveredWithoutSnapshot;
+        _coveredWithoutSnapshot = false;
         if (_snapshot is null)
+        {
+            if (hidden)
+            {
+                SyncOverlayBounds();
+                ApplyNativeHidden();
+            }
             return;
+        }
         // Never dispose: the retained picture on the render thread may still reference the image (GC frees it).
         _snapshot = null;
         SyncOverlayBounds();
@@ -245,6 +340,13 @@ public partial class SkUiMauiContentView : SkUiView
         _restoreTimer?.Dispose();
         _restoreTimer = null;
         RestoreLive();
+    }
+
+    /// <summary>A covered control kept live while it was focused (or unfocused later than asked) is frozen once it lets focus go.</summary>
+    private void OnContentUnfocused(object? sender, FocusEventArgs e)
+    {
+        if (_covered)
+            BeginSnapshot();
     }
 
     private void OnScrollModeChanged()
@@ -302,12 +404,14 @@ public partial class SkUiMauiContentView : SkUiView
         if (_content is not null)
         {
             _content.Focused -= OnContentFocused;
+            _content.Unfocused -= OnContentUnfocused;
             RemoveLogicalChild(_content);
         }
         _content = value;
         if (_content is not null)
         {
             _content.Focused += OnContentFocused;
+            _content.Unfocused += OnContentUnfocused;
             AddLogicalChild(_content);
         }
         InvalidateMeasureOverride();
@@ -326,12 +430,14 @@ public partial class SkUiMauiContentView : SkUiView
     {
         _content?.Arrange(new Rect(Point.Zero, size));
         SyncOverlayBounds();
+        UpdateCovered();
     }
 
     /// <inheritdoc />
     internal override void NotifyMoved()
     {
         SyncOverlayBounds();
+        UpdateCovered();
         base.NotifyMoved();
     }
 
@@ -341,6 +447,7 @@ public partial class SkUiMauiContentView : SkUiView
         if (Parent is null)
         {
             UnregisterFromAncestorScrollers();
+            UnregisterFromRoot();
             ResetSnapshot();
         }
         base.OnParentSet();
@@ -349,7 +456,9 @@ public partial class SkUiMauiContentView : SkUiView
         else
         {
             RegisterWithAncestorScrollers();
+            RegisterWithRoot();
             AttachOverlayIfPossible();
+            UpdateCovered(); // placed under an overlay that covers it already (laid out before: moved here)
         }
     }
 
@@ -364,8 +473,11 @@ public partial class SkUiMauiContentView : SkUiView
         if (Parent is null)
             return;
         RegisterWithAncestorScrollers();
+        RegisterWithRoot();
         AttachOverlayIfPossible();
         SyncOverlayBounds();
+        // Moved into a tree whose overlay already covers it (or out of one, a branch taken off its surface): checked where it is now.
+        UpdateCovered();
     }
 
     /// <summary>Called by the root handler when it connects/disconnects, to (re)try attaching the overlay.</summary>
@@ -386,8 +498,15 @@ public partial class SkUiMauiContentView : SkUiView
         _ancestorAnimations?.Clear();
         _captureGeneration++;
         _capturing = false;
+        _covered = false; // its next surface's overlay layer covers it again, or not
+        var hidden = _coveredWithoutSnapshot;
+        _coveredWithoutSnapshot = false;
         if (_snapshot is null)
+        {
+            if (hidden)
+                ApplyNativeHidden();
             return;
+        }
         _snapshot = null;
         ApplyNativeHidden();
         InvalidatePaint();
@@ -395,10 +514,11 @@ public partial class SkUiMauiContentView : SkUiView
     }
 
     /// <summary>
-    /// Whether the native view is hidden: a snapshot is drawn in its place, or this view is not shown (it or a drawn
-    /// ancestor is invisible, e.g. the collapsed content of an expander), since the overlay sits above the surface.
+    /// Whether the native view is hidden: a snapshot is drawn in its place (or it is covered and could not be captured), or this view
+    /// is not shown (it or a drawn ancestor is invisible, e.g. the collapsed content of an expander), since the overlay sits above the
+    /// surface.
     /// </summary>
-    internal bool IsNativeHidden => _snapshot is not null || _notShown || _inSkeleton;
+    internal bool IsNativeHidden => _snapshot is not null || _coveredWithoutSnapshot || _notShown || _inSkeleton;
 
     private bool _inSkeleton; // a bone of a skeleton made from content stands in its place
 
@@ -497,7 +617,7 @@ public partial class SkUiMauiContentView : SkUiView
     /// before <paramref name="node"/> is arranged: MAUI's default Frame is (0, 0, -1, -1), and platform views reject a
     /// negative size (the root can attach an overlay before layout runs).
     /// </summary>
-    private static Rect RootRelativeFrame(SkUiView node)
+    internal static Rect RootRelativeFrame(SkUiView node)
     {
         double x = node.Frame.X + node.TranslationX, y = node.Frame.Y + node.TranslationY;
         for (var ancestor = node.Parent as SkUiView; ancestor is not null && ancestor.Handler is null; ancestor = ancestor.Parent as SkUiView)
@@ -525,6 +645,7 @@ public partial class SkUiMauiContentView : SkUiView
         if (_snapshot is null)
             SyncOverlayBounds(); // hidden while a snapshot is shown: restored with fresh bounds
 #endif
+        UpdateCovered(); // scrolled under a sheet's panel, or out from under it
     }
 
     /// <summary>Registers with every ancestor scroller so offset sync stays O(overlays) instead of O(tree).</summary>
@@ -539,6 +660,25 @@ public partial class SkUiMauiContentView : SkUiView
             _registeredScrollers ??= [];
             _registeredScrollers.Add(scroll);
         }
+    }
+
+    /// <summary>Registers with the outermost drawn ancestor (again, when a branch above it moved to another tree).</summary>
+    private void RegisterWithRoot()
+    {
+        SkUiView root = this;
+        while (root.SkiaParent is { } parent)
+            root = parent;
+        if (ReferenceEquals(root, _registeredRoot))
+            return;
+        UnregisterFromRoot();
+        _registeredRoot = root;
+        root.RegisterNativeHost(this);
+    }
+
+    private void UnregisterFromRoot()
+    {
+        _registeredRoot?.UnregisterNativeHost(this);
+        _registeredRoot = null;
     }
 
     /// <summary>Drops registrations from ancestor scrollers when this overlay leaves the tree.</summary>

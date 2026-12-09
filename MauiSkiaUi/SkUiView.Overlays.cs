@@ -9,7 +9,25 @@ public partial class SkUiView
     {
         public SkUiSurfaceOverlay? Overlay;
         public List<ISkUiRenderable>? ModalPanes;
+        public List<SkUiMauiContentView>? NativeHosts;
     }
+
+    /// <summary>
+    /// The hosted native views in this root's tree (each registers with its outermost drawn ancestor while parented): what the overlay
+    /// layer checks when what it covers changes, instead of walking the tree.
+    /// </summary>
+    internal List<SkUiMauiContentView>? NativeHosts => _surfaceRoot?.NativeHosts;
+
+    /// <summary><paramref name="host"/> is in this root's tree now.</summary>
+    internal void RegisterNativeHost(SkUiMauiContentView host)
+    {
+        var hosts = (_surfaceRoot ??= new SurfaceRootState()).NativeHosts ??= [];
+        if (!hosts.Contains(host))
+            hosts.Add(host);
+    }
+
+    /// <summary><paramref name="host"/> left this root's tree.</summary>
+    internal void UnregisterNativeHost(SkUiMauiContentView host) => _surfaceRoot?.NativeHosts?.Remove(host);
 
     private SurfaceRootState? _surfaceRoot;
 
@@ -52,11 +70,25 @@ public partial class SkUiView
     {
         if (OverlayIfAny is not { } overlay || SkiaParent is not null)
             return;
+        // Views placed by what the root's layout moved (an autocomplete's list by its field) take their places first, so the layer lays
+        // them out there in this pass and what they cover is read where they are now.
+        overlay.OnArranged();
         IView view = overlay;
         view.Measure(size.Width, size.Height);
         view.Arrange(new Rect(0, 0, size.Width, size.Height));
         overlay.ReplaceHoisted();
-        overlay.OnArranged();
+        overlay.UpdateCoverage(); // what it covers moved with the layout, and so may the native views under it
+    }
+
+    /// <summary>
+    /// Adds the root-relative rectangles this view draws over while it shows on the overlay layer: the hosted native views under them are
+    /// frozen (<see cref="SkUiSurfaceOverlay.UpdateCoverage"/>). Default: its arranged bounds.
+    /// </summary>
+    internal virtual void AddOverlayCoverage(List<Rect> rects)
+    {
+        var frame = SkUiMauiContentView.RootRelativeFrame(this);
+        if (frame.Width > 0 && frame.Height > 0)
+            rects.Add(frame);
     }
 
     /// <summary>
@@ -141,6 +173,7 @@ internal sealed class SkUiSurfaceOverlay : SkUiView
         AttachChild(view);
         // The root lists the layer among its drawn children only while it shows views.
         SkiaParent?.InvalidateRender(SkUiRenderDirty.Children);
+        UpdateCoverage();
     }
 
     /// <summary>Takes <paramref name="view"/> off the layer; returns whether it was on it.</summary>
@@ -167,6 +200,7 @@ internal sealed class SkUiSurfaceOverlay : SkUiView
         parent?.InvalidateRender(SkUiRenderDirty.Children);
         InvalidateRender(SkUiRenderDirty.Children);
         SkiaParent?.InvalidateRender(SkUiRenderDirty.Children);
+        UpdateCoverage();
     }
 
     /// <summary>Draws <paramref name="sheet"/> in its layout again (it closed, or left the surface).</summary>
@@ -202,6 +236,7 @@ internal sealed class SkUiSurfaceOverlay : SkUiView
             return;
         _shown.Add(view);
         InvalidateRender(SkUiRenderDirty.Children);
+        UpdateCoverage();
     }
 
     private void AfterShownRemoved()
@@ -212,7 +247,95 @@ internal sealed class SkUiSurfaceOverlay : SkUiView
             Rendering.SkUiRenderInvalidation.ResetSubtree(this);
         InvalidateRender(SkUiRenderDirty.Children);
         SkiaParent?.InvalidateRender(SkUiRenderDirty.Children);
+        UpdateCoverage();
     }
+
+    #region Covered native views
+
+    // What the views shown here cover (root-relative), each with its place in _shown: a hosted native view is frozen under what a view
+    // above its own layer covers (a native view in a sheet, under a sheet opened from it).
+    private readonly List<(int Layer, Rect Rect)> _coverage = [];
+    private readonly List<Rect> _coverageScratch = [];
+    private bool _covering;
+
+    /// <summary>
+    /// Overlay layers (on this UI thread) whose views cover something: while there are none, hosted native views that move skip the check
+    /// whether they are covered.
+    /// </summary>
+    [ThreadStatic] internal static int CoveringCount;
+
+    /// <summary>Whether a view shown here covers part of the surface.</summary>
+    internal bool IsCovering => _covering;
+
+    /// <summary>What the views shown here cover (root-relative), each with its place in <see cref="Shown"/> (tests).</summary>
+    internal IReadOnlyList<(int Layer, Rect Rect)> Coverage => _coverage;
+
+    /// <summary>
+    /// Works out again what the views shown here cover (<see cref="SkUiView.AddOverlayCoverage"/>), and freezes the hosted native views
+    /// of the surface under it: each is captured, hidden and drawn as its snapshot under the overlay, and takes no input
+    /// (<see cref="SkUiMauiContentView.SetCovered"/>); the others are live. Runs when a view shows or goes, the surface is laid out, and
+    /// a sheet shown here starts or stops moving; a native view that moves checks itself (<see cref="Covers"/>).
+    /// </summary>
+    internal void UpdateCoverage()
+    {
+        _coverage.Clear();
+        for (var i = 0; i < _shown.Count; i++)
+        {
+            _coverageScratch.Clear();
+            _shown[i].AddOverlayCoverage(_coverageScratch);
+            foreach (var rect in _coverageScratch)
+                _coverage.Add((i, rect));
+        }
+        var covering = _coverage.Count > 0;
+        if (covering != _covering)
+        {
+            _covering = covering;
+            CoveringCount += covering ? 1 : -1;
+        }
+        else if (!covering)
+        {
+            return; // nothing was covered, nor is now
+        }
+        // Each host checks itself, as when it moves (on a surface that shows no native views, none is covered).
+        if (SkiaParent is not SkUiView { NativeHosts: { Count: > 0 } hosts })
+            return;
+        using var snapshot = new SkUiListSnapshot<SkUiMauiContentView>(hosts);
+        foreach (var host in snapshot.Span)
+            host.UpdateCovered();
+    }
+
+    /// <summary>
+    /// Whether a view shown here above <paramref name="host"/>'s own layer (the page, or the sheet it is in) covers part of what shows of
+    /// it (its frame within the viewports around it).
+    /// </summary>
+    internal bool Covers(SkUiMauiContentView host)
+    {
+        if (_coverage.Count == 0)
+            return false;
+        var visible = host.ComputeRootRelativeFrame().Intersect(host.ComputeRootRelativeClip());
+        if (visible.Width <= 0 || visible.Height <= 0)
+            return false;
+        var layer = LayerOf(host);
+        foreach (var (index, rect) in _coverage)
+        {
+            if (index > layer && rect.IntersectsWith(visible))
+                return true;
+        }
+        return false;
+    }
+
+    /// <summary>The place in <see cref="Shown"/> of the view <paramref name="view"/> is in (-1: the surface's own content).</summary>
+    private int LayerOf(SkUiView view)
+    {
+        for (var node = view.Parent; node is not null && !ReferenceEquals(node, SkiaParent); node = node.Parent)
+        {
+            if (node is SkUiView ancestor && _shown.IndexOf(ancestor) is var index and >= 0)
+                return index;
+        }
+        return -1;
+    }
+
+    #endregion
 
     /// <inheritdoc />
     internal override IEnumerable<ISkUiView> SkiaChildren => _views;
