@@ -14,7 +14,7 @@ public sealed class AvatarRowsDemoPage : ComponentDemoPage
     private static readonly string[] LastNames = ["Lovelace", "Hopper", "Turing", "Dijkstra", "Liskov", "Knuth", "Hamilton", "Torvalds", "Allen", "Thompson", "Perlman", "Berners-Lee"];
 
     public AvatarRowsDemoPage()
-        : base("SkUiAvatarView rows", new SkUiCollectionView(), new CollectionView(), widthRange: (200, 400, 300), heightRange: (160, 600, 400))
+        : base("SkUiAvatarView rows", new SkUiCollectionView(), new CollectionView(), widthRange: (200, 400, 300), heightRange: (160, 600, 400), height: PreviewHeight.Fill)
     {
         var skia = (SkUiCollectionView)SkiaControl;
         var native = (CollectionView)NativeControl!;

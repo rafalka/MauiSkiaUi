@@ -6,7 +6,7 @@ namespace MauiSkiaUiDemo;
 public sealed class ImageButtonDemoPage : ComponentDemoPage
 {
     // Explicit preview sizes: a cached Earth photo (2048 × 2048) is measured at once when the page loads.
-    public ImageButtonDemoPage() : base(nameof(SkUiImageButton), new SkUiImageButton(), new ImageButton(), widthRange: (40, 480, 220), heightRange: (40, 480, 150))
+    public ImageButtonDemoPage() : base(nameof(SkUiImageButton), new SkUiImageButton(), new ImageButton(), widthRange: (40, 480, 220), heightRange: (40, 480, 150), height: PreviewHeight.Fixed)
     {
         var skia = (SkUiImageButton)SkiaControl;
         var native = (ImageButton)NativeControl!;

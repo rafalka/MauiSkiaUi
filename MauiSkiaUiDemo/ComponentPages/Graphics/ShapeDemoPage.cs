@@ -11,7 +11,7 @@ public abstract class ShapeDemoPage : ComponentDemoPage
     private static readonly string[] DashNames = ["Solid", "4 2", "1 1", "0 2 (dots)"];
 
     protected ShapeDemoPage(string title, SkUiShape skia, NativeShapes.Shape native, string fill = "Accent", string stroke = "None", double strokeThickness = 1)
-        : base(title, skia, native, widthRange: (20, 260, 160), heightRange: (20, 200, 120))
+        : base(title, skia, native, widthRange: (20, 260, 160), heightRange: (20, 200, 120), height: PreviewHeight.Fixed)
     {
         var fills = Brushes();
         var strokes = Brushes();

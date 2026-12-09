@@ -16,7 +16,7 @@ public sealed class ExpanderNestingDemoPage : ComponentDemoPage
     private int _clicks;
 
     public ExpanderNestingDemoPage()
-        : base("SkUiExpander (nested, in a scroller)", new SkUiScrollView(), widthRange: (220, 420, 340), heightRange: (200, 900, 360))
+        : base("SkUiExpander (nested, in a scroller)", new SkUiScrollView(), widthRange: (220, 420, 340), heightRange: (200, 900, 360), height: PreviewHeight.Fill)
     {
         var stack = new SkUiVerticalStackLayout { Spacing = 10, Padding = new Thickness(10) };
         for (var index = 0; index < Sections; index++)

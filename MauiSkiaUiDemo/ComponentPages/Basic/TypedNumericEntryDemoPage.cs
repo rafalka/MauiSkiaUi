@@ -28,5 +28,8 @@ public sealed class TypedNumericEntryDemoPage : ComponentDemoPage
         Choice(nameof(SkUiNumericEntry<decimal>.ButtonOrientation), [StackOrientation.Horizontal, StackOrientation.Vertical], StackOrientation.Horizontal,
             value => skia.ButtonOrientation = value, () => skia.ButtonOrientation);
         Toggle(nameof(SkUiNumericEntry<decimal>.AutoReverse), false, value => skia.AutoReverse = value, () => skia.AutoReverse);
+        LookColorEditor(nameof(SkUiNumericEntry<decimal>.TextColor), value => skia.TextColor = value, () => skia.TextColor);
+        LookColorEditor(nameof(SkUiNumericEntry<decimal>.PlaceholderColor), value => skia.PlaceholderColor = value, () => skia.PlaceholderColor);
+        LookColorEditor(nameof(SkUiNumericEntry<decimal>.ButtonTextColor), value => skia.ButtonTextColor = value, () => skia.ButtonTextColor);
     }
 }

@@ -37,7 +37,7 @@ public sealed class VectorIconsDemoPage : ComponentDemoPage
     private string _file = Gear;
     private bool _dark;
 
-    public VectorIconsDemoPage() : base(nameof(SkUiImage), new SkUiImage(), widthRange: (16, 320, 96), heightRange: (16, 320, 96))
+    public VectorIconsDemoPage() : base(nameof(SkUiImage), new SkUiImage(), widthRange: (16, 320, 96), heightRange: (16, 320, 96), height: PreviewHeight.Fixed)
     {
         _image = (SkUiImage)SkiaControl;
         _image.Aspect = Aspect.Center; // draws the icon at its size, so the Size editor shows; the other aspects scale it to the view

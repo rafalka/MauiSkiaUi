@@ -65,8 +65,6 @@ public sealed class ButtonDemoPage : ComponentDemoPage
         var nativeCommand = new Command(() => { nativeClicks++; Counts(); }, () => canExecute);
         skia.Command = skiaCommand;
         native.Command = nativeCommand;
-        native.TextColor = Colors.White;
-        skia.TextColor = Colors.White;
         Text(nameof(SkUiButton.Text), "Add observation", value => { skia.Text = value; native.Text = value; }, () => skia.Text, () => native.Text);
         // Shown while a mouse or trackpad pointer rests on the button (Mac Catalyst, iPad with a pointer, Windows).
         Text(ToolTipEditor, "Adds an observation to the list", value =>
@@ -81,6 +79,9 @@ public sealed class ButtonDemoPage : ComponentDemoPage
         Number(nameof(SkUiButton.BorderWidth), 0, 8, 1, value => { skia.BorderWidth = value; native.BorderWidth = value; }, () => skia.BorderWidth, () => native.BorderWidth);
         ColorEditor(nameof(SkUiButton.FillColor), Accent, value => { skia.FillColor = value; native.Background = value; }, () => skia.FillColor, () => ((SolidColorBrush)native.Background).Color);
         ColorEditor(nameof(SkUiButton.BorderColor), Ink, value => { skia.BorderColor = value; native.BorderColor = value; }, () => skia.BorderColor, () => native.BorderColor);
+        // White on the accent fill on both (unset, the native button would take the platform's color, not the look's).
+        ColorEditor(nameof(SkUiButton.TextColor), Colors.White, value => { skia.TextColor = value; native.TextColor = value; }, () => skia.TextColor,
+            () => native.TextColor);
         Choice(nameof(SkUiButton.ImageSource), ImageNames, NoImage, name => { skia.ImageSource = CreateImage(name); native.ImageSource = CreateImage(name); },
             () => ImageName(skia.ImageSource), () => ImageName(native.ImageSource));
         var position = Button.ButtonContentLayout.ImagePosition.Left;

@@ -22,7 +22,7 @@ public sealed class GridSplitterDemoPage : ComponentDemoPage
 
     public GridSplitterDemoPage()
         : base(nameof(SkUiGridSplitter), CreatePreview(out var columns, out var rows, out var columnSplitter, out var rowSplitter),
-            widthRange: (220, 480, 340), heightRange: (160, 480, 260))
+            widthRange: (220, 480, 340), heightRange: (160, 480, 260), height: PreviewHeight.Fixed)
     {
         DocumentTypes(typeof(SkUiGrid));
         SkUiGridSplitter[] splitters = [columnSplitter, rowSplitter];

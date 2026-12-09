@@ -18,7 +18,7 @@ public sealed class VirtualScrollViewDemoPage : ComponentDemoPage
     private bool _variable = true;
 
     public VirtualScrollViewDemoPage() : base(nameof(SkUiVirtualScrollView), new SkUiVirtualScrollView(), new CollectionView(),
-        widthRange: (160, 400, 300), heightRange: (160, 600, 320))
+        widthRange: (160, 400, 300), heightRange: (160, 600, 320), height: PreviewHeight.Fill)
     {
         _skia = (SkUiVirtualScrollView)SkiaControl;
         _native = (CollectionView)NativeControl!;

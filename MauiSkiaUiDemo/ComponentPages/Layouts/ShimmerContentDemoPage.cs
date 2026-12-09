@@ -35,7 +35,7 @@ public sealed class ShimmerContentDemoPage : ComponentDemoPage
     private readonly List<SkUiLabel> _messages = [];
 
     public ShimmerContentDemoPage()
-        : base("Skeleton from the content", Create(out var shimmer, out var feed), widthRange: (220, 420, 340), heightRange: (200, 700, 460))
+        : base("Skeleton from the content", Create(out var shimmer, out var feed), widthRange: (220, 420, 340), heightRange: (200, 700, 460), height: PreviewHeight.Fill)
     {
         foreach (var card in feed.Children.OfType<SkUiBorder>())
             if (card.Content is SkUiGrid grid)

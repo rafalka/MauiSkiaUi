@@ -19,7 +19,7 @@ public sealed class TileLayoutDemoPage : ComponentDemoPage
     private int _taps;
 
     public TileLayoutDemoPage()
-        : base(nameof(SkUiTileLayout), new SkUiTileLayout(), widthRange: (80, 400, 300), heightRange: (60, 360, 220))
+        : base(nameof(SkUiTileLayout), new SkUiTileLayout(), widthRange: (80, 400, 300), heightRange: (60, 360, 220), height: PreviewHeight.Fixed)
     {
         var tiles = (SkUiTileLayout)SkiaControl;
         tiles.BackgroundColor = Colors.LightGray;

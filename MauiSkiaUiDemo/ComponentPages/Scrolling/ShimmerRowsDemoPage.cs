@@ -14,7 +14,7 @@ public sealed class ShimmerRowsDemoPage : ComponentDemoPage
     private readonly LoadingState _state = new();
 
     public ShimmerRowsDemoPage()
-        : base("SkUiShimmer rows", new SkUiCollectionView(), widthRange: (200, 400, 300), heightRange: (160, 600, 420))
+        : base("SkUiShimmer rows", new SkUiCollectionView(), widthRange: (200, 400, 300), heightRange: (160, 600, 420), height: PreviewHeight.Fill)
     {
         DocumentTypes(typeof(SkUiShimmer));
         var list = (SkUiCollectionView)SkiaControl;

@@ -23,7 +23,7 @@ public sealed class CollectionViewSelectedTemplateDemoPage : ComponentDemoPage
     private string _layout = List;
 
     public CollectionViewSelectedTemplateDemoPage() : base("SkUiCollectionView (selected item template)", new SkUiCollectionView(),
-        widthRange: (160, 400, 300), heightRange: (200, 640, 420))
+        widthRange: (160, 400, 300), heightRange: (200, 640, 420), height: PreviewHeight.Fill)
     {
         _skia = (SkUiCollectionView)SkiaControl;
         var orders = new ObservableCollection<Order>();

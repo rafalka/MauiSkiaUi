@@ -59,6 +59,7 @@ public sealed class MultiColumnPickerDemoPage : ComponentDemoPage
         Number("Column 1 Width", -1, 200, -1, value => { _firstWidth = value < 0 ? -1 : value; ApplyColumnSettings(); }, () => _firstWidth, whole: true);
         ColorEditor(nameof(SkUiMultiColumnPicker.TextColor), DemoColors.Ink, value => _picker.TextColor = value, () => _picker.TextColor ?? DemoColors.Ink);
         ColorEditor(nameof(SkUiMultiColumnPicker.TitleColor), DemoColors.Caption, value => _picker.TitleColor = value, () => _picker.TitleColor ?? DemoColors.Caption);
+        LookColorEditor(nameof(SkUiMultiColumnPicker.PlaceholderColor), value => _picker.PlaceholderColor = value, () => _picker.PlaceholderColor);
         Number(nameof(SkUiMultiColumnPicker.FontSize), 10, 30, 16, value => _picker.FontSize = value, () => _picker.FontSize);
         Choice(nameof(SkUiMultiColumnPicker.PopupPlacement), Enum.GetValues<SkUiPopupPlacement>(), SkUiPopupPlacement.Default,
             value => _picker.PopupPlacement = value, () => _picker.PopupPlacement);

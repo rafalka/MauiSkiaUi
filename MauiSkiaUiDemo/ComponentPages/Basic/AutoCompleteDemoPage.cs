@@ -20,7 +20,7 @@ public sealed class AutoCompleteDemoPage : ComponentDemoPage
         "Riga", "Rome", "Seville", "Sofia", "Stockholm", "Tallinn", "Valencia", "Vienna", "Vilnius", "Warsaw", "Zagreb", "Zug", "Zürich"
     ];
 
-    public AutoCompleteDemoPage() : base(nameof(SkUiAutoComplete), CreatePreview(out var field), widthRange: (200, 640, 420), heightRange: (200, 480, 340))
+    public AutoCompleteDemoPage() : base(nameof(SkUiAutoComplete), CreatePreview(out var field), widthRange: (200, 640, 420), heightRange: (200, 480, 340), height: PreviewHeight.Fill)
     {
         DocumentTypes(typeof(SkUiAutoComplete));
         field.SuggestionChosen += (_, args) => Feedback($"Chose {args.Text}");
@@ -34,6 +34,8 @@ public sealed class AutoCompleteDemoPage : ComponentDemoPage
         Number(nameof(SkUiAutoComplete.DebounceMilliseconds), 0, 1000, 150, value => field.DebounceMilliseconds = (int)value, () => field.DebounceMilliseconds,
             whole: true);
         Toggle(nameof(SkUiAutoComplete.HighlightsMatch), true, value => field.HighlightsMatch = value, () => field.HighlightsMatch);
+        LookColorEditor(nameof(SkUiAutoComplete.TextColor), value => field.TextColor = value, () => field.TextColor);
+        LookColorEditor(nameof(SkUiAutoComplete.PlaceholderColor), value => field.PlaceholderColor = value, () => field.PlaceholderColor);
         Toggle(nameof(SkUiAutoComplete.AllowsFreeText), true, value => field.AllowsFreeText = value, () => field.AllowsFreeText);
         ActionButton("Open list", () => field.IsOpen = true);
     }

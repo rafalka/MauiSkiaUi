@@ -31,7 +31,7 @@ public sealed class CollectionViewKeyboardDemoPage : ComponentDemoPage
     private bool _grouped;
 
     public CollectionViewKeyboardDemoPage() : base("SkUiCollectionView (keyboard and extended selection)", new SkUiCollectionView(), new CollectionView(),
-        widthRange: (160, 400, 300), heightRange: (200, 640, 420))
+        widthRange: (160, 400, 300), heightRange: (200, 640, 420), height: PreviewHeight.Fill)
     {
         _skia = (SkUiCollectionView)SkiaControl;
         _native = (CollectionView)NativeControl!;

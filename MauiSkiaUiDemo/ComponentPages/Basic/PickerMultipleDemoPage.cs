@@ -29,7 +29,7 @@ public sealed class PickerMultipleDemoPage : ComponentDemoPage
 
     public PickerMultipleDemoPage()
         : base(nameof(SkUiPicker), new SkUiPicker { Title = TitleText, SelectionMode = SkUiSelectionMode.Multiple, ItemsSource = MonkeyNames },
-            widthRange: (100, 640, 420), heightRange: (-1, 240, -1))
+            widthRange: (100, 640, 420), heightRange: (30, 240, 48))
     {
         _picker = (SkUiPicker)SkiaControl;
         _picker.SelectionChanged += (_, _) => Status();
@@ -45,6 +45,7 @@ public sealed class PickerMultipleDemoPage : ComponentDemoPage
             value => _picker.SelectedCountFormat = value == Joined ? null : value, () => _picker.SelectedCountFormat ?? Joined);
         ColorEditor(nameof(SkUiPicker.TextColor), DemoColors.Ink, value => _picker.TextColor = value, () => _picker.TextColor ?? DemoColors.Ink);
         ColorEditor(nameof(SkUiPicker.TitleColor), DemoColors.Caption, value => _picker.TitleColor = value, () => _picker.TitleColor ?? DemoColors.Caption);
+        LookColorEditor(nameof(SkUiPicker.PlaceholderColor), value => _picker.PlaceholderColor = value, () => _picker.PlaceholderColor);
         Number(nameof(SkUiPicker.FontSize), 10, 30, 16, value => _picker.FontSize = value, () => _picker.FontSize);
         Choice(nameof(SkUiPicker.PopupPlacement), Enum.GetValues<SkUiPopupPlacement>(), SkUiPopupPlacement.Default,
             value => _picker.PopupPlacement = value, () => _picker.PopupPlacement);

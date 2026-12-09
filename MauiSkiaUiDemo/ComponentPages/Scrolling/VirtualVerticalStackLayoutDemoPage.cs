@@ -22,7 +22,7 @@ public sealed class VirtualVerticalStackLayoutDemoPage : ComponentDemoPage
     private int _pages;
     private int _inserted;
 
-    public VirtualVerticalStackLayoutDemoPage() : base(nameof(SkUiVirtualVerticalStackLayout), new SkUiScrollView(), widthRange: (160, 400, 300), heightRange: (160, 600, 360))
+    public VirtualVerticalStackLayoutDemoPage() : base(nameof(SkUiVirtualVerticalStackLayout), new SkUiScrollView(), widthRange: (160, 400, 300), heightRange: (160, 600, 360), height: PreviewHeight.Fill)
     {
         var page = (SkUiScrollView)SkiaControl;
         _feed = new SkUiVirtualVerticalStackLayout { ItemSpacing = 6, Padding = new Thickness(0, 6) };

@@ -17,7 +17,7 @@ public sealed class CoreTileLayoutDemoPage : ComponentDemoPage
     private int _taps;
 
     public CoreTileLayoutDemoPage()
-        : base(nameof(SkUiCoreTileLayout), CreateHost(out var tiles), native: null, widthRange: (80, 400, 300), heightRange: (60, 360, 220))
+        : base(nameof(SkUiCoreTileLayout), CreateHost(out var tiles), native: null, widthRange: (80, 400, 300), heightRange: (60, 360, 220), height: PreviewHeight.Fixed)
     {
         tiles.OverflowTapped += (_, _) => Feedback($"Overflow tapped {++_taps}× · {TileLayoutDemoPage.MorePhotos(tiles.Overflow.HiddenCount)}");
         Number(nameof(SkUiCoreTileLayout.TileSize), 32, 200, 96, value => tiles.TileSize = value, () => tiles.TileSize, whole: true);

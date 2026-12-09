@@ -26,5 +26,6 @@ public sealed class TypedStepperDemoPage : ComponentDemoPage
             () => (double)skia.Value, () => native.Value, whole: true);
         Choice(nameof(SkUiStepper<decimal>.Orientation), [StackOrientation.Horizontal, StackOrientation.Vertical], StackOrientation.Horizontal,
             value => skia.Orientation = value, () => skia.Orientation);
+        LookColorEditor(nameof(SkUiStepper<decimal>.TextColor), value => skia.TextColor = value, () => skia.TextColor);
     }
 }

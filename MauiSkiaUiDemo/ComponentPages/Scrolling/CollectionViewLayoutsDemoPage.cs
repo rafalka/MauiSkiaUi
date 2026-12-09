@@ -21,7 +21,7 @@ public sealed class CollectionViewLayoutsDemoPage : ComponentDemoPage
     private int _next;
 
     public CollectionViewLayoutsDemoPage() : base("SkUiCollectionView (groups, grid, horizontal)", new SkUiCollectionView(), new CollectionView(),
-        widthRange: (160, 400, 300), heightRange: (160, 600, 380))
+        widthRange: (160, 400, 300), heightRange: (160, 600, 380), height: PreviewHeight.Fill)
     {
         _skia = (SkUiCollectionView)SkiaControl;
         _native = (CollectionView)NativeControl!;

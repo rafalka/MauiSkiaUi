@@ -13,6 +13,19 @@ Each `## Page.Editor` section is the description of one editor: the page's class
 The `Background` of both previews: a solid color (the page's fill), or a linear or radial gradient brush. Drawn controls
 paint a gradient like MAUI's native ones, clipped to their shape.
 
+## ComponentDemoPage.WidthRequest
+
+The width both previews request. The switch sets it: on, the slider's value; off, `-1` (unset), the control's own
+width (**Own**). Pages that test a control at a given width start with it on; Reset returns to how the page started.
+
+## ComponentDemoPage.HeightRequest
+
+The height both previews request. Off (`-1`, unset) the control has its own height (**Own**), as it sizes itself: the
+preview area grows with it (a picker whose tokens wrap, a label with more lines, an expander opening). A scroller or
+anything holding a whole page fills the preview area instead (**Fill**); drag the splitter under the area to resize it.
+The switch sets a fixed height, the slider's value within the page's range. A control without a height of its own (an
+empty view) starts with it on, as do pages that show how a control fits a given height (an image's aspect, a splitter).
+
 ## ViewDemoPage.ToolTip
 
 MAUI's attached tooltip (`ToolTipProperties.Text`) on the drawn view. With a mouse or trackpad (Mac Catalyst, Windows, an

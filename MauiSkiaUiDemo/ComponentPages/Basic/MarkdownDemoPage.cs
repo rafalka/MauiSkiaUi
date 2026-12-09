@@ -11,7 +11,7 @@ public sealed class MarkdownDemoPage : ComponentDemoPage
     private readonly SkUiMarkdownView _markdown;
     private bool _isStreaming;
 
-    public MarkdownDemoPage() : base(nameof(SkUiMarkdownView), new SkUiScrollView { HeightRequest = 480 }, widthRange: (240, 600, 360))
+    public MarkdownDemoPage() : base(nameof(SkUiMarkdownView), new SkUiScrollView(), widthRange: (240, 600, 360), heightRange: (160, 900, 480), height: PreviewHeight.Fill)
     {
         var scroll = (SkUiScrollView)SkiaControl;
         _markdown = new SkUiMarkdownView { Text = MarkdownDemoDocument.Text, Margin = new Thickness(8) };

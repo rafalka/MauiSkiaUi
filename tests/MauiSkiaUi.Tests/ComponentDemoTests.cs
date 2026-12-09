@@ -115,6 +115,253 @@ public class ComponentDemoTests
         }
     }
 
+    [Fact]
+    public void HeightRequestIsTheControlsOwnUntilItsSwitchSetsOne()
+    {
+        using var dispatcher = SkUiTestHelpers.UseTestDispatcher();
+        var page = new ButtonDemoPage();
+        var skia = page.SkiaControl;
+        var native = page.NativeControl!;
+        var on = Editor<SkUiSwitch>(page, nameof(View.HeightRequest) + "On");
+        var slider = Editor<SkUiSlider>(page, nameof(View.HeightRequest));
+        // Off: both previews at their own height, centered; the slider waits, disabled.
+        Assert.False(on.IsToggled);
+        Assert.False(slider.IsEnabled);
+        Assert.Equal(-1, skia.HeightRequest);
+        Assert.Equal(-1, native.HeightRequest);
+        Assert.Equal(LayoutOptions.Center, skia.VerticalOptions);
+        slider.Value = 70;
+        Assert.Equal(-1, skia.HeightRequest);
+        Assert.Empty(page.CheckProperties());
+        // On: the slider's value, within its range.
+        on.IsToggled = true;
+        Assert.True(slider.IsEnabled);
+        Assert.Equal(70, skia.HeightRequest);
+        Assert.Equal(70, native.HeightRequest);
+        Assert.Empty(page.CheckProperties());
+        // A height set on a preview shows (and reaches the other one); unset switches the editor off.
+        skia.HeightRequest = 50;
+        Assert.Equal(50, slider.Value);
+        Assert.Equal(50, native.HeightRequest);
+        skia.HeightRequest = -1;
+        Assert.False(on.IsToggled);
+        Assert.Equal(-1, native.HeightRequest);
+        Assert.Empty(page.CheckProperties());
+        // Reset: the control's own height again.
+        on.IsToggled = true;
+        page.ResetProperties();
+        Assert.False(on.IsToggled);
+        Assert.Equal(-1, skia.HeightRequest);
+        Assert.Empty(page.CheckProperties());
+    }
+
+    [Fact]
+    public void ScrollersFillThePreviewAreaUntilAHeightIsSet()
+    {
+        using var dispatcher = SkUiTestHelpers.UseTestDispatcher();
+        var page = new ScrollViewDemoPage();
+        var on = Editor<SkUiSwitch>(page, nameof(View.HeightRequest) + "On");
+        var slider = Editor<SkUiSlider>(page, nameof(View.HeightRequest));
+        Assert.False(on.IsToggled);
+        Assert.Equal(-1, page.SkiaControl.HeightRequest);
+        Assert.Equal(LayoutOptions.Fill, page.SkiaControl.VerticalOptions);
+        Assert.Equal(LayoutOptions.Fill, page.NativeControl!.VerticalOptions);
+        // The area starts at the page's initial height, and the editor's value is the control's.
+        Assert.Equal(140, page.AreaHeight);
+        on.IsToggled = true;
+        Assert.Equal(slider.Value, page.SkiaControl.HeightRequest);
+        Assert.Equal(LayoutOptions.Center, page.SkiaControl.VerticalOptions);
+        page.ResetProperties();
+        Assert.Equal(LayoutOptions.Fill, page.SkiaControl.VerticalOptions);
+        Assert.Equal(140, page.AreaHeight);
+    }
+
+    [Fact]
+    public void FixedHeightPagesStartAtTheirHeightAndControlsWithoutOneGetIt()
+    {
+        using var dispatcher = SkUiTestHelpers.UseTestDispatcher();
+        var image = new ImageDemoPage();
+        Assert.True(Editor<SkUiSwitch>(image, nameof(View.HeightRequest) + "On").IsToggled);
+        Assert.Equal(150, image.SkiaControl.HeightRequest);
+        // An empty view has no size of its own: once loaded it gets a fixed one, also after Reset.
+        var view = new ViewDemoPage();
+        Assert.Equal(-1, view.SkiaControl.HeightRequest);
+        view.SizeToControl();
+        Assert.True(Editor<SkUiSwitch>(view, nameof(View.HeightRequest) + "On").IsToggled);
+        Assert.True(Editor<SkUiSwitch>(view, nameof(View.WidthRequest) + "On").IsToggled);
+        Assert.True(view.SkiaControl.HeightRequest > 0);
+        view.ResetProperties();
+        Assert.True(view.SkiaControl.HeightRequest > 0);
+        Assert.Empty(view.CheckProperties());
+    }
+
+    [Fact]
+    public void ThePreviewAreaGrowsWithAControlAtItsOwnHeight()
+    {
+        using var dispatcher = SkUiTestHelpers.UseTestDispatcher();
+        var page = new PickerMultipleDemoPage();
+        var picker = page.SkiaControl;
+        page.SizeToControl();
+        var initial = page.AreaHeight;
+        var own = ((IView)picker).Measure(picker.WidthRequest, double.PositiveInfinity).Height;
+        Assert.True(own > 0 && Math.Abs(initial - Math.Ceiling(own) - 48) < 0.5, $"area {initial} for a picker {own} tall");
+        // Taller (more token lines): the area follows.
+        picker.MinimumHeightRequest = 200;
+        page.GrowAreaForOwnHeight();
+        Assert.True(page.AreaHeight >= 248, $"area {page.AreaHeight}");
+        // Shorter again: the area stays (only the splitter shortens it).
+        var grown = page.AreaHeight;
+        picker.MinimumHeightRequest = -1;
+        page.GrowAreaForOwnHeight();
+        Assert.Equal(grown, page.AreaHeight);
+        page.ResetProperties();
+        Assert.Equal(initial, page.AreaHeight);
+        // A fixed height is the slider's: the control's own no longer moves the area.
+        Editor<SkUiSwitch>(page, nameof(View.HeightRequest) + "On").IsToggled = true;
+        var fixedArea = page.AreaHeight;
+        picker.MinimumHeightRequest = 400;
+        page.GrowAreaForOwnHeight();
+        Assert.Equal(fixedArea, page.AreaHeight);
+    }
+
+    [Fact]
+    public void ARenderedFrameOfAGrownControlGrowsThePreviewArea()
+    {
+        // The real path: the control's measure changes, the surface root reports the frame's paint invalidation, and the
+        // check (dispatched, inline here) grows the area.
+        using var dispatcher = SkUiTestHelpers.UseTestDispatcher();
+        var page = new PickerMultipleDemoPage();
+        using var surface = new SkUiTestSurface(page.PreviewHost, 640, 300);
+        surface.Frame();
+        page.SizeToControl();
+        var initial = page.AreaHeight;
+        page.SkiaControl.MinimumHeightRequest = 200;
+        surface.Frame();
+        Assert.True(page.AreaHeight >= 248 && page.AreaHeight > initial, $"area {initial} -> {page.AreaHeight}");
+    }
+
+    [Fact]
+    public void PreviewsThatCannotGrowTheAreaDispatchNoHeightCheckPerFrame()
+    {
+        // The surface root reports a paint invalidation every frame something in it changes (a scroller scrolled, an animation):
+        // a filling or fixed-height preview's area does not follow the control, so those frames schedule nothing.
+        var counting = new CountingDispatcher();
+        using var dispatcher = SkUiTestHelpers.UseTestDispatcher(counting);
+        int Dispatches(ComponentDemoPage page, Action change)
+        {
+            using var surface = new SkUiTestSurface(page.PreviewHost, 640, 300);
+            surface.Frame();
+            page.SizeToControl();
+            var before = counting.Count;
+            for (var frame = 0; frame < 5; frame++)
+            {
+                change();
+                surface.Frame();
+            }
+            return counting.Count - before;
+        }
+        var scroller = new ScrollViewDemoPage();
+        Assert.Equal(0, Dispatches(scroller, () => scroller.SkiaControl.Opacity = scroller.SkiaControl.Opacity < 1 ? 1 : 0.5));
+        var picker = new PickerMultipleDemoPage();
+        Editor<SkUiSwitch>(picker, nameof(View.HeightRequest) + "On").IsToggled = true;
+        Assert.Equal(0, Dispatches(picker, () => picker.SkiaControl.Opacity = picker.SkiaControl.Opacity < 1 ? 1 : 0.5));
+        // At its own height the check still runs (once per changed frame).
+        var own = new PickerMultipleDemoPage();
+        Assert.True(Dispatches(own, () => own.SkiaControl.Opacity = own.SkiaControl.Opacity < 1 ? 1 : 0.5) > 0);
+    }
+
+    /// <summary>Runs dispatched actions at once and counts them.</summary>
+    private sealed class CountingDispatcher : IDispatcher
+    {
+        public int Count { get; private set; }
+        public bool IsDispatchRequired => false;
+        public bool Dispatch(Action action)
+        {
+            Count++;
+            action();
+            return true;
+        }
+        public bool DispatchDelayed(TimeSpan delay, Action action) => Dispatch(action);
+        public IDispatcherTimer CreateTimer() => throw new NotSupportedException();
+    }
+
+    [Fact]
+    public void AControlTakingTheWholeWidthStartsAtItsNaturalWidth()
+    {
+        using var dispatcher = SkUiTestHelpers.UseTestDispatcher();
+        var page = new SliderDemoPage();
+        using var surface = new SkUiTestSurface(page.PreviewHost, 800, 200);
+        surface.Frame();
+        page.SizeToControl();
+        Assert.True(Editor<SkUiSwitch>(page, nameof(View.WidthRequest) + "On").IsToggled);
+        Assert.True(page.SkiaControl.WidthRequest is > 0 and < 800, $"WidthRequest {page.SkiaControl.WidthRequest}");
+        Assert.Equal(page.SkiaControl.WidthRequest, page.NativeControl!.WidthRequest);
+        // A label's natural width is its own: no fixed width.
+        var label = new LabelDemoPage();
+        using var labelSurface = new SkUiTestSurface(label.PreviewHost, 800, 200);
+        labelSurface.Frame();
+        label.SizeToControl();
+        Assert.False(Editor<SkUiSwitch>(label, nameof(View.WidthRequest) + "On").IsToggled);
+    }
+
+    [Fact]
+    public void ColorEditorsOfferTransparentAndTheNeutralsFirstAndEachColorOnce()
+    {
+        using var dispatcher = SkUiTestHelpers.UseTestDispatcher();
+        ComponentDemoPage page = new ButtonDemoPage();
+        SkUiButton[] Swatches(string name) => Descendants(page.Editors).OfType<SkUiButton>()
+            .Where(button => button.AutomationId is { } id && id.StartsWith("Edit" + name, StringComparison.Ordinal) && int.TryParse(id[(name.Length + 4)..], out _))
+            .ToArray();
+        Color[] Colors(string name) => Swatches(name).Skip(1).Select(button => ((SolidColorBrush)button.Background).Color).ToArray();
+        Color[] neutrals = [Microsoft.Maui.Graphics.Colors.White, Color.FromArgb("#D1D5DB"), Color.FromArgb("#4B5563"), Microsoft.Maui.Graphics.Colors.Black];
+        // Transparent first (drawn as stripes), then white, light gray, dark gray and black, the initial color and the samples (one
+        // black: no near-black ink).
+        var fill = Swatches(nameof(SkUiButton.FillColor));
+        Assert.IsType<LinearGradientBrush>(fill[0].Background);
+        Assert.Equal([.. neutrals, DemoColors.Accent, DemoColors.SampleA, DemoColors.SampleB], Colors(nameof(SkUiButton.FillColor)));
+        // The ink only where it is the initial color.
+        Assert.Equal([.. neutrals, DemoColors.Ink, DemoColors.SampleA, DemoColors.SampleB], Colors(nameof(SkUiButton.BorderColor)));
+        // The button's text starts white on both buttons (the native one would otherwise take the platform's color).
+        Assert.Equal(Microsoft.Maui.Graphics.Colors.White, ((SkUiButton)page.SkiaControl).TextColor);
+        Assert.Equal(Microsoft.Maui.Graphics.Colors.White, ((Button)page.NativeControl!).TextColor);
+        page.ResetProperties();
+        Assert.Equal(Microsoft.Maui.Graphics.Colors.White, ((Button)page.NativeControl!).TextColor);
+        // An initial color the palette has already is not offered twice (an avatar's white border).
+        page = new AvatarViewDemoPage();
+        Assert.Equal([.. neutrals, DemoColors.SampleA, DemoColors.SampleB], Colors(nameof(SkUiAvatarView.BorderColor)));
+        // A color the look gives while unset starts unset, with a first swatch that unsets it again (before transparent).
+        var textColor = Swatches(nameof(SkUiAvatarView.TextColor));
+        Assert.Equal("Look", textColor[0].Text);
+        Assert.IsType<LinearGradientBrush>(textColor[1].Background);
+        Assert.Equal([.. neutrals, DemoColors.SampleA, DemoColors.SampleB], textColor.Skip(2).Select(button => ((SolidColorBrush)button.Background).Color));
+        Assert.Null(((SkUiAvatarView)page.SkiaControl).TextColor);
+        Assert.False(page.NativeControl!.IsSet(global::CommunityToolkit.Maui.Views.AvatarView.TextColorProperty));
+    }
+
+    /// <summary>The colors of a control's text, each of which its page has an editor for.</summary>
+    private static readonly string[] TextColors =
+    [
+        nameof(SkUiLabel.TextColor), nameof(SkUiEntry.PlaceholderColor), nameof(SkUiPicker.TitleColor), nameof(SkUiSegmentedControl.SelectedTextColor),
+        nameof(SkUiTabView.HeaderTextColor), nameof(SkUiTabView.SelectedHeaderTextColor), nameof(SkUiNumericEntry.ButtonTextColor)
+    ];
+
+    [Fact]
+    public void PagesOfControlsShowingTextHaveEditorsForItsColors()
+    {
+        using var dispatcher = SkUiTestHelpers.UseUiThreadDispatcher();
+        using var ui = TestUiContext.Install();
+        var missing = new List<string>();
+        foreach (var demo in ComponentDemos.All)
+        {
+            var colors = TextColors.Where(name => demo.ComponentType.GetProperty(name)?.PropertyType == typeof(Color)).ToList();
+            if (colors.Count == 0)
+                continue;
+            var titles = demo.Create().EditorDescriptions.Select(editor => editor.Title).ToHashSet();
+            missing.AddRange(colors.Where(name => !titles.Contains(name)).Select(name => $"{demo.PageType.Name}.{name}"));
+        }
+        Assert.Empty(missing);
+    }
+
     private static void AssertChecksPass(ComponentDemoPage page, string when)
     {
         var failures = page.CheckProperties();
@@ -200,11 +447,12 @@ public class ComponentDemoTests
         var root = (SkUiView)page.Editors;
         while (root.Parent is SkUiView parent)
             root = parent;
-        // Specific and common editors, of several kinds: a slider (in a row with its value), a picker, a switch.
+        // Specific and common editors, of several kinds: a slider (in a row with its value), a picker, an optional number (its
+        // switch first, then the slider), a switch.
         var editors = new SkUiView[]
         {
             Editor<SkUiSlider>(page, "ContentLayout spacing"), Editor<SkUiPicker>(page, nameof(SkUiButton.ContentLayout)),
-            Editor<SkUiSlider>(page, nameof(View.WidthRequest)), Editor<SkUiSwitch>(page, "HwAccelerated"),
+            Editor<SkUiSwitch>(page, nameof(View.WidthRequest) + "On"), Editor<SkUiSwitch>(page, "HwAccelerated"),
             Editor<SkUiPicker>(page, nameof(VisualElement.FlowDirection))
         };
         var titles = new[] { "ContentLayout spacing", nameof(SkUiButton.ContentLayout), nameof(View.WidthRequest), "HwAccelerated", nameof(VisualElement.FlowDirection) }
@@ -330,17 +578,20 @@ public class ComponentDemoTests
         var picker = (SkUiPicker)pickerPage.SkiaControl;
         picker.FontFamily = SkUiTestHelpers.BundledFontFamily;
         picker.SelectedItemsDisplay = SkUiSelectedItemsDisplay.Tokens;
-        var before = pickerPage.PreviewAreaHeight;
+        pickerPage.SizeToControl();
+        var before = pickerPage.AreaHeight;
         picker.SelectAll();
-        Assert.True(pickerPage.PreviewAreaHeight > before + 30, $"the area stayed {pickerPage.PreviewAreaHeight} (was {before})");
+        pickerPage.GrowAreaForOwnHeight();
+        Assert.True(pickerPage.AreaHeight > before + 30, $"the area stayed {pickerPage.AreaHeight} (was {before})");
 
-        // A scroller filling the area (fillHeight) measures to its whole content: its area does not follow it.
+        // A scroller filling the area measures to its whole content: its area does not follow it.
         var scrollerPage = new ColorSchemesDemoPage();
-        var area = scrollerPage.PreviewAreaHeight;
+        scrollerPage.SizeToControl();
+        var area = scrollerPage.AreaHeight;
         // Content taller than the area (headless text may measure shorter than the page's own content does on a device).
         ((SkUiScrollView)scrollerPage.SkiaControl).Content = new SkUiBox { HeightRequest = 2 * area };
-        scrollerPage.SkiaControl.InvalidatePaint();
-        Assert.Equal(area, scrollerPage.PreviewAreaHeight);
+        scrollerPage.GrowAreaForOwnHeight();
+        Assert.Equal(area, scrollerPage.AreaHeight);
     }
 
     [Fact]

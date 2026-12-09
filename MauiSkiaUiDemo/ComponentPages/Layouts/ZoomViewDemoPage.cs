@@ -5,7 +5,7 @@ namespace MauiSkiaUiDemo;
 /// <summary>Pinch, pan, double tap and wheel on <see cref="SkUiZoomView"/>.</summary>
 public sealed class ZoomViewDemoPage : ComponentDemoPage
 {
-    public ZoomViewDemoPage() : base(nameof(SkUiZoomView), new SkUiZoomView { HeightRequest = 280, BackgroundColor = Colors.White }, widthRange: (160, 500, 320))
+    public ZoomViewDemoPage() : base(nameof(SkUiZoomView), new SkUiZoomView { BackgroundColor = Colors.White }, widthRange: (160, 500, 320), heightRange: (120, 600, 280), height: PreviewHeight.Fill)
     {
         var zoom = (SkUiZoomView)SkiaControl;
         var content = new SkUiVerticalStackLayout { Spacing = 6, Padding = new Thickness(16) };

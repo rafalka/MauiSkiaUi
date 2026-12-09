@@ -13,7 +13,7 @@ public sealed class DraggerDemoPage : ComponentDemoPage
     private const double MinPanelSize = 40;
 
     public DraggerDemoPage()
-        : base(nameof(SkUiDragger), CreatePreview(out var panel, out var dragger), widthRange: (240, 480, 320), heightRange: (160, 480, 260))
+        : base(nameof(SkUiDragger), CreatePreview(out var panel, out var dragger), widthRange: (240, 480, 320), heightRange: (160, 480, 260), height: PreviewHeight.Fill)
     {
         SyncFrom(dragger);
         Choice(nameof(SkUiDragger.DragAxis), [SkUiPanAxis.Vertical, SkUiPanAxis.Horizontal, SkUiPanAxis.Both], SkUiPanAxis.Vertical,

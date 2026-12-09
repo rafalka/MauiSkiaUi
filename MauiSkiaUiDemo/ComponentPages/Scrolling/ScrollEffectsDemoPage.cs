@@ -34,7 +34,7 @@ public sealed class ScrollEffectsDemoPage : ComponentDemoPage
     private bool _reduceMotion;
     private bool _snapsToEnds = true;
 
-    public ScrollEffectsDemoPage() : base("Scroll effects", new SkUiContentView(), widthRange: (240, 640, 360), heightRange: (320, 800, 560))
+    public ScrollEffectsDemoPage() : base("Scroll effects", new SkUiContentView(), widthRange: (240, 640, 360), heightRange: (320, 800, 560), height: PreviewHeight.Fill)
     {
         _root = (SkUiContentView)SkiaControl;
         // A view hidden past the preview's edge leaves it, as one past a page's edge leaves the window.

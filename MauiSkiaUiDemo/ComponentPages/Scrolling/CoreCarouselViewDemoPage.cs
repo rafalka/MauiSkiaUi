@@ -25,7 +25,7 @@ public sealed class CoreCarouselViewDemoPage : ComponentDemoPage
 
     public CoreCarouselViewDemoPage()
         : base(nameof(SkUiCoreCarouselView), CreateHost(out var carousel, out var indicator), native: null,
-            widthRange: (200, 420, 340), heightRange: (160, 420, 260))
+            widthRange: (200, 420, 340), heightRange: (160, 420, 260), height: PreviewHeight.Fill)
     {
         _carousel = carousel;
         carousel.SetItemFactory(_ =>

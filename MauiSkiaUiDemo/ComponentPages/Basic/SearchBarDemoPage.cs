@@ -23,5 +23,6 @@ public sealed class SearchBarDemoPage : ComponentDemoPage
         ColorEditor(nameof(SkUiSearchBar.CancelButtonColor), SkUiColors.Muted, value => { skia.CancelButtonColor = value; native.CancelButtonColor = value; },
             () => skia.CancelButtonColor ?? SkUiColors.Muted, () => native.CancelButtonColor ?? SkUiColors.Muted);
         ColorEditor(nameof(SkUiSearchBar.TextColor), Ink, value => { skia.TextColor = value; native.TextColor = value; }, () => skia.TextColor ?? Ink, () => native.TextColor ?? Ink);
+        LookColorEditor(nameof(SkUiSearchBar.PlaceholderColor), value => { skia.PlaceholderColor = value; native.PlaceholderColor = value; }, () => skia.PlaceholderColor, () => native.PlaceholderColor);
     }
 }

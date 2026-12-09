@@ -94,6 +94,9 @@ public sealed class CalendarDemoPage : ComponentDemoPage
             value => _calendar.SelectionShape = value, () => _calendar.SelectionShape);
         ColorEditor(nameof(SkUiCalendar.SelectionColor), Accent, value => _calendar.SelectionColor = value, () => _calendar.SelectionColor ?? Accent);
         ColorEditor(nameof(SkUiCalendar.TodayColor), Accent, value => _calendar.TodayColor = value, () => _calendar.TodayColor ?? Accent);
+        LookColorEditor(nameof(SkUiCalendar.TextColor), value => _calendar.TextColor = value, () => _calendar.TextColor);
+        LookColorEditor(nameof(SkUiCalendar.HeaderTextColor), value => _calendar.HeaderTextColor = value, () => _calendar.HeaderTextColor);
+        LookColorEditor(nameof(SkUiCalendar.SelectedTextColor), value => _calendar.SelectedTextColor = value, () => _calendar.SelectedTextColor);
         Choice(nameof(SkUiCalendar.CalendarSystem), CalendarSystems, Gregorian,
             value => _calendar.CalendarSystem = value switch
             {

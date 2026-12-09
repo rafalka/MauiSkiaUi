@@ -97,6 +97,7 @@ public sealed class EntryDemoPage : ComponentDemoPage
             skia.HasError = validates ? !IsEmail(skia.Text) : value == WithError;
         }, () => validates ? ValidateEmail : skia.HasError ? WithError : NoError);
         ColorEditor(nameof(SkUiEntry.TextColor), Ink, value => { skia.TextColor = value; native.TextColor = value; }, () => skia.TextColor ?? Ink, () => native.TextColor ?? Ink);
+        LookColorEditor(nameof(SkUiEntry.PlaceholderColor), value => { skia.PlaceholderColor = value; native.PlaceholderColor = value; }, () => skia.PlaceholderColor, () => native.PlaceholderColor);
         ColorEditor(nameof(SkUiEntry.CaretColor), Accent, value => skia.CaretColor = value, () => skia.CaretColor ?? Accent);
         ColorEditor(nameof(SkUiEntry.ErrorColor), SkUiColors.Error, value => skia.ErrorColor = value, () => skia.ErrorColor ?? SkUiColors.Error);
         // SkiaUi only: the field's own chrome over the look's (MAUI's Entry takes a background, beside it here).

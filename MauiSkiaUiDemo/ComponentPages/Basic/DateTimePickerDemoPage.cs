@@ -39,6 +39,9 @@ public sealed class DateTimePickerDemoPage : ComponentDemoPage
             value => _skia.WheelFormat = value == CultureWheels ? null : value, () => _skia.WheelFormat ?? CultureWheels);
         Choice("Range (MinimumDate / MaximumDate)", [NoRange, FromNow], NoRange, SetRange, () => _skia.MinimumDate?.Year == 1900 ? NoRange : FromNow);
         Choice(nameof(SkUiDateTimePicker.MinuteInterval), [1, 5, 15, 30], 1, value => _skia.MinuteInterval = value, () => _skia.MinuteInterval);
+        LookColorEditor(nameof(SkUiDateTimePicker.TextColor), value => _skia.TextColor = value, () => _skia.TextColor);
+        LookColorEditor(nameof(SkUiDateTimePicker.TitleColor), value => _skia.TitleColor = value, () => _skia.TitleColor);
+        LookColorEditor(nameof(SkUiDateTimePicker.PlaceholderColor), value => _skia.PlaceholderColor = value, () => _skia.PlaceholderColor);
         Toggle("Weekdays only (DateEnabled)", false,
             value => _skia.DateEnabled = value ? date => date.DayOfWeek is not (DayOfWeek.Saturday or DayOfWeek.Sunday) : null,
             () => _skia.DateEnabled is not null);

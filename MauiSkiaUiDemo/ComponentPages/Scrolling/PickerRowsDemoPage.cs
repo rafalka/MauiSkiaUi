@@ -18,7 +18,7 @@ public sealed class PickerRowsDemoPage : ComponentDemoPage
     private readonly ObservableCollection<OrderLine> _lines = [];
 
     public PickerRowsDemoPage()
-        : base("SkUiPicker rows", new SkUiCollectionView(), new CollectionView(), widthRange: (200, 400, 300), heightRange: (160, 600, 360))
+        : base("SkUiPicker rows", new SkUiCollectionView(), new CollectionView(), widthRange: (200, 400, 300), heightRange: (160, 600, 360), height: PreviewHeight.Fill)
     {
         DocumentTypes(typeof(SkUiPicker));
         var skia = (SkUiCollectionView)SkiaControl;

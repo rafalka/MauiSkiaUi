@@ -10,7 +10,7 @@ public sealed class FlexLayoutDemoPage : ComponentDemoPage
     private static readonly string[] Bases = ["Auto", "80", "40%"];
 
     public FlexLayoutDemoPage()
-        : base(nameof(SkUiFlexLayout), new SkUiFlexLayout(), new FlexLayout(), widthRange: (120, 360, 280), heightRange: (80, 320, 180))
+        : base(nameof(SkUiFlexLayout), new SkUiFlexLayout(), new FlexLayout(), widthRange: (120, 360, 280), heightRange: (80, 320, 180), height: PreviewHeight.Fixed)
     {
         var skia = (SkUiFlexLayout)SkiaControl;
         var native = (FlexLayout)NativeControl!;

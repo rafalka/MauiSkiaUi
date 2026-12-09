@@ -40,6 +40,7 @@ public sealed class EditorDemoPage : ComponentDemoPage
             native.MaxLength = length;
         }, () => Math.Min(500, skia.MaxLength), () => Math.Min(500, native.MaxLength), whole: true);
         ColorEditor(nameof(SkUiEditor.TextColor), Ink, value => { skia.TextColor = value; native.TextColor = value; }, () => skia.TextColor ?? Ink, () => native.TextColor ?? Ink);
+        LookColorEditor(nameof(SkUiEditor.PlaceholderColor), value => { skia.PlaceholderColor = value; native.PlaceholderColor = value; }, () => skia.PlaceholderColor, () => native.PlaceholderColor);
         ActionButton("Fill with paragraphs", () =>
         {
             var text = string.Join("\n\n", Enumerable.Range(1, 6).Select(index =>

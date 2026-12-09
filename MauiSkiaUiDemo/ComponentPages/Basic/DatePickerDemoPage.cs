@@ -57,6 +57,8 @@ public sealed class DatePickerDemoPage : ComponentDemoPage
         Number(nameof(SkUiDatePicker.VisibleRows), 1, 9, 5, value => _skia.VisibleRows = (int)value, () => _skia.VisibleRows, whole: true);
         ColorEditor(nameof(DatePicker.TextColor), DemoColors.Ink, value => { _skia.TextColor = value; _native.TextColor = value; },
             () => _skia.TextColor ?? DemoColors.Ink, () => _native.TextColor ?? DemoColors.Ink);
+        LookColorEditor(nameof(SkUiDatePicker.TitleColor), value => _skia.TitleColor = value, () => _skia.TitleColor);
+        LookColorEditor(nameof(SkUiDatePicker.PlaceholderColor), value => _skia.PlaceholderColor = value, () => _skia.PlaceholderColor);
         Number(nameof(DatePicker.FontSize), 10, 30, 16, value => { _skia.FontSize = value; _native.FontSize = value; }, () => _skia.FontSize, () => _native.FontSize);
         Choice(nameof(SkUiDatePicker.PopupPlacement), Enum.GetValues<SkUiPopupPlacement>(), SkUiPopupPlacement.Default,
             value => _skia.PopupPlacement = value, () => _skia.PopupPlacement);

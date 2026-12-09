@@ -23,7 +23,7 @@ public sealed class CollectionViewAnimationsDemoPage : ComponentDemoPage
     private int _next;
 
     public CollectionViewAnimationsDemoPage() : base("SkUiCollectionView (animated changes)", new SkUiCollectionView(), new CollectionView(),
-        widthRange: (160, 400, 300), heightRange: (200, 640, 420))
+        widthRange: (160, 400, 300), heightRange: (200, 640, 420), height: PreviewHeight.Fill)
     {
         _skia = (SkUiCollectionView)SkiaControl;
         _native = (CollectionView)NativeControl!;

@@ -50,6 +50,8 @@ public sealed class TimePickerDemoPage : ComponentDemoPage
         Toggle(nameof(SkUiTimePicker.IsLooping), true, value => _skia.IsLooping = value, () => _skia.IsLooping);
         ColorEditor(nameof(TimePicker.TextColor), DemoColors.Ink, value => { _skia.TextColor = value; _native.TextColor = value; },
             () => _skia.TextColor ?? DemoColors.Ink, () => _native.TextColor ?? DemoColors.Ink);
+        LookColorEditor(nameof(SkUiTimePicker.TitleColor), value => _skia.TitleColor = value, () => _skia.TitleColor);
+        LookColorEditor(nameof(SkUiTimePicker.PlaceholderColor), value => _skia.PlaceholderColor = value, () => _skia.PlaceholderColor);
         Number(nameof(TimePicker.FontSize), 10, 30, 16, value => { _skia.FontSize = value; _native.FontSize = value; }, () => _skia.FontSize, () => _native.FontSize);
         Choice(nameof(SkUiTimePicker.PopupPlacement), Enum.GetValues<SkUiPopupPlacement>(), SkUiPopupPlacement.Default,
             value => _skia.PopupPlacement = value, () => _skia.PopupPlacement);

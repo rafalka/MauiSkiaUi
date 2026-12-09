@@ -10,7 +10,7 @@ namespace MauiSkiaUiDemo;
 public sealed class VerticalShrinkLayoutDemoPage : ComponentDemoPage
 {
     public VerticalShrinkLayoutDemoPage()
-        : base(nameof(SkUiVerticalShrinkLayout), new SkUiContentView(), widthRange: (80, 360, 240), heightRange: (60, 480, 320))
+        : base(nameof(SkUiVerticalShrinkLayout), new SkUiContentView(), widthRange: (80, 360, 240), heightRange: (60, 480, 320), height: PreviewHeight.Fill)
     {
         DocumentTypes(typeof(SkUiLabel));
         var area = (SkUiContentView)SkiaControl;

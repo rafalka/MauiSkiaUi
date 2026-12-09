@@ -21,7 +21,7 @@ public sealed class SheetDemoPage : ComponentDemoPage
 
     public SheetDemoPage()
         : base(nameof(SkUiSheet), CreateSample(out var page, out var form, out var breaks), native: null, widthRange: (260, 480, 360),
-            heightRange: (420, 760, 600))
+            heightRange: (420, 760, 600), height: PreviewHeight.Fill)
     {
         form.Closed += (_, args) => Feedback(args.IsDismissed ? "Form dismissed" : $"Form saved: {args.Result}");
         breaks.Closed += (_, args) => Feedback(args.IsDismissed ? "No break chosen" : $"Break: {args.Result}");

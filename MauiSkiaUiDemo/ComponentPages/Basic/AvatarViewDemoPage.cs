@@ -36,6 +36,13 @@ public sealed class AvatarViewDemoPage : ComponentDemoPage
             native.ImageSource = Source(value);
         }, () => image);
         ColorEditor(nameof(SkUiAvatarView.BorderColor), Colors.White, value => { skia.BorderColor = value; native.BorderColor = value; }, () => skia.BorderColor, () => native.BorderColor);
+        // The toolkit's AvatarView has a color of its own while unset: the look's swatch clears it.
+        LookColorEditor(nameof(SkUiAvatarView.TextColor), value =>
+        {
+            skia.TextColor = value;
+            if (value is null) native.ClearValue(AvatarView.TextColorProperty);
+            else native.TextColor = value;
+        }, () => skia.TextColor, () => native.IsSet(AvatarView.TextColorProperty) ? native.TextColor : null);
         Number(nameof(SkUiAvatarView.BorderWidth), 0, 8, 1, value => { skia.BorderWidth = value; native.BorderWidth = value; }, () => skia.BorderWidth, () => native.BorderWidth);
         Number(nameof(SkUiAvatarView.CornerRadius), 0, 80, 24, value => { skia.CornerRadius = new CornerRadius(value); native.CornerRadius = new CornerRadius(value); },
             () => skia.CornerRadius.TopLeft, () => native.CornerRadius.TopLeft);

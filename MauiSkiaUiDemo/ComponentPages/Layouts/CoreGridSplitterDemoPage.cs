@@ -28,7 +28,7 @@ public sealed class CoreGridSplitterDemoPage : ComponentDemoPage
 
     public CoreGridSplitterDemoPage()
         : base(nameof(SkUiCoreGridSplitter), CreateHost(out var table, out var splitters), native: null,
-            widthRange: (200, 480, 340), heightRange: (120, 400, 200))
+            widthRange: (200, 480, 340), heightRange: (120, 400, 200), height: PreviewHeight.Fixed)
     {
         DocumentTypes(typeof(SkUiCoreColumnDefinition), typeof(SkUiCoreTable));
         Choice(nameof(SkUiCoreGridSplitter.ResizeBehavior), [Pair, Alone], Pair, value =>
