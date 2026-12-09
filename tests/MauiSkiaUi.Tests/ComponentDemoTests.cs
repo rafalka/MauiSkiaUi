@@ -241,6 +241,51 @@ public class ComponentDemoTests
     }
 
     [Fact]
+    public void PreviewsThatCannotGrowTheAreaDispatchNoHeightCheckPerFrame()
+    {
+        // The surface root reports a paint invalidation every frame something in it changes (a scroller scrolled, an animation):
+        // a filling or fixed-height preview's area does not follow the control, so those frames schedule nothing.
+        var counting = new CountingDispatcher();
+        using var dispatcher = SkUiTestHelpers.UseTestDispatcher(counting);
+        int Dispatches(ComponentDemoPage page, Action change)
+        {
+            using var surface = new SkUiTestSurface(page.PreviewHost, 640, 300);
+            surface.Frame();
+            page.SizeToControl();
+            var before = counting.Count;
+            for (var frame = 0; frame < 5; frame++)
+            {
+                change();
+                surface.Frame();
+            }
+            return counting.Count - before;
+        }
+        var scroller = new ScrollViewDemoPage();
+        Assert.Equal(0, Dispatches(scroller, () => scroller.SkiaControl.Opacity = scroller.SkiaControl.Opacity < 1 ? 1 : 0.5));
+        var picker = new PickerMultipleDemoPage();
+        Editor<SkUiSwitch>(picker, nameof(View.HeightRequest) + "On").IsToggled = true;
+        Assert.Equal(0, Dispatches(picker, () => picker.SkiaControl.Opacity = picker.SkiaControl.Opacity < 1 ? 1 : 0.5));
+        // At its own height the check still runs (once per changed frame).
+        var own = new PickerMultipleDemoPage();
+        Assert.True(Dispatches(own, () => own.SkiaControl.Opacity = own.SkiaControl.Opacity < 1 ? 1 : 0.5) > 0);
+    }
+
+    /// <summary>Runs dispatched actions at once and counts them.</summary>
+    private sealed class CountingDispatcher : IDispatcher
+    {
+        public int Count { get; private set; }
+        public bool IsDispatchRequired => false;
+        public bool Dispatch(Action action)
+        {
+            Count++;
+            action();
+            return true;
+        }
+        public bool DispatchDelayed(TimeSpan delay, Action action) => Dispatch(action);
+        public IDispatcherTimer CreateTimer() => throw new NotSupportedException();
+    }
+
+    [Fact]
     public void AControlTakingTheWholeWidthStartsAtItsNaturalWidth()
     {
         using var dispatcher = SkUiTestHelpers.UseTestDispatcher();

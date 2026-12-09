@@ -422,9 +422,15 @@ public abstract class ComponentDemoPage : ContentPage
     /// </summary>
     private void OnPreviewPaintInvalidated(object? sender, EventArgs args) => ScheduleOwnHeightCheck();
 
+    /// <summary>
+    /// The area follows the control's own height: known, not filling it, no fixed height. Checked before dispatching, so an
+    /// animated or scrolled preview that cannot grow the area costs no dispatch per frame.
+    /// </summary>
+    private bool AreaFollowsControl => _areaKnown && _heightMode != PreviewHeight.Fill && !IsOptionalOn(nameof(View.HeightRequest));
+
     private void ScheduleOwnHeightCheck()
     {
-        if (_ownHeightCheckPending || !_areaKnown)
+        if (_ownHeightCheckPending || !AreaFollowsControl)
             return;
         _ownHeightCheckPending = true;
         Dispatcher.Dispatch(() =>
@@ -441,7 +447,7 @@ public abstract class ComponentDemoPage : ContentPage
     /// </summary>
     internal void GrowAreaForOwnHeight()
     {
-        if (!_areaKnown || _heightMode == PreviewHeight.Fill || IsOptionalOn(nameof(View.HeightRequest)))
+        if (!AreaFollowsControl)
             return;
         var height = Math.Ceiling(MeasureUnlimited(OwnHeightWidth()).Height);
         if (height < 1 || Math.Abs(height - _ownHeight) < SizeTolerance)
