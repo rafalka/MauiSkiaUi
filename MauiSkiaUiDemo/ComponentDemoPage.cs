@@ -89,21 +89,26 @@ public abstract class ComponentDemoPage : ContentPage
         skia.AutomationId = "SkiaPreview";
         if (native is not null) native.AutomationId = "NativePreview";
         _host = CreatePreviewHost(skia, hwAccelerated: true);
-        // A control left at its own height (HeightRequest -1: a picker whose tokens add lines) grows the area with it.
-        // Drawn views raise no MeasureInvalidated, but a measure invalidation also invalidates their paint: checked once per
-        // dispatch (the measure is cached, and the area only grows, so this settles).
-        skia.PaintInvalidated += (_, _) =>
+        // Pages whose height range starts below 0 can leave the control at its own height (HeightRequest -1: a picker whose
+        // tokens add lines), and the area grows with it. Only those: a scroller (fillHeight) measures to its whole content.
+        _growsWithControl = heightRange is { Min: < 0 } && fillHeight is null;
+        if (_growsWithControl)
         {
-            if (_ownHeightCheckPending)
-                return;
-            _ownHeightCheckPending = true;
-            Dispatcher.Dispatch(() =>
+            // Drawn views raise no MeasureInvalidated, but a measure invalidation also invalidates their paint: checked once per
+            // dispatch (the measure is cached, and the area only grows, so this settles).
+            skia.PaintInvalidated += (_, _) =>
             {
-                _ownHeightCheckPending = false;
-                GrowAreaForOwnHeight();
-            });
-        };
-        Loaded += (_, _) => GrowAreaForOwnHeight();
+                if (_ownHeightCheckPending)
+                    return;
+                _ownHeightCheckPending = true;
+                Dispatcher.Dispatch(() =>
+                {
+                    _ownHeightCheckPending = false;
+                    GrowAreaForOwnHeight();
+                });
+            };
+            Loaded += (_, _) => GrowAreaForOwnHeight();
+        }
         skia.HorizontalOptions = LayoutOptions.Center;
         skia.VerticalOptions = fillHeight is null ? LayoutOptions.Center : LayoutOptions.Fill;
         if (native is not null)
@@ -202,6 +207,9 @@ public abstract class ComponentDemoPage : ContentPage
         else
             Number(nameof(View.HeightRequest), heightRange?.Min ?? 40, heightRange?.Max ?? 160, heightRange?.Initial ?? 120, value =>
             {
+                // A height range starting below 0: the low end of the slider is the control's own height (-1).
+                if (_growsWithControl && value < OwnHeightBelow)
+                    value = -1;
                 SetBoth(View.HeightRequestProperty, value);
                 if (value < 0)
                     GrowAreaForOwnHeight();
@@ -294,10 +302,20 @@ public abstract class ComponentDemoPage : ContentPage
     /// </summary>
     private bool _ownHeightCheckPending;
 
+    /// <summary>The preview area's height (tests).</summary>
+    internal double PreviewAreaHeight => _areaHeight;
+
+    /// <summary>The page's height range starts below 0: the control may keep its own height, and the area grows with it.</summary>
+    private readonly bool _growsWithControl;
+
+    /// <summary>With <see cref="_growsWithControl"/>, HeightRequest editor values below this are the control's own height (-1).</summary>
+    private const double OwnHeightBelow = 24;
+
     private void GrowAreaForOwnHeight()
     {
         var skia = SkiaControl;
-        if (skia.HeightRequest >= 0 || (_autoSize && !_areaKnown))
+        // _previewRow is null while the constructor still builds the page (a dispatcher may run this at once).
+        if (!_growsWithControl || skia.HeightRequest >= 0 || _previewRow is null)
             return;
         var width = skia.WidthRequest >= 0 ? skia.WidthRequest : double.PositiveInfinity;
         var height = ((IView)skia).Measure(width, double.PositiveInfinity).Height;
