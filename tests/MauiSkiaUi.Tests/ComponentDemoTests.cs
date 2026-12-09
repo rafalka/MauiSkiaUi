@@ -276,16 +276,21 @@ public class ComponentDemoTests
         Assert.Equal([.. neutrals, DemoColors.Accent, DemoColors.SampleA, DemoColors.SampleB], Colors(nameof(SkUiButton.FillColor)));
         // The ink only where it is the initial color.
         Assert.Equal([.. neutrals, DemoColors.Ink, DemoColors.SampleA, DemoColors.SampleB], Colors(nameof(SkUiButton.BorderColor)));
-        // A color the look gives while unset starts unset, with a first swatch that unsets it again (before transparent).
-        var textColor = Swatches(nameof(SkUiButton.TextColor));
-        Assert.Equal("Look", textColor[0].Text);
-        Assert.IsType<LinearGradientBrush>(textColor[1].Background);
-        Assert.Equal([.. neutrals, DemoColors.SampleA, DemoColors.SampleB], textColor.Skip(2).Select(button => ((SolidColorBrush)button.Background).Color));
-        Assert.Null(page.SkiaControl.GetValue(SkUiLabel.TextColorProperty));
-        Assert.Null(((Button)page.NativeControl!).TextColor);
+        // The button's text starts white on both buttons (the native one would otherwise take the platform's color).
+        Assert.Equal(Microsoft.Maui.Graphics.Colors.White, ((SkUiButton)page.SkiaControl).TextColor);
+        Assert.Equal(Microsoft.Maui.Graphics.Colors.White, ((Button)page.NativeControl!).TextColor);
+        page.ResetProperties();
+        Assert.Equal(Microsoft.Maui.Graphics.Colors.White, ((Button)page.NativeControl!).TextColor);
         // An initial color the palette has already is not offered twice (an avatar's white border).
         page = new AvatarViewDemoPage();
         Assert.Equal([.. neutrals, DemoColors.SampleA, DemoColors.SampleB], Colors(nameof(SkUiAvatarView.BorderColor)));
+        // A color the look gives while unset starts unset, with a first swatch that unsets it again (before transparent).
+        var textColor = Swatches(nameof(SkUiAvatarView.TextColor));
+        Assert.Equal("Look", textColor[0].Text);
+        Assert.IsType<LinearGradientBrush>(textColor[1].Background);
+        Assert.Equal([.. neutrals, DemoColors.SampleA, DemoColors.SampleB], textColor.Skip(2).Select(button => ((SolidColorBrush)button.Background).Color));
+        Assert.Null(((SkUiAvatarView)page.SkiaControl).TextColor);
+        Assert.False(page.NativeControl!.IsSet(global::CommunityToolkit.Maui.Views.AvatarView.TextColorProperty));
     }
 
     /// <summary>The colors of a control's text, each of which its page has an editor for.</summary>
