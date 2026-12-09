@@ -11,7 +11,7 @@ public sealed class ScrollViewDemoPage : ComponentDemoPage
     // Explicit sizes: a scroller's natural size is its whole content, which would make the preview as tall as the 640 DIP
     // rows (and centered in twice that), so nothing would scroll. 140 DIPs fit the default panel, also stacked on a phone.
     public ScrollViewDemoPage() : base(nameof(SkUiScrollView), new SkUiScrollView(), new ScrollView(),
-        widthRange: (160, 400, 300), heightRange: (100, 480, 140))
+        widthRange: (160, 400, 300), heightRange: (100, 480, 140), height: PreviewHeight.Fill)
     {
         _skia = (SkUiScrollView)SkiaControl;
         _native = (ScrollView)NativeControl!;

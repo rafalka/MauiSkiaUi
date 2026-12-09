@@ -19,7 +19,7 @@ public sealed class CorePressEffectDemoPage : ComponentDemoPage
 
     public CorePressEffectDemoPage()
         : base("Composite buttons", CreateHost(out var pressables, out var inner, out var content), native: null,
-            widthRange: (220, 420, 340), heightRange: (260, 520, 420))
+            widthRange: (220, 420, 340), heightRange: (260, 520, 420), height: PreviewHeight.Fill)
     {
         var taps = new Dictionary<string, int>();
         foreach (var (name, node) in pressables)

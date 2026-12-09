@@ -29,7 +29,7 @@ public sealed class PickerMultipleDemoPage : ComponentDemoPage
 
     public PickerMultipleDemoPage()
         : base(nameof(SkUiPicker), new SkUiPicker { Title = TitleText, SelectionMode = SkUiSelectionMode.Multiple, ItemsSource = MonkeyNames },
-            widthRange: (100, 640, 420), heightRange: (-1, 240, -1))
+            widthRange: (100, 640, 420), heightRange: (30, 240, 48))
     {
         _picker = (SkUiPicker)SkiaControl;
         _picker.SelectionChanged += (_, _) => Status();

@@ -31,7 +31,7 @@ public sealed class EdgeToEdgeScrollingDemoPage : ComponentDemoPage
     private SnapPointsAlignment _snapAlignment = SnapPointsAlignment.Start;
     private int _scrollRow;
 
-    public EdgeToEdgeScrollingDemoPage() : base("Edge-to-edge scrolling", new SkUiGrid(), widthRange: (220, 640, 340), heightRange: (300, 800, 520))
+    public EdgeToEdgeScrollingDemoPage() : base("Edge-to-edge scrolling", new SkUiGrid(), widthRange: (220, 640, 340), heightRange: (300, 800, 520), height: PreviewHeight.Fill)
     {
         _root = (SkUiGrid)SkiaControl;
         _list = List();

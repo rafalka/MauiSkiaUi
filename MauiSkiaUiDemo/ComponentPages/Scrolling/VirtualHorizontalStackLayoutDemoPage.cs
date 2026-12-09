@@ -18,7 +18,7 @@ public sealed class VirtualHorizontalStackLayoutDemoPage : ComponentDemoPage
     private static readonly Func<int, object?, double> CardWidth = (_, item) => item is Photo photo ? photo.Width : double.NaN;
 
     public VirtualHorizontalStackLayoutDemoPage() : base(nameof(SkUiVirtualHorizontalStackLayout),
-        new SkUiScrollView { Orientation = ScrollOrientation.Horizontal }, widthRange: (160, 600, 340), heightRange: (120, 260, 180))
+        new SkUiScrollView { Orientation = ScrollOrientation.Horizontal }, widthRange: (160, 600, 340), heightRange: (120, 260, 180), height: PreviewHeight.Fill)
     {
         var scroller = (SkUiScrollView)SkiaControl;
         _strip = new SkUiVirtualHorizontalStackLayout { ItemSpacing = 8, Padding = new Thickness(8), QueryItemSize = CardWidth };

@@ -52,7 +52,11 @@ public class EditorHelpTests
         Assert.Contains("<code>LineBreakMode.WordWrap</code>", shrink.Html);
         Assert.DoesNotContain("<see", shrink.Html);
         // Inherited from MAUI's VisualElement; dotted and annotated titles name a property too.
-        Assert.Equal("VisualElement.WidthRequest", help.Find(typeof(LabelDemoPage), label, nameof(View.WidthRequest))?.Source);
+        Assert.Equal("VisualElement.Opacity", help.Find(typeof(LabelDemoPage), label, nameof(VisualElement.Opacity))?.Source);
+        // The size requests have the demo's own text: their switch, and what off means (EditorHelp.md).
+        var height = help.Find(typeof(LabelDemoPage), label, nameof(View.HeightRequest));
+        Assert.Null(height?.Source);
+        Assert.Contains("Own", height!.Html);
         Assert.Equal("SkUiLabel.CornerRadii", help.Find(typeof(LabelDemoPage), label, "CornerRadii.TopLeft")?.Source);
         Assert.Equal("VisualElement.HeightRequest", help.Find(typeof(LabelDemoPage), label, "Content.HeightRequest")?.Source);
         Assert.Equal("SkUiPicker.MaxTokenLines", help.Find(typeof(PickerDemoPage), [typeof(SkUiPicker)], "MaxTokenLines (0: no limit)")?.Source);

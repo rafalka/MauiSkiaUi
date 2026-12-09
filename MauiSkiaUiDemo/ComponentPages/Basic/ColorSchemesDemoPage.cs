@@ -35,7 +35,7 @@ public sealed class ColorSchemesDemoPage : ComponentDemoPage
     private bool _followSystem; // the toggle
     private SkUiColorScheme? _beforeFollowing; // the app's scheme while following is on, put back when it goes off
 
-    public ColorSchemesDemoPage() : base("Color schemes per tree", new SkUiScrollView(), native: null, widthRange: (280, 480, 360), fillHeight: 600)
+    public ColorSchemesDemoPage() : base("Color schemes per tree", new SkUiScrollView(), native: null, widthRange: (280, 480, 360), heightRange: (300, 1200, 600), height: PreviewHeight.Fill)
     {
         var page = new SkUiBorder { Padding = new Thickness(16), StrokeThickness = 0 };
         ((SkUiScrollView)SkiaControl).Content = page;

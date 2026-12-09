@@ -27,7 +27,7 @@ public sealed class RefreshViewDemoPage : ComponentDemoPage
     private double _delay = 1.5;
 
     public RefreshViewDemoPage() : base(nameof(SkUiRefreshView), new SkUiRefreshView(), new RefreshView(),
-        widthRange: (160, 400, 300), heightRange: (160, 600, 360))
+        widthRange: (160, 400, 300), heightRange: (160, 600, 360), height: PreviewHeight.Fill)
     {
         _skia = (SkUiRefreshView)SkiaControl;
         _native = (RefreshView)NativeControl!;

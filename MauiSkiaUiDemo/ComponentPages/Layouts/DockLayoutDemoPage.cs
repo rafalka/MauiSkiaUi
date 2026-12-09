@@ -14,7 +14,7 @@ public sealed class DockLayoutDemoPage : ComponentDemoPage
     ];
 
     public DockLayoutDemoPage()
-        : base(nameof(SkUiDockLayout), new SkUiDockLayout(), new DockLayout(), widthRange: (120, 360, 280), heightRange: (80, 320, 200))
+        : base(nameof(SkUiDockLayout), new SkUiDockLayout(), new DockLayout(), widthRange: (120, 360, 280), heightRange: (80, 320, 200), height: PreviewHeight.Fixed)
     {
         var skia = (SkUiDockLayout)SkiaControl;
         var native = (DockLayout)NativeControl!;

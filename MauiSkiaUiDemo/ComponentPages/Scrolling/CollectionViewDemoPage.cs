@@ -21,7 +21,7 @@ public sealed class CollectionViewDemoPage : ComponentDemoPage
     private string _lastTap = "";
 
     public CollectionViewDemoPage() : base(nameof(SkUiCollectionView), new SkUiCollectionView(), new RefreshView { Content = new CollectionView() },
-        widthRange: (160, 400, 300), heightRange: (160, 600, 360))
+        widthRange: (160, 400, 300), heightRange: (160, 600, 360), height: PreviewHeight.Fill)
     {
         _skia = (SkUiCollectionView)SkiaControl;
         _refresh = (RefreshView)NativeControl!;

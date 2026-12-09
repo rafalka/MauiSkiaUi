@@ -12,7 +12,7 @@ namespace MauiSkiaUiDemo;
 public sealed class CoreTabViewDemoPage : ComponentDemoPage
 {
     public CoreTabViewDemoPage()
-        : base(nameof(SkUiCoreTabView), CreateSample(out var tabs), native: null, widthRange: (200, 380, 320), heightRange: (240, 600, 420))
+        : base(nameof(SkUiCoreTabView), CreateSample(out var tabs), native: null, widthRange: (200, 380, 320), heightRange: (240, 600, 420), height: PreviewHeight.Fill)
     {
         tabs.SelectionChanged += (_, args) => Feedback($"Selected {args.CurrentIndex} (was {args.PreviousIndex})");
         Number(nameof(SkUiCoreTabView.SelectedIndex), 0, 3, 0, value => tabs.SetSelectedIndex((int)value), () => tabs.SelectedIndex, whole: true);

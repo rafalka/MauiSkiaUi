@@ -46,7 +46,7 @@ public sealed class CarouselViewDemoPage : ComponentDemoPage
     public CarouselViewDemoPage()
         : base(nameof(SkUiCarouselView), new SkUiGrid { RowDefinitions = [new(GridLength.Star), new(GridLength.Auto)], RowSpacing = 8 },
             new Grid { RowDefinitions = [new(GridLength.Star), new(GridLength.Auto)], RowSpacing = 8 },
-            widthRange: (200, 600, 340), heightRange: (140, 300, 240))
+            widthRange: (200, 600, 340), heightRange: (140, 300, 240), height: PreviewHeight.Fill)
     {
         DocumentTypes(typeof(SkUiIndicatorView));
         var skiaRoot = (SkUiGrid)SkiaControl;

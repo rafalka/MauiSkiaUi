@@ -33,6 +33,10 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 - **Tab in a field on Mac and iPad:** Tab past a surface's last drawn control no longer types a tab character into a single-line field (drawn as boxes); the field keeps focus.
 - **Android edit menu leak on focus change:** a drawn text field whose edit menu was open (a word long-pressed) no longer stays alive, with its whole page, after focus moves to another field and the page closes. The field let go of the platform's text input before it heard it lost focus, so the menu's hide never reached Android, and its floating action mode kept the field. A field now hides the edit menu and the magnifier when it is detached from the platform's input, on every platform.
 
+### Other
+
+- **Demo: previews at their own height:** a component page shows its control at the height it sizes itself to (`HeightRequest` -1), and the preview area grows with it (a several-choices picker's tokens wrapping); scrollers, carousels and tab views fill the preview area, which the splitter under it resizes. A switch beside the `HeightRequest` and `WidthRequest` sliders sets a fixed size within the page's range; Reset returns to how the page started.
+
 ## 1.20.0-Prerelease02
 
 ### New features

@@ -20,7 +20,7 @@ public sealed class AutoCompleteDemoPage : ComponentDemoPage
         "Riga", "Rome", "Seville", "Sofia", "Stockholm", "Tallinn", "Valencia", "Vienna", "Vilnius", "Warsaw", "Zagreb", "Zug", "Zürich"
     ];
 
-    public AutoCompleteDemoPage() : base(nameof(SkUiAutoComplete), CreatePreview(out var field), widthRange: (200, 640, 420), heightRange: (200, 480, 340))
+    public AutoCompleteDemoPage() : base(nameof(SkUiAutoComplete), CreatePreview(out var field), widthRange: (200, 640, 420), heightRange: (200, 480, 340), height: PreviewHeight.Fill)
     {
         DocumentTypes(typeof(SkUiAutoComplete));
         field.SuggestionChosen += (_, args) => Feedback($"Chose {args.Text}");

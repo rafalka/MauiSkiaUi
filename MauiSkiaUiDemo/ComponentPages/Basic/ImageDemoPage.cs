@@ -55,7 +55,7 @@ public sealed class ImageDemoPage : ComponentDemoPage
 
     // Explicit preview sizes: auto-sizing measures the control when the page loads, and a cached source is already
     // there then (Earth: 2048 × 2048 DIPs).
-    public ImageDemoPage() : base(nameof(SkUiImage), new SkUiImage(), new Image(), widthRange: (40, 480, 280), heightRange: (40, 480, 150))
+    public ImageDemoPage() : base(nameof(SkUiImage), new SkUiImage(), new Image(), widthRange: (40, 480, 280), heightRange: (40, 480, 150), height: PreviewHeight.Fixed)
     {
         _skia = (SkUiImage)SkiaControl;
         _native = (Image)NativeControl!;

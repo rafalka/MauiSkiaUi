@@ -15,7 +15,7 @@ public sealed class TabViewDemoPage : ComponentDemoPage
     private const string OneTabsOwn = "One tab's own";
 
     public TabViewDemoPage()
-        : base(nameof(SkUiTabView), CreateSample(), native: null, widthRange: (200, 380, 320), heightRange: (240, 600, 420))
+        : base(nameof(SkUiTabView), CreateSample(), native: null, widthRange: (200, 380, 320), heightRange: (240, 600, 420), height: PreviewHeight.Fill)
     {
         var tabs = (SkUiTabView)SkiaControl;
         tabs.SelectionChanged += (_, args) => Feedback($"Selected {args.CurrentIndex} (was {args.PreviousIndex})");

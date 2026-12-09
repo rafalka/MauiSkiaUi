@@ -59,6 +59,8 @@ public abstract class ComponentDemoPage : ContentPage
     internal const double SideBySideMinWidth = 720;
 
     internal SkUiView SkiaControl { get; }
+    /// <summary>The drawn surface holding <see cref="SkiaControl"/> (recreated when <c>HwAccelerated</c> changes).</summary>
+    internal SkUiContentView PreviewHost => _host;
     internal View? NativeControl { get; }
     internal bool IsWide { get; private set; }
     internal SkUiLayout Editors => _editors;
@@ -69,18 +71,25 @@ public abstract class ComponentDemoPage : ContentPage
     /// <summary>Whether the preview host uses a GPU Skia surface (<see cref="SkUiView.HwAccelerated"/>).</summary>
     protected bool HwAccelerated => _hwAccelerated;
 
+    /// <param name="widthRange">
+    /// The <c>WidthRequest</c> editor's range and initial value; given, the preview starts at that width (else at its own,
+    /// with a range from its natural width once loaded).
+    /// </param>
+    /// <param name="heightRange">
+    /// The range and initial value of a fixed <c>HeightRequest</c> (else from the natural height once loaded). The preview
+    /// starts at its own height unless <paramref name="height"/> says otherwise; with <see cref="PreviewHeight.Fill"/> the
+    /// initial value is the preview area's height.
+    /// </param>
     /// <param name="minimumWidth">
-    /// Without size ranges: the least initial <c>WidthRequest</c>, for controls whose natural width is too narrow to try them
-    /// (a text input sized to its short placeholder); the height stays natural.
+    /// Without a width range: the preview starts at a fixed <c>WidthRequest</c> of its natural width, at least this, for
+    /// controls whose natural width is too narrow to try them (a text input sized to its short placeholder).
     /// </param>
-    /// <param name="fillHeight">
-    /// The preview fills the area's height (a scroller holding a whole page): no <c>HeightRequest</c> editor, the area starts
-    /// this tall (shortened on small pages) and the splitter below it sets the preview's height. Replaces <paramref name="heightRange"/>.
-    /// </param>
+    /// <param name="height">How the preview's height starts: its own (the default), filling the area, or fixed.</param>
     protected ComponentDemoPage(string name, SkUiView skia, View? native = null, (double Min, double Max, double Initial)? widthRange = null,
-        (double Min, double Max, double Initial)? heightRange = null, double minimumWidth = 0, double? fillHeight = null)
+        (double Min, double Max, double Initial)? heightRange = null, double minimumWidth = 0, PreviewHeight height = PreviewHeight.Own)
     {
         _minimumWidth = minimumWidth;
+        _heightMode = height;
         // The gallery's title for the page (control and purpose), so the two never disagree.
         Title = ComponentDemos.All.FirstOrDefault(demo => demo.PageType == GetType())?.Title ?? name;
         Background = DemoColors.PageBackground;
@@ -89,32 +98,11 @@ public abstract class ComponentDemoPage : ContentPage
         skia.AutomationId = "SkiaPreview";
         if (native is not null) native.AutomationId = "NativePreview";
         _host = CreatePreviewHost(skia, hwAccelerated: true);
-        // Pages whose height range starts below 0 can leave the control at its own height (HeightRequest -1: a picker whose
-        // tokens add lines), and the area grows with it. Only those: a scroller (fillHeight) measures to its whole content.
-        _growsWithControl = heightRange is { Min: < 0 } && fillHeight is null;
-        if (_growsWithControl)
-        {
-            // Drawn views raise no MeasureInvalidated, but a measure invalidation also invalidates their paint: checked once per
-            // dispatch (the measure is cached, and the area only grows, so this settles).
-            skia.PaintInvalidated += (_, _) =>
-            {
-                if (_ownHeightCheckPending)
-                    return;
-                _ownHeightCheckPending = true;
-                Dispatcher.Dispatch(() =>
-                {
-                    _ownHeightCheckPending = false;
-                    GrowAreaForOwnHeight();
-                });
-            };
-            Loaded += (_, _) => GrowAreaForOwnHeight();
-        }
+        _host.PaintInvalidated += OnPreviewPaintInvalidated;
         skia.HorizontalOptions = LayoutOptions.Center;
-        skia.VerticalOptions = fillHeight is null ? LayoutOptions.Center : LayoutOptions.Fill;
         if (native is not null)
         {
             native.HorizontalOptions = LayoutOptions.Center;
-            native.VerticalOptions = LayoutOptions.Center;
             native.HandlerChanged += (_, _) => UseLightAppearance(native);
         }
         _skiaPanel = MakePanel("SkUi", _host, out _skiaStatus);
@@ -193,31 +181,43 @@ public abstract class ComponentDemoPage : ContentPage
         _editors.Children.Add(_commonEditors);
         _addingCommonEditors = true;
         Toggle("HwAccelerated", true, ApplyHwAcceleration, () => _hwAccelerated);
-        // Without explicit ranges the sizes switch to the control's natural size (its SkUiLook default), measured once
-        // the page is loaded. The preview area starts at the control's initial height plus a margin (a check box gets a
-        // short area, a scroller a tall one) and grows with HeightRequest; the splitter below it changes it.
-        _autoSize = widthRange is null && heightRange is null && fillHeight is null;
-        _areaKnown = !_autoSize;
-        Number(nameof(View.WidthRequest), widthRange?.Min ?? 60, widthRange?.Max ?? 260, widthRange?.Initial ?? 220, value => SetBoth(View.WidthRequestProperty, value), () => skia.WidthRequest, native is null ? null : () => native.WidthRequest);
-        if (fillHeight is { } area)
-        {
-            SetAreaHeight(area);
-            _initialAreaHeight = area;
-        }
-        else
-            Number(nameof(View.HeightRequest), heightRange?.Min ?? 40, heightRange?.Max ?? 160, heightRange?.Initial ?? 120, value =>
+        // The sizes: each editor's switch sets a fixed size (the slider's) or leaves the control at its own (-1). Without a
+        // range, the slider's range and initial value come from the control's natural size (its SkUiLook default), measured
+        // once the page is loaded. The preview area starts at the control's height plus a margin (a check box gets a short
+        // area, a scroller a tall one) and grows with it; the splitter below it changes it.
+        _naturalWidthRange = widthRange is null;
+        _naturalHeightRange = heightRange is null;
+        OptionalNumber(nameof(View.WidthRequest), OwnSize, widthRange?.Min ?? 60, widthRange?.Max ?? 260, widthRange?.Initial ?? Math.Max(220, minimumWidth),
+            widthRange is not null || minimumWidth > 0, value => SetBoth(View.WidthRequestProperty, value ?? -1),
+            () => Request(skia.WidthRequest), native is null ? null : () => Request(native.WidthRequest));
+        var fill = height == PreviewHeight.Fill;
+        var fillArea = heightRange?.Initial ?? DefaultFillArea;
+        OptionalNumber(nameof(View.HeightRequest), fill ? FillArea : OwnSize, heightRange?.Min ?? 40, heightRange?.Max ?? (fill ? fillArea * 2 : 160),
+            heightRange?.Initial ?? 120, height == PreviewHeight.Fixed, value =>
             {
-                // A height range starting below 0: the low end of the slider is the control's own height (-1).
-                if (_growsWithControl && value < OwnHeightBelow)
-                    value = -1;
-                SetBoth(View.HeightRequestProperty, value);
-                if (value < 0)
-                    GrowAreaForOwnHeight();
+                SetBoth(View.HeightRequestProperty, value ?? -1);
+                // Filling the area while the size is the control's own; centered in it otherwise.
+                var options = fill && value is null ? LayoutOptions.Fill : LayoutOptions.Center;
+                skia.VerticalOptions = options;
+                if (native is not null)
+                    native.VerticalOptions = options;
+                if (value is { } fixedHeight)
+                    GrowAreaFor(fixedHeight);
                 else
-                    GrowAreaFor(value);
-            }, () => skia.HeightRequest, native is null ? null : () => native.HeightRequest);
-        if (_autoSize)
-            Loaded += OnLoadedAutoSize;
+                {
+                    // Measured again even at the same height: the area may have shrunk while the size was fixed.
+                    _ownHeight = -1;
+                    ScheduleOwnHeightCheck();
+                }
+            }, () => Request(skia.HeightRequest), native is null ? null : () => Request(native.HeightRequest));
+        // A filling preview's area is known at once, as a fixed height's from its range; the control's own height once loaded.
+        if (fill)
+        {
+            SetAreaHeight(fillArea);
+            _initialAreaHeight = fillArea;
+        }
+        _areaKnown = fill || (height == PreviewHeight.Fixed && heightRange is not null);
+        Loaded += OnLoadedSize;
         Number(nameof(VisualElement.Opacity), 0, 1, 1, value => SetBoth(VisualElement.OpacityProperty, value), () => skia.Opacity, native is null ? null : () => native.Opacity);
         Toggle(nameof(VisualElement.IsEnabled), true, value => SetBoth(VisualElement.IsEnabledProperty, value), () => skia.IsEnabled, native is null ? null : () => native.IsEnabled);
         Toggle(nameof(VisualElement.IsVisible), true, value => SetBoth(VisualElement.IsVisibleProperty, value), () => skia.IsVisible, native is null ? null : () => native.IsVisible);
@@ -241,8 +241,49 @@ public abstract class ComponentDemoPage : ContentPage
 #endif
     }
 
-    private readonly bool _autoSize;
+    /// <summary>How a <see cref="ComponentDemoPage"/>'s preview starts sized vertically.</summary>
+    protected enum PreviewHeight
+    {
+        /// <summary>
+        /// Its own height (<c>HeightRequest</c> -1), as the control sizes itself: the preview area grows with it (a picker
+        /// whose tokens wrap, a label with more lines, an expander opening).
+        /// </summary>
+        Own,
+        /// <summary>
+        /// Filling the preview area (a scroller, a carousel, anything holding a whole page): the splitter below the area sets
+        /// its height. Its <c>HeightRequest</c> -1 shows "Fill".
+        /// </summary>
+        Fill,
+        /// <summary>
+        /// A fixed <c>HeightRequest</c> from the start, for a control that shows how it fits a given height (an image's aspect,
+        /// a shrink layout, a splitter's rows). A control without a height of its own starts fixed anyway.
+        /// </summary>
+        Fixed
+    }
+
+    /// <summary>The value an optional size editor shows while the size is the control's own.</summary>
+    private const string OwnSize = "Own";
+    /// <summary>The value the height editor shows while the control fills the preview area.</summary>
+    private const string FillArea = "Fill";
+    /// <summary>The area a filling preview starts with when its page gives no height range.</summary>
+    private const double DefaultFillArea = 420;
+    /// <summary>Sizes closer than this are the same (own heights: no new check of the area).</summary>
+    private const double SizeTolerance = 0.5;
+
+    private readonly PreviewHeight _heightMode;
     private readonly double _minimumWidth;
+    // No range given: the size editor's range and initial value come from the natural size once loaded.
+    private readonly bool _naturalWidthRange;
+    private readonly bool _naturalHeightRange;
+    // The control's own height at the last check (-1: check again), so the area grows when it changes, and a splitter
+    // drag that shortens the area stays until the control grows.
+    private double _ownHeight = -1;
+    private bool _ownHeightCheckPending;
+    // The page itself sets the sizes for a measure: no editor follows.
+    private bool _syncPaused;
+
+    /// <summary>A size request as an optional size editor shows it: <c>null</c> for unset (negative).</summary>
+    private static double? Request(double value) => value < 0 ? null : value;
 
     /// <summary>Room above and below the control in the preview area.</summary>
     private const double AreaMargin = 24;
@@ -269,6 +310,7 @@ public abstract class ComponentDemoPage : ContentPage
 
     /// <summary>Height of the preview area, the same for the SkUi and MAUI panels.</summary>
     private double _areaHeight = -1;
+    internal double AreaHeight => _areaHeight;
     /// <summary>The area Reset returns to.</summary>
     private double _initialAreaHeight = -1;
     // The control's initial height is known (at once with explicit size ranges, once loaded for natural sizes).
@@ -276,51 +318,140 @@ public abstract class ComponentDemoPage : ContentPage
     // The initial area was fitted to the page height, or the user resized it: the page size no longer changes it.
     private bool _areaFitted;
 
-    private void OnLoadedAutoSize(object? sender, EventArgs args)
+    /// <summary>
+    /// Once loaded: the size editors without a range get one from the control's natural size; a control without a size of
+    /// its own gets a fixed one; the preview area fits the control's height (a filling preview's is known already).
+    /// </summary>
+    private void OnLoadedSize(object? sender, EventArgs args)
     {
-        Loaded -= OnLoadedAutoSize;
-        // The fallback size was applied at construction; clear it to measure the natural size.
-        SkiaControl.WidthRequest = -1;
-        SkiaControl.HeightRequest = -1;
-        var natural = ((IView)SkiaControl).Measure(double.PositiveInfinity, double.PositiveInfinity);
-        // Controls without a natural size (empty views, layouts) keep the old defaults. Scrollers measure to their whole
-        // content, so their pages pass explicit size ranges instead.
-        var width = Math.Max(natural.Width >= 1 ? Math.Ceiling(natural.Width) : 220, _minimumWidth);
-        var height = natural.Height >= 1 ? Math.Ceiling(natural.Height) : 120;
-        SetNumberInitial(nameof(View.WidthRequest), width, Math.Max(8, Math.Floor(width / 4)), Math.Max(width * 2, 320));
-        SetNumberInitial(nameof(View.HeightRequest), height, Math.Max(8, Math.Floor(height / 4)), height * 2);
-        // Shrinks the fallback size's area to the natural size's.
-        SetAreaHeight(height + 2 * AreaMargin);
+        Loaded -= OnLoadedSize;
+        SizeToControl();
+    }
+
+    /// <summary>What <see cref="OnLoadedSize"/> does (tests call it: a page without a window is never loaded).</summary>
+    internal void SizeToControl()
+    {
+        if (_naturalWidthRange)
+        {
+            var natural = MeasureNatural(double.PositiveInfinity, width: true).Width;
+            var width = Math.Max(natural >= 1 ? Math.Ceiling(natural) : 220, _minimumWidth);
+            SetNumberInitial(nameof(View.WidthRequest), width, Math.Max(8, Math.Floor(width / 4)), Math.Max(width * 2, 320));
+            // Without a width of its own, or taking all the width it is offered (a slider, a progress bar: their native
+            // counterparts may have no width of their own), the control starts at a fixed width, its natural one.
+            if (natural < 1 || TakesTheAreaWidth(natural))
+                SetOptionalInitial(nameof(View.WidthRequest), true);
+        }
+        // A fixed height with its own range needs no natural height: its area is known already.
+        if (_heightMode != PreviewHeight.Fill && (_naturalHeightRange || !IsOptionalOn(nameof(View.HeightRequest))))
+        {
+            var natural = MeasureNatural(OwnHeightWidth(), width: false).Height;
+            if (_naturalHeightRange)
+            {
+                // Controls without a natural height (empty views, layouts of proportional children) get the old default.
+                var height = natural >= 1 ? Math.Ceiling(natural) : 120;
+                SetNumberInitial(nameof(View.HeightRequest), height, Math.Max(8, Math.Floor(height / 4)), height * 2);
+            }
+            if (natural < 1)
+                SetOptionalInitial(nameof(View.HeightRequest), true);
+            if (IsOptionalOn(nameof(View.HeightRequest)))
+                SetAreaHeight(_numbers[nameof(View.HeightRequest)].Slider.Value + 2 * AreaMargin);
+            else
+            {
+                _ownHeight = Math.Ceiling(natural);
+                SetAreaHeight(_ownHeight + 2 * AreaMargin);
+            }
+        }
         _initialAreaHeight = _areaHeight;
         _areaKnown = true;
         FitAreaToPage();
     }
 
     /// <summary>
-    /// A control at its own height (<c>HeightRequest</c> -1) grows the preview area to its height at its width, measured
-    /// without the area's limit (it never shrinks it). Pages that size the control from its natural size do so once loaded.
+    /// The control's natural size at <paramref name="widthConstraint"/>: measured with its height request cleared, and its
+    /// width request too for its natural <paramref name="width"/>. The requests come back as they were.
     /// </summary>
-    private bool _ownHeightCheckPending;
-
-    /// <summary>The preview area's height (tests).</summary>
-    internal double PreviewAreaHeight => _areaHeight;
-
-    /// <summary>The page's height range starts below 0: the control may keep its own height, and the area grows with it.</summary>
-    private readonly bool _growsWithControl;
-
-    /// <summary>With <see cref="_growsWithControl"/>, HeightRequest editor values below this are the control's own height (-1).</summary>
-    private const double OwnHeightBelow = 24;
-
-    private void GrowAreaForOwnHeight()
+    private Size MeasureNatural(double widthConstraint, bool width)
     {
         var skia = SkiaControl;
-        // _previewRow is null while the constructor still builds the page (a dispatcher may run this at once).
-        if (!_growsWithControl || skia.HeightRequest >= 0 || _previewRow is null)
+        var (widthRequest, heightRequest) = (skia.WidthRequest, skia.HeightRequest);
+        _syncPaused = true;
+        try
+        {
+            if (width)
+                skia.WidthRequest = -1;
+            skia.HeightRequest = -1;
+            return MeasureUnlimited(widthConstraint);
+        }
+        finally
+        {
+            skia.WidthRequest = widthRequest;
+            skia.HeightRequest = heightRequest;
+            _syncPaused = false;
+        }
+    }
+
+    /// <summary>
+    /// The control's size at <paramref name="widthConstraint"/> without the area's height limit. The measure is then made
+    /// again for the area, so the size the host arranges it at stays the area's (a measure keeps one constraint's result).
+    /// </summary>
+    private Size MeasureUnlimited(double widthConstraint)
+    {
+        IView skia = SkiaControl;
+        var size = skia.Measure(widthConstraint, double.PositiveInfinity);
+        if (_host.Width > 0 && _host.Height > 0)
+            skia.Measure(_host.Width, _host.Height);
+        return size;
+    }
+
+    /// <summary>Whether the control, <paramref name="natural"/> wide, grows to the area's width when offered it.</summary>
+    private bool TakesTheAreaWidth(double natural)
+    {
+        var area = _host.Width;
+        return area > natural + SizeTolerance && !IsOptionalOn(nameof(View.WidthRequest))
+            && MeasureUnlimited(area).Width >= area - SizeTolerance;
+    }
+
+    /// <summary>The width the control's own height is measured at: its request, else the area's (a label wraps there).</summary>
+    private double OwnHeightWidth() =>
+        SkiaControl.WidthRequest >= 0 ? SkiaControl.WidthRequest : _host.Width > 0 ? _host.Width : double.PositiveInfinity;
+
+    /// <summary>
+    /// Something in the preview changed. Drawn views raise no <c>MeasureInvalidated</c>, but a measure invalidation also
+    /// invalidates paint, which the surface root reports once per frame: a control at its own height is measured again,
+    /// once per dispatch.
+    /// </summary>
+    private void OnPreviewPaintInvalidated(object? sender, EventArgs args) => ScheduleOwnHeightCheck();
+
+    private void ScheduleOwnHeightCheck()
+    {
+        if (_ownHeightCheckPending || !_areaKnown)
             return;
-        var width = skia.WidthRequest >= 0 ? skia.WidthRequest : double.PositiveInfinity;
-        var height = ((IView)skia).Measure(width, double.PositiveInfinity).Height;
-        if (height >= 1)
-            GrowAreaFor(Math.Ceiling(height));
+        _ownHeightCheckPending = true;
+        Dispatcher.Dispatch(() =>
+        {
+            _ownHeightCheckPending = false;
+            GrowAreaForOwnHeight();
+        });
+    }
+
+    /// <summary>
+    /// A control at its own height (<c>HeightRequest</c> -1, not filling the area) whose height changed grows the area to its
+    /// height measured without the area's limit; it never shrinks it, and stops at the share of the page an initial area
+    /// gets (<see cref="FitAreaToPage"/>), so the editors stay in view. The splitter can still make the area shorter.
+    /// </summary>
+    internal void GrowAreaForOwnHeight()
+    {
+        if (!_areaKnown || _heightMode == PreviewHeight.Fill || IsOptionalOn(nameof(View.HeightRequest)))
+            return;
+        var height = Math.Ceiling(MeasureUnlimited(OwnHeightWidth()).Height);
+        if (height < 1 || Math.Abs(height - _ownHeight) < SizeTolerance)
+            return;
+        _ownHeight = height;
+        var area = height + 2 * AreaMargin;
+        if (Height > 0)
+            area = Math.Min(area, MaxFittedArea());
+        if (area > _areaHeight)
+            SetAreaHeight(area);
     }
 
     /// <summary>Grows the preview area to fit a control of <paramref name="height"/> (it never shrinks it).</summary>
@@ -342,14 +473,22 @@ public abstract class ComponentDemoPage : ContentPage
         if (_areaFitted || !_areaKnown || Height <= 0)
             return;
         _areaFitted = true;
-        var panels = PanelRows;
-        var max = Math.Max(MinAreaHeight, (Height * MaxInitialAreaShare - _comparisons.RowSpacing * (panels - 1)) / panels - PanelChrome);
+        var max = MaxFittedArea();
         if (_areaHeight <= max)
             return;
-        SetNumberInitial(nameof(View.HeightRequest), max - 2 * AreaMargin);
+        // A fixed height shortens with the area; the control's own height is clipped by it, a filling one follows it.
+        if (IsOptionalOn(nameof(View.HeightRequest)))
+            SetNumberInitial(nameof(View.HeightRequest), max - 2 * AreaMargin);
         // The control's range may not go as low (it is then clipped); the area keeps the limit.
         SetAreaHeight(max);
         _initialAreaHeight = max;
+    }
+
+    /// <summary>The tallest preview area that keeps the previews within <see cref="MaxInitialAreaShare"/> of the page height.</summary>
+    private double MaxFittedArea()
+    {
+        var panels = PanelRows;
+        return Math.Max(MinAreaHeight, (Height * MaxInitialAreaShare - _comparisons.RowSpacing * (panels - 1)) / panels - PanelChrome);
     }
 
     /// <summary>Preview panels stacked in the comparison grid: two on narrow pages with a MAUI counterpart.</summary>
@@ -439,7 +578,9 @@ public abstract class ComponentDemoPage : ContentPage
         _host.Content = null;
         _host.AnimationClock.StopAll();
         _skiaPanel.Remove(_host);
+        _host.PaintInvalidated -= OnPreviewPaintInvalidated;
         _host = CreatePreviewHost(content, enabled);
+        _host.PaintInvalidated += OnPreviewPaintInvalidated;
         _skiaPanel.Add(_host, 0, 1);
         UpdateBounds();
     }
@@ -600,7 +741,7 @@ public abstract class ComponentDemoPage : ContentPage
     protected void SyncFrom(INotifyPropertyChanged source, bool native = false) =>
         source.PropertyChanged += (_, args) =>
         {
-            if (args.PropertyName is { } name && !OneWay.Contains(name) && _syncs.TryGetValue(name, out var syncs))
+            if (!_syncPaused && args.PropertyName is { } name && !OneWay.Contains(name) && _syncs.TryGetValue(name, out var syncs))
                 foreach (var sync in syncs)
                     sync(native);
         };
@@ -699,11 +840,103 @@ public abstract class ComponentDemoPage : ContentPage
         SetSlider(slider, value, number.Apply);
     }
 
-    /// <summary>Moves a <see cref="Number"/> editor to <paramref name="value"/> (clamped) and applies it, as a user would (presets).</summary>
+    /// <summary>
+    /// Moves a <see cref="Number"/> editor to <paramref name="value"/> (clamped) and applies it, as a user would (presets); an
+    /// <see cref="OptionalNumber"/> is switched on.
+    /// </summary>
     protected void SetNumber(string name, double value)
     {
-        if (_numbers.TryGetValue(name, out var number))
-            SetSlider(number.Slider, Math.Clamp(value, number.Slider.Minimum, number.Slider.Maximum), number.Apply);
+        if (!_numbers.TryGetValue(name, out var number))
+            return;
+        SetSlider(number.Slider, Math.Clamp(value, number.Slider.Minimum, number.Slider.Maximum), number.Apply);
+        if (_optionals.TryGetValue(name, out var optional))
+            optional.Toggle.IsToggled = true;
+    }
+
+    /// <summary>
+    /// A number that may be left unset: a switch turns the slider on (its value applied, within its range) or off (<c>null</c>
+    /// applied, the slider disabled and <paramref name="offText"/> shown), e.g. a size request: off for the control's own
+    /// size (-1), which a slider's range cannot hold. <paramref name="skia"/> and <paramref name="native"/> read <c>null</c>
+    /// while unset. The slider is a <see cref="Number"/> editor otherwise: <see cref="SetNumberInitial"/> moves it (applied
+    /// only while on) and <see cref="SetNumber"/> switches it on.
+    /// </summary>
+    protected void OptionalNumber(string name, string offText, double minimum, double maximum, double initial, bool initiallyOn,
+        Action<double?> apply, Func<double?> skia, Func<double?>? native = null)
+    {
+        var toggle = new SkUiSwitch { IsToggled = initiallyOn, OnColor = Accent, VerticalOptions = LayoutOptions.Center, AutomationId = "Edit" + name + "On" };
+        SemanticProperties.SetDescription(toggle, $"Set {name}");
+        ToolTipProperties.SetText(toggle, $"On: the slider's {name}. Off: {offText} (unset).");
+        var slider = new SkUiSlider
+        {
+            Minimum = minimum, Maximum = maximum, Value = initial, MinimumTrackColor = Accent, IsEnabled = initiallyOn, AutomationId = "Edit" + name
+        };
+        var valueLabel = Caption(initiallyOn ? initial.ToString("0.##") : offText);
+        Grid.SetColumn(slider, 1);
+        Grid.SetColumn(valueLabel, 2);
+        var row = new SkUiGrid
+        {
+            ColumnDefinitions = [new(GridLength.Auto), new(GridLength.Star), new(new GridLength(48))], ColumnSpacing = 8, Children = { toggle, slider, valueLabel }
+        };
+        // A value from a preview: unset switches off; a value the slider holds is shown, then switched on (applying it).
+        apply = Synced(name, apply, skia, native, value =>
+        {
+            if (value is not { } number)
+                toggle.IsToggled = false;
+            else if (number >= slider.Minimum && number <= slider.Maximum)
+            {
+                slider.Value = number;
+                toggle.IsToggled = true;
+            }
+        });
+        void Apply()
+        {
+            apply(toggle.IsToggled ? slider.Value : null);
+            valueLabel.Text = toggle.IsToggled ? slider.Value.ToString("0.##") : offText;
+        }
+        // The slider's value applies only while on; off, it is kept for the switch.
+        void ApplySlider(double value)
+        {
+            if (toggle.IsToggled)
+                Apply();
+        }
+        slider.ValueChanged += (_, args) => ApplySlider(args.NewValue);
+        toggle.Toggled += (_, _) =>
+        {
+            slider.IsEnabled = toggle.IsToggled;
+            Apply();
+        };
+        AddEditor(name, row);
+        _numbers[name] = (slider, initial, ApplySlider);
+        _optionals[name] = (toggle, initiallyOn);
+        _resets.Add(() =>
+        {
+            var on = _optionals[name].InitiallyOn;
+            // The slider first, so switching on applies its initial value; then once more for a switch already right.
+            if (!on)
+                toggle.IsToggled = false;
+            SetSlider(slider, _numbers[name].Initial, ApplySlider);
+            toggle.IsToggled = on;
+            Apply();
+        });
+        _checks.Add((name, () => Matches(skia()) && (native is null || Matches(native()))));
+        apply(initiallyOn ? initial : null);
+        return;
+
+        bool Matches(double? value) => toggle.IsToggled ? value is { } number && Math.Abs(number - slider.Value) < 0.001 : value is null;
+    }
+
+    private readonly Dictionary<string, (SkUiSwitch Toggle, bool InitiallyOn)> _optionals = [];
+
+    /// <summary>Whether an <see cref="OptionalNumber"/> editor is on (its value set).</summary>
+    private bool IsOptionalOn(string name) => _optionals.TryGetValue(name, out var optional) && optional.Toggle.IsToggled;
+
+    /// <summary>Switches an <see cref="OptionalNumber"/> editor on or off, from now on also on Reset (e.g. a control without a size of its own).</summary>
+    private void SetOptionalInitial(string name, bool on)
+    {
+        if (!_optionals.TryGetValue(name, out var optional))
+            return;
+        _optionals[name] = (optional.Toggle, on);
+        optional.Toggle.IsToggled = on;
     }
 
     /// <summary>Moves a <see cref="Choice{T}"/> editor to <paramref name="value"/> and applies it, as a user would (presets).</summary>

@@ -15,7 +15,7 @@ public sealed class CoreDraggerDemoPage : ComponentDemoPage
     private const double HandleSize = 24;
 
     public CoreDraggerDemoPage()
-        : base(nameof(SkUiCoreDragger), CreateHost(out var panel, out var dragger), native: null, widthRange: (240, 480, 320), heightRange: (160, 480, 260))
+        : base(nameof(SkUiCoreDragger), CreateHost(out var panel, out var dragger), native: null, widthRange: (240, 480, 320), heightRange: (160, 480, 260), height: PreviewHeight.Fill)
     {
         SyncFrom(dragger);
         Choice(nameof(SkUiCoreDragger.DragAxis), [SkUiPanAxis.Both, SkUiPanAxis.Horizontal, SkUiPanAxis.Vertical], SkUiPanAxis.Both,

@@ -16,7 +16,7 @@ public sealed class CoreScrollViewDemoPage : ComponentDemoPage
 
     public CoreScrollViewDemoPage()
         : base(nameof(SkUiCoreScrollView), CreateHost(out var scroll, out var carousel, out var panel, out var rows, out var tile), native: null,
-            widthRange: (200, 400, 320), heightRange: (200, 560, 420))
+            widthRange: (200, 400, 320), heightRange: (200, 560, 420), height: PreviewHeight.Fill)
     {
         _scroll = scroll;
         void Report(string message) =>
