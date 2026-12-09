@@ -51,7 +51,7 @@ public class SheetPaneTests
         Settle(surface, ref time);
         var tree = SkUiSemanticsTree.Build(root);
         var pane = Assert.Single(tree.Panes);
-        Assert.Equal(new SkUiSemanticsPane("Breaks", IsModal: true, SkUiStrings.Current.SheetPaneText), pane.Pane);
+        Assert.Equal(new SkUiSemanticsPane("Breaks", IsModal: true, SkUiStrings.Current.SheetPaneText, HasTitle: true), pane.Pane);
         Assert.True(tree.HasModalPane);
         Assert.Equal(SkUiSemanticsRole.None, pane.Role);
         Assert.Null(pane.Label); // a container: its parts are read, not merged into it
@@ -88,15 +88,15 @@ public class SheetPaneTests
             var time = 0d;
             sheet.IsOpen = true;
             Settle(surface, ref time);
-            Assert.Equal(new SkUiSemanticsPane("Blatt", true, "Blatt"), Assert.Single(SkUiSemanticsTree.Build(root).Panes).Pane);
+            Assert.Equal(new SkUiSemanticsPane("Blatt", true, "Blatt", HasTitle: false), Assert.Single(SkUiSemanticsTree.Build(root).Panes).Pane);
 
             sheet.Presentation = SkUiSheetPresentation.Dialog;
             Settle(surface, ref time);
-            Assert.Equal(new SkUiSemanticsPane("Dialogfeld", true, "Dialogfeld"), Assert.Single(SkUiSemanticsTree.Build(root).Panes).Pane);
+            Assert.Equal(new SkUiSemanticsPane("Dialogfeld", true, "Dialogfeld", HasTitle: false), Assert.Single(SkUiSemanticsTree.Build(root).Panes).Pane);
 
             sheet.Title = " Pick a time ";
             Settle(surface, ref time);
-            Assert.Equal(new SkUiSemanticsPane("Pick a time", true, "Dialogfeld"), Assert.Single(SkUiSemanticsTree.Build(root).Panes).Pane);
+            Assert.Equal(new SkUiSemanticsPane("Pick a time", true, "Dialogfeld", HasTitle: true), Assert.Single(SkUiSemanticsTree.Build(root).Panes).Pane);
         }
         finally
         {

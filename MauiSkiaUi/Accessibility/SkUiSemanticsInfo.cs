@@ -103,7 +103,9 @@ internal readonly record struct SkUiSemanticsPart(int Id, int Index, Rect Bounds
 /// <param name="Title">What the pane is read as (a sheet's <c>Title</c>, else what it is: "Sheet", "Dialog").</param>
 /// <param name="IsModal">The rest of the surface is not read while it shows (a modal sheet).</param>
 /// <param name="Kind">What it is ("Sheet", "Dialog"): Narrator's landmark type.</param>
-internal readonly record struct SkUiSemanticsPane(string Title, bool IsModal, string Kind);
+/// <param name="HasTitle">The title is the pane's own, shown (and read) by an element inside it; else it is the kind, which only the
+/// pane carries (VoiceOver, with no pane title, announces it when the pane appears).</param>
+internal readonly record struct SkUiSemanticsPane(string Title, bool IsModal, string Kind, bool HasTitle);
 
 /// <summary>A range value: a slider's or a determinate progress bar's.</summary>
 /// <param name="Minimum">Lowest value.</param>

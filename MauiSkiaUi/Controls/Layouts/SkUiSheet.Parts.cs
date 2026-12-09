@@ -329,7 +329,8 @@ public partial class SkUiSheet
             var strings = SkUiStrings.Current;
             var kind = _owner._isDialog ? strings.DialogPaneText : strings.SheetPaneText;
             var title = _owner.Title;
-            info.Pane = new SkUiSemanticsPane(string.IsNullOrWhiteSpace(title) ? kind : title.Trim(), _owner._modalRoot is not null, kind);
+            var hasTitle = !string.IsNullOrWhiteSpace(title);
+            info.Pane = new SkUiSemanticsPane(hasTitle ? title!.Trim() : kind, _owner._modalRoot is not null, kind, hasTitle);
             if (_owner._state is SheetState.Opening or SheetState.Open)
                 info.Actions |= SkUiSemanticsActions.Dismiss;
         }
