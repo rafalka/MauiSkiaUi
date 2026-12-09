@@ -1649,13 +1649,23 @@ public partial class SkUiLook
         button.TextColor = SkUiColors.Accent;
     }
 
-    /// <summary>Optional painter of a picker field's tokens; when set, replaces <see cref="DrawPickerTokenCore"/>.</summary>
+    /// <summary>
+    /// Optional painter of a picker field's tokens; when set, replaces <see cref="DrawPickerTokenCore"/>. Tokens are input chips since
+    /// 1.20: style them with <see cref="ChipPainter"/> or <see cref="DrawChipCore"/>, which chips use too.
+    /// </summary>
+    [Obsolete(TokenPainterObsolete)]
     public Action<SKCanvas, SkUiPickerTokenPaint>? PickerTokenPainter { get; set; }
+
+    /// <summary>Why the token members are obsolete.</summary>
+    internal const string TokenPainterObsolete = "A picker's tokens are drawn as input chips (DrawChip, ChipPainter, DrawChipCore); this member goes in 2.0.";
 
     /// <summary>
     /// Draws a token of a picker field (several choices shown as tokens; delegate or <see cref="DrawPickerTokenCore"/>): its background
-    /// and its × in <see cref="SkUiPickerTokenPaint.RemoveBounds"/> (empty when it cannot be removed); the control draws the text.
+    /// and its × in <see cref="SkUiPickerTokenPaint.RemoveBounds"/> (empty when it cannot be removed); the control draws the text. By
+    /// default the token is an input chip (<see cref="DrawChip"/>); a look that set <see cref="PickerTokenPainter"/> or overrides
+    /// <see cref="DrawPickerTokenCore"/> still draws its own.
     /// </summary>
+    [Obsolete(TokenPainterObsolete)]
     public void DrawPickerToken(SKCanvas canvas, SkUiPickerTokenPaint token)
     {
         if (PickerTokenPainter is { } painter)
@@ -1666,35 +1676,22 @@ public partial class SkUiLook
         DrawPickerTokenCore(canvas, token);
     }
 
-    /// <summary>Default token: a pill in <see cref="SkUiPickerTokenPaint.Fill"/> (outlined for "+N"), a cross in the muted color.</summary>
+    /// <summary>
+    /// Default token: an input chip (<see cref="DrawChip"/>), as the picker laid it out; a token made by the app is a chip in
+    /// <see cref="SkUiPickerTokenPaint.Fill"/> with its × in <see cref="SkUiPickerTokenPaint.Foreground"/>.
+    /// </summary>
+    [Obsolete(TokenPainterObsolete)]
     protected virtual void DrawPickerTokenCore(SKCanvas canvas, SkUiPickerTokenPaint token)
     {
-        const float arm = 3.5f;
-        var radius = token.Bounds.Height / 2;
-        using var scratch = SkUiScratchPaint.Rent(token.Fill);
-        var paint = scratch.Paint;
-        if (token.IsMore)
+        var chip = token.Chip;
+        if (chip.Bounds.IsEmpty)
         {
-            paint.Style = SKPaintStyle.Stroke;
-            paint.StrokeWidth = 1;
-            paint.Color = token.Foreground;
-            var outline = token.Bounds;
-            outline.Inflate(-0.5f, -0.5f);
-            canvas.DrawRoundRect(outline, radius, radius, paint);
+            // Not the picker's: the token's own rectangles and colors, in the look's chip shape.
+            chip = new SkUiChipPaint(token.Bounds, new CornerRadius(DefaultChipCornerRadius), SkUiChipKind.Input, false, token.Fill,
+                token.IsMore ? token.Foreground : SKColors.Transparent, ChipStrokeWidth, token.Foreground, SkUiPressVisual.None, SKRect.Empty, SKRect.Empty,
+                SKColors.Transparent, token.RemoveBounds, token.IsRemovePressed, token.IsEnabled);
         }
-        else
-        {
-            canvas.DrawRoundRect(token.Bounds, radius, radius, paint);
-        }
-        if (token.RemoveBounds.IsEmpty)
-            return;
-        var center = new SKPoint(token.RemoveBounds.MidX - 2, token.RemoveBounds.MidY);
-        paint.Style = SKPaintStyle.Stroke;
-        paint.StrokeWidth = 1.5f;
-        paint.StrokeCap = SKStrokeCap.Round;
-        paint.Color = token.Foreground.WithAlpha((byte)(token.Foreground.Alpha * (token.IsRemovePressed ? 0.6f : token.IsEnabled ? 1f : 0.5f)));
-        canvas.DrawLine(center.X - arm, center.Y - arm, center.X + arm, center.Y + arm, paint);
-        canvas.DrawLine(center.X - arm, center.Y + arm, center.X + arm, center.Y - arm, paint);
+        DrawChip(canvas, chip);
     }
 
     /// <summary>The room a picker field keeps for its clear button (<c>IsClearButtonVisible</c>) before the chevron, in DIPs (default 32).</summary>

@@ -69,7 +69,7 @@ public static class LeakScenarios
         new("AutoCompleteSuggested", Controls, "SkUiAutoComplete over a long-lived list (a long-lived display binding) and one with a long-lived slow provider, and a SkUiCoreAutoComplete: typed in so their lists open on the surface overlay, a suggestion tapped, the list narrowed to nothing, opened by Down and moved through, chosen with Enter (Core), closed by Escape; closed with a list open and a provider call pending.", () => new AutoCompleteRun()),
         new("PickerOpened", Controls, "SkUiPicker and SkUiCorePicker over a long-lived collection (a display binding, an item template), opened on a long-lived presenter that keeps the last request (as a popup stack does): tapped open and an item chosen in the drawn list, dismissed, closed by IsOpen = false and by hiding the picker, opened by the keyboard, the Core picker chosen; closed with a popup open.", () => new PickerRun()),
         new("DisplayBindingChips", Controls, "Chips an app control builds from view-model items through a long-lived SkUiDisplayBinding over a long-lived binding (as one in app resources), fading on press: texts read from a list, from a sequence and one item alone, chips tapped, the items replaced and read again.", () => new DisplayBindingRun()),
-        new("PickerWheelsOpened", Controls, "SkUiPicker with several choices and SkUiMultiColumnPicker, and their Core twins, over long-lived collections (columns' items, a long-lived presenter that keeps the last request): tapped open, rows toggled and wheels set through the request, completed with a selection, a draft accepted (UpdateMode WhenFinished), dismissed, closed by IsOpen = false and by hiding, columns removed while open; inline SkUiPickerWheels over the same items: chosen with a key, set by the app, built again when a column comes and goes; pickers of your own (a value picker and one on SkUiPickerBase) whose popup bodies hold their picker, completed through the request the presenter keeps; closed with a popup open.", () => new PickerWheelsRun()),
+        new("PickerWheelsOpened", Controls, "SkUiPicker with several choices (tokens with a template) and SkUiMultiColumnPicker, and their Core twins, over long-lived collections (columns' items, a long-lived presenter that keeps the last request): tapped open, rows toggled and wheels set through the request, completed with a selection, a draft accepted (UpdateMode WhenFinished), dismissed, closed by IsOpen = false and by hiding, columns removed while open; inline SkUiPickerWheels over the same items: chosen with a key, set by the app, built again when a column comes and goes; pickers of your own (a value picker and one on SkUiPickerBase) whose popup bodies hold their picker, completed through the request the presenter keeps; closed with a popup open.", () => new PickerWheelsRun()),
         new("DateTimePickersOpened", Controls, "SkUiDatePicker, SkUiTimePicker and SkUiDateTimePicker, and the Core date and time pickers, with long-lived blackout dates and a long-lived day rule, on a long-lived presenter that keeps the last request: tapped open, wheels turned (a month without the chosen day, a time before the minimum), a date and a time set and completed through the typed requests, a draft accepted (UpdateMode WhenFinished), cleared, dismissed, the range changed while open; closed with a popup open.", () => new DateTimePickersRun()),
         new("CalendarPopupsOpened", Controls, "SkUiDatePicker with a calendar popup, SkUiDateTimePicker with a calendar over its time wheels, SkUiDateRangePicker and SkUiCoreDateRangePicker, with long-lived blackout dates and a long-lived day rule, on a long-lived presenter that keeps the last request: tapped open, the calendar laid out, a date completed, a range drafted and accepted (UpdateMode WhenFinished), a range completed, dismissed; closed with a popup open.", () => new CalendarPopupsRun()),
         new("CalendarSwiped", Controls, "SkUiCalendar and SkUiCoreCalendar with long-lived blackout dates, a long-lived day rule and a long-lived day style (with an image marker of a long-lived source): a day tapped, swiped to the next month, the title tapped (the year page zooms in), pinched, a range chosen, the next month asked for by code; closed mid-slide.", () => new CalendarRun()),
@@ -3068,6 +3068,12 @@ public static class LeakScenarios
                 PopupPresenter = LeakPopupPresenter.Shared,
                 PopupPlacement = SkUiPopupPlacement.Anchored,
                 SelectedItemsDisplay = SkUiSelectedItemsDisplay.Tokens,
+                TokenTemplate = new DataTemplate(() =>
+                {
+                    var label = new SkUiLabel { TextColor = LeakColors.Ink };
+                    label.SetBinding(SkUiLabel.TextProperty, static (string text) => text);
+                    return label;
+                }),
                 IsSelectAllVisible = true,
                 IsPopupClearButtonVisible = true,
                 PopupHeaderTemplate = new DataTemplate(() => new SkUiLabel { Text = "Pick some", TextColor = LeakColors.Ink }),
@@ -3137,7 +3143,9 @@ public static class LeakScenarios
             list.SetSelected(5, true);
             LeakPopupPresenter.Shared.Dismiss();
             await context.SettleAsync();
-            _multiple!.IsOpen = true;
+            foreach (var tokenView in _multiple!.TokenViews)
+                context.Track(tokenView, "token view");
+            _multiple.IsOpen = true;
             Track(context);
             _multiple.IsOpen = false;
             await context.SettleAsync();
@@ -3226,6 +3234,7 @@ public static class LeakScenarios
 
         public override string? CheckInteraction() =>
             _multiple?.SelectedIndices.SequenceEqual([3, 5]) != true ? "the rows of the list with several choices were not chosen"
+            : _multiple.TokenViews.Count != 2 ? "the tokens' template made no views"
             : _columns?.SelectedIndices.SequenceEqual([2]) != true ? "the wheels' selection was not applied"
             : _coreMultiple?.SelectedIndices.SequenceEqual([1]) != true ? "the Core list with several choices was not chosen"
             : _coreColumns?.SelectedIndices.SequenceEqual([6]) != true ? "the Core wheels' selection was not applied"

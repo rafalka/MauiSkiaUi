@@ -646,7 +646,16 @@ public partial class SkUiPicker : SkUiPickerBase
     }
 
     /// <inheritdoc />
-    internal override IEnumerable<ISkUiView> SkiaChildren => _fieldView is null ? base.SkiaChildren : base.SkiaChildren.Append(_fieldView);
+    internal override IEnumerable<ISkUiView> SkiaChildren
+    {
+        get
+        {
+            var children = base.SkiaChildren;
+            if (_fieldView is not null)
+                children = children.Append(_fieldView);
+            return _tokenViews.Count == 0 ? children : children.Concat(_tokenViews.Select(token => token.View));
+        }
+    }
 
     /// <inheritdoc />
     internal override void AddRenderChildren(List<ISkUiRenderable> children)
@@ -654,11 +663,17 @@ public partial class SkUiPicker : SkUiPickerBase
         base.AddRenderChildren(children);
         if (_fieldView is not null)
             children.Add(_fieldView);
+        // The shown tokens' views (the ones "+N" stands for are not drawn).
+        for (var slot = 0; slot < _shownTokenViews && slot < _tokenViews.Count; slot++)
+            children.Add(_tokenViews[slot].View);
     }
 
     /// <inheritdoc />
     protected override Size MeasureContent(double widthConstraint, double heightConstraint)
     {
+        // A token view measured again (its bindings changed it) lays the tokens out again.
+        if (_tokenViews.Count > 0)
+            Model.Tokens = Model.Tokens;
         if (_fieldView is null)
             return base.MeasureContent(widthConstraint, heightConstraint);
         MeasureLeadingView(widthConstraint, heightConstraint);
@@ -671,6 +686,7 @@ public partial class SkUiPicker : SkUiPickerBase
     protected override void ArrangeContent(Size size)
     {
         base.ArrangeContent(size);
+        ArrangeTokenViews(size);
         if (_fieldView is null)
             return;
         // Left to right: drawn children are mirrored in right-to-left layouts.

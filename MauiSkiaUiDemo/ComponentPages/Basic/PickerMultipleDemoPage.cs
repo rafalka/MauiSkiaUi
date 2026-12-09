@@ -29,7 +29,7 @@ public sealed class PickerMultipleDemoPage : ComponentDemoPage
 
     public PickerMultipleDemoPage()
         : base(nameof(SkUiPicker), new SkUiPicker { Title = TitleText, SelectionMode = SkUiSelectionMode.Multiple, ItemsSource = MonkeyNames },
-            widthRange: (100, 360, 240), heightRange: (30, 120, 48))
+            widthRange: (100, 640, 420), heightRange: (-1, 240, -1))
     {
         _picker = (SkUiPicker)SkiaControl;
         _picker.SelectionChanged += (_, _) => Status();
@@ -70,6 +70,7 @@ public sealed class PickerMultipleDemoPage : ComponentDemoPage
             value => _picker.SelectedItemsDisplay = value, () => _picker.SelectedItemsDisplay);
         Number("MaxTokenLines (0: no limit)", 0, 4, 0, value => _picker.MaxTokenLines = value < 1 ? -1 : (int)value,
             () => _picker.MaxTokenLines < 0 ? 0 : _picker.MaxTokenLines, whole: true);
+        Toggle("TokenTemplate (an avatar and the name)", false, value => _picker.TokenTemplate = value ? AvatarToken : null, () => _picker.TokenTemplate is not null);
         Toggle(nameof(SkUiPicker.IsSelectAllVisible), false, value => _picker.IsSelectAllVisible = value, () => _picker.IsSelectAllVisible);
         Toggle(nameof(SkUiPicker.IsPopupClosedOnSelection), false, value => _picker.IsPopupClosedOnSelection = value, () => _picker.IsPopupClosedOnSelection);
         Toggle(nameof(SkUiPicker.IsClearButtonVisible), false, value => _picker.IsClearButtonVisible = value, () => _picker.IsClearButtonVisible);
@@ -87,6 +88,16 @@ public sealed class PickerMultipleDemoPage : ComponentDemoPage
         OnReset(() => _picker.ClearSelection());
         Status();
     }
+
+    /// <summary>A token's content: the monkey's initials in an avatar, then its name.</summary>
+    private static readonly DataTemplate AvatarToken = new(() =>
+    {
+        var avatar = new SkUiAvatarView { WidthRequest = 20, HeightRequest = 20, FontSize = 9, BorderWidth = 0, Initials = SkUiAvatarInitials.FirstAndLastWord, BackgroundColor = DemoColors.Accent, TextColor = Colors.White };
+        avatar.SetBinding(SkUiAvatarView.TextProperty, static (string name) => name);
+        var name = new SkUiLabel { VerticalOptions = LayoutOptions.Center };
+        name.SetBinding(SkUiLabel.TextProperty, static (string text) => text);
+        return new SkUiHorizontalStackLayout { Spacing = 6, Children = { avatar, name } };
+    });
 
     /// <summary>Every monkey but the spider monkey can be chosen.</summary>
     private sealed class NotSpider : IValueConverter

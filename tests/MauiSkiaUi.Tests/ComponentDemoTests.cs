@@ -320,6 +320,30 @@ public class ComponentDemoTests
     }
 
     [Fact]
+    public void APreviewAtItsOwnHeightGrowsTheAreaAndAScrollerKeepsIt()
+    {
+        using var dispatcher = SkUiTestHelpers.UseTestDispatcher();
+        using var ui = TestUiContext.Install();
+        using var font = SkUiTestHelpers.UseBundledFont();
+        // The several-choices picker starts at its own height: its token lines grow the area.
+        var pickerPage = new PickerMultipleDemoPage();
+        var picker = (SkUiPicker)pickerPage.SkiaControl;
+        picker.FontFamily = SkUiTestHelpers.BundledFontFamily;
+        picker.SelectedItemsDisplay = SkUiSelectedItemsDisplay.Tokens;
+        var before = pickerPage.PreviewAreaHeight;
+        picker.SelectAll();
+        Assert.True(pickerPage.PreviewAreaHeight > before + 30, $"the area stayed {pickerPage.PreviewAreaHeight} (was {before})");
+
+        // A scroller filling the area (fillHeight) measures to its whole content: its area does not follow it.
+        var scrollerPage = new ColorSchemesDemoPage();
+        var area = scrollerPage.PreviewAreaHeight;
+        // Content taller than the area (headless text may measure shorter than the page's own content does on a device).
+        ((SkUiScrollView)scrollerPage.SkiaControl).Content = new SkUiBox { HeightRequest = 2 * area };
+        scrollerPage.SkiaControl.InvalidatePaint();
+        Assert.Equal(area, scrollerPage.PreviewAreaHeight);
+    }
+
+    [Fact]
     public void DraggerPreviewsResizeTheirPanelWhereverTheyAreShown()
     {
         // The resize handling lives in the preview builders, so the controls gallery's previews work like the demo pages'.

@@ -69,7 +69,7 @@ Chip: `Kind`, `IsSelected`, `ShowsCheck`, `ShowsRemoveButton`, `BadgeText`, `Bad
 
 ## Not included
 
-A chip template for groups (style the chips with an implicit style instead), chips declared as children of a group, and an animated width change when the check appears. The pickers' token display (`SelectedItemsDisplay="Tokens"`) still draws its own tokens; it can build on chips later.
+A chip template for groups (style the chips with an implicit style instead), chips declared as children of a group, and an animated width change when the check appears. (The pickers' tokens, `SelectedItemsDisplay="Tokens"`, are drawn as input chips since 1.20: a look's chip painter styles them too.)
 
 ## Related
 

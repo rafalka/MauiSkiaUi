@@ -677,16 +677,24 @@ public enum SkUiPopupButton
     Clear
 }
 
-/// <summary>What a look draws a picker field's token with (<see cref="SkUiLook.DrawPickerToken"/>).</summary>
+/// <summary>
+/// What a look draws a picker field's token with (<see cref="SkUiLook.DrawPickerToken"/>). Tokens are input chips since 1.20
+/// (<see cref="SkUiChipPaint"/>); this goes in 2.0.
+/// </summary>
 /// <param name="Bounds">The token's rectangle in the field.</param>
 /// <param name="RemoveBounds">Its ×'s room at the end side; empty when it cannot be removed (an item that cannot be chosen, "+N").</param>
-/// <param name="Fill">The token's background (the look's popup highlight color).</param>
-/// <param name="Foreground">The ×'s color (the color scheme's muted color).</param>
+/// <param name="Fill">The token's background (an input chip's: transparent, outlined).</param>
+/// <param name="Foreground">The ×'s color (the field's text color, as a chip's).</param>
 /// <param name="IsRemovePressed">The × is pressed.</param>
 /// <param name="IsEnabled">The field is enabled.</param>
 /// <param name="IsMore">The token stands for the chosen items that do not fit ("+N").</param>
+[Obsolete(SkUiLook.TokenPainterObsolete)]
 public readonly record struct SkUiPickerTokenPaint(SKRect Bounds, SKRect RemoveBounds, SKColor Fill, SKColor Foreground, bool IsRemovePressed, bool IsEnabled,
-    bool IsMore);
+    bool IsMore)
+{
+    /// <summary>The input chip the picker draws the token as, in field coordinates (empty bounds: a token the app made).</summary>
+    internal SkUiChipPaint Chip { get; init; }
+}
 
 /// <summary>What a look draws a password field's reveal button with (<see cref="SkUiLook.DrawTextFieldPasswordRevealButton"/>).</summary>
 /// <param name="Bounds">The button's room in the field (at the end side, inside the trailing view).</param>

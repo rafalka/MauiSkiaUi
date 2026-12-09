@@ -127,19 +127,30 @@ internal sealed class SkUiChipChrome(object owner)
 
     private static SKRect Mirror(SKRect rect, float width) => rect.IsEmpty ? rect : new SKRect(width - rect.Right, rect.Top, width - rect.Left, rect.Bottom);
 
+    /// <summary>
+    /// What the look draws for a chip of <paramref name="width"/> × <paramref name="height"/> at the origin (<see cref="SkUiLook.DrawChip"/>):
+    /// the parts' rectangles, the colors by the state (an unselected chip outlined in the muted color, a selected one filled with the
+    /// accent's tint), and the press, which the × takes for itself when it is pressed.
+    /// </summary>
+    public SkUiChipPaint Paint(in State state, float width, float height, Thickness padding, CornerRadius radii, Color? background, Color? selectedColor,
+        Color? strokeColor, Color foreground, Color? badgeColor, SkUiPressVisual press, Point pressPosition, bool pressed, bool enabled, out Parts parts)
+    {
+        parts = Layout(state, width, height, padding);
+        var fill = state.IsSelected ? selectedColor ?? SkUiColors.Accent.WithAlpha(0.2f) : background ?? Colors.Transparent;
+        var stroke = strokeColor ?? (state.IsSelected ? Colors.Transparent : SkUiColors.Muted.WithAlpha(0.5f));
+        var removePressed = pressed && !parts.RemoveHit.IsEmpty && parts.RemoveHit.Contains((float)pressPosition.X, (float)pressPosition.Y);
+        return new SkUiChipPaint(new SKRect(0, 0, width, height), radii, state.Kind, state.IsSelected, Sk(fill, enabled), Sk(stroke, enabled),
+            SkUiLook.Current.ChipStrokeWidth, Sk(foreground, enabled), removePressed ? SkUiPressVisual.None : press, parts.Check, parts.Badge,
+            Sk(badgeColor ?? SkUiColors.ButtonBackground, enabled), parts.Remove, removePressed, enabled);
+    }
+
     /// <summary>Draws the chrome and the badge's text.</summary>
     public void Draw(SKCanvas canvas, in State state, float width, float height, Thickness padding, CornerRadius radii, Color? background,
         Color? selectedColor, Color? strokeColor, Color foreground, Color? badgeColor, Color? badgeTextColor, SkUiPressVisual press, Point pressPosition,
         bool pressed, bool enabled)
     {
-        var look = SkUiLook.Current;
-        var parts = Layout(state, width, height, padding);
-        var fill = state.IsSelected ? selectedColor ?? SkUiColors.Accent.WithAlpha(0.2f) : background ?? Colors.Transparent;
-        var stroke = strokeColor ?? (state.IsSelected ? Colors.Transparent : SkUiColors.Muted.WithAlpha(0.5f));
-        var removePressed = pressed && !parts.RemoveHit.IsEmpty && parts.RemoveHit.Contains((float)pressPosition.X, (float)pressPosition.Y);
-        look.DrawChip(canvas, new SkUiChipPaint(new SKRect(0, 0, width, height), radii, state.Kind, state.IsSelected, Sk(fill, enabled),
-            Sk(stroke, enabled), look.ChipStrokeWidth, Sk(foreground, enabled), removePressed ? SkUiPressVisual.None : press, parts.Check,
-            parts.Badge, Sk(badgeColor ?? SkUiColors.ButtonBackground, enabled), parts.Remove, removePressed, enabled));
+        SkUiLook.Current.DrawChip(canvas, Paint(state, width, height, padding, radii, background, selectedColor, strokeColor, foreground, badgeColor,
+            press, pressPosition, pressed, enabled, out var parts));
         if (parts.Badge.IsEmpty || _badgeLayout is not { } layout || state.Badge is not { } text)
             return;
         var paint = SkUiTextResources.TextPaint;
