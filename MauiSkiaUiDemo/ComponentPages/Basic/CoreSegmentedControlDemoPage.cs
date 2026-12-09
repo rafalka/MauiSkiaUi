@@ -18,6 +18,8 @@ public sealed class CoreSegmentedControlDemoPage : ComponentDemoPage
             value => control.SetSegmentWidthMode(value), () => control.SegmentWidthMode);
         Toggle("Flagged segment enabled", true, value => control.Segments[2].SetIsEnabled(value), () => control.Segments[2].IsEnabled);
         Number(nameof(SkUiCoreSegmentedControl.FontSize), 10, 28, 16, value => control.SetFontSize(value), () => control.FontSize);
+        LookColorEditor(nameof(SkUiCoreSegmentedControl.TextColor), value => control.SetTextColor(value), () => control.TextColor);
+        LookColorEditor(nameof(SkUiCoreSegmentedControl.SelectedTextColor), value => control.SetSelectedTextColor(value), () => control.SelectedTextColor);
     }
 
     internal static SkUiCoreHost CreateSample(out SkUiCoreSegmentedControl control)

@@ -18,6 +18,7 @@ public sealed class ChipsDemoPage : ComponentDemoPage
         ColorEditor(nameof(SkUiChip.BadgeColor), SkUiColors.ButtonBackground, value => chip.BadgeColor = value, () => chip.BadgeColor ?? SkUiColors.ButtonBackground);
         ColorEditor(nameof(SkUiChip.BadgeTextColor), SkUiColors.ButtonForeground, value => chip.BadgeTextColor = value,
             () => chip.BadgeTextColor ?? SkUiColors.ButtonForeground);
+        LookColorEditor(nameof(SkUiChip.TextColor), value => chip.SetValue(SkUiLabel.TextColorProperty, value), () => (Color?)chip.GetValue(SkUiLabel.TextColorProperty));
         Number(nameof(SkUiChip.BadgeFontSize), 8, 24, SkUiLook.Current.ChipBadgeFontSize, value => chip.BadgeFontSize = value,
             () => chip.BadgeFontSize < 0 ? SkUiLook.Current.ChipBadgeFontSize : chip.BadgeFontSize);
         Choice(nameof(SkUiChip.BadgeFontAttributes), [FontAttributes.None, FontAttributes.Bold, FontAttributes.Italic], FontAttributes.Bold,

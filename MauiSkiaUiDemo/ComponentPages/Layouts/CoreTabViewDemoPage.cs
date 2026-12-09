@@ -23,6 +23,8 @@ public sealed class CoreTabViewDemoPage : ComponentDemoPage
         Choice(nameof(SkUiCoreTabView.IndicatorStyle), Enum.GetValues<SkUiTabIndicatorStyle>(), SkUiTabIndicatorStyle.Underline,
             value => tabs.SetIndicatorStyle(value), () => tabs.IndicatorStyle);
         Toggle(nameof(SkUiCoreTabView.IsSwipeEnabled), true, value => tabs.SetIsSwipeEnabled(value), () => tabs.IsSwipeEnabled);
+        LookColorEditor(nameof(SkUiCoreTabView.HeaderTextColor), value => tabs.SetHeaderTextColor(value), () => tabs.HeaderTextColor);
+        LookColorEditor(nameof(SkUiCoreTabView.SelectedHeaderTextColor), value => tabs.SetSelectedHeaderTextColor(value), () => tabs.SelectedHeaderTextColor);
         Toggle("Info tab enabled", false, value => tabs.Tabs[2].SetIsEnabled(value), () => tabs.Tabs[2].IsEnabled);
         Toggle("Header nodes", false, value => tabs.SetHeaderFactory(value ? HeaderNodeOf : null), () => tabs.HeaderFactory is not null);
     }

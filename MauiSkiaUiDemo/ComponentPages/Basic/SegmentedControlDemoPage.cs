@@ -22,6 +22,8 @@ public sealed class SegmentedControlDemoPage : ComponentDemoPage
         Toggle(nameof(IsEnabled), true, value => control.IsEnabled = value, () => control.IsEnabled);
         ColorEditor(nameof(SkUiSegmentedControl.SelectionColor), Colors.SteelBlue, value => control.SelectionColor = value,
             () => control.SelectionColor ?? Colors.SteelBlue);
+        LookColorEditor(nameof(SkUiSegmentedControl.TextColor), value => control.TextColor = value, () => control.TextColor);
+        LookColorEditor(nameof(SkUiSegmentedControl.SelectedTextColor), value => control.SelectedTextColor = value, () => control.SelectedTextColor);
         Number("CornerRadius (-1: the look's)", -1, 24, -1, value => control.CornerRadius = value, () => control.CornerRadius, whole: true);
         Number(nameof(SkUiSegmentedControl.FontSize), 10, 28, 16, value => control.FontSize = value, () => control.FontSize);
     }

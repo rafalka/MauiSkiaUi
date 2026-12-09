@@ -81,6 +81,8 @@ public sealed class ButtonDemoPage : ComponentDemoPage
         Number(nameof(SkUiButton.BorderWidth), 0, 8, 1, value => { skia.BorderWidth = value; native.BorderWidth = value; }, () => skia.BorderWidth, () => native.BorderWidth);
         ColorEditor(nameof(SkUiButton.FillColor), Accent, value => { skia.FillColor = value; native.Background = value; }, () => skia.FillColor, () => ((SolidColorBrush)native.Background).Color);
         ColorEditor(nameof(SkUiButton.BorderColor), Ink, value => { skia.BorderColor = value; native.BorderColor = value; }, () => skia.BorderColor, () => native.BorderColor);
+        LookColorEditor(nameof(SkUiButton.TextColor), value => { skia.SetValue(SkUiLabel.TextColorProperty, value); native.TextColor = value; },
+            () => (Color?)skia.GetValue(SkUiLabel.TextColorProperty), () => native.TextColor);
         Choice(nameof(SkUiButton.ImageSource), ImageNames, NoImage, name => { skia.ImageSource = CreateImage(name); native.ImageSource = CreateImage(name); },
             () => ImageName(skia.ImageSource), () => ImageName(native.ImageSource));
         var position = Button.ButtonContentLayout.ImagePosition.Left;

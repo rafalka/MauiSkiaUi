@@ -64,6 +64,7 @@ public sealed class PickerDemoPage : ComponentDemoPage
             () => _skia.TextColor ?? DemoColors.Ink, () => _native.TextColor ?? DemoColors.Ink);
         ColorEditor(nameof(Picker.TitleColor), DemoColors.Caption, value => { _skia.TitleColor = value; _native.TitleColor = value; },
             () => _skia.TitleColor ?? DemoColors.Caption, () => _native.TitleColor ?? DemoColors.Caption);
+        LookColorEditor(nameof(SkUiPicker.PlaceholderColor), value => _skia.PlaceholderColor = value, () => _skia.PlaceholderColor);
         // SkiaUi only: the field's own chrome over the look's (MAUI's Picker takes a background, beside it here).
         Choice(nameof(SkUiPicker.FieldStyle), Enum.GetValues<SkUiPickerFieldStyle>(), SkUiPickerFieldStyle.Default, value => _skia.FieldStyle = value, () => _skia.FieldStyle);
         ColorEditor(nameof(SkUiPicker.FillColor), Colors.Transparent, value => { _skia.FillColor = value; _native.BackgroundColor = value; },

@@ -45,6 +45,7 @@ public sealed class PickerMultipleDemoPage : ComponentDemoPage
             value => _picker.SelectedCountFormat = value == Joined ? null : value, () => _picker.SelectedCountFormat ?? Joined);
         ColorEditor(nameof(SkUiPicker.TextColor), DemoColors.Ink, value => _picker.TextColor = value, () => _picker.TextColor ?? DemoColors.Ink);
         ColorEditor(nameof(SkUiPicker.TitleColor), DemoColors.Caption, value => _picker.TitleColor = value, () => _picker.TitleColor ?? DemoColors.Caption);
+        LookColorEditor(nameof(SkUiPicker.PlaceholderColor), value => _picker.PlaceholderColor = value, () => _picker.PlaceholderColor);
         Number(nameof(SkUiPicker.FontSize), 10, 30, 16, value => _picker.FontSize = value, () => _picker.FontSize);
         Choice(nameof(SkUiPicker.PopupPlacement), Enum.GetValues<SkUiPopupPlacement>(), SkUiPopupPlacement.Default,
             value => _picker.PopupPlacement = value, () => _picker.PopupPlacement);

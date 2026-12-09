@@ -259,6 +259,59 @@ public class ComponentDemoTests
         Assert.False(Editor<SkUiSwitch>(label, nameof(View.WidthRequest) + "On").IsToggled);
     }
 
+    [Fact]
+    public void ColorEditorsOfferTransparentAndTheNeutralsFirstAndEachColorOnce()
+    {
+        using var dispatcher = SkUiTestHelpers.UseTestDispatcher();
+        ComponentDemoPage page = new ButtonDemoPage();
+        SkUiButton[] Swatches(string name) => Descendants(page.Editors).OfType<SkUiButton>()
+            .Where(button => button.AutomationId is { } id && id.StartsWith("Edit" + name, StringComparison.Ordinal) && int.TryParse(id[(name.Length + 4)..], out _))
+            .ToArray();
+        Color[] Colors(string name) => Swatches(name).Skip(1).Select(button => ((SolidColorBrush)button.Background).Color).ToArray();
+        Color[] neutrals = [Microsoft.Maui.Graphics.Colors.White, Color.FromArgb("#D1D5DB"), Color.FromArgb("#4B5563"), Microsoft.Maui.Graphics.Colors.Black];
+        // Transparent first (drawn as stripes), then white, light gray, dark gray and black, the initial color and the samples (one
+        // black: no near-black ink).
+        var fill = Swatches(nameof(SkUiButton.FillColor));
+        Assert.IsType<LinearGradientBrush>(fill[0].Background);
+        Assert.Equal([.. neutrals, DemoColors.Accent, DemoColors.SampleA, DemoColors.SampleB], Colors(nameof(SkUiButton.FillColor)));
+        // The ink only where it is the initial color.
+        Assert.Equal([.. neutrals, DemoColors.Ink, DemoColors.SampleA, DemoColors.SampleB], Colors(nameof(SkUiButton.BorderColor)));
+        // A color the look gives while unset starts unset, with a first swatch that unsets it again (before transparent).
+        var textColor = Swatches(nameof(SkUiButton.TextColor));
+        Assert.Equal("Look", textColor[0].Text);
+        Assert.IsType<LinearGradientBrush>(textColor[1].Background);
+        Assert.Equal([.. neutrals, DemoColors.SampleA, DemoColors.SampleB], textColor.Skip(2).Select(button => ((SolidColorBrush)button.Background).Color));
+        Assert.Null(page.SkiaControl.GetValue(SkUiLabel.TextColorProperty));
+        Assert.Null(((Button)page.NativeControl!).TextColor);
+        // An initial color the palette has already is not offered twice (an avatar's white border).
+        page = new AvatarViewDemoPage();
+        Assert.Equal([.. neutrals, DemoColors.SampleA, DemoColors.SampleB], Colors(nameof(SkUiAvatarView.BorderColor)));
+    }
+
+    /// <summary>The colors of a control's text, each of which its page has an editor for.</summary>
+    private static readonly string[] TextColors =
+    [
+        nameof(SkUiLabel.TextColor), nameof(SkUiEntry.PlaceholderColor), nameof(SkUiPicker.TitleColor), nameof(SkUiSegmentedControl.SelectedTextColor),
+        nameof(SkUiTabView.HeaderTextColor), nameof(SkUiTabView.SelectedHeaderTextColor), nameof(SkUiNumericEntry.ButtonTextColor)
+    ];
+
+    [Fact]
+    public void PagesOfControlsShowingTextHaveEditorsForItsColors()
+    {
+        using var dispatcher = SkUiTestHelpers.UseUiThreadDispatcher();
+        using var ui = TestUiContext.Install();
+        var missing = new List<string>();
+        foreach (var demo in ComponentDemos.All)
+        {
+            var colors = TextColors.Where(name => demo.ComponentType.GetProperty(name)?.PropertyType == typeof(Color)).ToList();
+            if (colors.Count == 0)
+                continue;
+            var titles = demo.Create().EditorDescriptions.Select(editor => editor.Title).ToHashSet();
+            missing.AddRange(colors.Where(name => !titles.Contains(name)).Select(name => $"{demo.PageType.Name}.{name}"));
+        }
+        Assert.Empty(missing);
+    }
+
     private static void AssertChecksPass(ComponentDemoPage page, string when)
     {
         var failures = page.CheckProperties();

@@ -229,7 +229,7 @@ public abstract class ComponentDemoPage : ContentPage
     }
 
     /// <summary>
-    /// The comparison panels are always light. On Apple platforms a native control follows the system's appearance where MAUI
+    /// The comparison panels are always light (a very light yellow). On Apple platforms a native control follows the system's appearance where MAUI
     /// does not set its colors (Mac Catalyst's <c>UIDatePicker</c> ignores <c>TextColor</c>: white text on the white panel in
     /// dark mode), so it is given the light appearance too.
     /// </summary>
@@ -553,8 +553,8 @@ public abstract class ComponentDemoPage : ContentPage
         // Ctor defaults HwAccelerated=true; set before the host joins the visual tree / gets a handler.
         var host = new SkUiContentView
         {
-            Background = Colors.White,
-            BackgroundColor = Colors.White,
+            Background = DemoColors.PreviewBackground,
+            BackgroundColor = DemoColors.PreviewBackground,
             HorizontalOptions = LayoutOptions.Fill,
             VerticalOptions = LayoutOptions.Fill,
             AutomationId = "PreviewHost",
@@ -593,7 +593,7 @@ public abstract class ComponentDemoPage : ContentPage
         status.HeightRequest = StatusHeight;
         var heading = Caption(title, title + "Heading");
         heading.HeightRequest = HeadingHeight;
-        var grid = new Grid { RowDefinitions = [new(GridLength.Auto), new(GridLength.Star), new(GridLength.Auto)], Background = Colors.White };
+        var grid = new Grid { RowDefinitions = [new(GridLength.Auto), new(GridLength.Star), new(GridLength.Auto)], Background = DemoColors.PreviewBackground };
         grid.Add(heading);
         grid.Add(view, 0, 1);
         grid.Add(status, 0, 2);
@@ -1031,31 +1031,99 @@ public abstract class ComponentDemoPage : ContentPage
         apply(initial);
     }
 
-    protected void ColorEditor(string name, Color initial, Action<Color> apply, Func<Color> skia, Func<Color>? native = null)
+    /// <summary>A color editor: swatches of transparent, the neutrals, <paramref name="initial"/> and the samples.</summary>
+    protected void ColorEditor(string name, Color initial, Action<Color> apply, Func<Color> skia, Func<Color>? native = null) =>
+        // The palette offers no unset value here: every color applied is one of its swatches.
+        Palette(name, initial, value => apply(value!), () => skia(), native is null ? null : () => native());
+
+    /// <summary>
+    /// A color editor for a property the look colors while it is unset (<c>null</c>): it starts unset, its first swatch "Look"
+    /// sets it back, and the others are those of <see cref="ColorEditor"/>.
+    /// </summary>
+    protected void LookColorEditor(string name, Action<Color?> apply, Func<Color?> skia, Func<Color?>? native = null) =>
+        Palette(name, null, apply, skia, native);
+
+    private void Palette(string name, Color? initial, Action<Color?> apply, Func<Color?> skia, Func<Color?>? native)
     {
         var selected = initial;
         apply = Synced(name, apply, skia, native, value =>
         {
-            if (selected.Equals(value))
+            if (Equals(selected, value))
                 return;
             selected = value;
             apply(value);
         });
-        var palette = new SkUiGrid { ColumnDefinitions = [new(GridLength.Star), new(GridLength.Star), new(GridLength.Star), new(GridLength.Star)], ColumnSpacing = 8 };
-        var colors = new[] { initial, DemoColors.SampleA, DemoColors.SampleB, DemoColors.Ink };
-        for (var index = 0; index < colors.Length; index++)
+        // The look's (unset) first where the editor has it, then transparent and the neutrals (the most used), the initial color
+        // and the samples; a color already offered is not repeated (an initial white).
+        Color?[] order = initial is null ? [null, .. NeutralSwatches, .. SampleSwatches] : [.. NeutralSwatches, initial, .. SampleSwatches];
+        var colors = new List<Color?>();
+        foreach (var color in order)
+            if (!colors.Contains(color))
+                colors.Add(color);
+        // As many columns as the longest palette, so the swatches of every color editor line up.
+        var palette = new SkUiGrid { ColumnSpacing = 6 };
+        for (var column = 0; column <= NeutralSwatches.Length + SampleSwatches.Length; column++)
+            palette.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
+        for (var index = 0; index < colors.Count; index++)
         {
             var color = colors[index];
-            var swatch = new SkUiButton { Background = color, HeightRequest = 44, BorderColor = Colors.Gray, BorderWidth = 1, CornerRadius = 4, AutomationId = $"Edit{name}{index}" };
-            SemanticProperties.SetDescription(swatch, name + " " + color.ToArgbHex());
-            ToolTipProperties.SetText(swatch, color.ToArgbHex());
+            var swatch = new SkUiButton { HeightRequest = 44, BorderColor = Colors.Gray, BorderWidth = 1, CornerRadius = 4, AutomationId = $"Edit{name}{index}" };
+            var text = SwatchName(color);
+            if (color is null)
+            {
+                // Unset: the look's color.
+                swatch.Background = Colors.White;
+                swatch.Text = LookSwatch;
+                swatch.TextColor = Ink;
+                swatch.FontSize = 12;
+            }
+            else
+                // Transparent shows as stripes of white and gray (as an image editor's checkerboard).
+                swatch.Background = color.Alpha < InvisibleAlpha ? TransparentSwatch : color;
+            SemanticProperties.SetDescription(swatch, name + " " + text);
+            ToolTipProperties.SetText(swatch, text);
             swatch.Clicked += (_, _) => { selected = color; apply(color); };
             palette.Add(swatch, index);
         }
         AddEditor(name, palette);
         _resets.Add(() => { selected = initial; apply(initial); });
-        _checks.Add((name, () => skia().Equals(selected) && (native is null || native().Equals(selected))));
+        _checks.Add((name, () => Equals(skia(), selected) && (native is null || Equals(native(), selected))));
         apply(initial);
+
+        static string SwatchName(Color? color) => color is null ? "The look's (unset)" : color.Alpha < InvisibleAlpha ? "Transparent" : color.ToArgbHex();
+    }
+
+    /// <summary>Colors less opaque than this show as transparent.</summary>
+    private const float InvisibleAlpha = 0.01f;
+
+    /// <summary>The text of the swatch that unsets a <see cref="LookColorEditor"/>'s color.</summary>
+    private const string LookSwatch = "Look";
+
+    /// <summary>The colors a color editor offers first: transparent, white, light gray, dark gray and black.</summary>
+    private static readonly Color[] NeutralSwatches =
+        [Colors.Transparent, Colors.White, Color.FromArgb("#D1D5DB"), Color.FromArgb("#4B5563"), Colors.Black];
+
+    /// <summary>
+    /// The colors a color editor offers after the initial one (the demo's near-black ink only where it is the initial color,
+    /// beside black).
+    /// </summary>
+    private static readonly Color[] SampleSwatches = [DemoColors.SampleA, DemoColors.SampleB];
+
+    /// <summary>How the transparent swatch looks: diagonal stripes of white and light gray.</summary>
+    private static LinearGradientBrush TransparentSwatch
+    {
+        get
+        {
+            const int Stripes = 6;
+            var brush = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 1) };
+            for (var stripe = 0; stripe < Stripes; stripe++)
+            {
+                var color = stripe % 2 == 0 ? Colors.White : Color.FromArgb("#E5E7EB");
+                brush.GradientStops.Add(new GradientStop(color, (float)stripe / Stripes));
+                brush.GradientStops.Add(new GradientStop(color, (float)(stripe + 1) / Stripes));
+            }
+            return brush;
+        }
     }
 
     private static readonly string[] BrushNames = ["Solid", "Linear gradient", "Radial gradient"];

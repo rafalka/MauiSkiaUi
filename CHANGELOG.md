@@ -36,6 +36,7 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 ### Other
 
 - **Demo: previews at their own height:** a component page shows its control at the height it sizes itself to (`HeightRequest` -1), and the preview area grows with it (a several-choices picker's tokens wrapping); scrollers, carousels and tab views fill the preview area, which the splitter under it resizes. A switch beside the `HeightRequest` and `WidthRequest` sliders sets a fixed size within the page's range; Reset returns to how the page started.
+- **Demo: color editors:** transparent, white, light gray, dark gray and black come first, then the page's initial color and the samples (no color twice). The pages of controls that show text have an editor for each of its colors (`TextColor`, `PlaceholderColor`, `TitleColor`, selected and header text colors); one the look gives while unset starts at the look's, with a first "Look" swatch to unset it again. The preview area is a very light yellow, so a control's white or transparent fill shows.
 
 ## 1.20.0-Prerelease02
 

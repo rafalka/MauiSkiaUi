@@ -14,6 +14,9 @@ public static class DemoColors
     /// <summary>Page and surface background.</summary>
     public static readonly Color PageBackground = Color.FromArgb("#F4F6F6");
 
+    /// <summary>The component pages' preview area: a very light yellow, so a control's own white or transparent fill shows.</summary>
+    public static readonly Color PreviewBackground = Color.FromArgb("#FFFBE8");
+
     /// <summary>Secondary / caption text.</summary>
     public static readonly Color Caption = Color.FromArgb("#526164");
 

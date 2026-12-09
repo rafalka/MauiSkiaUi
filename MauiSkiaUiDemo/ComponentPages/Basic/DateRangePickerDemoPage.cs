@@ -34,6 +34,9 @@ public sealed class DateRangePickerDemoPage : ComponentDemoPage
         Number(nameof(SkUiDateRangePicker.MaximumRangeDays), 0, 60, 0, value => _picker.MaximumRangeDays = (int)value, () => _picker.MaximumRangeDays, whole: true);
         Toggle(nameof(SkUiDateRangePicker.AllowsDisabledDaysInRange), true, value => _picker.AllowsDisabledDaysInRange = value,
             () => _picker.AllowsDisabledDaysInRange);
+        LookColorEditor(nameof(SkUiDateRangePicker.TextColor), value => _picker.TextColor = value, () => _picker.TextColor);
+        LookColorEditor(nameof(SkUiDateRangePicker.TitleColor), value => _picker.TitleColor = value, () => _picker.TitleColor);
+        LookColorEditor(nameof(SkUiDateRangePicker.PlaceholderColor), value => _picker.PlaceholderColor = value, () => _picker.PlaceholderColor);
         Choice(nameof(SkUiPickerBase.UpdateMode), [SkUiPickerUpdateMode.Immediately, SkUiPickerUpdateMode.WhenFinished], SkUiPickerUpdateMode.Immediately,
             value => _picker.UpdateMode = value, () => _picker.UpdateMode);
         Choice(nameof(SkUiPickerBase.PopupPlacement), Enum.GetValues<SkUiPopupPlacement>(), SkUiPopupPlacement.Default,

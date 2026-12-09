@@ -27,6 +27,8 @@ public sealed class TabViewDemoPage : ComponentDemoPage
         Choice(nameof(SkUiTabView.IndicatorStyle), Enum.GetValues<SkUiTabIndicatorStyle>(), SkUiTabIndicatorStyle.Underline,
             value => tabs.IndicatorStyle = value, () => tabs.IndicatorStyle);
         Toggle(nameof(SkUiTabView.IsSwipeEnabled), true, value => tabs.IsSwipeEnabled = value, () => tabs.IsSwipeEnabled);
+        LookColorEditor(nameof(SkUiTabView.HeaderTextColor), value => tabs.HeaderTextColor = value, () => tabs.HeaderTextColor);
+        LookColorEditor(nameof(SkUiTabView.SelectedHeaderTextColor), value => tabs.SelectedHeaderTextColor = value, () => tabs.SelectedHeaderTextColor);
         Toggle("Info tab enabled", false, value => tabs.Tabs[2].IsEnabled = value, () => tabs.Tabs[2].IsEnabled);
         Choice("Headers", [LookHeaders, StripTemplate, OneTabsOwn], LookHeaders, value =>
         {

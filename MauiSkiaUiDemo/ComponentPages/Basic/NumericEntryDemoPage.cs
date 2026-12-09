@@ -65,6 +65,8 @@ public sealed class NumericEntryDemoPage : ComponentDemoPage
             value => { skia.HorizontalTextAlignment = value; native.HorizontalTextAlignment = value; }, () => skia.HorizontalTextAlignment, () => native.HorizontalTextAlignment);
         Number(nameof(SkUiNumericEntry.FontSize), 10, 32, 16, value => { skia.FontSize = value; native.FontSize = value; }, () => skia.FontSize, () => native.FontSize);
         ColorEditor(nameof(SkUiNumericEntry.ButtonTextColor), Ink, value => skia.ButtonTextColor = value, () => skia.ButtonTextColor ?? Ink);
+        LookColorEditor(nameof(SkUiNumericEntry.TextColor), value => { skia.TextColor = value; native.TextColor = value; }, () => skia.TextColor, () => native.TextColor);
+        LookColorEditor(nameof(SkUiNumericEntry.PlaceholderColor), value => { skia.PlaceholderColor = value; native.PlaceholderColor = value; }, () => skia.PlaceholderColor, () => native.PlaceholderColor);
         ActionButton("Clear value", () => skia.Value = null);
         ActionButton("Focus", () => skia.Focus());
     }
