@@ -31,10 +31,12 @@ public sealed class PaintAllocationTests(ITestOutputHelper output)
 
     private static readonly Dictionary<string, Action<SKCanvas>> DrawsByName = new()
     {
+#pragma warning disable CS0618 // the obsolete token painter keeps working until 2.0
         ["token"] = canvas => SkUiLook.Current.DrawPickerToken(canvas,
             new SkUiPickerTokenPaint(new SKRect(0, 0, 60, 20), new SKRect(44, 0, 60, 20), SKColors.LightGray, SKColors.Black, false, true, false)),
         ["more token"] = canvas => SkUiLook.Current.DrawPickerToken(canvas,
             new SkUiPickerTokenPaint(new SKRect(0, 0, 30, 20), SKRect.Empty, SKColors.LightGray, SKColors.Black, false, true, true)),
+#pragma warning restore CS0618
         ["clear button"] = canvas => SkUiLook.Current.DrawPickerClearButton(canvas,
             new SkUiClearButtonPaint(new SKRect(0, 0, 24, 24), SKColors.Gray, SKColors.White, false, true)),
         ["close button"] = canvas => SkUiLook.Current.DrawPopupCloseButton(canvas,

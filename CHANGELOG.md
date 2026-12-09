@@ -21,6 +21,13 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
   - **Choosing:** a tap, or Enter on the row Down / Up highlighted, writes the text and `SelectedItem` (two-way) and raises `SuggestionChosen`; `IsOpen` (two-way) opens and closes the list. `AllowsFreeText="False"` keeps only an item's text when the field loses focus.
   - **Screen readers:** the field reads as expanded while the list shows, and the count is announced (`SkUiStrings.OneSuggestionText`, `SuggestionsCountFormat`).
 
+- **Picker token template (1.20 T2):** `SkUiPicker.TokenTemplate` shows drawn views of the app's in each token (`SelectedItemsDisplay="Tokens"`) instead of its text, bound to its item (a `DataTemplateSelector` picks per item), inside the token's chip and before its ×; the token is as wide as the views. The ×, Backspace and "+N" work as before. See [SkUiPicker](docs/controls/SkUiPicker.md#several-choices).
+
+### Other
+
+- **Picker tokens are input chips (1.20 T1):** with `SelectedItemsDisplay="Tokens"` each chosen item is drawn as an input chip, with the look's chip padding, corner radius, outline and × (`SkUiLook.DrawChip`, `ChipPainter`, `DrawChipCore`), so a look styles tokens and chips at once. Tokens are outlined instead of filled with the popup highlight color, and a little wider (the chip's padding and × room). See [SkUiPicker](docs/controls/SkUiPicker.md#several-choices).
+  - **Obsolete:** `SkUiLook.PickerTokenPainter`, `DrawPickerToken`, `DrawPickerTokenCore` and `SkUiPickerTokenPaint`, to go in 2.0. A look that sets or overrides them still draws its own tokens.
+
 ### Fixes
 
 - **Tab in a field on Mac and iPad:** Tab past a surface's last drawn control no longer types a tab character into a single-line field (drawn as boxes); the field keeps focus.

@@ -246,6 +246,7 @@ public partial class SkUiPicker
         _multiple = false;
         Model.ShowsTokens = false;
         Model.Tokens = [];
+        UpdateTokenViews();
         Model.UsesValueText = false;
         Model.ClosedFieldSelects = true;
         Model.ContentFactory = null;
@@ -322,6 +323,7 @@ public partial class SkUiPicker
         _selectedIndices = [.. indices];
         Model.ShowsTokens = SelectedItemsDisplay == SkUiSelectedItemsDisplay.Tokens;
         Model.Tokens = [.. _selectedIndices.Select(index => new SkUiPickerToken(FieldTextOf(index), index, Model.IsItemEnabled(index)))];
+        UpdateTokenViews();
         Model.ValueText = ComposeSelectedText();
         // Only a change of the chosen items reaches an open popup: its checks follow them, which would wipe a draft waiting for
         // OK (WhenFinished) on a change of the field's text alone (the separator, the count format, tokens, the items' states).

@@ -89,6 +89,21 @@ public abstract class ComponentDemoPage : ContentPage
         skia.AutomationId = "SkiaPreview";
         if (native is not null) native.AutomationId = "NativePreview";
         _host = CreatePreviewHost(skia, hwAccelerated: true);
+        // A control left at its own height (HeightRequest -1: a picker whose tokens add lines) grows the area with it.
+        // Drawn views raise no MeasureInvalidated, but a measure invalidation also invalidates their paint: checked once per
+        // dispatch (the measure is cached, and the area only grows, so this settles).
+        skia.PaintInvalidated += (_, _) =>
+        {
+            if (_ownHeightCheckPending)
+                return;
+            _ownHeightCheckPending = true;
+            Dispatcher.Dispatch(() =>
+            {
+                _ownHeightCheckPending = false;
+                GrowAreaForOwnHeight();
+            });
+        };
+        Loaded += (_, _) => GrowAreaForOwnHeight();
         skia.HorizontalOptions = LayoutOptions.Center;
         skia.VerticalOptions = fillHeight is null ? LayoutOptions.Center : LayoutOptions.Fill;
         if (native is not null)
@@ -188,7 +203,10 @@ public abstract class ComponentDemoPage : ContentPage
             Number(nameof(View.HeightRequest), heightRange?.Min ?? 40, heightRange?.Max ?? 160, heightRange?.Initial ?? 120, value =>
             {
                 SetBoth(View.HeightRequestProperty, value);
-                GrowAreaFor(value);
+                if (value < 0)
+                    GrowAreaForOwnHeight();
+                else
+                    GrowAreaFor(value);
             }, () => skia.HeightRequest, native is null ? null : () => native.HeightRequest);
         if (_autoSize)
             Loaded += OnLoadedAutoSize;
@@ -268,6 +286,23 @@ public abstract class ComponentDemoPage : ContentPage
         _initialAreaHeight = _areaHeight;
         _areaKnown = true;
         FitAreaToPage();
+    }
+
+    /// <summary>
+    /// A control at its own height (<c>HeightRequest</c> -1) grows the preview area to its height at its width, measured
+    /// without the area's limit (it never shrinks it). Pages that size the control from its natural size do so once loaded.
+    /// </summary>
+    private bool _ownHeightCheckPending;
+
+    private void GrowAreaForOwnHeight()
+    {
+        var skia = SkiaControl;
+        if (skia.HeightRequest >= 0 || (_autoSize && !_areaKnown))
+            return;
+        var width = skia.WidthRequest >= 0 ? skia.WidthRequest : double.PositiveInfinity;
+        var height = ((IView)skia).Measure(width, double.PositiveInfinity).Height;
+        if (height >= 1)
+            GrowAreaFor(Math.Ceiling(height));
     }
 
     /// <summary>Grows the preview area to fit a control of <paramref name="height"/> (it never shrinks it).</summary>

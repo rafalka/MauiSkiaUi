@@ -262,6 +262,13 @@ internal sealed class SkUiPickerModel
         }
     }
 
+    /// <summary>
+    /// The control's views for the tokens' content (<c>TokenTemplate</c>): the size of token <c>slot</c>'s content (its index in
+    /// <see cref="Tokens"/>) at most <c>available</c> wide, or <c>null</c> to draw its text. Set <see cref="Tokens"/> again when the
+    /// views change, so the tokens are laid out again.
+    /// </summary>
+    public Func<int, double, Size?>? TokenContentSize;
+
     /// <summary>Whether the field draws tokens now: in that mode with something chosen.</summary>
     internal bool TokensShown => ShowsTokens && _tokens.Count > 0;
     public DataTemplate? PopupFooterTemplate;
@@ -588,19 +595,38 @@ internal sealed class SkUiPickerModel
 
     #region Tokens
 
-    /// <summary>Room around a token's text, the gap between tokens, and the room of a token's ×, in DIPs.</summary>
-    private const double TokenPaddingX = 10;
-    private const double TokenPaddingY = 4;
+    /// <summary>The gap between tokens, along a line and between lines, in DIPs.</summary>
     private const double TokenGap = 6;
-    private const double TokenRemoveWidth = 20;
 
     private readonly List<SkUiTextLayout> _tokenText = [];
     private readonly List<TokenBox> _tokenBoxes = [];
     private double _tokenLayoutWidth = double.NaN;
     private Size _tokenBlock;
+    private SkUiChipChrome? _tokenChrome;
 
-    /// <summary>A token as laid out: its rectangle and its ×'s (empty when it cannot be removed) in the tokens' block, and its text.</summary>
-    private readonly record struct TokenBox(int Token, SKRect Bounds, SKRect Remove, string Text);
+    /// <summary>
+    /// A token as laid out: its rectangle and where a tap removes it (empty when it cannot be removed) in the tokens' block, its text,
+    /// and whether it shows a ×.
+    /// </summary>
+    private readonly record struct TokenBox(int Token, SKRect Bounds, SKRect Remove, string Text, bool IsRemovable, bool HasView = false);
+
+    /// <summary>The input chip's chrome tokens share (no badge, so nothing per token).</summary>
+    private SkUiChipChrome TokenChrome => _tokenChrome ??= new SkUiChipChrome(_owner);
+
+    /// <summary>A token's chip state: an input chip, with its × when it can be removed.</summary>
+    private SkUiChipChrome.State TokenState(bool removable) =>
+        new(SkUiChipKind.Input, false, false, false, removable, null, _owner.IsRightToLeft, FontAutoScalingEnabled, default);
+
+    /// <summary>The room around a token's text: the look's chip padding and the room of its ×, at the end side (mirrored right to left).</summary>
+    private Thickness TokenTextInset(bool removable)
+    {
+        var padding = SkUiLook.Current.DefaultChipPadding;
+        var chrome = TokenChrome.Inset(TokenState(removable));
+        // The chip's padding is start / end (Left / Right in left-to-right layouts), as the chip control's.
+        return _owner.IsRightToLeft
+            ? new Thickness(padding.Right + chrome.Left, padding.Top, padding.Left + chrome.Right, padding.Bottom)
+            : new Thickness(padding.Left + chrome.Left, padding.Top, padding.Right + chrome.Right, padding.Bottom);
+    }
 
     private SkUiTextLayout TokenLayout(int slot)
     {
@@ -620,7 +646,8 @@ internal sealed class SkUiPickerModel
 
     /// <summary>
     /// Lays the tokens out in lines <paramref name="available"/> wide (wrapping; with <see cref="MaxTokenLines"/>, the tokens that do
-    /// not fit become a "+N" token at the end of the last line); returns the block's size.
+    /// not fit become a "+N" token at the end of the last line); returns the block's size. Each token is an input chip: the look's
+    /// chip padding around its text, and its × (<see cref="SkUiLook.ChipIconSize"/>, <see cref="SkUiLook.ChipIconSpacing"/>).
     /// </summary>
     private Size LayoutTokens(double available)
     {
@@ -634,9 +661,15 @@ internal sealed class SkUiPickerModel
         for (var index = 0; index < _tokens.Count; index++)
         {
             var token = _tokens[index];
-            var textWidth = TokenTextWidth(index, token.Text, out var textHeight);
-            lineHeight = Math.Max(lineHeight, textHeight + 2 * TokenPaddingY);
-            var width = textWidth + 2 * TokenPaddingX + (token.IsRemovable ? TokenRemoveWidth : 0);
+            var inset = TokenTextInset(token.IsRemovable);
+            double textWidth, textHeight;
+            var content = TokenContentSize?.Invoke(index, Math.Max(0, available - inset.HorizontalThickness));
+            if (content is { } size)
+                (textWidth, textHeight) = (size.Width, size.Height);
+            else
+                textWidth = TokenTextWidth(index, token.Text, out textHeight);
+            lineHeight = Math.Max(lineHeight, textHeight + inset.VerticalThickness);
+            var width = textWidth + inset.HorizontalThickness;
             if (!unbounded)
                 width = Math.Min(width, available);
             if (x > 0 && !unbounded && x + width > available)
@@ -650,23 +683,27 @@ internal sealed class SkUiPickerModel
                 x = 0;
                 y += lineHeight + TokenGap;
             }
-            _tokenBoxes.Add(new TokenBox(index, new SKRect((float)x, (float)y, (float)(x + width), (float)(y + lineHeight)), default, token.Text));
+            _tokenBoxes.Add(new TokenBox(index, new SKRect((float)x, (float)y, (float)(x + width), (float)(y + lineHeight)), default, token.Text,
+                token.IsRemovable, content is not null));
             x += width + TokenGap;
             widest = Math.Max(widest, x - TokenGap);
         }
-        // Every box is a line tall; the × at the end side (mirrored right to left).
+        // Every box is a line tall; the × at the end side (the chip's, mirrored right to left).
         var rightToLeft = _owner.IsRightToLeft;
         var blockWidth = unbounded ? widest : available;
+        var padding = SkUiLook.Current.DefaultChipPadding;
         for (var box = 0; box < _tokenBoxes.Count; box++)
         {
             var current = _tokenBoxes[box];
             var bounds = new SKRect(current.Bounds.Left, current.Bounds.Top, current.Bounds.Right, current.Bounds.Top + (float)lineHeight);
             if (rightToLeft)
                 bounds = new SKRect((float)blockWidth - bounds.Right, bounds.Top, (float)blockWidth - bounds.Left, bounds.Bottom);
-            var removable = current.Token >= 0 && _tokens[current.Token].IsRemovable;
-            var remove = !removable ? SKRect.Empty
-                : rightToLeft ? new SKRect(bounds.Left, bounds.Top, bounds.Left + (float)TokenRemoveWidth + (float)TokenPaddingX / 2, bounds.Bottom)
-                : new SKRect(bounds.Right - (float)TokenRemoveWidth - (float)TokenPaddingX / 2, bounds.Top, bounds.Right, bounds.Bottom);
+            var remove = SKRect.Empty;
+            if (current.IsRemovable)
+            {
+                remove = TokenChrome.Layout(TokenState(true), bounds.Width, bounds.Height, padding).RemoveHit;
+                remove.Offset(bounds.Left, bounds.Top);
+            }
             _tokenBoxes[box] = current with { Bounds = bounds, Remove = remove };
         }
         var lines = _tokenBoxes.Count == 0 ? 0 : _tokenBoxes.Max(box => box.Bounds.Bottom);
@@ -682,11 +719,12 @@ internal sealed class SkUiPickerModel
         while (true)
         {
             var text = string.Format(System.Globalization.CultureInfo.CurrentCulture, SkUiStrings.Current.MoreTokensFormat, hidden);
-            var width = TokenTextWidth(_tokens.Count, text, out _) + 2 * TokenPaddingX;
+            var width = TokenTextWidth(_tokens.Count, text, out _) + TokenTextInset(false).HorizontalThickness;
             var lastOnLine = _tokenBoxes.Count > 0 && Math.Abs(_tokenBoxes[^1].Bounds.Top - y) < TokenLineTolerance ? _tokenBoxes[^1] : (TokenBox?)null;
             if (x + width <= available || lastOnLine is null)
             {
-                _tokenBoxes.Add(new TokenBox(-1, new SKRect((float)x, (float)y, (float)(x + Math.Min(width, available)), (float)(y + lineHeight)), default, text));
+                _tokenBoxes.Add(new TokenBox(-1, new SKRect((float)x, (float)y, (float)(x + Math.Min(width, available)), (float)(y + lineHeight)), default, text,
+                    false));
                 x += width + TokenGap;
                 return;
             }
@@ -709,13 +747,20 @@ internal sealed class SkUiPickerModel
         return ((float)inset.Left, (float)(inset.Top + Math.Max(0, (room - _tokenBlock.Height) / 2)));
     }
 
+    /// <summary>
+    /// Draws each token as an input chip (<see cref="SkUiLook.DrawChip"/>, through the obsolete <see cref="SkUiLook.DrawPickerToken"/> so
+    /// a look that still overrides it draws its own), then its text in the field's font and color.
+    /// </summary>
     private void DrawTokens(SKCanvas canvas, float width, float height, SKColor foreground)
     {
         var (left, top) = TokenOrigin(width, height);
         var look = SkUiLook.Current;
-        var fill = ToSkColor(look.PopupHighlightColor);
-        var muted = ToSkColor(SkUiColors.Muted);
         var text = IsEnabled ? foreground : foreground.WithAlpha((byte)(foreground.Alpha * 0.5f));
+        var textColor = TextColor ?? SkUiColors.DefaultForeground;
+        var padding = look.DefaultChipPadding;
+        var radii = new CornerRadius(look.DefaultChipCornerRadius);
+        var chrome = TokenChrome;
+        var fieldPressed = _press?.Visual is { Pressed: > 0 };
         var paint = SkUiTextResources.TextPaint;
         canvas.Save();
         canvas.ClipRect(new SKRect(left, 0, width - (float)TextInset.Right, height));
@@ -724,23 +769,36 @@ internal sealed class SkUiPickerModel
             var box = _tokenBoxes[index];
             var bounds = box.Bounds;
             bounds.Offset(left, top);
-            var remove = box.Remove;
-            if (!remove.IsEmpty)
-                remove.Offset(left, top);
-            var pressed = !remove.IsEmpty && _press?.Visual is { Pressed: > 0 } && remove.Contains((float)_pressOrigin.X, (float)_pressOrigin.Y);
-            look.DrawPickerToken(canvas, new SkUiPickerTokenPaint(bounds, remove, fill, muted, pressed, IsEnabled, box.Token < 0));
-            var removeRoom = remove.IsEmpty ? 0 : TokenRemoveWidth;
-            var inset = _owner.IsRightToLeft
-                ? new Thickness(TokenPaddingX + removeRoom, TokenPaddingY, TokenPaddingX, TokenPaddingY)
-                : new Thickness(TokenPaddingX, TokenPaddingY, TokenPaddingX + removeRoom, TokenPaddingY);
+            // The token takes no press of its own (a tap on it opens the list, as on the field); only its × shows one.
+            var pressAt = new Point(_pressOrigin.X - bounds.Left, _pressOrigin.Y - bounds.Top);
+            var chip = chrome.Paint(TokenState(box.IsRemovable), bounds.Width, bounds.Height, padding, radii, null, null, null, textColor, null,
+                SkUiPressVisual.None, pressAt, fieldPressed, IsEnabled, out _);
+            chip = chip with
+            {
+                Bounds = Offset(chip.Bounds, bounds.Left, bounds.Top), RemoveBounds = Offset(chip.RemoveBounds, bounds.Left, bounds.Top)
+            };
+#pragma warning disable CS0618 // the obsolete token painter stays in the path until 2.0, so a look that overrides it still draws its tokens
+            look.DrawPickerToken(canvas, new SkUiPickerTokenPaint(chip.Bounds, chip.RemoveBounds, chip.Fill, chip.Foreground, chip.IsRemovePressed,
+                IsEnabled, box.Token < 0) { Chip = chip });
+#pragma warning restore CS0618
+            if (box.HasView)
+                continue; // the control's view draws the content
             canvas.Save();
             canvas.Translate(bounds.Left, bounds.Top);
             paint.Color = text;
             TokenLayout(box.Token < 0 ? _tokens.Count : box.Token)
-                .Draw(canvas, box.Text, TextStyle, inset, bounds.Width, bounds.Height, TextAlignment.Start, TextAlignment.Center, paint);
+                .Draw(canvas, box.Text, TextStyle, TokenTextInset(box.IsRemovable), bounds.Width, bounds.Height, TextAlignment.Start, TextAlignment.Center,
+                    paint);
             canvas.Restore();
         }
         canvas.Restore();
+    }
+
+    private static SKRect Offset(SKRect rect, float x, float y)
+    {
+        if (!rect.IsEmpty)
+            rect.Offset(x, y);
+        return rect;
     }
 
     /// <summary>The item whose token's × is at <paramref name="point"/> (field coordinates), or -1.</summary>
@@ -755,12 +813,34 @@ internal sealed class SkUiPickerModel
                 continue;
             var remove = box.Remove;
             remove.Offset(left, top);
-            // A little room around the × (a touch target).
+            // A little room around the × (a touch target): half the gap to the next line.
             remove.Inflate(0, (float)TokenGap / 2);
             if (remove.Contains((float)point.X, (float)point.Y))
                 return _tokens[box.Token].Index;
         }
         return -1;
+    }
+
+    /// <summary>
+    /// Where the control's token views go in a field of <paramref name="width"/> × <paramref name="height"/>, in field coordinates
+    /// (mirrored in right-to-left layouts): each shown token with a view, by its slot in <see cref="Tokens"/>, and its content area,
+    /// inside the chip's padding and before its ×. Views of tokens that "+N" stands for are not listed.
+    /// </summary>
+    internal void TokenContentFrames(double width, double height, List<(int Slot, Rect Frame)> frames)
+    {
+        frames.Clear();
+        if (!TokensShown)
+            return;
+        var (left, top) = TokenOrigin((float)width, (float)height);
+        foreach (var box in _tokenBoxes)
+        {
+            if (!box.HasView)
+                continue;
+            var inset = TokenTextInset(box.IsRemovable);
+            var bounds = box.Bounds;
+            frames.Add((box.Token, new Rect(bounds.Left + left + inset.Left, bounds.Top + top + inset.Top,
+                Math.Max(0, bounds.Width - inset.HorizontalThickness), Math.Max(0, bounds.Height - inset.VerticalThickness))));
+        }
     }
 
     /// <summary>The tokens as laid out in a field of <paramref name="width"/> × <paramref name="height"/>: their texts and rectangles (tests).</summary>
