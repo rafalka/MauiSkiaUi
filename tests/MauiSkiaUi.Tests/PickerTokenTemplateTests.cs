@@ -175,6 +175,31 @@ public sealed class PickerTokenTemplateTests : IDisposable
         Assert.Equal(["short", "long"], picker.TokenViews.Cast<SkUiLabel>().Select(label => label.Text));
     }
 
+    private sealed class TallFirst : DataTemplateSelector
+    {
+        // Each view is wider than half the field, so every token is a line of its own.
+        public readonly DataTemplate Tall = new(() => new SkUiBox { WidthRequest = 180, HeightRequest = 60 });
+        public readonly DataTemplate Short = new(() => new SkUiBox { WidthRequest = 180, HeightRequest = 20 });
+
+        protected override DataTemplate OnSelectTemplate(object item, BindableObject container) => Equals(item, "Baboon") ? Tall : Short;
+    }
+
+    [Fact]
+    public void ATallTokenOnOneLineLeavesTheOtherLinesAtTheirHeight()
+    {
+        var picker = Picker(new TallFirst(), "Baboon", "Blue Monkey", "Squirrel Monkey");
+        Root(picker);
+
+        var tokens = picker.TokenBoxes;
+        var padding = SkUiLook.Current.DefaultChipPadding.VerticalThickness;
+        Assert.Equal(3, tokens.Select(token => token.Bounds.Top).Distinct().Count());
+        Assert.Equal(60 + padding, tokens[0].Bounds.Height, 0.5);
+        Assert.Equal(20 + padding, tokens[1].Bounds.Height, 0.5);
+        Assert.Equal(20 + padding, tokens[2].Bounds.Height, 0.5);
+        // Each line starts below the one above it, a gap apart.
+        Assert.Equal(tokens[1].Bounds.Top - tokens[0].Bounds.Bottom, tokens[2].Bounds.Top - tokens[1].Bounds.Bottom, 0.5);
+    }
+
     [Fact]
     public void ViewsOfTokensTheCountStandsForAreNotDrawn()
     {

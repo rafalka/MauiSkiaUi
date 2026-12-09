@@ -656,8 +656,8 @@ internal sealed class SkUiPickerModel
             return _tokenBlock;
         _tokenBoxes.Clear();
         var unbounded = double.IsInfinity(available);
-        double x = 0, y = 0, widest = 0, lineHeight = 0;
-        var line = 0;
+        double x = 0, y = 0, widest = 0;
+        int line = 0, lineStart = 0;
         for (var index = 0; index < _tokens.Count; index++)
         {
             var token = _tokens[index];
@@ -668,7 +668,7 @@ internal sealed class SkUiPickerModel
                 (textWidth, textHeight) = (size.Width, size.Height);
             else
                 textWidth = TokenTextWidth(index, token.Text, out textHeight);
-            lineHeight = Math.Max(lineHeight, textHeight + inset.VerticalThickness);
+            var height = textHeight + inset.VerticalThickness;
             var width = textWidth + inset.HorizontalThickness;
             if (!unbounded)
                 width = Math.Min(width, available);
@@ -676,26 +676,30 @@ internal sealed class SkUiPickerModel
             {
                 if (MaxTokenLines > 0 && line + 1 >= MaxTokenLines)
                 {
-                    AddMoreToken(index, available, lineHeight, ref x, y);
+                    AddMoreToken(index, available, ref x, y);
                     break;
                 }
+                // The line ends: the next one starts below its tallest token.
+                y += FinishTokenLine(lineStart) + TokenGap;
+                lineStart = _tokenBoxes.Count;
                 line++;
                 x = 0;
-                y += lineHeight + TokenGap;
             }
-            _tokenBoxes.Add(new TokenBox(index, new SKRect((float)x, (float)y, (float)(x + width), (float)(y + lineHeight)), default, token.Text,
+            // The token's own height for now; FinishTokenLine makes it as tall as its line.
+            _tokenBoxes.Add(new TokenBox(index, new SKRect((float)x, (float)y, (float)(x + width), (float)(y + height)), default, token.Text,
                 token.IsRemovable, content is not null));
             x += width + TokenGap;
             widest = Math.Max(widest, x - TokenGap);
         }
-        // Every box is a line tall; the × at the end side (the chip's, mirrored right to left).
+        FinishTokenLine(lineStart);
+        // Every box is as tall as its line; the × at the end side (the chip's, mirrored right to left).
         var rightToLeft = _owner.IsRightToLeft;
         var blockWidth = unbounded ? widest : available;
         var padding = SkUiLook.Current.DefaultChipPadding;
         for (var box = 0; box < _tokenBoxes.Count; box++)
         {
             var current = _tokenBoxes[box];
-            var bounds = new SKRect(current.Bounds.Left, current.Bounds.Top, current.Bounds.Right, current.Bounds.Top + (float)lineHeight);
+            var bounds = current.Bounds;
             if (rightToLeft)
                 bounds = new SKRect((float)blockWidth - bounds.Right, bounds.Top, (float)blockWidth - bounds.Left, bounds.Bottom);
             var remove = SKRect.Empty;
@@ -712,19 +716,37 @@ internal sealed class SkUiPickerModel
         return _tokenBlock;
     }
 
+    /// <summary>
+    /// Makes the boxes from <paramref name="first"/> on (one line) as tall as the line's tallest one, so a tall token view on one
+    /// line leaves the others at their own height; returns the line's height.
+    /// </summary>
+    private float FinishTokenLine(int first)
+    {
+        var height = 0f;
+        for (var box = first; box < _tokenBoxes.Count; box++)
+            height = Math.Max(height, _tokenBoxes[box].Bounds.Height);
+        for (var box = first; box < _tokenBoxes.Count; box++)
+        {
+            var bounds = _tokenBoxes[box].Bounds;
+            _tokenBoxes[box] = _tokenBoxes[box] with { Bounds = new SKRect(bounds.Left, bounds.Top, bounds.Right, bounds.Top + height) };
+        }
+        return height;
+    }
+
     /// <summary>The tokens from <paramref name="first"/> on do not fit: a "+N" token closes the last line (moving tokens into it as needed).</summary>
-    private void AddMoreToken(int first, double available, double lineHeight, ref double x, double y)
+    private void AddMoreToken(int first, double available, ref double x, double y)
     {
         var hidden = _tokens.Count - first;
         while (true)
         {
             var text = string.Format(System.Globalization.CultureInfo.CurrentCulture, SkUiStrings.Current.MoreTokensFormat, hidden);
-            var width = TokenTextWidth(_tokens.Count, text, out _) + TokenTextInset(false).HorizontalThickness;
+            var inset = TokenTextInset(false);
+            var width = TokenTextWidth(_tokens.Count, text, out var textHeight) + inset.HorizontalThickness;
             var lastOnLine = _tokenBoxes.Count > 0 && Math.Abs(_tokenBoxes[^1].Bounds.Top - y) < TokenLineTolerance ? _tokenBoxes[^1] : (TokenBox?)null;
             if (x + width <= available || lastOnLine is null)
             {
-                _tokenBoxes.Add(new TokenBox(-1, new SKRect((float)x, (float)y, (float)(x + Math.Min(width, available)), (float)(y + lineHeight)), default, text,
-                    false));
+                _tokenBoxes.Add(new TokenBox(-1, new SKRect((float)x, (float)y, (float)(x + Math.Min(width, available)), (float)(y + textHeight + inset.VerticalThickness)),
+                    default, text, false));
                 x += width + TokenGap;
                 return;
             }
