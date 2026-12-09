@@ -431,6 +431,7 @@ public sealed class OverlayMaskTests : IDisposable
 
         other.Children.Remove(branch);
         ((SkUiVerticalStackLayout)top.Parent!).Children.Insert(0, branch);
+        Assert.True(moved.IsCovered); // at once, laid out where it was: never live over the sheet until the next layout pass
         Settle(surface, ref time);
         Assert.True(moved.IsCovered);
         Assert.Contains(moved, root.NativeHosts!);
@@ -440,5 +441,105 @@ public sealed class OverlayMaskTests : IDisposable
         Settle(surface, ref time);
         Assert.False(moved.IsCovered);
         Assert.False(moved.IsShowingSnapshot);
+    }
+    [Fact]
+    public void ANativeViewInABranchTakenOffTheSurfaceIsLiveAndLetGo()
+    {
+        var sheet = new SkUiSheet();
+        var root = Page(sheet, out var top, out _);
+        var native = Native();
+        var branch = new SkUiVerticalStackLayout { Children = { native } };
+        ((SkUiVerticalStackLayout)top.Parent!).Children.Add(branch);
+        using var surface = new SkUiTestSurface(root, Width, Height);
+        var time = 0d;
+        surface.Frame(time);
+        sheet.IsOpen = true;
+        Settle(surface, ref time);
+        Assert.True(native.IsCovered);
+
+        // The branch leaves (the host keeps its parent): the root no longer holds it, and it is no longer frozen.
+        ((SkUiVerticalStackLayout)top.Parent!).Children.Remove(branch);
+        Assert.DoesNotContain(native, root.NativeHosts!);
+        Assert.False(native.IsCovered);
+        Assert.False(native.IsShowingSnapshot); // hidden only as it is not shown (off any surface)
+    }
+
+    [Fact]
+    public void ASheetWheeledDownLeavesWhatItUncoversLiveBeforeTheWheelPauses()
+    {
+        var sheet = new SkUiSheet { IsModal = false, Detents = [SkUiSheetDetent.FitContent, SkUiSheetDetent.Fraction(1)], SelectedDetentIndex = 1 };
+        var root = Page(sheet, out var top, out var bottom);
+        using var surface = new SkUiTestSurface(root, Width, Height);
+        var time = 0d;
+        surface.Frame(time);
+        sheet.IsOpen = true;
+        Settle(surface, ref time);
+        Assert.True(top.IsCovered);
+
+        sheet.TrackController.Wheel(0, 650); // shows 150 of its 800: the top one is uncovered, the bottom one still covered
+        surface.Frame(time += 16);
+        Assert.False(top.IsCovered);
+        Assert.False(top.IsShowingSnapshot);
+        Assert.True(bottom.IsCovered);
+    }
+
+    [Fact]
+    public void ADialogThatIsNotModalCoversTheStripItFadesInFromOnlyWhileItFades()
+    {
+        var sheet = new SkUiSheet { IsModal = false, Presentation = SkUiSheetPresentation.Dialog };
+        var root = Page(sheet, out _, out _);
+        using var surface = new SkUiTestSurface(root, Width, Height);
+        var time = 0d;
+        surface.Frame(time);
+
+        sheet.IsOpen = true;
+        surface.Frame(time += 16);
+        var fading = Assert.Single(root.SurfaceOverlay.Coverage).Rect;
+        Settle(surface, ref time);
+        var open = Assert.Single(root.SurfaceOverlay.Coverage).Rect;
+        Assert.Equal(fading.Top, open.Top, 3);
+        Assert.Equal(fading.Height - 24, open.Height, 3); // the panel only, at rest
+    }
+
+    [Fact]
+    public void AnAutoCompleteListThatMovesWithItsFieldFreezesWhatItMovesOnto()
+    {
+        using var ui = TestUiContext.Install();
+        using var font = SkUiTestHelpers.UseBundledFont();
+        var field = new SkUiAutoComplete { FontFamily = SkUiTestHelpers.BundledFontFamily, ItemsSource = new[] { "Lugano", "Luzern", "Lausanne" } };
+        var spacer = new SkUiBox { HeightRequest = 400 };
+        var scroll = new SkUiScrollView
+        {
+            Content = new SkUiVerticalStackLayout { Padding = new Thickness(20, 0), Children = { spacer, field, new SkUiBox { HeightRequest = 2000 } } }
+        };
+        // A native view fixed over the page at y 500..600, outside the scroller.
+        var native = Native();
+        native.VerticalOptions = LayoutOptions.Start;
+        native.Margin = new Thickness(0, 500, 0, 0);
+        var root = new SkUiGrid { Children = { scroll, native }, HostsNativeViewsForTests = true };
+        using var surface = new SkUiTestSurface(root, Width, Height);
+        surface.Frame();
+        Assert.True(field.Focus());
+        foreach (var character in "l")
+            root.FocusManager.KeyDown(SkUiKey.Character, character: character);
+        surface.Frame();
+        Assert.True(field.IsOpen);
+        Assert.True(native.IsCovered, $"list {SkUiDiagnostics.GetRootBounds(field.Dropdown.Popup!)}"); // the list under the field reaches it
+
+        scroll.ScrollTo(0, 300); // the field and its list move up, off the native view
+        surface.Frame();
+        Assert.True(field.IsOpen);
+        Assert.False(native.IsCovered, $"list {SkUiDiagnostics.GetRootBounds(field.Dropdown.Popup!)}");
+        Assert.False(native.IsShowingSnapshot);
+
+        scroll.ScrollTo(0, 0); // and back onto it
+        surface.Frame();
+        Assert.True(native.IsCovered);
+
+        // Moved by the surface's layout (what is above the field shrinks): placed before the layer is laid out, read where it is now.
+        spacer.HeightRequest = 100;
+        surface.Frame();
+        Assert.True(field.IsOpen);
+        Assert.False(native.IsCovered, $"list {SkUiDiagnostics.GetRootBounds(field.Dropdown.Popup!)}");
     }
 }

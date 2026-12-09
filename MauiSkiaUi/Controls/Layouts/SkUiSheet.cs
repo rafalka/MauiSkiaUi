@@ -61,6 +61,7 @@ public partial class SkUiSheet : SkUiView, ISkUiKeyHandler
     private Size _size;
     private Rect _panelFrame; // where the panel is laid out in the track's content (off its edge for a sheet: the track scrolls it in)
     private double _coveredExtent; // how far from its edge the sheet last said it covers (AddOverlayCoverage)
+    private bool _wheeling; // the track was scrolled by the wheel or trackpad since it last rested (it covers as far as it shows)
     private object? _result;
     private bool _hasResult;
     private TaskCompletionSource? _opened;
@@ -375,6 +376,7 @@ public partial class SkUiSheet : SkUiView, ISkUiKeyHandler
             return;
         _openPending = false;
         _state = SheetState.Closing;
+        UpdateCoverage(); // a dialog fades out to slightly below its place
         _opened?.TrySetResult(); // an open that never finished: done waiting
         _opened = null;
         if (!_laidOut || !TrackView.IsVisible)
@@ -498,6 +500,7 @@ public partial class SkUiSheet : SkUiView, ISkUiKeyHandler
     {
         if (_state == SheetState.Closed || _moving)
             return;
+        _wheeling = false;
         UpdateCoverage(); // where it rests: what it no longer covers is live again
         if (_isDialog)
         {
@@ -536,6 +539,7 @@ public partial class SkUiSheet : SkUiView, ISkUiKeyHandler
     private void FinishOpen()
     {
         _state = SheetState.Open;
+        UpdateCoverage(); // open and at rest: a dialog no longer covers the strip it faded in from
         MoveFocusIn();
         _opened?.TrySetResult();
         _opened = null;
@@ -549,6 +553,7 @@ public partial class SkUiSheet : SkUiView, ISkUiKeyHandler
         _state = SheetState.Closed;
         _openPending = false;
         _moving = false;
+        _wheeling = false;
         UpdateCoverage(); // closed, it covers nothing (still shown on its own layer until ShowAsync takes it off)
         ScrimView.IsVisible = false;
         TrackView.IsVisible = false;
@@ -584,7 +589,10 @@ public partial class SkUiSheet : SkUiView, ISkUiKeyHandler
     private void OnTrackMovingChanged(bool moving)
     {
         if (moving)
+        {
+            _wheeling = false; // dragged, flung or moved by itself now
             UpdateCoverage(); // dragged or flung, it may go as far as it opens; its own motion, as far as its target
+        }
         if (moving || _requesting)
             return;
         var controller = TrackView.Controller;
@@ -1011,7 +1019,15 @@ public partial class SkUiSheet : SkUiView, ISkUiKeyHandler
     /// </summary>
     private void OnTrackScrolled()
     {
-        if (_state != SheetState.Closed && Position > _coveredExtent + SkUiSheetEngine.Tolerance)
+        if (_state == SheetState.Closed)
+            return;
+        var controller = TrackView.Controller;
+        if (!_requesting && !_moving && !controller.Dragging && !controller.IsCatching && !controller.IsMoving && _state == SheetState.Open)
+            _wheeling = true; // neither the user's drag or fling nor the sheet's own motion or placement
+        // Wheeled, it covers as far as it shows, both ways (lowered, what it leaves is live before the wheel's pause); otherwise it
+        // only covers more when it shows further than it said (its band includes where it is going).
+        var change = Position - _coveredExtent;
+        if (change > SkUiSheetEngine.Tolerance || _wheeling && change < -SkUiSheetEngine.Tolerance)
             UpdateCoverage();
     }
 
@@ -1037,12 +1053,14 @@ public partial class SkUiSheet : SkUiView, ISkUiKeyHandler
         var panel = _panelFrame;
         if (_isDialog)
         {
-            rects.Add(new Rect(bounds.X + panel.X, bounds.Y + panel.Y, panel.Width, panel.Height + DialogSlide));
+            // It fades in from slightly below and out to there: that strip too while it opens or closes, not once it is open.
+            var slide = _state == SheetState.Open && !_moving ? 0 : DialogSlide;
+            rects.Add(new Rect(bounds.X + panel.X, bounds.Y + panel.Y, panel.Width, panel.Height + slide));
             return;
         }
         var controller = TrackView.Controller;
         var extent = Position;
-        if (_state is SheetState.Opening or SheetState.Open)
+        if ((_state is SheetState.Opening or SheetState.Open) && !_wheeling)
             extent = Math.Max(extent, _engine.HeightOf(SelectedDetentIndex));
         if (_moving)
             extent = Math.Max(extent, _motionTarget);

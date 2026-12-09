@@ -458,6 +458,7 @@ public partial class SkUiMauiContentView : SkUiView
             RegisterWithAncestorScrollers();
             RegisterWithRoot();
             AttachOverlayIfPossible();
+            UpdateCovered(); // placed under an overlay that covers it already (laid out before: moved here)
         }
     }
 
@@ -475,6 +476,8 @@ public partial class SkUiMauiContentView : SkUiView
         RegisterWithRoot();
         AttachOverlayIfPossible();
         SyncOverlayBounds();
+        // Moved into a tree whose overlay already covers it (or out of one, a branch taken off its surface): checked where it is now.
+        UpdateCovered();
     }
 
     /// <summary>Called by the root handler when it connects/disconnects, to (re)try attaching the overlay.</summary>

@@ -70,11 +70,13 @@ public partial class SkUiView
     {
         if (OverlayIfAny is not { } overlay || SkiaParent is not null)
             return;
+        // Views placed by what the root's layout moved (an autocomplete's list by its field) take their places first, so the layer lays
+        // them out there in this pass and what they cover is read where they are now.
+        overlay.OnArranged();
         IView view = overlay;
         view.Measure(size.Width, size.Height);
         view.Arrange(new Rect(0, 0, size.Width, size.Height));
         overlay.ReplaceHoisted();
-        overlay.OnArranged();
         overlay.UpdateCoverage(); // what it covers moved with the layout, and so may the native views under it
     }
 
@@ -264,6 +266,9 @@ internal sealed class SkUiSurfaceOverlay : SkUiView
 
     /// <summary>Whether a view shown here covers part of the surface.</summary>
     internal bool IsCovering => _covering;
+
+    /// <summary>What the views shown here cover (root-relative), each with its place in <see cref="Shown"/> (tests).</summary>
+    internal IReadOnlyList<(int Layer, Rect Rect)> Coverage => _coverage;
 
     /// <summary>
     /// Works out again what the views shown here cover (<see cref="SkUiView.AddOverlayCoverage"/>), and freezes the hosted native views
