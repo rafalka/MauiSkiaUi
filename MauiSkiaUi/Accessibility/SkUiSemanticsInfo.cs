@@ -57,7 +57,13 @@ public enum SkUiSemanticsActions
     /// <summary>Scroll one page towards the end.</summary>
     ScrollForward = 16,
     /// <summary>Scroll one page towards the start.</summary>
-    ScrollBackward = 32
+    ScrollBackward = 32,
+    /// <summary>
+    /// Close the element: a pane such as an open sheet (VoiceOver's escape gesture on the element or inside it, TalkBack's dismiss
+    /// action). Offered by panes (<c>SkUiSheet</c>); a control of the app's can offer it too. Narrator has no dismiss: Escape reaches
+    /// the focused control as a key.
+    /// </summary>
+    Dismiss = 64
 }
 
 /// <summary>An editable text field as screen readers see it: its selection (UTF-16 indices of the text read), and whether it can be changed.</summary>
@@ -89,6 +95,15 @@ internal readonly record struct SkUiSemanticsTextField(int SelectionStart, int S
 /// </param>
 internal readonly record struct SkUiSemanticsPart(int Id, int Index, Rect Bounds, string Label, string AutomationIdSuffix, bool IsEnabled = true,
     string? Value = null, SkUiSemanticsRange? Range = null);
+
+/// <summary>
+/// A pane: a part of the surface that comes and goes as a whole (an open sheet, a dialog), read by its title when it appears, as
+/// Android's pane titles, an iOS modal view and a UI Automation dialog.
+/// </summary>
+/// <param name="Title">What the pane is read as (a sheet's <c>Title</c>, else what it is: "Sheet", "Dialog").</param>
+/// <param name="IsModal">The rest of the surface is not read while it shows (a modal sheet).</param>
+/// <param name="Kind">What it is ("Sheet", "Dialog"): Narrator's landmark type.</param>
+internal readonly record struct SkUiSemanticsPane(string Title, bool IsModal, string Kind);
 
 /// <summary>A range value: a slider's or a determinate progress bar's.</summary>
 /// <param name="Minimum">Lowest value.</param>
@@ -143,6 +158,9 @@ public sealed class SkUiSemanticsInfo
     /// <summary>An editable text field's state (<see cref="SkUiSemanticsRole.TextField"/>): screen readers edit and select its text.</summary>
     internal SkUiSemanticsTextField? TextField;
 
+    /// <summary>The element is a pane (an open sheet's panel): a container read by its title when it appears; <c>null</c>: not one.</summary>
+    internal SkUiSemanticsPane? Pane;
+
     internal string? Description;
 
     /// <summary>The node's badge as screen readers hear it (<see cref="SkUiBadge"/>), read after its name; <c>null</c>: none.</summary>
@@ -194,6 +212,7 @@ public sealed class SkUiSemanticsInfo
         IsHorizontal = false;
         IsExpanded = null;
         TextField = null;
+        Pane = null;
         HeadingLevel = SemanticHeadingLevel.None;
         IsInAccessibleTree = null;
         ExcludedWithChildren = false;

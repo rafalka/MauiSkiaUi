@@ -21,6 +21,12 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
   - **Choosing:** a tap, or Enter on the row Down / Up highlighted, writes the text and `SelectedItem` (two-way) and raises `SuggestionChosen`; `IsOpen` (two-way) opens and closes the list. `AllowsFreeText="False"` keeps only an item's text when the field loses focus.
   - **Screen readers:** the field reads as expanded while the list shows, and the count is announced (`SkUiStrings.OneSuggestionText`, `SuggestionsCountFormat`).
 
+- **Sheet pane title for screen readers (1.20 S1):** an open `SkUiSheet` is a pane, as native sheets and dialogs are. See [SkUiSheet](docs/controls/SkUiSheet.md#accessibility) and [Accessibility.md](docs/design/Accessibility.md#modal-panes-118).
+  - **TalkBack:** reads the sheet's `Title` when it opens, closes or is renamed (Android's pane title and pane events), and offers Dismiss.
+  - **VoiceOver:** the escape gesture (two-finger scrub) closes the topmost sheet; while a modal sheet shows, views beside the surface are not read either.
+  - **Narrator:** a modal sheet is read as a dialog, named by its title, and is a landmark.
+  - A sheet without a `Title` is read as "Sheet", or "Dialog" in the dialog presentation (`SkUiStrings.SheetPaneText`, `DialogPaneText`). New `SkUiSemanticsActions.Dismiss`.
+
 - **Picker token template (1.20 T2):** `SkUiPicker.TokenTemplate` shows drawn views of the app's in each token (`SelectedItemsDisplay="Tokens"`) instead of its text, bound to its item (a `DataTemplateSelector` picks per item), inside the token's chip and before its ×; the token is as wide as the views. The ×, Backspace and "+N" work as before. See [SkUiPicker](docs/controls/SkUiPicker.md#several-choices).
 
 ### Other

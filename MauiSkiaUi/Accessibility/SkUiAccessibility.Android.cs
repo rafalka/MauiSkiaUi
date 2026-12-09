@@ -49,6 +49,7 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
                 _owner = new SkUiSemanticsOwner(_root);
                 _owner.Changed += OnSemanticsChanged;
                 _owner.Announcement += OnAnnouncement;
+                _owner.PaneChanged += OnPaneChanged;
             }
             return _owner.Tree;
         }
@@ -173,6 +174,33 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
         _host.GetLocationOnScreen(_location);
         local.Offset(_location[0], _location[1]);
         node.SetBoundsInScreen(local);
+    }
+
+    /// <summary>The pane event being sent (<see cref="OnPaneChanged"/>), filled in by <see cref="OnPopulateEventForVirtualView"/>.</summary>
+    private (string Title, ContentChangeTypes Change)? _paneEvent;
+
+    /// <summary>
+    /// A pane (an open sheet) appeared, went away or was renamed: a window-state event with the pane change, so TalkBack reads its
+    /// title as for a native pane (Android 9 and later). A pane that went away is reported with the id and title it had.
+    /// </summary>
+    private void OnPaneChanged(SkUiSemanticsNode node, SkUiPaneChange change)
+    {
+        if (Manager is not { IsEnabled: true } || !OperatingSystem.IsAndroidVersionAtLeast(28) || node.Pane is not { } pane)
+            return;
+        _paneEvent = (pane.Title, change switch
+        {
+            SkUiPaneChange.Appeared => ContentChangeTypes.PaneAppeared,
+            SkUiPaneChange.Disappeared => ContentChangeTypes.PaneDisappeared,
+            _ => ContentChangeTypes.PaneTitle
+        });
+        try
+        {
+            SendEventForVirtualView(node.Id, (int)EventTypes.WindowStateChanged);
+        }
+        finally
+        {
+            _paneEvent = null;
+        }
     }
 
     private bool _syncingKeyboardFocus;
@@ -342,6 +370,9 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
             node.HintText = hint;
         if (element.HeadingLevel != SemanticHeadingLevel.None)
             node.Heading = true;
+        // A pane (an open sheet): its title, read when it appears (OnPaneChanged), as a View with a pane title.
+        if (element.Pane is { } pane)
+            node.PaneTitle = pane.Title;
         if (element.LiveRegion != SkUiLiveRegion.None)
             node.LiveRegion = element.LiveRegion == SkUiLiveRegion.Assertive
                 ? ViewCompat.AccessibilityLiveRegionAssertive
@@ -392,6 +423,12 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
             node.LongClickable = true;
             node.AddAction(AccessibilityNodeInfoCompat.ActionLongClick);
         }
+        // A pane that can be closed (a sheet): TalkBack's dismiss.
+        if ((actions & SkUiSemanticsActions.Dismiss) != 0)
+        {
+            node.Dismissable = true;
+            node.AddAction(AccessibilityNodeInfoCompat.ActionDismiss);
+        }
         // A combo box opens and closes its list with the click; TalkBack also offers expand / collapse.
         if (element.IsExpanded is { } expanded && (actions & SkUiSemanticsActions.Activate) != 0)
             node.AddAction(expanded ? AccessibilityNodeInfoCompat.ActionCollapse : AccessibilityNodeInfoCompat.ActionExpand);
@@ -437,6 +474,12 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
         var element = _owner?.Tree.Find(virtualViewId);
         e.ContentDescription = element is null ? string.Empty : SpokenName(element);
         e.ClassName = element is null ? "android.view.View" : ClassName(element);
+        if (_paneEvent is { } pane && e.EventType == EventTypes.WindowStateChanged && OperatingSystem.IsAndroidVersionAtLeast(28))
+        {
+            // A pane appeared, went away or was renamed: the change and its title, as a View with a pane title reports it.
+            e.ContentChangeTypes = pane.Change;
+            e.Text?.Add(new Java.Lang.String(pane.Title));
+        }
         if (element is { Source: { } source } && e.EventType == EventTypes.ViewAccessibilityFocused)
             SkUiSemantics.BringIntoView(source); // focused while partly scrolled out: show it, as native lists do
     }
@@ -469,6 +512,9 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
                 done = owner.Perform(virtualViewId, SkUiSemanticsActions.LongPress);
                 if (done)
                     SendEventForVirtualView(virtualViewId, (int)EventTypes.ViewLongClicked);
+                break;
+            case AccessibilityNodeInfoCompat.ActionDismiss:
+                done = owner.Perform(virtualViewId, SkUiSemanticsActions.Dismiss);
                 break;
             case AccessibilityNodeInfoCompat.ActionScrollForward:
                 done = owner.Perform(virtualViewId, element.Range is not null ? SkUiSemanticsActions.Increment : SkUiSemanticsActions.ScrollForward);

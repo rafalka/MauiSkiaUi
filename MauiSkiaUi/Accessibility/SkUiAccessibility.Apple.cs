@@ -76,9 +76,24 @@ internal sealed class SkUiAccessibilityBridge
             _owner.Changed -= OnSemanticsChanged;
     }
 
+    /// <summary>
+    /// While a modal pane shows (a modal sheet), the surface's container is accessibility-modal: VoiceOver leaves out the views beside it
+    /// (the drawn page behind the pane already left the tree).
+    /// </summary>
+    private void ApplyModal(SkUiSemanticsTree tree)
+    {
+        var modal = tree.HasModalPane;
+        if (_container.AccessibilityViewIsModal != modal)
+            _container.AccessibilityViewIsModal = modal;
+    }
+
+    /// <summary>VoiceOver's escape (two-finger scrub) on element <paramref name="id"/> or the surface (<c>null</c>): closes the pane around it.</summary>
+    public bool Escape(int? id) => _owner?.Escape(id) == true;
+
     /// <summary>Stops keeping the tree (the handler disconnects).</summary>
     public void Detach()
     {
+        _container.AccessibilityViewIsModal = false;
         if (ReferenceEquals(_root.SemanticFocusRequested?.Target, this))
             _root.SemanticFocusRequested = null;
         Listen(false);
@@ -116,6 +131,10 @@ internal sealed class SkUiAccessibilityBridge
             if (node.Role == SkUiSemanticsRole.ScrollView && node.Label is null
                 && (voiceOver || node.AutomationId is null || !SkUiAccessibility.ExposeAutomationIds))
                 continue;
+            // A pane (an open sheet's panel) is only a container: VoiceOver moves to its title when it opens, and the surface is
+            // accessibility-modal while a modal pane shows.
+            if (node.Pane is not null && node.Label is null)
+                continue;
             if (!_elements.TryGetValue(node.Id, out var element) || element is SkUiTextFieldAccessibilityElement != NavigatesText(node))
                 _elements[node.Id] = element = NavigatesText(node)
                     ? new SkUiTextFieldAccessibilityElement(_container, this, node.Id)
@@ -126,6 +145,7 @@ internal sealed class SkUiAccessibilityBridge
         }
         foreach (var id in _elements.Keys.Where(id => !live.Contains(id)).ToList())
             _elements.Remove(id);
+        ApplyModal(tree);
         ReleaseIdleTextInput();
         _builtVersion = _owner!.Version;
         _builtForVoiceOver = voiceOver;
@@ -155,6 +175,7 @@ internal sealed class SkUiAccessibilityBridge
         if (structureChanged)
         {
             _array = null;
+            ApplyModal(tree);
             ReleaseIdleTextInput();
             UIAccessibility.PostNotification(UIAccessibilityPostNotification.LayoutChanged, null);
             return;
@@ -428,6 +449,9 @@ internal class SkUiAccessibilityElement : UIAccessibilityElement
     public override bool AccessibilityScroll(UIAccessibilityScrollDirection direction) => Bridge?.Scroll(Id, direction) == true;
 
     public override void AccessibilityElementDidBecomeFocused() => Bridge?.OnFocused(Id);
+
+    /// <summary>VoiceOver's escape (two-finger scrub): the pane around the element (an open sheet) closes, as with Escape and Back.</summary>
+    public override bool AccessibilityPerformEscape() => Bridge?.Escape(Id) == true;
 
     /// <summary>
     /// An element asked for the element at a screen point (UIKit's private hit test, as Flutter's iOS engine overrides it): the

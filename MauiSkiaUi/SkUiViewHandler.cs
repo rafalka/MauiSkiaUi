@@ -2018,6 +2018,12 @@ internal sealed class SkUiOverlayContainer : MauiView
     [Foundation.Export("accessibilityElements")]
     public Foundation.NSArray? DrawnAccessibilityElements() => Accessibility?.Elements();
 
+    /// <summary>
+    /// VoiceOver's escape (two-finger scrub) reaching the surface (from a hosted native view, or an element that did not take it): the
+    /// topmost modal pane closes (an open modal sheet).
+    /// </summary>
+    public override bool AccessibilityPerformEscape() => Accessibility?.Escape(null) == true || base.AccessibilityPerformEscape();
+
     private static readonly ObjCRuntime.Selector AccessibilityHitTestSelector = new("_accessibilityHitTest:withEvent:");
 
     /// <summary>

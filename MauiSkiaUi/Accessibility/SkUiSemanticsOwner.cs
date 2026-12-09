@@ -46,6 +46,12 @@ internal sealed class SkUiSemanticsOwner
     /// </summary>
     public event Action<SkUiSemanticsNode?, string, SkUiLiveRegion>? Announcement;
 
+    /// <summary>
+    /// Raised (UI thread) after <see cref="Changed"/> for each pane that appeared, went away or changed its title since the last report
+    /// (Android's pane events). A pane that went away is its node in the tree it was last reported in.
+    /// </summary>
+    public event Action<SkUiSemanticsNode, SkUiPaneChange>? PaneChanged;
+
     public SkUiSemanticsOwner(SkUiView root)
     {
         _root = root;
@@ -110,6 +116,7 @@ internal sealed class SkUiSemanticsOwner
             _root.SemanticsOwner = null;
         _changed = null;
         Announcement = null;
+        PaneChanged = null;
         _tree = _reported = null;
         _liveText.Clear();
         _livePending.Clear();
@@ -160,13 +167,35 @@ internal sealed class SkUiSemanticsOwner
         var current = Tree;
         if (ReferenceEquals(current, _reported))
             return;
-        var (structure, ids) = current.Diff(_reported);
+        var previous = _reported;
+        var (structure, ids) = current.Diff(previous);
         _reported = current;
         if (structure || ids.Count > 0)
         {
             // First: bridges ask which changes wait to be read (IsLivePending).
             DetectLiveChanges(current, now);
             changed(structure, ids);
+            if (PaneChanged is { } paneChanged && previous is not null)
+                ReportPanes(previous, current, paneChanged);
+        }
+    }
+
+    /// <summary>The panes that appeared, went away or were renamed between two reported trees.</summary>
+    private static void ReportPanes(SkUiSemanticsTree previous, SkUiSemanticsTree current, Action<SkUiSemanticsNode, SkUiPaneChange> report)
+    {
+        var before = previous.Panes;
+        var after = current.Panes;
+        if (before.Count == 0 && after.Count == 0)
+            return;
+        foreach (var old in before)
+            if (current.Find(old.Id) is not { Pane: not null })
+                report(old, SkUiPaneChange.Disappeared);
+        foreach (var pane in after)
+        {
+            if (previous.Find(pane.Id) is not { Pane: { } was })
+                report(pane, SkUiPaneChange.Appeared);
+            else if (was.Title != pane.Pane!.Value.Title)
+                report(pane, SkUiPaneChange.TitleChanged);
         }
     }
 
@@ -259,6 +288,24 @@ internal sealed class SkUiSemanticsOwner
         Tree.Find(id) is { Source: { } source } node && (node.EnabledActions & action) != 0 && IsInputLive(source)
         && (node.PartIndex < 0 ? source.PerformSemanticsAction(action) : source.PerformSemanticsPartAction(node.PartIndex, action));
 
+    /// <summary>
+    /// The screen reader's escape (VoiceOver's two-finger scrub) from element <paramref name="id"/> (<c>null</c>: the surface or a
+    /// native view in it): the element or the nearest ancestor that can be dismissed (<see cref="SkUiSemanticsActions.Dismiss"/>: a pane
+    /// such as an open sheet, or a control of the app's) is, else the topmost modal pane; returns whether one was.
+    /// </summary>
+    public bool Escape(int? id)
+    {
+        var tree = Tree;
+        for (var node = id is { } from ? tree.Find(from) : null; node is not null; node = node.Parent)
+            if ((node.EnabledActions & SkUiSemanticsActions.Dismiss) != 0)
+                return Perform(node.Id, SkUiSemanticsActions.Dismiss);
+        var panes = tree.Panes;
+        for (var index = panes.Count - 1; index >= 0; index--)
+            if (panes[index] is { Pane.IsModal: true } pane && (pane.EnabledActions & SkUiSemanticsActions.Dismiss) != 0)
+                return Perform(pane.Id, SkUiSemanticsActions.Dismiss);
+        return false;
+    }
+
     /// <summary>Performs the named action at <paramref name="index"/> of element <paramref name="id"/>; returns whether it was done.</summary>
     public bool PerformCustom(int id, int index) =>
         Tree.Find(id) is { Source: { } source, PartIndex: < 0, EnabledCustomActions: { } actions } && (uint)index < (uint)actions.Length
@@ -287,6 +334,17 @@ internal sealed class SkUiSemanticsOwner
                 return false;
         return true;
     }
+}
+
+/// <summary>How a pane changed between two reports (<see cref="SkUiSemanticsOwner.PaneChanged"/>).</summary>
+internal enum SkUiPaneChange
+{
+    /// <summary>It shows now (a sheet opened).</summary>
+    Appeared,
+    /// <summary>It went away (a sheet closed).</summary>
+    Disappeared,
+    /// <summary>It shows a new title.</summary>
+    TitleChanged
 }
 
 /// <summary>Semantics plumbing shared by both layers.</summary>
