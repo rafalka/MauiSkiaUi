@@ -200,6 +200,36 @@ public sealed class PickerTokenTemplateTests : IDisposable
         Assert.Equal(tokens[1].Bounds.Top - tokens[0].Bounds.Bottom, tokens[2].Bounds.Top - tokens[1].Bounds.Bottom, 0.5);
     }
 
+    private sealed class Growing : DataTemplateSelector
+    {
+        // Each view is wider than half the field, so every token is a line of its own; heights 20, 30, 40.
+        private readonly Dictionary<string, DataTemplate> _templates = new()
+        {
+            ["Baboon"] = new(() => new SkUiBox { WidthRequest = 180, HeightRequest = 20 }),
+            ["Blue Monkey"] = new(() => new SkUiBox { WidthRequest = 180, HeightRequest = 30 }),
+            ["Squirrel Monkey"] = new(() => new SkUiBox { WidthRequest = 180, HeightRequest = 40 })
+        };
+
+        protected override DataTemplate OnSelectTemplate(object item, BindableObject container) => _templates[(string)item];
+    }
+
+    [Fact]
+    public void LinesOfGrowingHeightsDoNotOverlap()
+    {
+        var picker = Picker(new Growing(), "Baboon", "Blue Monkey", "Squirrel Monkey");
+        Root(picker);
+
+        var tokens = picker.TokenBoxes;
+        var padding = SkUiLook.Current.DefaultChipPadding.VerticalThickness;
+        Assert.Equal([20 + padding, 30 + padding, 40 + padding], tokens.Select(token => Math.Round(token.Bounds.Height, 2)));
+        for (var line = 1; line < tokens.Count; line++)
+            Assert.True(tokens[line].Bounds.Top >= tokens[line - 1].Bounds.Bottom, $"line {line} overlaps the one above it");
+        // The block: the lines' own heights and the gaps between them.
+        var gap = tokens[1].Bounds.Top - tokens[0].Bounds.Bottom;
+        Assert.True(gap > 0);
+        Assert.Equal(90 + 3 * padding + 2 * gap, tokens[^1].Bounds.Bottom - tokens[0].Bounds.Top, 0.5);
+    }
+
     [Fact]
     public void ViewsOfTokensTheCountStandsForAreNotDrawn()
     {
