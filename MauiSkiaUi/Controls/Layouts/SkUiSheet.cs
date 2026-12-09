@@ -59,6 +59,8 @@ public partial class SkUiSheet : SkUiView, ISkUiKeyHandler
     private SkUiSheetEdgePhysical _physical;
     private double _length; // the sheet's own length along its axis (its height, or its width for a side sheet)
     private Size _size;
+    private Rect _panelFrame; // where the panel is laid out in the track's content (off its edge for a sheet: the track scrolls it in)
+    private double _coveredExtent; // how far from its edge the sheet last said it covers (AddOverlayCoverage)
     private object? _result;
     private bool _hasResult;
     private TaskCompletionSource? _opened;
@@ -358,6 +360,7 @@ public partial class SkUiSheet : SkUiView, ISkUiKeyHandler
         else if (_laidOut)
             EnsureModal();
         _openPending = true;
+        UpdateCoverage(); // the native views it is going to cover freeze before it shows over them
         if (_laidOut && wasClosed)
             InvalidateMeasureOverride(); // the parts were hidden: laid out before they move
         else if (_laidOut)
@@ -495,6 +498,7 @@ public partial class SkUiSheet : SkUiView, ISkUiKeyHandler
     {
         if (_state == SheetState.Closed || _moving)
             return;
+        UpdateCoverage(); // where it rests: what it no longer covers is live again
         if (_isDialog)
         {
             if (_state == SheetState.Closing)
@@ -545,6 +549,7 @@ public partial class SkUiSheet : SkUiView, ISkUiKeyHandler
         _state = SheetState.Closed;
         _openPending = false;
         _moving = false;
+        UpdateCoverage(); // closed, it covers nothing (still shown on its own layer until ShowAsync takes it off)
         ScrimView.IsVisible = false;
         TrackView.IsVisible = false;
         IsShownChanged -= OnShownChanged;
@@ -578,6 +583,8 @@ public partial class SkUiSheet : SkUiView, ISkUiKeyHandler
     /// </summary>
     private void OnTrackMovingChanged(bool moving)
     {
+        if (moving)
+            UpdateCoverage(); // dragged or flung, it may go as far as it opens; its own motion, as far as its target
         if (moving || _requesting)
             return;
         var controller = TrackView.Controller;
@@ -727,6 +734,7 @@ public partial class SkUiSheet : SkUiView, ISkUiKeyHandler
         ((IView)TrackView).Arrange(full);
         _laidOut = size.Width > 0 && size.Height > 0;
         OnTrackArranged(); // also when the track kept its layout: the detents may have moved
+        UpdateCoverage();
     }
 
     /// <summary>Resolves the presentation, the window's insets, the panel's padding and size, and the detents for <paramref name="size"/>.</summary>
@@ -794,6 +802,7 @@ public partial class SkUiSheet : SkUiView, ISkUiKeyHandler
             TrackView.Orientation = ScrollOrientation.Horizontal;
             StripView.Extent = new Size(size.Width + max, size.Height);
         }
+        _panelFrame = frame;
         panel.Layout(frame, padding, grabber);
         ScrimView.ForgetLinks();
     }
@@ -991,6 +1000,68 @@ public partial class SkUiSheet : SkUiView, ISkUiKeyHandler
 
     #endregion
 
+    #region Covered native views
+
+    /// <summary>What the sheet covers may have changed: the overlay layer it shows on freezes the native views under it again.</summary>
+    private void UpdateCoverage() => SurfaceOverlayShowing?.UpdateCoverage();
+
+    /// <summary>
+    /// The track's offset changed: shown further than the band it said it covers (wheel and trackpad scrolling, which never sets the
+    /// track moving), the sheet covers more now.
+    /// </summary>
+    private void OnTrackScrolled()
+    {
+        if (_state != SheetState.Closed && Position > _coveredExtent + SkUiSheetEngine.Tolerance)
+            UpdateCoverage();
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// A modal sheet covers its bounds (its scrim); a sheet that is not covers its panel only: a dialog where it shows (and the slide it
+    /// fades in by), a sheet the band from its edge as far as it shows or is about to (its detent while it opens or is open, its own
+    /// motion's target), and as far as it can open while the user drags or flings it. A closed sheet covers nothing.
+    /// </remarks>
+    internal override void AddOverlayCoverage(List<Rect> rects)
+    {
+        _coveredExtent = double.PositiveInfinity; // nothing more to cover as it moves (closed, not laid out yet, all of it)
+        if (_state == SheetState.Closed || !_laidOut || !_engine.HasGeometry)
+            return;
+        var bounds = SkUiMauiContentView.RootRelativeFrame(this);
+        if (bounds.Width <= 0 || bounds.Height <= 0)
+            return;
+        if (IsModal)
+        {
+            rects.Add(bounds);
+            return;
+        }
+        var panel = _panelFrame;
+        if (_isDialog)
+        {
+            rects.Add(new Rect(bounds.X + panel.X, bounds.Y + panel.Y, panel.Width, panel.Height + DialogSlide));
+            return;
+        }
+        var controller = TrackView.Controller;
+        var extent = Position;
+        if (_state is SheetState.Opening or SheetState.Open)
+            extent = Math.Max(extent, _engine.HeightOf(SelectedDetentIndex));
+        if (_moving)
+            extent = Math.Max(extent, _motionTarget);
+        else if (controller.Dragging || controller.IsCatching || controller.IsMoving)
+            extent = _engine.MaximumHeight;
+        extent = Math.Min(extent, _engine.MaximumHeight);
+        _coveredExtent = extent;
+        if (extent < SkUiSheetEngine.Tolerance)
+            return;
+        rects.Add(_physical switch
+        {
+            SkUiSheetEdgePhysical.Bottom => new Rect(bounds.X + panel.X, bounds.Bottom - extent, panel.Width, extent),
+            SkUiSheetEdgePhysical.Left => new Rect(bounds.X, bounds.Y, extent, bounds.Height),
+            _ => new Rect(bounds.Right - extent, bounds.Y, extent, bounds.Height)
+        });
+    }
+
+    #endregion
+
     #region Modal behaviour
 
     /// <summary>
@@ -1053,6 +1124,7 @@ public partial class SkUiSheet : SkUiView, ISkUiKeyHandler
             EnsureModal();
         else
             LeaveModal();
+        UpdateCoverage(); // the scrim covers all of it; without one, the panel only
     }
 
     private void OnIsDragEnabledChanged()

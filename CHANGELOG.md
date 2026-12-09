@@ -15,6 +15,10 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 
 ### New features
 
+- **Drawn overlays cover hosted native views (1.20 S2):** while an open sheet, a dialog, a `SkUiSheetPopupPresenter` popup or an autocomplete's list covers part of a native view hosted in an `SkUiMauiContentView`, the native view is frozen instead of showing over it. See [SkUiMauiContentView](docs/controls/SkUiMauiContentView.md#how-it-works).
+  - **Frozen:** captured, hidden and drawn as its snapshot under the overlay, so it takes no input; a focused control is unfocused first. One that cannot be captured is hidden. It is live again as soon as nothing covers it.
+  - **What covers:** a modal sheet's scrim covers the whole sheet; a sheet that is not modal covers only its panel (as far as it can open while the user drags it), so a map under a peek sheet stays live outside it; a native view in a sheet is frozen only by an overlay opened over that sheet.
+  - **Limits:** the first form of overlay masks: native views are not clipped around the overlay, and drawn content placed in the page still cannot cover them.
 - **Autocomplete (1.20 U):** `SkUiAutoComplete` and its Core twin `SkUiCoreAutoComplete`, entries that suggest as you type. See [SkUiAutoComplete](docs/controls/SkUiAutoComplete.md).
   - **Suggestions:** the items of `ItemsSource` matching the text (`FilterMode` `StartsWith`, `Contains` or `Custom` with `Filter`; case and accents ignored), shown as `ItemDisplayBinding` (Core: `ItemDisplay`), at most `MaxSuggestions`, from `MinimumPrefixLength` characters; or `SuggestionsProvider(text, token)`, asked `DebounceMilliseconds` after the last keystroke, each call cancelled by the next and a late answer dropped.
   - **The list:** drawn on the field's surface under it (above when there is more room), kept above the soft keyboard and following scrollers; not modal, so the field keeps focus and typing goes on. The match is bold (`HighlightsMatch`); `ItemTemplate` for rows of your own. It closes on a choice, Escape, a press outside, and when the field loses focus. `PopupPresenter` on the control shows it through your popup system instead.

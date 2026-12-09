@@ -325,6 +325,17 @@ internal sealed class SkUiAutoCompleteDropdown(ISkUiAutoCompleteOwner owner)
     internal sealed class Layer : SkUiAbsoluteLayout
     {
         internal override bool HitsSelfAt(Point local) => false;
+
+        /// <inheritdoc />
+        /// <remarks>The list only: the layer lets everything else through.</remarks>
+        internal override void AddOverlayCoverage(List<Rect> rects)
+        {
+            foreach (var child in Children)
+            {
+                if (child is SkUiView { IsVisible: true } view)
+                    view.AddOverlayCoverage(rects);
+            }
+        }
     }
 }
 

@@ -11,4 +11,4 @@ Check the region for these before converting. If one is central to the page (the
 | Third-party controls | Native | `SkUiMauiContentView` or outside the region |
 | Pages, Shell, navigation, toolbar, popups | Stay MAUI | — |
 
-Native islands (`SkUiMauiContentView`) sit above the drawn surface: drawn content cannot cover them, and while their scroller moves they show a snapshot on Android and Windows. Avoid drawn popovers or dropdowns that open over native islands.
+Native islands (`SkUiMauiContentView`) sit above the drawn surface: drawn content in the page cannot cover them, and while their scroller moves they show a snapshot on Android and Windows. Sheets, dialogs, `SkUiSheetPopupPresenter` popups and `SkUiAutoComplete`'s list (drawn on the surface's overlay layer) freeze the native islands they cover as snapshots that take no input (1.20); avoid other drawn popovers that open over native islands.

@@ -90,7 +90,7 @@ The grabber is a button ("Drag handle", `SkUiStrings.SheetGrabberText`) that mov
 
 ## Limits
 
-- Drawn inside its surface: it cannot cover hosted native views (`SkUiMauiContentView`; overlay masks are on the backlog) or native chrome outside the surface (a Shell tab bar, a navigation bar). It covers a drawn bottom bar in the same surface. A surface that is not the whole page (a drawn card among native views) shows its sheets inside that card.
+- Drawn inside its surface. Hosted native views it covers (`SkUiMauiContentView`) are frozen while it does: drawn as snapshots under it, they take no input, and a focused one is unfocused (all of them under a modal sheet's scrim; under one that is not modal, those its panel covers). See [SkUiMauiContentView](SkUiMauiContentView.md#how-it-works). It cannot cover native chrome outside the surface (a Shell tab bar, a navigation bar). It covers a drawn bottom bar in the same surface. A surface that is not the whole page (a drawn card among native views) shows its sheets inside that card.
 - No Core twin: a sheet has to be on the surface root to cover the page, and a Core tree lives inside an `SkUiCoreHost`. Core content goes into a sheet through a host.
 - Lower detents translate the sheet; they do not lay its content out at the detent's height.
 

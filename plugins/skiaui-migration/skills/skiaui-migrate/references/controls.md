@@ -87,7 +87,7 @@ Namespace: `xmlns:sk="clr-namespace:MauiSkiaUi;assembly=MauiSkiaUi"`. Drawn cont
 </sk:SkUiMauiContentView>
 ```
 
-The wrapper is measured and arranged like a drawn view; the native control sits above the surface. Drawn content cannot cover it (a drawn dropdown over a hosted view is hidden behind it). One control per wrapper.
+The wrapper is measured and arranged like a drawn view; the native control sits above the surface. Drawn content in the page cannot cover it (a drawn popover placed in the page is hidden behind it); sheets, dialogs and dropdowns on the surface's overlay layer freeze it as a snapshot under them while they cover it (1.20). One control per wrapper.
 
 ## Every drawn view
 
