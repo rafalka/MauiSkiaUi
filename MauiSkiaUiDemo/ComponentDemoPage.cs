@@ -791,9 +791,9 @@ public abstract class ComponentDemoPage : ContentPage
         bool whole = false, Func<double>? follow = null)
     {
         var slider = new SkUiSlider { Minimum = minimum, Maximum = maximum, Value = initial, MinimumTrackColor = Accent, AutomationId = "Edit" + name };
-        var valueLabel = Caption(initial.ToString("0.##"));
-        Grid.SetColumn(valueLabel, 1);
-        var row = new SkUiGrid { ColumnDefinitions = [new(GridLength.Star), new(new GridLength(48))], ColumnSpacing = 8, Children = { slider, valueLabel } };
+        var (valueEntry, showValue) = ValueEntry(name, slider, whole, allowNull: false);
+        Grid.SetColumn(valueEntry, 1);
+        var row = new SkUiGrid { ColumnDefinitions = [new(GridLength.Star), new(new GridLength(ValueEntryWidth))], ColumnSpacing = 8, Children = { slider, valueEntry } };
         // Out of range or (whole) fractional values are not shown: the slider would clamp or round them and apply that.
         // NaN fails every comparison below: not shown.
         apply = Synced(name, apply, follow ?? skia, native, value =>
@@ -802,7 +802,7 @@ public abstract class ComponentDemoPage : ContentPage
                 && (!whole || Math.Abs(value - Math.Round(value)) < 0.001))
                 slider.Value = value;
         });
-        void Apply(double value) { apply(value); valueLabel.Text = value.ToString("0.##"); }
+        void Apply(double value) { apply(value); showValue(value); }
         slider.ValueChanged += (_, args) =>
         {
             if (whole && args.NewValue != Math.Round(args.NewValue))
@@ -815,6 +815,51 @@ public abstract class ComponentDemoPage : ContentPage
         _resets.Add(() => SetSlider(_numbers[name].Slider, _numbers[name].Initial, Apply));
         _checks.Add((name, () => Math.Abs(skia() - slider.Value) < 0.001 && (native is null || Math.Abs(native() - slider.Value) < 0.001)));
         apply(initial);
+    }
+
+    private const double ValueEntryWidth = 72;
+
+    /// <summary>
+    /// The box beside a number editor's slider: shows the slider's value (<c>show</c>; <c>null</c> shows the placeholder) and
+    /// moves the slider to a value typed in it, on Return or when focus leaves, clamped to the slider's range (which it follows).
+    /// </summary>
+    private static (SkUiNumericEntry Entry, Action<double?> Show) ValueEntry(string name, SkUiSlider slider, bool whole, bool allowNull)
+    {
+        var entry = new SkUiNumericEntry
+        {
+            Minimum = slider.Minimum, Maximum = slider.Maximum, Value = slider.Value, AllowNull = allowNull, Format = "0.##",
+            MaximumDecimalDigits = whole ? 0 : null, HorizontalTextAlignment = TextAlignment.End, VerticalOptions = LayoutOptions.Center,
+            FontSize = 13, FontFamily = DemoFonts.OpenSansRegular, TextColor = Ink, PlaceholderColor = DemoColors.Caption, FillColor = Colors.White,
+            TextPadding = new Thickness(6, 4), HeightRequest = 30, AutomationId = "Edit" + name + "Value"
+        };
+        SemanticProperties.SetDescription(entry, name);
+        // The slider changes its range one end at a time, keeping Minimum <= Maximum (SetNumberInitial): the entry follows each step.
+        slider.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(SkUiSlider.Minimum))
+                entry.Minimum = slider.Minimum;
+            else if (args.PropertyName == nameof(SkUiSlider.Maximum))
+                entry.Maximum = slider.Maximum;
+        };
+        // A value the entry is shown (or rounds, or clamps while its range follows the slider's) is not typed: not applied.
+        var showing = false;
+        entry.ValueChanged += (_, args) =>
+        {
+            if (showing)
+                return;
+            if (args.NewValue is not { } value)
+                Show(slider.Value); // cleared: the slider's value comes back
+            else if (Math.Abs(value - slider.Value) >= 0.001)
+                slider.Value = value; // its ValueChanged applies the value and shows it here
+        };
+        return (entry, Show);
+
+        void Show(double? value)
+        {
+            showing = true;
+            try { entry.Value = value; }
+            finally { showing = false; }
+        }
     }
 
     // Assigning the same Value does not raise ValueChanged; only then apply explicitly.
@@ -876,12 +921,17 @@ public abstract class ComponentDemoPage : ContentPage
         {
             Minimum = minimum, Maximum = maximum, Value = initial, MinimumTrackColor = Accent, IsEnabled = initiallyOn, AutomationId = "Edit" + name
         };
-        var valueLabel = Caption(initiallyOn ? initial.ToString("0.##") : offText);
+        // Off, the entry is empty and disabled, its placeholder the off text.
+        var (valueEntry, showValue) = ValueEntry(name, slider, whole: false, allowNull: true);
+        valueEntry.Placeholder = offText;
+        valueEntry.IsEnabled = initiallyOn;
+        showValue(initiallyOn ? initial : null);
         Grid.SetColumn(slider, 1);
-        Grid.SetColumn(valueLabel, 2);
+        Grid.SetColumn(valueEntry, 2);
         var row = new SkUiGrid
         {
-            ColumnDefinitions = [new(GridLength.Auto), new(GridLength.Star), new(new GridLength(48))], ColumnSpacing = 8, Children = { toggle, slider, valueLabel }
+            ColumnDefinitions = [new(GridLength.Auto), new(GridLength.Star), new(new GridLength(ValueEntryWidth))], ColumnSpacing = 8,
+            Children = { toggle, slider, valueEntry }
         };
         // A value from a preview: unset switches off; a value the slider holds is shown, then switched on (applying it).
         apply = Synced(name, apply, skia, native, value =>
@@ -897,7 +947,7 @@ public abstract class ComponentDemoPage : ContentPage
         void Apply()
         {
             apply(toggle.IsToggled ? slider.Value : null);
-            valueLabel.Text = toggle.IsToggled ? slider.Value.ToString("0.##") : offText;
+            showValue(toggle.IsToggled ? slider.Value : null);
         }
         // The slider's value applies only while on; off, it is kept for the switch.
         void ApplySlider(double value)
@@ -908,7 +958,7 @@ public abstract class ComponentDemoPage : ContentPage
         slider.ValueChanged += (_, args) => ApplySlider(args.NewValue);
         toggle.Toggled += (_, _) =>
         {
-            slider.IsEnabled = toggle.IsToggled;
+            slider.IsEnabled = valueEntry.IsEnabled = toggle.IsToggled;
             Apply();
         };
         AddEditor(name, row);
