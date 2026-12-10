@@ -42,6 +42,11 @@ jobs:
       - name: Check the net10 solution is in sync
         run: python3 scripts/net10_solution.py --check
 
+      # The publish workflow extracts the release notes the same way; a bad heading (an unknown or repeated ###)
+      # would otherwise fail only the release run.
+      - name: Check the changelog's Unreleased section
+        run: python3 scripts/extract-release-notes.py --check CHANGELOG.md
+
       - name: Restore
         run: dotnet restore tests/MauiSkiaUi.Tests/MauiSkiaUi.Tests.csproj
 

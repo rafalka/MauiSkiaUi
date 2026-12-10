@@ -154,12 +154,12 @@ No second layout for the skeleton: while `IsLoading` is true, the still-empty li
 | Area | Types |
 | --- | --- |
 | Hosts & layout | `SkUiContentView`, `SkUiLayout`, `SkUiGrid`, stacks, `SkUiAbsoluteLayout`, `SkUiFlexLayout`, `SkUiBorder`; `SkUiDragger`, `SkUiGridSplitter`, `SkUiWrapLayout`, `SkUiTileLayout`, shrink stacks, `SkUiHorizontalAlignStackLayout` |
-| Scrolling & lists | `SkUiScrollView`, `SkUiRefreshView`, `SkUiCollectionView`, `SkUiCarouselView`, `SkUiIndicatorView`, `SkUiTabView`, `SkUiSwipeView`, virtual stacks |
-| Text & chrome | `SkUiLabel`, `SkUiButton`, `SkUiImage`, `SkUiImageButton`, `SkUiAvatarView`, `SkUiActivityIndicator`, `SkUiProgressBar` |
-| Toggles & values | `SkUiSwitch`, `SkUiCheckBox`, `SkUiRadioButton`, `SkUiSegmentedControl`, `SkUiSlider`, `SkUiStepper` |
-| Text input | `SkUiEntry`, `SkUiEditor`, `SkUiSearchBar`, `SkUiNumericEntry` / `SkUiNumericEntry<T>` |
-| Pickers | `SkUiPicker`, `SkUiMultiColumnPicker`, `SkUiDatePicker`, `SkUiTimePicker`, `SkUiDateTimePicker` |
-| Content & loading | `SkUiContentPresenter`, `SkUiAlternateContentView`, `SkUiExpander`, `SkUiStateContainer`, `SkUiShimmer` |
+| Scrolling & lists | `SkUiScrollView`, `SkUiRefreshView`, `SkUiCollectionView`, `SkUiCarouselView`, `SkUiIndicatorView`, `SkUiTabView`, `SkUiSwipeView`, virtual stacks (vertical and horizontal) |
+| Text & chrome | `SkUiLabel`, `SkUiButton`, `SkUiImage`, `SkUiImageButton`, `SkUiAvatarView`, `SkUiActivityIndicator`, `SkUiProgressBar`, `SkUiProgressRing`, `SkUiStackedBar`, `SkUiChip` / `SkUiChipGroup`, `SkUiBadge` (on any view) |
+| Toggles & values | `SkUiSwitch`, `SkUiCheckBox`, `SkUiRadioButton`, `SkUiSegmentedControl`, `SkUiSlider`, `SkUiRangeSlider`, `SkUiRating`, `SkUiStepper` |
+| Text input | `SkUiEntry`, `SkUiEditor`, `SkUiSearchBar`, `SkUiNumericEntry` / `SkUiNumericEntry<T>`, `SkUiAutoComplete` |
+| Pickers | `SkUiPicker`, `SkUiMultiColumnPicker`, `SkUiDatePicker`, `SkUiTimePicker`, `SkUiDateTimePicker`, `SkUiDateRangePicker`, `SkUiCalendar` |
+| Content & loading | `SkUiContentPresenter`, `SkUiAlternateContentView`, `SkUiExpander`, `SkUiStateContainer`, `SkUiShimmer`, `SkUiSheet` |
 | Shapes | `SkUiBox` (BoxView), MAUI's shapes with brushes, dashes and stretch: `SkUiEllipse`, `SkUiLine`, `SkUiRectangle`, `SkUiRoundRectangle`, `SkUiPath`, `SkUiPolygon`, `SkUiPolyline`; `SkUiBorder.StrokeShape` takes any of them |
 | Native overlay | `SkUiMauiContentView` (WebView, maps, …) |
 
@@ -168,9 +168,9 @@ No second layout for the skeleton: while `IsLoading` is true, the still-empty li
 | Area | Types |
 | --- | --- |
 | Bridge | `SkUiCoreHost` |
-| Layouts | `SkUiCoreAbsoluteLayout`, stacks, overlay, `SkUiCoreGrid` / `SkUiCoreTable`, wrap and shrink layouts, `SkUiCoreContentView` / `SkUiCoreBorder`, `SkUiCoreScrollView` |
-| Controls | `SkUiCoreLabel`, `SkUiCoreButton`, toggles, `SkUiCoreSlider`, `SkUiCoreProgressBar`, image / image button, `SkUiCoreAvatar`, activity indicator, shapes, `SkUiCoreShimmer`, `SkUiCoreSegmentedControl`, `SkUiCoreTabView`, `SkUiCoreCarouselView`, `SkUiCoreIndicatorView` |
-| Text input & pickers | `SkUiCoreEntry` / `SkUiCoreEditor` / `SkUiCoreSearchBar` / `SkUiCoreNumericEntry` / `SkUiCoreStepper`; `SkUiCorePicker`, `SkUiCoreMultiColumnPicker`, `SkUiCoreDatePicker`, `SkUiCoreTimePicker`, `SkUiCoreDateTimePicker` |
+| Layouts | `SkUiCoreAbsoluteLayout`, stacks, overlay, `SkUiCoreGrid` / `SkUiCoreTable`, wrap and shrink layouts, `SkUiCoreContentView` / `SkUiCoreBorder`, `SkUiCoreScrollView`, `SkUiCoreVirtualStackLayout` |
+| Controls | `SkUiCoreLabel`, `SkUiCoreButton`, toggles, `SkUiCoreSlider`, `SkUiCoreProgressBar`, image / image button, `SkUiCoreAvatar`, activity indicator, shapes, `SkUiCoreShimmer`, `SkUiCoreSegmentedControl`, `SkUiCoreTabView`, `SkUiCoreCarouselView`, `SkUiCoreIndicatorView`, `SkUiCoreRangeSlider`, `SkUiCoreRating`, chips, progress ring, stacked bar, `SkUiCoreBadge`, `SkUiCoreSheet` (shown over a surface) |
+| Text input & pickers | `SkUiCoreEntry` / `SkUiCoreEditor` / `SkUiCoreSearchBar` / `SkUiCoreNumericEntry` / `SkUiCoreStepper` / `SkUiCoreAutoComplete`; `SkUiCorePicker`, `SkUiCoreMultiColumnPicker`, `SkUiCoreDatePicker`, `SkUiCoreTimePicker`, `SkUiCoreDateTimePicker`, `SkUiCoreDateRangePicker`, `SkUiCoreCalendar` |
 
 Per-control guides (behavior vs MAUI, XAML samples, limits): **[docs/controls/](docs/controls/README.md)** · Core overview: **[docs/controls/SkUiCore.md](docs/controls/SkUiCore.md)**.
 

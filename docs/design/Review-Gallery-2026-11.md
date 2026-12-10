@@ -3,7 +3,7 @@
 A record of what putting SkiaUi next to native MAUI controls in the .NET MAUI Gallery showed, with the fixes SkiaUi needs
 and the ideas the SkiaUi demo can take from the gallery. Written on 29 November 2026 against SkiaUi.Maui 1.18.0. It is
 input for the [roadmap](Roadmap.md): an agent or maintainer decides which items go into which release, and records the
-decision there or in a release plan. The statuses below are those of the PR that acted on it ([#156](https://github.com/rafalka/MauiSkiaUi/pull/156), 30 November 2026, decision D14 of the [1.19 plan](ImplementationPlan-1.19.md)); later progress is tracked there and in the roadmap, not here.
+decision there or in a release plan. The statuses below are those of the PR that acted on it ([#156](https://github.com/rafalka/MauiSkiaUi/pull/156), 30 November 2026, decision D14 of the [1.19 plan](../archive/ImplementationPlan-1.19.md)); later progress is tracked there and in the roadmap, not here.
 
 ## Context
 
@@ -46,7 +46,7 @@ dates in the wrong format, a slider thumb in the wrong color, a selection mode t
 Sizes follow the release plans: S is one step, M is a few steps in one release, L is a release of its own.
 
 Already planned, so not proposed again here: color schemes per tree, scheme defaults resolved when painting, following
-the OS accent ([1.19 plan, phase C](ImplementationPlan-1.19.md)). G4 and G9 build on that phase and should be scheduled
+the OS accent ([1.19 plan, phase C](../archive/ImplementationPlan-1.19.md)). G4 and G9 build on that phase and should be scheduled
 with or after it.
 
 ## Fixed on the branch (G1, G2)
@@ -85,7 +85,7 @@ with or after it.
 
 ## Bugs and parity
 
-G3, G6 and G7 were fixed on the branch (1.19 steps A4 to A6), G4 and G9 are planned in 1.19, G5, G8 and G10 are on the backlog. The sections keep the findings as written; how each was done is in the [1.19 plan](ImplementationPlan-1.19.md) (D14).
+G3, G6 and G7 were fixed on the branch (1.19 steps A4 to A6), G4 and G9 are planned in 1.19, G5, G8 and G10 are on the backlog. The sections keep the findings as written; how each was done is in the [1.19 plan](../archive/ImplementationPlan-1.19.md) (D14).
 
 ### G3: date and time text ignores the Apple region override and 24-hour setting
 

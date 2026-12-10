@@ -2,7 +2,7 @@
 
 **Goal:** a dot, a count or a short text, later an icon, drawn at a corner or edge of any drawn view, on both layers, so an app doesn't have to subclass a control or stack a second view over it. Requested for buttons in [issue #162](https://github.com/rafalka/MauiSkiaUi/issues/162). This design covers any `SkUiView` and any `SkUiCoreNode`.
 
-**Status:** phase 1 built on 1 December 2026 for 1.19 ([1.19 plan, D15 and phase E](ImplementationPlan-1.19.md#phase-e-badges-d15)); phase 2 comes later. B1, attached properties on the SkUi layer, was decided on 1 December 2026. The current state below was surveyed in the code on 1 December 2026, before the build. Where the build differs from the proposal, this page says what was built (placement, bounds, the text color). User documentation: [SkUiBadge.md](../controls/SkUiBadge.md).
+**Status:** phase 1 built on 1 December 2026 and shipped in 1.19.0 ([1.19 plan, D15 and phase E](../archive/ImplementationPlan-1.19.md#phase-e-badges-d15)); phase 2 comes later. B1, attached properties on the SkUi layer, was decided on 1 December 2026. The current state below was surveyed in the code on 1 December 2026, before the build. Where the build differs from the proposal, this page says what was built (placement, bounds, the text color). User documentation: [SkUiBadge.md](../controls/SkUiBadge.md).
 
 ## Current state
 

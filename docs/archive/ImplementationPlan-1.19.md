@@ -2,16 +2,16 @@
 
 **Goal:** what 1.19 ships after it was cut down on 1 December 2026:
 
-- **Parity and guards** (phase A, done 28–30 November 2026, in 1.19.0-Prerelease01): the MAUI 11 members still missing; validation of every enum property; a test that keeps the Core layer to [FR-C1](Requirements.md#core-layer-fr-c); the gallery findings' date and time text, `RotationX` / `RotationY` and `SkUiStackLayout`.
+- **Parity and guards** (phase A, done 28–30 November 2026, in 1.19.0-Prerelease01): the MAUI 11 members still missing; validation of every enum property; a test that keeps the Core layer to [FR-C1](../design/Requirements.md#core-layer-fr-c); the gallery findings' date and time text, `RotationX` / `RotationY` and `SkUiStackLayout`.
 - **Colors** (phase C; C1–C3 done 1 December 2026):
   - Scheme defaults resolved when painting, on both layers, so trees made before a dark-mode switch follow it.
   - Opt-in tracking of the OS theme; the platform accent and Android dynamic color; color schemes per tree.
-- **Badges on any drawn view** (phase E, [issue #162](https://github.com/rafalka/MauiSkiaUi/issues/162)): a dot, a count or a short text at a corner or edge of any `SkUiView` or Core node, drawn outside the view's clips. Design: [Badges.md](Badges.md).
-- **Gallery findings** ([Review-Gallery-2026-11.md](Review-Gallery-2026-11.md), added 30 November 2026): date and time text as the platform formats it, `RotationX` / `RotationY`, a stack whose orientation changes, `null` colors meaning the look's default, and the two fixes already made (MAUI's 14 pt default text on Apple, rounded surface roots).
+- **Badges on any drawn view** (phase E, [issue #162](https://github.com/rafalka/MauiSkiaUi/issues/162)): a dot, a count or a short text at a corner or edge of any `SkUiView` or Core node, drawn outside the view's clips. Design: [Badges.md](../design/Badges.md).
+- **Gallery findings** ([Review-Gallery-2026-11.md](../design/Review-Gallery-2026-11.md), added 30 November 2026): date and time text as the platform formats it, `RotationX` / `RotationY`, a stack whose orientation changes, `null` colors meaning the look's default, and the two fixes already made (MAUI's 14 pt default text on Apple, rounded surface roots).
 
 **Moved to 1.20** on 1 December 2026 ([ImplementationPlan-1.20.md](ImplementationPlan-1.20.md)): the device pass (phase 0), range slider and rating (R), autocomplete (U), the pickers' tokens as chips (T), the virtual stack (L) and the sheet finished (S), with their decisions (D2–D4, D10–D12). They keep their numbers there.
 
-**Status:** proposed 28 November 2026; the gallery findings (D14) added 30 November 2026; re-scoped to colors and badges on 1 December 2026 (D1, D15). The decisions below are to be agreed before their phase starts. Current state of each area: surveyed in the code on 28 November 2026, badges on 1 December 2026 (sizes and touch points under each phase).
+**Status:** released in 1.19.0 (2 December 2026), with a fix in 1.19.1 (3 December 2026); what moved on is in the [1.20 plan](ImplementationPlan-1.20.md), and the device checks left open are on the [verification backlog](../design/Roadmap.md#verification-backlog). Before release: proposed 28 November 2026; the gallery findings (D14) added 30 November 2026; re-scoped to colors and badges on 1 December 2026 (D1, D15). The decisions below are to be agreed before their phase starts. Current state of each area: surveyed in the code on 28 November 2026, badges on 1 December 2026 (sizes and touch points under each phase).
 
 ## Decisions
 
@@ -41,7 +41,7 @@
   - Nothing but `SkUiCoreHost` (the bridge) derives from `BindableObject` or `Element`.
   - Every `Microsoft.Maui.Controls` type in a public or protected signature is on an allow-list with a reason.
     - **Values, enums and event args MAUI defines:** `FontAttributes`, `DataTemplate`, `StackOrientation`, `LayoutAlignment`, the scroll and snap enums, `PenLineCap`, `ValueChangedEventArgs`, … (allowed by FR-C1; one joins the list when the Core API first uses it).
-    - **Classes that stretch FR-C1:** `ImageSource` (segment and tab icons), `Brush` (`SkUiCorePicker.SelectionBackground`), `Style` (`CalendarStyle` on the Core date pickers) and `Button.ButtonContentLayout`; the test found two more SkUi\* types that derive from Controls types: `SkUiPickerColumn` (`SkUiCoreMultiColumnPicker`'s columns, an `Element`) and `SkUiScrollView` (an `SkUiCoreScrollBar` constructor). They are allowed in 1.x; replacements go to [Held for 2.0](Roadmap.md#held-for-20), as changing them breaks callers.
+    - **Classes that stretch FR-C1:** `ImageSource` (segment and tab icons), `Brush` (`SkUiCorePicker.SelectionBackground`), `Style` (`CalendarStyle` on the Core date pickers) and `Button.ButtonContentLayout`; the test found two more SkUi\* types that derive from Controls types: `SkUiPickerColumn` (`SkUiCoreMultiColumnPicker`'s columns, an `Element`) and `SkUiScrollView` (an `SkUiCoreScrollBar` constructor). They are allowed in 1.x; replacements go to [Held for 2.0](../design/Roadmap.md#held-for-20), as changing them breaks callers.
 - **D8 Scheme defaults are resolved when painting, on both layers.**
   - **What changes:** a color whose default is a scheme token (21 copies in 13 Core files; 17 field initializers, 18 `defaultValueCreator`s and 3 `Default*Color` overrides on the SkUi\* layer) is stored as "not set" and read through `?? SkUiColors.X` where it is used. The refresh indicator and the scroll bar already do this.
   - **What callers see:**
@@ -62,9 +62,9 @@
   - **Why 2.0:** it removes every instance setter (~2,190), a binary break, and forwarding shims cannot soften it: an instance method is bound before any extension, so a shim would bring the old return types back. Subclasses that call `SetX(…)` without `this.` also stop compiling.
   - **1.x until then:** today's pattern, new controls included, so 2.0 converts one shape.
   - **Evidence:** a pilot converted the Core label family ([#152](https://github.com/rafalka/MauiSkiaUi/pull/152), closed unmerged): chains keep their types, no perf change, 0 trim/AOT warnings, 55 removed members per framework in the API check.
-  - **Plan, rules and pitfalls:** [ImplementationPlan-2.0-FluentSetters.md](ImplementationPlan-2.0-FluentSetters.md).
+  - **Plan, rules and pitfalls:** [ImplementationPlan-2.0-FluentSetters.md](../design/ImplementationPlan-2.0-FluentSetters.md).
 
-- **D14 The gallery findings** ([Review-Gallery-2026-11.md](Review-Gallery-2026-11.md); assessed against the code on 30 November 2026). Every finding holds; two details of the review are corrected below.
+- **D14 The gallery findings** ([Review-Gallery-2026-11.md](../design/Review-Gallery-2026-11.md); assessed against the code on 30 November 2026). Every finding holds; two details of the review are corrected below.
   - **Fixed (G1, G2, G13):** `IosSkUiLook.DefaultFontSize` is 14, as MAUI's native text (`UIFont.SystemFontSize`); a surface root is cleared with its color only when its fill is its whole rectangle and it sets no `Clip`. The check builds the root's outline, so `SkUiFrameRenderer` runs it only on frames that change the root's own content or props, not on every frame (a scroll). G13's two cases (a brush set in code on a rounded box root, borders sharing a `RoundRectangle`) have headless tests; the gallery's own check runs in 1.20's phase 0.
   - **In 1.19:**
     - **A4, date and time text from the platform (G3, M):** the culture's standard formats are formatted by the platform where .NET ignores the user's settings: Apple's region override and 24-hour setting, Android's 24-hour setting. Custom formats stay .NET's.
@@ -74,18 +74,18 @@
     - **C3 reads the Android app theme's `colorPrimary` (G9)** when the OS has no dynamic color, as native controls do.
     - **The gallery's checks (G1, G9, G13)** went with phase 0 to [1.20](ImplementationPlan-1.20.md#phase-0-device-pass-d12-m).
   - **Not in 1.19:**
-    - **G5, collection view selection types:** MAUI's `SelectionChangedEventArgs` constructors are internal, so the review's "derive from MAUI's args" cannot work; the 2.0 change is already [held](Roadmap.md#held-for-20). A 1.x converter for bindings goes to the backlog.
+    - **G5, collection view selection types:** MAUI's `SelectionChangedEventArgs` constructors are internal, so the review's "derive from MAUI's args" cannot work; the 2.0 change is already [held](../design/Roadmap.md#held-for-20). A 1.x converter for bindings goes to the backlog.
     - **G8, an empty optional date:** SkiaUi shows `Placeholder` (else `Title`) by design; what MAUI 11 shows per platform is checked and the migration guide says how to get today instead (backlog).
     - **G10, shadows past the surface edge:** a design question (the native view would grow by the shadow's extent); backlog.
     - **Demo ideas D1 to D7:** backlog, except D7's culture switch, which A4's gallery check needs.
     - **G11, G12 (tooling):** fixed outside the release: the audit script reads .NET 11 XAML without `xmlns` declarations, and the DevFlow asset's reflection carries its trim suppression.
 
-- **D15 Badges on any drawn view** ([Badges.md](Badges.md), [issue #162](https://github.com/rafalka/MauiSkiaUi/issues/162); planned for 1.19 on 1 December 2026).
+- **D15 Badges on any drawn view** ([Badges.md](../design/Badges.md), [issue #162](https://github.com/rafalka/MauiSkiaUi/issues/162); planned for 1.19 on 1 December 2026).
   - **API:** `SkUiBadge` attached properties on any `SkUiView` (decided 1 December 2026: they cost nothing on views without a badge, bind against the host's context and work in styles) and a `SkUiCoreBadge` object on any Core node, with `SetBadgeText`-style shortcuts. Badges.md's decisions B1–B7 hold for the rest: one badge per view, no effect on layout, the look draws it, the tab view, chip and avatar keep their badges.
   - **Rendering:** a third recorded picture per node, the adornment, drawn after the node's clips are lifted and inside its transform and opacity, with its own dirty flag; the badge's rectangle joins the node's overflow and its opacity layer.
   - **Colors:** `SkUiColorScheme.BadgeBackground` (default `Error`, the tab badge's color today) and `BadgeForeground`, resolved when painting as phase C's colors are.
   - **In 1.19:** text and dot badges, placement, anchors, screen readers, both layers (Badges.md's phase 1). **Not in 1.19:** icons, `Count` / `MaxCount`, motion, a per-badge painter, several badges per view, the tab view and chip moving onto the shared drawing (its phase 2), unless the open questions move `Count` up.
-  - **Open before E2:** the cap on font scaling and whether `Count` comes in phase 1 ([Badges.md, open questions](Badges.md#open-questions)).
+  - **Open before E2:** the cap on font scaling and whether `Count` comes in phase 1 ([Badges.md, open questions](../design/Badges.md#open-questions)).
 
 ## Phase A: parity and guards (done, in 1.19.0-Prerelease01)
 
@@ -135,11 +135,11 @@
 
 ## Phase E: badges (D15)
 
-The steps of [Badges.md's phase 1](Badges.md#phase-1-the-engine-and-text-badges), sized there.
+The steps of [Badges.md's phase 1](../design/Badges.md#phase-1-the-engine-and-text-badges), sized there.
 
 **Built 1 December 2026** (branch `feature/badges`): E1–E5 with their headless checks (`BadgeTests`), and E6's docs, gallery page and leak scenario (`BadgesShown`). Checked on Mac Catalyst and an Android emulator (API 36): the gallery page's corners, clipping, text fit, right to left and editors. Bench (`skui-badged-buttons`, new; headless against the commit before): views without badges within noise; 1,000 badged buttons record in 8.4 ms instead of 4.0 ms without badges, and new counts on all of them take 7.6 ms, recording the 1,000 badges alone. Added during the build: the `Text` anchor (a badge just after a wide button's centered text). `Count` (open question 3) stays in phase 2. Windows checked on 2 December 2026 (the gallery page's corners, clipping, text fit, a new count on both layers). Still open: the phones, right to left and large text on Windows, and Narrator (verification backlog).
 
-- **E1 Adornment pass (M):** `ISkUiRenderable.HasAdornment` / `RecordAdornment`, the `Adornment` picture in the recorder and compositor (drawn after `DrawBody` restores the clips), `SkUiRenderDirty.Adornment`, the overflow and `LayerBounds`; [RenderingPipeline.md](RenderingPipeline.md) gains the pass. *Check:* a pill past a `ClipToBounds` corner, under `Opacity` < 1 and through a circular `ClipPath` is drawn; it is not in the node's shadow; a node just off screen with its badge on screen is drawn; a badge change records the adornment only; a reset releases it; `RenderAllocationTests` unchanged.
+- **E1 Adornment pass (M):** `ISkUiRenderable.HasAdornment` / `RecordAdornment`, the `Adornment` picture in the recorder and compositor (drawn after `DrawBody` restores the clips), `SkUiRenderDirty.Adornment`, the overflow and `LayerBounds`; [RenderingPipeline.md](../design/RenderingPipeline.md) gains the pass. *Check:* a pill past a `ClipToBounds` corner, under `Opacity` < 1 and through a circular `ClipPath` is drawn; it is not in the node's shadow; a node just off screen with its badge on screen is drawn; a badge change records the adornment only; a reset releases it; `RenderAllocationTests` unchanged.
 - **E2 `SkUiBadge` (M):** the attached properties with validation, `SkUiBadgeState` (measure, placement, text layout), the look's members and `DrawBadge`, the scheme's two colors. *Check:* `EnumValidationTests`, each alignment and overhang against expected rectangles, right to left, font scaling, a scheme switch repaints (as `PaintTimeColorTests`), `Style` setters and an implicit style, an `int` binding.
 - **E3 Core twin (S):** `SkUiCoreBadge`, `SetBadge` and the shortcuts. *Check:* `TwinParityTests` pairs it; a Core and an SkUi\* badge draw the same pixels.
 - **E4 Anchors (S):** `GetBadgeAnchor` on both layers; `Image` on buttons, image buttons and chips. *Check:* a badge on a button with an image and text sits on the image, in both directions.
@@ -151,11 +151,11 @@ The steps of [Badges.md's phase 1](Badges.md#phase-1-the-engine-and-text-badges)
 Each phase updates:
 
 - **Its control pages:** a new page for badges; the button, image button and chip pages link to it.
-- **Design docs:** [ColorScheme.md](ColorScheme.md) (D8, D9, the badge colors), [RenderingPipeline.md](RenderingPipeline.md) (the adornment pass), [ControlLook.md](ControlLook.md) (the badge painter), [Accessibility.md](Accessibility.md) (badges in names), [Requirements.md](Requirements.md) (FR-C1); [Badges.md](Badges.md) becomes the design as built.
+- **Design docs:** [ColorScheme.md](../design/ColorScheme.md) (D8, D9, the badge colors), [RenderingPipeline.md](../design/RenderingPipeline.md) (the adornment pass), [ControlLook.md](../design/ControlLook.md) (the badge painter), [Accessibility.md](../design/Accessibility.md) (badges in names), [Requirements.md](../design/Requirements.md) (FR-C1); [Badges.md](../design/Badges.md) becomes the design as built.
 - **Release notes:** the changelog under `## Unreleased`.
 - **Migration:** [Migration.md](../Migration.md) and the migration skills (`LongPressGestureRecognizer`, `BoxView.Fill`, `Editor.ReturnCommand`; vendor badge views and the "overlay a second view" pattern mapped onto `SkUiBadge`).
 - **Demo:** gallery pages next to the MAUI controls.
-- **Status pages:** [Roadmap.md](Roadmap.md).
+- **Status pages:** [Roadmap.md](../design/Roadmap.md).
 
 ## Order and sizes
 
@@ -173,7 +173,7 @@ Each phase updates:
 - Moved to [1.20](ImplementationPlan-1.20.md): the device pass, range slider and rating, autocomplete, the pickers' tokens as chips, the virtual stack and the sheet finished.
 - Badges' phase 2 (icons, `Count`, motion, several badges, the tab view and chip on the shared drawing).
 - The charts package (F4), Lottie (F8), the data grid (F9), backdrop blur (F10), full SVG.
-- A source generator for the twins: declined after 1.18 ([D3](ImplementationPlan-PerformanceAndControls.md#decisions) of the review plan).
+- A source generator for the twins: declined after 1.18 ([D3](../design/ImplementationPlan-PerformanceAndControls.md#decisions) of the review plan).
 - Replacing `ImageSource`, `Brush`, `Style` and `ButtonContentLayout` in the Core API: 2.0.
 
 ## Verification

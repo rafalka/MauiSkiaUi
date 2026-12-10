@@ -30,7 +30,7 @@ Version format: `X.Y.Z`, or `X.Y.Z-PrereleaseNN` with a two-digit `NN`. `Version
 
 ## Changelog
 
-Write entries under `## Unreleased` at the top of [CHANGELOG.md](../CHANGELOG.md), grouped under `### New features`, `### Breaking changes`, `### Fixes` and `### Other` (other headings are refused). Releasing renames that section to the new version and opens a new empty `## Unreleased` above it, so nobody needs to know the next version number while working. A release whose `## Unreleased` has no entries is refused.
+Write entries under `## Unreleased` at the top of [CHANGELOG.md](../CHANGELOG.md), grouped under `### New features`, `### Breaking changes`, `### Fixes` and `### Other` (other headings, a heading twice and headings out of this order are refused; CI checks `## Unreleased` on every push with `scripts/extract-release-notes.py --check CHANGELOG.md`, so a release does not find it first). Releasing renames that section to the new version and opens a new empty `## Unreleased` above it, so nobody needs to know the next version number while working. A release whose `## Unreleased` has no entries is refused.
 
 [`scripts/extract-release-notes.py`](../scripts/extract-release-notes.py) turns the section into release notes:
 
@@ -57,8 +57,6 @@ The workflow then:
 3. After the `nuget.org` environment gate (where reviewers approve, if required), commits `Release <version>` on top of the dispatch commit and pushes it together with the tag `v<version>` (`git push --atomic`). A stable release from `devel` pushes `master` to the same commit in that push, as a fast-forward (never forced). If a branch moved since the run started, the push is rejected and nothing is published or tagged: run it again.
 4. Pushes the package to nuget.org (Trusted Publishing), then creates the GitHub release `v<version>` with the notes and the package. Prereleases are marked as such. GitHub adds the source code (zip and tar.gz) to every release.
 5. Builds the demo and samples apps from the tag ([demo-publish.yml](../.github/workflows/demo-publish.yml)) and attaches them to the release: `SkiaUi-Demo-<version>-android-arm64.apk`, `SkiaUi-Demo-<version>-maccatalyst.zip`, and the same for `SkiaUi-Samples`. This runs after the package is published, so a failed app build does not hold it back: run **Demo publish** with `release_tag` = `v<version>` to attach them again. The same run attaches apps to an older release.
-
-**Before 1.8.0:** the open items in the [1.8 plan's status](archive/ImplementationPlan-1.8.md#status) hold back this release: the iPhone 8 and Windows, app sizes, the LaTeX depth on those devices, and a screen reader pass. Its two packages are new ids on nuget.org, so a [Trusted Publishing](#setup) policy must cover them first. Remove this paragraph when they are done.
 
 **Dry run:** computes the version and packs, but doesn't commit, tag, push to nuget.org or create a release. The packages are uploaded as workflow artifacts.
 

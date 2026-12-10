@@ -1,6 +1,6 @@
 # SkiaUi 2.0 implementation plan: fluent setters as generic extension members
 
-**Goal:** every fluent `SetX` returns the receiver's own type, also on an app's subclass, without `public new` wrappers. Decision [D13 of the 1.19 plan](ImplementationPlan-1.19.md#decisions), accepted for 2.0 on 28 November 2026.
+**Goal:** every fluent `SetX` returns the receiver's own type, also on an app's subclass, without `public new` wrappers. Decision [D13 of the 1.19 plan](../archive/ImplementationPlan-1.19.md#decisions), accepted for 2.0 on 28 November 2026.
 
 **Status:** accepted, not started. It is a 2.0 change: it removes every instance setter (a binary break), so 1.x keeps today's pattern, new 1.x controls included, and 2.0 converts one consistent shape.
 

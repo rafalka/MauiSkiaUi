@@ -47,14 +47,6 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 
 - **Picker token template (1.20 T2):** `SkUiPicker.TokenTemplate` shows drawn views of the app's in each token (`SelectedItemsDisplay="Tokens"`) instead of its text, bound to its item (a `DataTemplateSelector` picks per item), inside the token's chip and before its ×; the token is as wide as the views. The ×, Backspace and "+N" work as before. See [SkUiPicker](docs/controls/SkUiPicker.md#several-choices).
 
-### Other
-
-- **Picker tokens are input chips (1.20 T1):** with `SelectedItemsDisplay="Tokens"` each chosen item is drawn as an input chip, with the look's chip padding, corner radius, outline and × (`SkUiLook.DrawChip`, `ChipPainter`, `DrawChipCore`), so a look styles tokens and chips at once. Tokens are outlined instead of filled with the popup highlight color, and a little wider (the chip's padding and × room). See [SkUiPicker](docs/controls/SkUiPicker.md#several-choices).
-  - **Obsolete:** `SkUiLook.PickerTokenPainter`, `DrawPickerToken`, `DrawPickerTokenCore` and `SkUiPickerTokenPaint`, to go in 2.0. A look that sets or overrides them still draws its own tokens.
-- **Demo: the release's pages first:** the demo opens on "New in 1.20", the component pages new or changed in the release with what changed (an entry's `ChangedIn` and `Changes` in `ComponentDemos.cs`, matched to the library's major and minor version). A release with none yet starts on the first gallery, as before.
-- **Demo: typed numbers in the editors:** the value beside a number editor's slider is a numeric entry: a value typed there moves the slider on Return or when focus leaves, within its range.
-- **Demo: search starts focused:** the search page focuses its query field each time it shows.
-
 ### Fixes
 
 - **Core tab view and carousel moved to another parent:** the controls in their panes and cells now learn of the move (a new animation clock, the scrollers they are under now), as controls in Core panels and content views do; before, a Core list in a tab pane kept following the scrollers of its first place.
@@ -63,6 +55,11 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 
 ### Other
 
+- **Picker tokens are input chips (1.20 T1):** with `SelectedItemsDisplay="Tokens"` each chosen item is drawn as an input chip, with the look's chip padding, corner radius, outline and × (`SkUiLook.DrawChip`, `ChipPainter`, `DrawChipCore`), so a look styles tokens and chips at once. Tokens are outlined instead of filled with the popup highlight color, and a little wider (the chip's padding and × room). See [SkUiPicker](docs/controls/SkUiPicker.md#several-choices).
+  - **Obsolete:** `SkUiLook.PickerTokenPainter`, `DrawPickerToken`, `DrawPickerTokenCore` and `SkUiPickerTokenPaint`, to go in 2.0. A look that sets or overrides them still draws its own tokens.
+- **Demo: the release's pages first:** the demo opens on "New in 1.20", the component pages new or changed in the release with what changed (an entry's `ChangedIn` and `Changes` in `ComponentDemos.cs`, matched to the library's major and minor version). A release with none yet starts on the first gallery, as before.
+- **Demo: typed numbers in the editors:** the value beside a number editor's slider is a numeric entry: a value typed there moves the slider on Return or when focus leaves, within its range.
+- **Demo: search starts focused:** the search page focuses its query field each time it shows.
 - **Demo: previews at their own height:** a component page shows its control at the height it sizes itself to (`HeightRequest` -1), and the preview area grows with it (a several-choices picker's tokens wrapping); scrollers, carousels and tab views fill the preview area, which the splitter under it resizes. A switch beside the `HeightRequest` and `WidthRequest` sliders sets a fixed size within the page's range; Reset returns to how the page started.
 - **Demo: color editors:** transparent, white, light gray, dark gray and black come first, then the page's initial color and the samples (no color twice). The pages of controls that show text have an editor for each of its colors (`TextColor`, `PlaceholderColor`, `TitleColor`, selected and header text colors); a color that the look gives while unset starts at the look's, with a first "Look" swatch to unset it again. The preview area is a very light yellow, so a control's white or transparent fill shows.
 

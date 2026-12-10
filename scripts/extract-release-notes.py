@@ -11,6 +11,9 @@ A section without ``###`` subsections (versions up to 1.0.0-Prerelease07) is wri
 
 ``--unreleased-ref <branch>`` uses ``## Unreleased`` when the version has no section yet (a manual pack of a version
 that is not released, which only publishing names), linking to it on that branch.
+
+``--check`` only validates ``## Unreleased`` (CI): its subsections and bullets, as a release would read them. An
+empty section passes (a release opens one).
 """
 
 from __future__ import annotations
@@ -150,15 +153,45 @@ def plain_text(markdown: str) -> str:
     return text.replace("**", "").replace("__", "").replace("`", "")
 
 
+def check_unreleased(markdown: str) -> None:
+    if not has_section(markdown, UNRELEASED):
+        raise SystemExit(f"No changelog section '## {UNRELEASED}'")
+    lines = markdown.splitlines()
+    start = next(i + 1 for i, line in enumerate(lines) if line.strip() == f"## {UNRELEASED}")
+    body = "\n".join(next((lines[start:start + n] for n, line in enumerate(lines[start:]) if line.startswith("## ")),
+                          lines[start:])).strip()
+    if not body:
+        print(f"'## {UNRELEASED}' is empty")
+        return
+    groups = subsections(body)
+    if groups is None:
+        raise SystemExit(f"'## {UNRELEASED}' has no ### subsections; use: {', '.join(SUBSECTIONS)}")
+    for lines_of in groups.values():
+        bullets(lines_of)
+    names = list(groups)
+    if names != sorted(names, key=SUBSECTIONS.index):
+        raise SystemExit(f"Changelog subsections out of order: {', '.join(names)}; use: {', '.join(SUBSECTIONS)}")
+    feature_count = len(bullets(groups.get(FEATURES, [])))
+    print(f"'## {UNRELEASED}' is valid: {', '.join(names)} ({feature_count} new features)")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("version")
-    parser.add_argument("changelog", type=Path)
-    parser.add_argument("output", type=Path)
+    parser.add_argument("--check", action="store_true", help=f"only validate '## {UNRELEASED}' (CHANGELOG as the one argument)")
+    parser.add_argument("version", nargs="?")
+    parser.add_argument("changelog", type=Path, nargs="?")
+    parser.add_argument("output", type=Path, nargs="?")
     parser.add_argument("--format", choices=("nuget", "markdown"), default="nuget")
     parser.add_argument("--unreleased-ref", metavar="BRANCH",
                         help=f"use '## {UNRELEASED}' when the version has no section, linking to it on BRANCH")
     args = parser.parse_args()
+    if args.check:
+        if args.version is None or args.changelog is not None:
+            parser.error("--check takes only the changelog path")
+        check_unreleased(Path(args.version).read_text(encoding="utf-8"))
+        return
+    if args.output is None:
+        parser.error("version, changelog and output are required")
     markdown = args.changelog.read_text(encoding="utf-8")
     unreleased_ref = None
     if args.unreleased_ref and not has_section(markdown, args.version):

@@ -65,7 +65,7 @@ NFR-1 (platforms) is the table above.
 
 ## Functional requirements
 
-Status: **Shipped** (in the current release line), **Partly** (shipped, with open items in the [roadmap](Roadmap.md)), **Built for 1.8** (on its branch, not released), **Open**.
+Status: **Shipped** (in the current release line), **Partly** (shipped, with open items in the [roadmap](Roadmap.md)), **Built for X.Y** (on its branch, not released), **Open**.
 
 | # | Requirement | Status | Docs |
 | --- | --- | --- | --- |
@@ -82,7 +82,7 @@ Status: **Shipped** (in the current release line), **Partly** (shipped, with ope
 | FR-12 | MAUI styles and visual states on SkUi\* controls | Shipped | [SkUiView](../controls/SkUiView.md) |
 | FR-13, FR-14 | Hosted vs standalone views; `HwAccelerated` and the custom handler | Shipped | [LayoutSystem](LayoutSystem.md#hosted-vs-standalone) |
 | FR-15 | SkiaUi-owned gestures (arena per pointer); MAUI taps bridged | Partly (other MAUI recognizers) | [EventMechanism](EventMechanism.md) |
-| FR-16 | Native controls hosted as overlays; drawn text input through a platform proxy | Shipped | [SkUiMauiContentView](../controls/SkUiMauiContentView.md), [TextInput](TextInput.md) |
+| FR-16 | Native controls hosted as overlays; drawn text input through a platform proxy; native views a drawn overlay covers frozen as snapshots (1.20) | Shipped (overlay masks' first form in 1.20; non-rectangular native clips not done) | [SkUiMauiContentView](../controls/SkUiMauiContentView.md), [TextInput](TextInput.md) |
 | FR-17 | Scrolling inside the drawn tree | Shipped | [ScrollingAndCollectionViews](ScrollingAndCollectionViews.md) |
 | FR-18 | Control look: shapes, sizes and motion; platform looks | Shipped | [ControlLook](ControlLook.md) |
 | FR-19 | Color scheme: default palette, light / dark and platform schemes, per tree | Shipped | [ColorScheme](ColorScheme.md) |
@@ -95,19 +95,21 @@ Status: **Shipped** (in the current release line), **Partly** (shipped, with ope
 | FR-26 | State-change animations drawn by the look | Shipped | [ControlLook](ControlLook.md#state-change-transitions-fr-26) |
 | FR-27 | Composition layouts: flex, wrap, shrink, align stack; draggers and grid splitters (1.3); equal tiles with an overflow tile (1.9); the Community Toolkit's dock and uniform items layouts (1.10) | Shipped | [SkUiFlexLayout](../controls/SkUiFlexLayout.md), [SkUiWrapLayout](../controls/SkUiWrapLayout.md), [SkUiTileLayout](../controls/SkUiTileLayout.md), [SkUiDragger](../controls/SkUiDragger.md), [SkUiGridSplitter](../controls/SkUiGridSplitter.md), [SkUiShrinkLayout](../controls/SkUiShrinkLayout.md), [SkUiDockLayout](../controls/SkUiDockLayout.md), [SkUiUniformItemsLayout](../controls/SkUiUniformItemsLayout.md) |
 | FR-28 | Accessibility, keyboard focus, font scaling; live regions and announcements (1.18) | Shipped (live regions in 1.18) | [Accessibility](Accessibility.md) |
-| FR-29 | Pickers on the app's popup system; their wheels inline, and pickers of the app's own on the same engine (1.12) | Shipped (1.12 parts on `1.12-implementation`) | [SkUiPicker](../controls/SkUiPicker.md), [Popups](Popups.md), [SkUiPickerWheels](../controls/SkUiPickerWheels.md), [CustomPickers](../controls/CustomPickers.md) |
+| FR-29 | Pickers on the app's popup system; their wheels inline, and pickers of the app's own on the same engine (1.12) | Shipped (1.12 parts in 1.12) | [SkUiPicker](../controls/SkUiPicker.md), [Popups](Popups.md), [SkUiPickerWheels](../controls/SkUiPickerWheels.md), [CustomPickers](../controls/CustomPickers.md) |
 | FR-30 | Avatar view | Shipped | [SkUiAvatarView](../controls/SkUiAvatarView.md) |
 | FR-31 | Shimmer (skeleton loading) | Shipped | [SkUiShimmer](../controls/SkUiShimmer.md) |
-| FR-32 | Carousel and indicator view; `VisibleViews`, several items per snap point, autoplay and a Core carousel (1.17) | Shipped (1.17 parts built on `1.17-implementation`) | [SkUiCarouselView](../controls/SkUiCarouselView.md) |
-| FR-33 | Calendar | Built for 1.13, with the date pickers' calendar popup and a date range picker | [SkUiCalendar](../controls/SkUiCalendar.md), [SkUiDateRangePicker](../controls/SkUiDateRangePicker.md) |
-| FR-34 | Markdown view, safe with untrusted documents (optional packages) | Built for 1.8 | [SkUiMarkdownView](../controls/SkUiMarkdownView.md) |
-| FR-35 | Zoom view | Built for 1.8 | [SkUiZoomView](../controls/SkUiZoomView.md) |
+| FR-32 | Carousel and indicator view; `VisibleViews`, several items per snap point, autoplay and a Core carousel (1.17) | Shipped (1.17 parts in 1.17) | [SkUiCarouselView](../controls/SkUiCarouselView.md) |
+| FR-33 | Calendar | Shipped in 1.13, with the date pickers' calendar popup and a date range picker | [SkUiCalendar](../controls/SkUiCalendar.md), [SkUiDateRangePicker](../controls/SkUiDateRangePicker.md) |
+| FR-34 | Markdown view, safe with untrusted documents (optional packages) | Shipped in 1.8 | [SkUiMarkdownView](../controls/SkUiMarkdownView.md) |
+| FR-35 | Zoom view | Shipped in 1.8 | [SkUiZoomView](../controls/SkUiZoomView.md) |
 | FR-36 | Scroll-linked effects on the render thread: translation, scale, opacity and clips from a scroller's offset (overscroll included) or scroll direction, on both layers | Shipped in 1.16 | [SkUiScrollView](../controls/SkUiScrollView.md#scroll-linked-effects) |
 | FR-37 | Segmented control and tab view, on both layers | Shipped in 1.17; custom tab headers in 1.18 | [SkUiSegmentedControl](../controls/SkUiSegmentedControl.md), [SkUiTabView](../controls/SkUiTabView.md) |
 | FR-38 | Progress ring with content and a stacked bar of several parts, on both layers | Shipped in 1.18 | [SkUiProgressRing](../controls/SkUiProgressRing.md), [SkUiStackedBar](../controls/SkUiStackedBar.md) |
 | FR-39 | Chips and chip groups (action, filter, input, suggestion; wrapping or one scrolling row), on both layers | Shipped in 1.18 | [SkUiChip](../controls/SkUiChip.md) |
 | FR-40 | A sheet inside the surface: bottom and side sheets on detents, a dialog presentation, a scrim, stacking, a modal pane for focus and screen readers, `ShowAsync<TResult>`, a popup presenter for the pickers (a drawn container, not a popup window); its Core twin `SkUiCoreSheet` shows over a surface | Shipped in 1.18; Core twin in 1.20 | [SkUiSheet](../controls/SkUiSheet.md) |
-| FR-41 | Badges (a dot, a count or a short text) on any drawn view, on both layers, drawn outside the view's clips and read with its name | Built for 1.19 (device checks open) | [SkUiBadge](../controls/SkUiBadge.md) |
+| FR-41 | Badges (a dot, a count or a short text) on any drawn view, on both layers, drawn outside the view's clips and read with its name | Shipped in 1.19 (device checks open) | [SkUiBadge](../controls/SkUiBadge.md) |
+| FR-42 | Range slider (two thumbs, a minimum range, steps) and rating (stars or any shape; whole, half or exact values), on both layers | Shipped in 1.20 (device checks open) | [SkUiRangeSlider](../controls/SkUiRangeSlider.md), [SkUiRating](../controls/SkUiRating.md) |
+| FR-43 | Autocomplete: an entry suggesting from a list or an async provider, in a drawn list that keeps the field's focus, on both layers | Shipped in 1.20 (device checks open) | [SkUiAutoComplete](../controls/SkUiAutoComplete.md) |
 
 ### Core layer (FR-C)
 

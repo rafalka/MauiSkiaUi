@@ -2,12 +2,12 @@
 
 **Goal:** the parts of the [1.19 plan](ImplementationPlan-1.19.md) moved here on 1 December 2026, when 1.19 was cut down to its colors (phase C, mostly done by then) and badges on any drawn view:
 
-- **New controls** (review [F6 and F7](ImplementationPlan-PerformanceAndControls.md#track-f-features)): range slider and rating; autocomplete; the pickers' tokens drawn as chips.
+- **New controls** (review [F6 and F7](../design/ImplementationPlan-PerformanceAndControls.md#track-f-features)): range slider and rating; autocomplete; the pickers' tokens drawn as chips.
 - **Lists:** the virtual stack's public horizontal layout, prefetch in DIPs, item sizes from the app, load-more at the engine, `VirtualScrollMode`, and a Core twin.
 - **The sheet finished:** a platform pane title, overlay masks so drawn popups can cover hosted native views, and a Core sheet.
 - **Verification:** a device pass over what 1.16 to 1.19 left open, before the new features pile on.
 
-**Status:** moved from 1.19 on 1 December 2026. The work is as proposed on 28 November 2026; the decisions are still to be agreed before their phase starts. Started 3 December 2026 with phases R and L1–L2 (D2 and D10 agreed); phase 0 waits for the Galaxy S9 and the iPhone 8. L1–L2 done 3 December 2026; `PrefetchDistance` and `QueryItemSize` stay out of the public list interfaces (`ISkUiItemsView`, `ISkUiVirtualList`), whose new members package validation would refuse in 1.x. Decisions, phases and steps keep the numbers they had in the 1.19 plan (D2–D4, D10–D12; phases 0, R, U, T, L, S), so references from issues, PRs and other docs still hold. Current state of each area: surveyed in the code on 28 November 2026 (sizes and touch points under each phase); the survey is redone when a phase starts, since 1.19's colors and badges touch the same controls.
+**Status:** released in 1.20.0 (10 December 2026): phases R, U, T, L and S, the cut-line steps L4, L5 and S3 included. Phase 0, the device pass, was not run as one pass; its checks and those of the new phases are on the [verification backlog](../design/Roadmap.md#verification-backlog). Before release: moved from 1.19 on 1 December 2026. The work is as proposed on 28 November 2026; the decisions are still to be agreed before their phase starts. Started 3 December 2026 with phases R and L1–L2 (D2 and D10 agreed); phase 0 waits for the Galaxy S9 and the iPhone 8. L1–L2 done 3 December 2026; `PrefetchDistance` and `QueryItemSize` stay out of the public list interfaces (`ISkUiItemsView`, `ISkUiVirtualList`), whose new members package validation would refuse in 1.x. Decisions, phases and steps keep the numbers they had in the 1.19 plan (D2–D4, D10–D12; phases 0, R, U, T, L, S), so references from issues, PRs and other docs still hold. Current state of each area: surveyed in the code on 28 November 2026 (sizes and touch points under each phase); the survey is redone when a phase starts, since 1.19's colors and badges touch the same controls.
 
 ## Decisions
 
@@ -55,7 +55,7 @@
     - **Back handling:** `SkUiSheetBackHandler` takes an interface instead of `SkUiSheet`.
     - **Not in 1.20:** Core sheets placed in a Core tree (hoisting).
 - **D12 A device pass first.**
-  - **Hardware:** the open 1.16–1.19 checks on the [verification backlog](Roadmap.md#verification-backlog), run with DevFlow's dev.skiaui extension on the Galaxy S9, the iPhone 8, Mac Catalyst and Windows.
+  - **Hardware:** the open 1.16–1.19 checks on the [verification backlog](../design/Roadmap.md#verification-backlog), run with DevFlow's dev.skiaui extension on the Galaxy S9, the iPhone 8, Mac Catalyst and Windows.
   - **What is checked:** the sheet's drag and Back; live regions, chips, tab headers and segments with TalkBack, VoiceOver and Narrator; press scale and hit slop under a finger; scroll-linked recipes; font features; the gallery checks of the 1.19 plan's D14 (G1, G9, G13); 1.19's color and badge device checks that its own release did not run.
   - **Timing:** it runs as phase 0, first. Bugs it finds are fixed first, each with a headless repro where one is possible. Checks that pass leave the backlog.
 
@@ -121,11 +121,11 @@ The brief's seven steps for each control: page, math in `Helpers` with tests, lo
 Each phase updates:
 
 - **Its control pages:** new pages for the range slider, rating, autocomplete and horizontal stack.
-- **Design docs:** [ScrollingAndCollectionViews.md](ScrollingAndCollectionViews.md) (its "Not yet" line), [Accessibility.md](Accessibility.md) (pane title leaves "not done"), [Popups.md](Popups.md) (masks).
+- **Design docs:** [ScrollingAndCollectionViews.md](../design/ScrollingAndCollectionViews.md) (its "Not yet" line), [Accessibility.md](../design/Accessibility.md) (pane title leaves "not done"), [Popups.md](../design/Popups.md) (masks).
 - **Release notes:** the changelog under `## Unreleased`.
 - **Migration:** [Migration.md](../Migration.md) and the migration skills (the toolkit and vendor range sliders, ratings and autocompletes).
 - **Demo:** gallery pages next to the MAUI controls.
-- **Status pages:** [Roadmap.md](Roadmap.md).
+- **Status pages:** [Roadmap.md](../design/Roadmap.md).
 
 ## Order and sizes
 
