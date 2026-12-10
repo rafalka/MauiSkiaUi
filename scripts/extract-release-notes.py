@@ -12,8 +12,8 @@ A section without ``###`` subsections (versions up to 1.0.0-Prerelease07) is wri
 ``--unreleased-ref <branch>`` uses ``## Unreleased`` when the version has no section yet (a manual pack of a version
 that is not released, which only publishing names), linking to it on that branch.
 
-``--check`` only validates ``## Unreleased`` (CI): its subsections and bullets, as a release would read them. An
-empty section passes (a release opens one).
+``--check`` only validates ``## Unreleased`` (CI): its subsections and bullets, as a release would read them, plus
+their order and that each has entries. An empty section passes (a release opens one).
 """
 
 from __future__ import annotations
@@ -166,8 +166,9 @@ def check_unreleased(markdown: str) -> None:
     groups = subsections(body)
     if groups is None:
         raise SystemExit(f"'## {UNRELEASED}' has no ### subsections; use: {', '.join(SUBSECTIONS)}")
-    for lines_of in groups.values():
-        bullets(lines_of)
+    for name, lines_of in groups.items():
+        if not bullets(lines_of):
+            raise SystemExit(f"Changelog subsection '### {name}' has no entries; leave it out")
     names = list(groups)
     if names != sorted(names, key=SUBSECTIONS.index):
         raise SystemExit(f"Changelog subsections out of order: {', '.join(names)}; use: {', '.join(SUBSECTIONS)}")

@@ -30,7 +30,7 @@ Version format: `X.Y.Z`, or `X.Y.Z-PrereleaseNN` with a two-digit `NN`. `Version
 
 ## Changelog
 
-Write entries under `## Unreleased` at the top of [CHANGELOG.md](../CHANGELOG.md), grouped under `### New features`, `### Breaking changes`, `### Fixes` and `### Other` (other headings, a heading twice and headings out of this order are refused; CI checks `## Unreleased` on every push with `scripts/extract-release-notes.py --check CHANGELOG.md`, so a release does not find it first). Releasing renames that section to the new version and opens a new empty `## Unreleased` above it, so nobody needs to know the next version number while working. A release whose `## Unreleased` has no entries is refused.
+Write entries under `## Unreleased` at the top of [CHANGELOG.md](../CHANGELOG.md), grouped under `### New features`, `### Breaking changes`, `### Fixes` and `### Other` (only the ones that have entries, in this order). Releasing refuses other headings and a heading twice; CI checks `## Unreleased` on every push with `scripts/extract-release-notes.py --check CHANGELOG.md`, which also refuses headings out of order and a heading with no entries, so a release does not find a bad heading first. Releasing renames that section to the new version and opens a new empty `## Unreleased` above it, so nobody needs to know the next version number while working. A release whose `## Unreleased` has no entries is refused.
 
 [`scripts/extract-release-notes.py`](../scripts/extract-release-notes.py) turns the section into release notes:
 
