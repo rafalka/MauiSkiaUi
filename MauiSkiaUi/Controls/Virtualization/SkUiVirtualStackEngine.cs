@@ -263,8 +263,15 @@ internal sealed class SkUiVirtualStackEngine<TView>(ISkUiVirtualStackHost<TView>
     /// <summary>The most slots a loop's strip holds (a few items of a DIP or two would otherwise need thousands of copies).</summary>
     private const int MaxLoopSlots = 100_000;
 
-    /// <summary>The shortest cycle the copies of a loop are counted for, in DIPs (items of no size).</summary>
+    /// <summary>
+    /// The shortest cycle, in DIPs, the copies of a loop are counted for. A shorter round (items that measure nothing: hidden
+    /// rows, a template waiting for its data) gets the fewest copies: each copy would show at once, so realizing what shows
+    /// would create a view for every slot of a strip counted for the longest fling.
+    /// </summary>
     private const double MinLoopCycle = 1;
+
+    /// <summary>The fewest copies a loop's strip holds: the middle one and one on either side.</summary>
+    private const int MinLoopCopies = 3;
 
     #region Settings
 
@@ -547,18 +554,20 @@ internal sealed class SkUiVirtualStackEngine<TView>(ISkUiVirtualStackHost<TView>
     /// How many copies a loop's strip needs for a cycle of <paramref name="cycle"/> DIPs in a viewport of
     /// <paramref name="viewport"/>: on either side of the middle one, room for the drift before moving back
     /// (<see cref="SkUiCarouselEngine.RecenterDistance"/> of a cycle), the longest fling, two viewports and the prefetch ahead.
-    /// An odd number, at most <see cref="MaxLoopSlots"/> slots (at least three copies).
+    /// An odd number, at most <see cref="MaxLoopSlots"/> slots (at least <see cref="MinLoopCopies"/>; that many for a round
+    /// shorter than <see cref="MinLoopCycle"/>).
     /// </summary>
     private int LoopCopies(double cycle, double viewport)
     {
         if (_loopCount == 0)
             return 1;
-        cycle = Math.Max(cycle, MinLoopCycle);
+        if (cycle < MinLoopCycle)
+            return MinLoopCopies;
         var ahead = _prefetchDistance >= 0 ? _prefetchDistance : _prefetchFactor * viewport;
         var reach = SkUiCarouselEngine.RecenterDistance * cycle + SkUiGestureSettings.FlingMaximumVelocity * SkUiRenderFling.TotalTravelPerVelocity
             + 2 * viewport + (double.IsFinite(ahead) ? ahead : 0);
         var copies = 2 * (int)Math.Min(MaxLoopSlots, Math.Ceiling(reach / cycle)) + 1;
-        var most = Math.Max(3, MaxLoopSlots / _loopCount);
+        var most = Math.Max(MinLoopCopies, MaxLoopSlots / _loopCount);
         if (most % 2 == 0)
             most--;
         return Math.Min(copies, most);
@@ -1809,6 +1818,9 @@ internal sealed class SkUiVirtualStackEngine<TView>(ISkUiVirtualStackHost<TView>
             }
             if (budgeted && _prefetched > 0 && Stopwatch.GetElapsedTime(_passStart) >= _passBudget)
                 return false;
+            // A loop whose round has no length shows every copy at once: one round of views is all there is to see.
+            if (Loops && _realized.Count >= _loopCount && CycleLength < MinLoopCycle)
+                return true;
             if (!RealizeAt(next, atEnd))
             {
                 // The end of an endless list was found: nothing more below, items above may still be missing.

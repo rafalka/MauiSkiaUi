@@ -266,6 +266,23 @@ public class VirtualScrollModeTests
     }
 
     [Fact]
+    public void LoopOfItemsThatMeasureNothingCreatesAFewViews()
+    {
+        // Rows hidden or waiting for data: a round of no length. Each copy shows at once, so the strip must stay short.
+        var list = Shown(List(Rows(2, _ => 0), SkUiVirtualScrollMode.Loop));
+
+        Assert.Equal(2, list.Items.RealizedViews.Count());
+        ScrollBy(list, 300);
+        Assert.Equal(2, list.Items.RealizedViews.Count());
+
+        // Once the rows get a size, the loop fills the viewport as any other.
+        list.ItemsSource = Rows(2, _ => 50);
+        Relayout(list);
+        Relayout(list);
+        Assert.Equal([.. Enumerable.Range(0, 10).Select(step => (step % 2, step * 50d))], OnScreen(list));
+    }
+
+    [Fact]
     public void LoopKeepsTheFirstItemThatShowsWhenItemsChange()
     {
         var rows = Rows(10, _ => 50);
