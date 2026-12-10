@@ -8,7 +8,8 @@ namespace MauiSkiaUiDemo;
 /// whose items are created only near the viewport. The feed loads page after page (<see cref="SkUiVirtualVerticalStackLayoutBase.RemainingItemsThreshold"/>),
 /// or comes from an endless <see cref="SkUiVirtualVerticalStackLayout.ItemFactory"/>; inserting at the top keeps what shows in place.
 /// With a <see cref="SkUiVirtualVerticalStackLayoutBase.LoadMoreMode"/>, pages load through the load-more row instead: slowly (a
-/// spinner shows meanwhile), up to <see cref="LoadMorePages"/> pages.
+/// spinner shows meanwhile), up to <see cref="LoadMorePages"/> pages; as an <see cref="SkUiVirtualScrollMode.InfiniteFeed"/>, through
+/// the row without a mode, and the posts scrolled past are estimated again.
 /// </summary>
 public sealed class VirtualVerticalStackLayoutDemoPage : ComponentDemoPage
 {
@@ -29,7 +30,8 @@ public sealed class VirtualVerticalStackLayoutDemoPage : ComponentDemoPage
         _feed.ItemTemplate = new DataTemplate(() => { _created++; return new FeedCard(); });
         _feed.RemainingItemsThresholdReached += (_, _) =>
         {
-            if (_feed.LoadMoreMode == SkUiLoadMoreMode.None)
+            // A feed loads through its load-more row on its own.
+            if (_feed.LoadMoreMode == SkUiLoadMoreMode.None && _feed.VirtualScrollMode != SkUiVirtualScrollMode.InfiniteFeed)
                 LoadPage();
         };
         _loadMore = new Command(async () =>
@@ -64,6 +66,9 @@ public sealed class VirtualVerticalStackLayoutDemoPage : ComponentDemoPage
             () => _feed.RemainingItemsThreshold, whole: true);
         Choice(nameof(SkUiVirtualVerticalStackLayout.LoadMoreMode), Enum.GetValues<SkUiLoadMoreMode>(), SkUiLoadMoreMode.None,
             value => _feed.LoadMoreMode = value, () => _feed.LoadMoreMode);
+        // Loop is left out: a looping list belongs alone in its scroller, and this one is below a header (the horizontal stack's page loops).
+        Choice(nameof(SkUiVirtualVerticalStackLayout.VirtualScrollMode), [SkUiVirtualScrollMode.Normal, SkUiVirtualScrollMode.InfiniteFeed],
+            SkUiVirtualScrollMode.Normal, value => _feed.VirtualScrollMode = value, () => _feed.VirtualScrollMode);
         Number(nameof(SkUiVirtualVerticalStackLayout.EstimatedItemSize), 0, 200, 0, value => _feed.EstimatedItemSize = value, () => _feed.EstimatedItemSize);
         Number(nameof(SkUiVirtualVerticalStackLayout.PrefetchFactor), 0, 3, 1, value => _feed.PrefetchFactor = value, () => _feed.PrefetchFactor);
         // Automatic by default; the fixed values are there to compare (the status line shows the budget in use).

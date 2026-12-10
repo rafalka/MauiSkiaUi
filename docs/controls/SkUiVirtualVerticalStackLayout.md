@@ -74,6 +74,7 @@ Item views that take their data from the binding context in `OnBindingContextCha
 | `LoadMoreCommand` (+ `…Parameter`), `LoadingMore` | `null` | Run (and raised) when the layout asks; while the command cannot execute there is nothing more to load. `SetLoadMoreCommand`, `SetLoadMoreCommandParameter` |
 | `LoadMoreTemplate` | `null` | The load-more row (drawn views; the list's binding context); default a "Load more" button and a spinner while loading. `SetLoadMoreTemplate` |
 | `IsLoadMoreActive` | `false` | Two-way: set by the layout when it asks; set it back to `false` when the items are added |
+| `VirtualScrollMode` | `Normal` | `InfiniteFeed` (loads at the end without a `LoadMoreMode`, estimates released items again) or `Loop` (the items wrap around); see [Scroll modes](#scroll-modes). `SetVirtualScrollMode` |
 | `ItemCount`, `FirstVisibleIndex`, `LastVisibleIndex` | | Read-only; the visible indices raise `PropertyChanged`. They count items showing under views drawn over the scroller |
 | `ScrollToIndex(index, position, animated)`, `ScrollToItem(item, …)` | | Scrolls the innermost vertical scroller around the layout (`MakeVisible`, `Start`, `Center`, `End`). The item is measured first; it keeps its place on screen while items before it are measured on the way, so it lands where asked |
 | `GetRealizedView(index)`, `RemeasureItem(index)` | | The item's view while realized; measure an item again (a released item's height is forgotten and estimated) |
@@ -155,6 +156,30 @@ The collection view's load-more, in the engine (since 1.20), so the stacks, `SkU
 
 `SkUiVirtualScrollView` forwards all of it to `Items`; its `LoadingMore` is the layout's event (the layout is the sender). The [collection view](SkUiCollectionView.md) keeps its own members, with its load-more row between the items and the footer.
 
+### Scroll modes
+
+`VirtualScrollMode` (since 1.20) says how the ends of the items are treated, on both layers and in both directions:
+
+- **`Normal`** (default): a list with a start and an end; released items keep their measured sizes, so the extent and the scroll bar stay put.
+- **`InfiniteFeed`:** an endless feed.
+  - **Loading:** more items load at the end automatically: `LoadMoreMode` `None` reads as `Auto` (give the list a `LoadMoreCommand` or a `LoadingMore` handler; a mode set explicitly wins). On Core, which has no load-more row, page with `RemainingItemsThreshold` or an endless `ItemFactory`.
+  - **Released items are estimated again:** an item released far from what shows forgets its measured size (a size from `QueryItemSize` is asked for again), and the scroll offset follows so nothing on screen moves. Scrolled back, items are measured again as they come. What was scrolled past leaves no views, no recycled views beyond the pool and no measured sizes behind; the items themselves are the app's.
+- **`Loop`:** the items wrap around in both directions (a carousel-like strip of cards, a wheel of days), with items of any size.
+  - **Strip:** the layout lays out copies of the items, enough on either side for the longest fling, and starts at the first item of the middle copy. Once the scroll drifts three quarters of a round from it, the strip moves back by whole rounds and the offset with it: nothing on screen moves and a running fling goes on. Measured sizes hold for every copy of an item.
+  - **Indices are items':** `ItemRealized`, `ItemReleased`, `VisibleRangeChanged` and `GetRealizedView` report items, so `FirstVisibleIndex` can be greater than `LastVisibleIndex` (the end of a round shows between them); an item shows in several views at once when a round is shorter than the viewport. `ScrollToIndex` takes the shorter way round.
+  - **No end:** no load-more (the row is hidden, the commands never run) and no `RemainingItemsThreshold`.
+  - **Changes:** a change of the items, or switching to or from `Loop`, releases the views and keeps the first item that shows where it shows.
+  - **Alone in its scroller:** content before or after a looping list is many rounds away, and the scroller's bar maps the strip, not the items: set `VerticalScrollBarVisibility` (or `HorizontalScrollBarVisibility`) to `Never`. Snap points work (one per item, in every copy).
+
+```xml
+<sk:SkUiVirtualScrollView ItemsSource="{Binding Days}" VirtualScrollMode="Loop" Orientation="Horizontal"
+                          HorizontalScrollBarVisibility="Never" SnapPointsType="Mandatory">
+  <DataTemplate><local:DayCard /></DataTemplate>
+</sk:SkUiVirtualScrollView>
+```
+
+A [carousel](SkUiCarouselView.md) loops too (`Loop`): use it for pages of one size with a position, swipes and an indicator; use a looping virtual list for items of different sizes or many on screen.
+
 ## Under drawn bars
 
 The layout has no `ViewportInsets` of its own: it has no viewport to cover. It follows the insets of the [`SkUiScrollView`](SkUiScrollView.md#how-it-works) around it (`SkUiVirtualScrollView` inherits them): `ScrollToIndex`, `ScrollToItem` and snap points place items in the band the insets leave, and `RemainingItemsThreshold` waits for an item to reach that band, so an item still behind a bottom bar has not been reached.
@@ -222,7 +247,8 @@ prefetch and its budget, release, recycling, collection changes, the threshold a
   (`null` ends it) or `SetItemFactory(index => node, count)`; those nodes are not recycled.
 - **The same settings and events:** `ItemSpacing`, `Padding`, `ItemExtent`, `EstimatedItemSize`, `QueryItemSize`,
   `PrefetchFactor`, `PrefetchDistance`, `PrefetchBehindFactor`, `ReleaseFactor`, `PrefetchBudget`,
-  `RemainingItemsThreshold`; `ItemRealized` / `ItemReleased` (with the node), `VisibleRangeChanged`,
+  `RemainingItemsThreshold`, `VirtualScrollMode` (a feed estimates released items again; no automatic loading without a
+  load-more row); `ItemRealized` / `ItemReleased` (with the node), `VisibleRangeChanged`,
   `RemainingItemsThresholdReached`; `GetRealizedNode`, `RemeasureItem`, `ScrollToIndex`, `ScrollToItem`.
 - **Not on Core:** the load-more row (`LoadMoreMode`, its template and commands): page with `RemainingItemsThreshold`.
 
@@ -238,10 +264,10 @@ host.SetContent(scroller);
 
 ## Limits
 
-- `InfiniteFeed` and `Loop` modes (FR-21 B / Loop) are later (1.20's cut line).
+- A looping list belongs alone in its scroller, its scroll bar maps the strip of copies, and a change of its items releases and rebinds the views that show; FR-21's relative scroll bars (direction and speed instead of a position) are not done.
 - The Core stack has no load-more row.
 - Across its axis the window is not checked: a horizontal strip scrolled out of view in a vertical page keeps the items of its own window realized (and the same for a vertical list in a horizontal pager).
-- `PrefetchDistance` and `QueryItemSize` are not in `ISkUiItemsView` / `ISkUiVirtualList` (adding interface members would break the 1.x API); the collection view has `PrefetchDistance` but no `QueryItemSize` (its rows are not its items).
+- `PrefetchDistance`, `QueryItemSize` and `VirtualScrollMode` are not in `ISkUiItemsView` / `ISkUiVirtualList` (adding interface members would break the 1.x API); the collection view has `PrefetchDistance` but no `QueryItemSize` (its rows are not its items).
 - The first layout does not know where the layout will be placed: it realizes as if at the top of its scroller's viewport (a little more than needed below a header).
 - `ScrollToIndex` with an animation through many estimated items keeps the target exact by moving the offset as items are measured; the content passing by can jump slightly during such a jump.
 

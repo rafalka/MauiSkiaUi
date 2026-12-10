@@ -56,6 +56,7 @@ public class SkUiCoreVirtualStackLayout : SkUiCoreNode, ISkUiPadded, ISkUiVirtua
     private double _prefetchBehindFactor = 0.5;
     private double _releaseFactor = 2;
     private int _remainingItemsThreshold = -1;
+    private SkUiVirtualScrollMode _virtualScrollMode;
 
     private IEnumerable? _itemsSource;
     private IList? _source;
@@ -216,6 +217,23 @@ public class SkUiCoreVirtualStackLayout : SkUiCoreNode, ISkUiPadded, ISkUiVirtua
         SkUiVirtualVerticalStackLayoutBase.ThrowIfNotThreshold(value, nameof(value));
         if (SetProperty(ref _remainingItemsThreshold, value, nameof(RemainingItemsThreshold)))
             _engine.SetRemainingItemsThreshold(value);
+        return this;
+    }
+
+    /// <summary>
+    /// How the ends of the items are treated, as <see cref="SkUiVirtualVerticalStackLayoutBase.VirtualScrollMode"/>, whose
+    /// documentation applies here. Core has no load-more row: an <see cref="SkUiVirtualScrollMode.InfiniteFeed"/> pages with
+    /// <see cref="RemainingItemsThreshold"/> or an endless <see cref="ItemFactory"/>, and estimates again the items it releases.
+    /// </summary>
+    public SkUiVirtualScrollMode VirtualScrollMode { get => _virtualScrollMode; set => SetVirtualScrollMode(value); }
+
+    /// <summary>Sets <see cref="VirtualScrollMode"/>.</summary>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="value"/> is not a defined <see cref="SkUiVirtualScrollMode"/>.</exception>
+    public SkUiCoreVirtualStackLayout SetVirtualScrollMode(SkUiVirtualScrollMode value)
+    {
+        SkUiValidate.ThrowIfNotDefined(value, nameof(value));
+        if (SetProperty(ref _virtualScrollMode, value, nameof(VirtualScrollMode)))
+            _engine.Mode = value;
         return this;
     }
 

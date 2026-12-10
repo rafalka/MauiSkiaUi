@@ -13,7 +13,7 @@ public abstract partial class SkUiVirtualVerticalStackLayoutBase : ISkUiLoadMore
     /// <summary>Bindable property for <see cref="LoadMoreMode"/>.</summary>
     public static readonly BindableProperty LoadMoreModeProperty = BindableProperty.Create(nameof(LoadMoreMode), typeof(SkUiLoadMoreMode), BindableDeclaringType, SkUiLoadMoreMode.None,
         validateValue: SkUiValidate.Defined<SkUiLoadMoreMode>,
-        propertyChanged: (view, _, value) => ((SkUiVirtualVerticalStackLayoutBase)view).LoadMore.SetMode((SkUiLoadMoreMode)value));
+        propertyChanged: (view, _, _) => ((SkUiVirtualVerticalStackLayoutBase)view).ApplyLoadMoreMode());
 
     /// <summary>Bindable property for <see cref="LoadMorePosition"/>.</summary>
     public static readonly BindableProperty LoadMorePositionProperty = BindableProperty.Create(nameof(LoadMorePosition), typeof(SkUiLoadMorePosition), BindableDeclaringType, SkUiLoadMorePosition.End,
@@ -107,6 +107,25 @@ public abstract partial class SkUiVirtualVerticalStackLayoutBase : ISkUiLoadMore
 
     /// <summary>Sets <see cref="LoadMoreTemplate"/> (same as the property setter).</summary>
     public SkUiVirtualVerticalStackLayoutBase SetLoadMoreTemplate(DataTemplate? value) { LoadMoreTemplate = value; return this; }
+
+    /// <summary>
+    /// The mode the load-more engine runs: <see cref="LoadMoreMode"/>, except that an <see cref="SkUiVirtualScrollMode.InfiniteFeed"/>
+    /// loads automatically while it is <see cref="SkUiLoadMoreMode.None"/>, and a <see cref="SkUiVirtualScrollMode.Loop"/> never loads.
+    /// </summary>
+    internal SkUiLoadMoreMode EffectiveLoadMoreMode => VirtualScrollMode switch
+    {
+        SkUiVirtualScrollMode.Loop => SkUiLoadMoreMode.None,
+        SkUiVirtualScrollMode.InfiniteFeed when LoadMoreMode == SkUiLoadMoreMode.None => SkUiLoadMoreMode.Auto,
+        _ => LoadMoreMode
+    };
+
+    /// <summary>Gives the load-more engine <see cref="EffectiveLoadMoreMode"/> (created only when it is not <see cref="SkUiLoadMoreMode.None"/>).</summary>
+    private void ApplyLoadMoreMode()
+    {
+        var mode = EffectiveLoadMoreMode;
+        if (_loadMore is not null || mode != SkUiLoadMoreMode.None)
+            LoadMore.SetMode(mode);
+    }
 
     /// <summary>The load-more row, once created (tests).</summary>
     internal SkUiView? LoadMoreRow => _loadMore?.Row;

@@ -248,6 +248,36 @@ internal sealed class SkUiVirtualStackEngine<TView>(ISkUiVirtualStackHost<TView>
 
     private ScrollTarget? _scrollTarget;
 
+    // Scroll modes. Looping, the engine's indices are slots of a strip of copies of the items (slot s shows item s mod
+    // _loopCount, _sizes holds every slot, each copy with the same sizes), and the host is asked about items.
+    private SkUiVirtualScrollMode _mode;
+    private int _loopCount;
+    private int _copies = 1;
+    private double _lastViewport;
+    // A place to show a slot at, waiting for the next pass with a window: its slot and where it starts from the window's start.
+    private int _placeSlot = -1;
+    private double _placeOffset;
+    // The slot a placement put in place: the anchor of that pass, so the sizes measured in it keep the slot where it was put.
+    private int _placedAnchor = -1;
+
+    /// <summary>
+    /// The most slots a loop's strip holds (a few items of a DIP or two would otherwise need thousands of copies), unless its
+    /// fewest copies (<see cref="MinLoopCopies"/>) need more: a list of more than a third of this many items has three. Their
+    /// round is then long enough for the drift, the longest fling and the viewports unless its items average under a tenth of
+    /// a DIP.
+    /// </summary>
+    private const int MaxLoopSlots = 100_000;
+
+    /// <summary>
+    /// The shortest cycle, in DIPs, the copies of a loop are counted for. A shorter round (items that measure nothing: hidden
+    /// rows, a template waiting for its data) gets the fewest copies: each copy would show at once, so realizing what shows
+    /// would create a view for every slot of a strip counted for the longest fling.
+    /// </summary>
+    private const double MinLoopCycle = 1;
+
+    /// <summary>The fewest copies a loop's strip holds: the middle one and one on either side.</summary>
+    private const int MinLoopCopies = 3;
+
     #region Settings
 
     /// <summary>The gap between items.</summary>
@@ -334,7 +364,8 @@ internal sealed class SkUiVirtualStackEngine<TView>(ISkUiVirtualStackHost<TView>
     {
         if (_queryItemSize is not { } query || _sizes.FixedExtent > 0 || index < 0 || index >= _sizes.Count)
             return double.NaN;
-        var size = query(index, host.GetItem(index));
+        var item = ItemOf(index);
+        var size = query(item, host.GetItem(item));
         return double.IsFinite(size) && size >= 0 ? size : double.NaN;
     }
 
@@ -343,11 +374,14 @@ internal sealed class SkUiVirtualStackEngine<TView>(ISkUiVirtualStackHost<TView>
     {
         if (_queryItemSize is null || _sizes.FixedExtent > 0)
             return;
+        // Looping, each item once: its copies get its size.
+        if (Loops)
+            count = Math.Min(count, _loopCount);
         for (var item = index; item < index + count; item++)
         {
             var size = QueriedSize(item);
             if (!double.IsNaN(size))
-                _sizes.SetSize(item, size);
+                SetSlotSize(item, size);
         }
     }
 
@@ -392,7 +426,7 @@ internal sealed class SkUiVirtualStackEngine<TView>(ISkUiVirtualStackHost<TView>
     public event Action? BandIndicesChanged;
 
     /// <summary>The number of items known now.</summary>
-    public int ItemCount => _sizes.Count;
+    public int ItemCount => Loops ? _loopCount : _sizes.Count;
 
     /// <summary>The first item that shows (at least partly), or -1.</summary>
     public int FirstVisibleIndex { get; private set; } = -1;
@@ -465,6 +499,301 @@ internal sealed class SkUiVirtualStackEngine<TView>(ISkUiVirtualStackHost<TView>
 
     #endregion
 
+    #region Scroll modes
+
+    /// <summary>
+    /// How the ends of the items are treated (<see cref="SkUiVirtualScrollMode"/>). Switching to or from
+    /// <see cref="SkUiVirtualScrollMode.Loop"/> releases the realized views and keeps the first item that shows where it shows.
+    /// </summary>
+    public SkUiVirtualScrollMode Mode
+    {
+        get => _mode;
+        set
+        {
+            if (_mode == value)
+                return;
+            var looped = Loops;
+            var keep = KeptPlace();
+            var sizes = ItemSizes();
+            // Released in the mode they were realized in: a loop's slots are reported as their items.
+            if (looped != (value == SkUiVirtualScrollMode.Loop))
+                ReleaseAll(recycle: true);
+            _mode = value;
+            if (looped != Loops)
+            {
+                MapScrollTarget(_ => -1);
+                _thresholdCount = -1;
+                if (Loops)
+                {
+                    BuildLoop(sizes);
+                    Place(HomeSlot + Math.Max(0, keep.Item), keep.Item >= 0 ? keep.Offset : 0);
+                }
+                else
+                {
+                    _loopCount = 0;
+                    _copies = 1;
+                    FillSizes(sizes, copies: 1);
+                    if (keep.Item >= 0)
+                        Place(keep.Item, keep.Offset);
+                }
+                host.InvalidateMeasureFromChild();
+            }
+            Update();
+        }
+    }
+
+    /// <summary>Whether the items wrap around (<see cref="SkUiVirtualScrollMode.Loop"/>).</summary>
+    public bool Loops => _mode == SkUiVirtualScrollMode.Loop;
+
+    /// <summary>How many copies of the items a loop's strip holds (1 otherwise; tests, diagnostics).</summary>
+    public int Copies => Loops ? _copies : 1;
+
+    /// <summary>The item a slot shows (the slot itself unless looping).</summary>
+    private int ItemOf(int slot) => Loops && _loopCount > 0 ? slot % _loopCount : slot;
+
+    /// <summary>The first slot of the middle copy of a loop's strip.</summary>
+    private int HomeSlot => _copies / 2 * _loopCount;
+
+    /// <summary>The length of one round of a loop: its items and a gap after each (0 unless looping).</summary>
+    private double CycleLength => Loops && _loopCount > 0 ? _sizes.OffsetOf(_loopCount) : 0;
+
+    /// <summary>
+    /// How many copies a loop's strip needs for a cycle of <paramref name="cycle"/> DIPs in a viewport of
+    /// <paramref name="viewport"/>: on either side of the middle one, room for the drift before moving back
+    /// (<see cref="SkUiCarouselEngine.RecenterDistance"/> of a cycle), the longest fling, two viewports and the prefetch ahead.
+    /// An odd number, at most <see cref="MaxLoopSlots"/> slots but at least <see cref="MinLoopCopies"/> (so more slots for more
+    /// than a third of that many items), and that many for a round shorter than <see cref="MinLoopCycle"/>.
+    /// </summary>
+    private int LoopCopies(double cycle, double viewport)
+    {
+        if (_loopCount == 0)
+            return 1;
+        if (cycle < MinLoopCycle)
+            return MinLoopCopies;
+        var ahead = _prefetchDistance >= 0 ? _prefetchDistance : _prefetchFactor * viewport;
+        var reach = SkUiCarouselEngine.RecenterDistance * cycle + SkUiGestureSettings.FlingMaximumVelocity * SkUiRenderFling.TotalTravelPerVelocity
+            + 2 * viewport + (double.IsFinite(ahead) ? ahead : 0);
+        var copies = 2 * (int)Math.Min(MaxLoopSlots, Math.Ceiling(reach / cycle)) + 1;
+        var most = Math.Max(MinLoopCopies, MaxLoopSlots / _loopCount);
+        if (most % 2 == 0)
+            most--;
+        return Math.Min(copies, most);
+    }
+
+    /// <summary>Each item's measured size, or NaN (looping, from the first copy).</summary>
+    private double[] ItemSizes()
+    {
+        var sizes = new double[ItemCount];
+        for (var item = 0; item < sizes.Length; item++)
+            sizes[item] = _sizes.IsMeasured(item) && _sizes.FixedExtent <= 0 ? _sizes.SizeOf(item) : double.NaN;
+        return sizes;
+    }
+
+    /// <summary>Sets the slots to <paramref name="copies"/> copies of items with <paramref name="sizes"/> (NaN: not measured).</summary>
+    private void FillSizes(double[] sizes, int copies)
+    {
+        _sizes.Clear();
+        _sizes.SetCount(sizes.Length * copies);
+        for (var copy = 0; copy < copies; copy++)
+            for (var item = 0; item < sizes.Length; item++)
+                if (!double.IsNaN(sizes[item]))
+                    _sizes.SetSize(copy * sizes.Length + item, sizes[item]);
+    }
+
+    /// <summary>Lays a loop's strip out for items with <paramref name="sizes"/>: the copies its cycle needs, each with the sizes.</summary>
+    private void BuildLoop(double[] sizes)
+    {
+        _loopCount = sizes.Length;
+        FillSizes(sizes, copies: 1);
+        QuerySizes(0, _loopCount);
+        _copies = LoopCopies(CycleLength, _lastViewport);
+        if (_copies == 1)
+            return;
+        var measured = ItemSizes();
+        FillSizes(measured, _copies);
+    }
+
+    /// <summary>
+    /// The first realized item that shows, and where it starts from the start of the window (-1 when nothing is laid out):
+    /// what a change of the slots keeps in place.
+    /// </summary>
+    private (int Item, double Offset) KeptPlace()
+    {
+        if (_realized.Count == 0 || !HasWindow)
+            return (-1, 0);
+        var top = ComputeWindow().Top - PadStart;
+        foreach (var realized in _realized)
+            if (_sizes.OffsetOf(realized.Index) + _sizes.SizeOf(realized.Index) > top)
+                return (ItemOf(realized.Index), _sizes.OffsetOf(realized.Index) - top);
+        return (-1, 0);
+    }
+
+    /// <summary>Shows <paramref name="slot"/> <paramref name="offset"/> DIPs from the start of the window, in the next pass with a window.</summary>
+    private void Place(int slot, double offset)
+    {
+        _placeSlot = slot;
+        _placeOffset = offset;
+    }
+
+    /// <summary>Moves the innermost scroller by <paramref name="delta"/> along the items (mirrored right to left).</summary>
+    private void ScrollAlongItems(double delta) => CorrectScroll(_horizontal && host.IsRightToLeft ? -delta : delta);
+
+    /// <summary>
+    /// Before a pass, with the window known: a loop's strip grows when its cycle or viewport needs more copies, a waiting
+    /// placement is applied, and a strip far from its middle copy moves back by whole cycles (the slots that show keep their
+    /// items). Each moves the scroll offset by as much as the slots, so what shows stays in place. Returns the window then.
+    /// </summary>
+    private (double Top, double Bottom, double Length, double BandTop, double BandBottom) PrepareSlots(
+        (double Top, double Bottom, double Length, double BandTop, double BandBottom) window)
+    {
+        if (window.Length <= 0)
+            return window;
+        _lastViewport = window.Length;
+        // Right to left the window is mirrored once the layout has a frame: before that it is not where it will be.
+        if (_horizontal && host.IsRightToLeft && (host.Frame.Width <= 0 || double.IsNaN(_arrangedLength)))
+            return window;
+        var moved = false;
+        if (Loops && _loopCount > 0)
+        {
+            var needed = LoopCopies(CycleLength, window.Length);
+            if (needed > _copies)
+            {
+                // Grown in place: the old copies keep their slots' sizes, the middle copy moves by the copies added before it.
+                var shift = (needed / 2 - _copies / 2) * _loopCount;
+                var cycles = needed / 2 - _copies / 2;
+                var cycle = CycleLength;
+                var measured = ItemSizes();
+                _copies = needed;
+                FillSizes(measured, needed);
+                ShiftSlots(shift, cycles * cycle);
+                ScrollAlongItems(cycles * cycle);
+                moved = true;
+                window = ComputeWindow();
+            }
+        }
+        if (_placeSlot >= 0)
+        {
+            var slot = Math.Min(_placeSlot, _sizes.Count - 1);
+            _placeSlot = -1;
+            if (slot >= 0)
+            {
+                _placedAnchor = slot;
+                // Exact: no move needed when the slot already shows there.
+                var delta = _sizes.OffsetOf(slot) - _placeOffset - (window.Top - PadStart);
+                if (delta != 0)
+                {
+                    ScrollAlongItems(delta);
+                    _lastTop = double.NaN; // a jump, not a motion
+                    moved = true;
+                }
+            }
+        }
+        else if (Loops && _loopCount > 0 && _pinnedAnchor < 0)
+        {
+            var cycle = CycleLength;
+            var drift = window.Top - PadStart - _sizes.OffsetOf(HomeSlot);
+            if (cycle > 0 && Math.Abs(drift) >= SkUiCarouselEngine.RecenterDistance * cycle)
+            {
+                var cycles = (int)Math.Round(drift / cycle);
+                if (cycles != 0)
+                {
+                    ShiftSlots(-cycles * _loopCount, -cycles * cycle);
+                    ScrollAlongItems(-cycles * cycle);
+                    moved = true;
+                }
+            }
+        }
+        if (!moved)
+            return window;
+        host.InvalidateMeasureFromChild(); // the scroller's extent comes back with the next measure (a correction moves it)
+        return ComputeWindow();
+    }
+
+    /// <summary>The realized slots, the scroll target and the motion's last place move by <paramref name="slots"/> (<paramref name="length"/> DIPs).</summary>
+    private void ShiftSlots(int slots, double length)
+    {
+        for (var position = 0; position < _realized.Count; position++)
+            _realized[position] = _realized[position] with { Index = _realized[position].Index + slots };
+        if (_scrollTarget is { Index: >= 0 } target)
+            target.Index = Math.Clamp(target.Index + slots, 0, _sizes.Count - 1);
+        if (_pinnedAnchor >= 0)
+            _pinnedAnchor = Math.Clamp(_pinnedAnchor + slots, 0, _sizes.Count - 1);
+        if (_placeSlot >= 0)
+            _placeSlot = Math.Clamp(_placeSlot + slots, 0, _sizes.Count - 1);
+        if (!double.IsNaN(_lastTop))
+            _lastTop += length;
+        _childrenChanged = true; // arranged at their new slots
+    }
+
+    /// <summary>Records a slot's measured size; looping, every copy of its item gets it.</summary>
+    private void SetSlotSize(int slot, double size)
+    {
+        if (!Loops)
+        {
+            _sizes.SetSize(slot, size);
+            return;
+        }
+        size = Math.Max(0, size);
+        // Exact: an item measured again at its size changes no copy.
+        if (_sizes.IsMeasured(slot) && _sizes.SizeOf(slot) == size)
+            return;
+        for (var copy = ItemOf(slot); copy < _sizes.Count; copy += _loopCount)
+            _sizes.SetSize(copy, size);
+    }
+
+    /// <summary>Forgets a slot's measured size; looping, every copy of its item's.</summary>
+    private void ForgetSlotSize(int slot)
+    {
+        if (!Loops)
+        {
+            _sizes.Forget(slot);
+            return;
+        }
+        for (var copy = ItemOf(slot); copy < _sizes.Count; copy += _loopCount)
+            _sizes.Forget(copy);
+    }
+
+    /// <summary>The slot of <paramref name="item"/> nearest to what shows (the item itself unless looping).</summary>
+    private int NearestSlot(int item)
+    {
+        if (!Loops || _loopCount == 0)
+            return item;
+        var window = HasWindow ? ComputeWindow() : default;
+        var middle = (window.Top + window.Bottom) / 2 - PadStart;
+        var copy = Math.Clamp(_sizes.IndexAt(Math.Max(0, middle)) / _loopCount, 0, _copies - 1);
+        var best = copy * _loopCount + item;
+        var distance = double.PositiveInfinity;
+        for (var candidate = Math.Max(0, copy - 1); candidate <= Math.Min(_copies - 1, copy + 1); candidate++)
+        {
+            var slot = candidate * _loopCount + item;
+            var between = Math.Abs(_sizes.OffsetOf(slot) + _sizes.SizeOf(slot) / 2 - middle);
+            if (between < distance)
+                (best, distance) = (slot, between);
+        }
+        return best;
+    }
+
+    /// <summary>
+    /// Looping, the items changed (<paramref name="edit"/> turns each item's measured size, or NaN, into the new items'): the
+    /// strip is laid out again, the realized views are released, and the first item that showed stays where it showed
+    /// (<paramref name="map"/>: its index after the change).
+    /// </summary>
+    private void ChangeLoopItems(Func<double[], double[]> edit, Func<int, int> map)
+    {
+        var keep = KeptPlace();
+        var sizes = edit(ItemSizes());
+        ReleaseAll(recycle: true);
+        MapScrollTarget(_ => -1);
+        BuildLoop(sizes);
+        var item = keep.Item >= 0 ? map(keep.Item) : -1;
+        if (_loopCount > 0)
+            Place(HomeSlot + Math.Clamp(item, 0, _loopCount - 1), item >= 0 ? keep.Offset : 0);
+        host.InvalidateMeasureFromChild();
+        Update();
+    }
+
+    #endregion
+
     #region Items
 
     /// <summary>Whether items may follow the last known one (an endless list).</summary>
@@ -489,9 +818,21 @@ internal sealed class SkUiVirtualStackEngine<TView>(ISkUiVirtualStackHost<TView>
         _hasMoreItems = hasMoreItems;
         _thresholdCount = -1;
         MapScrollTarget(_ => -1);
-        _sizes.Clear();
-        _sizes.SetCount(count);
-        QuerySizes(0, count);
+        if (Loops)
+        {
+            // A new set of items: the first shows at the start.
+            var sizes = new double[count];
+            Array.Fill(sizes, double.NaN);
+            BuildLoop(sizes);
+            if (count > 0)
+                Place(HomeSlot, 0);
+        }
+        else
+        {
+            _sizes.Clear();
+            _sizes.SetCount(count);
+            QuerySizes(0, count);
+        }
         host.InvalidateOwnMeasure();
         if (!_updating && !_measuring)
             FlushDeferredEvents();
@@ -502,8 +843,20 @@ internal sealed class SkUiVirtualStackEngine<TView>(ISkUiVirtualStackHost<TView>
     public void InsertItems(int index, int count)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(count);
-        if ((uint)index > (uint)_sizes.Count)
+        if ((uint)index > (uint)ItemCount)
             throw new ArgumentOutOfRangeException(nameof(index), index, "Items are inserted at an item's index or at the end.");
+        if (Loops)
+        {
+            ChangeLoopItems(sizes =>
+            {
+                var inserted = new double[sizes.Length + count];
+                Array.Fill(inserted, double.NaN);
+                Array.Copy(sizes, 0, inserted, 0, index);
+                Array.Copy(sizes, index, inserted, index + count, sizes.Length - index);
+                return inserted;
+            }, item => item >= index ? item + count : item);
+            return;
+        }
         ChangeItems(() =>
         {
             Insert(index, count);
@@ -515,6 +868,12 @@ internal sealed class SkUiVirtualStackEngine<TView>(ISkUiVirtualStackHost<TView>
     public void RemoveItems(int index, int count)
     {
         CheckRange(index, count);
+        if (Loops)
+        {
+            ChangeLoopItems(sizes => [.. sizes.AsSpan(0, index), .. sizes.AsSpan(index + count)],
+                item => item < index ? item : item >= index + count ? item - count : index);
+            return;
+        }
         ChangeItems(() =>
         {
             Remove(index, count);
@@ -526,6 +885,15 @@ internal sealed class SkUiVirtualStackEngine<TView>(ISkUiVirtualStackHost<TView>
     public void ReplaceItems(int index, int count)
     {
         CheckRange(index, count);
+        if (Loops)
+        {
+            ChangeLoopItems(sizes =>
+            {
+                Array.Fill(sizes, double.NaN, index, count);
+                return sizes;
+            }, item => item);
+            return;
+        }
         ChangeItems(() =>
         {
             // In place: no item's index changes, so only the new items are asked for their sizes, and the item kept in place
@@ -559,10 +927,20 @@ internal sealed class SkUiVirtualStackEngine<TView>(ISkUiVirtualStackHost<TView>
     public void MoveItems(int index, int count, int newIndex)
     {
         CheckRange(index, count);
-        if ((uint)newIndex > (uint)(_sizes.Count - count))
+        if ((uint)newIndex > (uint)(ItemCount - count))
             throw new ArgumentOutOfRangeException(nameof(newIndex), newIndex, "The moved items do not fit there.");
         if (count == 0 || index == newIndex)
             return;
+        if (Loops)
+        {
+            ChangeLoopItems(sizes =>
+            {
+                var moved = sizes.AsSpan(index, count).ToArray();
+                double[] rest = [.. sizes.AsSpan(0, index), .. sizes.AsSpan(index + count)];
+                return [.. rest.AsSpan(0, newIndex), .. moved, .. rest.AsSpan(newIndex)];
+            }, item => MovedIndex(item, index, count, newIndex));
+            return;
+        }
         ChangeItems(() =>
         {
             Move(index, count, newIndex);
@@ -592,8 +970,8 @@ internal sealed class SkUiVirtualStackEngine<TView>(ISkUiVirtualStackHost<TView>
     private void CheckRange(int index, int count)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(count);
-        if (index < 0 || index + count > _sizes.Count)
-            throw new ArgumentOutOfRangeException(nameof(index), index, $"Items {index}..{index + count - 1} are not items of the layout ({_sizes.Count}).");
+        if (index < 0 || index + count > ItemCount)
+            throw new ArgumentOutOfRangeException(nameof(index), index, $"Items {index}..{index + count - 1} are not items of the layout ({ItemCount}).");
     }
 
     /// <summary>Applies a change of the items in one step (scroll corrections it causes do not realize anything mid-change), then lays out again.</summary>
@@ -620,7 +998,7 @@ internal sealed class SkUiVirtualStackEngine<TView>(ISkUiVirtualStackHost<TView>
     }
 
     /// <summary>Whether an item can be realized at <paramref name="index"/> (an endless list may still have it).</summary>
-    private bool CanRealize(int index) => index >= 0 && (index < _sizes.Count || (index == _sizes.Count && _hasMoreItems));
+    private bool CanRealize(int index) => index >= 0 && (index < _sizes.Count || (index == _sizes.Count && _hasMoreItems && !Loops));
 
     /// <summary>A view for the item at <paramref name="index"/>, recycled or created, and bound.</summary>
     private bool TryCreate(int index, out TView view, out object? key, out object? item)
@@ -630,14 +1008,15 @@ internal sealed class SkUiVirtualStackEngine<TView>(ISkUiVirtualStackHost<TView>
         key = null;
         if (!CanRealize(index))
             return false;
-        key = host.GetRecycleKey(index);
+        var itemIndex = ItemOf(index);
+        key = host.GetRecycleKey(itemIndex);
         if (index < _sizes.Count && key is not null && TakeRecycledView(key) is { } recycled)
         {
             view = recycled;
         }
         else
         {
-            var created = host.CreateItemView(index, key);
+            var created = host.CreateItemView(itemIndex, key);
             if (created is null)
             {
                 if (index < _sizes.Count)
@@ -649,8 +1028,8 @@ internal sealed class SkUiVirtualStackEngine<TView>(ISkUiVirtualStackHost<TView>
             if (index == _sizes.Count)
                 _sizes.SetCount(index + 1);
         }
-        host.BindItemView(index, view, key);
-        item = host.GetItem(index);
+        host.BindItemView(itemIndex, view, key);
+        item = host.GetItem(itemIndex);
         return true;
     }
 
@@ -675,7 +1054,10 @@ internal sealed class SkUiVirtualStackEngine<TView>(ISkUiVirtualStackHost<TView>
         _peakRealized = Math.Max(_peakRealized, _realized.Count);
         _childrenChanged = true;
         if (host.RaisesItemRealized)
-            Raise(() => host.OnItemRealized(index, view, item));
+        {
+            var itemIndex = ItemOf(index);
+            Raise(() => host.OnItemRealized(itemIndex, view, item));
+        }
         return true;
     }
 
@@ -687,7 +1069,7 @@ internal sealed class SkUiVirtualStackEngine<TView>(ISkUiVirtualStackHost<TView>
         var size = _horizontal ? host.MeasureItemView(view, length, _cross) : host.MeasureItemView(view, _cross, length);
         if (!double.IsNaN(queried))
         {
-            _sizes.SetSize(index, queried); // the app's size, whatever the view measures
+            SetSlotSize(index, queried); // the app's size, whatever the view measures
             return;
         }
         var measured = _horizontal ? size.Width : size.Height;
@@ -696,7 +1078,7 @@ internal sealed class SkUiVirtualStackEngine<TView>(ISkUiVirtualStackHost<TView>
             _sizes.FixedExtent = measured; // every item from now on: the fast path
             return;
         }
-        _sizes.SetSize(index, measured);
+        SetSlotSize(index, measured);
     }
 
     private void ReleaseAt(int position, bool recycle = true)
@@ -705,7 +1087,8 @@ internal sealed class SkUiVirtualStackEngine<TView>(ISkUiVirtualStackHost<TView>
         _realized.RemoveAt(position);
         host.DetachItemView(realized.View);
         _childrenChanged = true;
-        host.UnbindItemView(realized.Index, realized.View);
+        var itemIndex = ItemOf(realized.Index);
+        host.UnbindItemView(itemIndex, realized.View);
         // A collection view fading a removed item out keeps its view until the fade ends (RecycleView then).
         if (recycle && TakesReleasedView?.Invoke(realized.View, realized.Key) == true)
             recycle = false;
@@ -718,7 +1101,7 @@ internal sealed class SkUiVirtualStackEngine<TView>(ISkUiVirtualStackHost<TView>
                 pooled.Push(realized.View);
         }
         if (host.RaisesItemReleased)
-            Raise(() => host.OnItemReleased(realized.Index, realized.View, realized.Item));
+            Raise(() => host.OnItemReleased(itemIndex, realized.View, realized.Item));
     }
 
     private void ReleaseAll(bool recycle)
@@ -734,8 +1117,23 @@ internal sealed class SkUiVirtualStackEngine<TView>(ISkUiVirtualStackHost<TView>
     /// <summary>The realized view of the item at <paramref name="index"/>, or <c>null</c> when it is not realized.</summary>
     public TView? GetRealizedView(int index)
     {
-        var position = PositionOf(index);
-        return position < 0 ? null : _realized[position].View;
+        if (!Loops)
+        {
+            var position = PositionOf(index);
+            return position < 0 ? null : _realized[position].View;
+        }
+        // Looping, an item can show in several views: the first that shows, else the first realized.
+        TView? found = null;
+        foreach (var realized in _realized)
+        {
+            if (ItemOf(realized.Index) != index)
+                continue;
+            var start = _sizes.OffsetOf(realized.Index);
+            if (start < _bottom && start + _sizes.SizeOf(realized.Index) > _top)
+                return realized.View;
+            found ??= realized.View;
+        }
+        return found;
     }
 
     /// <summary>The index of the item a realized <paramref name="view"/> shows, or -1.</summary>
@@ -743,7 +1141,7 @@ internal sealed class SkUiVirtualStackEngine<TView>(ISkUiVirtualStackHost<TView>
     {
         foreach (var realized in _realized)
             if (ReferenceEquals(realized.View, view))
-                return realized.Index;
+                return ItemOf(realized.Index);
         return -1;
     }
 
@@ -779,8 +1177,10 @@ internal sealed class SkUiVirtualStackEngine<TView>(ISkUiVirtualStackHost<TView>
     /// <summary>The item at <paramref name="index"/> wants another kind of view (its recycle key changed).</summary>
     public bool RenewItem(int index)
     {
-        if (index < 0 || index >= _sizes.Count)
+        if (index < 0 || index >= ItemCount)
             throw new ArgumentOutOfRangeException(nameof(index), index, "The index is not an item of the layout.");
+        if (Loops)
+            return RenewLoopItem(index);
         var position = PositionOf(index);
         if (position < 0)
         {
@@ -802,18 +1202,52 @@ internal sealed class SkUiVirtualStackEngine<TView>(ISkUiVirtualStackHost<TView>
     /// <summary>Measures the item at <paramref name="index"/> again.</summary>
     public void RemeasureItem(int index)
     {
-        if (index < 0 || index >= _sizes.Count)
+        if (index < 0 || index >= ItemCount)
             throw new ArgumentOutOfRangeException(nameof(index), index, "The index is not an item of the layout.");
-        if (GetRealizedView(index) is { } view)
-        {
-            host.InvalidateItemMeasure(view);
+        var invalidated = false;
+        foreach (var realized in _realized)
+            if (ItemOf(realized.Index) == index && (Loops || realized.Index == index))
+            {
+                host.InvalidateItemMeasure(realized.View);
+                invalidated = true;
+            }
+        if (invalidated)
             return;
-        }
         var anchor = CaptureAnchor();
-        _sizes.Forget(index);
+        ForgetSlotSize(index);
         QuerySizes(index, 1);
         Reanchor(anchor.Index, anchor.Start);
         host.InvalidateMeasureFromChild();
+    }
+
+    /// <summary>Looping, <see cref="RenewItem"/>: every realized view of the item whose recycle key changed is created again in place.</summary>
+    private bool RenewLoopItem(int index)
+    {
+        var key = host.GetRecycleKey(index);
+        var renewed = false;
+        for (var position = 0; position < _realized.Count; position++)
+            if (ItemOf(_realized[position].Index) == index && !Equals(_realized[position].Key, key))
+                renewed = true;
+        if (!renewed)
+        {
+            if (GetRealizedView(index) is null)
+                RemeasureItem(index);
+            return GetRealizedView(index) is null;
+        }
+        ChangeItems(() =>
+        {
+            var anchor = CaptureAnchor();
+            for (var position = 0; position < _realized.Count; position++)
+            {
+                var slot = _realized[position].Index;
+                if (ItemOf(slot) != index || Equals(_realized[position].Key, key))
+                    continue;
+                ReleaseAt(position);
+                RealizeInside(slot, position);
+            }
+            Reanchor(anchor.Index, anchor.Start);
+        });
+        return true;
     }
 
     #endregion
@@ -937,7 +1371,10 @@ internal sealed class SkUiVirtualStackEngine<TView>(ISkUiVirtualStackHost<TView>
             MeasureItem(index, view);
         _childrenChanged = true;
         if (host.RaisesItemRealized)
-            Raise(() => host.OnItemRealized(index, view, item));
+        {
+            var itemIndex = ItemOf(index);
+            Raise(() => host.OnItemRealized(itemIndex, view, item));
+        }
     }
 
     /// <summary>
@@ -1030,7 +1467,8 @@ internal sealed class SkUiVirtualStackEngine<TView>(ISkUiVirtualStackHost<TView>
     {
         var cross = Math.Max(0, (_horizontal ? heightConstraint : widthConstraint) - PadCross);
         // Measured first; the pass takes its length into the padding once it has chosen its anchor (ApplyLoadMoreRow).
-        var (rowLength, rowAcross, rowAtStart) = host.MeasureLoadMoreRow(cross, _horizontal);
+        // A loop has no end to load more at.
+        var (rowLength, rowAcross, rowAtStart) = Loops ? (0d, 0d, false) : host.MeasureLoadMoreRow(cross, _horizontal);
         _measuredLoadMoreLength = rowLength;
         _measuredLoadMoreAtStart = rowAtStart;
         _measuring = true;
@@ -1234,7 +1672,7 @@ internal sealed class SkUiVirtualStackEngine<TView>(ISkUiVirtualStackHost<TView>
             _pinTask = null;
             _pinnedAnchor = -1;
         }
-        var window = ComputeWindow();
+        var window = PrepareSlots(ComputeWindow());
         _top = window.Top - PadStart;
         _bottom = window.Bottom - PadStart;
         _bandTop = window.BandTop - PadStart;
@@ -1314,6 +1752,7 @@ internal sealed class SkUiVirtualStackEngine<TView>(ISkUiVirtualStackHost<TView>
     private void Finish(Phase phase, bool complete)
     {
         ReportMissingScroller();
+        _placedAnchor = -1;
         // The average of the items measured in this pass applies now, as one correction (after a racing motion slowed down).
         if (!_racing)
         {
@@ -1386,6 +1825,9 @@ internal sealed class SkUiVirtualStackEngine<TView>(ISkUiVirtualStackHost<TView>
             }
             if (budgeted && _prefetched > 0 && Stopwatch.GetElapsedTime(_passStart) >= _passBudget)
                 return false;
+            // A loop whose round has no length shows every copy at once: one round of views is all there is to see.
+            if (Loops && _realized.Count >= _loopCount && CycleLength < MinLoopCycle)
+                return true;
             if (!RealizeAt(next, atEnd))
             {
                 // The end of an endless list was found: nothing more below, items above may still be missing.
@@ -1404,12 +1846,35 @@ internal sealed class SkUiVirtualStackEngine<TView>(ISkUiVirtualStackHost<TView>
 
     private void ReleaseOutside(double start, double end)
     {
+        // An infinite feed estimates what it releases again: no measured size is kept for what was scrolled past.
+        var forget = _mode == SkUiVirtualScrollMode.InfiniteFeed && _sizes.FixedExtent <= 0;
+        var forgot = false;
         while (_realized.Count > 0 && _sizes.OffsetOf(_realized[^1].Index) > end)
+        {
+            var index = _realized[^1].Index;
             ReleaseAt(_realized.Count - 1);
+            forgot |= forget && ForgetReleased(index);
+        }
         while (_realized.Count > 0 && _sizes.OffsetOf(_realized[0].Index) + _sizes.SizeOf(_realized[0].Index) < start)
+        {
+            var index = _realized[0].Index;
             ReleaseAt(0);
+            forgot |= forget && ForgetReleased(index);
+        }
         if (_anchor >= 0 && PositionOf(_anchor) < 0 && _pinnedAnchor < 0)
             ChooseAnchor();
+        else if (forgot)
+            Reanchor(); // sizes before the anchor changed: what shows stays in place
+    }
+
+    /// <summary>Forgets a released item's measured size (a size the app gives is asked for again); whether it had one.</summary>
+    private bool ForgetReleased(int index)
+    {
+        if (!_sizes.IsMeasured(index))
+            return false;
+        _sizes.Forget(index);
+        QuerySizes(index, 1);
+        return true;
     }
 
     /// <summary>The anchor of this pass: a pinned target, else the first realized item that shows (unless the start of the items shows).</summary>
@@ -1421,6 +1886,8 @@ internal sealed class SkUiVirtualStackEngine<TView>(ISkUiVirtualStackHost<TView>
         _anchor = -1;
         if (_pinnedAnchor >= 0 && _pinnedAnchor < _sizes.Count)
             _anchor = _pinnedAnchor;
+        else if (_placedAnchor >= 0 && _placedAnchor < _sizes.Count)
+            _anchor = _placedAnchor;
         else if ((_top > 0 || AnchorsAtStart) && _bottom > _top)
             foreach (var realized in _realized)
             {
@@ -1637,6 +2104,9 @@ internal sealed class SkUiVirtualStackEngine<TView>(ISkUiVirtualStackHost<TView>
             first = _sizes.IndexAt(Math.Max(0, Math.Min(_top + VisibleSliver, _bottom - VisibleSliver)));
             last = _sizes.IndexAt(Math.Max(0, Math.Max(_bottom - VisibleSliver, _top + VisibleSliver)));
         }
+        // Looping, the items those slots show (the first can follow the last, past the end of a round).
+        if (first >= 0)
+            (first, last) = (ItemOf(first), ItemOf(last));
         if (first != FirstVisibleIndex || last != LastVisibleIndex)
         {
             FirstVisibleIndex = first;
@@ -1649,12 +2119,17 @@ internal sealed class SkUiVirtualStackEngine<TView>(ISkUiVirtualStackHost<TView>
             firstInBand = _sizes.IndexAt(Math.Max(0, Math.Min(_bandTop + VisibleSliver, _bandBottom - VisibleSliver)));
             lastInBand = _sizes.IndexAt(Math.Max(0, Math.Max(_bandBottom - VisibleSliver, _bandTop + VisibleSliver)));
         }
+        if (firstInBand >= 0)
+            (firstInBand, lastInBand) = (ItemOf(firstInBand), ItemOf(lastInBand));
         if (firstInBand == FirstIndexInBand && lastInBand == LastIndexInBand)
             return;
         FirstIndexInBand = firstInBand;
         LastIndexInBand = lastInBand;
         if (BandIndicesChanged is not null)
             Raise(() => BandIndicesChanged?.Invoke());
+        // A loop has no end: no load-more, no threshold.
+        if (Loops)
+            return;
         // What shows changed: the automatic load-more modes check the end after the pass (the command may change the items).
         if (host.WatchesLoadMore)
             Raise(_checkLoadMore ??= CheckLoadMore);
@@ -1670,13 +2145,15 @@ internal sealed class SkUiVirtualStackEngine<TView>(ISkUiVirtualStackHost<TView>
     /// <summary>Asks for more items when an automatic mode is on and the end shows; not inside a layout pass.</summary>
     private void CheckLoadMore()
     {
-        if (!_updating && !_measuring)
+        if (!_updating && !_measuring && !Loops)
             host.CheckLoadMore();
     }
 
     /// <summary>A load-more setting changed: checks the end now, or after the pass in progress (a <c>CanExecuteChanged</c> raised while items bind).</summary>
     public void RequestLoadMoreCheck()
     {
+        if (Loops)
+            return;
         if (_updating || _measuring)
             Raise(_checkLoadMore ??= CheckLoadMore);
         else
@@ -1771,8 +2248,10 @@ internal sealed class SkUiVirtualStackEngine<TView>(ISkUiVirtualStackHost<TView>
     {
         if (!Enum.IsDefined(position))
             throw new ArgumentOutOfRangeException(nameof(position));
-        if (index < 0 || index >= _sizes.Count)
+        if (index < 0 || index >= ItemCount)
             throw new ArgumentOutOfRangeException(nameof(index), index, "The index is not an item of the layout.");
+        // Looping, the item's copy nearest to what shows: the shorter way round.
+        index = NearestSlot(index);
         ISkUiScrollAncestor? target = null;
         for (var ancestor = Parent(host.Node); ancestor is not null && target is null; ancestor = Parent(ancestor))
             if (ancestor is ISkUiScrollAncestor scroller && ScrollsAlong(scroller))
@@ -1863,8 +2342,8 @@ internal sealed class SkUiVirtualStackEngine<TView>(ISkUiVirtualStackHost<TView>
     /// <summary>Gives the item at <paramref name="index"/> its measured size now (a list control sizing what covers a scroll target).</summary>
     public void EnsureItemMeasured(int index)
     {
-        if (index >= 0 && index < _sizes.Count)
-            EnsureMeasured(index);
+        if (index >= 0 && index < ItemCount)
+            EnsureMeasured(index); // looping, the first copy's slot: every copy gets the size
     }
 
     /// <summary>Gives the item at <paramref name="index"/> its measured size: a view measured off the layout and recycled.</summary>
@@ -1877,7 +2356,7 @@ internal sealed class SkUiVirtualStackEngine<TView>(ISkUiVirtualStackHost<TView>
         var anchor = CaptureAnchor();
         MeasureItem(index, view);
         Reanchor(anchor.Index, anchor.Start);
-        host.UnbindItemView(index, view);
+        host.UnbindItemView(ItemOf(index), view);
         if (key is not null)
         {
             if (!_pool.TryGetValue(key, out var pooled))

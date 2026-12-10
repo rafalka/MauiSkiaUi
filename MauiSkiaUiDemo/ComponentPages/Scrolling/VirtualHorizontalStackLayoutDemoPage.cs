@@ -6,7 +6,8 @@ namespace MauiSkiaUiDemo;
 /// <see cref="SkUiVirtualHorizontalStackLayout"/> in a horizontal <see cref="SkUiScrollView"/>: a strip of photo cards of
 /// different widths, created only near the viewport. The widths can come from
 /// <see cref="SkUiVirtualVerticalStackLayoutBase.QueryItemSize"/> (known up front: scrolling to an item is exact) or be measured
-/// as cards come into view; the prefetch distance can be set in DIPs instead of viewport widths.
+/// as cards come into view; the prefetch distance can be set in DIPs instead of viewport widths. With
+/// <see cref="SkUiVirtualScrollMode.Loop"/> the strip wraps around both ways (fewer cards show it sooner).
 /// </summary>
 public sealed class VirtualHorizontalStackLayoutDemoPage : ComponentDemoPage
 {
@@ -32,6 +33,13 @@ public sealed class VirtualHorizontalStackLayoutDemoPage : ComponentDemoPage
             value => _strip.QueryItemSize = value ? CardWidth : null, () => _strip.QueryItemSize is not null);
         Number(nameof(SkUiVirtualHorizontalStackLayout.PrefetchDistance), -1, 2000, -1, value => _strip.PrefetchDistance = value,
             () => _strip.PrefetchDistance, whole: true);
+        Choice(nameof(SkUiVirtualHorizontalStackLayout.VirtualScrollMode), [SkUiVirtualScrollMode.Normal, SkUiVirtualScrollMode.Loop], SkUiVirtualScrollMode.Normal,
+            value =>
+            {
+                _strip.VirtualScrollMode = value;
+                // A loop's bar would map its strip of copies, not the cards.
+                scroller.HorizontalScrollBarVisibility = value == SkUiVirtualScrollMode.Loop ? ScrollBarVisibility.Never : ScrollBarVisibility.Default;
+            }, () => _strip.VirtualScrollMode);
         Toggle("Right to left", false, value => scroller.FlowDirection = value ? FlowDirection.RightToLeft : FlowDirection.LeftToRight,
             () => scroller.FlowDirection == FlowDirection.RightToLeft);
         ActionButton("Scroll to the middle item", async () =>
