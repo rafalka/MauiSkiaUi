@@ -125,6 +125,7 @@ public partial class SkUiCoreSheet : SkUiCoreNode, ISkUiKeyHandler, ISkUiSheetOw
     {
         if (ReferenceEquals(_content, value))
             return this;
+        ThrowIfHostedElsewhere(value);
         PanelView.SetContent(value); // throws when it already has a parent
         SetProperty(ref _content, value, nameof(Content));
         return this;
@@ -251,6 +252,7 @@ public partial class SkUiCoreSheet : SkUiCoreNode, ISkUiKeyHandler, ISkUiSheetOw
     {
         if (ReferenceEquals(_actions, value))
             return this;
+        ThrowIfHostedElsewhere(value);
         PanelView.SetActions(value); // throws when it already has a parent
         SetProperty(ref _actions, value, nameof(Actions));
         return this;
@@ -289,8 +291,24 @@ public partial class SkUiCoreSheet : SkUiCoreNode, ISkUiKeyHandler, ISkUiSheetOw
         Sheet.UpdateCoverage();
     }
 
-    /// <summary>Whether the sheet or its host is hidden: it shows nothing, traps nothing and covers nothing.</summary>
-    private bool IsHiddenNow => !IsVisible || _host is { IsVisible: false };
+    /// <summary>
+    /// Whether the sheet, its host or a view around the host (the overlay layer, the surface root) is hidden: it shows nothing, traps
+    /// nothing and covers nothing (as <see cref="SkUiSheet"/>, which looks at the views around it).
+    /// </summary>
+    private bool IsHiddenNow
+    {
+        get
+        {
+            if (!IsVisible)
+                return true;
+            for (SkUiView? view = _host; view is not null; view = view.SkiaParent)
+            {
+                if (!view.IsVisible)
+                    return true;
+            }
+            return false;
+        }
+    }
 
     #endregion
 
@@ -338,6 +356,16 @@ public partial class SkUiCoreSheet : SkUiCoreNode, ISkUiKeyHandler, ISkUiSheetOw
 
     /// <summary>The host on the overlay layer while the sheet shows (tests).</summary>
     internal SkUiCoreHost? Host => _host;
+
+    /// <summary>
+    /// The root of another host's Core tree has no parent, so the panel's own parent check lets it through: it would be in two trees at
+    /// once, its host still owning it (as <see cref="SkUiCoreHost.SetContent"/> refuses such a root).
+    /// </summary>
+    private static void ThrowIfHostedElsewhere(SkUiCoreNode? value)
+    {
+        if (value?.HostOwner is not null)
+            throw new InvalidOperationException("The node is the content of an SkUiCoreHost: remove it from that host first.");
+    }
 
     /// <summary>Back was pressed while this sheet is the topmost modal pane: it closes; returns whether it took the press.</summary>
     internal bool OnBackPressed() => Sheet.OnBackPressed();
@@ -425,11 +453,14 @@ public partial class SkUiCoreSheet : SkUiCoreNode, ISkUiKeyHandler, ISkUiSheetOw
         if (isShown)
         {
             Sheet.EnsureModal();
+            Sheet.UpdateCoverage();
             return;
         }
         Sheet.LeaveModal();
         if (SkUiDiagnostics.GetSurfaceRoot(this)?.HasLiveSurface != true)
             Dismiss();
+        else
+            Sheet.UpdateCoverage(); // hidden with a view around its host: it covers nothing meanwhile
     }
 
     /// <summary>What the sheet covers on its overlay layer, laid out at <paramref name="bounds"/> (root-relative).</summary>

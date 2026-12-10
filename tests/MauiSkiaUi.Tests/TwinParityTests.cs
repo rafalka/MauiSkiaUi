@@ -68,7 +68,7 @@ public partial class TwinParityTests
             "SkUiCoreAvatar.SetBadgePosition",
             "SkUiCoreAvatar.SetBadgeBorderColor",
         ]),
-        ("A Core sheet is not placed in a Core tree (1.20): one the app builds shows over its anchor's surface with an instance ShowAsync; an SkUiSheet placed in a layout opens with IsOpen", [
+        ("A Core sheet is not placed in a Core tree (1.20): one that the app builds shows over its anchor's surface with an instance ShowAsync; an SkUiSheet placed in a layout opens with IsOpen", [
             "SkUiCoreSheet.ShowAsync(Node, CancellationToken)",
         ]),
         ("One Core virtual stack for both directions, with an Orientation; on the SkUi layer the horizontal stack is a class of its own", [

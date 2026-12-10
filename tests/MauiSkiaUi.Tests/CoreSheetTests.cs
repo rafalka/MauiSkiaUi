@@ -282,6 +282,35 @@ public class CoreSheetTests
     }
 
     [Fact]
+    public async Task HiddenWithTheLayerItShowsOnItLetsGoOfTheSurface()
+    {
+        // PR review: hidden through an ancestor of its host (the overlay layer), the sheet stayed covering what it showed over.
+        var root = Page(out _, out var anchor);
+        using var surface = new SkUiTestSurface(root, Width, Height);
+        var time = 0d;
+        surface.Frame(time);
+        SkUiCoreSheet? shown = null;
+        var task = SkUiCoreSheet.ShowAsync<string>(anchor, new SkUiCoreBox().SetHeight(200), sheet => shown = sheet);
+        Settle(surface, ref time);
+        Assert.Same(shown, root.ModalPane);
+        Assert.NotEmpty(root.SurfaceOverlay.Coverage);
+
+        root.SurfaceOverlay.IsVisible = false;
+        Settle(surface, ref time);
+        Assert.Null(root.ModalPane);
+        Assert.Empty(root.SurfaceOverlay.Coverage);
+        Assert.True(shown!.IsOpen);
+
+        root.SurfaceOverlay.IsVisible = true;
+        Settle(surface, ref time);
+        Assert.Same(shown, root.ModalPane);
+        Assert.NotEmpty(root.SurfaceOverlay.Coverage);
+        shown.Close("back");
+        Settle(surface, ref time);
+        Assert.Equal("back", await task.WaitAsync(TimeSpan.FromSeconds(5)));
+    }
+
+    [Fact]
     public async Task OpensInOrderWithSkUiSheets()
     {
         var root = Page(out _, out var anchor);
@@ -465,6 +494,16 @@ public class CoreSheetTests
         Assert.Throws<InvalidOperationException>(() => other.SetContent(parented));
         Assert.Null(other.Actions);
         Assert.Null(other.Content);
+        // PR review: the root of another host's tree has no parent but is owned by that host.
+        var hostedRoot = new SkUiCoreBox();
+        var otherHost = new SkUiCoreHost().SetContent(hostedRoot);
+        Assert.Throws<InvalidOperationException>(() => other.SetActions(hostedRoot));
+        Assert.Throws<InvalidOperationException>(() => other.SetContent(hostedRoot));
+        Assert.Null(other.Actions);
+        Assert.Null(other.Content);
+        Assert.Same(hostedRoot, otherHost.Content);
+        Assert.Same(otherHost, hostedRoot.HostOwner);
+        Assert.Null(hostedRoot.Parent);
         sheet.Close(null);
         Settle(surface, ref time);
         await task.WaitAsync(TimeSpan.FromSeconds(5));
