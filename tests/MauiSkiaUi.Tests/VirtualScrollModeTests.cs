@@ -396,6 +396,22 @@ public class VirtualScrollModeTests
     }
 
     [Fact]
+    public void LeavingALoopReleasesItsViewsAsTheirItems()
+    {
+        var list = Shown(List(Rows(3, _ => 50), SkUiVirtualScrollMode.Loop));
+        Assert.True(list.Items.Engine.Copies > 1);
+        var released = new List<(int Index, object? Item)>();
+        list.Items.ItemReleased += (_, e) => released.Add((e.Index, e.Item));
+
+        list.VirtualScrollMode = SkUiVirtualScrollMode.Normal;
+        Relayout(list);
+
+        Assert.NotEmpty(released);
+        var rows = (IList<Row>)list.ItemsSource!;
+        Assert.All(released, release => Assert.Same(rows[release.Index], release.Item));
+    }
+
+    [Fact]
     public void LoopNeverLoadsMoreNorReachesTheThreshold()
     {
         var loads = 0;

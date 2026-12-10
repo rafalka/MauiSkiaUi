@@ -260,7 +260,12 @@ internal sealed class SkUiVirtualStackEngine<TView>(ISkUiVirtualStackHost<TView>
     // The slot a placement put in place: the anchor of that pass, so the sizes measured in it keep the slot where it was put.
     private int _placedAnchor = -1;
 
-    /// <summary>The most slots a loop's strip holds (a few items of a DIP or two would otherwise need thousands of copies).</summary>
+    /// <summary>
+    /// The most slots a loop's strip holds (a few items of a DIP or two would otherwise need thousands of copies), unless its
+    /// fewest copies (<see cref="MinLoopCopies"/>) need more: a list of more than a third of this many items has three. Their
+    /// round is then long enough for the drift, the longest fling and the viewports unless its items average under a tenth of
+    /// a DIP.
+    /// </summary>
     private const int MaxLoopSlots = 100_000;
 
     /// <summary>
@@ -510,10 +515,12 @@ internal sealed class SkUiVirtualStackEngine<TView>(ISkUiVirtualStackHost<TView>
             var looped = Loops;
             var keep = KeptPlace();
             var sizes = ItemSizes();
+            // Released in the mode they were realized in: a loop's slots are reported as their items.
+            if (looped != (value == SkUiVirtualScrollMode.Loop))
+                ReleaseAll(recycle: true);
             _mode = value;
             if (looped != Loops)
             {
-                ReleaseAll(recycle: true);
                 MapScrollTarget(_ => -1);
                 _thresholdCount = -1;
                 if (Loops)
@@ -554,8 +561,8 @@ internal sealed class SkUiVirtualStackEngine<TView>(ISkUiVirtualStackHost<TView>
     /// How many copies a loop's strip needs for a cycle of <paramref name="cycle"/> DIPs in a viewport of
     /// <paramref name="viewport"/>: on either side of the middle one, room for the drift before moving back
     /// (<see cref="SkUiCarouselEngine.RecenterDistance"/> of a cycle), the longest fling, two viewports and the prefetch ahead.
-    /// An odd number, at most <see cref="MaxLoopSlots"/> slots (at least <see cref="MinLoopCopies"/>; that many for a round
-    /// shorter than <see cref="MinLoopCycle"/>).
+    /// An odd number, at most <see cref="MaxLoopSlots"/> slots but at least <see cref="MinLoopCopies"/> (so more slots for more
+    /// than a third of that many items), and that many for a round shorter than <see cref="MinLoopCycle"/>.
     /// </summary>
     private int LoopCopies(double cycle, double viewport)
     {
