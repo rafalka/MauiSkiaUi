@@ -13,6 +13,8 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 
 ## Unreleased
 
+## 1.20.0
+
 ### New features
 
 - **Scroll modes for the virtual stacks (1.20 L4):** `VirtualScrollMode` (`SkUiVirtualScrollMode`: `Normal`, `InfiniteFeed`, `Loop`) on `SkUiVirtualVerticalStackLayout`, `SkUiVirtualHorizontalStackLayout`, `SkUiVirtualScrollView` and `SkUiCoreVirtualStackLayout` (`SetVirtualScrollMode`). See [SkUiVirtualVerticalStackLayout](docs/controls/SkUiVirtualVerticalStackLayout.md#scroll-modes).
