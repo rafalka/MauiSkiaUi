@@ -111,9 +111,18 @@ public partial class SkUiCoreSheet
                 if (field == value) // exact: the same size measures the same
                     return;
                 field = value;
-                ForgetMeasure();
-                _owner._track?.ForgetMeasure(); // the track lays the strip out again when the sheet arranges it next
+                LayOutAgain();
             }
+        }
+
+        /// <summary>
+        /// The strip and the track lay the panel out again when the sheet arranges them next. A Core node skips an arrange at the same
+        /// bounds, so a panel moved within a strip of the same size (a side sheet switched from one edge to the other) needs it too.
+        /// </summary>
+        public void LayOutAgain()
+        {
+            ForgetMeasure();
+            _owner._track?.ForgetMeasure();
         }
 
         internal override IReadOnlyList<IVisualTreeElement> VisualChildren => [_owner.PanelView];
@@ -300,7 +309,11 @@ public partial class SkUiCoreSheet
         public void Layout(Rect frame, Thickness padding, double grabberBand)
         {
             var paddingChanged = padding != _padding || Math.Abs(grabberBand - _grabberBand) >= SkUiSheetEngine.Tolerance;
-            PlannedFrame = frame;
+            if (PlannedFrame != frame) // exact: a new frame is laid out again
+            {
+                PlannedFrame = frame;
+                _owner._strip?.LayOutAgain();
+            }
             _padding = padding;
             _grabberBand = grabberBand;
             Grabber.SetIsVisible(grabberBand > 0);

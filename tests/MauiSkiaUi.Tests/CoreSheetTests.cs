@@ -310,6 +310,67 @@ public class CoreSheetTests
         Assert.Equal("back", await task.WaitAsync(TimeSpan.FromSeconds(5)));
     }
 
+    [Theory]
+    [InlineData(SkUiSheetEdge.Start, SkUiSheetEdge.End)]
+    [InlineData(SkUiSheetEdge.End, SkUiSheetEdge.Start)]
+    public async Task ShownAgainFromTheOtherSideItsPanelMovesThere(SkUiSheetEdge first, SkUiSheetEdge second)
+    {
+        // Gallery report: a side sheet switched to the other edge opened with its panel still on the first edge's side (the strip
+        // keeps its size, and a Core node skips an arrange at the same bounds), so it slid out of the surface.
+        var root = Page(out _, out var anchor);
+        using var surface = new SkUiTestSurface(root, Width, Height);
+        var time = 0d;
+        surface.Frame(time);
+        var sheet = new SkUiCoreSheet().SetContent(new SkUiCoreBox()).SetEdge(first);
+        foreach (var edge in new[] { first, second, first })
+        {
+            sheet.SetEdge(edge);
+            var task = sheet.ShowAsync<string>(anchor);
+            Settle(surface, ref time);
+            var panel = PanelBounds(surface);
+            if (edge == SkUiSheetEdge.Start)
+                Assert.Equal(0, panel.Left);
+            else
+                Assert.Equal(Width, panel.Right);
+            Assert.True(panel.Width > 100, $"{edge}: {panel.Left}..{panel.Right}");
+            sheet.Close(null);
+            Settle(surface, ref time);
+            await task.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+
+        // Switched while open (the gallery's editor): it moves to the other side.
+        var open = sheet.ShowAsync<string>(anchor);
+        Settle(surface, ref time);
+        sheet.SetEdge(second);
+        Settle(surface, ref time);
+        var moved = PanelBounds(surface);
+        if (second == SkUiSheetEdge.Start)
+            Assert.Equal(0, moved.Left);
+        else
+            Assert.Equal(Width, moved.Right);
+        Assert.True(moved.Width > 100, $"open, {second}: {moved.Left}..{moved.Right}");
+        sheet.Close(null);
+        Settle(surface, ref time);
+        await open.WaitAsync(TimeSpan.FromSeconds(5));
+    }
+
+    /// <summary>The panel's columns on a row above its content, as drawn: the white run (the page under the scrim is dark).</summary>
+    private static (int Left, int Right, int Width) PanelBounds(SkUiTestSurface surface)
+    {
+        const int row = 100;
+        int left = -1, right = -1;
+        for (var x = 0; x < surface.Bitmap.Width; x++)
+        {
+            var pixel = surface.Bitmap.GetPixel(x, row);
+            if (pixel.Red < 240 || pixel.Green < 240 || pixel.Blue < 240)
+                continue;
+            if (left < 0)
+                left = x;
+            right = x + 1;
+        }
+        return (left, right, right - left);
+    }
+
     [Fact]
     public async Task OpensInOrderWithSkUiSheets()
     {
