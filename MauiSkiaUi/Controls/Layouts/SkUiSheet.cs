@@ -25,7 +25,7 @@ namespace MauiSkiaUi;
 /// </para>
 /// </remarks>
 [ContentProperty(nameof(Content))]
-public partial class SkUiSheet : SkUiView, ISkUiKeyHandler
+public partial class SkUiSheet : SkUiView, ISkUiKeyHandler, ISkUiSheetOwner, ISkUiSheetPane
 {
     /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
     [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
@@ -37,40 +37,14 @@ public partial class SkUiSheet : SkUiView, ISkUiKeyHandler
     /// <summary>Appended to the sheet's <c>AutomationId</c> for its grabber's.</summary>
     public const string GrabberAutomationIdSuffix = "_Grabber";
 
-    private enum SheetState
-    {
-        Closed,
-        Opening,
-        Open,
-        Closing
-    }
-
-    private readonly SkUiSheetEngine _engine = new();
-    private SheetState _state;
     private Track? _track;
     private Strip? _strip;
     private Panel? _panel;
     private Scrim? _scrim;
-    private bool _openPending;
-    private bool _requesting;
-    private bool _moving; // a programmatic motion of the sheet's own runs (tween to a detent, a dialog's fade)
-    private bool _laidOut;
-    private bool _isDialog;
-    private SkUiSheetEdgePhysical _physical;
-    private double _length; // the sheet's own length along its axis (its height, or its width for a side sheet)
-    private Size _size;
-    private Rect _panelFrame; // where the panel is laid out in the track's content (off its edge for a sheet: the track scrolls it in)
-    private double _coveredExtent; // how far from its edge the sheet last said it covers (AddOverlayCoverage)
-    private bool _wheeling; // the track was scrolled by the wheel or trackpad since it last rested (it covers as far as it shows)
-    private object? _result;
-    private bool _hasResult;
-    private TaskCompletionSource? _opened;
-    private TaskCompletionSource? _closed;
-    private SkUiView? _modalRoot;
-    private WeakReference<ISkUiAccessibleNode>? _focusBefore;
     private SkUiWeakListener<SkUiSheet>? _detentsListener;
-    private int _writingDetent;
-    private IDisposable? _backHandler;
+
+    /// <summary>The sheet's behaviour, shared with <see cref="Core.SkUiCoreSheet"/> (created on first use: change callbacks can run before the constructor).</summary>
+    private SkUiSheetController Sheet => field ??= new SkUiSheetController(this);
 
     /// <summary>Creates a closed sheet.</summary>
     public SkUiSheet()
@@ -89,7 +63,7 @@ public partial class SkUiSheet : SkUiView, ISkUiKeyHandler
     /// <summary>Bindable property for <see cref="Edge"/>.</summary>
     public static readonly BindableProperty EdgeProperty = BindableProperty.Create(nameof(Edge), typeof(SkUiSheetEdge), BindableDeclaringType, SkUiSheetEdge.Bottom,
         validateValue: static (_, value) => value is SkUiSheetEdge edge && Enum.IsDefined(edge),
-        propertyChanged: (view, _, _) => ((SkUiSheet)view).OnGeometryChanged());
+        propertyChanged: (view, _, _) => ((SkUiSheet)view).Sheet.OnGeometryChanged());
 
     /// <summary>Bindable property for <see cref="Detents"/>.</summary>
     public static readonly BindableProperty DetentsProperty = BindableProperty.Create(nameof(Detents), typeof(IList<SkUiSheetDetent>), BindableDeclaringType, null,
@@ -104,11 +78,11 @@ public partial class SkUiSheet : SkUiView, ISkUiKeyHandler
 
     /// <summary>Bindable property for <see cref="IsOpen"/> (two-way by default: the user closes it).</summary>
     public static readonly BindableProperty IsOpenProperty = BindableProperty.Create(nameof(IsOpen), typeof(bool), BindableDeclaringType, false,
-        BindingMode.TwoWay, propertyChanged: (view, _, value) => ((SkUiSheet)view).OnIsOpenChanged((bool)value));
+        BindingMode.TwoWay, propertyChanged: (view, _, value) => ((SkUiSheet)view).Sheet.OnIsOpenChanged((bool)value));
 
     /// <summary>Bindable property for <see cref="IsModal"/>.</summary>
     public static readonly BindableProperty IsModalProperty = BindableProperty.Create(nameof(IsModal), typeof(bool), BindableDeclaringType, true,
-        propertyChanged: (view, _, _) => ((SkUiSheet)view).OnIsModalChanged());
+        propertyChanged: (view, _, _) => ((SkUiSheet)view).Sheet.OnIsModalChanged());
 
     /// <summary>Bindable property for <see cref="ScrimColor"/>.</summary>
     public static readonly BindableProperty ScrimColorProperty = BindableProperty.Create(nameof(ScrimColor), typeof(Color), BindableDeclaringType, null,
@@ -123,7 +97,7 @@ public partial class SkUiSheet : SkUiView, ISkUiKeyHandler
 
     /// <summary>Bindable property for <see cref="HasGrabber"/>.</summary>
     public static readonly BindableProperty HasGrabberProperty = BindableProperty.Create(nameof(HasGrabber), typeof(bool), BindableDeclaringType, true,
-        propertyChanged: (view, _, _) => ((SkUiSheet)view).OnGeometryChanged());
+        propertyChanged: (view, _, _) => ((SkUiSheet)view).Sheet.OnGeometryChanged());
 
     /// <summary>Bindable property for <see cref="CornerRadius"/>.</summary>
     public static readonly BindableProperty CornerRadiusProperty = BindableProperty.Create(nameof(CornerRadius), typeof(double), BindableDeclaringType, -1d,
@@ -133,7 +107,7 @@ public partial class SkUiSheet : SkUiView, ISkUiKeyHandler
     /// <summary>Bindable property for <see cref="Presentation"/>.</summary>
     public static readonly BindableProperty PresentationProperty = BindableProperty.Create(nameof(Presentation), typeof(SkUiSheetPresentation), BindableDeclaringType,
         SkUiSheetPresentation.Sheet, validateValue: static (_, value) => value is SkUiSheetPresentation presentation && Enum.IsDefined(presentation),
-        propertyChanged: (view, _, _) => ((SkUiSheet)view).OnGeometryChanged());
+        propertyChanged: (view, _, _) => ((SkUiSheet)view).Sheet.OnGeometryChanged());
 
     /// <summary>Bindable property for <see cref="Title"/>.</summary>
     public static readonly BindableProperty TitleProperty = BindableProperty.Create(nameof(Title), typeof(string), BindableDeclaringType, null,
@@ -291,338 +265,16 @@ public partial class SkUiSheet : SkUiView, ISkUiKeyHandler
     #region Opening and closing
 
     /// <summary>Opens the sheet at <see cref="SelectedDetentIndex"/>; completes when it is open (at once when it already is).</summary>
-    public Task OpenAsync()
-    {
-        if (_state == SheetState.Open)
-            return Task.CompletedTask;
-        var opened = _opened ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        IsOpen = true;
-        if (_state == SheetState.Closing)
-            BeginOpen(); // IsOpen stayed true while a drag or a scrim tap closed it
-        return opened.Task;
-    }
+    public Task OpenAsync() => Sheet.OpenAsync(() => IsOpen = true);
 
     /// <summary>Closes the sheet without a result (dismissed); completes when it is closed (at once when it already is).</summary>
-    public Task CloseAsync() => CloseCore(null, hasResult: false);
+    public Task CloseAsync() => Sheet.Close(null, hasResult: false);
 
     /// <summary>Closes the sheet with <paramref name="result"/>, which <see cref="Closed"/> and <see cref="ShowAsync{TResult}"/> report.</summary>
-    public void Close(object? result) => _ = CloseCore(result, hasResult: true);
-
-    private Task CloseCore(object? result, bool hasResult)
-    {
-        if (_state == SheetState.Closed)
-            return Task.CompletedTask;
-        _result = result;
-        _hasResult = hasResult;
-        var closed = _closed ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        if (IsOpen)
-            this.WriteBack(IsOpenProperty, false); // runs BeginClose
-        else
-            BeginClose();
-        return closed.Task;
-    }
+    public void Close(object? result) => _ = Sheet.Close(result, hasResult: true);
 
     /// <summary>The user closed the sheet (the scrim, Back, Escape): dismissed, unless it is already closing.</summary>
-    internal void Dismiss()
-    {
-        if (_state is SheetState.Opening or SheetState.Open)
-            _ = CloseCore(null, hasResult: false);
-    }
-
-    private void OnIsOpenChanged(bool value)
-    {
-        if (value)
-            BeginOpen();
-        else
-            BeginClose();
-    }
-
-    private void BeginOpen()
-    {
-        if (_state is SheetState.Opening or SheetState.Open)
-            return;
-        var wasClosed = _state == SheetState.Closed;
-        _state = SheetState.Opening;
-        OpenedAt = ++_openCount;
-        _result = null;
-        _hasResult = false;
-        CompleteClosed(); // opened again while closing: a CloseAsync waiting for it is done
-        if (wasClosed)
-        {
-            ScrimView.IsVisible = IsModal;
-            TrackView.IsVisible = true;
-            IsShownChanged += OnShownChanged;
-        }
-        // Over every sheet opened before it, wherever it is placed, also as the modal pane (opened again while closing: back on top).
-        if (!Hoist() && SurfaceOverlayShowing is { } overlay)
-            overlay.BringToFront(this);
-        if (_modalRoot is { } modalRoot)
-            modalRoot.AddModalPane(this);
-        else if (_laidOut)
-            EnsureModal();
-        _openPending = true;
-        UpdateCoverage(); // the native views it is going to cover freeze before it shows over them
-        if (_laidOut && wasClosed)
-            InvalidateMeasureOverride(); // the parts were hidden: laid out before they move
-        else if (_laidOut)
-            StartPendingOpen();
-        else
-            InvalidateMeasureOverride();
-    }
-
-    private void BeginClose()
-    {
-        if (_state is SheetState.Closed or SheetState.Closing)
-            return;
-        _openPending = false;
-        _state = SheetState.Closing;
-        UpdateCoverage(); // a dialog fades out to slightly below its place
-        _opened?.TrySetResult(); // an open that never finished: done waiting
-        _opened = null;
-        if (!_laidOut || !TrackView.IsVisible)
-        {
-            FinishClose();
-            return;
-        }
-        var transition = Transition;
-        if (_isDialog)
-        {
-            AnimateDialog(show: false, transition);
-            return;
-        }
-        MoveTo(0, transition);
-    }
-
-    /// <summary>The look's transition for the sheet's motions (none under reduced motion).</summary>
-    private SkUiTransition Transition
-    {
-        get
-        {
-            using var lookScope = SkUiLookScope.Enter(this);
-            return SkUiLook.Current.GetTransition(_isDialog ? SkUiTransitionKind.SheetDialog : SkUiTransitionKind.Sheet);
-        }
-    }
-
-    /// <summary>Starts the opening motion once the sheet has been laid out with its parts shown.</summary>
-    private void StartPendingOpen()
-    {
-        if (!_openPending || _state != SheetState.Opening)
-            return;
-        _openPending = false;
-        var transition = Transition;
-        if (_isDialog)
-        {
-            AnimateDialog(show: true, transition);
-            return;
-        }
-        // From where it is: closed, or caught while closing and opened again.
-        MoveTo(_engine.HeightOf(SelectedDetentIndex), transition);
-    }
-
-    /// <summary>Moves the sheet to show <paramref name="position"/> DIPs, by <paramref name="transition"/> (at once without one).</summary>
-    private void MoveTo(double position, SkUiTransition transition)
-    {
-        var controller = TrackView.Controller;
-        var offset = OffsetFor(position);
-        _requesting = true;
-        try
-        {
-            if (transition.IsNone || !SurfaceIsLive)
-            {
-                controller.StopMotion();
-                controller.SetOffset(Horizontal ? offset : 0, Horizontal ? 0 : offset);
-                _moving = false;
-            }
-            else
-            {
-                _moving = true;
-                _motionTarget = position;
-                _ = controller.ScrollToAsync(Horizontal ? offset : 0, Horizontal ? 0 : offset, transition);
-                if (!controller.IsMotionRunning)
-                    _moving = false;
-            }
-        }
-        finally
-        {
-            _requesting = false;
-        }
-        if (!_moving)
-            OnRest();
-    }
-
-    /// <summary>A dialog fades in from slightly below, or out; the scrim fades with it.</summary>
-    private void AnimateDialog(bool show, SkUiTransition transition)
-    {
-        var panel = PanelView;
-        var scrim = ScrimView;
-        var from = panel.Opacity;
-        var fromY = panel.TranslationY;
-        var scrimFrom = scrim.Opacity;
-        panel.Opacity = show ? 1 : 0;
-        panel.TranslationY = show ? 0 : DialogSlide;
-        scrim.Opacity = show ? 1 : 0;
-        if (transition.IsNone || !SurfaceIsLive)
-        {
-            // No frames to run a fade (none asked for, or the surface is gone): done at once.
-            _moving = false;
-            OnRest();
-            return;
-        }
-        _moving = true;
-        var length = (uint)Math.Max(1, transition.Duration.TotalMilliseconds);
-        // From closed: opening from its place shown at once before the fade (from 1, in place), or from transparent.
-        var fromClosed = show && (_state == SheetState.Opening && from >= 1 && Math.Abs(fromY) < SkUiSheetEngine.Tolerance || from < OpacityTolerance);
-        var startFrom = fromClosed ? 0 : from;
-        var startY = fromClosed ? DialogSlide : fromY;
-        var version = ++_dialogVersion;
-        _ = panel.AnimateFromAsync(SkUiAnimatableProperty.Opacity, startFrom, length, transition.Easing, completed =>
-        {
-            if (version != _dialogVersion)
-                return;
-            _moving = false;
-            OnRest();
-        });
-        _ = panel.AnimateFromAsync(SkUiAnimatableProperty.TranslationY, startY, length, transition.Easing);
-        if (IsModal)
-            _ = scrim.AnimateFromAsync(SkUiAnimatableProperty.Opacity, fromClosed ? 0 : scrimFrom, length, transition.Easing);
-    }
-
-    private int _dialogVersion;
-
-    /// <summary>How far below its place a dialog starts fading in, in DIPs.</summary>
-    private const double DialogSlide = 24;
-
-    /// <summary>An opacity this close to 0 counts as transparent.</summary>
-    private const double OpacityTolerance = 0.001;
-
-    /// <summary>The sheet came to rest (a motion ended, a drag was released and settled, or it was placed at once).</summary>
-    private void OnRest()
-    {
-        if (_state == SheetState.Closed || _moving)
-            return;
-        _wheeling = false;
-        UpdateCoverage(); // where it rests: what it no longer covers is live again
-        if (_isDialog)
-        {
-            if (_state == SheetState.Closing)
-                FinishClose();
-            else if (_state == SheetState.Opening)
-                FinishOpen();
-            return;
-        }
-        var position = Position;
-        if (position < SkUiSheetEngine.Tolerance)
-        {
-            if (_state != SheetState.Opening || !_openPending)
-                FinishClose();
-            return;
-        }
-        if (_state == SheetState.Closing)
-        {
-            // A drag caught the closing sheet and put it back: it stays open.
-            _state = SheetState.Open;
-            _hasResult = false;
-            _result = null;
-            if (!IsOpen)
-                this.WriteBack(IsOpenProperty, true);
-            CompleteClosed();
-        }
-        var index = _engine.NearestIndex(position, SelectedDetentIndex);
-        WriteDetent(index);
-        if (_state == SheetState.Opening)
-            FinishOpen();
-        // Released between detents (the keyboard gave back its room, the layout changed under a drag): on to the nearest.
-        if (Math.Abs(position - _engine.HeightOf(index)) >= SkUiSheetEngine.Tolerance && TrackView.KeyboardInset <= 0 && !TrackView.Controller.Dragging)
-            MoveTo(_engine.HeightOf(index), Transition);
-    }
-
-    private void FinishOpen()
-    {
-        _state = SheetState.Open;
-        UpdateCoverage(); // open and at rest: a dialog no longer covers the strip it faded in from
-        MoveFocusIn();
-        _opened?.TrySetResult();
-        _opened = null;
-        Opened?.Invoke(this, EventArgs.Empty);
-    }
-
-    private void FinishClose()
-    {
-        if (_state == SheetState.Closed)
-            return;
-        _state = SheetState.Closed;
-        _openPending = false;
-        _moving = false;
-        _wheeling = false;
-        UpdateCoverage(); // closed, it covers nothing (still shown on its own layer until ShowAsync takes it off)
-        ScrimView.IsVisible = false;
-        TrackView.IsVisible = false;
-        IsShownChanged -= OnShownChanged;
-        Unhoist();
-        var result = _result;
-        var dismissed = !_hasResult;
-        _result = null;
-        _hasResult = false;
-        LeaveModal();
-        if (IsOpen)
-            this.WriteBack(IsOpenProperty, false);
-        _opened?.TrySetResult();
-        _opened = null;
-        CompleteClosed();
-        Closed?.Invoke(this, new SkUiSheetClosedEventArgs(result, dismissed));
-    }
-
-    private void CompleteClosed()
-    {
-        var closed = _closed;
-        _closed = null;
-        closed?.TrySetResult();
-    }
-
-    /// <summary>Where the sheet's own running motion takes it (<see cref="_moving"/>), in DIPs shown.</summary>
-    private double _motionTarget;
-
-    /// <summary>
-    /// The track stopped moving: where the user left it, the sheet comes to rest; its own motion ended, or was stopped by something
-    /// other than the user (the sheet or a layout around it disabled, its edge changed), and it goes where that motion was going.
-    /// </summary>
-    private void OnTrackMovingChanged(bool moving)
-    {
-        if (moving)
-        {
-            _wheeling = false; // dragged, flung or moved by itself now
-            UpdateCoverage(); // dragged or flung, it may go as far as it opens; its own motion, as far as its target
-        }
-        if (moving || _requesting)
-            return;
-        var controller = TrackView.Controller;
-        if (controller.Dragging || controller.IsCatching)
-        {
-            // A press caught the motion (it stops before the drag starts): the sheet rests where the user leaves it, not at the target.
-            _moving = false;
-            return;
-        }
-        if (_moving && Math.Abs(Position - _motionTarget) >= SkUiSheetEngine.Tolerance)
-        {
-            _moving = false;
-            MoveTo(_motionTarget, SkUiTransition.None); // at once, then rests there (closed, opened, at its detent)
-            return;
-        }
-        _moving = false;
-        OnRest();
-    }
-
-    /// <summary>
-    /// The track came to rest, also after wheel or trackpad scrolling paused (it never sets moving, and lands on a detent or closed
-    /// without a spring when it is already there).
-    /// </summary>
-    private void OnTrackCameToRest()
-    {
-        var controller = TrackView.Controller;
-        if (_requesting || _moving || controller.IsMoving || controller.Dragging || controller.IsCatching)
-            return;
-        OnRest();
-    }
+    internal void Dismiss() => Sheet.Dismiss();
 
     #endregion
 
@@ -634,88 +286,34 @@ public partial class SkUiSheet : SkUiView, ISkUiKeyHandler
         (_detentsListener ??= new SkUiWeakListener<SkUiSheet>(this, static (sheet, change) =>
         {
             if (change.Kind == SkUiChangeKind.Collection)
-                sheet.OnGeometryChanged();
+                sheet.Sheet.OnGeometryChanged();
         })).Listen(value as INotifyCollectionChanged);
-        OnGeometryChanged();
+        Sheet.OnGeometryChanged();
     }
-
-    /// <summary>The detents in effect: <see cref="Detents"/>, or one full detent for a side sheet that sets none.</summary>
-    private IReadOnlyList<SkUiSheetDetent> EffectiveDetents =>
-        _physical != SkUiSheetEdgePhysical.Bottom && !IsSet(DetentsProperty) ? FullDetent
-        : Detents as IReadOnlyList<SkUiSheetDetent> ?? [.. Detents];
-
-    private static readonly SkUiSheetDetent[] FullDetent = [SkUiSheetDetent.Fraction(1)];
 
     private void OnSelectedDetentIndexChanged(int oldValue, int value)
     {
-        if (_writingDetent == 0 && _state == SheetState.Open && _laidOut && !_isDialog)
-            MoveTo(_engine.HeightOf(value), Transition);
+        Sheet.OnSelectedDetentIndexChanged(value);
         DetentChanged?.Invoke(this, new SkUiSelectedIndexChangedEventArgs(oldValue, value));
     }
 
-    /// <summary>The user's drag or fling put the sheet on detent <paramref name="index"/>.</summary>
-    private void WriteDetent(int index)
-    {
-        if (index == SelectedDetentIndex)
-            return;
-        _writingDetent++;
-        try
-        {
-            this.WriteBack(SelectedDetentIndexProperty, index);
-        }
-        finally
-        {
-            _writingDetent--;
-        }
-    }
-
     /// <summary>Moves to the next detent up (or down), wrapping round from the tallest to the lowest when <paramref name="wraps"/>; returns whether it moved.</summary>
-    internal bool StepDetent(bool up, bool wraps)
-    {
-        if (_state != SheetState.Open || _isDialog || !_engine.HasGeometry)
-            return false;
-        var target = _engine.Step(Position, up) ?? (wraps ? (up ? _engine.LowestHeight : _engine.MaximumHeight) : null);
-        if (target is not { } height || Math.Abs(height - Position) < SkUiSheetEngine.Tolerance)
-            return false;
-        WriteDetent(_engine.NearestIndex(height, SelectedDetentIndex));
-        MoveTo(height, Transition);
-        return true;
-    }
+    internal bool StepDetent(bool up, bool wraps) => Sheet.StepDetent(up, wraps);
 
     #endregion
 
     #region Geometry
 
     /// <summary>How much of the sheet shows along its axis now (0: closed).</summary>
-    internal double Position => PositionOf(Horizontal ? TrackView.Controller.X : TrackView.Controller.Y);
+    internal double Position => Sheet.Position;
 
     /// <summary>The resolved detents and geometry (tests).</summary>
-    internal SkUiSheetEngine Engine => _engine;
+    internal SkUiSheetEngine Engine => Sheet.Engine;
 
     /// <summary>Whether the sheet shows as a dialog now (tests).</summary>
-    internal bool IsDialog => _isDialog;
+    internal bool IsDialog => Sheet.IsDialog;
 
-    private bool Horizontal => !_isDialog && _physical != SkUiSheetEdgePhysical.Bottom;
-
-    /// <summary>The track's offset that shows <paramref name="position"/> DIPs of the sheet.</summary>
-    private double OffsetFor(double position) => _isDialog ? 0 : _physical == SkUiSheetEdgePhysical.Left ? _engine.MaximumHeight - position : position;
-
-    private double PositionOf(double offset) => _isDialog ? (_state == SheetState.Closed ? 0 : 1) : _physical == SkUiSheetEdgePhysical.Left ? _engine.MaximumHeight - offset : offset;
-
-    private void OnGeometryChanged()
-    {
-        if (_physical != PhysicalEdge && _state != SheetState.Closed)
-            TrackView.Controller.StopMotion();
-        InvalidateMeasureOverride();
-        PanelView.InvalidateShape();
-    }
-
-    private SkUiSheetEdgePhysical PhysicalEdge => Edge switch
-    {
-        SkUiSheetEdge.Start => IsRightToLeft ? SkUiSheetEdgePhysical.Right : SkUiSheetEdgePhysical.Left,
-        SkUiSheetEdge.End => IsRightToLeft ? SkUiSheetEdgePhysical.Left : SkUiSheetEdgePhysical.Right,
-        _ => SkUiSheetEdgePhysical.Bottom
-    };
+    private void OnGeometryChanged() => Sheet.OnGeometryChanged();
 
     /// <inheritdoc />
     internal override void OnEffectiveFlowDirectionChanged()
@@ -730,180 +328,7 @@ public partial class SkUiSheet : SkUiView, ISkUiKeyHandler
         new(double.IsFinite(widthConstraint) ? widthConstraint : 0, double.IsFinite(heightConstraint) ? heightConstraint : 0);
 
     /// <inheritdoc />
-    protected override void ArrangeContent(Size size)
-    {
-        _size = size;
-        using (SkUiLookScope.Enter(this))
-            UpdateGeometry(size);
-        var full = new Rect(0, 0, size.Width, size.Height);
-        ((IView)ScrimView).Measure(size.Width, size.Height);
-        ((IView)ScrimView).Arrange(full);
-        ((IView)TrackView).Measure(size.Width, size.Height);
-        ((IView)TrackView).Arrange(full);
-        _laidOut = size.Width > 0 && size.Height > 0;
-        OnTrackArranged(); // also when the track kept its layout: the detents may have moved
-        UpdateCoverage();
-    }
-
-    /// <summary>Resolves the presentation, the window's insets, the panel's padding and size, and the detents for <paramref name="size"/>.</summary>
-    private void UpdateGeometry(Size size)
-    {
-        var look = SkUiLook.Current;
-        var wasDialog = _isDialog;
-        _isDialog = Presentation == SkUiSheetPresentation.Dialog
-                    || (Presentation == SkUiSheetPresentation.Auto && size.Width >= look.SheetDialogBreakpoint);
-        if (wasDialog != _isDialog && _state != SheetState.Closed)
-            TrackView.Controller.StopMotion();
-        var wasPhysical = _physical;
-        _physical = PhysicalEdge;
-        if (wasDialog != _isDialog || wasPhysical != _physical)
-            PanelView.InvalidateShape(); // other corners, also at the same size
-        var insets = WindowInsets();
-        var panel = PanelView;
-        var grabber = HasGrabber && !_isDialog ? look.SheetGrabberBandHeight : 0;
-        Thickness padding;
-        Rect frame;
-        if (_isDialog)
-        {
-            padding = new Thickness(0, 0, 0, 8);
-            var margin = look.SheetDialogMargin;
-            var room = new Rect(insets.Left + margin.Left, insets.Top + margin.Top,
-                Math.Max(0, size.Width - insets.HorizontalThickness - margin.HorizontalThickness),
-                Math.Max(0, size.Height - insets.VerticalThickness - margin.VerticalThickness));
-            var width = Math.Min(look.SheetDialogMaximumWidth, room.Width);
-            var fit = panel.Fit(width, padding, horizontal: false);
-            var height = Math.Min(fit, room.Height);
-            frame = new Rect(room.X + (room.Width - width) / 2, room.Y + (room.Height - height) / 2, width, height);
-            _engine.Resolve(FullDetent, height, height, 0);
-            _length = size.Height;
-            TrackView.Orientation = ScrollOrientation.Neither;
-            StripView.Extent = size;
-        }
-        else if (_physical == SkUiSheetEdgePhysical.Bottom)
-        {
-            padding = new Thickness(insets.Left, grabber, insets.Right, insets.Bottom);
-            var width = Math.Min(size.Width, look.SheetMaximumWidth);
-            // Centered when narrower than the surface: only the insets it reaches keep it clear.
-            var left = (size.Width - width) / 2;
-            padding = new Thickness(Math.Max(0, insets.Left - left), grabber, Math.Max(0, insets.Right - left), insets.Bottom);
-            var available = Math.Max(0, size.Height - insets.Top - look.SheetTopMargin);
-            var fit = panel.Fit(width, padding, horizontal: false);
-            _engine.Resolve(EffectiveDetents, available, fit, insets.Bottom);
-            _length = size.Height;
-            frame = new Rect(left, size.Height, width, _engine.MaximumHeight);
-            TrackView.Orientation = ScrollOrientation.Vertical;
-            StripView.Extent = new Size(size.Width, size.Height + _engine.MaximumHeight);
-        }
-        else
-        {
-            var left = _physical == SkUiSheetEdgePhysical.Left;
-            var edgeInset = left ? insets.Left : insets.Right;
-            padding = left
-                ? new Thickness(insets.Left, insets.Top, grabber, insets.Bottom)
-                : new Thickness(grabber, insets.Top, insets.Right, insets.Bottom);
-            var available = Math.Max(0, Math.Min(look.SideSheetMaximumWidth + edgeInset, size.Width - SidePageMargin));
-            var fit = panel.Fit(size.Height, padding, horizontal: true);
-            _engine.Resolve(EffectiveDetents, available, fit, edgeInset);
-            _length = size.Width;
-            var max = _engine.MaximumHeight;
-            frame = left ? new Rect(0, 0, max, size.Height) : new Rect(size.Width, 0, max, size.Height);
-            TrackView.Orientation = ScrollOrientation.Horizontal;
-            StripView.Extent = new Size(size.Width + max, size.Height);
-        }
-        _panelFrame = frame;
-        panel.Layout(frame, padding, grabber);
-        ScrimView.ForgetLinks();
-    }
-
-    /// <summary>The room a side sheet leaves showing of the page, in DIPs (Material's navigation drawer).</summary>
-    private const double SidePageMargin = 56;
-
-    /// <summary>How far the window's insets reach into the sheet's rectangle, from its surface root's.</summary>
-    private Thickness WindowInsets()
-    {
-        if (SkUiDiagnostics.GetSurfaceRoot(this) is not { } root || SkUiDiagnostics.GetRootBounds(this) is not { } bounds)
-            return default;
-        var insets = root.SurfaceWindowInsets;
-        var rootSize = root.Frame.Size;
-        return new Thickness(
-            Math.Max(0, insets.Left - bounds.Left),
-            Math.Max(0, insets.Top - bounds.Top),
-            Math.Max(0, insets.Right - (rootSize.Width - bounds.Right)),
-            Math.Max(0, insets.Bottom - (rootSize.Height - bounds.Bottom)));
-    }
-
-    /// <summary>The track was arranged: the sheet goes where its state says, and a pending open starts.</summary>
-    private void OnTrackArranged()
-    {
-        if (!_laidOut && (_size.Width <= 0 || _size.Height <= 0))
-            return;
-        _laidOut = true;
-        EnsureModal();
-        var controller = TrackView.Controller;
-        if (_openPending && _state == SheetState.Opening)
-        {
-            // Starts from closed: the dialog transparent below its place, the sheet just off its edge.
-            if (_isDialog)
-            {
-                PlaceAt(0);
-                PanelView.Opacity = 0;
-                PanelView.TranslationY = DialogSlide;
-                ScrimView.Opacity = 0;
-            }
-            else if (!controller.IsMotionRunning && !controller.Dragging && Position < SkUiSheetEngine.Tolerance)
-            {
-                PlaceAt(0);
-                PanelView.Opacity = 1;
-                PanelView.TranslationY = 0;
-                ScrimView.Opacity = 1;
-            }
-            StartPendingOpen();
-            return;
-        }
-        if (controller.IsMotionRunning || controller.Dragging || controller.IsCatching || _moving)
-            return;
-        switch (_state)
-        {
-            case SheetState.Closed:
-                PlaceAt(0);
-                break;
-            case SheetState.Open when !_isDialog:
-                // Laid out again (rotated, the content's height changed): back on its detent.
-                PlaceAt(_engine.HeightOf(SelectedDetentIndex));
-                break;
-            case SheetState.Open:
-                PlaceAt(0);
-                PanelView.Opacity = 1;
-                PanelView.TranslationY = 0;
-                ScrimView.Opacity = 1;
-                break;
-        }
-    }
-
-    /// <summary>Puts the sheet at <paramref name="position"/> at once, without coming to rest.</summary>
-    private void PlaceAt(double position)
-    {
-        var offset = OffsetFor(position);
-        var controller = TrackView.Controller;
-        _requesting = true;
-        try
-        {
-            controller.SetOffset(Horizontal ? offset : 0, Horizontal ? 0 : offset);
-        }
-        finally
-        {
-            _requesting = false;
-        }
-    }
-
-    /// <summary>Where a drag or fling released on the track comes to rest, in track offsets.</summary>
-    private double SnapTarget(bool horizontal, double offset, double velocity, double origin)
-    {
-        // Offsets grow as the sheet opens, except for a sheet from the left, where they shrink.
-        var sign = _physical == SkUiSheetEdgePhysical.Left ? -1 : 1;
-        var resting = _engine.RestingPosition(PositionOf(offset), sign * velocity, dismissible: true);
-        return OffsetFor(resting);
-    }
+    protected override void ArrangeContent(Size size) => Sheet.Arrange(size);
 
     #endregion
 
@@ -911,14 +336,8 @@ public partial class SkUiSheet : SkUiView, ISkUiKeyHandler
 
     private SkUiSurfaceOverlay? _hoistedOn;
 
-    /// <summary>Sheets opened on this thread so far: the next one's <see cref="OpenedAt"/>.</summary>
-    [ThreadStatic] private static long _openCount;
-
-    /// <summary>
-    /// When the sheet last opened (a count, higher is later): where it goes back among the overlay layer's sheets and the modal panes when
-    /// it is shown again after being hidden, under the sheets opened after it.
-    /// </summary>
-    internal long OpenedAt { get; private set; }
+    /// <summary>When the sheet last opened (<see cref="SkUiSheetController.OpenedAt"/>).</summary>
+    internal long OpenedAt => Sheet.OpenedAt;
 
     /// <inheritdoc />
     private protected override SkUiView? RenderHost => _hoistedOn;
@@ -933,7 +352,7 @@ public partial class SkUiSheet : SkUiView, ISkUiKeyHandler
     /// </summary>
     private bool Hoist()
     {
-        if (_state == SheetState.Closed || Parent is SkUiSurfaceOverlay || SkiaParent is null
+        if (Sheet.IsClosed || Parent is SkUiSurfaceOverlay || SkiaParent is null
             || SkUiDiagnostics.GetSurfaceRoot(this) is not { } root || ReferenceEquals(root, this) || IsHidden)
             return false;
         // Only on a surface that draws: a layout around the sheet that is not in its page yet is not a root for good. Drawn on another
@@ -965,17 +384,17 @@ public partial class SkUiSheet : SkUiView, ISkUiKeyHandler
     /// </summary>
     private void OnShownChanged(object? sender, EventArgs e)
     {
-        if (_state == SheetState.Closed)
+        if (Sheet.IsClosed)
             return;
         if (IsShown)
         {
             Hoist();
-            EnsureModal();
+            Sheet.EnsureModal();
         }
         else
         {
             Unhoist();
-            LeaveModal();
+            Sheet.LeaveModal();
             // On an overlay layer whose surface is released (its page is gone): nothing can close it any more, so it closes dismissed at
             // once, and what awaits it (ShowAsync, a popup request) completes.
             if (Parent is SkUiSurfaceOverlay && SkUiDiagnostics.GetSurfaceRoot(this)?.HasLiveSurface != true)
@@ -1010,140 +429,13 @@ public partial class SkUiSheet : SkUiView, ISkUiKeyHandler
 
     #region Covered native views
 
-    /// <summary>What the sheet covers may have changed: the overlay layer it shows on freezes the native views under it again.</summary>
-    private void UpdateCoverage() => SurfaceOverlayShowing?.UpdateCoverage();
-
-    /// <summary>
-    /// The track's offset changed: shown further than the band it said it covers (wheel and trackpad scrolling, which never sets the
-    /// track moving), the sheet covers more now.
-    /// </summary>
-    private void OnTrackScrolled()
-    {
-        if (_state == SheetState.Closed)
-            return;
-        var controller = TrackView.Controller;
-        if (!_requesting && !_moving && !controller.Dragging && !controller.IsCatching && !controller.IsMoving && _state == SheetState.Open)
-            _wheeling = true; // neither the user's drag or fling nor the sheet's own motion or placement
-        // Wheeled, it covers as far as it shows, both ways (lowered, what it leaves is live before the wheel's pause); otherwise it
-        // only covers more when it shows further than it said (its band includes where it is going).
-        var change = Position - _coveredExtent;
-        if (change > SkUiSheetEngine.Tolerance || _wheeling && change < -SkUiSheetEngine.Tolerance)
-            UpdateCoverage();
-    }
-
     /// <inheritdoc />
-    /// <remarks>
-    /// A modal sheet covers its bounds (its scrim); a sheet that is not covers its panel only: a dialog where it shows (and the slide it
-    /// fades in by), a sheet the band from its edge as far as it shows or is about to (its detent while it opens or is open, its own
-    /// motion's target), and as far as it can open while the user drags or flings it. A closed sheet covers nothing.
-    /// </remarks>
-    internal override void AddOverlayCoverage(List<Rect> rects)
-    {
-        _coveredExtent = double.PositiveInfinity; // nothing more to cover as it moves (closed, not laid out yet, all of it)
-        if (_state == SheetState.Closed || !_laidOut || !_engine.HasGeometry)
-            return;
-        var bounds = SkUiMauiContentView.RootRelativeFrame(this);
-        if (bounds.Width <= 0 || bounds.Height <= 0)
-            return;
-        if (IsModal)
-        {
-            rects.Add(bounds);
-            return;
-        }
-        var panel = _panelFrame;
-        if (_isDialog)
-        {
-            // It fades in from slightly below and out to there: that strip too while it opens or closes, not once it is open.
-            var slide = _state == SheetState.Open && !_moving ? 0 : DialogSlide;
-            rects.Add(new Rect(bounds.X + panel.X, bounds.Y + panel.Y, panel.Width, panel.Height + slide));
-            return;
-        }
-        var controller = TrackView.Controller;
-        var extent = Position;
-        if ((_state is SheetState.Opening or SheetState.Open) && !_wheeling)
-            extent = Math.Max(extent, _engine.HeightOf(SelectedDetentIndex));
-        if (_moving)
-            extent = Math.Max(extent, _motionTarget);
-        else if (controller.Dragging || controller.IsCatching || controller.IsMoving)
-            extent = _engine.MaximumHeight;
-        extent = Math.Min(extent, _engine.MaximumHeight);
-        _coveredExtent = extent;
-        if (extent < SkUiSheetEngine.Tolerance)
-            return;
-        rects.Add(_physical switch
-        {
-            SkUiSheetEdgePhysical.Bottom => new Rect(bounds.X + panel.X, bounds.Bottom - extent, panel.Width, extent),
-            SkUiSheetEdgePhysical.Left => new Rect(bounds.X, bounds.Y, extent, bounds.Height),
-            _ => new Rect(bounds.Right - extent, bounds.Y, extent, bounds.Height)
-        });
-    }
+    /// <remarks>See <see cref="SkUiSheetController.AddOverlayCoverage"/>: a closed sheet covers nothing.</remarks>
+    internal override void AddOverlayCoverage(List<Rect> rects) => Sheet.AddOverlayCoverage(rects, SkUiMauiContentView.RootRelativeFrame(this));
 
     #endregion
 
     #region Modal behaviour
-
-    /// <summary>
-    /// An open modal sheet is the modal pane of the surface it is in now: registered once it is laid out open (its tree is in place by
-    /// then; XAML and bindings can open it before it is in a surface), and moved when it lands in another surface.
-    /// </summary>
-    private void EnsureModal()
-    {
-        if (!IsModal || _state == SheetState.Closed || SkUiDiagnostics.GetSurfaceRoot(this) is not { } root || ReferenceEquals(root, _modalRoot)
-            || IsHidden)
-            return;
-        if (ReferenceEquals(root, this))
-            return; // not placed yet
-        if (_modalRoot is { } previous)
-        {
-            previous.RemoveModalPane(this);
-            _modalRoot = null;
-        }
-        _modalRoot = root;
-        if (root.FocusManagerIfCreated?.Focused is { } focused)
-            _focusBefore = new WeakReference<ISkUiAccessibleNode>(focused);
-        root.AddModalPane(this);
-        _backHandler ??= SkUiSheetBackHandler.Register(this);
-    }
-
-    private void LeaveModal()
-    {
-        _backHandler?.Dispose();
-        _backHandler = null;
-        if (_modalRoot is not { } root)
-            return;
-        _modalRoot = null;
-        root.RemoveModalPane(this);
-        // Focus goes back where it was before the sheet took it, when that is still there.
-        if (_focusBefore is { } before && before.TryGetTarget(out var node) && root.FocusManagerIfCreated is { } manager && manager.Focused is null)
-            manager.Focus(node);
-        _focusBefore = null;
-    }
-
-    /// <summary>A modal sheet that opened takes keyboard focus (its first focusable node) and the screen reader's (its title, else that node).</summary>
-    private void MoveFocusIn()
-    {
-        if (_modalRoot is not { } root)
-            return;
-        var manager = root.FocusManagerIfCreated;
-        // Focus moves in when something had it before the sheet opened (the page's focus left when the sheet became the modal pane) or
-        // a screen reader runs; a touch user's sheet takes none, so no keyboard shows for a field in it.
-        if (manager is not null && (manager.Focused is not null || _focusBefore is not null || SkUiScreenReader.IsRunning))
-            manager.FocusFirst();
-        if (PanelView.TitleLabel is { } title)
-            SkUiSemantics.SetSemanticFocus(title);
-    }
-
-    private void OnIsModalChanged()
-    {
-        if (_state == SheetState.Closed)
-            return;
-        ScrimView.IsVisible = IsModal;
-        if (IsModal)
-            EnsureModal();
-        else
-            LeaveModal();
-        UpdateCoverage(); // the scrim covers all of it; without one, the panel only
-    }
 
     private void OnIsDragEnabledChanged()
     {
@@ -1153,60 +445,29 @@ public partial class SkUiSheet : SkUiView, ISkUiKeyHandler
     }
 
     /// <inheritdoc />
-    bool ISkUiKeyHandler.OnKeyDown(in SkUiKeyEvent key)
-    {
-        if (key.Key != SkUiKey.Escape || key.HasCommandModifier || _state is SheetState.Closed or SheetState.Closing)
-            return false;
-        DismissTopmost();
-        return true;
-    }
+    bool ISkUiKeyHandler.OnKeyDown(in SkUiKeyEvent key) => Sheet.OnKeyDown(key);
 
     /// <summary>Back was pressed while this sheet is the topmost modal pane: it closes; returns whether it took the press.</summary>
-    internal bool OnBackPressed()
-    {
-        if (_state is SheetState.Closed or SheetState.Closing || _modalRoot is not { } root || !ReferenceEquals(root.ModalPane, this))
-            return false;
-        DismissTopmost();
-        return true;
-    }
-
-    /// <summary>
-    /// Back or Escape reached this sheet: the topmost open sheet on its surface closes, which is a non-modal sheet opened after this one
-    /// when one is drawn above it (else it would stay over the page with no key to close it), or this one.
-    /// </summary>
-    private void DismissTopmost()
-    {
-        if (SurfaceOverlayShowing is { } overlay)
-        {
-            var shown = overlay.Shown;
-            for (var index = shown.Count - 1; index >= 0 && !ReferenceEquals(shown[index], this); index--)
-                if (shown[index] is SkUiSheet { _state: SheetState.Opening or SheetState.Open } above && above.OpenedAt > OpenedAt)
-                {
-                    above.Dismiss();
-                    return;
-                }
-        }
-        Dismiss();
-    }
+    internal bool OnBackPressed() => Sheet.OnBackPressed();
 
     /// <inheritdoc />
     /// <remarks>Runs when the sheet or an ancestor joins or leaves a tree.</remarks>
     protected override void OnAnimationRootChanged(bool subtreeDetached = false)
     {
         base.OnAnimationRootChanged(subtreeDetached);
-        if (_state == SheetState.Closed)
+        if (Sheet.IsClosed)
             return;
         // Out of its surface while open (it or a layout around it was removed, or is being moved: MAUI moves a view by removing and
         // adding it): it lets go of the surface (the modal pane, Back) and stays open; back in a surface, it is that one's modal pane.
         if (subtreeDetached)
         {
             Unhoist();
-            LeaveModal();
+            Sheet.LeaveModal();
         }
         else
         {
             Hoist();
-            EnsureModal();
+            Sheet.EnsureModal();
         }
     }
 
@@ -1298,12 +559,84 @@ public partial class SkUiSheet : SkUiView, ISkUiKeyHandler
     }
 
     #endregion
-}
 
-/// <summary>The physical edge a sheet comes from (the start and end edges resolved by the flow direction).</summary>
-internal enum SkUiSheetEdgePhysical
-{
-    Bottom,
-    Left,
-    Right
+    #region The shared behaviour's owner
+
+    SkUiSheetController ISkUiSheetPane.SheetController => Sheet;
+
+    ISkUiRenderable ISkUiSheetOwner.Node => this;
+
+    SkUiScrollController ISkUiSheetOwner.TrackController => TrackView.Controller;
+
+    ISkUiAnimationTarget ISkUiSheetOwner.PanelPart => PanelView;
+
+    ISkUiAnimationTarget ISkUiSheetOwner.ScrimPart => ScrimView;
+
+    ISkUiAccessibleNode? ISkUiSheetOwner.TitleNode => PanelView.TitleLabel;
+
+    void ISkUiSheetOwner.WriteIsOpen(bool value) => this.WriteBack(IsOpenProperty, value);
+
+    void ISkUiSheetOwner.WriteSelectedDetentIndex(int value) => this.WriteBack(SelectedDetentIndexProperty, value);
+
+    bool ISkUiSheetOwner.IsRightToLeft => IsRightToLeft;
+
+    IReadOnlyList<SkUiSheetDetent>? ISkUiSheetOwner.SetDetents => IsSet(DetentsProperty) ? ReadOnly(Detents) : null;
+
+    IReadOnlyList<SkUiSheetDetent> ISkUiSheetOwner.DefaultDetents => ReadOnly(Detents);
+
+    private static IReadOnlyList<SkUiSheetDetent> ReadOnly(IList<SkUiSheetDetent> detents) => detents as IReadOnlyList<SkUiSheetDetent> ?? [.. detents];
+
+    SkUiSurfaceOverlay? ISkUiSheetOwner.Overlay => SurfaceOverlayShowing;
+
+    bool ISkUiSheetOwner.IsHidden => IsHidden;
+
+    void ISkUiSheetOwner.SetScrimVisible(bool value) => ScrimView.IsVisible = value;
+
+    void ISkUiSheetOwner.SetTrackVisible(bool value) => TrackView.IsVisible = value;
+
+    double ISkUiSheetOwner.FitPanel(double cross, Thickness padding, bool horizontal) => PanelView.Fit(cross, padding, horizontal);
+
+    void ISkUiSheetOwner.LayoutPanel(Rect frame, Thickness padding, double grabberBand) => PanelView.Layout(frame, padding, grabberBand);
+
+    void ISkUiSheetOwner.SetTrackGeometry(ScrollOrientation orientation, Size extent)
+    {
+        TrackView.Orientation = orientation;
+        StripView.Extent = extent;
+    }
+
+    void ISkUiSheetOwner.ArrangeParts(Size size)
+    {
+        var full = new Rect(0, 0, size.Width, size.Height);
+        ((IView)ScrimView).Measure(size.Width, size.Height);
+        ((IView)ScrimView).Arrange(full);
+        ((IView)TrackView).Measure(size.Width, size.Height);
+        ((IView)TrackView).Arrange(full);
+    }
+
+    void ISkUiSheetOwner.InvalidatePanelShape() => PanelView.InvalidateShape();
+
+    void ISkUiSheetOwner.ForgetScrimLinks() => ScrimView.ForgetLinks();
+
+    void ISkUiSheetOwner.InvalidateLayout() => InvalidateMeasureOverride();
+
+    void ISkUiSheetOwner.OnOpening(bool wasClosed)
+    {
+        if (wasClosed)
+            IsShownChanged += OnShownChanged;
+        // Over every sheet opened before it, wherever it is placed (opened again while closing: back on top).
+        if (!Hoist() && SurfaceOverlayShowing is { } overlay)
+            overlay.BringToFront(this);
+    }
+
+    void ISkUiSheetOwner.OnClosed()
+    {
+        IsShownChanged -= OnShownChanged;
+        Unhoist();
+    }
+
+    void ISkUiSheetOwner.RaiseOpened() => Opened?.Invoke(this, EventArgs.Empty);
+
+    void ISkUiSheetOwner.RaiseClosed(SkUiSheetClosedEventArgs args) => Closed?.Invoke(this, args);
+
+    #endregion
 }

@@ -18,6 +18,15 @@ public sealed class SheetDemoPage : ComponentDemoPage
     private const string Edit = "Edit";
     private const string Duplicate = "Duplicate";
     private const string Delete = "Delete";
+    private const string CaptionDialog = "Always a dialog";
+    private const string CaptionActions = "Always a bottom sheet, fitted to its rows";
+    private const string CaptionBreaks = "Always a bottom sheet, fitted to the list";
+    private const string CaptionForm = "The shift form: the settings apply to this sheet";
+
+    private static SkUiVerticalStackLayout Captioned(SkUiButton button, string caption) => new()
+    {
+        Spacing = 4, Children = { button, new SkUiLabel { Text = caption, FontSize = 12, TextColor = SkUiColors.Muted } }
+    };
 
     public SheetDemoPage()
         : base(nameof(SkUiSheet), CreateSample(out var page, out var form, out var breaks), native: null, widthRange: (260, 480, 360),
@@ -71,17 +80,20 @@ public sealed class SheetDemoPage : ComponentDemoPage
         page.Breaks.Clicked += (_, _) => breaks.IsOpen = true;
         page.Form.Clicked += (_, _) => form.IsOpen = true;
 
-        Choice(nameof(SkUiSheet.Edge), Enum.GetValues<SkUiSheetEdge>(), SkUiSheetEdge.Bottom, value => form.Edge = value, () => form.Edge);
-        Choice(nameof(SkUiSheet.Presentation), Enum.GetValues<SkUiSheetPresentation>(), SkUiSheetPresentation.Sheet,
+        Choice(FormTitle(nameof(SkUiSheet.Edge)), Enum.GetValues<SkUiSheetEdge>(), SkUiSheetEdge.Bottom, value => form.Edge = value, () => form.Edge);
+        Choice(FormTitle(nameof(SkUiSheet.Presentation)), Enum.GetValues<SkUiSheetPresentation>(), SkUiSheetPresentation.Sheet,
             value => form.Presentation = value, () => form.Presentation);
-        Number(nameof(SkUiSheet.SelectedDetentIndex), 0, 1, 0, value => form.SelectedDetentIndex = (int)value, () => form.SelectedDetentIndex, whole: true);
-        Toggle(nameof(SkUiSheet.IsOpen), false, value => form.IsOpen = value, () => form.IsOpen);
-        Toggle(nameof(SkUiSheet.IsModal), true, value => form.IsModal = value, () => form.IsModal);
-        Toggle(nameof(SkUiSheet.IsDragEnabled), true, value => form.IsDragEnabled = value, () => form.IsDragEnabled);
-        Toggle(nameof(SkUiSheet.HasGrabber), true, value => form.HasGrabber = value, () => form.HasGrabber);
-        Toggle(nameof(SkUiSheet.DismissOnScrimTap), true, value => form.DismissOnScrimTap = value, () => form.DismissOnScrimTap);
-        Number(nameof(SkUiSheet.CornerRadius), -1, 40, -1, value => form.CornerRadius = value < 0 ? -1 : value, () => form.CornerRadius);
+        Number(FormTitle(nameof(SkUiSheet.SelectedDetentIndex)), 0, 1, 0, value => form.SelectedDetentIndex = (int)value, () => form.SelectedDetentIndex, whole: true);
+        Toggle(FormTitle(nameof(SkUiSheet.IsOpen)), false, value => form.IsOpen = value, () => form.IsOpen);
+        Toggle(FormTitle(nameof(SkUiSheet.IsModal)), true, value => form.IsModal = value, () => form.IsModal);
+        Toggle(FormTitle(nameof(SkUiSheet.IsDragEnabled)), true, value => form.IsDragEnabled = value, () => form.IsDragEnabled);
+        Toggle(FormTitle(nameof(SkUiSheet.HasGrabber)), true, value => form.HasGrabber = value, () => form.HasGrabber);
+        Toggle(FormTitle(nameof(SkUiSheet.DismissOnScrimTap)), true, value => form.DismissOnScrimTap = value, () => form.DismissOnScrimTap);
+        Number(FormTitle(nameof(SkUiSheet.CornerRadius)), -1, 40, -1, value => form.CornerRadius = value < 0 ? -1 : value, () => form.CornerRadius);
     }
+
+    /// <summary>An editor's title, noted as setting the shift form: the other sheets always open the same way.</summary>
+    private static string FormTitle(string property) => $"{property} (shift form)";
 
     /// <summary>A dialog over whatever sheet <paramref name="anchor"/> is in; <c>true</c> when the user confirms.</summary>
     private static Task<bool> ConfirmDeleteAsync(SkUiView anchor)
@@ -110,12 +122,21 @@ public sealed class SheetDemoPage : ComponentDemoPage
             new SkUiButton { Text = "Edit the shift…" });
         var buttons = new SkUiVerticalStackLayout
         {
-            Padding = new Thickness(16), Spacing = 12,
+            Padding = new Thickness(16), Spacing = 8, // fits a phone's 340-DIP preview with the captions
             Children =
             {
-                new SkUiLabel { Text = "Thursday", FontSize = 22, FontAttributes = FontAttributes.Bold },
-                new SkUiLabel { Text = "Clocked in at 8:02", TextColor = SkUiColors.Muted },
-                page.Confirm, page.Actions, page.Breaks, page.Form
+                new SkUiHorizontalStackLayout
+                {
+                    Spacing = 8,
+                    Children =
+                    {
+                        new SkUiLabel { Text = "Thursday", FontSize = 22, FontAttributes = FontAttributes.Bold },
+                        new SkUiLabel { Text = "clocked in at 8:02", TextColor = SkUiColors.Muted, VerticalOptions = LayoutOptions.Center }
+                    }
+                },
+                // Each button says what it opens: only the shift form follows the editors.
+                Captioned(page.Confirm, CaptionDialog), Captioned(page.Actions, CaptionActions), Captioned(page.Breaks, CaptionBreaks),
+                Captioned(page.Form, CaptionForm)
             }
         };
 

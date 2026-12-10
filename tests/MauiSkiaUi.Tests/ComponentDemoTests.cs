@@ -491,6 +491,8 @@ public class ComponentDemoTests
     private static bool ContainsComponent(ComponentDemoPage page, Type type)
     {
         if (ContainsInstanceOf(page.SkiaControl, type)) return true;
+        // A Core sheet is never placed in a tree: it shows over the surface (ShowAsync), so its page holds the sheet it shows.
+        if (page is CoreSheetDemoPage sheetPage) return type.IsInstanceOfType(sheetPage.Form);
         if (page.SkiaControl is SkUiCoreHost { Content: { } root })
             return ContainsCoreInstance(root, type);
         return false;

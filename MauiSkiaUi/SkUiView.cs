@@ -1680,6 +1680,9 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
     internal Task<bool> AnimateFromAsync(SkUiAnimatableProperty property, double from, uint length, Easing? easing, Action<bool>? finished = null) =>
         AnimateFromAsync(property, from, length, easing, out _, finished);
 
+    Task<bool> ISkUiAnimationTarget.AnimateFromAsync(SkUiAnimatableProperty property, double from, uint length, Easing? easing, Action<bool>? finished) =>
+        AnimateFromAsync(property, from, length, easing, out _, finished);
+
     /// <summary>
     /// <see cref="AnimateFromAsync(SkUiAnimatableProperty, double, uint, Easing?, Action{bool}?)"/>, also giving the
     /// render-thread tween, whose <see cref="SkUiRenderTween.LastValues"/> tell where the view was drawn last.

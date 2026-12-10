@@ -106,7 +106,7 @@ Status: **Shipped** (in the current release line), **Partly** (shipped, with ope
 | FR-37 | Segmented control and tab view, on both layers | Shipped in 1.17; custom tab headers in 1.18 | [SkUiSegmentedControl](../controls/SkUiSegmentedControl.md), [SkUiTabView](../controls/SkUiTabView.md) |
 | FR-38 | Progress ring with content and a stacked bar of several parts, on both layers | Shipped in 1.18 | [SkUiProgressRing](../controls/SkUiProgressRing.md), [SkUiStackedBar](../controls/SkUiStackedBar.md) |
 | FR-39 | Chips and chip groups (action, filter, input, suggestion; wrapping or one scrolling row), on both layers | Shipped in 1.18 | [SkUiChip](../controls/SkUiChip.md) |
-| FR-40 | A sheet inside the surface: bottom and side sheets on detents, a dialog presentation, a scrim, stacking, a modal pane for focus and screen readers, `ShowAsync<TResult>`, a popup presenter for the pickers; SkUi\* only (a drawn container, not a popup window) | Shipped in 1.18 | [SkUiSheet](../controls/SkUiSheet.md) |
+| FR-40 | A sheet inside the surface: bottom and side sheets on detents, a dialog presentation, a scrim, stacking, a modal pane for focus and screen readers, `ShowAsync<TResult>`, a popup presenter for the pickers (a drawn container, not a popup window); its Core twin `SkUiCoreSheet` shows over a surface | Shipped in 1.18; Core twin in 1.20 | [SkUiSheet](../controls/SkUiSheet.md) |
 | FR-41 | Badges (a dot, a count or a short text) on any drawn view, on both layers, drawn outside the view's clips and read with its name | Built for 1.19 (device checks open) | [SkUiBadge](../controls/SkUiBadge.md) |
 
 ### Core layer (FR-C)

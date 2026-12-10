@@ -437,6 +437,40 @@ public partial class SkUiCoreNode : ISkUiCoreNode, INotifyPropertyChanged, ISkUi
         return completion.Task;
     }
 
+    /// <summary>
+    /// Draws <paramref name="property"/> (opacity or a translation) from <paramref name="from"/> back to the node's own value on the render
+    /// thread, while the node keeps its value (layout and hit-testing see the end state from the start), as
+    /// <see cref="SkUiView"/>'s: a later animation of the property, or setting it, replaces this one. Returns <c>true</c> when it ran
+    /// to completion; <paramref name="finished"/> runs on the UI thread when it ends.
+    /// </summary>
+    internal Task<bool> AnimateFromAsync(SkUiAnimatableProperty property, double from, uint length, Easing? easing, Action<bool>? finished = null)
+    {
+        var (renderProperty, to) = property switch
+        {
+            SkUiAnimatableProperty.Opacity => (SkUiRenderProperty.Opacity, _opacity),
+            SkUiAnimatableProperty.TranslationX => (SkUiRenderProperty.TranslationX, _translationX),
+            SkUiAnimatableProperty.TranslationY => (SkUiRenderProperty.TranslationY, _translationY),
+            _ => throw new ArgumentOutOfRangeException(nameof(property))
+        };
+        var completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var tween = new SkUiRenderTween([renderProperty], [(float)to], TimeSpan.FromMilliseconds(Math.Max(1, length)), easing)
+        {
+            From = [(float)from],
+            Finished = (animation, completed) =>
+            {
+                RenderState.ActiveAnimations?.Remove(animation);
+                // It ends where the node's own value is: nothing to write back.
+                finished?.Invoke(completed);
+                completion.TrySetResult(completed);
+            }
+        };
+        SkUiRenderInvalidation.Enqueue(this, tween);
+        return completion.Task;
+    }
+
+    Task<bool> ISkUiAnimationTarget.AnimateFromAsync(SkUiAnimatableProperty property, double from, uint length, Easing? easing, Action<bool>? finished) =>
+        AnimateFromAsync(property, from, length, easing, finished);
+
     /// <summary>Raised when measure/arrange must run again for this subtree.</summary>
     public event EventHandler? MeasureInvalidated;
 
@@ -1466,6 +1500,11 @@ public partial class SkUiCoreNode : ISkUiCoreNode, INotifyPropertyChanged, ISkUi
     bool ISkUiInputNode.IsHitTestVisible => _isVisible && (!_inputTransparent || !_cascadeInputTransparent);
 
     bool ISkUiInputNode.HitTestsSelf => !_inputTransparent;
+
+    bool ISkUiInputNode.HitsSelfAt(Point local) => HitsSelfAt(local);
+
+    /// <summary>Whether a pointer at <paramref name="local"/> hits the node itself (its children are hit-tested either way); default everywhere.</summary>
+    internal virtual bool HitsSelfAt(Point local) => true;
 
     bool ISkUiInputNode.IsInputEnabled => IsInteractionEnabled;
 

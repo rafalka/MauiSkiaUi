@@ -299,6 +299,12 @@ internal interface ISkUiAnimationTarget : Rendering.ISkUiRenderable
 
     /// <summary>Animates the property on the render thread (the node's <c>AnimateAsync</c>).</summary>
     Task<bool> AnimateAsync(SkUiAnimatableProperty property, double to, uint length, Easing? easing, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Draws opacity or a translation from <paramref name="from"/> back to the node's own value on the render thread, while the node
+    /// keeps its value; <paramref name="finished"/> runs on the UI thread when it ends (<c>true</c>: ran to completion).
+    /// </summary>
+    Task<bool> AnimateFromAsync(SkUiAnimatableProperty property, double from, uint length, Easing? easing, Action<bool>? finished);
 }
 
 /// <summary>Converts <c>"FadeIn"</c> / <c>"FadeOut"</c> [length] [easing] to a <see cref="SkUiViewAnimation"/> (<see cref="SkUiViewAnimation.Parse"/>).</summary>
