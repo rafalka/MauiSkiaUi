@@ -14,6 +14,9 @@ public sealed class CoreSheetDemoPage : ComponentDemoPage
     private const string Lunch = "Lunch";
     private const string Coffee = "Coffee";
     private const string Personal = "Personal";
+    private const string CaptionDialog = "Always a dialog";
+    private const string CaptionBreaks = "Always a bottom sheet, fitted to the list";
+    private const string CaptionForm = "The shift form: the settings apply to this sheet";
 
     public CoreSheetDemoPage()
         : base(nameof(SkUiCoreSheet), CreateSample(out var page, out var form, out var takeBreak), native: null, widthRange: (260, 480, 360),
@@ -51,16 +54,19 @@ public sealed class CoreSheetDemoPage : ComponentDemoPage
             Feedback(saved is null ? "Form dismissed" : $"Form saved: {saved}");
         };
 
-        Choice(nameof(SkUiCoreSheet.Edge), Enum.GetValues<SkUiSheetEdge>(), SkUiSheetEdge.Bottom, value => form.SetEdge(value), () => form.Edge);
-        Choice(nameof(SkUiCoreSheet.Presentation), Enum.GetValues<SkUiSheetPresentation>(), SkUiSheetPresentation.Sheet,
+        Choice(FormTitle(nameof(SkUiCoreSheet.Edge)), Enum.GetValues<SkUiSheetEdge>(), SkUiSheetEdge.Bottom, value => form.SetEdge(value), () => form.Edge);
+        Choice(FormTitle(nameof(SkUiCoreSheet.Presentation)), Enum.GetValues<SkUiSheetPresentation>(), SkUiSheetPresentation.Sheet,
             value => form.SetPresentation(value), () => form.Presentation);
-        Number(nameof(SkUiCoreSheet.SelectedDetentIndex), 0, 1, 0, value => form.SetSelectedDetentIndex((int)value), () => form.SelectedDetentIndex, whole: true);
-        Toggle(nameof(SkUiCoreSheet.IsModal), true, value => form.SetIsModal(value), () => form.IsModal);
-        Toggle(nameof(SkUiCoreSheet.IsDragEnabled), true, value => form.SetIsDragEnabled(value), () => form.IsDragEnabled);
-        Toggle(nameof(SkUiCoreSheet.HasGrabber), true, value => form.SetHasGrabber(value), () => form.HasGrabber);
-        Toggle(nameof(SkUiCoreSheet.DismissOnScrimTap), true, value => form.SetDismissOnScrimTap(value), () => form.DismissOnScrimTap);
-        Number(nameof(SkUiCoreSheet.CornerRadius), -1, 40, -1, value => form.SetCornerRadius(value < 0 ? -1 : value), () => form.CornerRadius);
+        Number(FormTitle(nameof(SkUiCoreSheet.SelectedDetentIndex)), 0, 1, 0, value => form.SetSelectedDetentIndex((int)value), () => form.SelectedDetentIndex, whole: true);
+        Toggle(FormTitle(nameof(SkUiCoreSheet.IsModal)), true, value => form.SetIsModal(value), () => form.IsModal);
+        Toggle(FormTitle(nameof(SkUiCoreSheet.IsDragEnabled)), true, value => form.SetIsDragEnabled(value), () => form.IsDragEnabled);
+        Toggle(FormTitle(nameof(SkUiCoreSheet.HasGrabber)), true, value => form.SetHasGrabber(value), () => form.HasGrabber);
+        Toggle(FormTitle(nameof(SkUiCoreSheet.DismissOnScrimTap)), true, value => form.SetDismissOnScrimTap(value), () => form.DismissOnScrimTap);
+        Number(FormTitle(nameof(SkUiCoreSheet.CornerRadius)), -1, 40, -1, value => form.SetCornerRadius(value < 0 ? -1 : value), () => form.CornerRadius);
     }
+
+    /// <summary>An editor's title, noted as setting the shift form: the other sheets always open the same way.</summary>
+    private static string FormTitle(string property) => $"{property} (shift form)";
 
     /// <summary>
     /// The shift form the page built and shows again each time. A Core sheet is not placed in the preview: it shows over the surface,
@@ -121,13 +127,22 @@ public sealed class CoreSheetDemoPage : ComponentDemoPage
             return button;
         }
 
+        // Each button says what it opens: only the shift form follows the editors.
+        static SkUiCoreVerticalStackLayout Captioned(SkUiCoreButton button, string caption)
+        {
+            var group = new SkUiCoreVerticalStackLayout().SetSpacing(4);
+            group.Add(button);
+            group.Add(new SkUiCoreLabel().SetText(caption).SetFontSize(12).SetTextColor(SkUiColors.Muted));
+            return group;
+        }
+
         page = new PageButtons(Button("Clock out…"), Button("Take a break…"), Button("Edit the shift…"));
         var column = new SkUiCoreVerticalStackLayout().SetSpacing(12).SetPadding(new Thickness(16));
         column.Add(new SkUiCoreLabel().SetText("Thursday").SetFontSize(22).SetFontAttributes(FontAttributes.Bold));
         column.Add(new SkUiCoreLabel().SetText("Clocked in at 8:02").SetTextColor(SkUiColors.Muted));
-        column.Add(page.Confirm);
-        column.Add(page.Breaks);
-        column.Add(page.Form);
+        column.Add(Captioned(page.Confirm, CaptionDialog));
+        column.Add(Captioned(page.Breaks, CaptionBreaks));
+        column.Add(Captioned(page.Form, CaptionForm));
 
         // The form: built once, shown again each time (its fields keep what was typed).
         var fields = new SkUiCoreVerticalStackLayout().SetSpacing(8).SetPadding(new Thickness(16, 0));
