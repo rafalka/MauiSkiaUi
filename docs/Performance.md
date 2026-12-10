@@ -197,6 +197,22 @@ Bench scenarios (`scripts/bench.sh -t android|ios --net 11 -S …`, [Benchmarks.
 - **Memory of the collection view at 10,000 items:** the S9's managed heap after the fling and a full collection was 7 MB for the whole bench app (`heapKB`), against 3–4 MB with the 40-card refresh page or the snapping list: items are recycled, so 10,000 of them keep little. On the iPhone 8 the heap first rose across the run, from 23 MB at the first scenario to 304 MB at the last, while the S9 stayed at 2–9 MB: a leak on iOS and Mac Catalyst. The bench removes each scenario's surface from a live grid, which does not disconnect its handler (MAUI disconnects handlers when a page goes), and natively retained objects (the Metal view, its gesture recognizers, the render loop's list of surfaces) held the removed tree strongly; the leak scenarios passed because they close by popping their page. Fixed in 1.14 (the leak scenario `SurfaceRemovedFromLayout` covers it): the same run now keeps 3–11 MB per scenario, 6–7 MB for this one. On iOS a scenario's `firstFrame` now includes UIKit releasing the previous iteration's root on the main thread, which the leak skipped: `collection-fling` measures 14.5 ms instead of 10.6 (10.6 again when the bench keeps the old roots).
 - **The S9 counts more than 60 frames per second** in the recycled lists and the swipe rows (65–117 on a 60 Hz screen): frames rendered while the UI thread commits during a render-thread scroll, which the display cannot show. Not investigated yet.
 
+## Virtual stack on the shared engine (1.20 L5)
+
+`scripts/bench.sh -t android --net 11 --baseline origin/devel -r 2 -w 3 -n 6`, 10 December 2026 on the Galaxy S9 (flight mode), .NET 11 Release bench app: the virtual stacks before L5 (`devel`) and on the shared engine, with the two new scenarios `virtual-horizontal-fling` (the plan's check: a 10,000-item horizontal list) and `core-virtual-stack-fling`. Frames per second over the motion · render-thread avg / max ms · allocated KB.
+
+| Scenario | Before L5 | On the engine |
+| --- | --- | --- |
+| `virtual-horizontal-fling`: 10,000 cards in a horizontal virtual stack, scrolled towards the end | 115 · 0.9 / 5.5 · 12,322 | 115 · 1.0 / 5.3 · 12,139 |
+| `virtual-stack-fling` (`-r 3`) | 109 · 1.1 / 6.1 · 42,581 | 109 · 1.2 / 7.7 · 42,962 |
+| `virtual-fling` | 107 · 1.3 / 5.7 · 9,209 | 107 · 1.4 / 5.2 · 8,920 |
+| `collection-fling` | 68 · 3.2 / 14.7 · 2,452 | 68 · 3.3 / 14.4 · 2,714 |
+| `core-virtual-stack-fling`: 10,000 Core cards (factory, recycled) in an `SkUiCoreScrollView` | — | 110 · 1.7 / 10.4 · 19,302 |
+
+- **No change from the move:** every scenario is within noise of `devel` (the tool's 5% threshold and its run-to-run spread). One run of `virtual-stack-fling` had an 11.4 ms slowest frame; three alternating rounds put it at 7.7 against 6.1 ms, with the same frame rate and average.
+- **The Core stack keeps up** at the SkUi stack's frame rate, allocating less than half as much over the same scroll (its cards are Core nodes, rebound without bindings).
+- **Not run on the iPhone 8:** its provisioning profiles no longer list the Mac's signing certificate.
+
 ## Calendar on devices
 
 `calendar-slide` (`scripts/bench.sh -t android|ios -S calendar-slide,carousel-swipe --baseline v1.14.0 -n 6`), 19 November 2026 on the 1.15 branch: a 420-tall `SkUiCalendar` with markers on every day (a dot, a bar and the caption "Off") and week numbers, moved to the next month every 400 ms with its slide. A slide re-records the calendar's one node on the UI thread every frame ([SkUiCalendar](controls/SkUiCalendar.md)). The S9 ran net10 (Mono), the iPhone 8 net11 (launched through Xcode 26.6's `mlaunch`).

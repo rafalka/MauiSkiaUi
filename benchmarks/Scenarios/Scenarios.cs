@@ -81,6 +81,8 @@ public static class Scenarios
         new TextShadowScroll(shadows: false),
         new CollectionFling(),
         new VirtualStackFling(),
+        new VirtualHorizontalStackFling(),
+        new CoreVirtualStackFling(),
         new CarouselSwipe(),
         new CoreCarouselSwipe(),
         new TabViewSwipe(core: false),
