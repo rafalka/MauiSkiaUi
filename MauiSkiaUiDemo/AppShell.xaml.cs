@@ -9,7 +9,8 @@ public partial class AppShell : Shell
 	{
 		InitializeComponent();
 		var items = new Dictionary<DemoFlyoutEntry, ShellItem>();
-		// The search page is the flyout's top row but the last item, so the first gallery stays the start page.
+		// The search and release pages are the flyout's top rows but the last items, so the first gallery is the start page
+		// unless the release has new or changed demos (below).
 		foreach (var entry in DemoFlyout.Entries)
 		{
 			var item = new FlyoutItem
@@ -20,6 +21,9 @@ public partial class AppShell : Shell
 			Items.Add(item);
 			items.Add(entry, item);
 		}
+		// During development the demo opens on what this release added or changed; a release with none yet starts on the gallery.
+		if (DemoRelease.Demos.Count > 0)
+			CurrentItem = items[DemoFlyout.Release];
 		// Shell's own flyout list has no group captions: draw the groups ourselves. The header is opaque: on iOS the list
 		// scrolls under it.
 		FlyoutBackgroundColor = Colors.White;

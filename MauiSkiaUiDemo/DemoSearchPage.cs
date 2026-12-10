@@ -96,6 +96,14 @@ public sealed class DemoSearchPage : ContentPage
     /// <summary>The query field.</summary>
     public SkUiSearchBar SearchBar { get; }
 
+    /// <summary>Focuses the query field each time the page shows, so typing searches at once.</summary>
+    protected override void OnAppearing()
+    {
+        base.OnAppearing();
+        // After this turn: on the first appearance the search bar's surface is attached only after OnAppearing.
+        Dispatcher.Dispatch(() => SearchBar.Focus());
+    }
+
     /// <summary>The items the current query shows, in display order.</summary>
     public IEnumerable<DemoSearchItem> Results => _rows.Where(row => row.Row.IsVisible).Select(row => row.Item);
 

@@ -11,8 +11,14 @@ namespace MauiSkiaUiDemo;
 /// The page's purpose, shown after the control's name in its title, when the name alone does not say it: every page of a
 /// control with several pages (its main page too), and pages that show the control in a list or another setting.
 /// </param>
+/// <param name="ChangedIn">
+/// The release the page is new or changed in ("1.20", <see cref="DemoRelease.Current"/>): the demo opens on a list of that
+/// release's pages. Set it (and <paramref name="Changes"/>) when a release adds the page or a feature to it; a mark of an earlier
+/// release is ignored.
+/// </param>
+/// <param name="Changes">What is new on the page in <paramref name="ChangedIn"/>, one short line.</param>
 public sealed record ComponentDemo(Type ComponentType, Type PageType, string Counterpart, ComponentCategory Category, Func<ComponentDemoPage> Create, string? Key = null,
-    string? Scenario = null)
+    string? Scenario = null, string? ChangedIn = null, string? Changes = null)
 {
     /// <summary>Counterpart label when a control has no MAUI twin in the side-by-side preview.</summary>
     public const string SkUiOnlyCounterpart = "SkUi only";
