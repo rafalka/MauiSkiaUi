@@ -282,6 +282,68 @@ public class VirtualScrollModeTests
         Assert.Equal([.. Enumerable.Range(0, 10).Select(step => (step % 2, step * 50d))], OnScreen(list));
     }
 
+    /// <summary>A row whose height changes in place (its data arriving).</summary>
+    private sealed class GrowingRow : System.ComponentModel.INotifyPropertyChanged
+    {
+        private static readonly System.ComponentModel.PropertyChangedEventArgs HeightChanged = new(nameof(Height));
+
+        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+
+        public double Height
+        {
+            get;
+            set
+            {
+                field = value;
+                PropertyChanged?.Invoke(this, HeightChanged);
+            }
+        }
+    }
+
+    [Fact]
+    public void LoopOfItemsThatGrowInPlaceFillsTheViewport()
+    {
+        using var dispatcher = SkUiTestHelpers.UseTestDispatcher(); // the binding's change notifications
+        GrowingRow[] rows = [new(), new()];
+        var list = new SkUiVirtualScrollView
+        {
+            ItemsSource = rows,
+            ItemTemplate = new DataTemplate(() =>
+            {
+                var box = new SkUiBox();
+                box.SetBinding(VisualElement.HeightRequestProperty, nameof(GrowingRow.Height));
+                return box;
+            }),
+            VerticalScrollBarVisibility = ScrollBarVisibility.Never,
+            Overscroll = SkUiOverscrollMode.None,
+            PrefetchBudget = TimeSpan.FromSeconds(10),
+            VirtualScrollMode = SkUiVirtualScrollMode.Loop
+        };
+        Shown(list);
+        Assert.Equal(2, list.Items.RealizedViews.Count());
+
+        // The same items, measured again at their new height: the strip and what shows follow.
+        foreach (var row in rows)
+            row.Height = 50;
+        Relayout(list);
+        Relayout(list);
+        var shown = new List<(object Row, double Top)>();
+        foreach (var view in list.Items.RealizedViews.Cast<View>())
+        {
+            var top = Math.Round(view.Frame.Y + list.Items.Frame.Y - list.ScrollY, 3);
+            if (top < Height - 0.5 && top + view.Frame.Height > 0.5)
+                shown.Add((view.BindingContext, top));
+        }
+        shown.Sort((a, b) => a.Top.CompareTo(b.Top));
+        Assert.Equal(10, shown.Count);
+        for (var index = 0; index < shown.Count; index++)
+        {
+            Assert.Equal(shown[0].Top + index * 50, shown[index].Top, 3);
+            Assert.Same(rows[(Array.IndexOf(rows, shown[0].Row) + index) % 2], shown[index].Row);
+        }
+        Assert.InRange(shown[0].Top, -50d, 0d);
+    }
+
     [Fact]
     public void LoopKeepsTheFirstItemThatShowsWhenItemsChange()
     {
