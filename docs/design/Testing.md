@@ -379,7 +379,7 @@ Device selection mirrors `runsim.sh`-style UX (numbered list, substring match on
 mcp_maui_maui_navigate  route: "demo-SkUiMauiContentView"
 ```
 
-If that fails ("route may not exist"), the app is probably still on the gallery's home route — use `mcp_maui_maui_query` with `automationId: "OpenSkUiMauiContentView"` to get a fresh element id, then `mcp_maui_maui_tap` with that id. Element ids from a previous `maui_tree`/`maui_query` call are not stable across navigations — always re-query right before tapping.
+If that fails ("route may not exist"), the app is probably still on its start page: the "New in <release>" page while the release has new or changed demos (rows `Release<Name>`, here `ReleaseSkUiMauiContentView`, listed only if the page is marked for the release), else the first gallery (rows `Open<Name>`). Navigate to the gallery first (`route: "//layouts"`), then use `mcp_maui_maui_query` with `automationId: "OpenSkUiMauiContentView"` to get a fresh element id, then `mcp_maui_maui_tap` with that id. Element ids from a previous `maui_tree`/`maui_query` call are not stable across navigations — always re-query right before tapping.
 
 ### 3. Prove the Editor and WebView actually rendered as native overlays
 
