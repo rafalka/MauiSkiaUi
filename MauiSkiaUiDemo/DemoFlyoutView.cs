@@ -4,7 +4,7 @@ using Microsoft.Maui.Controls.Shapes;
 namespace MauiSkiaUiDemo;
 
 /// <summary>
-/// The shell's flyout content, drawn: <see cref="DemoFlyout.Search"/> on top, then <see cref="DemoFlyout.Groups"/> under
+/// The shell's flyout content, drawn: <see cref="DemoFlyout.Search"/> and <see cref="DemoFlyout.Release"/> on top, then <see cref="DemoFlyout.Groups"/> under
 /// captions, one row per root page, the current one highlighted. Shell's own flyout list separates groups with lines only.
 /// </summary>
 public sealed class DemoFlyoutView : SkUiScrollView
@@ -18,6 +18,7 @@ public sealed class DemoFlyoutView : SkUiScrollView
         Background = Colors.White;
         var stack = new SkUiVerticalStackLayout { Padding = new Thickness(0, 4, 0, 24) };
         AddRow(stack, DemoFlyout.Search, items);
+        AddRow(stack, DemoFlyout.Release, items);
         foreach (var group in DemoFlyout.Groups)
         {
             var caption = new SkUiLabel

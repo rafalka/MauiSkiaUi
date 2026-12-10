@@ -51,6 +51,9 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 
 - **Picker tokens are input chips (1.20 T1):** with `SelectedItemsDisplay="Tokens"` each chosen item is drawn as an input chip, with the look's chip padding, corner radius, outline and × (`SkUiLook.DrawChip`, `ChipPainter`, `DrawChipCore`), so a look styles tokens and chips at once. Tokens are outlined instead of filled with the popup highlight color, and a little wider (the chip's padding and × room). See [SkUiPicker](docs/controls/SkUiPicker.md#several-choices).
   - **Obsolete:** `SkUiLook.PickerTokenPainter`, `DrawPickerToken`, `DrawPickerTokenCore` and `SkUiPickerTokenPaint`, to go in 2.0. A look that sets or overrides them still draws its own tokens.
+- **Demo: the release's pages first:** the demo opens on "New in 1.20", the component pages new or changed in the release with what changed (an entry's `ChangedIn` and `Changes` in `ComponentDemos.cs`, matched to the library's major and minor version). A release with none yet starts on the first gallery, as before.
+- **Demo: typed numbers in the editors:** the value beside a number editor's slider is a numeric entry: a value typed there moves the slider on Return or when focus leaves, within its range.
+- **Demo: search starts focused:** the search page focuses its query field each time it shows.
 
 ### Fixes
 

@@ -37,12 +37,7 @@ public sealed class ComponentGalleryPage : ContentPage
                 {
                     Text = "\n" + description, FontFamily = DemoFonts.OpenSansRegular, FontSize = 12, TextColor = DemoColors.Caption
                 });
-            var button = new SkUiButton
-            {
-                FormattedText = text, Background = Colors.White, TextColor = DemoColors.Ink, LineBreakMode = LineBreakMode.WordWrap,
-                HorizontalTextAlignment = TextAlignment.Start, Padding = new Thickness(16, 8), MinimumHeightRequest = 52, CornerRadius = 4,
-                BorderColor = DemoColors.Border, BorderWidth = 1, AutomationId = "Open" + demo.Name
-            };
+            var button = DemoRow(text, "Open" + demo.Name);
             button.Clicked += async (_, _) => await Navigate(demo.Route);
             rows.Children.Add(button);
         }
@@ -56,6 +51,14 @@ public sealed class ComponentGalleryPage : ContentPage
         };
         SizeChanged += (_, _) => UpdateNarrowNote(Width, Height);
     }
+
+    /// <summary>A gallery row: a white card with the demo's text that opens it when clicked (also on the release page).</summary>
+    internal static SkUiButton DemoRow(FormattedString text, string automationId) => new()
+    {
+        FormattedText = text, Background = Colors.White, TextColor = DemoColors.Ink, LineBreakMode = LineBreakMode.WordWrap,
+        HorizontalTextAlignment = TextAlignment.Start, Padding = new Thickness(16, 8), MinimumHeightRequest = 52, CornerRadius = 4,
+        BorderColor = DemoColors.Border, BorderWidth = 1, AutomationId = automationId
+    };
 
     /// <summary>The category whose demos this page lists.</summary>
     public ComponentCategory Category { get; }

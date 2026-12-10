@@ -69,6 +69,51 @@ public class ComponentDemoTests
     }
 
     [Fact]
+    public void DemosMarkedForAReleaseNameItAndSayWhatChanged()
+    {
+        foreach (var demo in ComponentDemos.All)
+            if (demo.ChangedIn is null)
+                Assert.Null(demo.Changes);
+            else
+            {
+                Assert.Matches(@"^\d+\.\d+$", demo.ChangedIn);
+                Assert.False(string.IsNullOrWhiteSpace(demo.Changes), demo.Name);
+            }
+    }
+
+    [Fact]
+    public void TheReleaseIsTheLibrarysMajorAndMinorVersionWithTheDemosMarkedForIt()
+    {
+        Assert.Equal("1.20", DemoRelease.Name(new Version(1, 20, 0, 0)));
+        Assert.Equal(DemoRelease.Name(typeof(SkUiView).Assembly.GetName().Version), DemoRelease.Current);
+        Assert.Equal(ComponentDemos.All.Where(demo => demo.ChangedIn == DemoRelease.Current), DemoRelease.Demos);
+    }
+
+    [Fact]
+    public void ReleasePageListsTheReleasesDemosWithWhatChangedOrSaysThereAreNone()
+    {
+        ComponentDemo[] demos =
+        [
+            new(typeof(SkUiButton), typeof(ButtonDemoPage), "Button", ComponentCategory.BasicControls, () => new ButtonDemoPage(),
+                ChangedIn: "9.9", Changes: "Something new"),
+            new(typeof(SkUiCoreSheet), typeof(CoreSheetDemoPage), ComponentDemo.SkUiOnlyCounterpart, ComponentCategory.Core,
+                () => new CoreSheetDemoPage(), ChangedIn: "9.9", Changes: "Something else")
+        ];
+        var page = new ReleaseDemosPage("9.9", demos);
+        Assert.Equal("New in 9.9", page.Title);
+        var buttons = Descendants((SkUiView)page.Content).OfType<SkUiButton>().ToList();
+        Assert.Equal(["ReleaseSkUiButton", "ReleaseSkUiCoreSheet"], buttons.Select(button => button.AutomationId));
+        Assert.Equal(demos.Select(demo => demo.Title), buttons.Select(button => button.FormattedText!.Spans[0].Text));
+        Assert.Equal(["\nSomething new", "\nSomething else"], buttons.Select(button => button.FormattedText!.Spans[1].Text));
+        Assert.Equal("\n" + ComponentCategoryInfo.Title(ComponentCategory.Core), buttons[1].FormattedText!.Spans[2].Text);
+
+        var empty = new ReleaseDemosPage("9.9", []);
+        Assert.Empty(Descendants((SkUiView)empty.Content).OfType<SkUiButton>());
+        var intro = Descendants((SkUiView)empty.Content).OfType<SkUiLabel>().Single(label => label.AutomationId == "ReleaseIntro");
+        Assert.StartsWith("No demo page is new or changed in 9.9", intro.Text);
+    }
+
+    [Fact]
     public void DemoTitlesSayWhatThePageIsFor()
     {
         var stepper = ComponentDemos.All.Single(demo => demo.PageType == typeof(TypedStepperDemoPage));
