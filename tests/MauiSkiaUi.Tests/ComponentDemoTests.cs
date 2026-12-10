@@ -189,6 +189,15 @@ public class ComponentDemoTests
         Type("7.5");
         root.FocusManager.KeyDown(SkUiKey.Enter);
         Assert.Equal((30, 30, 30), (radiusValue.Value!.Value, radius.Value, skia.CornerRadius));
+        // Past the maximum again, with the slider there already: a later wider range keeps the slider's value, not the typed one
+        // (a range that grows brings back the value the entry was asked for: a commit asks for the clamped value, not 125).
+        radiusValue.Model.Editor.SelectAll();
+        Type("125");
+        root.FocusManager.KeyDown(SkUiKey.Enter);
+        Assert.Equal((30, 30), (radiusValue.Value!.Value, radius.Value));
+        radius.Maximum = 200;
+        Assert.Equal((200, 30, 30, 30), (radiusValue.Maximum, radiusValue.Value!.Value, radius.Value, skia.CornerRadius));
+        radius.Maximum = 30;
         radiusValue.Unfocus();
 
         // The slider's value shows unrounded and is not changed back; focus leaving commits typed text.
