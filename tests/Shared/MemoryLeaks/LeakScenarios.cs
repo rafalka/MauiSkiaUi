@@ -4637,8 +4637,9 @@ public static class LeakScenarios
                 sheet.SetTitle("Breaks").SetActions(Action(context, "Done"));
                 sheet.Opened += (_, _) => _shows++;
             });
-            await context.WaitAsync(400);
-            shown!.SelectedDetentIndex = 1;
+            // Until open, not a fixed time: a slow emulator's open can outlast one, and a sheet closed while opening never raises Opened.
+            await context.WaitForAsync(shown!.OpenAsync());
+            shown.SelectedDetentIndex = 1;
             await context.WaitAsync(400);
             await context.DragAsync(list, 0, -200); // the list scrolls
             await context.DragAsync(list, 0, 200); // back to its top, then the sheet
@@ -4653,7 +4654,7 @@ public static class LeakScenarios
             for (var time = 0; time < 2; time++)
             {
                 var again = built.ShowAsync<bool>(anchor);
-                await context.WaitAsync(400);
+                await context.WaitForAsync(built.OpenAsync());
                 built.Close(true);
                 await context.WaitForAsync(again);
             }
@@ -4674,9 +4675,10 @@ public static class LeakScenarios
 
             // An SkUi sheet over a Core sheet.
             var under = SkUiCoreSheet.ShowAsync<bool>(anchor, new SkUiCoreBox().SetHeight(120), sheet => shown = context.Track(sheet, "Core sheet under an SkUi sheet"));
-            await context.WaitAsync(400);
-            var over = SkUiSheet.ShowAsync<bool>(_host!, new SkUiLabel { Text = "Over" }, sheet => context.Track(sheet, "SkUi sheet over a Core sheet"));
-            await context.WaitAsync(400);
+            await context.WaitForAsync(shown.OpenAsync());
+            SkUiSheet? overSheet = null;
+            var over = SkUiSheet.ShowAsync<bool>(_host!, new SkUiLabel { Text = "Over" }, sheet => overSheet = context.Track(sheet, "SkUi sheet over a Core sheet"));
+            await context.WaitForAsync(overSheet!.OpenAsync());
             _sawStack = SkUiDiagnostics.GetSurfaceRoot(anchor) is { } root && root.ModalPane is SkUiSheet && root.SurfaceOverlay.Shown.Count == 2;
             if (SkUiDiagnostics.GetSurfaceRoot(anchor) is { } overRoot && overRoot.ModalPane is SkUiSheet top)
                 top.Close(true);
