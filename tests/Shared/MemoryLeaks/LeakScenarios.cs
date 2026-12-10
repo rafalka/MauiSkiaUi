@@ -84,6 +84,7 @@ public static class LeakScenarios
         new("AccessibleFocused", Input, "Drawn and Core controls with semantic properties, read through a semantics tree that reports changes; focused by Focus() and Tab, activated by Space / Enter and screen-reader actions, a slider stepped; a focused row removed; a button given a long-lived Tag.", () => new AccessibilityRun()),
         new("CoreStatesSwitched", Core, "SkUiCoreStateContainer over a Core list: loading (a spinner running), error (a retry button with a long-lived command, built by a factory) and skeleton (a SkUiCoreShimmer) states switched directly and with the fade, a change rejected while one runs; the shown state replaced and removed, hidden states removed; automatic state change animations (one shared long-lived animation) retargeted while running; closed while one runs.", () => new CoreStatesRun()),
         new("CoreExpanderToggled", Core, "SkUiCoreExpander sections (explicit and lazy content, a button with a long-lived command in the content, a long-lived command on the expander, both directions): expanded and collapsed by header taps, animated and not, reversed mid-animation, content replaced while collapsed; closed mid-collapse.", () => new CoreExpanderRun()),
+        new("CoreVirtualStackScrolled", Core, "SkUiCoreVirtualStackLayout in an SkUiCoreScrollView over a long-lived collection (Core buttons with a long-lived command, recycled per key, items of different heights): dragged, flung, scrolled to an index, items inserted and removed and the item factory replaced while shown; a horizontal Core stack with an endless index factory flung sideways; closed mid-fling.", () => new CoreVirtualStackRun()),
         new("CoreControls", Core, "Core buttons (long-lived command), toggles, a table and a scroll view: clicked, scrolled, rows removed, columns changed.", () => new CoreRun()),
         new("NativeOverlays", Native, "Entry / Editor overlays in a drawn scroller (snapshot mode): scrolled, an Entry focused, overlay content replaced.", () => new OverlaysRun()),
         new("NativeNesting", Native, "GPU and software surfaces inside a native ScrollView: drawn list, carousel and Core scroller dragged.", () => new NestingRun())
@@ -4578,6 +4579,107 @@ public static class LeakScenarios
 
         public override string? CheckInteraction() =>
             _clicks < 4 ? $"Expected at least 4 activations, got {_clicks}." : _reports == 0 ? "The semantics tree reported no change." : null;
+    }
+
+    private sealed class CoreVirtualStackRun : LeakScenarioRun
+    {
+        private readonly List<WeakReference<SkUiCoreButton>> _created = [];
+        private SkUiCoreVirtualStackLayout? _list;
+        private SkUiCoreScrollView? _scroll;
+        private SkUiCoreVirtualStackLayout? _strip;
+        private SkUiCoreScrollView? _stripScroll;
+        private int _realized;
+        private int _released;
+        private int _dropped;
+
+        public override View Build(LeakScenarioContext context)
+        {
+            LeakItems.Shared.Clear();
+            for (var index = 0; index < 2000; index++)
+                LeakItems.Shared.Add($"Core item {index}");
+            _list = new SkUiCoreVirtualStackLayout()
+                .SetItemsSource(LeakItems.Shared)
+                // A small release distance, so scrolling releases nodes (the pool keeps some for recycling).
+                .SetReleaseFactor(0.5)
+                .SetItemSpacing(2);
+            SetFactory(context);
+            _list.ItemRealized += (_, args) => _realized++;
+            _list.ItemReleased += (_, _) => _released++;
+            _scroll = new SkUiCoreScrollView();
+            _scroll.SetContent(_list);
+            _scroll.SetHeight(320);
+
+            // Fixed widths: text measures empty on hosts without fonts (Linux CI).
+            _strip = new SkUiCoreVirtualStackLayout().SetOrientation(StackOrientation.Horizontal).SetItemExtent(90).SetReleaseFactor(0.5)
+                .SetItemFactory(index => index < 5000 ? context.Track(new SkUiCoreLabel().SetText($"Card {index}").SetFontSize(12), "Core horizontal virtual item") : null);
+            _stripScroll = new SkUiCoreScrollView().SetOrientation(ScrollOrientation.Horizontal);
+            _stripScroll.SetContent(_strip);
+            _stripScroll.SetHeight(60);
+
+            var column = new SkUiCoreVerticalStackLayout().SetSpacing(8).SetPadding(new Thickness(10));
+            column.Add(_scroll);
+            column.Add(_stripScroll);
+            return new SkUiCoreHost().SetContent(column);
+        }
+
+        private void SetFactory(LeakScenarioContext context) =>
+            _list!.SetItemFactory(_ =>
+            {
+                var button = context.Track(new SkUiCoreButton(), "Core virtual item node");
+                button.SetCommand(LeakCommands.Shared);
+                _created.Add(new WeakReference<SkUiCoreButton>(button));
+                return button;
+            }, static (node, item) =>
+            {
+                var text = (string?)item ?? "";
+                // Fixed heights: text measures empty on hosts without fonts (Linux CI), which would leave nothing to scroll.
+                var button = (SkUiCoreButton)node;
+                button.SetText(text);
+                button.SetCommandParameter(text);
+                button.SetHeight(32 + text.Length % 4 * 12);
+            }, static item => ((string?)item)?.Length % 2 == 0 ? "even" : "odd");
+
+        public override async Task InteractAsync(LeakScenarioContext context)
+        {
+            await context.DragAsync(_scroll!, 0, -300, durationMs: 400);
+            await context.DragAsync(_scroll!, 0, -400, durationMs: 80); // fling
+            await context.WaitAsync(300);
+            await context.WaitForAsync(_list!.ScrollToIndex(1200, ScrollToPosition.Start, animated: true));
+            LeakItems.Shared.Insert(0, "Inserted");
+            LeakItems.Shared.RemoveAt(1201);
+            await context.SettleAsync();
+            // The nodes of the old factory (realized and pooled ones) all go, whatever the timing of the scrolling.
+            SetFactory(context);
+            await context.SettleAsync();
+            await context.DragAsync(_stripScroll!, -300, 0, durationMs: 80); // the strip flung sideways
+            await context.WaitAsync(200);
+            await context.DragAsync(_scroll!, 0, 400, durationMs: 80); // fling towards the start through estimated items
+            await context.WaitAsync(200);
+            await context.DragAsync(_scroll!, 0, -400, durationMs: 60); // closes mid-fling
+            TrackDroppedNodes(context);
+        }
+
+        /// <summary>Nodes released (beyond the pool's cap, or by a factory change) must be collectable while the list is still shown.</summary>
+        private void TrackDroppedNodes(LeakScenarioContext context)
+        {
+            var kept = new HashSet<SkUiCoreNode>(_list!.Engine.RecycledViews, ReferenceEqualityComparer.Instance);
+            foreach (var node in _list.RealizedNodes)
+                kept.Add(node);
+            foreach (var reference in _created)
+            {
+                if (!reference.TryGetTarget(out var node))
+                    _dropped++; // already collected while the list is shown: what the check is for
+                else if (!kept.Contains(node))
+                {
+                    context.TrackDetached(node, "released Core virtual item node");
+                    _dropped++;
+                }
+            }
+        }
+
+        public override string? CheckInteraction() =>
+            _realized > 0 && _released > 0 && _dropped > 0 && _stripScroll!.ScrollX > 0 ? null
+                : $"Items realized {_realized} times, released {_released} times; {_created.Count} nodes created, {_dropped} dropped; strip at x {_stripScroll!.ScrollX}.";
     }
 
     private sealed class CoreRun : LeakScenarioRun

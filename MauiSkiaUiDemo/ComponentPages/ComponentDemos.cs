@@ -180,6 +180,8 @@ public static class ComponentDemos
         new(typeof(SkUiCoreChipGroup), typeof(CoreChipsDemoPage), ComponentDemo.SkUiOnlyCounterpart, ComponentCategory.Core,
             () => new CoreChipsDemoPage(), Scenario: "chips on Core nodes"),
         new(typeof(SkUiCoreTabView), typeof(CoreTabViewDemoPage), ComponentDemo.SkUiOnlyCounterpart, ComponentCategory.Core, () => new CoreTabViewDemoPage()),
+        new(typeof(SkUiCoreVirtualStackLayout), typeof(CoreVirtualStackLayoutDemoPage), ComponentDemo.SkUiOnlyCounterpart, ComponentCategory.Core,
+            () => new CoreVirtualStackLayoutDemoPage(), Scenario: "10,000 recycled rows on Core nodes"),
         new(typeof(SkUiCoreCarouselView), typeof(CoreCarouselViewDemoPage), ComponentDemo.SkUiOnlyCounterpart, ComponentCategory.Core, () => new CoreCarouselViewDemoPage(),
             Scenario: "carousel with an item factory and indicator"),
         new(typeof(SkUiCoreBorder), typeof(CorePressEffectDemoPage), ComponentDemo.SkUiOnlyCounterpart, ComponentCategory.Core,

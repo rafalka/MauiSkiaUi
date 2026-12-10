@@ -584,6 +584,9 @@ public partial class SkUiCoreCarouselView
 
         internal override IReadOnlyList<IVisualTreeElement> VisualChildren => _realized;
 
+        /// <inheritdoc />
+        private protected override bool PropagatesThroughAttachedChildren => true;
+
         internal override void AddRenderChildren(List<ISkUiRenderable> children)
         {
             if (_owner._effect is not { } effect || !HasGeometry || _realized.Count < 2)

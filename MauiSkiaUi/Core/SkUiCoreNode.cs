@@ -523,6 +523,12 @@ public partial class SkUiCoreNode : ISkUiCoreNode, INotifyPropertyChanged, ISkUi
 
     IVisualTreeElement? IVisualTreeElement.GetVisualParent() => (IVisualTreeElement?)_parent ?? HostOwner;
 
+    /// <summary>
+    /// Whether <see cref="PropagateAnimationRootChanged"/> walks this node's attached render children: for controls whose
+    /// parts are attached outside the panel / content walk (rare: a list per change of the animation root).
+    /// </summary>
+    private protected virtual bool PropagatesThroughAttachedChildren => false;
+
     /// <summary>Notifies descendants that <see cref="AnimationClock"/> may have changed.</summary>
     private void PropagateAnimationRootChanged(bool subtreeDetached)
     {
@@ -559,6 +565,29 @@ public partial class SkUiCoreNode : ISkUiCoreNode, INotifyPropertyChanged, ISkUi
             headerPart.PropagateAnimationRootChanged(subtreeDetached);
             contentPart.OnAnimationRootChanged(subtreeDetached);
             contentPart.PropagateAnimationRootChanged(subtreeDetached);
+        }
+        else if (this is SkUiCoreVirtualStackLayout stack)
+        {
+            foreach (var item in stack.RealizedNodes)
+            {
+                item.OnAnimationRootChanged(subtreeDetached);
+                item.PropagateAnimationRootChanged(subtreeDetached);
+            }
+        }
+        else if (PropagatesThroughAttachedChildren)
+        {
+            // Controls built of parts attached outside the cases above (a tab view's scrollers, pane host and strip; a
+            // carousel's items panel): a Core list inside them follows the scrollers it is moved under.
+            var children = new List<ISkUiRenderable>();
+            AddAttachedChildren(children);
+            foreach (var child in children)
+            {
+                if (child is SkUiCoreNode part)
+                {
+                    part.OnAnimationRootChanged(subtreeDetached);
+                    part.PropagateAnimationRootChanged(subtreeDetached);
+                }
+            }
         }
         // A tile layout's overflow tile is attached outside its Children (the panel walk above).
         if (this is SkUiCoreTileLayout { OverflowHost: { } overflow })
@@ -1952,6 +1981,9 @@ public partial class SkUiCoreNode : ISkUiCoreNode, INotifyPropertyChanged, ISkUi
     /// <summary>Raises <see cref="PropertyChanged"/> for <paramref name="propertyName"/>.</summary>
     protected void OnPropertyChanged([CallerMemberName] string? propertyName = null) =>
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
+
+    /// <summary>Raises <see cref="PropertyChanged"/> with fixed arguments (a property raised often, without allocating).</summary>
+    private protected void RaisePropertyChanged(PropertyChangedEventArgs args) => PropertyChanged?.Invoke(this, args);
 
     private static double ResolveDimension(double constraint, double explicitSize, double content, double minimum, double maximum)
     {

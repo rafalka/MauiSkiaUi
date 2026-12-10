@@ -12,6 +12,7 @@ Shared pipelines: [Architecture.md](../design/Architecture.md) · [LayoutSystem.
 | --- | --- | --- |
 | `SkUiCoreNode` / `ISkUiCoreNode` | [SkUiCore.md](SkUiCore.md) | Public Core tree; fluent + INPC |
 | `SkUiCorePanel` / stacks / absolute / overlay / **grid** / **table** / **scroll view** | [SkUiCore.md](SkUiCore.md), [SkUiCoreGrid.md](SkUiCoreGrid.md), [SkUiCoreTable.md](SkUiCoreTable.md) | Core-only layouts; `SkUiCoreScrollView` shares the `SkUiScrollView` engine; `SkUiCoreScrollBar` is the scroll bar of both scroll views |
+| `SkUiCoreVirtualStackLayout` | [SkUiVirtualVerticalStackLayout.md](SkUiVirtualVerticalStackLayout.md#core-twin-skuicorevirtualstacklayout) | Virtualized Core list, vertical or horizontal, inside an `SkUiCoreScrollView`; same engine as the SkUi virtual stacks |
 | `SkUiCoreDragger` | [SkUiDragger.md](SkUiDragger.md) | A handle that reports drags for your own handling; same engine as `SkUiDragger` |
 | `SkUiCoreGridSplitter` | [SkUiGridSplitter.md](SkUiGridSplitter.md) | Resizes the rows or columns of a Core grid or table (column grips in a table header); same engine as `SkUiGridSplitter` |
 | `SkUiCoreWrapLayout` / `SkUiCoreTileLayout` / `SkUiCoreHorizontalShrinkLayout` / `SkUiCoreVerticalShrinkLayout` / `SkUiCoreHorizontalAlignStackLayout` | [SkUiWrapLayout.md](SkUiWrapLayout.md), [SkUiTileLayout.md](SkUiTileLayout.md), [SkUiShrinkLayout.md](SkUiShrinkLayout.md), [SkUiHorizontalAlignStackLayout.md](SkUiHorizontalAlignStackLayout.md) | Same engines as the SkUi* twins (no Core flex layout) |

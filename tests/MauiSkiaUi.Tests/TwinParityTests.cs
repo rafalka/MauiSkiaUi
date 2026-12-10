@@ -68,6 +68,26 @@ public partial class TwinParityTests
             "SkUiCoreAvatar.SetBadgePosition",
             "SkUiCoreAvatar.SetBadgeBorderColor",
         ]),
+        ("One Core virtual stack for both directions, with an Orientation; on the SkUi layer the horizontal stack is a class of its own", [
+            "SkUiVirtualVerticalStackLayoutBase.Orientation",
+            "SkUiVirtualVerticalStackLayout.Orientation",
+        ]),
+        ("The virtual stack's load-more row is SkUi only for now (a templated row with commands); a Core stack pages with RemainingItemsThreshold", [
+            "SkUiCoreVirtualStackLayout.LoadMoreMode",
+            "SkUiCoreVirtualStackLayout.LoadMorePosition",
+            "SkUiCoreVirtualStackLayout.IsLoadMoreActive",
+            "SkUiVirtualVerticalStackLayoutBase.event LoadingMore",
+        ]),
+        ("The SkUi virtual stack's engine base class leaves its items to its subclasses; the Core stack is one class with them", [
+            "SkUiVirtualVerticalStackLayoutBase.ItemsSource",
+            "SkUiVirtualVerticalStackLayoutBase.ItemFactory",
+            "SkUiVirtualVerticalStackLayoutBase.ItemFactoryCount",
+            "SkUiCoreVirtualStackLayout.ScrollToItem(Object, ScrollToPosition, Boolean)",
+            "SkUiCoreVirtualStackLayout.SetItemFactory(Func`2, Nullable`1)",
+        ]),
+        ("Core makes item nodes with a factory, a binder and a key where SkUi takes ItemTemplate (as the Core carousel)", [
+            "SkUiCoreVirtualStackLayout.SetItemFactory(Func`2, Action`2, Func`2)",
+        ]),
         ("The Community Toolkit's names for Stroke and StrokeThickness on the SkUi avatar; Core's avatar has its border's", [
             "SkUiCoreAvatar.BorderColor",
             "SkUiCoreAvatar.BorderWidth",
@@ -312,14 +332,18 @@ public partial class TwinParityTests
         (typeof(SkUiLayout), typeof(SkUiCorePanel)), // the base of the layouts
         (typeof(SkUiAvatarView), typeof(SkUiCoreAvatar)),
         (typeof(Markdown.SkUiMarkdownView), typeof(Markdown.SkUiCoreMarkdown)),
+        (typeof(SkUiVirtualVerticalStackLayoutBase), typeof(SkUiCoreVirtualStackLayout)), // the engine's members
+        (typeof(SkUiVirtualVerticalStackLayout), typeof(SkUiCoreVirtualStackLayout)), // the items
     ];
 
     /// <summary>SkUi types without a Core twin, and why.</summary>
     private static readonly HashSet<string> Unpaired = Flatten(
     [
-        ("Collections and their virtualizing engines: Core has none (a Core list is a scroll view over a stack, or the carousel); FR-C1 keeps Core small", [
-            "SkUiCollectionView", "SkUiVirtualScrollView", "SkUiVirtualVerticalStackLayout", "SkUiVirtualHorizontalStackLayout", "SkUiVirtualVerticalStackLayoutBase",
-            "SkUiRefreshView", "SkUiSwipeView", "SkUiSwipeItemView",
+        ("Collections: Core has the virtual stack (SkUiCoreVirtualStackLayout, inside an SkUiCoreScrollView) and the carousel, not the collection view, its scroll view or its row gestures; FR-C1 keeps Core small", [
+            "SkUiCollectionView", "SkUiVirtualScrollView", "SkUiRefreshView", "SkUiSwipeView", "SkUiSwipeItemView",
+        ]),
+        ("One Core virtual stack for both directions (its Orientation); the SkUi horizontal stack is the vertical one with IsHorizontal, and declares nothing", [
+            "SkUiVirtualHorizontalStackLayout",
         ]),
         ("SkUi-only by design: the sheet is SkUi* only (a Core sheet is on the backlog); hosted native views and MAUI templates have no Core meaning", [
             "SkUiSheet", "SkUiMauiContentView", "SkUiContentPresenter",
