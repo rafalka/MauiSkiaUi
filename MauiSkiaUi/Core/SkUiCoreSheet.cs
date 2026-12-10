@@ -39,6 +39,7 @@ public partial class SkUiCoreSheet : SkUiCoreNode, ISkUiKeyHandler, ISkUiSheetOw
     private Panel? _panel;
     private Scrim? _scrim;
     private SkUiCoreSheetHost? _host;
+    private TaskCompletionSource<SkUiSheetClosedEventArgs>? _shown;
     private SkUiCoreNode? _content;
     private SkUiSheetEdge _edge;
     private IReadOnlyList<SkUiSheetDetent> _detents = DefaultDetentList;
@@ -391,20 +392,11 @@ public partial class SkUiCoreSheet : SkUiCoreNode, ISkUiKeyHandler, ISkUiSheetOw
             throw new InvalidOperationException("A Core sheet is not placed in a Core tree: remove it from its parent first.");
         if (cancellationToken.IsCancellationRequested)
             return default;
-        TResult? result = default;
-        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        // Completed as the sheet closes, before Closed is raised: an app's Closed handler (one that shows the sheet again, or throws)
+        // neither runs before the sheet is off the surface nor keeps this from completing.
+        var shown = new TaskCompletionSource<SkUiSheetClosedEventArgs>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _shown = shown;
         var host = new SkUiCoreSheetHost(this);
-        void OnClosed(object? sender, SkUiSheetClosedEventArgs args)
-        {
-            Closed -= OnClosed;
-            if (!args.IsDismissed && args.Result is TResult typed)
-                result = typed;
-            root.SurfaceOverlay.Remove(host);
-            host.SetContent(null);
-            _host = null;
-            done.TrySetResult();
-        }
-        Closed += OnClosed;
         _host = host;
         root.SurfaceOverlay.Add(host);
         SetIsOpen(true); // set open before it showed: already opening, it starts once it is laid out on the surface
@@ -417,8 +409,22 @@ public partial class SkUiCoreSheet : SkUiCoreNode, ISkUiKeyHandler, ISkUiSheetOw
             else
                 Dismiss();
         });
-        await done.Task.ConfigureAwait(true);
-        return result;
+        var closed = await shown.Task.ConfigureAwait(true);
+        return !closed.IsDismissed && closed.Result is TResult typed ? typed : default;
+    }
+
+    /// <summary>
+    /// Takes the closed sheet off the surface it showed on (from the controller as it closes, before Closed is raised, as an
+    /// <see cref="SkUiSheet"/> leaves the overlay layer then), so it can be shown again from a Closed handler.
+    /// </summary>
+    private void TakeOffSurface()
+    {
+        if (_host is not { } host)
+            return;
+        _host = null;
+        if (host.Parent is SkUiSurfaceOverlay overlay)
+            overlay.Remove(host);
+        host.SetContent(null);
     }
 
     /// <summary>
@@ -576,11 +582,17 @@ public partial class SkUiCoreSheet : SkUiCoreNode, ISkUiKeyHandler, ISkUiSheetOw
             overlay.BringToFront(host);
     }
 
-    void ISkUiSheetOwner.OnClosed() { }
+    void ISkUiSheetOwner.OnClosed() => TakeOffSurface();
 
     void ISkUiSheetOwner.RaiseOpened() => Opened?.Invoke(this, EventArgs.Empty);
 
-    void ISkUiSheetOwner.RaiseClosed(SkUiSheetClosedEventArgs args) => Closed?.Invoke(this, args);
+    void ISkUiSheetOwner.RaiseClosed(SkUiSheetClosedEventArgs args)
+    {
+        var shown = _shown;
+        _shown = null;
+        shown?.TrySetResult(args); // continues later (asynchronously): a handler below may show the sheet again meanwhile
+        Closed?.Invoke(this, args);
+    }
 
     #endregion
 }

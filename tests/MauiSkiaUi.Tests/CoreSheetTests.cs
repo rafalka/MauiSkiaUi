@@ -475,6 +475,54 @@ public class CoreSheetTests
     }
 
     [Fact]
+    public async Task AClosedHandlerCanShowTheSheetAgainAndOneThatThrowsLeavesNothingBehind()
+    {
+        // PR review: the host came off the surface in ShowAsync's own Closed handler, after the app's. A handler subscribed before it
+        // that showed the sheet again was refused ("already shows"), and one that threw left the host on the overlay for good.
+        var root = Page(out _, out var anchor);
+        using var surface = new SkUiTestSurface(root, Width, Height);
+        var time = 0d;
+        surface.Frame(time);
+        var sheet = new SkUiCoreSheet().SetContent(new SkUiCoreBox().SetHeight(200));
+        Task<string?>? again = null;
+        void ShowAgain(object? sender, SkUiSheetClosedEventArgs args)
+        {
+            sheet.Closed -= ShowAgain;
+            again = sheet.ShowAsync<string>(anchor); // refused, it is faulted with "already shows"
+        }
+        sheet.Closed += ShowAgain; // before ShowAsync's own bookkeeping
+        var first = sheet.ShowAsync<string>(anchor);
+        Settle(surface, ref time);
+        sheet.Close("first");
+        Settle(surface, ref time);
+        Assert.Equal("first", await first.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.NotNull(again);
+        Assert.False(again.IsFaulted, again.Exception?.InnerException?.Message);
+        Assert.Same(sheet, root.ModalPane);
+        Assert.Single(root.SurfaceOverlay.Shown);
+
+        void Throw(object? sender, SkUiSheetClosedEventArgs args) => throw new InvalidOperationException("app handler");
+        sheet.Closed += Throw;
+        Assert.Throws<InvalidOperationException>(() =>
+        {
+            sheet.Close("second");
+            Settle(surface, ref time);
+        });
+        sheet.Closed -= Throw;
+        Assert.Equal("second", await again!.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.False(root.SurfaceOverlay.HasViews);
+        Assert.Null(root.ModalPane);
+
+        var third = sheet.ShowAsync<string>(anchor); // shown again after a handler threw
+        Settle(surface, ref time);
+        Assert.Same(sheet, root.ModalPane);
+        sheet.Close("third");
+        Settle(surface, ref time);
+        Assert.Equal("third", await third.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.False(root.SurfaceOverlay.HasViews);
+    }
+
+    [Fact]
     public async Task ShowingTwiceOrWithoutASurfaceIsRefused()
     {
         var detached = new SkUiCoreButton();
