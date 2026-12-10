@@ -140,6 +140,9 @@ public class SkUiVirtualScrollView : SkUiScrollView, ISkUiVirtualList
     /// <summary>Bindable property for <see cref="LoadMoreTemplate"/>.</summary>
     public static readonly BindableProperty LoadMoreTemplateProperty = Forwarded(SkUiVirtualVerticalStackLayout.LoadMoreTemplateProperty);
 
+    /// <summary>Bindable property for <see cref="VirtualScrollMode"/>.</summary>
+    public static readonly BindableProperty VirtualScrollModeProperty = Forwarded(SkUiVirtualVerticalStackLayout.VirtualScrollModeProperty, SkUiValidate.Defined<SkUiVirtualScrollMode>);
+
     /// <summary>Bindable property for <see cref="IsLoadMoreActive"/> (two-way by default: the list sets it when it loads more).</summary>
     public static readonly BindableProperty IsLoadMoreActiveProperty = BindableProperty.Create(nameof(IsLoadMoreActive), typeof(bool), BindableDeclaringType, false,
         BindingMode.TwoWay,
@@ -198,6 +201,9 @@ public class SkUiVirtualScrollView : SkUiScrollView, ISkUiVirtualList
         get => GetValue(RemainingItemsThresholdReachedCommandParameterProperty);
         set => SetValue(RemainingItemsThresholdReachedCommandParameterProperty, value);
     }
+
+    /// <inheritdoc cref="SkUiVirtualVerticalStackLayoutBase.VirtualScrollMode" />
+    public SkUiVirtualScrollMode VirtualScrollMode { get => (SkUiVirtualScrollMode)GetValue(VirtualScrollModeProperty); set => SetValue(VirtualScrollModeProperty, value); }
 
     /// <inheritdoc cref="SkUiVirtualVerticalStackLayoutBase.LoadMoreMode" />
     public SkUiLoadMoreMode LoadMoreMode { get => (SkUiLoadMoreMode)GetValue(LoadMoreModeProperty); set => SetValue(LoadMoreModeProperty, value); }
@@ -304,6 +310,14 @@ public class SkUiVirtualScrollView : SkUiScrollView, ISkUiVirtualList
 
     /// <summary>Sets <see cref="LoadMoreTemplate"/> (same as the property setter).</summary>
     public SkUiVirtualScrollView SetLoadMoreTemplate(DataTemplate? value) { LoadMoreTemplate = value; return this; }
+
+    /// <inheritdoc cref="SkUiVirtualVerticalStackLayoutBase.SetVirtualScrollMode" />
+    public SkUiVirtualScrollView SetVirtualScrollMode(SkUiVirtualScrollMode value)
+    {
+        SkUiValidate.ThrowIfNotDefined(value, nameof(value));
+        VirtualScrollMode = value;
+        return this;
+    }
 
     /// <summary>Sets <see cref="QueryItemSize"/> (same as the property setter).</summary>
     public SkUiVirtualScrollView SetQueryItemSize(Func<int, object?, double>? value) { QueryItemSize = value; return this; }

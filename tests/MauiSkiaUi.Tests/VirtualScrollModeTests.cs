@@ -1,0 +1,488 @@
+using System.Collections.ObjectModel;
+using System.Windows.Input;
+using MauiSkiaUi.Core;
+using MauiSkiaUi.Rendering;
+using Xunit;
+
+namespace MauiSkiaUi.Tests;
+
+/// <summary>
+/// 1.20 L4 <see cref="SkUiVirtualScrollMode"/> on the virtual stacks: <see cref="SkUiVirtualScrollMode.Loop"/> (a strip of
+/// copies that starts at the first item, wraps both ways with items of any size, moves back by whole rounds without moving
+/// what shows, takes the shorter way to an item, keeps what shows across item and mode changes, never loads more; vertical,
+/// horizontal, right to left, Core) and <see cref="SkUiVirtualScrollMode.InfiniteFeed"/> (automatic load-more, released
+/// items estimated again with what shows kept in place).
+/// </summary>
+[Collection(RuntimeXamlCollection.Name)]
+public class VirtualScrollModeTests
+{
+    private const double Width = 300;
+    private const double Height = 500;
+
+    /// <summary>An item with a length (its view's height, or width when horizontal).</summary>
+    private sealed record Row(int Index, double Length);
+
+    private sealed class RowView(bool horizontal) : SkUiBox
+    {
+        protected override void OnBindingContextChanged()
+        {
+            base.OnBindingContextChanged();
+            if (BindingContext is not Row row)
+                return;
+            if (horizontal)
+                WidthRequest = row.Length;
+            else
+                HeightRequest = row.Length;
+        }
+    }
+
+    private sealed class Command(Action execute, Func<bool>? canExecute = null) : ICommand
+    {
+        public event EventHandler? CanExecuteChanged { add { } remove { } }
+        public bool CanExecute(object? parameter) => canExecute?.Invoke() ?? true;
+        public void Execute(object? parameter) => execute();
+    }
+
+    private static ObservableCollection<Row> Rows(int count, Func<int, double> length) => new(Enumerable.Range(0, count).Select(index => new Row(index, length(index))));
+
+    /// <summary>Lengths 30, 60, 90 in turn.</summary>
+    private static double Varied(int index) => 30 * (index % 3 + 1);
+
+    private static SkUiVirtualScrollView List(IEnumerable<Row> rows, SkUiVirtualScrollMode mode, bool horizontal = false)
+    {
+        var list = new SkUiVirtualScrollView
+        {
+            Orientation = horizontal ? ScrollOrientation.Horizontal : ScrollOrientation.Vertical,
+            ItemsSource = rows,
+            ItemTemplate = new DataTemplate(() => new RowView(horizontal)),
+            VerticalScrollBarVisibility = ScrollBarVisibility.Never,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Never,
+            Overscroll = SkUiOverscrollMode.None,
+            PrefetchBudget = TimeSpan.FromSeconds(10),
+            VirtualScrollMode = mode
+        };
+        return list;
+    }
+
+    /// <summary>Lays the list out at 300 × 500, twice: a loop places its first item with the first arrange, and the scroller takes the extent back with the next.</summary>
+    private static SkUiVirtualScrollView Shown(SkUiVirtualScrollView list)
+    {
+        SkUiTestHelpers.Arrange(list, Width, Height);
+        SkUiTestHelpers.Arrange(list, Width, Height);
+        return list;
+    }
+
+    private static void Relayout(SkUiVirtualScrollView list) => SkUiTestHelpers.Arrange(list, Width, Height);
+
+    /// <summary>Scrolls along the list by <paramref name="delta"/> and lays it out again.</summary>
+    private static void ScrollBy(SkUiVirtualScrollView list, double delta)
+    {
+        if (list.Orientation == ScrollOrientation.Horizontal)
+            list.ScrollTo(list.ScrollX + delta, 0);
+        else
+            list.ScrollTo(0, list.ScrollY + delta);
+        Relayout(list);
+    }
+
+    /// <summary>The items whose views show in a vertical list, with where each starts on screen, top to bottom.</summary>
+    private static List<(int Item, double Start)> OnScreen(SkUiVirtualScrollView list)
+    {
+        var shown = new List<(int Item, double Start)>();
+        foreach (var view in list.Items.RealizedViews.Cast<View>())
+        {
+            var start = view.Frame.Y + list.Items.Frame.Y - list.ScrollY;
+            if (start < Height - 0.5 && start + view.Frame.Height > 0.5)
+                shown.Add((((Row)view.BindingContext).Index, Math.Round(start, 3)));
+        }
+        return [.. shown.OrderBy(entry => entry.Start)];
+    }
+
+    [Fact]
+    public void LoopStartsAtTheFirstItemWithTheLastBeforeIt()
+    {
+        var list = Shown(List(Rows(20, _ => 50), SkUiVirtualScrollMode.Loop));
+
+        var copies = list.Items.Engine.Copies;
+        Assert.True(copies >= 3 && copies % 2 == 1, $"copies {copies}");
+        Assert.Equal(copies * 20 * 50, list.ContentSize.Height, 3);
+        Assert.Equal([.. Enumerable.Range(0, 10).Select(item => (item, item * 50d))], OnScreen(list));
+        Assert.Equal((0, 9), (list.FirstVisibleIndex, list.LastVisibleIndex));
+        Assert.True(list.ScrollY > 0, "the strip starts at its middle copy");
+
+        ScrollBy(list, -120);
+        Assert.Equal((17, -30d), OnScreen(list)[0]);
+        Assert.Equal((0, 120d), OnScreen(list)[3]);
+        Assert.Equal((17, 7), (list.FirstVisibleIndex, list.LastVisibleIndex));
+        // The views report items, not slots.
+        Assert.Equal(19, list.Items.IndexOfRealizedView(list.GetRealizedView(19)!));
+    }
+
+    [Fact]
+    public void LoopShowsTheFirstItemAfterTheLastWithNoGap()
+    {
+        var list = Shown(List(Rows(20, _ => 50), SkUiVirtualScrollMode.Loop));
+
+        ScrollBy(list, 800);
+        var shown = OnScreen(list);
+        Assert.Equal([16, 17, 18, 19, 0, 1, 2, 3, 4, 5], shown.Select(entry => entry.Item));
+        Assert.Equal([.. Enumerable.Range(0, 10).Select(step => step * 50d)], shown.Select(entry => entry.Start));
+        // The first round ends between the first and last visible items.
+        Assert.Equal((16, 5), (list.FirstVisibleIndex, list.LastVisibleIndex));
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(-1)]
+    public void LoopMovesBackByWholeRoundsWithoutMovingWhatShows(int direction)
+    {
+        var list = Shown(List(Rows(20, _ => 50), SkUiVirtualScrollMode.Loop));
+        var home = list.ScrollY;
+        const double cycle = 20 * 50;
+        var travel = 0d;
+        var lowest = home;
+        var highest = home;
+
+        // Ten rounds in steps of 175 DIPs: the strip moves back every three quarters of a round.
+        for (var step = 0; step < 10 * cycle / 175; step++)
+        {
+            ScrollBy(list, direction * 175);
+            travel += direction * 175;
+            var expected = ((travel % cycle) + cycle) % cycle;
+            var first = OnScreen(list)[0];
+            Assert.Equal((int)(expected / 50), first.Item);
+            Assert.Equal(-(expected % 50), first.Start, 3);
+            lowest = Math.Min(lowest, list.ScrollY);
+            highest = Math.Max(highest, list.ScrollY);
+        }
+        Assert.True(highest - lowest < 2 * cycle, $"the offset stayed near the middle copy: {lowest}..{highest} around {home}");
+        Assert.Equal(list.Items.Engine.Copies * cycle, list.ContentSize.Height, 3);
+    }
+
+    [Fact]
+    public void AFlingRunsOnThroughTheLoopMovingBack()
+    {
+        // A round of 500 DIPs: a fast fling crosses many, and the strip moves back several times while it runs.
+        var list = List(Rows(10, _ => 50), SkUiVirtualScrollMode.Loop);
+        using var surface = new SkUiTestSurface(list, (int)Width, (int)Height);
+        surface.Frame(0);
+        surface.Frame(5);
+        list.Touch(new(1, SkUiTouchAction.Pressed, new Point(50, 450), TimeSpan.FromMilliseconds(20)));
+        list.Touch(new(1, SkUiTouchAction.Moved, new Point(50, 300), TimeSpan.FromMilliseconds(30)));
+        list.Touch(new(1, SkUiTouchAction.Moved, new Point(50, 150), TimeSpan.FromMilliseconds(40)));
+        list.Touch(new(1, SkUiTouchAction.Released, new Point(50, 150), TimeSpan.FromMilliseconds(45)));
+        Assert.True(list.IsMotionRunning);
+
+        var movedBack = 0;
+        var previous = list.ScrollY;
+        for (var time = 60; time <= 600; time += 16)
+        {
+            surface.Frame(time);
+            if (list.ScrollY < previous)
+                movedBack++;
+            previous = list.ScrollY;
+            // What shows is realized, in order and with no gap: items one after another round the loop.
+            var shown = OnScreen(list);
+            Assert.True(shown.Count >= 10, $"{shown.Count} items show at {time} ms");
+            Assert.InRange(shown[0].Start, -50d, 0d);
+            for (var index = 1; index < shown.Count; index++)
+            {
+                Assert.Equal((shown[index - 1].Item + 1) % 10, shown[index].Item);
+                Assert.Equal(shown[index - 1].Start + 50, shown[index].Start, 3);
+            }
+        }
+        Assert.True(list.IsMotionRunning, "the fling was not stopped by the strip moving back");
+        Assert.True(movedBack > 0, "the strip moved back while the fling ran");
+        Assert.Equal(list.ScrollY, ((ISkUiRenderable)list).RenderState.Node.Props.ChildrenOffsetY, 0);
+    }
+
+    [Fact]
+    public void AFlingThroughALoopEndsSnappedToAnItem()
+    {
+        var list = List(Rows(7, Varied), SkUiVirtualScrollMode.Loop);
+        list.SnapPointsType = SnapPointsType.Mandatory;
+        list.SnapPointsAlignment = SnapPointsAlignment.Start;
+        using var surface = new SkUiTestSurface(list, (int)Width, (int)Height);
+        surface.Frame(0);
+        surface.Frame(5);
+        list.Touch(new(1, SkUiTouchAction.Pressed, new Point(50, 450), TimeSpan.FromMilliseconds(20)));
+        list.Touch(new(1, SkUiTouchAction.Moved, new Point(50, 380), TimeSpan.FromMilliseconds(30)));
+        list.Touch(new(1, SkUiTouchAction.Moved, new Point(50, 310), TimeSpan.FromMilliseconds(40)));
+        list.Touch(new(1, SkUiTouchAction.Released, new Point(50, 310), TimeSpan.FromMilliseconds(45)));
+        Assert.True(list.IsMotionRunning);
+        var time = 60;
+        for (; time <= 5000 && list.IsMotionRunning; time += 16)
+            surface.Frame(time);
+        surface.Frame(time + 16);
+
+        Assert.False(list.IsMotionRunning);
+        var first = OnScreen(list)[0];
+        Assert.Equal(0, first.Start, 1);
+    }
+
+    [Fact]
+    public void LoopWrapsItemsOfAnySize()
+    {
+        // 30, 60, 90, 30, 60, 90, 30: a round of 390 DIPs.
+        var list = Shown(List(Rows(7, Varied), SkUiVirtualScrollMode.Loop));
+        Assert.Equal([(0, 0d), (1, 30d), (2, 90d), (3, 180d), (4, 210d), (5, 270d), (6, 360d), (0, 390d), (1, 420d), (2, 480d)], OnScreen(list));
+
+        ScrollBy(list, -30);
+        Assert.Equal([(6, 0d), (0, 30d), (1, 60d), (2, 120d)], OnScreen(list).Take(4));
+
+        // Several rounds back and forth: every copy has the measured sizes.
+        ScrollBy(list, -3 * 390 + 30);
+        Assert.Equal([(0, 0d), (1, 30d), (2, 90d)], OnScreen(list).Take(3));
+        ScrollBy(list, 5 * 390 + 90);
+        Assert.Equal([(2, 0d), (3, 90d)], OnScreen(list).Take(2));
+    }
+
+    [Fact]
+    public void LoopScrollsToAnItemTheShorterWayRound()
+    {
+        var list = Shown(List(Rows(20, _ => 50), SkUiVirtualScrollMode.Loop));
+        var start = list.ScrollY;
+
+        list.ScrollToIndex(19, ScrollToPosition.Start, animated: false);
+        Relayout(list);
+        Assert.Equal(start - 50, list.ScrollY, 3);
+        Assert.Equal((19, 0d), OnScreen(list)[0]);
+
+        list.ScrollToIndex(3, ScrollToPosition.Start, animated: false);
+        Relayout(list);
+        Assert.Equal(start + 150, list.ScrollY, 3);
+        Assert.Equal((3, 0d), OnScreen(list)[0]);
+    }
+
+    [Fact]
+    public void LoopOfOneItemFillsTheViewportWithIt()
+    {
+        var list = Shown(List(Rows(1, _ => 100), SkUiVirtualScrollMode.Loop));
+
+        Assert.Equal([(0, 0d), (0, 100d), (0, 200d), (0, 300d), (0, 400d)], OnScreen(list));
+        Assert.NotNull(list.GetRealizedView(0));
+        Assert.Equal((0, 0), (list.FirstVisibleIndex, list.LastVisibleIndex));
+        ScrollBy(list, -2550);
+        Assert.Equal((0, -50d), OnScreen(list)[0]);
+    }
+
+    [Fact]
+    public void LoopKeepsTheFirstItemThatShowsWhenItemsChange()
+    {
+        var rows = Rows(10, _ => 50);
+        var list = Shown(List(rows, SkUiVirtualScrollMode.Loop));
+        ScrollBy(list, 160);
+        Assert.Equal((3, -10d), OnScreen(list)[0]);
+        var third = rows[3];
+
+        rows.Insert(0, new Row(100, 50));
+        Relayout(list);
+        Assert.Equal((3, -10d), OnScreen(list)[0]);
+        Assert.Same(third, ((View)list.GetRealizedView(4)!).BindingContext);
+        Assert.Equal(11, list.ItemCount);
+
+        rows.RemoveAt(4); // the item that showed first: the next one takes its place
+        Relayout(list);
+        Assert.Equal((4, -10d), OnScreen(list)[0]);
+        Assert.Equal(10, list.ItemCount);
+
+        rows.Move(9, 0);
+        Relayout(list);
+        Assert.Equal((4, -10d), OnScreen(list)[0]);
+        Assert.Equal(9, ((Row)((View)list.GetRealizedView(0)!).BindingContext).Index);
+    }
+
+    [Fact]
+    public void SwitchingToAndFromLoopKeepsWhatShows()
+    {
+        var list = Shown(List(Rows(100, _ => 50), SkUiVirtualScrollMode.Normal));
+        list.ScrollTo(0, 1010);
+        Relayout(list);
+        Assert.Equal((20, -10d), OnScreen(list)[0]);
+
+        list.VirtualScrollMode = SkUiVirtualScrollMode.Loop;
+        Relayout(list);
+        Relayout(list);
+        Assert.Equal((20, -10d), OnScreen(list)[0]);
+        ScrollBy(list, -1100);
+        Assert.Equal((98, -10d), OnScreen(list)[0]);
+        ScrollBy(list, 500);
+        Assert.Equal((8, -10d), OnScreen(list)[0]);
+
+        list.VirtualScrollMode = SkUiVirtualScrollMode.Normal;
+        Relayout(list);
+        Relayout(list);
+        Assert.Equal((8, -10d), OnScreen(list)[0]);
+        Assert.Equal(8 * 50 + 10, list.ScrollY, 3);
+        Assert.Equal(100 * 50, list.ContentSize.Height, 3);
+    }
+
+    [Fact]
+    public void LoopNeverLoadsMoreNorReachesTheThreshold()
+    {
+        var loads = 0;
+        var thresholds = 0;
+        var list = List(Rows(10, _ => 50), SkUiVirtualScrollMode.Loop);
+        list.LoadMoreMode = SkUiLoadMoreMode.Auto;
+        list.LoadMoreCommand = new Command(() => loads++);
+        list.RemainingItemsThreshold = 2;
+        list.RemainingItemsThresholdReached += (_, _) => thresholds++;
+        Shown(list);
+
+        for (var step = 0; step < 40; step++)
+            ScrollBy(list, 130);
+        Assert.Equal(0, loads);
+        Assert.Equal(0, thresholds);
+        Assert.Equal(SkUiLoadMoreMode.None, list.Items.EffectiveLoadMoreMode);
+    }
+
+    [Theory]
+    [InlineData(FlowDirection.LeftToRight)]
+    [InlineData(FlowDirection.RightToLeft)]
+    public void HorizontalLoopWrapsInTheReadingDirection(FlowDirection direction)
+    {
+        var list = List(Rows(12, _ => 50), SkUiVirtualScrollMode.Loop, horizontal: true);
+        list.FlowDirection = direction;
+        SkUiTestHelpers.Arrange(list, Height, Width);
+        SkUiTestHelpers.Arrange(list, Height, Width);
+
+        // Height (500) is the viewport's length here: the list is arranged 500 wide.
+        var shown = OnScreenHorizontal(list, Height);
+        Assert.Equal([.. Enumerable.Range(0, 10).Select(item => (item, item * 50d))], shown);
+
+        // Back past the start, in the reading direction: the last item comes before the first.
+        var back = direction == FlowDirection.RightToLeft ? 70 : -70;
+        list.ScrollTo(list.ScrollX + back, 0);
+        SkUiTestHelpers.Arrange(list, Height, Width);
+        Assert.Equal([(10, -30d), (11, 20d), (0, 70d)], OnScreenHorizontal(list, Height).Take(3));
+    }
+
+    /// <summary>Items showing along a horizontal list <paramref name="viewport"/> wide, from the reading start (right to left, the right edge).</summary>
+    private static List<(int Item, double Start)> OnScreenHorizontal(SkUiVirtualScrollView list, double viewport)
+    {
+        var rightToLeft = list.FlowDirection == FlowDirection.RightToLeft;
+        var shown = new List<(int Item, double Start)>();
+        foreach (var view in list.Items.RealizedViews.Cast<View>())
+        {
+            var left = view.Frame.X + list.Items.Frame.X - list.ScrollX;
+            var start = rightToLeft ? viewport - left - view.Frame.Width : left;
+            if (start < viewport - 0.5 && start + view.Frame.Width > 0.5)
+                shown.Add((((Row)view.BindingContext).Index, Math.Round(start, 3)));
+        }
+        return [.. shown.OrderBy(entry => entry.Start)];
+    }
+
+    [Fact]
+    public void CoreStackLoopsToo()
+    {
+        var stack = new SkUiCoreVirtualStackLayout().SetItemsSource(Rows(8, _ => 50)).SetPrefetchBudget(TimeSpan.FromSeconds(10))
+            .SetItemFactory(_ => new SkUiCoreBox(), static (node, item) => node.SetHeight(((Row)item!).Length))
+            .SetVirtualScrollMode(SkUiVirtualScrollMode.Loop);
+        var scroller = new SkUiCoreScrollView().SetVerticalScrollBarVisibility(ScrollBarVisibility.Never).SetOverscroll(SkUiOverscrollMode.None);
+        scroller.SetContent(stack);
+        var host = new SkUiCoreHost().SetContent(scroller);
+        SkUiTestHelpers.Arrange(host, Width, Height);
+        SkUiTestHelpers.Arrange(host, Width, Height);
+
+        double ScreenTop(int item) => stack.GetRealizedNode(item)!.Frame.Y + stack.Frame.Y - scroller.ScrollY;
+        Assert.Equal(0, ScreenTop(0), 3);
+        Assert.Equal((0, 1), (stack.FirstVisibleIndex, stack.LastVisibleIndex)); // 8 items of 50 and 2 of the next round
+
+        scroller.ScrollTo(0, scroller.ScrollY - 75);
+        SkUiTestHelpers.Arrange(host, Width, Height);
+        Assert.Equal(-25, ScreenTop(6), 3);
+        Assert.Equal(25, ScreenTop(7), 3);
+        Assert.Equal(75, ScreenTop(0), 3);
+        Assert.Equal(6, stack.FirstVisibleIndex);
+        Assert.Equal(8, stack.ItemCount);
+        Assert.Throws<ArgumentOutOfRangeException>(() => stack.SetVirtualScrollMode((SkUiVirtualScrollMode)42));
+    }
+
+    [Fact]
+    public void InfiniteFeedLoadsMoreAtTheEndWithoutALoadMoreMode()
+    {
+        var rows = Rows(20, _ => 50);
+        var list = List(rows, SkUiVirtualScrollMode.InfiniteFeed);
+        var loads = 0;
+        list.LoadMoreCommand = new Command(() =>
+        {
+            loads++;
+            foreach (var row in Rows(20, _ => 50))
+                rows.Add(row with { Index = rows.Count });
+            list.IsLoadMoreActive = false;
+        });
+        Shown(list);
+        Assert.Equal(SkUiLoadMoreMode.None, list.LoadMoreMode);
+        Assert.Equal(SkUiLoadMoreMode.Auto, list.Items.EffectiveLoadMoreMode);
+        Assert.Equal(0, loads);
+
+        list.ScrollTo(0, 20 * 50 - Height);
+        Relayout(list);
+        Assert.Equal(1, loads);
+        Assert.Equal(40, list.ItemCount);
+
+        // The same list in the normal mode does not load on its own.
+        list.VirtualScrollMode = SkUiVirtualScrollMode.Normal;
+        list.ScrollTo(0, 40 * 50 - Height);
+        Relayout(list);
+        Assert.Equal(1, loads);
+        Assert.Equal(SkUiLoadMoreMode.None, list.Items.EffectiveLoadMoreMode);
+    }
+
+    [Fact]
+    public void InfiniteFeedEstimatesReleasedItemsAgainAndKeepsWhatShowsInPlace()
+    {
+        var list = Shown(List(Rows(2000, Varied), SkUiVirtualScrollMode.InfiniteFeed));
+
+        // Steps of 37 DIPs: whatever showed first moves by exactly that, however the sizes behind it are forgotten.
+        for (var step = 0; step < 400; step++)
+        {
+            var (item, start) = OnScreen(list)[0];
+            ScrollBy(list, 37);
+            var now = OnScreen(list).FirstOrDefault(entry => entry.Item == item);
+            if (now != default)
+                Assert.Equal(start - 37, now.Start, 3);
+        }
+        var sizes = list.Items.Sizes;
+        var first = list.FirstVisibleIndex;
+        Assert.True(first > 200, $"scrolled to item {first}");
+        Assert.False(sizes.IsMeasured(0));
+        Assert.False(sizes.IsMeasured(first / 2));
+        Assert.True(sizes.IsMeasured(first));
+        // No gap between the items that show.
+        var shown = OnScreen(list);
+        for (var index = 1; index < shown.Count; index++)
+            Assert.Equal(shown[index - 1].Start + Varied(shown[index - 1].Item), shown[index].Start, 3);
+
+        // Back up: re-measured items keep what shows in place too.
+        for (var step = 0; step < 100; step++)
+        {
+            var (item, start) = OnScreen(list)[0];
+            ScrollBy(list, -41);
+            var now = OnScreen(list).FirstOrDefault(entry => entry.Item == item);
+            if (now != default)
+                Assert.Equal(start + 41, now.Start, 3);
+        }
+    }
+
+    [Fact]
+    public void NormalModeKeepsTheSizesOfReleasedItems()
+    {
+        var list = Shown(List(Rows(2000, Varied), SkUiVirtualScrollMode.Normal));
+        for (var step = 0; step < 100; step++)
+            ScrollBy(list, 97);
+        Assert.True(list.Items.Sizes.IsMeasured(0));
+    }
+
+    [Fact]
+    public void VirtualScrollModeIsValidatedAndForwarded()
+    {
+        var list = new SkUiVirtualScrollView();
+        Assert.Equal(SkUiVirtualScrollMode.Normal, list.VirtualScrollMode);
+        list.SetVirtualScrollMode(SkUiVirtualScrollMode.Loop);
+        Assert.Equal(SkUiVirtualScrollMode.Loop, list.Items.VirtualScrollMode);
+        list.VirtualScrollMode = (SkUiVirtualScrollMode)42; // ignored, as MAUI ignores invalid values
+        Assert.Equal(SkUiVirtualScrollMode.Loop, list.Items.VirtualScrollMode);
+        Assert.Throws<ArgumentOutOfRangeException>(() => list.SetVirtualScrollMode((SkUiVirtualScrollMode)42));
+        Assert.Throws<ArgumentOutOfRangeException>(() => list.Items.SetVirtualScrollMode((SkUiVirtualScrollMode)42));
+    }
+}

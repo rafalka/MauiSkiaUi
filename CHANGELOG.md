@@ -15,6 +15,10 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 
 ### New features
 
+- **Scroll modes for the virtual stacks (1.20 L4):** `VirtualScrollMode` (`SkUiVirtualScrollMode`: `Normal`, `InfiniteFeed`, `Loop`) on `SkUiVirtualVerticalStackLayout`, `SkUiVirtualHorizontalStackLayout`, `SkUiVirtualScrollView` and `SkUiCoreVirtualStackLayout` (`SetVirtualScrollMode`). See [SkUiVirtualVerticalStackLayout](docs/controls/SkUiVirtualVerticalStackLayout.md#scroll-modes).
+  - **`Loop`:** the items wrap around in both directions, with items of any size: the last comes before the first and the first after the last. The list starts at its first item; flings, snap points and `ScrollToIndex` (the shorter way round) work across the ends, and every index it reports (events, visible indices, `GetRealizedView`) is an item's. No load-more and no remaining-items threshold.
+  - **`InfiniteFeed`:** more items load at the end without a `LoadMoreMode` (`None` reads as `Auto`: give the list a `LoadMoreCommand` or a `LoadingMore` handler), and items released far from what shows are estimated again, with what shows kept in place.
+  - **Demo:** the horizontal virtual stack's page loops, the vertical one runs as a feed.
 - **Core virtual stack (1.20 L5):** `SkUiCoreVirtualStackLayout`, a virtualized list of Core nodes inside an `SkUiCoreScrollView`. See [SkUiVirtualVerticalStackLayout](docs/controls/SkUiVirtualVerticalStackLayout.md#core-twin-skuicorevirtualstacklayout).
   - **Same engine:** the SkUi virtual stacks' realization, prefetch, sizes, anchoring, recycling and `ScrollToIndex` moved into one view-agnostic engine that both layers run on; the SkUi stacks' API and behavior are unchanged.
   - **Items:** `ItemsSource` with a factory, a binder and a recycle key (as the Core carousel), or nodes per index (endless or counted); one class for both directions (`Orientation`); no load-more row (page with `RemainingItemsThreshold`).

@@ -219,6 +219,40 @@ public abstract partial class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISk
     internal static double AutomaticBudget(double frame, bool scrolling, double speed, double itemSize, double itemCost, double boost) =>
         SkUiVirtualStackEngine.AutomaticBudget(frame, scrolling, speed, itemSize, itemCost, boost);
 
+    /// <summary>Bindable property for <see cref="VirtualScrollMode"/>.</summary>
+    public static readonly BindableProperty VirtualScrollModeProperty = BindableProperty.Create(nameof(VirtualScrollMode), typeof(SkUiVirtualScrollMode), BindableDeclaringType,
+        SkUiVirtualScrollMode.Normal,
+        validateValue: SkUiValidate.Defined<SkUiVirtualScrollMode>,
+        propertyChanged: (view, _, value) => ((SkUiVirtualVerticalStackLayoutBase)view).OnVirtualScrollModeChanged((SkUiVirtualScrollMode)value));
+
+    /// <summary>
+    /// How the ends of the items are treated. <see cref="SkUiVirtualScrollMode.Normal"/> (default): a list with a start and an
+    /// end. <see cref="SkUiVirtualScrollMode.InfiniteFeed"/>: more items load at the end automatically (<see cref="LoadMoreMode"/>
+    /// <see cref="SkUiLoadMoreMode.None"/> reads as <see cref="SkUiLoadMoreMode.Auto"/>; give it a <see cref="LoadMoreCommand"/>
+    /// or a <see cref="LoadingMore"/> handler), and items released far from what shows are estimated again (their measured
+    /// sizes are not kept; what shows stays in place). <see cref="SkUiVirtualScrollMode.Loop"/>: the items wrap around in both
+    /// directions, with items of any size; no load-more and no <see cref="RemainingItemsThreshold"/>.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>Looping</b> lays the items out as a strip of copies (enough on either side for the longest fling) and starts at the
+    /// first item of the middle copy; once the scroll drifts three quarters of a round from it, the strip moves back by whole
+    /// rounds and the scroll offset with it, so nothing on screen moves and a running fling goes on. An item can show in
+    /// several views at once (a round shorter than the viewport). Indices are items' everywhere: <see cref="FirstVisibleIndex"/>
+    /// can be greater than <see cref="LastVisibleIndex"/> (the first round ends between them), <see cref="ScrollToIndex"/>
+    /// takes the shorter way round, <see cref="GetRealizedView"/> gives the view of the item that shows. A looping list belongs
+    /// alone in its scroller (content before or after it is many rounds away), and the scroller's bar maps the strip, not the
+    /// items: hide it. A change of the items releases the views and keeps the first item that shows in place.
+    /// </para>
+    /// </remarks>
+    public SkUiVirtualScrollMode VirtualScrollMode { get => (SkUiVirtualScrollMode)GetValue(VirtualScrollModeProperty); set => SetValue(VirtualScrollModeProperty, value); }
+
+    private void OnVirtualScrollModeChanged(SkUiVirtualScrollMode value)
+    {
+        Engine.Mode = value;
+        ApplyLoadMoreMode();
+    }
+
     /// <summary>Bindable property for <see cref="RemainingItemsThreshold"/>.</summary>
     public static readonly BindableProperty RemainingItemsThresholdProperty = BindableProperty.Create(nameof(RemainingItemsThreshold), typeof(int), BindableDeclaringType, -1,
         validateValue: IsValidThreshold,
@@ -314,6 +348,15 @@ public abstract partial class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISk
     /// <summary>Sets <see cref="RemainingItemsThreshold"/> (same as the property setter).</summary>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="value"/> is less than -1.</exception>
     public SkUiVirtualVerticalStackLayoutBase SetRemainingItemsThreshold(int value) { ThrowIfNotThreshold(value, nameof(value)); RemainingItemsThreshold = value; return this; }
+
+    /// <summary>Sets <see cref="VirtualScrollMode"/> (same as the property setter).</summary>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="value"/> is not a defined <see cref="SkUiVirtualScrollMode"/>.</exception>
+    public SkUiVirtualVerticalStackLayoutBase SetVirtualScrollMode(SkUiVirtualScrollMode value)
+    {
+        SkUiValidate.ThrowIfNotDefined(value, nameof(value));
+        VirtualScrollMode = value;
+        return this;
+    }
 
     /// <summary>Sets <see cref="QueryItemSize"/> (same as the property setter).</summary>
     public SkUiVirtualVerticalStackLayoutBase SetQueryItemSize(Func<int, object?, double>? value) { QueryItemSize = value; return this; }
