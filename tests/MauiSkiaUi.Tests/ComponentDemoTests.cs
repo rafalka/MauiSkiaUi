@@ -161,6 +161,82 @@ public class ComponentDemoTests
     }
 
     [Fact]
+    public void ValueEntriesCommitTypedNumbersToTheirSlidersAndShowTheSlidersValue()
+    {
+        using var font = SkUiTestHelpers.UseBundledFont();
+        using var dispatcher = SkUiTestHelpers.UseTestDispatcher();
+        var page = new ButtonDemoPage();
+        var skia = (SkUiButton)page.SkiaControl;
+        SkUiView root = page.Editors;
+        while (root.SkiaParent is { } parent)
+            root = parent;
+        void Type(string text)
+        {
+            foreach (var character in text)
+                root.FocusManager.KeyDown(SkUiKey.Character, character: character);
+        }
+
+        // A whole number: typed text applies on Return only, and a decimal separator is refused (7.5 types 75, clamped to 30).
+        var radius = Editor<SkUiSlider>(page, nameof(SkUiButton.CornerRadius));
+        var radiusValue = Editor<SkUiNumericEntry>(page, nameof(SkUiButton.CornerRadius) + "Value");
+        Assert.Equal((radius.Minimum, radius.Maximum, radius.Value), (radiusValue.Minimum, radiusValue.Maximum, radiusValue.Value!.Value));
+        Assert.True(radiusValue.Focus());
+        Type("12");
+        Assert.Equal(6, radius.Value);
+        root.FocusManager.KeyDown(SkUiKey.Enter);
+        Assert.Equal((12, 12), (radius.Value, skia.CornerRadius));
+        radiusValue.Model.Editor.SelectAll();
+        Type("7.5");
+        root.FocusManager.KeyDown(SkUiKey.Enter);
+        Assert.Equal((30, 30, 30), (radiusValue.Value!.Value, radius.Value, skia.CornerRadius));
+        radiusValue.Unfocus();
+
+        // The slider's value shows unrounded and is not changed back; focus leaving commits typed text.
+        var fontSize = Editor<SkUiSlider>(page, nameof(SkUiButton.FontSize));
+        var fontSizeValue = Editor<SkUiNumericEntry>(page, nameof(SkUiButton.FontSize) + "Value");
+        fontSize.Value = 25.4347826;
+        Assert.Equal(25.4347826, fontSizeValue.Value);
+        Assert.Equal(25.4347826, fontSize.Value);
+        Assert.True(fontSizeValue.Focus());
+        Type("20");
+        fontSizeValue.Unfocus();
+        Assert.Equal((20, 20), (fontSize.Value, skia.FontSize));
+        // The entry follows the slider's range, and a value clamped by it does not move the slider.
+        fontSize.Maximum = 18;
+        Assert.Equal((18, 18), (fontSizeValue.Maximum, fontSizeValue.Value!.Value));
+        fontSize.Minimum = 12;
+        Assert.Equal(12, fontSizeValue.Minimum);
+        Assert.Equal(18, fontSize.Value);
+        Assert.Empty(page.CheckProperties());
+
+        // An optional number: off, the entry is empty, disabled and shows the off text; on, it edits the slider's value.
+        var widthOn = Editor<SkUiSwitch>(page, nameof(View.WidthRequest) + "On");
+        var width = Editor<SkUiSlider>(page, nameof(View.WidthRequest));
+        var widthValue = Editor<SkUiNumericEntry>(page, nameof(View.WidthRequest) + "Value");
+        Assert.False(widthOn.IsToggled);
+        Assert.Equal((false, null, "Own"), (widthValue.IsEnabled, widthValue.Value, widthValue.Placeholder));
+        widthOn.IsToggled = true;
+        Assert.Equal((true, width.Value), (widthValue.IsEnabled, widthValue.Value!.Value));
+        Assert.True(widthValue.Focus());
+        Type("150");
+        root.FocusManager.KeyDown(SkUiKey.Enter);
+        Assert.Equal((150, 150), (width.Value, skia.WidthRequest));
+        // Cleared: the slider's value comes back, nothing applied.
+        widthValue.Model.Editor.SelectAll();
+        root.FocusManager.KeyDown(SkUiKey.Backspace);
+        root.FocusManager.KeyDown(SkUiKey.Enter);
+        Assert.Equal((150, 150, 150), (widthValue.Value!.Value, width.Value, skia.WidthRequest));
+        widthValue.Unfocus();
+        widthOn.IsToggled = false;
+        Assert.Equal((false, null), (widthValue.IsEnabled, widthValue.Value));
+
+        // Reset shows the initial values.
+        page.ResetProperties();
+        Assert.Equal((6, 16), (radiusValue.Value!.Value, fontSizeValue.Value!.Value));
+        Assert.Empty(page.CheckProperties());
+    }
+
+    [Fact]
     public void HeightRequestIsTheControlsOwnUntilItsSwitchSetsOne()
     {
         using var dispatcher = SkUiTestHelpers.UseTestDispatcher();
