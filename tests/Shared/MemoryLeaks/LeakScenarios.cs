@@ -84,6 +84,7 @@ public static class LeakScenarios
         new("AccessibleFocused", Input, "Drawn and Core controls with semantic properties, read through a semantics tree that reports changes; focused by Focus() and Tab, activated by Space / Enter and screen-reader actions, a slider stepped; a focused row removed; a button given a long-lived Tag.", () => new AccessibilityRun()),
         new("CoreStatesSwitched", Core, "SkUiCoreStateContainer over a Core list: loading (a spinner running), error (a retry button with a long-lived command, built by a factory) and skeleton (a SkUiCoreShimmer) states switched directly and with the fade, a change rejected while one runs; the shown state replaced and removed, hidden states removed; automatic state change animations (one shared long-lived animation) retargeted while running; closed while one runs.", () => new CoreStatesRun()),
         new("CoreExpanderToggled", Core, "SkUiCoreExpander sections (explicit and lazy content, a button with a long-lived command in the content, a long-lived command on the expander, both directions): expanded and collapsed by header taps, animated and not, reversed mid-animation, content replaced while collapsed; closed mid-collapse.", () => new CoreExpanderRun()),
+        new("CoreSheetOpenedAndClosed", Core, "SkUiCoreSheet shown by ShowAsync over its anchor's surface (a Core scrolled list of buttons with a long-lived command inside, a title, an action button with a long-lived command): opened, set to the full detent, the inner list dragged and handed over to the sheet, closed with a result; a sheet the app built shown twice; a dialog and a side sheet closed by Back and dismissed; an SkUiSheet opened over a Core sheet and closed; closed with a Core sheet open mid-motion.", () => new CoreSheetRun()),
         new("CoreVirtualStackScrolled", Core, "SkUiCoreVirtualStackLayout in an SkUiCoreScrollView over a long-lived collection (Core buttons with a long-lived command, recycled per key, items of different heights): dragged, flung, scrolled to an index, items inserted and removed and the item factory replaced while shown; a horizontal Core stack with an endless index factory flung sideways; closed mid-fling.", () => new CoreVirtualStackRun()),
         new("CoreControls", Core, "Core buttons (long-lived command), toggles, a table and a scroll view: clicked, scrolled, rows removed, columns changed.", () => new CoreRun()),
         new("NativeOverlays", Native, "Entry / Editor overlays in a drawn scroller (snapshot mode): scrolled, an Entry focused, overlay content replaced.", () => new OverlaysRun()),
@@ -4579,6 +4580,118 @@ public static class LeakScenarios
 
         public override string? CheckInteraction() =>
             _clicks < 4 ? $"Expected at least 4 activations, got {_clicks}." : _reports == 0 ? "The semantics tree reported no change." : null;
+    }
+
+    private sealed class CoreSheetRun : LeakScenarioRun
+    {
+        private SkUiCoreButton? _anchor;
+        private SkUiCoreHost? _host;
+        private object? _result;
+        private int _shows;
+        private bool _sawStack;
+
+        public override View Build(LeakScenarioContext context)
+        {
+            _anchor = context.Track(new SkUiCoreButton(), "Core sheet anchor");
+            _anchor.SetText("Open");
+            _anchor.SetCommand(LeakCommands.Shared);
+            var column = new SkUiCoreVerticalStackLayout().SetSpacing(8).SetPadding(new Thickness(10));
+            column.Add(_anchor);
+            _host = new SkUiCoreHost().SetContent(column);
+            return Root(_host);
+        }
+
+        private SkUiCoreScrollView List(LeakScenarioContext context)
+        {
+            var rows = new SkUiCoreVerticalStackLayout();
+            for (var row = 0; row < 30; row++)
+            {
+                var button = context.Track(new SkUiCoreButton(), "Core sheet row");
+                button.SetText($"Row {row}");
+                button.SetCommand(LeakCommands.Shared);
+                button.SetHeight(40); // text measures empty on hosts without fonts (Linux CI)
+                rows.Add(button);
+            }
+            var scroll = new SkUiCoreScrollView();
+            scroll.SetContent(rows);
+            return scroll;
+        }
+
+        private static SkUiCoreButton Action(LeakScenarioContext context, string text)
+        {
+            var button = context.Track(new SkUiCoreButton(), "Core sheet action");
+            button.SetText(text);
+            button.SetCommand(LeakCommands.Shared);
+            return button;
+        }
+
+        public override async Task InteractAsync(LeakScenarioContext context)
+        {
+            var anchor = _anchor!;
+            await context.SettleAsync();
+            SkUiCoreSheet? shown = null;
+            var list = List(context);
+            var first = SkUiCoreSheet.ShowAsync<string>(anchor, list, sheet =>
+            {
+                shown = context.Track(sheet, "Core sheet from ShowAsync");
+                sheet.SetTitle("Breaks").SetActions(Action(context, "Done"));
+                sheet.Opened += (_, _) => _shows++;
+            });
+            await context.WaitAsync(400);
+            shown!.SelectedDetentIndex = 1;
+            await context.WaitAsync(400);
+            await context.DragAsync(list, 0, -200); // the list scrolls
+            await context.DragAsync(list, 0, 200); // back to its top, then the sheet
+            await context.WaitAsync(600);
+            shown.Close("chosen");
+            await context.WaitForAsync(first);
+            _result = first.IsCompletedSuccessfully ? first.Result : null;
+
+            // A sheet the app built, shown twice.
+            var built = context.Track(new SkUiCoreSheet(), "Core sheet the app built").SetContent(new SkUiCoreBox().SetHeight(120));
+            built.Opened += (_, _) => _shows++;
+            for (var time = 0; time < 2; time++)
+            {
+                var again = built.ShowAsync<bool>(anchor);
+                await context.WaitAsync(400);
+                built.Close(true);
+                await context.WaitForAsync(again);
+            }
+
+            // A dialog closed by Back, a side sheet dismissed (as the scrim).
+            var dialog = SkUiCoreSheet.ShowAsync<bool>(anchor, new SkUiCoreBox().SetHeight(80), sheet =>
+            {
+                shown = context.Track(sheet, "Core dialog");
+                sheet.SetPresentation(SkUiSheetPresentation.Dialog).SetTitle("Delete?").SetActions(Action(context, "Delete"));
+            });
+            await context.WaitAsync(300);
+            shown.OnBackPressed();
+            await context.WaitForAsync(dialog);
+            var side = SkUiCoreSheet.ShowAsync<bool>(anchor, new SkUiCoreBox(), sheet => shown = context.Track(sheet.SetEdge(SkUiSheetEdge.End), "Core side sheet"));
+            await context.WaitAsync(400);
+            shown.Dismiss();
+            await context.WaitForAsync(side);
+
+            // An SkUi sheet over a Core sheet.
+            var under = SkUiCoreSheet.ShowAsync<bool>(anchor, new SkUiCoreBox().SetHeight(120), sheet => shown = context.Track(sheet, "Core sheet under an SkUi sheet"));
+            await context.WaitAsync(400);
+            var over = SkUiSheet.ShowAsync<bool>(_host!, new SkUiLabel { Text = "Over" }, sheet => context.Track(sheet, "SkUi sheet over a Core sheet"));
+            await context.WaitAsync(400);
+            _sawStack = SkUiDiagnostics.GetSurfaceRoot(anchor) is { } root && root.ModalPane is SkUiSheet && root.SurfaceOverlay.Shown.Count == 2;
+            if (SkUiDiagnostics.GetSurfaceRoot(anchor) is { } overRoot && overRoot.ModalPane is SkUiSheet top)
+                top.Close(true);
+            await context.WaitForAsync(over);
+            shown.Close(false);
+            await context.WaitForAsync(under);
+
+            // Closed with a sheet open mid-motion.
+            _ = SkUiCoreSheet.ShowAsync<bool>(anchor, new SkUiCoreBox().SetHeight(120), sheet => context.Track(sheet, "Core sheet left open"));
+            await context.WaitAsync(50);
+        }
+
+        public override string? CheckInteraction() =>
+            Equals(_result, "chosen") && _shows >= 3 && _sawStack ? null
+            : $"ShowAsync gave '{_result}', sheets opened {_shows} times and an SkUi sheet over a Core sheet was {(_sawStack ? "" : "not ")}on top (expected 'chosen', at least 3 and on top).";
     }
 
     private sealed class CoreVirtualStackRun : LeakScenarioRun

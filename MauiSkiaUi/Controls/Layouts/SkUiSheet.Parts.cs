@@ -16,9 +16,6 @@ public partial class SkUiSheet
 
     private Scrim ScrimView => _scrim ??= new Scrim(this);
 
-    /// <summary>Whether the sheet's surface draws frames (render-thread motions run); otherwise the sheet moves at once.</summary>
-    private bool SurfaceIsLive => SkUiDiagnostics.GetSurfaceRoot(this)?.HasLiveSurface == true;
-
     /// <summary>
     /// The sheet's moving part: a scroller over the whole sheet whose offset is how much of the sheet shows, so drags, flings, the springs
     /// to detents and the nested-scroll hand-off are the scroll views'. Its content is the <see cref="Strip"/>: the sheet's own length
@@ -40,10 +37,10 @@ public partial class SkUiSheet
             SnapPointsType = SnapPointsType.Mandatory;
             Content = owner.StripView;
             var controller = Controller;
-            controller.SnapTargetResolver = owner.SnapTarget;
-            controller.MovingChanged += owner.OnTrackMovingChanged;
-            controller.CameToRest += owner.OnTrackCameToRest; // also wheel / trackpad scrolling, which never moves
-            controller.Scrolled += owner.OnTrackScrolled;
+            controller.SnapTargetResolver = owner.Sheet.SnapTarget;
+            controller.MovingChanged += owner.Sheet.OnTrackMovingChanged;
+            controller.CameToRest += owner.Sheet.OnTrackCameToRest; // also wheel / trackpad scrolling, which never moves
+            controller.Scrolled += owner.Sheet.OnTrackScrolled;
             controller.Stepper = this; // arrow and page keys never move the sheet
         }
 
@@ -64,7 +61,7 @@ public partial class SkUiSheet
         protected override void ArrangeContent(Size size)
         {
             base.ArrangeContent(size);
-            _owner.OnTrackArranged();
+            _owner.Sheet.OnTrackArranged();
         }
 
         internal override void CollectGestureRecognizers(List<SkUiGestureRecognizer> recognizers)
@@ -303,7 +300,7 @@ public partial class SkUiSheet
             Grabber.IsVisible = grabberBand > 0;
             if (paddingChanged)
                 ForgetMeasure();
-            var dialog = _owner._isDialog;
+            var dialog = _owner.Sheet.IsDialog;
             if (_shadowForDialog != dialog)
             {
                 _shadowForDialog = dialog;
@@ -328,11 +325,11 @@ public partial class SkUiSheet
         {
             base.OnPopulateSemantics(info);
             var strings = SkUiStrings.Current;
-            var kind = _owner._isDialog ? strings.DialogPaneText : strings.SheetPaneText;
+            var kind = _owner.Sheet.IsDialog ? strings.DialogPaneText : strings.SheetPaneText;
             var title = _owner.Title;
             var hasTitle = !string.IsNullOrWhiteSpace(title);
-            info.Pane = new SkUiSemanticsPane(hasTitle ? title!.Trim() : kind, _owner._modalRoot is not null, kind, hasTitle);
-            if (_owner._state is SheetState.Opening or SheetState.Open)
+            info.Pane = new SkUiSemanticsPane(hasTitle ? title!.Trim() : kind, _owner.Sheet.IsModalPane, kind, hasTitle);
+            if (_owner.Sheet.IsOpenOrOpening)
                 info.Actions |= SkUiSemanticsActions.Dismiss;
         }
 
@@ -340,9 +337,9 @@ public partial class SkUiSheet
         {
             if (action != SkUiSemanticsActions.Dismiss)
                 return base.OnSemanticsAction(action);
-            if (_owner._state is not (SheetState.Opening or SheetState.Open))
+            if (!_owner.Sheet.IsOpenOrOpening)
                 return false;
-            _owner.DismissTopmost();
+            _owner.Sheet.DismissTopmost();
             return true;
         }
 
@@ -356,9 +353,9 @@ public partial class SkUiSheet
             ((IView)_column).Measure(inner.Width, inner.Height);
             ((IView)_column).Arrange(inner);
             var band = _grabberBand;
-            var grabber = _owner._physical switch
+            var grabber = _owner.Sheet.Physical switch
             {
-                _ when _owner._isDialog => Rect.Zero,
+                _ when _owner.Sheet.IsDialog => Rect.Zero,
                 SkUiSheetEdgePhysical.Left => new Rect(size.Width - band, 0, band, size.Height),
                 SkUiSheetEdgePhysical.Right => new Rect(0, 0, band, size.Height),
                 _ => new Rect(0, 0, size.Width, band)
@@ -371,7 +368,7 @@ public partial class SkUiSheet
         private CornerRadius Corners(SkUiLook look)
         {
             var radius = _owner.CornerRadius < 0 ? look.DefaultSheetCornerRadius : _owner.CornerRadius;
-            return _owner._isDialog ? new CornerRadius(radius) : _owner._physical switch
+            return _owner.Sheet.IsDialog ? new CornerRadius(radius) : _owner.Sheet.Physical switch
             {
                 SkUiSheetEdgePhysical.Left => new CornerRadius(0, radius, 0, radius),
                 SkUiSheetEdgePhysical.Right => new CornerRadius(radius, 0, radius, 0),
@@ -390,7 +387,7 @@ public partial class SkUiSheet
         {
             var look = SkUiLook.Current;
             var color = _owner.BackgroundColor ?? (_owner.Background as SolidColorBrush)?.Color ?? SkUiColors.DefaultBackground;
-            look.DrawSheet(canvas, new SkUiSheetPaint(new SKRect(0, 0, (float)Width, (float)Height), ToSkColor(color), Corners(look), _owner._isDialog,
+            look.DrawSheet(canvas, new SkUiSheetPaint(new SKRect(0, 0, (float)Width, (float)Height), ToSkColor(color), Corners(look), _owner.Sheet.IsDialog,
                 _owner.IsEnabled));
         }
 
@@ -429,7 +426,7 @@ public partial class SkUiSheet
             get
             {
                 var radius = _owner.CornerRadius < 0 ? SkUiLook.Current.DefaultSheetCornerRadius : _owner.CornerRadius;
-                return _owner._isDialog ? new CornerRadius(radius) : default;
+                return _owner.Sheet.IsDialog ? new CornerRadius(radius) : default;
             }
         }
     }
@@ -480,7 +477,7 @@ public partial class SkUiSheet
 
         protected override void OnPaintContent(SKCanvas canvas) =>
             SkUiLook.Current.DrawSheetGrabber(canvas, new SkUiSheetGrabberPaint(new SKRect(0, 0, (float)Width, (float)Height),
-                ToSkColor(SkUiColors.Muted.WithAlpha(0.4f)), _owner._physical != SkUiSheetEdgePhysical.Bottom, IsPressed));
+                ToSkColor(SkUiColors.Muted.WithAlpha(0.4f)), _owner.Sheet.Physical != SkUiSheetEdgePhysical.Bottom, IsPressed));
     }
 
     /// <summary>
@@ -531,10 +528,10 @@ public partial class SkUiSheet
 
         internal override void OnGetRenderProps(ref SkUiRenderProps props)
         {
-            if (_owner._isDialog || !_owner._engine.HasGeometry || _owner._track is not { } track)
+            if (_owner.Sheet.IsDialog || !_owner.Sheet.Engine.HasGeometry || _owner._track is not { } track)
                 return;
             var source = ((ISkUiRenderable)track).RenderState.Node;
-            var key = (source, _owner.OffsetFor(0), _owner.OffsetFor(_owner._engine.LowestHeight), _owner.Horizontal);
+            var key = (source, _owner.Sheet.OffsetFor(0), _owner.Sheet.OffsetFor(_owner.Sheet.Engine.LowestHeight), _owner.Sheet.Horizontal);
             if (_links is not { } links || _linked != key)
             {
                 links = _links = [new SkUiRenderLink(source, key.Item4, SkUiRenderLinkTarget.Opacity, (float)key.Item2, (float)key.Item3, 0, 1)];

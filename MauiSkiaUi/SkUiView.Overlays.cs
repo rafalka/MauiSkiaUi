@@ -215,7 +215,8 @@ internal sealed class SkUiSurfaceOverlay : SkUiView
     }
 
     /// <summary>
-    /// Where <paramref name="item"/> goes in <paramref name="list"/>, kept in the order sheets opened (<see cref="SkUiSheet.OpenedAt"/>):
+    /// Where <paramref name="item"/> goes in <paramref name="list"/>, kept in the order sheets opened on either layer
+    /// (<see cref="SkUiSheetController.OpenedAt"/>):
     /// above every sheet opened before it; what is not a sheet counts as opened last.
     /// </summary>
     internal static int IndexByOpenOrder<T>(List<T> list, T item) where T : class
@@ -227,7 +228,7 @@ internal sealed class SkUiSurfaceOverlay : SkUiView
         return index;
     }
 
-    private static long OpenOrderOf(object item) => item is SkUiSheet sheet ? sheet.OpenedAt : long.MaxValue;
+    private static long OpenOrderOf(object item) => item is ISkUiSheetPane pane ? pane.SheetController.OpenedAt : long.MaxValue;
 
     /// <summary>Moves <paramref name="view"/>, shown here, on top of every other (a sheet opened again while it was closing).</summary>
     public void BringToFront(SkUiView view)

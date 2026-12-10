@@ -1,6 +1,6 @@
 # SkUiSheet
 
-A drawn sheet inside the surface: a panel that slides in from the bottom (or a side) over the page and rests on detents, or a centered dialog card, with an optional title, description and action row around its content. The user drags it between detents and away, flings it, taps the scrim, presses Back or Escape. SkUi\* only (1.18).
+A drawn sheet inside the surface: a panel that slides in from the bottom (or a side) over the page and rests on detents, or a centered dialog card, with an optional title, description and action row around its content. The user drags it between detents and away, flings it, taps the scrim, presses Back or Escape. 1.18; its Core twin, `SkUiCoreSheet` (1.20), shows Core content over its anchor's surface ([Core twin](#core-twin-skuicoresheet)).
 
 **MAUI counterpart:** none inside a page. MAUI's modal pages, `DisplayAlert` / `DisplayActionSheet` and the Community Toolkit's `Popup` are windows of the platform; vendor bottom sheets (The49 `BottomSheet`, `Plugin.Maui.BottomSheet`) are native views. Conversions: [Migration.md](../Migration.md#bottom-sheets-and-dialogs).
 
@@ -91,9 +91,29 @@ The grabber is a button ("Drag handle", `SkUiStrings.SheetGrabberText`) that mov
 ## Limits
 
 - Drawn inside its surface. Hosted native views it covers (`SkUiMauiContentView`) are frozen while it does: drawn as snapshots under it, they take no input, and a focused one is unfocused (all of them under a modal sheet's scrim; under one that is not modal, those its panel covers). See [SkUiMauiContentView](SkUiMauiContentView.md#how-it-works). It cannot cover native chrome outside the surface (a Shell tab bar, a navigation bar). It covers a drawn bottom bar in the same surface. A surface that is not the whole page (a drawn card among native views) shows its sheets inside that card.
-- No Core twin: a sheet has to be on the surface root to cover the page, and a Core tree lives inside an `SkUiCoreHost`. Core content goes into a sheet through a host.
+- A Core sheet is not placed in a Core tree (1.20): it shows over its anchor's surface with `ShowAsync` ([Core twin](#core-twin-skuicoresheet)).
 - Lower detents translate the sheet; they do not lay its content out at the detent's height.
+
+## Core twin (`SkUiCoreSheet`)
+
+`SkUiCoreSheet` (1.20) is the sheet on Core nodes: the same properties (`Detents` is an `IReadOnlyList<SkUiSheetDetent>`, set with `SetDetents`; `Content` and `Actions` are Core nodes), fluent `Set*` methods, events, results and behaviour. Both layers run one shared controller over the same engine, so motion, detents, the scrim, the dialog and side presentations, the modal pane, Back, Escape, the screen readers' pane and the native views it freezes work alike, and its parts (the track, the panel, the grabber, the scrim) are Core nodes drawn by the same look methods.
+
+It is not placed in a Core tree: it shows over the whole surface of a Core anchor, on the surface root's overlay layer inside an internal host, and is taken off when it closes.
+
+```csharp
+// Built and configured for one showing.
+var choice = await SkUiCoreSheet.ShowAsync<string>(anchor, breakList, sheet => sheet
+    .SetTitle("Take a break")
+    .SetDetents(SkUiSheetDetent.FitContent));
+
+// A sheet the app keeps (a form whose fields keep what was typed), shown again each time.
+var form = new SkUiCoreSheet().SetTitle("Edit the shift").SetContent(fields).SetActions(save);
+save.Clicked += (_, _) => form.Close(fields.Summary);
+var saved = await form.ShowAsync<string>(anchor);
+```
+
+Sheets of both layers stack in the order they opened: an `SkUiSheet` opened from a Core sheet goes over it and the other way round, and Back and Escape close the topmost. `ShowAsync` throws when the anchor is in no surface or the sheet already shows; `IsOpen = false`, `Close` and `CloseAsync` close it, and `IsOpen` or `OpenAsync` opens one that is closing again.
 
 ## Related
 
-[Popups.md](../design/Popups.md) · [`SkUiPicker`](SkUiPicker.md) · [`SkUiSwipeView`](SkUiSwipeView.md) · Gallery: `SheetDemoPage` · Leak scenario: `SheetOpenedAndClosed`
+[Popups.md](../design/Popups.md) · [`SkUiPicker`](SkUiPicker.md) · [`SkUiSwipeView`](SkUiSwipeView.md) · Gallery: `SheetDemoPage`, `CoreSheetDemoPage` · Leak scenarios: `SheetOpenedAndClosed`, `CoreSheetOpenedAndClosed`

@@ -24,6 +24,11 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
   - **Items:** `ItemsSource` with a factory, a binder and a recycle key (as the Core carousel), or nodes per index (endless or counted); one class for both directions (`Orientation`); no load-more row (page with `RemainingItemsThreshold`).
   - **SkUi stacks:** fluent `SetPrefetchFactor`, `SetPrefetchBehindFactor`, `SetReleaseFactor`, `SetPrefetchBudget` and `SetRemainingItemsThreshold`, which the Core twin has too.
 
+- **Core sheet (1.20 S3):** `SkUiCoreSheet`, the sheet on Core nodes: bottom and side sheets on detents, the dialog presentation, the scrim, title, description and actions, results, the modal pane, Back, Escape and the screen readers' pane, as `SkUiSheet`. See [SkUiSheet](docs/controls/SkUiSheet.md#core-twin-skuicoresheet).
+  - **Showing:** `SkUiCoreSheet.ShowAsync<TResult>(anchor, content, configure)` opens one over the whole surface of a Core anchor and completes with its result; a sheet the app built shows with `sheet.ShowAsync<TResult>(anchor)`, again after it closed. It is not placed in a Core tree.
+  - **Same behaviour:** both sheets run one shared controller over the same engine; `SkUiSheet`'s API and behavior are unchanged. Sheets of both layers stack in the order they opened.
+  - **Demo:** a Core sheet page in the gallery's Core section.
+
 - **Drawn overlays cover hosted native views (1.20 S2):** while an open sheet, a dialog, a `SkUiSheetPopupPresenter` popup or an autocomplete's list covers part of a native view hosted in an `SkUiMauiContentView`, the native view is frozen instead of showing over it. See [SkUiMauiContentView](docs/controls/SkUiMauiContentView.md#how-it-works).
   - **Frozen:** captured, hidden and drawn as its snapshot under the overlay, so it takes no input; a focused control is unfocused first. One that cannot be captured is hidden. It is live again as soon as nothing covers it.
   - **What covers:** a modal sheet's scrim covers the whole sheet; a sheet that is not modal covers only its panel (as far as it can open while the user drags it), so a map under a peek sheet stays live outside it; a native view in a sheet is frozen only by an overlay opened over that sheet.

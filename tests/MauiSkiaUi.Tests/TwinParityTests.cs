@@ -68,6 +68,9 @@ public partial class TwinParityTests
             "SkUiCoreAvatar.SetBadgePosition",
             "SkUiCoreAvatar.SetBadgeBorderColor",
         ]),
+        ("A Core sheet is not placed in a Core tree (1.20): one the app builds shows over its anchor's surface with an instance ShowAsync; an SkUiSheet placed in a layout opens with IsOpen", [
+            "SkUiCoreSheet.ShowAsync(Node, CancellationToken)",
+        ]),
         ("One Core virtual stack for both directions, with an Orientation; on the SkUi layer the horizontal stack is a class of its own", [
             "SkUiVirtualVerticalStackLayoutBase.Orientation",
             "SkUiVirtualVerticalStackLayout.Orientation",
@@ -345,8 +348,8 @@ public partial class TwinParityTests
         ("One Core virtual stack for both directions (its Orientation); the SkUi horizontal stack is the vertical one with IsHorizontal, and declares nothing", [
             "SkUiVirtualHorizontalStackLayout",
         ]),
-        ("SkUi-only by design: the sheet is SkUi* only (a Core sheet is on the backlog); hosted native views and MAUI templates have no Core meaning", [
-            "SkUiSheet", "SkUiMauiContentView", "SkUiContentPresenter",
+        ("SkUi-only by design: hosted native views and MAUI templates have no Core meaning", [
+            "SkUiMauiContentView", "SkUiContentPresenter",
         ]),
         ("Community Toolkit and MAUI layouts kept on the SkUi layer; Core uses its wrap, shrink, tile and grid layouts (no Core flex layout, by design)", [
             "SkUiDockLayout", "SkUiUniformItemsLayout", "SkUiFlexLayout",
