@@ -1,4 +1,4 @@
-# SkUiVirtualVerticalStackLayout / SkUiVirtualHorizontalStackLayout / SkUiVirtualScrollView / SkUiVirtualVerticalStackLayoutBase
+# SkUiVirtualVerticalStackLayout / SkUiVirtualHorizontalStackLayout / SkUiVirtualScrollView / SkUiVirtualVerticalStackLayoutBase / SkUiCoreVirtualStackLayout
 
 A vertical or horizontal stack whose item views are created on demand: only the items near what its scrollers show exist. Long lists, feeds, logs and strips stay on one drawn surface without a view per item (FR-21, indexed mode). `SkUiVirtualHorizontalStackLayout` is the same stack laid out from left to right ([Horizontal](#horizontal)); everything below holds for it along X.
 
@@ -205,10 +205,41 @@ public sealed class ContactList : SkUiVirtualVerticalStackLayoutBase
 
 Use it like the built-in layout, inside a drawn scroller (`<sk:SkUiScrollView><local:ContactList x:Name="Contacts" /></sk:SkUiScrollView>`). The calls come on the UI thread while scrolling and laying out: keep them cheap, and change the items (`ResetItems`, `InsertItems`, …) outside them.
 
+## Core twin (`SkUiCoreVirtualStackLayout`)
+
+`SkUiCoreVirtualStackLayout` (1.20) is the same stack on Core nodes, for Core trees (a table, a data grid, a document of
+blocks). It runs on the same engine as the SkUi stacks: the window, sizes and estimates, anchoring (also during flings),
+prefetch and its budget, release, recycling, collection changes, the threshold and `ScrollToIndex` behave as described above.
+
+- **Inside an `SkUiCoreScrollView`** (or any drawn scroller above it: a Core stack in an `SkUiCoreHost` under an
+  `SkUiScrollView` follows that one). Without one it realizes only what the surface shows, and says so once in the trace.
+- **One class for both directions:** `Orientation` (`Vertical` by default) picks the axis; put it in a scroller with the same
+  `Orientation`.
+- **Items:** `ItemsSource` with nodes from a factory, a binder and a recycle key, as the Core carousel:
+  `SetItemFactory(item => new SkUiCoreBox(), (node, item) => ((SkUiCoreBox)node).SetColor(...), item => key)`. Nodes with the
+  same key are interchangeable: released ones are rebound to the next item with that key. Without a factory each item shows
+  its text in an `SkUiCoreLabel`. An endless or counted list makes a node per index instead: `SetItemFactory(index => node)`
+  (`null` ends it) or `SetItemFactory(index => node, count)`; those nodes are not recycled.
+- **The same settings and events:** `ItemSpacing`, `Padding`, `ItemExtent`, `EstimatedItemSize`, `QueryItemSize`,
+  `PrefetchFactor`, `PrefetchDistance`, `PrefetchBehindFactor`, `ReleaseFactor`, `PrefetchBudget`,
+  `RemainingItemsThreshold`; `ItemRealized` / `ItemReleased` (with the node), `VisibleRangeChanged`,
+  `RemainingItemsThresholdReached`; `GetRealizedNode`, `RemeasureItem`, `ScrollToIndex`, `ScrollToItem`.
+- **Not on Core:** the load-more row (`LoadMoreMode`, its template and commands): page with `RemainingItemsThreshold`.
+
+```csharp
+var rows = new SkUiCoreVirtualStackLayout()
+    .SetItemsSource(orders)
+    .SetItemSpacing(4)
+    .SetItemFactory(_ => new OrderRow(), (node, item) => ((OrderRow)node).Show((Order)item!));
+var scroller = new SkUiCoreScrollView();
+scroller.SetContent(rows);
+host.SetContent(scroller);
+```
+
 ## Limits
 
 - `InfiniteFeed` and `Loop` modes (FR-21 B / Loop) are later (1.20's cut line).
-- No Core twin (`SkUiCoreVirtualVerticalStackLayout`) yet.
+- The Core stack has no load-more row.
 - Across its axis the window is not checked: a horizontal strip scrolled out of view in a vertical page keeps the items of its own window realized (and the same for a vertical list in a horizontal pager).
 - `PrefetchDistance` and `QueryItemSize` are not in `ISkUiItemsView` / `ISkUiVirtualList` (adding interface members would break the 1.x API); the collection view has `PrefetchDistance` but no `QueryItemSize` (its rows are not its items).
 - The first layout does not know where the layout will be placed: it realizes as if at the top of its scroller's viewport (a little more than needed below a header).
@@ -225,4 +256,4 @@ All SkiaUi controls inherit [`SkUiView`](SkUiView.md) behavior:
 
 ## Related
 
-Gallery: `VirtualScrollViewDemoPage` (next to MAUI's `CollectionView`), `VirtualVerticalStackLayoutDemoPage` (a feed below a header and a carousel; paged or endless), `VirtualHorizontalStackLayoutDemoPage` (a strip of cards of different widths, queried or measured; right to left). Tests: `VirtualVerticalStackLayoutTests`, `VirtualHorizontalStackLayoutTests`, `VirtualStackSizingTests`, `VirtualStackLoadMoreTests`; leak scenarios `VirtualListScrolled`, `VirtualHorizontalListScrolled`; benchmark `virtual-fling`.
+Gallery: `VirtualScrollViewDemoPage` (next to MAUI's `CollectionView`), `VirtualVerticalStackLayoutDemoPage` (a feed below a header and a carousel; paged or endless), `VirtualHorizontalStackLayoutDemoPage` (a strip of cards of different widths, queried or measured; right to left), `CoreVirtualStackLayoutDemoPage` (10,000 Core rows recycled per key; horizontal, right to left). Tests: `VirtualVerticalStackLayoutTests`, `VirtualHorizontalStackLayoutTests`, `VirtualStackSizingTests`, `VirtualStackLoadMoreTests`, `CoreVirtualStackLayoutTests`; leak scenarios `VirtualListScrolled`, `VirtualHorizontalListScrolled`, `CoreVirtualStackScrolled`; benchmark `virtual-fling`.

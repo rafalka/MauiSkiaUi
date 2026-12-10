@@ -12,7 +12,7 @@ namespace MauiSkiaUi.Core;
 /// <see cref="HorizontalScrollBarVisibility"/>). <see cref="Overscrolled"/> and <see cref="PullReleased"/> report pulls past
 /// the edges (also of content that does not overflow, with <see cref="PullEdges"/>).
 /// </summary>
-public class SkUiCoreScrollView : SkUiCoreContentView, ISkUiScrollHost, ISkUiViewportInsets, ISkUiScrollEffectSource
+public class SkUiCoreScrollView : SkUiCoreContentView, ISkUiScrollAncestor, ISkUiViewportInsets, ISkUiScrollEffectSource
 {
     ISkUiScrollHost? ISkUiScrollEffectSource.ScrollEffectHost => this;
 
@@ -22,6 +22,8 @@ public class SkUiCoreScrollView : SkUiCoreContentView, ISkUiScrollHost, ISkUiVie
 
     private readonly SkUiScrollController _scroller;
     private bool _rtlStartApplied;
+    private Size _measureViewport;
+    private List<ISkUiScrollListener>? _scrollListeners;
 
     /// <summary>Creates a vertical scroller.</summary>
     public SkUiCoreScrollView()
@@ -308,6 +310,7 @@ public class SkUiCoreScrollView : SkUiCoreContentView, ISkUiScrollHost, ISkUiVie
             height = SkUiScrollController.CrossConstraint(height, content.Height, content.MaximumHeight, content.Margin.VerticalThickness + inset.VerticalThickness);
         }
         // Includes what covers the viewport (ContentInset), so the content's ends scroll out from under it.
+        _measureViewport = new Size(width, height);
         var extent = base.MeasureContent(_scroller.Horizontal ? double.PositiveInfinity : width, _scroller.Vertical ? double.PositiveInfinity : height);
         _scroller.Extent = extent;
         return new Size(Math.Min(widthConstraint, extent.Width + left + right), Math.Min(heightConstraint, extent.Height + bottom));
@@ -332,6 +335,37 @@ public class SkUiCoreScrollView : SkUiCoreContentView, ISkUiScrollHost, ISkUiVie
         _scroller.Clamp();
         _scroller.ArrangeScrollBars(IsRightToLeft);
         _scroller.OnArranged();
+        NotifyScrollListeners();
+    }
+
+    /// <summary>The scroll offset and viewport length along one axis (see <see cref="ISkUiScrollAncestor.WindowAlong"/>).</summary>
+    (double Offset, double Length) ISkUiScrollAncestor.WindowAlong(bool horizontal) => horizontal
+        ? (_scroller.X, _scroller.Bounds == Size.Zero ? _measureViewport.Width : _scroller.Viewport.Width)
+        : (_scroller.Y, _scroller.Bounds == Size.Zero ? _measureViewport.Height : _scroller.Viewport.Height);
+
+    void ISkUiScrollAncestor.RegisterScrollListener(ISkUiScrollListener listener)
+    {
+        _scrollListeners ??= [];
+        if (!_scrollListeners.Contains(listener))
+            _scrollListeners.Add(listener);
+    }
+
+    void ISkUiScrollAncestor.UnregisterScrollListener(ISkUiScrollListener listener) => _scrollListeners?.Remove(listener);
+
+    /// <summary>The descendants that follow this scroller (a virtual stack) follow its offset or viewport.</summary>
+    private void NotifyScrollListeners()
+    {
+        if (_scrollListeners is not { Count: > 0 } listeners)
+            return;
+        // A listener may realize or release nodes, and so (un)register nested listeners.
+        if (listeners.Count == 1)
+        {
+            listeners[0].OnAncestorScrollChanged();
+            return;
+        }
+        using var snapshot = new SkUiListSnapshot<ISkUiScrollListener>(listeners);
+        foreach (var listener in snapshot.Span)
+            listener.OnAncestorScrollChanged();
     }
 
     /// <inheritdoc />
@@ -389,6 +423,7 @@ public class SkUiCoreScrollView : SkUiCoreContentView, ISkUiScrollHost, ISkUiVie
         OnPropertyChanged(nameof(ScrollX));
         OnPropertyChanged(nameof(ScrollY));
         OnScrolled();
+        NotifyScrollListeners();
         Scrolled?.Invoke(this, new ScrolledEventArgs(ScrollX, ScrollY));
     }
 

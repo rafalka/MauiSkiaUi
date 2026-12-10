@@ -829,6 +829,9 @@ public partial class SkUiCoreCarouselView : SkUiCoreNode, ISkUiScrollStepper, IS
         _isEmpty && _emptyView is { } empty ? [_scroller, empty] : [_scroller];
 
     /// <inheritdoc />
+    private protected override bool PropagatesThroughAttachedChildren => true;
+
+    /// <inheritdoc />
     internal override void AddRenderChildren(List<ISkUiRenderable> children)
     {
         children.Add(_scroller);

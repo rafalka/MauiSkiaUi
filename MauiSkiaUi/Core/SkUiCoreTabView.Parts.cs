@@ -244,6 +244,9 @@ public partial class SkUiCoreTabView
 
         internal override IReadOnlyList<IVisualTreeElement> VisualChildren => _children;
 
+        /// <inheritdoc />
+        private protected override bool PropagatesThroughAttachedChildren => true;
+
         internal override void AddRenderChildren(List<ISkUiRenderable> children) => children.AddRange(_children);
 
         protected override Size MeasureContent(double widthConstraint, double heightConstraint)
@@ -473,6 +476,9 @@ public partial class SkUiCoreTabView
         }
 
         internal override IReadOnlyList<IVisualTreeElement> VisualChildren => [_indicator, _labels, .. _headerOrder];
+
+        /// <inheritdoc />
+        private protected override bool PropagatesThroughAttachedChildren => true;
 
         internal override void AddRenderChildren(List<ISkUiRenderable> children)
         {

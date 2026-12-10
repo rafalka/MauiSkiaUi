@@ -571,6 +571,17 @@ card are exact at once. Off, cards are measured as they come into view and the r
 
 The scroller's `FlowDirection`: right to left, the first card is at the right edge and the strip scrolls towards the left.
 
+## CoreVirtualStackLayoutDemoPage.Horizontal
+
+`SetOrientation(StackOrientation.Horizontal)` on the stack and a horizontal scroller around it: one Core class runs both
+directions (the SkUi layer has a class for each). Sizes are forgotten and measured again along the new axis; the rows are
+rebound with a width instead of a height.
+
+## CoreVirtualStackLayoutDemoPage.Right to left
+
+The scroller's `FlowDirection`: in a horizontal stack, right to left puts the first item at the right edge and the strip
+scrolls towards the left.
+
 ## VirtualVerticalStackLayoutDemoPage.Source
 
 Where the items come from: a collection that grows a page at a time (`ItemsSource`, `RemainingItemsThreshold`), or an

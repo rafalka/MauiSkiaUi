@@ -98,7 +98,7 @@ The brief's seven steps for each control: page, math in `Helpers` with tests, lo
 - **L2** `PrefetchDistance`, `QueryItemSize` (S–M).
 - **L3** Load-more in the engine, shared with the collection view (M). *Done 7 December 2026:* `SkUiLoadMore` holds the logic and the row; the collection view keeps its members and places its row in its body, the virtual stack lays its row out with its padding, `SkUiVirtualScrollView` forwards. `VirtualStackLoadMoreTests`; the collection view's load-more tests unchanged.
 - **L4** `VirtualScrollMode` `InfiniteFeed` and `Loop` (L, cut line).
-- **L5** `SkUiVirtualStackEngine` and `SkUiCoreVirtualStackLayout` (L, cut line).
+- **L5** `SkUiVirtualStackEngine` and `SkUiCoreVirtualStackLayout` (L, cut line). *Done 10 December 2026:* the engine holds the logic for both layers; `SkUiVirtualVerticalStackLayoutBase` forwards to it with its API unchanged, and the Core stack (one class with an `Orientation`, factory nodes recycled per key, no load-more row) runs inside `SkUiCoreScrollView` or any drawn scroller above it. The SkUi virtual stack tests unchanged and green; `CoreVirtualStackLayoutTests`; leak scenario `CoreVirtualStackScrolled` (the horizontal stack's, `VirtualHorizontalListScrolled`, came with L1). The S9 frame times of a 10,000-item horizontal list are in the device backlog.
 - *Check:*
   - `VirtualVerticalStackLayoutTests` unchanged and green through L5's move, plus a horizontal class.
   - Benches `virtual-fling`, `virtual-stack-fling` and `collection-*` within noise.

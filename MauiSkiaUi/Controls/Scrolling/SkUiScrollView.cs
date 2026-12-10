@@ -12,6 +12,23 @@ internal interface ISkUiScrollListener
 }
 
 /// <summary>
+/// A scroller of either layer (<see cref="SkUiScrollView"/>, <see cref="Core.SkUiCoreScrollView"/>) that descendants follow:
+/// a virtual stack computes its window through every one above it, registers with them, and corrects their offsets. The
+/// rest of what they read (offsets, cover, motion) is on the shared <see cref="SkUiScrollController"/>.
+/// </summary>
+internal interface ISkUiScrollAncestor : ISkUiScrollHost
+{
+    /// <summary>The scroll offset and viewport length along one physical axis, in the scroller's children space; before the first arrange, the viewport its measure offered the content.</summary>
+    (double Offset, double Length) WindowAlong(bool horizontal);
+
+    /// <summary>Registers a descendant that follows this scroller's offset and viewport.</summary>
+    void RegisterScrollListener(ISkUiScrollListener listener);
+
+    /// <summary>Removes a previously registered scroll listener.</summary>
+    void UnregisterScrollListener(ISkUiScrollListener listener);
+}
+
+/// <summary>
 /// A single-surface scroller with clamped offsets, wheel input and inertial fling.
 /// The scroll offset is a composite-time children translation: scrolling never re-records content, and
 /// fling / animated scrolls run on the render thread, so they stay smooth while the UI thread is busy.
@@ -26,7 +43,7 @@ internal interface ISkUiScrollListener
 /// <see cref="Overscrolled"/> and <see cref="PullReleased"/> report pulls past the edges (with <see cref="PullEdges"/>, also
 /// of content that does not overflow), for effects and gestures built on them (stretchy headers, pull to dismiss).
 /// </summary>
-public class SkUiScrollView : SkUiContentView, ISkUiScrollHost, ISkUiViewportInsets, ISkUiScrollEffectSource
+public class SkUiScrollView : SkUiContentView, ISkUiScrollAncestor, ISkUiViewportInsets, ISkUiScrollEffectSource
 {
     /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
     [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
@@ -491,6 +508,12 @@ public class SkUiScrollView : SkUiContentView, ISkUiScrollHost, ISkUiViewportIns
     /// <summary>The horizontal scroll offset and viewport width (physical, in this scroller's children space); see <see cref="VerticalWindow"/>.</summary>
     internal (double Offset, double Length) HorizontalWindow =>
         (Scroller.X, Scroller.Bounds == Size.Zero ? _measureViewport.Width : Scroller.Viewport.Width);
+
+    (double Offset, double Length) ISkUiScrollAncestor.WindowAlong(bool horizontal) => horizontal ? HorizontalWindow : VerticalWindow;
+
+    void ISkUiScrollAncestor.RegisterScrollListener(ISkUiScrollListener listener) => RegisterScrollListener(listener);
+
+    void ISkUiScrollAncestor.UnregisterScrollListener(ISkUiScrollListener listener) => UnregisterScrollListener(listener);
 
     /// <summary>
     /// The parts of the viewport covered by views drawn over this scroller, at the start and the end of its scroll axis (a

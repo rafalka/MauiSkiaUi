@@ -461,6 +461,9 @@ public partial class SkUiCoreTabView : SkUiCoreNode, ISkUiFontElement, ISkUiKeyH
     internal override IReadOnlyList<IVisualTreeElement> VisualChildren => IsTop ? [_stripScroller, _paneScroller] : [_paneScroller, _stripScroller];
 
     /// <inheritdoc />
+    private protected override bool PropagatesThroughAttachedChildren => true;
+
+    /// <inheritdoc />
     internal override void AddRenderChildren(List<ISkUiRenderable> children)
     {
         children.Add(IsTop ? _stripScroller : _paneScroller);

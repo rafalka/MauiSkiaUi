@@ -5,15 +5,6 @@ namespace MauiSkiaUi;
 
 public abstract partial class SkUiVirtualVerticalStackLayoutBase : ISkUiLoadMoreOwner
 {
-    // The load-more row in the current layout: its length along the axis, and whether it goes before the items. Laid out as
-    // padding: PadStart and PadMain count it, so the items' window, offsets and extent take it into account. A measure
-    // takes the new ones (_measuredLoadMore*) once its pass has chosen its anchor, so what shows can stay in place.
-    private double _loadMoreLength;
-    private bool _loadMoreAtStart;
-    private double _measuredLoadMoreLength;
-    private bool _measuredLoadMoreAtStart;
-    private Action? _checkLoadMore;
-
     /// <summary>The load-more engine, created when a load-more property is first set (callbacks can run before the constructor).</summary>
     private SkUiLoadMore? _loadMore;
 
@@ -131,120 +122,41 @@ public abstract partial class SkUiVirtualVerticalStackLayoutBase : ISkUiLoadMore
             _loadMore.UserScrolled = false;
     }
 
-    /// <summary>
-    /// Measures the load-more row at <paramref name="cross"/>: its length along the axis (0 while hidden) and place wait for
-    /// <see cref="ApplyLoadMoreRow"/>; returns its size across the axis.
-    /// </summary>
-    private double MeasureLoadMoreRow(double cross)
+    (double Length, double Across, bool AtStart) ISkUiVirtualStackHost<ISkUiView>.MeasureLoadMoreRow(double cross, bool horizontal)
     {
-        _measuredLoadMoreLength = 0;
-        _measuredLoadMoreAtStart = _loadMore?.AtStart == true;
+        var atStart = _loadMore?.AtStart == true;
         if (_loadMore?.Row is not { IsVisible: true } row)
-            return 0;
-        var size = _horizontal ? row.Measure(double.PositiveInfinity, cross) : row.Measure(cross, double.PositiveInfinity);
-        _measuredLoadMoreLength = _horizontal ? size.Width : size.Height;
-        return _horizontal ? size.Height : size.Width;
+            return (0, 0, atStart);
+        var size = horizontal ? row.Measure(double.PositiveInfinity, cross) : row.Measure(cross, double.PositiveInfinity);
+        return horizontal ? (size.Width, size.Height, atStart) : (size.Height, size.Width, atStart);
     }
 
-    /// <summary>
-    /// Takes the measured row into the padding. With <paramref name="correct"/> (in a pass, after its anchor was chosen) the
-    /// scroll offset follows so what shows stays in place: a start row that grows or shrinks while the start of the content
-    /// is scrolled away moves the offset with it (at the start it pushes the items, so a spinner appearing there shows), and
-    /// right to left the end row, left of the items, widens the content on the side the offset counts from.
-    /// </summary>
-    private void ApplyLoadMoreRow(bool correct)
+    void ISkUiVirtualStackHost<ISkUiView>.ArrangeLoadMoreRow(Rect bounds)
     {
-        var length = _measuredLoadMoreLength;
-        var atStart = _measuredLoadMoreAtStart;
-        // Exact: whether the row changed at all since the last layout.
-        if (length == _loadMoreLength && atStart == _loadMoreAtStart)
-            return;
-        var startDelta = (atStart ? length : 0) - (_loadMoreAtStart ? _loadMoreLength : 0);
-        var contentStart = _top + PadStart; // where the window starts in the content, before the change (logical, mirrored right to left)
-        var mirrorBefore = MirrorWidth;
-        if (atStart != _loadMoreAtStart)
-        {
-            _childrenChanged = true; // the row moves to the other end of the children (their order is the reading order)
-            if (!correct)
-                InvalidateRender(SkUiRenderDirty.Children);
-        }
-        _loadMoreLength = length;
-        _loadMoreAtStart = atStart;
-        if (!correct || double.IsNaN(_arrangedLength))
-            return;
-        // How far the start of the window moves in the content (logical): with the start row while the start is scrolled away.
-        // Scrolled away: past the padding before the row (within it, the row's place still shows).
-        var logicalShift = contentStart > (_horizontal ? _padding.Left : _padding.Top) ? startDelta : 0;
-        // The window in item coordinates follows: the content moved by the row, the window by the shift.
-        var delta = logicalShift - startDelta;
-        _top += delta;
-        _bottom += delta;
-        _bandTop += delta;
-        _bandBottom += delta;
-        if (_horizontal && IsRightToLeft)
-        {
-            // Right to left the offset counts from the left edge, so it also follows the change of the width the content is
-            // mirrored in. The anchor's mirrored position changed by the same: it is not a change of the items (Reanchor).
-            var mirrorDelta = MirrorWidth - mirrorBefore;
-            if (_anchor >= 0 || _startAnchored)
-                _anchorPosition += mirrorDelta;
-            _shift += mirrorDelta - logicalShift;
-        }
-        else
-            _shift += logicalShift;
-    }
-
-    /// <summary>Places the load-more row before the items or after the last one, inside the padding.</summary>
-    private void ArrangeLoadMoreRow()
-    {
-        if (_loadMore?.Row is not { IsVisible: true } row)
-            return;
-        var position = _loadMoreAtStart ? PadStart - _loadMoreLength : PadStart + _sizes.TotalLength;
-        row.Arrange(_horizontal
-            ? new Rect(position, _padding.Top, _loadMoreLength, _arrangedWidth)
-            : new Rect(_padding.Left, position, _arrangedWidth, _loadMoreLength));
+        if (_loadMore?.Row is { IsVisible: true } row)
+            row.Arrange(bounds);
     }
 
     /// <summary>What shows changed: the automatic modes check the end after the pass (the command may change the items).</summary>
-    private void QueueLoadMoreCheck()
-    {
-        if (_loadMore is { Mode: SkUiLoadMoreMode.Auto or SkUiLoadMoreMode.AutoOnUserScroll })
-            Raise(_checkLoadMore ??= CheckLoadMore);
-    }
+    bool ISkUiVirtualStackHost<ISkUiView>.WatchesLoadMore => _loadMore is { Mode: SkUiLoadMoreMode.Auto or SkUiLoadMoreMode.AutoOnUserScroll };
 
-    /// <summary>Asks for more items when an automatic mode is on and the end shows; not inside a layout pass.</summary>
-    private void CheckLoadMore()
-    {
-        if (!_updating && !_measuring)
-            _loadMore?.Check();
-    }
+    void ISkUiVirtualStackHost<ISkUiView>.CheckLoadMore() => _loadMore?.Check();
 
-    void ISkUiLoadMoreOwner.RequestLoadMoreCheck()
-    {
-        // Inside a pass (a CanExecuteChanged raised while items bind): after it, as the other checks.
-        if (_updating || _measuring)
-            Raise(_checkLoadMore ??= CheckLoadMore);
-        else
-            _loadMore?.Check();
-    }
+    void ISkUiVirtualStackHost<ISkUiView>.RecheckLoadMore() => _loadMore?.Recheck();
 
     /// <summary>A scroller moved: a drag counts as the user's scroll (<see cref="SkUiLoadMoreMode.AutoOnUserScroll"/>).</summary>
-    private void TrackLoadMoreUserScroll()
+    void ISkUiVirtualStackHost<ISkUiView>.OnAncestorScrolling()
     {
-        if (_loadMore is not { UserScrolled: false } loadMore || _scrollers is null)
-            return;
-        foreach (var scroller in _scrollers)
-            if (ScrollsAlong(scroller) && ((ISkUiScrollHost)scroller).Scroller.Dragging)
-            {
-                loadMore.UserScrolled = true;
-                return;
-            }
+        if (_loadMore is { UserScrolled: false } loadMore && Engine.IsDraggedAlong)
+            loadMore.UserScrolled = true;
     }
 
-    int ISkUiLoadMoreOwner.LoadMoreItemCount => _sizes.Count;
+    void ISkUiLoadMoreOwner.RequestLoadMoreCheck() => Engine.RequestLoadMoreCheck();
+
+    int ISkUiLoadMoreOwner.LoadMoreItemCount => Engine.ItemCount;
 
     bool ISkUiLoadMoreOwner.LoadMoreEndShows =>
-        _sizes.Count == 0 || (_loadMore?.AtStart == true ? FirstIndexInBand == 0 : LastIndexInBand == _sizes.Count - 1);
+        Engine.ItemCount == 0 || (_loadMore?.AtStart == true ? FirstIndexInBand == 0 : LastIndexInBand == Engine.ItemCount - 1);
 
     bool ISkUiLoadMoreOwner.HasLoadingMoreHandlers => LoadingMore is not null;
 
@@ -258,7 +170,7 @@ public abstract partial class SkUiVirtualVerticalStackLayoutBase : ISkUiLoadMore
     {
         AnchorsAtStart = LoadMore.AnchorsAtStart;
         // The row's length (shown, hidden, another state) and place count in the extent: measured again.
-        if (LoadMore.Row is not null || _loadMoreLength > 0 || _measuredLoadMoreLength > 0)
+        if (LoadMore.Row is not null || Engine.HasLoadMoreLength)
             InvalidateMeasureOverride();
     }
 }

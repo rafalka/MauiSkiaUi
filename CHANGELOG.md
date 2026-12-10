@@ -15,6 +15,11 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 
 ### New features
 
+- **Core virtual stack (1.20 L5):** `SkUiCoreVirtualStackLayout`, a virtualized list of Core nodes inside an `SkUiCoreScrollView`. See [SkUiVirtualVerticalStackLayout](docs/controls/SkUiVirtualVerticalStackLayout.md#core-twin-skuicorevirtualstacklayout).
+  - **Same engine:** the SkUi virtual stacks' realization, prefetch, sizes, anchoring, recycling and `ScrollToIndex` moved into one view-agnostic engine that both layers run on; the SkUi stacks' API and behavior are unchanged.
+  - **Items:** `ItemsSource` with a factory, a binder and a recycle key (as the Core carousel), or nodes per index (endless or counted); one class for both directions (`Orientation`); no load-more row (page with `RemainingItemsThreshold`).
+  - **SkUi stacks:** fluent `SetPrefetchFactor`, `SetPrefetchBehindFactor`, `SetReleaseFactor`, `SetPrefetchBudget` and `SetRemainingItemsThreshold`, which the Core twin has too.
+
 - **Drawn overlays cover hosted native views (1.20 S2):** while an open sheet, a dialog, a `SkUiSheetPopupPresenter` popup or an autocomplete's list covers part of a native view hosted in an `SkUiMauiContentView`, the native view is frozen instead of showing over it. See [SkUiMauiContentView](docs/controls/SkUiMauiContentView.md#how-it-works).
   - **Frozen:** captured, hidden and drawn as its snapshot under the overlay, so it takes no input; a focused control is unfocused first. One that cannot be captured is hidden. It is live again as soon as nothing covers it.
   - **What covers:** a modal sheet's scrim covers the whole sheet; a sheet that is not modal covers only its panel (as far as it can open while the user drags it), so a map under a peek sheet stays live outside it; a native view in a sheet is frozen only by an overlay opened over that sheet.
@@ -40,6 +45,7 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 
 ### Fixes
 
+- **Core tab view and carousel moved to another parent:** the controls in their panes and cells now learn of the move (a new animation clock, the scrollers they are under now), as controls in Core panels and content views do; before, a Core list in a tab pane kept following the scrollers of its first place.
 - **Tab in a field on Mac and iPad:** Tab past a surface's last drawn control no longer types a tab character into a single-line field (drawn as boxes); the field keeps focus.
 - **Android edit menu leak on focus change:** a drawn text field whose edit menu was open (a word long-pressed) no longer stays alive, with its whole page, after focus moves to another field and the page closes. The field let go of the platform's text input before it heard it lost focus, so the menu's hide never reached Android, and its floating action mode kept the field. A field now hides the edit menu and the magnifier when it is detached from the platform's input, on every platform.
 
