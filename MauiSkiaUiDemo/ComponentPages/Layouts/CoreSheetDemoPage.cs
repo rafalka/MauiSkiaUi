@@ -137,9 +137,13 @@ public sealed class CoreSheetDemoPage : ComponentDemoPage
         }
 
         page = new PageButtons(Button("Clock out…"), Button("Take a break…"), Button("Edit the shift…"));
-        var column = new SkUiCoreVerticalStackLayout().SetSpacing(12).SetPadding(new Thickness(16));
-        column.Add(new SkUiCoreLabel().SetText("Thursday").SetFontSize(22).SetFontAttributes(FontAttributes.Bold));
-        column.Add(new SkUiCoreLabel().SetText("Clocked in at 8:02").SetTextColor(SkUiColors.Muted));
+        var column = new SkUiCoreVerticalStackLayout().SetSpacing(8).SetPadding(new Thickness(16)); // fits a phone's 340-DIP preview
+        var header = new SkUiCoreHorizontalStackLayout().SetSpacing(8);
+        header.Add(new SkUiCoreLabel().SetText("Thursday").SetFontSize(22).SetFontAttributes(FontAttributes.Bold));
+        var clockedIn = new SkUiCoreLabel().SetText("clocked in at 8:02").SetTextColor(SkUiColors.Muted);
+        clockedIn.SetVerticalAlignment(LayoutAlignment.Center);
+        header.Add(clockedIn);
+        column.Add(header);
         column.Add(Captioned(page.Confirm, CaptionDialog));
         column.Add(Captioned(page.Breaks, CaptionBreaks));
         column.Add(Captioned(page.Form, CaptionForm));

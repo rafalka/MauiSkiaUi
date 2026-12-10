@@ -122,11 +122,18 @@ public sealed class SheetDemoPage : ComponentDemoPage
             new SkUiButton { Text = "Edit the shift…" });
         var buttons = new SkUiVerticalStackLayout
         {
-            Padding = new Thickness(16), Spacing = 12,
+            Padding = new Thickness(16), Spacing = 8, // fits a phone's 340-DIP preview with the captions
             Children =
             {
-                new SkUiLabel { Text = "Thursday", FontSize = 22, FontAttributes = FontAttributes.Bold },
-                new SkUiLabel { Text = "Clocked in at 8:02", TextColor = SkUiColors.Muted },
+                new SkUiHorizontalStackLayout
+                {
+                    Spacing = 8,
+                    Children =
+                    {
+                        new SkUiLabel { Text = "Thursday", FontSize = 22, FontAttributes = FontAttributes.Bold },
+                        new SkUiLabel { Text = "clocked in at 8:02", TextColor = SkUiColors.Muted, VerticalOptions = LayoutOptions.Center }
+                    }
+                },
                 // Each button says what it opens: only the shift form follows the editors.
                 Captioned(page.Confirm, CaptionDialog), Captioned(page.Actions, CaptionActions), Captioned(page.Breaks, CaptionBreaks),
                 Captioned(page.Form, CaptionForm)
