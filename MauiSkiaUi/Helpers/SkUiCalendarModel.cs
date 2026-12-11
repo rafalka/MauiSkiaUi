@@ -2207,7 +2207,7 @@ internal sealed class SkUiCalendarModel(ISkUiCalendarHost host)
     /// Draws a day's badge (#204) at the top end of its number, drawn centered in <paramref name="numberRect"/>, like an exponent: from
     /// the number's end, its middle at the top of the digits. In a cell too narrow for that it moves back over the number (never past
     /// the number's middle) and up, above the digits; what still does not fit is shortened. Laid out left-to-right, then mirrored
-    /// around the number's middle right-to-left.
+    /// around the number's middle right-to-left. It never leaves the cell: a badge taller than the cell is left out.
     /// </summary>
     private void DrawBadge(SKCanvas canvas, SkUiCalendarDayBadge badge, string text, string number, int numberSlot, in SkUiTextStyle numberStyle,
         SKRect cell, SKRect numberRect, SKColor color, bool rightToLeft, SkUiLook look)
@@ -2226,12 +2226,13 @@ internal sealed class SkUiCalendarModel(ISkUiCalendarHost host)
         var beside = mid + numberWidth / 2 + gap;
         var left = Math.Max(Math.Min(beside, right - (float)Math.Ceiling(badgeSize.Width)), mid);
         var width = right - left;
-        if (width <= 0 || height <= 0)
+        // A badge taller than the cell (a large FontSize) has no place in it: left out, as one with no room beside the number.
+        if (width <= 0 || height <= 0 || height > cell.Height)
             return;
         width = Math.Min(width, (float)Math.Ceiling(badgeSize.Width));
         var digitsTop = numberRect.MidY - (float)numberStyle.FontSize * digitHeight / 2;
         // Beside the digits: its middle at their top; over them: above them.
-        var top = Math.Max(cell.Top, left < beside ? digitsTop - height : digitsTop - height / 2);
+        var top = Math.Clamp(left < beside ? digitsTop - height : digitsTop - height / 2, cell.Top, cell.Bottom - height);
         if (rightToLeft)
             left = 2 * mid - left - width;
         DrawCustomText(canvas, text, SKRect.Create(left, top, width, height), color, fontSize, badge.FontAttributes, null, TextAlignment.Center);

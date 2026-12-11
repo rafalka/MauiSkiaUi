@@ -149,6 +149,39 @@ public sealed class CalendarDayBadgeTests : IDisposable
     }
 
     [Theory]
+    [InlineData(20, true)]
+    [InlineData(40, true)] // its line (about 47 DIPs) still fits the 64-DIP cell
+    [InlineData(60, false)] // taller than the cell: left out
+    [InlineData(200, false)]
+    public void ALargeFontSizeNeverPaintsOutsideTheCell(double fontSize, bool drawn)
+    {
+        // One narrow character: wide enough room beside the number at every size, so only its height decides.
+        var big = new SkUiCalendarDayStyle { Badge = new SkUiCalendarDayBadge { Text = "+", Color = Colors.Red, FontSize = fontSize } };
+        var calendar = new SkUiCalendar
+        {
+            DisplayDate = November, FirstDayOfWeek = DayOfWeek.Monday, DayMarkerAreaHeight = 20, FontFamily = SkUiTestHelpers.BundledFontFamily,
+            DayStyle = day => day == Tenth ? big : null,
+        };
+        var cells = new Dictionary<DateTime, SKRect>();
+        calendar.DayPainter = (SKCanvas _, in SkUiCalendarDayContext day) =>
+        {
+            cells[day.Date] = day.Bounds;
+            return false;
+        };
+        // 100-DIP columns.
+        using var surface = new SkUiTestSurface(calendar, 700, Height);
+        surface.Frame(0);
+        var cell = cells[Tenth];
+        var all = SKRect.Create(0, 0, 700, Height);
+        // Every red pixel is the tenth's: none in the rows above or below it, nor in the columns beside it.
+        Assert.Equal(RedPixels(surface.Bitmap, all), RedPixels(surface.Bitmap, cell));
+        if (drawn)
+            Assert.True(RedPixels(surface.Bitmap, cell) > 0);
+        else
+            Assert.Equal(0, RedPixels(surface.Bitmap, all));
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public void ScreenReadersReadTheBadgeAfterTheDaysDescription(bool core)

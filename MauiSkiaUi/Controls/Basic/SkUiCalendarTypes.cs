@@ -333,7 +333,10 @@ public sealed class SkUiCalendarDayBadge
     /// </summary>
     public Color? Color { get; init; }
 
-    /// <summary>The font size in DIPs; NaN (the default): the look's marker caption size (<see cref="SkUiLook.CalendarMarkerFontSize"/>).</summary>
+    /// <summary>
+    /// The font size in DIPs; NaN (the default): the look's marker caption size (<see cref="SkUiLook.CalendarMarkerFontSize"/>). A badge
+    /// taller than the day's cell is left out.
+    /// </summary>
     public double FontSize
     {
         get;
