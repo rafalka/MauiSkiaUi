@@ -632,6 +632,20 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
     /// </summary>
     internal virtual IEnumerable<ISkUiView> SkiaChildren => [];
 
+    private double _spikeBackdropRadius;
+    private SKColor _spikeBackdropTint;
+
+    /// <summary>
+    /// SPIKE (1.21 B1): blurs what is drawn behind this view with this blur radius (DIPs; 0: off) and fills
+    /// <paramref name="tint"/> over it. Composite-time: changing it records nothing.
+    /// </summary>
+    internal void SetSpikeBackdrop(double radius, Color? tint)
+    {
+        _spikeBackdropRadius = Math.Max(0, radius);
+        _spikeBackdropTint = tint is null ? SKColors.Transparent : ToSkColor(tint);
+        InvalidateRender(SkUiRenderDirty.Props);
+    }
+
     /// <summary>
     /// Render-thread compositing statistics of this view's surface (standalone roots with a handler; default otherwise).
     /// Intended for diagnostics and benchmarks.
@@ -1332,6 +1346,11 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
         props.ClipToBounds = ClipToBounds;
         OnGetRenderProps(ref props);
         _scrollEffects?.Apply(ref props);
+        if (_spikeBackdropRadius > 0)
+        {
+            props.BackdropSigma = SKMaskFilter.ConvertRadiusToSigma((float)_spikeBackdropRadius);
+            props.BackdropTint = _spikeBackdropTint;
+        }
         if (_effects is { } effects)
         {
             props.ClipPath = effects.GetClipPath(_clip, props.Width, props.Height);

@@ -29,6 +29,11 @@ public enum StressEffects
     /// while nothing scrolls (the drawn layers spin it on the render thread).
     /// </summary>
     Spinner = 128,
+    /// <summary>
+    /// SPIKE (1.21 B1): a bar over the top of the list, on the surface overlay, that blurs the cards scrolling under it
+    /// (radius 20, a translucent white tint). Not part of <see cref="All"/>, so "all" stays comparable with earlier runs.
+    /// </summary>
+    BackdropBar = 256,
     /// <summary>Every feature.</summary>
     All = Gradient | RoundedCorners | ShapedBorder | CardShadow | TextShadow | Clip | Translucent | Spinner
 }
@@ -84,6 +89,19 @@ public static class EffectsStressScene
         return string.Join(" + ", Enum.GetValues<StressEffects>()
             .Where(flag => flag is not (StressEffects.None or StressEffects.All) && effects.HasFlag(flag))
             .Select(flag => flag.ToString()));
+    }
+
+    /// <summary>SPIKE (1.21 B1): the blurred bar <see cref="StressEffects.BackdropBar"/> puts over the list.</summary>
+    public static SkUiView BackdropBar()
+    {
+        var bar = new SkUiBorder
+        {
+            HeightRequest = 88, VerticalOptions = LayoutOptions.Start, InputTransparent = true, StrokeThickness = 0,
+            Padding = new Thickness(16, 0),
+            Content = new SkUiLabel { Text = "Orders", FontSize = 20, FontAttributes = FontAttributes.Bold, TextColor = DemoColors.Ink, VerticalOptions = LayoutOptions.Center }
+        };
+        bar.SetSpikeBackdrop(20, Color.FromRgba(255, 255, 255, 0.55));
+        return bar;
     }
 
     // ---- SkUi* ------------------------------------------------------------------------------------------------

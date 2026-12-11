@@ -17,7 +17,7 @@ public sealed class EffectsStressPage : ContentPage
     private static readonly TimeSpan MatrixScrollDuration = TimeSpan.FromSeconds(4);
     private static readonly StressEffects[] Features =
         [StressEffects.Gradient, StressEffects.RoundedCorners, StressEffects.ShapedBorder, StressEffects.CardShadow,
-         StressEffects.TextShadow, StressEffects.Clip, StressEffects.Translucent, StressEffects.Spinner];
+         StressEffects.TextShadow, StressEffects.Clip, StressEffects.Translucent, StressEffects.Spinner, StressEffects.BackdropBar];
     private static readonly TimeSpan IdleDuration = TimeSpan.FromSeconds(1);
 
     private readonly SkUiEntry _countEntry;
@@ -185,6 +185,7 @@ public sealed class EffectsStressPage : ContentPage
                     StressEffects.TextShadow => "TEXT SHADOW",
                     StressEffects.Clip => "CLIP",
                     StressEffects.Translucent => "ALPHA",
+                    StressEffects.BackdropBar => "BLUR BAR",
                     _ => "SPIN"
                 };
     }
@@ -304,6 +305,8 @@ public sealed class EffectsStressPage : ContentPage
         _nativeScroller = scene as ScrollView;
         _host.Content = scene;
         await WaitForLaidOutAsync(scene).ConfigureAwait(true);
+        if (effects.HasFlag(StressEffects.BackdropBar) && _skUiScroller is { } root)
+            root.SurfaceOverlay.Add(EffectsStressScene.BackdropBar()); // SPIKE (1.21 B1)
         await FlushUiAsync().ConfigureAwait(true);
         await WhenIdleAsync().ConfigureAwait(true);
         firstFrame.Stop();
@@ -515,6 +518,7 @@ public sealed class EffectsStressPage : ContentPage
         StressEffects.Clip => "clip",
         StressEffects.Translucent => "translucent",
         StressEffects.Spinner => "spinner",
+        StressEffects.BackdropBar => "backdrop bar",
         _ => feature.ToString()
     };
 
