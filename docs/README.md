@@ -24,6 +24,7 @@
 | [Architecture](design/Architecture.md) | How SkiaUi works: start here |
 | [Requirements](design/Requirements.md) | Goals, scope, principles, requirement status |
 | [Roadmap](design/Roadmap.md) | What shipped in each release (the latest: 1.20, value inputs, lists and the sheet finished), the backlog and the open device checks |
+| [1.21 plan](design/ImplementationPlan-1.21.md) | The plan for 1.21: backdrop blur and the 1.20 follow-ups (decisions, phases, cut lines) |
 | [Fluent setters in 2.0](design/ImplementationPlan-2.0-FluentSetters.md) | Accepted 2.0 plan: fluent `SetX` as generic extension members, with the pilot's rules, order, tooling and pitfalls |
 | [Review, November 2026](design/Review-2026-11.md) | A review of the architecture, the implementation and the .NET 10 / 11 and C# 14 / 15 feature use at 1.12.0, with ten proposed additions; its work packages are in the [review plan](design/ImplementationPlan-PerformanceAndControls.md) |
 | [Gallery findings, November 2026](design/Review-Gallery-2026-11.md) | What showing SkiaUi next to native controls in the .NET MAUI Gallery found at 1.18.0: fixes (most done in 1.19, D14 of the 1.19 plan; the gallery re-checks on the verification backlog, the rest on the backlog), and demo ideas taken from the gallery |

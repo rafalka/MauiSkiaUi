@@ -1,0 +1,138 @@
+# SkiaUi 1.21 implementation plan: backdrop blur and the 1.20 follow-ups
+
+**Goal:** a small, additive release:
+
+- **Backdrop blur** (review [F10](ImplementationPlan-PerformanceAndControls.md#f10-backdrop-blur)): a frosted panel over drawn content, behind a spike that must hold 50 fps on the Galaxy S9 ([D8 of the review plan](ImplementationPlan-PerformanceAndControls.md#decisions)).
+- **The 1.20 follow-ups:**
+  - the autocomplete's sheet with a field of its own for phones (moved out of 1.20's phase U);
+  - a looping virtual list keeping its realized views across item changes;
+  - scroll bars for feeds and loops (FR-21's last open part);
+  - a converter for MAUI's `SelectionMode` (gallery G5);
+  - an empty optional date or time (gallery G8);
+  - a tint for a button's image;
+  - press feedback on tappable spans;
+  - one fitted text size for a group of labels.
+
+**Status:** proposed 11 December 2026, after 1.20.0. Each decision is agreed before its phase starts. Touch points were surveyed in the code on 11 December 2026 (under each phase); the survey is redone when a phase starts.
+
+## Decisions
+
+- **D1 1.21 scope and cut lines.**
+  - **Scope:** the phases below. No new twin pairs, and no new packages.
+  - **Gate:** phase B ships only if its spike (B1) meets D2's bar. If it doesn't, the spike's numbers go into [Performance.md](../Performance.md#drawing-effects), F10 stays on the backlog, and the rest ships.
+  - **Cut lines:** two steps carry one, and move to 1.22 if the earlier phases run long:
+    - L2, scroll bars for feeds and loops (its design is still open: D5);
+    - T2, the fitted size shared by a group of labels.
+  - **Release:** `1.21.0`.
+- **D2 Backdrop blur.**
+  - **API:** `BackdropBlurRadius` (`double`, DIPs, default `0`: off) and `BackdropTint` (`Color?`, default `null`: none) on `SkUiView` and `SkUiCoreNode`, with fluent setters. Validation: radius at least 0 and finite (`SkUiValidate`). The radius is a blur radius, converted to a sigma the way `SkUiRenderShadow` converts `Shadow.Radius`.
+  - **Composite time:** both live in `SkUiRenderProps` as plain values (`BackdropSigma`, `BackdropTint`), not as native objects. The compositor makes and caches the `SKImageFilter` per render node, keyed by sigma, and disposes it when the node goes or the sigma changes. The UI side then owns nothing native for it, and needs nothing on reset (`ReleaseDrawingResources`). A change marks props dirty only, so a blurred bar never re-records because of what is behind it.
+  - **Drawing:** before the node's body, the compositor:
+    1. clips to the node's shape (its `ClipPath`, else its rounded clip, else its bounds);
+    2. opens a save-layer whose `SKCanvasSaveLayerRec.Backdrop` is the blur (available in SkiaSharp 4.157.0);
+    3. fills the tint;
+    4. draws the body, then restores.
+
+    It sits inside the node's opacity layer and transform, and outside its adornment (badges are not blurred).
+  - **What is blurred:** the drawn content under the node in the same surface, up to the nearest enclosing layer (an ancestor's opacity layer or `ChildrenLayer`, as Skia's backdrop reads only the current layer). Hosted native views and other surfaces are not part of it. The control page says so, with "one or two per screen".
+  - **Fallback:** the tint alone, raised to at least 90 % alpha (the scheme's `DefaultBackground` when no tint is set):
+    - on software surfaces, where a CPU blur every frame is too slow;
+    - when transparency is reduced: a new `SkUiTransparency` (app-wide, shaped like `SkUiMotion`) with `ReduceTransparency` (`bool?`, `null` follows the OS: iOS and Mac Catalyst "Reduce Transparency", Windows "Transparency effects" off, never on Android) and `IsTransparencyReduced`.
+  - **Immediate painter:** `SkUiRenderRecorder.Paint` (snapshots, overlay-mask snapshots, tests) draws the fallback. A snapshot then matches what a reduced-transparency user sees, not the live blur.
+  - **Bar (from the review's D8):** one blurred bar (radius 20) over the effects stress list holds 50 fps on the Galaxy S9 and 60 on the iPhone 8 while scrolling, measured as the 1.14 effect benches were ([Performance.md](../Performance.md#drawing-effects)). Windows GPU surfaces (UI-thread compositing) are measured too, but don't gate.
+- **D3 The autocomplete's sheet for phones.**
+  - **API:** `SuggestionsPresentation` (`SkUiAutoCompletePresentation`: `Dropdown`, the default and 1.20's behavior; `Sheet`; `Auto`, a sheet on phones and the dropdown elsewhere) on `SkUiAutoComplete` and `SkUiCoreAutoComplete`.
+  - **The sheet:** a tap on the field (or typing its first character, by `MinimumPrefixLength`) opens a sheet at its large detent. At its top is a field of its own, with the control's text, placeholder, keyboard and fonts, focused. Under it is the same suggestion list, fed by the same `SkUiAutoCompleteModel`. Choosing closes the sheet and writes the item's text back (`WriteBack`). Closing with free text writes it back when `AllowsFreeText`, and otherwise restores the text from before. The SkUi\* control opens an `SkUiSheet`, the Core control an `SkUiCoreSheet` (both on the shared controller since 1.20).
+  - **Not changed:** a `PopupPresenter` set on the control still wins over the presentation.
+- **D4 A loop's item changes keep its realized views.** `ChangeLoopItems` (`SkUiVirtualStackEngine`) maps each realized slot through the change, as `Normal` mode does: an insertion or removal shifts the slots after it in every copy, a replacement rebinds only that item's views, and a move moves them. Only removed items' views are released. `Reset` keeps releasing everything. The first item that shows stays where it shows, as today.
+- **D5 Scroll bars for feeds and loops (to agree; L2, cut line).** Proposed:
+  - **`Loop`:** the bar maps one round, not the strip. The thumb shows the first visible item's place among the items and jumps to the start as the list wraps. Dragging the thumb scrolls within the current round, the shorter way, as `ScrollToIndex` does. This replaces today's advice to hide the bar.
+  - **`InfiniteFeed`:** the bar maps the loaded items with the engine's estimate, as in `Normal`, but holds its size while more items load, so the thumb moves back instead of jumping.
+  - **The alternative the roadmap named:** a thumb that shows direction and speed (centered at rest, pushed toward the scroll's direction by its velocity). Simpler to draw, but it can't be dragged to a place. Picked here only if the first form turns out wrong on a device.
+  - **Where:** the scroll view asks its content for a bar mapping through an internal interface the virtual stacks implement. `SkUiCoreScrollBar` and the SkUi\* scroller's bar read it. No public interface changes in 1.x.
+- **D6 MAUI's `SelectionMode` in bindings.** A public `SkUiSelectionModeConverter` (`IValueConverter`, with a static `Instance`) maps MAUI's `None` / `Single` / `Multiple` to `SkUiSelectionMode` and back. `SingleDeselect` maps back to `Single`. A cast would be wrong: `Multiple` is 2 in MAUI and 3 in SkiaUi. The migration checker (`skiaui-migrate`) inserts it into bindings whose source is MAUI-typed. [Migration.md](../Migration.md) gains the row. The event argument types stay [held for 2.0](Roadmap.md#held-for-20).
+- **D7 An empty optional date or time.** First check what MAUI 11's `DatePicker` and `TimePicker` show for `null` on iOS, Mac Catalyst, Android and Windows (the gallery saw today's date on Apple).
+  - **If they agree:** match them with an opt-in `NullValueDisplay` (`Placeholder`, the default and today's behavior; `DefaultValue`, which shows `DefaultHighlightedDate` / the time default, greyed as a placeholder) on the date, time and date-time pickers of both layers.
+  - **If they differ:** document SkiaUi's choice and the setting in [Migration.md](../Migration.md) and the migration skill.
+- **D8 A tint for a button's image.** `ImageColor` (`Color?`, default `null`: drawn as it is) on `SkUiButton`, `SkUiImageButton` and their Core twins. It is applied at draw time as an `SrcIn` color filter on the image paint, not as a decode-time `SkUiTintTransformation`, so changing it (or the disabled state's color) never decodes again. A vector source's own `Color` stays the way to tint a file that uses `currentColor`. Disabled buttons draw the tint at the look's disabled opacity, as their text. [Migration.md](../Migration.md) points the toolkit's `IconTintColorBehavior` on a button to it.
+- **D9 Press feedback on tappable spans.**
+  - **Drawing:** a span with a tap recognizer (SkUi\*) or `Tapped` handler (Core) shows a highlight while pressed, a rounded fill over its runs' boxes. The look draws it (`DrawSpanPressHighlight`, the press overlay's color by default), and it is on by default. Spans get `ShowsPressEffect` (`bool`, default `true`) to turn it off.
+  - **Mechanism:** the label keeps the pressed span's index from `SkUiSpanTapGestureRecognizer` and re-records only its content on press and release. The run boxes come from the layout's hit boxes, which span taps already use.
+- **D10 One fitted size for a group of labels (T2, cut line).**
+  - **API:** `SkUiTextFitGroup` (a plain object the app creates and shares), set as `FitGroup` on `SkUiLabel` and `SkUiCoreLabel` (and so on buttons).
+  - **Behavior:** each label in a group fits as today, and the group draws all of them at the smallest scale among them. Fitted text is laid out at its base size and drawn with a canvas scale ([SkUiLabel.md](../controls/SkUiLabel.md)), so a change in the group's scale re-records the members and lays out nothing.
+  - **Lifetime:** the group holds its labels weakly (`SkUiWeakEvent`) and recomputes after measure, once per frame.
+  - **Limit:** only shrink-to-fit takes part; grow and tighten stay per label.
+
+## Phase B: backdrop blur (F10, D2, M)
+
+Touch points: `SkUiRenderProps.cs` (470 lines: the plain props, `LayerBounds`), `SkUiCompositor.cs` (1,249: the node draw around its opacity layer and shadow, about line 880), `SkUiRenderRecorder.cs` (`Paint`, the immediate painter), `SkUiGpuWarmUp.cs`, `SkUiMotion.cs` (the pattern for `SkUiTransparency`), the demo's `EffectsStressPage` (the device measurement). `SkUiCompositor.cs` is large and coordinating: no other package touches it during this phase.
+
+- **B1** Spike on a branch: a hard-coded backdrop save-layer for one bar over `EffectsStressPage`, measured on the Galaxy S9, the iPhone 8 and Windows; numbers into [Performance.md](../Performance.md#drawing-effects). *Stop unless D2's bar holds.*
+- **B2** The two members on both layers, validation, fluent setters, `TwinParityTests`; the props fields; a change marks props dirty only.
+- **B3** The compositor: the cached filter per node, the clip, the backdrop save-layer and the tint; disposal on replace and node removal. *Check:* a `SkUiFrameRenderer` test with a scrolling list under a blurred bar re-records the bar zero times over 60 frames; output pixels under the bar differ from the unblurred content and match a reference blur within a tolerance.
+- **B4** The fallback: software surfaces and `SkUiTransparency` (OS readers per platform, override). *Check:* tests of the fallback's pixels on a raster surface and with the override.
+- **B5** The immediate painter draws the fallback; the GPU warm-up draws one backdrop save-layer, so the first blurred frame compiles nothing.
+- **B6** Bench `backdrop-blur-scroll` (headless: re-records and UI-side cost; added through `TrySet` so older baselines build), gallery page next to the shadows page, control docs in [ControlLook.md](ControlLook.md) and a page section for `SkUiView`, [RenderingPipeline.md](RenderingPipeline.md) (a composite-time effect), changelog.
+
+## Phase L: lists (D4, D5)
+
+Touch points: `SkUiVirtualStackEngine.cs` (2,372 lines; `ChangeLoopItems` at about line 781 releases every view, the item-change paths at lines 850–940 call it), `SkUiCoreScrollBar.cs`, the SkUi\* scroller's bar, `VirtualScrollModeTests`. L1 and L2 both edit the engine: one after the other.
+
+- **L1** Loop item changes keep the realized views (D4, S–M). *Check:* `VirtualScrollModeTests` gain insert / remove / move / replace cases that count views created and released, in both directions and on the Core stack; bench `collection-changes` within noise.
+- **L2** Scroll bars for feeds and loops (D5, M, cut line). *Check:* tests of the thumb's place and size across a wrap, a drag on the thumb in a loop, and a feed loading more; the control page's advice to hide the bar replaced.
+
+## Phase U: the autocomplete's sheet (D3, M)
+
+Touch points: `SkUiAutoComplete`, `SkUiCoreAutoComplete`, `SkUiAutoCompleteController`, `SkUiAutoCompleteModel` (unchanged unless U1 finds otherwise), `SkUiSheet` / `SkUiCoreSheet` and their shared controller.
+
+- **U1** `SuggestionsPresentation` and the idiom check for `Auto`, on both layers.
+- **U2** The sheet's content: its field, the list, writing back and restoring the text, Back and Escape. *Check:* `AutoCompleteTests` cases for choosing, free text kept and refused, closing by the scrim; the leak scenario `AutoCompleteSuggested` run with the sheet presentation.
+- **U3** Gallery: a presentation picker on `AutoCompleteDemoPage`; docs; changelog.
+
+## Phase P: parity (D6, D7, D8, S each)
+
+- **P1** `SkUiSelectionModeConverter` with tests (each value both ways, a binding from a MAUI-typed source), the migration checker's rule, [Migration.md](../Migration.md), the skill's reference.
+- **P2** The MAUI 11 check of D7 on the four platforms, recorded in [Review-Gallery-2026-11.md](Review-Gallery-2026-11.md#g8-empty-optional-date-or-time); then the setting or the docs D7 picks.
+- **P3** `ImageColor` on the buttons of both layers. *Check:* pixel tests (tinted, untinted, disabled), a tint change records again and doesn't load the image again; `TwinParityTests`; gallery: the button page's image options.
+
+## Phase T: text (D9, D10)
+
+Touch points: `SkUiLabel.cs` (`SpanTakesPress`, the span tap wiring), `SkUiCoreSpan.cs`, `SkUiSpanTapGestureRecognizer.cs`, `SkUiRichTextLayout` (run boxes), `SkUiTextFit.cs` (`Helpers`). T1 and T2 both edit the labels: one after the other.
+
+- **T1** Span press feedback (D9, S–M). *Check:* a press on a span re-records that label only and shows the highlight over each of its runs (a span wrapped over two lines, right to left); a press beside it shows nothing; `ShowsPressEffect = false`; both layers.
+- **T2** `SkUiTextFitGroup` (D10, M, cut line). *Check:* three labels of different lengths in a group draw at the smallest one's scale; a text change in one rescales the others without a layout pass; a collected label leaves the group (`MemoryLeakTests` scenario `TextFitGroupShared`).
+
+## Docs, demo and release
+
+Each phase updates:
+
+- **Control pages:** [SkUiAutoComplete.md](../controls/SkUiAutoComplete.md), [SkUiVirtualVerticalStackLayout.md](../controls/SkUiVirtualVerticalStackLayout.md) (scroll modes), [SkUiLabel.md](../controls/SkUiLabel.md) (span feedback, fit groups), the button and date / time picker pages.
+- **Design docs:** [RenderingPipeline.md](RenderingPipeline.md) and [ControlLook.md](ControlLook.md) (backdrop blur), [ScrollingAndCollectionViews.md](ScrollingAndCollectionViews.md) (loop changes, bars), [Accessibility.md](Accessibility.md) (reduce transparency).
+- **Status pages:** [Requirements.md](Requirements.md) (FR-21 done, if L2 ships), [Roadmap.md](Roadmap.md).
+- **Release notes:** the changelog under `## Unreleased`.
+- **Migration:** [Migration.md](../Migration.md) and `plugins/skiaui-migration` (P1, P2, P3).
+- **Demo:** gallery pages marked `ChangedIn` / `Changes` in `ComponentDemos.cs`.
+
+## Order and sizes
+
+| Order | Work | Size | Parallel |
+| --- | --- | --- | --- |
+| 1 | B1 (spike), P1, P2 (the MAUI check) | S, S, S | Yes. B1 needs the phones; P2 needs the four platforms |
+| 2 | B2–B6 (if B1 passes), L1, U, P3, T1 | M, S–M, M, S, S–M | Yes: B alone in the compositor, L1 alone in the engine, T1 alone in the labels |
+| 3 | L2, T2 | M, M | Yes. Cut line: what is not done by the release goes to 1.22 |
+
+`SkUiCompositor.cs`, `SkUiVirtualStackEngine.cs` and `SkUiViewHandler.cs` are large coordinating classes: never two running packages on the same one.
+
+## Not in 1.21
+
+- The charts package (F4), Lottie (F8), the data grid (F9), full SVG.
+- A blurred backdrop that includes hosted native views, or reaches past its surface; animating the blur radius on the render thread.
+- MAUI's own selection types on the collection view, and the Core API changes held for 2.0.
+- A device pass of the [verification backlog](Roadmap.md#verification-backlog). Only phase B's spike needs the phones before it ships. The rest of the new items join the backlog until run.
+
+## Verification
+
+- **Tests and build:** headless suite green on net10.0 and net11.0. The library at 0 warnings (trim and AOT analyzers included).
+- **Benches:** `scripts/bench.sh --baseline HEAD` within noise for phases that touch hot paths: B (every node's draw gains a check), L1 (item changes), T1 (label recording).
+- **Device checks:** B1 on the Galaxy S9, the iPhone 8 and Windows, before phase B goes on. The rest (the blur's look per platform and with reduce transparency, the autocomplete sheet with the soft keyboard and screen readers, the loop's bar under a finger, span feedback under a finger) goes on the verification backlog until run.
