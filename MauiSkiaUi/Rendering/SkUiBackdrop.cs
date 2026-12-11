@@ -54,13 +54,17 @@ internal static class SkUiBackdrop
     /// <summary>What a canvas that does not blur fills inside the shape: the fallback while a blur is set, else the tint.</summary>
     internal static SKColor FillWithoutBlur(SkUiBackdropStyle style) => style.Sigma > 0 ? style.Fallback : style.Tint;
 
-    /// <summary>Clips <paramref name="canvas"/> to the backdrop shape: <paramref name="bounds"/>, rounded by <see cref="SkUiBackdropStyle.CornerRadii"/>.</summary>
-    internal static void ClipToShape(SKCanvas canvas, SKRect bounds, SkUiBackdropStyle style, SKRoundRect scratch, SKPoint[] radii)
+    /// <summary>
+    /// Clips <paramref name="canvas"/> to the backdrop shape: <paramref name="bounds"/>, rounded by <see cref="SkUiBackdropStyle.CornerRadii"/>
+    /// (with <see cref="SKClipOperation.Difference"/>, to what is outside it).
+    /// </summary>
+    internal static void ClipToShape(SKCanvas canvas, SKRect bounds, SkUiBackdropStyle style, SKRoundRect scratch, SKPoint[] radii,
+        SKClipOperation operation = SKClipOperation.Intersect)
     {
         var corners = style.CornerRadii;
         if (corners.TopLeft <= 0 && corners.TopRight <= 0 && corners.BottomRight <= 0 && corners.BottomLeft <= 0)
         {
-            canvas.ClipRect(bounds);
+            canvas.ClipRect(bounds, operation);
             return;
         }
         radii[0] = new SKPoint((float)corners.TopLeft, (float)corners.TopLeft);
@@ -68,7 +72,7 @@ internal static class SkUiBackdrop
         radii[2] = new SKPoint((float)corners.BottomRight, (float)corners.BottomRight);
         radii[3] = new SKPoint((float)corners.BottomLeft, (float)corners.BottomLeft);
         scratch.SetRectRadii(bounds, radii);
-        canvas.ClipRoundRect(scratch, antialias: true);
+        canvas.ClipRoundRect(scratch, operation, antialias: true);
     }
 
     /// <summary>Fills <paramref name="color"/> over what is drawn, inside the backdrop shape (not <see cref="SKCanvas.DrawColor(SKColor, SKBlendMode)"/>'s default <c>Src</c>, which would replace the blur).</summary>

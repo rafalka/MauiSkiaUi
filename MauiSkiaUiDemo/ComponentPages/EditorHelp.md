@@ -821,8 +821,8 @@ mirrored.
 
 ## BackdropBlurDemoPage.Panel opacity
 
-The floating panel's `Opacity`. A view below full opacity still blurs what is behind it: the blurred copy fades with the
-view, and its tint and content are drawn in the view's opacity layer.
+The floating panel's `Opacity`. A view below full opacity still blurs what is behind it, and fades as one group: the blur,
+the tint over it and the content are faded together onto the sharp backdrop, as CSS `backdrop-filter` does.
 
 ## BackdropBlurDemoPage.Reduce transparency
 

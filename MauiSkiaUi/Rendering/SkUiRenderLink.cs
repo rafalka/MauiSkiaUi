@@ -398,15 +398,18 @@ internal readonly record struct SkUiRenderLinkClip(SKRect Rect, float Radius)
         return dx * dx + dy * dy <= Radius * Radius;
     }
 
-    /// <summary>Clips <paramref name="canvas"/> to it; <paramref name="roundRect"/> is reused for rounded corners (no allocation per frame).</summary>
-    public void Apply(SKCanvas canvas, SKRoundRect roundRect)
+    /// <summary>
+    /// Clips <paramref name="canvas"/> to it (with <see cref="SKClipOperation.Difference"/>, to what is outside it);
+    /// <paramref name="roundRect"/> is reused for rounded corners (no allocation per frame).
+    /// </summary>
+    public void Apply(SKCanvas canvas, SKRoundRect roundRect, SKClipOperation operation = SKClipOperation.Intersect)
     {
         if (Radius <= 0)
         {
-            canvas.ClipRect(Rect);
+            canvas.ClipRect(Rect, operation);
             return;
         }
         roundRect.SetRect(Rect, Radius, Radius);
-        canvas.ClipRoundRect(roundRect, antialias: true);
+        canvas.ClipRoundRect(roundRect, operation, antialias: true);
     }
 }

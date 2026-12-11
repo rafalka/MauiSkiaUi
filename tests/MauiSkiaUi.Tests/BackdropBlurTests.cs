@@ -7,8 +7,10 @@ namespace MauiSkiaUi.Tests;
 /// <summary>
 /// Backdrop blur (<see cref="SkUiView.BackdropBlurRadius"/>, <see cref="SkUiCoreNode.BackdropBlurRadius"/>): black and white stripes
 /// scroll under a bar; blurred, they turn grey. Headless canvases are raster, so most tests let the compositor blur on raster as a GPU
-/// canvas does (<see cref="Rendering.SkUiCompositor.BackdropBlursOnRaster"/>). One class: <see cref="SkUiTransparency"/> is app-wide.
+/// canvas does (<see cref="Rendering.SkUiCompositor.BackdropBlursOnRaster"/>). In the global-state collection: a test overrides
+/// <see cref="SkUiTransparency.ReduceTransparency"/>, which every drawn backdrop reads.
 /// </summary>
+[Collection(GlobalStateCollection.Name)]
 public class BackdropBlurTests
 {
     private const int Width = 60;
@@ -197,6 +199,51 @@ public class BackdropBlurTests
         // read that empty layer and leave the stripes as they are).
         foreach (var value in Column(surface.Frame(), Width / 2, 5, BarHeight - 10))
             Assert.InRange(value, 25, 230);
+    }
+
+    [Fact]
+    public void A_translucent_view_fades_its_blur_tint_and_content_as_one_group()
+    {
+        // CSS backdrop-filter: the group (the blur with the tint over it) is faded onto the sharp backdrop once,
+        // result = backdrop × (1 − opacity) + group × opacity. Fading the blur and the tint separately mixes the tint with an
+        // already faded blur instead: with a half red tint at half opacity the green channel over a black stripe is then 0.375 × the
+        // blur instead of 0.25 ×, about 16 levels off.
+        const float Opacity = 0.5f;
+        const int Tolerance = 3; // 8-bit rounding of two layers
+        var bar = new SkUiBox();
+        bar.SetBackdropBlurRadius(10).SetBackdropTint(Colors.Red.WithAlpha(0.5f));
+        var (root, _) = Scene(bar);
+        using var surface = Surface(root);
+        var group = surface.Frame().Copy(); // opaque stripes blurred: at full opacity the frame is the group itself
+        bar.Opacity = 0;
+        var backdrop = surface.Frame(16).Copy();
+        bar.Opacity = Opacity;
+        var faded = surface.Frame(16);
+        for (var y = 5; y < BarHeight - 5; y++)
+        {
+            var (b, g, actual) = (backdrop.GetPixel(Width / 2, y), group.GetPixel(Width / 2, y), faded.GetPixel(Width / 2, y));
+            Assert.InRange(actual.Red, Expected(b.Red, g.Red) - Tolerance, Expected(b.Red, g.Red) + Tolerance);
+            Assert.InRange(actual.Green, Expected(b.Green, g.Green) - Tolerance, Expected(b.Green, g.Green) + Tolerance);
+        }
+        group.Dispose();
+        backdrop.Dispose();
+
+        static int Expected(byte backdrop, byte group) => (int)Math.Round(backdrop * (1 - Opacity) + group * Opacity);
+    }
+
+    [Fact]
+    public void A_translucent_view_keeps_the_blur_inside_its_rounded_shape()
+    {
+        // The faded group starts as the blurred backdrop on the view's whole bounds; outside its rounded corners that is cleared.
+        var bar = new SkUiBorder { Opacity = 0.5, StrokeThickness = 0, StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 20 } };
+        bar.SetBackdropBlurRadius(10).SetBackdropTint(Colors.Red);
+        var (root, _) = Scene(bar);
+        using var surface = Surface(root);
+        var bitmap = surface.Frame();
+        Assert.True(bitmap.GetPixel(Width / 2, BarHeight / 2).Red > 200); // inside: half red over the stripes
+        var corner = bitmap.GetPixel(1, 1);
+        Assert.Equal(corner.Red, corner.Green); // outside the corner: the sharp stripes only, no red, no blur
+        Assert.True(corner.Red is 0 or 255, corner.ToString());
     }
 
     [Fact]

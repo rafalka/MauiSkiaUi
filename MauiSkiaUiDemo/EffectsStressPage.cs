@@ -127,7 +127,11 @@ public sealed class EffectsStressPage : ContentPage
         _chrome = new StressPageChrome(this, "Effects stress", about, configuration, StatusChips, () => _ = RunExclusiveAsync(BuildSelectedAsync), "EffectsStress");
         _countEntry.TextChanged += (_, _) => _chrome.RefreshChips();
         _hwAcceleration.CheckedChanged += (_, _) => _chrome.RefreshChips();
-        _layerPicker.SelectedIndexChanged += (_, _) => _chrome.RefreshChips();
+        _layerPicker.SelectedIndexChanged += (_, _) =>
+        {
+            UpdateFeatureAvailability();
+            _chrome.RefreshChips();
+        };
         _scrollPicker.SelectedIndexChanged += (_, _) => _chrome.RefreshChips();
         foreach (var box in _featureBoxes.Values)
             box.CheckedChanged += (_, _) => _chrome.RefreshChips();
@@ -199,8 +203,23 @@ public sealed class EffectsStressPage : ContentPage
 
     private bool UiThreadScroll => _scrollPicker.SelectedIndex == 1;
 
-    private StressEffects SelectedEffects =>
-        _featureBoxes.Where(pair => pair.Value.IsChecked).Aggregate(StressEffects.None, (effects, pair) => effects | pair.Key);
+    private StressEffects SelectedEffects => _featureBoxes
+        .Where(pair => pair.Value.IsChecked && IsAvailable(pair.Key, SelectedLayer))
+        .Aggregate(StressEffects.None, (effects, pair) => effects | pair.Key);
+
+    /// <summary>
+    /// Whether a feature is drawn on a layer: the backdrop bar only on the drawn layers (native MAUI has no backdrop blur), so a
+    /// native run or matrix row never claims a blur it does not draw.
+    /// </summary>
+    private static bool IsAvailable(StressEffects feature, EffectsStressLayer layer) =>
+        feature != StressEffects.BackdropBar || layer != EffectsStressLayer.NativeMaui;
+
+    /// <summary>Disables the switches of features the selected layer does not draw.</summary>
+    private void UpdateFeatureAvailability()
+    {
+        foreach (var (feature, box) in _featureBoxes)
+            box.IsEnabled = IsAvailable(feature, SelectedLayer);
+    }
 
     /// <summary>The card count to run with; normalizes the entry's text.</summary>
     private int CardCount
@@ -265,7 +284,7 @@ public sealed class EffectsStressPage : ContentPage
         var layer = SelectedLayer;
         var count = CardCount;
         var hw = _hwAcceleration.IsChecked;
-        StressEffects[] configurations = [StressEffects.None, .. Features, StressEffects.All];
+        StressEffects[] configurations = [StressEffects.None, .. Features.Where(feature => IsAvailable(feature, layer)), StressEffects.All];
         var rows = new List<(StressEffects Effects, BuildResult Build, ScrollResult? Scroll)>();
         // Warm-up, not reported: JIT, font and shader caches would otherwise be charged to the baseline.
         _chrome.SetStatus("Matrix: warming up…");
