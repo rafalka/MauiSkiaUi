@@ -49,6 +49,7 @@ node.Tapped += (_, _) => { /* opt-in tap */ };
 | `ColorScheme` | A color scheme for the view and its drawn descendants instead of `SkUiColorScheme.Current`: a light card in a dark page ([ColorScheme.md](../design/ColorScheme.md#per-tree-schemes)); Core nodes: `SetColorScheme` |
 | `EffectiveLook` / `EffectiveColorScheme`, `OnEffectiveLookChanged` | The look and scheme the view draws with (its own, an ancestor's or the app's), and a protected hook called when they may have changed: for controls that build child views or values from them |
 | `ShowsPressEffect` | Draws the look's press feedback (dim or ripple) over the view and its children while pressed, clipped to its rounded shape; for cards and composite buttons with a `Tapped` / `TappedCommand` handler ([transitions](../design/ControlLook.md#state-change-transitions-fr-26)) |
+| `BackdropBlurRadius`, `BackdropTint` | Blur what is drawn behind the view, inside its rounded shape, and fill a tint over the blur ([Backdrop blur](#backdrop-blur)); `0` / `null` by default. Composited; a nearly opaque fill on software surfaces and with reduced transparency (`SkUiTransparency`). Core: `SetBackdropBlurRadius`, `SetBackdropTint`. SkiaUi extension (1.21) |
 | `PressedScale` | The scale the view and its children shrink to while pressed (0.97 for a card), about the anchor, with the look's press and release transitions; `-1` (default): the look's `PressedScale` (1, none, in the built-in looks). Shown whenever the view is pressed, with or without `ShowsPressEffect`, on top of its overlay or fade; composited (no re-record), multiplies `Scale`; none with reduced motion. Core: `SetPressedScale`. SkiaUi extension (1.18) |
 | `HitSlop` / `MinimumTouchTargetSize` | Grow the area the view is pressed in (DIPs per side; the smallest size it is pressed in, 44 or 48), not its layout or drawing. A slop takes the press where nothing, or only a container of the view (its row, a scroller), is under the finger; an exact hit on another view wins, its containers' clips cut it, the nearest of two wins. Taps released inside it count; screen readers' frame grows with it. Core: `SetHitSlop`, `SetMinimumTouchTargetSize`. SkiaUi extension (1.18) |
 | `PressFeedback` | How `ShowsPressEffect` shows the press: `Overlay` (default, the look's dim or ripple) or `Fade`: the view and its children fade to the look's `PressedContentOpacity` (0.4), as iOS icon buttons do, which shows on dark content (a dark glyph) where the dark tint hardly does. Composited: the fade's frames re-record nothing, and it multiplies `Opacity`. SkiaUi extension |
@@ -126,6 +127,27 @@ MAUI's `Background`, `Shadow` and `Clip` work on every drawn view, so MAUI XAML 
 - **Composite-time:** shadows and clips are render-node properties, applied when compositing. Moving, scrolling, fading or transforming a shadowed or clipped view (`TranslationX`, `AnimateAsync`, a scroll fling) records nothing and blurs nothing again; editing the shadow or the clip redraws it without recording the view's content.
 - Core nodes have the same three: `SetBackground(Paint)`, `SetShadow(IShadow)` (e.g. `SkUiCoreShadow`), `SetClip(IShape)` ([SkUiCore.md](SkUiCore.md#backgrounds-shadows-and-clips)).
 - Not drawn: image paints (MAUI's `ImageBrush` is internal); shape-aware hit-testing stays opt-in for later.
+
+## Backdrop blur
+
+`BackdropBlurRadius` (DIPs, default `0`: off) blurs what is drawn behind the view, inside its shape: a frosted bar over a scrolling list, or a panel over a photo. `BackdropTint` (`null` by default) fills a usually translucent color over the blur, under the view's own background and content. Both are SkiaUi extensions (1.21) on every drawn view; Core nodes have `SetBackdropBlurRadius` and `SetBackdropTint`.
+
+```xml
+<Grid>
+  <sk:SkUiScrollView> … </sk:SkUiScrollView>
+  <sk:SkUiBorder VerticalOptions="Start" HeightRequest="64" StrokeThickness="0"
+                 BackdropBlurRadius="20" BackdropTint="#8CFFFFFF">
+    <sk:SkUiLabel Text="Orders" FontSize="20" FontAttributes="Bold" />
+  </sk:SkUiBorder>
+</Grid>
+```
+
+- **Shape:** the view's bounds, rounded where the view has rounded corners (a border's `CornerRadius` or rounded-rectangle `StrokeShape`, a box's, a label's or button's chrome: the corners its press effect uses), and inside its `Clip`. Other shapes (an `Ellipse`, `Path` or `Polygon` `StrokeShape`) are not followed: give the view a matching `Clip` (an `EllipseGeometry` for a round button).
+- **What is blurred:** the drawn content under the view in the same surface (the `SkUiContentView` or drawn layout the view is in, its surface overlay included), up to the nearest ancestor drawn in a layer of its own (one with `Opacity` below 1). Hosted native views (`SkUiMauiContentView`) and other surfaces are not part of it. A view below full opacity still blurs, and fades as one group: the blur, its tint and the view's content are faded together onto the sharp backdrop (as CSS `backdrop-filter`).
+- **Composite-time:** the blur is drawn by the compositor each frame from what is already drawn, so content scrolling or changing behind the view records nothing, and changing the radius or tint re-records nothing either.
+- **Cost:** about what an opacity layer on every card of a list costs (2–4 ms per frame on a Galaxy S9; [Performance.md](../Performance.md#backdrop-blur-121-spike)). Keep to one or two on a screen.
+- **Fallback:** software surfaces (`HwAccelerated` off, and snapshots) and apps whose user reduced transparency (`SkUiTransparency`: iOS and Mac Catalyst "Reduce Transparency", Windows "Transparency effects" off; `SkUiTransparency.ReduceTransparency` overrides it) draw a nearly opaque fill instead: the tint at 90 % opacity or more, else the color scheme's `DefaultBackground` at 90 %.
+- Gallery: **Backdrop blur** (`BackdropBlurDemoPage`).
 
 ## Scroll-linked effects
 

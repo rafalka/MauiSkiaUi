@@ -161,6 +161,13 @@ internal record struct SkUiRenderProps
     /// </summary>
     public SKRect AdornmentBounds;
 
+    /// <summary>
+    /// The node's backdrop blur (<c>BackdropBlurRadius</c>, <c>BackdropTint</c>): null for nodes without one, so the props of
+    /// every other node grow by one reference only. Immutable and managed (the compositor makes and caches the blur filter,
+    /// <see cref="SkUiRenderNode.BackdropFilter"/>); the view reuses it while its values stay the same.
+    /// </summary>
+    public SkUiBackdropStyle? Backdrop;
+
     public static SkUiRenderProps Default => new()
     {
         ScaleX = 1, ScaleY = 1, AnchorX = 0.5f, AnchorY = 0.5f, Opacity = 1, PressOpacity = 1, PressScale = 1, IsVisible = true, ClipToBounds = true,

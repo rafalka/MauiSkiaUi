@@ -13,6 +13,17 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 
 ## Unreleased
 
+### New features
+
+- **Backdrop blur (1.21 B):** `BackdropBlurRadius` and `BackdropTint` on every drawn view (`SetBackdropBlurRadius`, `SetBackdropTint`) and Core node blur what is drawn behind it, inside its rounded shape: frosted bars and panels over scrolling content. See [SkUiView](docs/controls/SkUiView.md#backdrop-blur).
+  - Drawn by the compositor from what is already drawn: content scrolling behind the view records nothing. One blurred bar over a 400-card list keeps the Galaxy S9 at 58–60 fps ([Performance.md](docs/Performance.md#backdrop-blur-121-spike)).
+  - Software surfaces, snapshots and reduced transparency draw a nearly opaque fill instead. `SkUiTransparency` follows iOS / Mac Catalyst "Reduce Transparency" and Windows "Transparency effects", and `ReduceTransparency` overrides it.
+  - Gallery: the Backdrop blur page; the Effects stress page's backdrop bar; bench scenario `backdrop-blur-scroll`.
+
+### Other
+
+- **Demo:** "New in" shows the release in development: the next minor after a stable version, or the prerelease line's own. It used to show the last published release until the next one shipped.
+
 ## 1.20.0
 
 ### New features

@@ -208,6 +208,8 @@ internal static class SkUiImmediatePainter
     [ThreadStatic] private static SKPaint? _shadowPaint;
     [ThreadStatic] private static SKPaint? _drawablePaint;
     [ThreadStatic] private static SKRoundRect? _clipRoundRect;
+    [ThreadStatic] private static SKRoundRect? _backdropRoundRect;
+    [ThreadStatic] private static SKPoint[]? _backdropRadii;
     [ThreadStatic] private static SKMatrix _surface;
     [ThreadStatic] private static SKMatrix _space;
     [ThreadStatic] private static List<ISkUiRenderable>? _children;
@@ -319,6 +321,9 @@ internal static class SkUiImmediatePainter
                 canvas.ClipRect(props.Bounds);
             if (props.ClipPath is { } clipPath)
                 canvas.ClipPath(clipPath, antialias: true);
+            // A still picture does not blur what is behind it: the fill that stands in for the blur and its tint, as software surfaces draw.
+            if (props.Backdrop is { } backdrop && SkUiBackdrop.FillWithoutBlur(backdrop) is { Alpha: > 0 } fill)
+                SkUiBackdrop.Fill(canvas, props.Bounds, backdrop, fill, _backdropRoundRect ??= new SKRoundRect(), _backdropRadii ??= new SKPoint[4]);
             using (SkUiLookScope.Enter(node))
                 node.RecordContent(canvas);
             var layer = props.ChildrenLayer ? canvas.SaveLayer(props.Bounds, null) : -1;

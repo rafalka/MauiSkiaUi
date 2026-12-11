@@ -9,7 +9,8 @@ namespace MauiSkiaUiSamples.Samples.Controls;
 /// a toolbar (and grows when the page is pulled down), a title that moves and shrinks into the toolbar, a toolbar that fades
 /// in with a reading-progress line, section chips that stick under it, a carousel whose pictures move inside their cards,
 /// itinerary days that slide in as they scroll into view, a banner with its own parallax, a bottom bar and an extended
-/// Book button that get out of the way while you read, and a back-to-top button that appears further down.
+/// Book button that get out of the way while you read, and a back-to-top button that appears further down. The sticky chips
+/// and the bottom bar are frosted: they blur the page scrolling under them (<see cref="SkUiView.BackdropBlurRadius"/>).
 /// <para>
 /// Every effect is evaluated on the render thread in the frame that draws the scroll position: nothing lags the content
 /// during a fling and nothing is recorded again while the page scrolls. The views keep their layout; effects move, scale,
@@ -23,7 +24,7 @@ public sealed class TripScrollEffectsSample : SamplePage, ISample
         SampleSection.Controls,
         Title: "Scroll effects",
         Summary: "A trip's page whose header, title, toolbar, chips, pictures, cards and buttons follow the scroll: " +
-            "collapsing, parallax in layers, sticky chips, slide-in cards and bars that hide while you read.",
+            "collapsing, parallax in layers, frosted sticky chips, slide-in cards and bars that hide while you read.",
         HowTo:
         [
             "Put the scroller first in a grid and the parts that react to it over it (header, toolbar, chips, bars).",
@@ -33,7 +34,9 @@ public sealed class TripScrollEffectsSample : SamplePage, ISample
                 "`TranslationY` effects: a clip also clips the view's children.",
             "For bars that hide while you scroll down and come back when you scroll up, share one `SkUiScrollReveal` " +
                 "between their effects (`Reveal`): `From` is the shown value, `To` the hidden one.",
-            "Set ranges that depend on the layout (a section's position, the end of the page) when the layout is known."
+            "Set ranges that depend on the layout (a section's position, the end of the page) when the layout is known.",
+            "Frost a bar over the content: no background, `BackdropBlurRadius` (20 to 30) and a translucent `BackdropTint` " +
+                "in the page's color."
         ],
         ThingsToKnow:
         [
@@ -43,7 +46,9 @@ public sealed class TripScrollEffectsSample : SamplePage, ISample
             "A view faded to 0 or clipped away takes no taps and is hidden from screen readers.",
             "Under reduced motion fades and clips still run, while parallax and scaling hold `From`. The days' slide-in " +
                 "runs its range backwards so that `From` is where they end up.",
-            "Effects never change layout: the content leaves room for the header with its own top padding."
+            "Effects never change layout: the content leaves room for the header with its own top padding.",
+            "The blur is composited too: it follows the chips and the sliding bar without recording anything. With reduced " +
+                "transparency, and on software surfaces, the frosted views draw a nearly opaque fill instead."
         ]);
 
     private const double Hero = 320;
@@ -53,6 +58,7 @@ public sealed class TripScrollEffectsSample : SamplePage, ISample
     private const double BottomBar = 72;
     private const double CardWidth = 220;
     private const double CardGap = 12;
+    private const double Frost = 24; // backdrop blur radius of the chips and the bottom bar
 
     private static readonly Color Night = Color.FromArgb("#0B3B4A");
     private static readonly Color Dusk = Color.FromArgb("#F59E8B");
@@ -400,7 +406,8 @@ public sealed class TripScrollEffectsSample : SamplePage, ISample
         divider.AddScrollEffect(dividerFade);
         var chips = new SkUiContentView
         {
-            HeightRequest = ChipsHeight, BackgroundColor = SampleColors.Page, ZIndex = 1,
+            // Frosted: the rows that scroll under them are drawn first (ZIndex), so the blur reads them.
+            HeightRequest = ChipsHeight, BackdropBlurRadius = Frost, BackdropTint = SampleColors.Page.WithAlpha(0.72f), ZIndex = 1,
             Content = new SkUiGrid { Children = { row, divider } }
         };
         var hold = new SkUiScrollEffect { Property = SkUiScrollEffectProperty.TranslationY, Source = _scroll };
@@ -418,12 +425,13 @@ public sealed class TripScrollEffectsSample : SamplePage, ISample
 
     #region Bars and buttons
 
-    /// <summary>The price bar: slides out while you scroll down, back when you scroll up (the shared reveal).</summary>
+    /// <summary>The frosted price bar: slides out while you scroll down, back when you scroll up (the shared reveal).</summary>
     private SkUiContentView BottomSummary()
     {
         var bar = new SkUiContentView
         {
-            HeightRequest = BottomBar, VerticalOptions = LayoutOptions.End, BackgroundColor = SampleColors.Surface, Padding = new Thickness(20, 0),
+            HeightRequest = BottomBar, VerticalOptions = LayoutOptions.End, Padding = new Thickness(20, 0),
+            BackdropBlurRadius = Frost, BackdropTint = SampleColors.Surface.WithAlpha(0.72f),
             Shadow = new Shadow { Brush = Colors.Black, Opacity = 0.12f, Radius = 10, Offset = new Point(0, -2) },
             Content = new SkUiVerticalStackLayout
             {

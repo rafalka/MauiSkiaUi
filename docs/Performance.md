@@ -115,6 +115,24 @@ In brackets: 21 October, before borders with the same outline shared their conte
 - **Defer expensive panes** (other tabs, hidden or collapsed sections): `SkUiContentView ContentLoading="WhenShown"` with a `ContentTemplate` creates a pane only when it is first shown (optionally after a delay, so tabs passed through are not created) ([SkUiContentView.md](controls/SkUiContentView.md#loading-content-when-shown)).
 - Check on the slowest device you support. The iPhone 8 absorbs every single effect; the S9 shows where the limits are.
 
+### Backdrop blur (1.21 spike)
+
+Step B1 of the [1.21 plan](design/ImplementationPlan-1.21.md#phase-b-backdrop-blur-f10-d2-m), 11 December 2026: a hard-coded backdrop blur in the compositor (an empty save-layer whose `SKCanvasSaveLayerRec.Backdrop` is a blur, then a tint drawn over it), on branch `spike/1.21-backdrop-blur`. The Effects stress page's **backdrop bar** puts one 88 DIP bar over the top of the 400-card list, on the surface overlay: blur radius 20 (sigma 12 DIPs, about 46 px on the S9), 55 % white tint, a bold title. The cards are the baseline ones. Matrix runs, Release builds, net11 (MAUI 11.0.10, SkiaSharp 4.157.0), render-thread scroll; each launch warms up first.
+
+| Run | Baseline | Backdrop bar | Translucent cards (for comparison) |
+| --- | --- | --- | --- |
+| Galaxy S9, SkUi\*, first build (the tint replaced the blur) | 3.0 ms · 60 fps | 6.3 ms · 60 fps | 5.5 ms · 59 fps |
+| Galaxy S9, SkUi\*, launch 1 | 2.0 ms · 60 fps | 6.2 ms · 58 fps | 6.2 ms · 58 fps |
+| Galaxy S9, SkUi\*, launch 2 | 3.0 ms · 61 fps | 6.2 ms · 59 fps | 6.0 ms · 59 fps |
+| Galaxy S9, Core | 4.4 ms · 59 fps | 6.8 ms · 58 fps | 4.8 ms · 61 fps |
+| Mac Catalyst (Apple silicon), SkUi\* | 1.9 ms · 58 fps | 3.2 ms · 60 fps | 2.9 ms · 60 fps |
+
+- **One blurred bar costs about as much as an opacity layer on every card:** 2–4 ms more render time per frame on the S9, and the frame rate stays at 58–60 fps, well above the 50 fps the [review plan's D8](design/ImplementationPlan-PerformanceAndControls.md#decisions) asks for. Render time is the render thread's CPU time and doesn't include the GPU's work, so the frame rate is the number that decides.
+- **Nothing re-records while scrolling** (`recorded=0` in every run): the blur reads what is already drawn, each frame.
+- **Checked on screen** on the S9 and on Mac Catalyst (Metal): the avatars and text show through the bar, blurred, and move with the scroll.
+- **Found:** `SKCanvas.DrawColor` blends with `Src` by default, so the first build's tint replaced the blur instead of drawing over it (the first row measured that build: the same cost, without the visible blur). Fixed with `SrcOver`; a headless test covers it.
+- **Not measured:** the iPhone 8 (skipped on 11 December 2026) and Windows GPU surfaces (UI-thread compositing). Several bars, a full-screen blur and the software fallback were not tried.
+
 ## Vector icons
 
 **Eight 24 dp gear icons** (45 to 73 path verbs each), as `.svg` files drawn by the [reader](controls/SkUiImage.md), as PNGs of the screen's pixels (what a `MauiImage` is) recolored with a tint, and as font glyphs. Measured on 5 November 2026 with `scripts/bench.sh` on the same two phones, Release builds, SDK 10.0.402, MAUI 10.0.120, SkiaSharp 4.154.0.

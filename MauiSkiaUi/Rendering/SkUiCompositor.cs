@@ -33,6 +33,12 @@ internal sealed class SkUiRenderNode
     /// <summary>Raster of the content shadow and what it was made from (see <see cref="SkUiCompositor"/>).</summary>
     internal SkUiShadowCache? ShadowCache;
 
+    /// <summary>The backdrop blur made for <see cref="BackdropFilterSigma"/> (<see cref="SkUiBackdropStyle.Sigma"/>); disposed with the node.</summary>
+    internal SKImageFilter? BackdropFilter;
+
+    /// <summary>The sigma <see cref="BackdropFilter"/> was made for.</summary>
+    internal float BackdropFilterSigma;
+
     /// <summary>
     /// The scroll corrections applied to this node's offset so far (anchoring: rows inserted above move the offset, not the
     /// list), so a scroll-direction reveal (<see cref="SkUiRenderReveal"/>) can tell them from scrolling.
@@ -201,6 +207,8 @@ internal sealed class SkUiCompositor : IDisposable
     /// <summary>Reused for rounded scroll-linked clips and the shadows that follow them (no native object per frame).</summary>
     private readonly SKRoundRect _clipRoundRect = new();
     private readonly SKPaint _drawablePaint = new();
+    private readonly SKRoundRect _backdropRoundRect = new();
+    private readonly SKPoint[] _backdropRadii = new SKPoint[4];
     private readonly List<SkUiRenderNode> _removed = [];
     private readonly List<SkUiRenderAnimation> _animations = [];
     private List<SkUiRenderBatch> _pending = [];
@@ -304,6 +312,14 @@ internal sealed class SkUiCompositor : IDisposable
 
     /// <summary>This frame draws text shadows from their glyphs (a GPU canvas, or <see cref="GlyphShadowsOnRaster"/>).</summary>
     private bool _glyphShadows;
+
+    /// <summary>
+    /// Whether backdrops are blurred on a raster canvas too (tests). By default only GPU canvases blur them: a raster canvas would blur
+    /// on the CPU every frame, so software surfaces draw the fallback fill (<see cref="SkUiBackdropStyle.Fallback"/>) instead.
+    /// </summary>
+    internal bool BackdropBlursOnRaster { get; set; }
+
+    private bool _backdropBlurs;
 
     private long _statFrames;
     private long _statTicks;
@@ -469,6 +485,7 @@ internal sealed class SkUiCompositor : IDisposable
             _rasterizePending = false;
             _rasterizedThisFrame = 0;
             _glyphShadows = GlyphShadowsOnRaster || canvas.Context is not null;
+            _backdropBlurs = BackdropBlursOnRaster || canvas.Context is not null;
             if (_root is { } root && _rootWidth > 0 && _rootHeight > 0 && pixelWidth > 0 && pixelHeight > 0)
             {
                 var save = canvas.Save();
@@ -722,7 +739,8 @@ internal sealed class SkUiCompositor : IDisposable
         || a.ContentSpinPeriod != b.ContentSpinPeriod || a.ContentSlidePeriod != b.ContentSlidePeriod
         || a.ContentSlideDistance != b.ContentSlideDistance || !ReferenceEquals(a.ContentClipPath, b.ContentClipPath)
         || a.Overflow != b.Overflow || a.ChildrenLayer != b.ChildrenLayer || !ReferenceEquals(a.Drawable, b.Drawable)
-        || a.DrawableSpace != b.DrawableSpace;
+        || a.DrawableSpace != b.DrawableSpace
+        || !Equals(a.Backdrop, b.Backdrop); // its tint or fallback is filled with the body (a content shadow is drawn from it)
 
     /// <summary>Children offsets and scales change how the animated node draws its children; the other properties only its place.</summary>
     private const int BodyAnimatedMask = (1 << (int)SkUiRenderProperty.ChildrenOffsetX) | (1 << (int)SkUiRenderProperty.ChildrenOffsetY)
@@ -876,10 +894,32 @@ internal sealed class SkUiCompositor : IDisposable
             canvas.RestoreToCount(save);
             return;
         }
+        var backdrop = _backdropBlurs ? props.Backdrop : null;
+        if (backdrop is not { Sigma: > 0 })
+        {
+            backdrop = null;
+            if (node.BackdropFilter is not null)
+                DisposeBackdropFilter(node);
+        }
         if (opacity < 1)
         {
+            // A blurred node fades as one group (CSS backdrop-filter): its opacity layer starts as the blurred backdrop, inside
+            // the node's shape and clips, and the tint, shadow and body are drawn into it before it is faded onto the parent.
             _layerPaint.Color = SKColors.White.WithAlpha((byte)(255 * opacity));
-            canvas.SaveLayer(props.LayerBounds, _layerPaint);
+            if (backdrop is null)
+            {
+                canvas.SaveLayer(props.LayerBounds, _layerPaint);
+            }
+            else
+            {
+                canvas.SaveLayer(new SKCanvasSaveLayerRec { Bounds = props.LayerBounds, Paint = _layerPaint, Backdrop = BackdropFilter(node, backdrop) });
+                KeepBackdropInside(canvas, props, backdrop, clipped, clip);
+            }
+        }
+        else if (backdrop is not null)
+        {
+            // Opaque: the blurred copy straight onto the parent; the tint and body follow over it, as they would in one group.
+            DrawBackdropBlur(canvas, node, backdrop, clipped, clip);
         }
         if (props.Shadow is { } shadow)
         {
@@ -1024,6 +1064,72 @@ internal sealed class SkUiCompositor : IDisposable
         });
     }
 
+    /// <summary>
+    /// Blurs what is already drawn under the node's backdrop shape (<see cref="SkUiBackdrop.ClipToShape"/>, inside its clip and its
+    /// scroll-linked clip) in the current layer, for a node at full opacity: an empty save-layer whose backdrop is the blur, restored
+    /// at once, composites the blurred copy. The tint is drawn later, with the body (<see cref="DrawBody"/>).
+    /// </summary>
+    private void DrawBackdropBlur(SKCanvas canvas, SkUiRenderNode node, SkUiBackdropStyle backdrop, bool clipped, in SkUiRenderLinkClip clip)
+    {
+        ref readonly var props = ref node.Props;
+        var save = canvas.Save();
+        if (clipped)
+            clip.Apply(canvas, _clipRoundRect);
+        if (props.ClipPath is { } clipPath)
+            canvas.ClipPath(clipPath, antialias: true);
+        SkUiBackdrop.ClipToShape(canvas, props.Bounds, backdrop, _backdropRoundRect, _backdropRadii);
+        canvas.SaveLayer(new SKCanvasSaveLayerRec { Bounds = props.Bounds, Backdrop = BackdropFilter(node, backdrop) });
+        canvas.Restore();
+        canvas.RestoreToCount(save);
+    }
+
+    /// <summary>
+    /// In a fading node's opacity layer, which its backdrop started as the blurred backdrop on its whole bounds: clears what lies
+    /// outside the backdrop's shape, the node's clip path or its scroll-linked clip (outside any one of them is outside their
+    /// intersection), so the blur stays where it would be drawn at full opacity while the body may still draw beyond it.
+    /// </summary>
+    private void KeepBackdropInside(SKCanvas canvas, in SkUiRenderProps props, SkUiBackdropStyle backdrop, bool clipped, in SkUiRenderLinkClip clip)
+    {
+        var save = canvas.Save();
+        SkUiBackdrop.ClipToShape(canvas, props.Bounds, backdrop, _backdropRoundRect, _backdropRadii, SKClipOperation.Difference);
+        canvas.DrawColor(SKColors.Transparent, SKBlendMode.Src);
+        canvas.RestoreToCount(save);
+        if (props.ClipPath is { } clipPath)
+        {
+            canvas.Save();
+            canvas.ClipPath(clipPath, SKClipOperation.Difference, antialias: true);
+            canvas.DrawColor(SKColors.Transparent, SKBlendMode.Src);
+            canvas.RestoreToCount(save);
+        }
+        if (clipped)
+        {
+            canvas.Save();
+            clip.Apply(canvas, _clipRoundRect, SKClipOperation.Difference);
+            canvas.DrawColor(SKColors.Transparent, SKBlendMode.Src);
+            canvas.RestoreToCount(save);
+        }
+    }
+
+    /// <summary>The node's blur filter for <paramref name="backdrop"/>'s sigma, made again only when the sigma changes.</summary>
+    private static SKImageFilter BackdropFilter(SkUiRenderNode node, SkUiBackdropStyle backdrop)
+    {
+        var sigma = backdrop.Sigma;
+        // Exact compare: a cache key, the sigma the filter was made for.
+        if (node.BackdropFilter is null || node.BackdropFilterSigma != sigma)
+        {
+            node.BackdropFilter?.Dispose();
+            node.BackdropFilter = SKImageFilter.CreateBlur(sigma, sigma, SKShaderTileMode.Clamp);
+            node.BackdropFilterSigma = sigma;
+        }
+        return node.BackdropFilter;
+    }
+
+    private static void DisposeBackdropFilter(SkUiRenderNode node)
+    {
+        node.BackdropFilter?.Dispose();
+        node.BackdropFilter = null;
+    }
+
     private static void DisposeShadowCache(SkUiRenderNode node)
     {
         node.ShadowCache?.Dispose();
@@ -1042,6 +1148,13 @@ internal sealed class SkUiCompositor : IDisposable
             canvas.ClipRect(props.Bounds);
         if (props.ClipPath is { } clipPath)
             canvas.ClipPath(clipPath, antialias: true);
+        if (props.Backdrop is { } backdrop)
+        {
+            // Over the blur its tint; where nothing was blurred (a raster canvas, reduced transparency) the fill that stands in for both.
+            var fill = backdrop.Sigma > 0 && _backdropBlurs ? backdrop.Tint : SkUiBackdrop.FillWithoutBlur(backdrop);
+            if (fill.Alpha > 0)
+                SkUiBackdrop.Fill(canvas, props.Bounds, backdrop, fill, _backdropRoundRect, _backdropRadii);
+        }
         if (node.Before is { } before)
         {
             if (props.ContentSpinPeriod > 0)
@@ -1202,6 +1315,7 @@ internal sealed class SkUiCompositor : IDisposable
         node.Before = node.After = node.Adornment = null;
         ReleaseEffects(node.Props);
         DisposeShadowCache(node);
+        DisposeBackdropFilter(node);
         foreach (var child in node.Children)
             if (ReferenceEquals(child.Parent, node))
             {
@@ -1244,6 +1358,7 @@ internal sealed class SkUiCompositor : IDisposable
             _shadowPaint.Dispose();
             _clipRoundRect.Dispose();
             _drawablePaint.Dispose();
+            _backdropRoundRect.Dispose();
         }
     }
 }

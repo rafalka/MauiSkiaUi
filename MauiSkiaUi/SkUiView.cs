@@ -233,6 +233,56 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
 
     Thickness ISkUiInputNode.HitSlop => SkUiHitSlop.Effective(_hitSlop, _minimumTouchTargetSize, Width, Height);
 
+    /// <summary>Bindable <see cref="BackdropBlurRadius"/>.</summary>
+    public static readonly BindableProperty BackdropBlurRadiusProperty = BindableProperty.Create(nameof(BackdropBlurRadius), typeof(double), BindableDeclaringType, 0d,
+        validateValue: SkUiValidate.NonNegative, propertyChanged: (view, _, value) => ((SkUiView)view).OnBackdropChanged((double)value, ((SkUiView)view)._backdropTint));
+
+    /// <summary>
+    /// Blurs what is drawn behind the view, inside its shape (its bounds, rounded where the view has rounded corners, and its
+    /// <see cref="VisualElement.Clip"/>: give an ellipse or path shape a matching clip), with this blur radius in DIPs: a frosted bar or panel over scrolling content. 0 (default): off. The blur reads the drawn content under
+    /// the view in the same surface, up to the nearest ancestor drawn in a layer of its own (one with <see cref="VisualElement.Opacity"/>
+    /// below 1); hosted native views and other surfaces are not part of it. Composited: what scrolls or changes behind the view
+    /// never re-records it. Costs about what an opacity layer on every card of a list does, so keep to one or two on a screen.
+    /// Software surfaces, and apps whose user reduced transparency (<see cref="SkUiTransparency"/>), draw a nearly opaque fill
+    /// instead: <see cref="BackdropTint"/>, else the color scheme's background, at 90 % opacity or more.
+    /// </summary>
+    public double BackdropBlurRadius { get => (double)GetValue(BackdropBlurRadiusProperty); set => SetValue(BackdropBlurRadiusProperty, value); }
+
+    /// <summary>Sets <see cref="BackdropBlurRadius"/> (same as the property setter, but throws on an invalid value).</summary>
+    public SkUiView SetBackdropBlurRadius(double value)
+    {
+        SkUiValidate.ThrowIfNegativeOrNotFinite(value, nameof(value));
+        BackdropBlurRadius = value;
+        return this;
+    }
+
+    /// <summary>Bindable <see cref="BackdropTint"/>.</summary>
+    public static readonly BindableProperty BackdropTintProperty = BindableProperty.Create(nameof(BackdropTint), typeof(Color), BindableDeclaringType, null,
+        propertyChanged: (view, _, value) => ((SkUiView)view).OnBackdropChanged(((SkUiView)view)._backdropBlurRadius, (Color?)value));
+
+    /// <summary>
+    /// A color filled over the blur of <see cref="BackdropBlurRadius"/> and under the view's own content and background, usually
+    /// translucent (a 50–70 % white or black). <c>null</c> (default): none. No effect without a blur radius.
+    /// </summary>
+    public Color? BackdropTint { get => (Color?)GetValue(BackdropTintProperty); set => SetValue(BackdropTintProperty, value); }
+
+    /// <summary>Sets <see cref="BackdropTint"/>.</summary>
+    public SkUiView SetBackdropTint(Color? value)
+    {
+        BackdropTint = value;
+        return this;
+    }
+
+    private double _backdropBlurRadius;
+    private Color? _backdropTint;
+    private Rendering.SkUiBackdropStyle? _backdropStyle; // the last committed (SkUiBackdrop.Apply reuses it)
+
+    private void OnBackdropChanged(double radius, Color? tint)
+    {
+        (_backdropBlurRadius, _backdropTint) = (radius, tint);
+        InvalidateRender(SkUiRenderDirty.Props);
+    }
+
     /// <summary>Bindable <see cref="PressedScale"/>.</summary>
     public static readonly BindableProperty PressedScaleProperty = BindableProperty.Create(nameof(PressedScale), typeof(double), BindableDeclaringType, -1d,
         validateValue: SkUiValidate.PressedScale, propertyChanged: (view, _, value) => ((SkUiView)view).OnPressedScaleChanged((double)value));
@@ -1332,6 +1382,8 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
         props.ClipToBounds = ClipToBounds;
         OnGetRenderProps(ref props);
         _scrollEffects?.Apply(ref props);
+        if (_backdropBlurRadius > 0)
+            SkUiBackdrop.Apply(ref props, ref _backdropStyle, _backdropBlurRadius, _backdropTint, PressEffectCornerRadii, SkUiLookScope.ResolveScheme(this));
         if (_effects is { } effects)
         {
             props.ClipPath = effects.GetClipPath(_clip, props.Width, props.Height);

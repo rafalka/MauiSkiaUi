@@ -82,11 +82,31 @@ public class ComponentDemoTests
     }
 
     [Fact]
-    public void TheReleaseIsTheLibrarysMajorAndMinorVersionWithTheDemosMarkedForIt()
+    public void TheReleaseIsTheOneInDevelopmentWithTheDemosMarkedForIt()
     {
         Assert.Equal("1.20", DemoRelease.Name(new Version(1, 20, 0, 0)));
-        Assert.Equal(DemoRelease.Name(typeof(SkUiView).Assembly.GetName().Version), DemoRelease.Current);
+        // A prerelease is its own release; after a stable release (published, or a patch) the next minor is in development.
+        Assert.Equal("1.21", DemoRelease.InDevelopment("1.21.0-Prerelease02"));
+        Assert.Equal("1.21", DemoRelease.InDevelopment("1.21.0-Prerelease02+8f53402734"));
+        Assert.Equal("1.21", DemoRelease.InDevelopment("1.20.0"));
+        Assert.Equal("1.21", DemoRelease.InDevelopment("1.20.1+8f53402734"));
+        Assert.Equal("2.0", DemoRelease.InDevelopment("2.0.0-Prerelease01"));
+        Assert.Equal("", DemoRelease.InDevelopment(null));
+        var product = typeof(SkUiView).Assembly.GetName().Version!;
+        Assert.Contains(DemoRelease.Current, new[] { DemoRelease.Name(product), $"{product.Major}.{product.Minor + 1}" });
         Assert.Equal(ComponentDemos.All.Where(demo => demo.ChangedIn == DemoRelease.Current), DemoRelease.Demos);
+    }
+
+    [Fact]
+    public void NoDemoIsMarkedForALaterReleaseThanTheOneInDevelopment()
+    {
+        // A typo ("1.12" for "1.21") or a mark ahead of the version would never show on the release page.
+        var current = Version.Parse(DemoRelease.Current);
+        foreach (var demo in ComponentDemos.All.Where(demo => demo.ChangedIn is not null))
+        {
+            Assert.True(Version.TryParse(demo.ChangedIn, out var marked), demo.Name);
+            Assert.True(marked <= current, $"{demo.Name}: ChangedIn {demo.ChangedIn} is after {DemoRelease.Current}");
+        }
     }
 
     [Fact]
