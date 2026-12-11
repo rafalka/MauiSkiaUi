@@ -39,6 +39,7 @@ public sealed class CalendarAllocationTests : IDisposable
     private static readonly SkUiCalendarDayStyle Marked = new()
     {
         Markers = [SkUiCalendarMarker.Dot(Colors.Red), SkUiCalendarMarker.Bar(Colors.Blue), SkUiCalendarMarker.Caption("Off", Colors.Green)],
+        Badge = new SkUiCalendarDayBadge { Text = "+2", Color = Colors.Orange }, // #204
     };
 
     private static readonly SkUiCalendarDayStyle Bold = new() { FontAttributes = FontAttributes.Bold, IsStrikethrough = true };
