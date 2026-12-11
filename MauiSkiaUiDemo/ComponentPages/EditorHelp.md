@@ -819,6 +819,17 @@ The inbox buttons' count on both layers (`SkUiBadge.Text` and `SkUiCoreBadge.Tex
 Turns the whole preview right to left: badges at an end or start alignment move to the other side, and their `Offset` is
 mirrored.
 
+## BackdropBlurDemoPage.Panel opacity
+
+The floating panel's `Opacity`. A view below full opacity still blurs what is behind it: the blurred copy fades with the
+view, and its tint and content are drawn in the view's opacity layer.
+
+## BackdropBlurDemoPage.Reduce transparency
+
+Sets `SkUiTransparency.ReduceTransparency` for the whole app (off: `null`, following the system's setting). While on, every
+blurred view draws a nearly opaque fill instead of the blur: its tint at 90 % opacity or more, else the color scheme's
+background. Software surfaces (`HwAccelerated` off) draw the same fill. Leaving the page follows the system again.
+
 ## ColorSchemesDemoPage.Page scheme
 
 The `ColorScheme` of the whole preview (an `SkUiBorder`): every control in it that sets no color of its own takes its

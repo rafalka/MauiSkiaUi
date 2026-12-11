@@ -86,7 +86,7 @@ Status: **Shipped** (in the current release line), **Partly** (shipped, with ope
 | FR-17 | Scrolling inside the drawn tree | Shipped | [ScrollingAndCollectionViews](ScrollingAndCollectionViews.md) |
 | FR-18 | Control look: shapes, sizes and motion; platform looks | Shipped | [ControlLook](ControlLook.md) |
 | FR-19 | Color scheme: default palette, light / dark and platform schemes, per tree | Shipped | [ColorScheme](ColorScheme.md) |
-| FR-20 | Shadows on every view | Shipped | [RenderingPipeline](RenderingPipeline.md#shadows-and-clips-fr-20-fr-11) |
+| FR-20 | Shadows on every view; backdrop blur on every view (1.21) | Shipped (backdrop blur: built for 1.21) | [RenderingPipeline](RenderingPipeline.md#shadows-and-clips-fr-20-fr-11), [backdrop blur](../controls/SkUiView.md#backdrop-blur) |
 | FR-21 | Virtual scroll layout (items realized near the viewport, recycled) | Done: vertical and horizontal, prefetch, sizes from the app, load-more, a Core twin (`SkUiCoreVirtualStackLayout`), scroll modes (`InfiniteFeed`, `Loop`) (1.20); relative scroll bars for feeds and loops not done | [SkUiVirtualVerticalStackLayout](../controls/SkUiVirtualVerticalStackLayout.md) |
 | FR-22 | `SkUiCollectionView` | Done (reordering in 1.3; keyboard navigation, extended selection, `SelectedItemTemplate` and animated item changes in 1.10) | [SkUiCollectionView](../controls/SkUiCollectionView.md) |
 | FR-23 | Three-state toggles | Shipped | [SkUiToggleControl](../controls/SkUiToggleControl.md) |

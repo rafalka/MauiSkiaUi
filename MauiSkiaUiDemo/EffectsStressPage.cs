@@ -306,7 +306,7 @@ public sealed class EffectsStressPage : ContentPage
         _host.Content = scene;
         await WaitForLaidOutAsync(scene).ConfigureAwait(true);
         if (effects.HasFlag(StressEffects.BackdropBar) && _skUiScroller is { } root)
-            root.SurfaceOverlay.Add(EffectsStressScene.BackdropBar()); // SPIKE (1.21 B1)
+            root.SurfaceOverlay.Add(EffectsStressScene.BackdropBar()); // pinned over the list, above the scroller's content
         await FlushUiAsync().ConfigureAwait(true);
         await WhenIdleAsync().ConfigureAwait(true);
         firstFrame.Stop();

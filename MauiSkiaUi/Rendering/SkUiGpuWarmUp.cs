@@ -197,6 +197,23 @@ internal sealed class SkUiGpuWarmUp
         canvas.Restore();
         canvas.DrawImage(r.Image, new SKRect(10.5f, 60.25f, 118.5f, 120.75f), new SKSamplingOptions(SKFilterMode.Linear));
         canvas.Restore();
+        // A backdrop blur (SkUiBackdrop), plain and faded, in a rectangle and a rounded rectangle, with its tint over it.
+        foreach (var sigma in (ReadOnlySpan<float>)[4, 12])
+        {
+            using var backdrop = SKImageFilter.CreateBlur(sigma, sigma, SKShaderTileMode.Clamp);
+            var save = canvas.Save();
+            canvas.ClipRect(new SKRect(0, 0, Size, 44));
+            canvas.SaveLayer(new SKCanvasSaveLayerRec { Bounds = new SKRect(0, 0, Size, 44), Backdrop = backdrop });
+            canvas.Restore();
+            canvas.DrawColor(SKColors.White.WithAlpha(140), SKBlendMode.SrcOver);
+            canvas.RestoreToCount(save);
+            save = canvas.Save();
+            using var rounded = new SKRoundRect(new SKRect(8, 52, 120, 120), 16);
+            canvas.ClipRoundRect(rounded, antialias: true);
+            canvas.SaveLayer(new SKCanvasSaveLayerRec { Bounds = new SKRect(8, 52, 120, 120), Backdrop = backdrop, Paint = r.Paint(SKColors.White.WithAlpha(200)) });
+            canvas.Restore();
+            canvas.RestoreToCount(save);
+        }
     }
 
     private static void DrawText(SKCanvas canvas, Resources r)

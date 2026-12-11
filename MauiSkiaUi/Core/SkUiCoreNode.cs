@@ -1145,6 +1145,8 @@ public partial class SkUiCoreNode : ISkUiCoreNode, INotifyPropertyChanged, ISkUi
         props.Pinned = IsPinned;
         OnGetRenderProps(ref props);
         _scrollEffects?.Apply(ref props);
+        if (_backdropBlurRadius > 0)
+            SkUiBackdrop.Apply(ref props, ref _backdropStyle, _backdropBlurRadius, _backdropTint, PressEffectCornerRadii, SkUiLookScope.ResolveScheme(this));
         if (_effects is { } effects)
         {
             props.ClipPath = effects.GetClipPath(_clip, props.Width, props.Height);
@@ -1697,6 +1699,47 @@ public partial class SkUiCoreNode : ISkUiCoreNode, INotifyPropertyChanged, ISkUi
     {
         SkUiValidate.ThrowIfNotPressedScale(value, nameof(value));
         if (!SetProperty(ref _pressedScale, value, nameof(PressedScale))) return this;
+        InvalidateRender(SkUiRenderDirty.Props);
+        return this;
+    }
+
+    private double _backdropBlurRadius;
+    private Color? _backdropTint;
+    private Rendering.SkUiBackdropStyle? _backdropStyle; // the last committed (SkUiBackdrop.Apply reuses it)
+
+    /// <summary>
+    /// Blurs what is drawn behind the node, inside its shape, with this blur radius in DIPs; 0 (default): off
+    /// (see <see cref="SkUiView.BackdropBlurRadius"/>).
+    /// </summary>
+    public double BackdropBlurRadius
+    {
+        get => _backdropBlurRadius;
+        set => SetBackdropBlurRadius(value);
+    }
+
+    /// <summary>Sets <see cref="BackdropBlurRadius"/> (finite and not negative).</summary>
+    public SkUiCoreNode SetBackdropBlurRadius(double value)
+    {
+        SkUiValidate.ThrowIfNegativeOrNotFinite(value, nameof(value));
+        if (!SetProperty(ref _backdropBlurRadius, value, nameof(BackdropBlurRadius))) return this;
+        InvalidateRender(SkUiRenderDirty.Props);
+        return this;
+    }
+
+    /// <summary>
+    /// A color filled over the blur of <see cref="BackdropBlurRadius"/>, under the node's content; <c>null</c> (default): none
+    /// (see <see cref="SkUiView.BackdropTint"/>).
+    /// </summary>
+    public Color? BackdropTint
+    {
+        get => _backdropTint;
+        set => SetBackdropTint(value);
+    }
+
+    /// <summary>Sets <see cref="BackdropTint"/>.</summary>
+    public SkUiCoreNode SetBackdropTint(Color? value)
+    {
+        if (!SetProperty(ref _backdropTint, value, nameof(BackdropTint))) return this;
         InvalidateRender(SkUiRenderDirty.Props);
         return this;
     }

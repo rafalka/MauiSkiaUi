@@ -162,13 +162,11 @@ internal record struct SkUiRenderProps
     public SKRect AdornmentBounds;
 
     /// <summary>
-    /// SPIKE (1.21 B1): Gaussian sigma of a blur of what is drawn behind the node, in local DIPs; 0 = none. The compositor
-    /// makes the filter (<see cref="SkUiRenderNode.BackdropFilter"/>), so the props carry no native object for it.
+    /// The node's backdrop blur (<c>BackdropBlurRadius</c>, <c>BackdropTint</c>): null for nodes without one, so the props of
+    /// every other node grow by one reference only. Immutable and managed (the compositor makes and caches the blur filter,
+    /// <see cref="SkUiRenderNode.BackdropFilter"/>); the view reuses it while its values stay the same.
     /// </summary>
-    public float BackdropSigma;
-
-    /// <summary>SPIKE (1.21 B1): filled over the blurred backdrop, under the node's content; transparent = none.</summary>
-    public SKColor BackdropTint;
+    public SkUiBackdropStyle? Backdrop;
 
     public static SkUiRenderProps Default => new()
     {

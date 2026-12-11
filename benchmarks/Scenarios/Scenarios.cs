@@ -79,6 +79,7 @@ public static class Scenarios
         new HostedScroll(HostedScroll.Live),
         new TextShadowScroll(shadows: true),
         new TextShadowScroll(shadows: false),
+        new BackdropBlurScroll(),
         new CollectionFling(),
         new VirtualStackFling(),
         new VirtualHorizontalStackFling(),
@@ -1290,11 +1291,14 @@ public sealed class TextShadowScroll(bool shadows) : BenchScenario
     public override bool DeviceOnly => true;
     public override TimeSpan MotionDuration => TimeSpan.FromSeconds(4);
 
-    public override View Build()
+    public override View Build() => Scenarios.Scroll(CardList(Cards, shadows));
+
+    /// <summary>The cards (avatar, title, subtitle) in a stack, with or without a shadow on each title.</summary>
+    internal static SkUiVerticalStackLayout CardList(int cards, bool shadows)
     {
         var list = new SkUiVerticalStackLayout { Spacing = 10, Padding = new Thickness(16, 12, 16, 24) };
         list.StartUpdating();
-        for (var index = 0; index < Cards; index++)
+        for (var index = 0; index < cards; index++)
         {
             var title = new SkUiLabel { Text = $"Order {index + 1:0000}", FontSize = 16, FontAttributes = FontAttributes.Bold, TextColor = Ink };
             if (shadows)
@@ -1318,16 +1322,47 @@ public sealed class TextShadowScroll(bool shadows) : BenchScenario
             });
         }
         list.EndUpdating();
-        return Scenarios.Scroll(list);
+        return list;
     }
 
-    public override Func<View, IDisposable?>? Motion => root =>
+    public override Func<View, IDisposable?>? Motion => root => ScrollToEnd((SkUiScrollView)root);
+
+    /// <summary>Scrolls <paramref name="scroll"/> to its end in 6 s on the render thread.</summary>
+    internal static IDisposable? ScrollToEnd(SkUiScrollView scroll)
     {
-        var scroll = (SkUiScrollView)root;
         var target = Math.Max(0, scroll.ContentSize.Height - scroll.Height);
         var animate = typeof(SkUiScrollView).GetMethod("AnimateScrollTo", [typeof(double), typeof(double), typeof(TimeSpan)]);
         return animate?.Invoke(scroll, [0d, target, TimeSpan.FromSeconds(6)]) as IDisposable;
-    };
+    }
+}
+
+/// <summary>
+/// Backdrop blur (1.21 phase B): the text-shadow scenario's cards without shadows, scrolling under an 88 DIP bar that blurs them
+/// (<c>BackdropBlurRadius</c> 20, a 55 % white tint, a title). Builds where the members are missing (a baseline before 1.21): the bar
+/// is then a plain title over the cards, which is the reference.
+/// </summary>
+public sealed class BackdropBlurScroll : BenchScenario
+{
+    private const int Cards = 400;
+
+    public override string Name => "backdrop-blur-scroll";
+    public override string Description => $"{Cards} cards scrolling under a blurred bar (radius 20, translucent tint); motion = the list scrolled at 67 cards per second";
+    public override bool DeviceOnly => true;
+    public override TimeSpan MotionDuration => TimeSpan.FromSeconds(4);
+
+    public override View Build()
+    {
+        var bar = new SkUiBorder
+        {
+            HeightRequest = 88, VerticalOptions = LayoutOptions.Start, InputTransparent = true, StrokeThickness = 0, Padding = new Thickness(16, 0),
+            Content = new SkUiLabel { Text = "Orders", FontSize = 20, FontAttributes = FontAttributes.Bold, VerticalOptions = LayoutOptions.Center }
+        };
+        TrySet(bar, "BackdropBlurRadius", 20d);
+        TrySet(bar, "BackdropTint", Color.FromRgba(255, 255, 255, 0.55));
+        return new SkUiGrid { Children = { Scenarios.Scroll(TextShadowScroll.CardList(Cards, shadows: false)), bar } };
+    }
+
+    public override Func<View, IDisposable?>? Motion => root => TextShadowScroll.ScrollToEnd((SkUiScrollView)((SkUiGrid)root).Children[0]);
 }
 
 /// <summary>

@@ -12,7 +12,7 @@ namespace MauiSkiaUiDemo;
 /// control with several pages (its main page too), and pages that show the control in a list or another setting.
 /// </param>
 /// <param name="ChangedIn">
-/// The release the page is new or changed in ("1.20", <see cref="DemoRelease.Current"/>): the demo opens on a list of that
+/// The release the page is new or changed in ("1.21", <see cref="DemoRelease.Current"/>): the demo opens on a list of that
 /// release's pages. Set it (and <paramref name="Changes"/>) when a release adds the page or a feature to it; a mark of an earlier
 /// release is ignored.
 /// </param>

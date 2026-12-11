@@ -33,7 +33,7 @@ internal sealed class SkUiRenderNode
     /// <summary>Raster of the content shadow and what it was made from (see <see cref="SkUiCompositor"/>).</summary>
     internal SkUiShadowCache? ShadowCache;
 
-    /// <summary>SPIKE (1.21 B1): the backdrop blur made for <see cref="BackdropFilterSigma"/>; disposed with the node.</summary>
+    /// <summary>The backdrop blur made for <see cref="BackdropFilterSigma"/> (<see cref="SkUiBackdropStyle.Sigma"/>); disposed with the node.</summary>
     internal SKImageFilter? BackdropFilter;
 
     /// <summary>The sigma <see cref="BackdropFilter"/> was made for.</summary>
@@ -207,6 +207,9 @@ internal sealed class SkUiCompositor : IDisposable
     /// <summary>Reused for rounded scroll-linked clips and the shadows that follow them (no native object per frame).</summary>
     private readonly SKRoundRect _clipRoundRect = new();
     private readonly SKPaint _drawablePaint = new();
+    private readonly SKPaint _backdropPaint = new();
+    private readonly SKRoundRect _backdropRoundRect = new();
+    private readonly SKPoint[] _backdropRadii = new SKPoint[4];
     private readonly List<SkUiRenderNode> _removed = [];
     private readonly List<SkUiRenderAnimation> _animations = [];
     private List<SkUiRenderBatch> _pending = [];
@@ -310,6 +313,14 @@ internal sealed class SkUiCompositor : IDisposable
 
     /// <summary>This frame draws text shadows from their glyphs (a GPU canvas, or <see cref="GlyphShadowsOnRaster"/>).</summary>
     private bool _glyphShadows;
+
+    /// <summary>
+    /// Whether backdrops are blurred on a raster canvas too (tests). By default only GPU canvases blur them: a raster canvas would blur
+    /// on the CPU every frame, so software surfaces draw the fallback fill (<see cref="SkUiBackdropStyle.Fallback"/>) instead.
+    /// </summary>
+    internal bool BackdropBlursOnRaster { get; set; }
+
+    private bool _backdropBlurs;
 
     private long _statFrames;
     private long _statTicks;
@@ -475,6 +486,7 @@ internal sealed class SkUiCompositor : IDisposable
             _rasterizePending = false;
             _rasterizedThisFrame = 0;
             _glyphShadows = GlyphShadowsOnRaster || canvas.Context is not null;
+            _backdropBlurs = BackdropBlursOnRaster || canvas.Context is not null;
             if (_root is { } root && _rootWidth > 0 && _rootHeight > 0 && pixelWidth > 0 && pixelHeight > 0)
             {
                 var save = canvas.Save();
@@ -728,7 +740,8 @@ internal sealed class SkUiCompositor : IDisposable
         || a.ContentSpinPeriod != b.ContentSpinPeriod || a.ContentSlidePeriod != b.ContentSlidePeriod
         || a.ContentSlideDistance != b.ContentSlideDistance || !ReferenceEquals(a.ContentClipPath, b.ContentClipPath)
         || a.Overflow != b.Overflow || a.ChildrenLayer != b.ChildrenLayer || !ReferenceEquals(a.Drawable, b.Drawable)
-        || a.DrawableSpace != b.DrawableSpace;
+        || a.DrawableSpace != b.DrawableSpace
+        || !Equals(a.Backdrop, b.Backdrop); // its tint or fallback is filled with the body (a content shadow is drawn from it)
 
     /// <summary>Children offsets and scales change how the animated node draws its children; the other properties only its place.</summary>
     private const int BodyAnimatedMask = (1 << (int)SkUiRenderProperty.ChildrenOffsetX) | (1 << (int)SkUiRenderProperty.ChildrenOffsetY)
@@ -882,6 +895,11 @@ internal sealed class SkUiCompositor : IDisposable
             canvas.RestoreToCount(save);
             return;
         }
+        // Before the opacity layer: inside it the backdrop would read that layer, still empty.
+        if (props.Backdrop is { Sigma: > 0 } backdrop && _backdropBlurs)
+            DrawBackdropBlur(canvas, node, backdrop, opacity, clipped, clip);
+        else if (node.BackdropFilter is not null)
+            DisposeBackdropFilter(node);
         if (opacity < 1)
         {
             _layerPaint.Color = SKColors.White.WithAlpha((byte)(255 * opacity));
@@ -1031,35 +1049,44 @@ internal sealed class SkUiCompositor : IDisposable
     }
 
     /// <summary>
-    /// SPIKE (1.21 B1): blurs what is already drawn under the node's bounds (in the current layer) and fills the tint over it,
-    /// inside the node's clips: an empty save-layer whose backdrop is the blur, restored at once, composites the blurred copy.
+    /// Blurs what is already drawn under the node's backdrop shape (<see cref="SkUiBackdrop.ClipToShape"/>, inside its clip and its
+    /// scroll-linked clip) in the current layer: an empty save-layer whose backdrop is the blur, restored at once, composites the
+    /// blurred copy, faded by the node's <paramref name="opacity"/>. The tint is drawn later, with the body (<see cref="DrawBody"/>).
     /// </summary>
-    private static void DrawBackdrop(SKCanvas canvas, SkUiRenderNode node)
+    private void DrawBackdropBlur(SKCanvas canvas, SkUiRenderNode node, SkUiBackdropStyle backdrop, float opacity, bool clipped,
+        in SkUiRenderLinkClip clip)
     {
         ref readonly var props = ref node.Props;
-        var sigma = props.BackdropSigma;
-        if (sigma <= 0)
-        {
-            node.BackdropFilter?.Dispose();
-            node.BackdropFilter = null;
-            return;
-        }
-        // Exact compare: a cache key, the sigma it was made for.
+        var sigma = backdrop.Sigma;
+        // Exact compare: a cache key, the sigma the filter was made for.
         if (node.BackdropFilter is null || node.BackdropFilterSigma != sigma)
         {
             node.BackdropFilter?.Dispose();
             node.BackdropFilter = SKImageFilter.CreateBlur(sigma, sigma, SKShaderTileMode.Clamp);
             node.BackdropFilterSigma = sigma;
         }
-        var bounds = props.Bounds;
         var save = canvas.Save();
-        canvas.ClipRect(bounds);
-        var rec = new SKCanvasSaveLayerRec { Bounds = bounds, Backdrop = node.BackdropFilter };
-        canvas.SaveLayer(rec);
+        if (clipped)
+            clip.Apply(canvas, _clipRoundRect);
+        if (props.ClipPath is { } clipPath)
+            canvas.ClipPath(clipPath, antialias: true);
+        SkUiBackdrop.ClipToShape(canvas, props.Bounds, backdrop, _backdropRoundRect, _backdropRadii);
+        SKPaint? paint = null;
+        if (opacity < 1)
+        {
+            _backdropPaint.Color = SKColors.White.WithAlpha((byte)(255 * opacity));
+            paint = _backdropPaint;
+        }
+        var layer = new SKCanvasSaveLayerRec { Bounds = props.Bounds, Backdrop = node.BackdropFilter, Paint = paint };
+        canvas.SaveLayer(layer);
         canvas.Restore();
-        if (props.BackdropTint.Alpha > 0)
-            canvas.DrawColor(props.BackdropTint, SKBlendMode.SrcOver); // DrawColor's default, Src, would replace the blur
         canvas.RestoreToCount(save);
+    }
+
+    private static void DisposeBackdropFilter(SkUiRenderNode node)
+    {
+        node.BackdropFilter?.Dispose();
+        node.BackdropFilter = null;
     }
 
     private static void DisposeShadowCache(SkUiRenderNode node)
@@ -1080,8 +1107,13 @@ internal sealed class SkUiCompositor : IDisposable
             canvas.ClipRect(props.Bounds);
         if (props.ClipPath is { } clipPath)
             canvas.ClipPath(clipPath, antialias: true);
-        if (props.BackdropSigma > 0 || node.BackdropFilter is not null)
-            DrawBackdrop(canvas, node);
+        if (props.Backdrop is { } backdrop)
+        {
+            // Over the blur its tint; where nothing was blurred (a raster canvas, reduced transparency) the fill that stands in for both.
+            var fill = backdrop.Sigma > 0 && _backdropBlurs ? backdrop.Tint : SkUiBackdrop.FillWithoutBlur(backdrop);
+            if (fill.Alpha > 0)
+                SkUiBackdrop.Fill(canvas, props.Bounds, backdrop, fill, _backdropRoundRect, _backdropRadii);
+        }
         if (node.Before is { } before)
         {
             if (props.ContentSpinPeriod > 0)
@@ -1242,8 +1274,7 @@ internal sealed class SkUiCompositor : IDisposable
         node.Before = node.After = node.Adornment = null;
         ReleaseEffects(node.Props);
         DisposeShadowCache(node);
-        node.BackdropFilter?.Dispose();
-        node.BackdropFilter = null;
+        DisposeBackdropFilter(node);
         foreach (var child in node.Children)
             if (ReferenceEquals(child.Parent, node))
             {
@@ -1286,6 +1317,8 @@ internal sealed class SkUiCompositor : IDisposable
             _shadowPaint.Dispose();
             _clipRoundRect.Dispose();
             _drawablePaint.Dispose();
+            _backdropPaint.Dispose();
+            _backdropRoundRect.Dispose();
         }
     }
 }

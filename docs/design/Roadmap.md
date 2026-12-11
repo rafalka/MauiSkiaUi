@@ -214,7 +214,7 @@ Additive only. Moved from 1.19 on 1 December 2026, decisions and step numbers un
 
 Additive only. Proposed on 11 December 2026; decisions are agreed before each phase starts. Steps, decisions, sizes and cut lines: [ImplementationPlan-1.21.md](ImplementationPlan-1.21.md).
 
-- **Phase B, backdrop blur** (F10): `BackdropBlurRadius` and `BackdropTint` on drawn views and Core nodes, drawn by the compositor through a backdrop save-layer, with a tint-only fallback on software surfaces and under reduce transparency (`SkUiTransparency`). Ships only if a spike holds 50 fps on the Galaxy S9 with one blurred bar over a scrolling list.
+- **Phase B, backdrop blur** (F10): `BackdropBlurRadius` and `BackdropTint` on drawn views and Core nodes, drawn by the compositor through a backdrop save-layer, with a tint-only fallback on software surfaces and under reduce transparency (`SkUiTransparency`). Ships only if a spike holds 50 fps on the Galaxy S9 with one blurred bar over a scrolling list. B1, the spike, passed on 11 December 2026 (58–60 fps on the S9, [Performance.md](../Performance.md#backdrop-blur-121-spike)); B2–B6 built the same day ([SkUiView.md](../controls/SkUiView.md#backdrop-blur)).
 - **Phase L, lists:** a looping virtual list keeps its realized views across item changes; scroll bars for feeds and loops (FR-21, cut line).
 - **Phase U, autocomplete:** `SuggestionsPresentation` with a sheet that has a field of its own, for phones.
 - **Phase P, parity:** `SkUiSelectionModeConverter` and the migration checker inserting it (gallery G5); an empty optional date or time (G8); `ImageColor` on buttons.
@@ -235,7 +235,7 @@ Taken up when a real app needs it, roughly in this order within each area. Items
   - **Chips** (F5, [1.18](#1180-the-sheet-chips-tab-headers-and-the-time-clock-screen-set-shipped), built), which the pickers' tokens are drawn as since [1.20](#1200-value-inputs-lists-and-the-sheet-finished-shipped); **range slider and rating** (F6, shipped in [1.20](#1200-value-inputs-lists-and-the-sheet-finished-shipped)) and **autocomplete** (F7), shipped in [1.20](#1200-value-inputs-lists-and-the-sheet-finished-shipped).
   - **Lottie** (F8) in an optional `SkiaUi.Maui.Lottie` package on Skottie, drawn by the compositor.
   - **Data grid** (F9): virtualized rows, frozen header and columns, sorting, column resize; builds on the virtual stack's Core twin and horizontal layout (both shipped in 1.20).
-  - **Backdrop blur** (F10): only if it holds 50 fps on the Galaxy S9. Planned for [1.21](#1210-backdrop-blur-and-the-120-follow-ups-planned), behind that spike.
+  - **Backdrop blur** (F10): only if it holds 50 fps on the Galaxy S9. Built for [1.21](#1210-backdrop-blur-and-the-120-follow-ups-planned): the spike held 58–60 fps.
 - **Badges on any drawn view** ([issue #162](https://github.com/rafalka/MauiSkiaUi/issues/162), design: [Badges.md](Badges.md)). A dot, count or short text, later an icon, set with `SkUiBadge` attached properties on any `SkUiView` or with a `SkUiCoreBadge` on any Core node. It is drawn in a new adornment pass outside the view's clips, so it can stick out past corners. The tab view, chip and avatar keep their badges and later share the drawing. Shipped in [1.19](#1190-and-1191-colors-that-follow-the-system-and-badges-shipped) (phase E: text and dot badges, [SkUiBadge.md](../controls/SkUiBadge.md)); icons, counts and motion later.
 
 ### MAUI parity
