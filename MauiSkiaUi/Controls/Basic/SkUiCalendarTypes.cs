@@ -310,7 +310,7 @@ public sealed class SkUiCalendarDayStyle
     public SkUiCalendarDayBadge? Badge { get; init; }
 
     /// <summary>
-    /// What screen readers say for the whole day, after its date and state and before its markers' descriptions (#159), without
+    /// What screen readers say for the whole day, after its date and state and before its badge's (#204) and markers' descriptions (#159), without
     /// drawing anything: "Public holiday", "Fully booked". <c>null</c> or empty: nothing.
     /// </summary>
     public string? Description { get; init; }
@@ -439,8 +439,8 @@ public readonly struct SkUiCalendarDayContext
 
 /// <summary>
 /// Draws a calendar day the app's way (<see cref="SkUiCalendar.DayPainter"/>), after the look's chrome (selection, range band,
-/// today). Returns <c>true</c> when it drew the day's contents itself: the calendar then draws neither the number nor the
-/// markers; <c>false</c>: they are drawn over what the painter drew.
+/// today). Returns <c>true</c> when it drew the day's contents itself: the calendar then draws neither the number, its badge nor
+/// the markers; <c>false</c>: they are drawn over what the painter drew.
 /// </summary>
 public delegate bool SkUiCalendarDayPainter(SKCanvas canvas, in SkUiCalendarDayContext day);
 
