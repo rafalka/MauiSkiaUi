@@ -2232,11 +2232,18 @@ internal sealed class SkUiCalendarModel(ISkUiCalendarHost host)
         width = Math.Min(width, (float)Math.Ceiling(badgeSize.Width));
         var digitsTop = numberRect.MidY - (float)numberStyle.FontSize * digitHeight / 2;
         // Beside the digits: its middle at their top; over them: above them.
-        var top = Math.Clamp(left < beside ? digitsTop - height : digitsTop - height / 2, cell.Top, cell.Bottom - height);
+        var top = BadgeTop(left < beside ? digitsTop - height : digitsTop - height / 2, cell, height);
         if (rightToLeft)
             left = 2 * mid - left - width;
         DrawCustomText(canvas, text, SKRect.Create(left, top, width, height), color, fontSize, badge.FontAttributes, null, TextAlignment.Center);
     }
+
+    /// <summary>
+    /// A badge's top: <paramref name="wanted"/>, kept so the badge ends above the cell's bottom and never starts above its top. Not
+    /// <c>Math.Clamp</c>: with a badge as tall as a cell whose top is fractional, <c>Bottom - height</c> rounds below <c>Top</c> and
+    /// Clamp would throw.
+    /// </summary>
+    internal static float BadgeTop(float wanted, SKRect cell, float height) => Math.Max(cell.Top, Math.Min(wanted, cell.Bottom - height));
 
     /// <summary>
     /// Draws a day's markers in one centered row in <paramref name="area"/>: dots, bars (as wide as half the number's shape),

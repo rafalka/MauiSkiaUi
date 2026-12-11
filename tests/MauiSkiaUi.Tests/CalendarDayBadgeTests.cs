@@ -181,6 +181,22 @@ public sealed class CalendarDayBadgeTests : IDisposable
             Assert.Equal(0, RedPixels(surface.Bitmap, all));
     }
 
+    [Fact]
+    public void ABadgeAsTallAsACellWithAFractionalTopIsPlacedWithoutThrowing()
+    {
+        // fl(Bottom - Top) is 39 exactly, while fl(Bottom - 39) rounds below Top: a clamp between them would have min > max.
+        var cell = new SKRect(0, 3.6433349f, 40, 42.643333f);
+        Assert.Equal(39f, cell.Height);
+        Assert.True(cell.Bottom - 39f < cell.Top);
+        Assert.Equal(cell.Top, SkUiCalendarModel.BadgeTop(cell.Top - 10, cell, 39f));
+        Assert.Equal(cell.Top, SkUiCalendarModel.BadgeTop(cell.Top + 10, cell, 39f));
+        // An ordinary cell: kept between its top and its bottom less the badge.
+        var tall = new SKRect(0, 100, 40, 164);
+        Assert.Equal(100f, SkUiCalendarModel.BadgeTop(90, tall, 20));
+        Assert.Equal(120f, SkUiCalendarModel.BadgeTop(120, tall, 20));
+        Assert.Equal(144f, SkUiCalendarModel.BadgeTop(150, tall, 20));
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
