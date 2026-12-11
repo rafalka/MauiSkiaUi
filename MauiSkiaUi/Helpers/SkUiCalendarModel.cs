@@ -1748,13 +1748,15 @@ internal sealed class SkUiCalendarModel(ISkUiCalendarHost host)
 
     /// <summary>
     /// What screen readers read for a day's style after its state, or <c>null</c>: the day's <see cref="SkUiCalendarDayStyle.Description"/>,
-    /// then each marker's <see cref="SkUiCalendarMarker.Description"/>, or a caption's text when it has none (1.15; descriptions #159).
+    /// then its badge's <see cref="SkUiCalendarDayBadge.Description"/> or text (#204), then each marker's <see cref="SkUiCalendarMarker.Description"/>, or a caption's text when it has none (1.15; descriptions #159).
     /// </summary>
     private string? Spoken(DateTime date)
     {
         if (StyleOf(date) is not { } style)
             return null;
         var spoken = style.Description is { Length: > 0 } description ? description : null;
+        if ((style.Badge?.Description ?? style.Badge?.Text) is { Length: > 0 } badge)
+            spoken = spoken is null ? badge : string.Concat(spoken, ", ", badge);
         if (style.Markers is not { Count: > 0 } markers)
             return spoken;
         foreach (var marker in markers)
@@ -2180,6 +2182,16 @@ internal sealed class SkUiCalendarModel(ISkUiCalendarHost host)
                 var attributes = style?.FontAttributes ?? (day == today && !adjacent ? TodayFontAttributes : FontAttributes);
                 DrawText(canvas, Numbers[number], SlotDay + 10 * (int)attributes, WithAttributes(styles.Day, attributes), numberRect, color, TextAlignment.Center,
                     style?.IsStrikethrough == true ? TextDecorations.Strikethrough : TextDecorations.None);
+                if (style?.Badge is { Text: { Length: > 0 } badgeText } badge)
+                {
+                    // On a fill (selection, today filled) the badge takes the number's color, so it stays readable there.
+                    var onFill = selected || isToday && TodayStyle == SkUiCalendarTodayStyle.Filled;
+                    var badgeColor = onFill || badge.Color is not { } own ? color : SkUiShapePainter.ToSkColor(own);
+                    if (!onFill && badge.Color is not null && !(enabled && dayEnabled && !adjacent))
+                        badgeColor = badgeColor.WithAlpha((byte)(badgeColor.Alpha / 2));
+                    DrawBadge(canvas, badge, badgeText, Numbers[number], SlotDay + 10 * (int)attributes, WithAttributes(styles.Day, attributes), cell,
+                        numberRect, badgeColor, frame.RightToLeft, look);
+                }
                 if (style?.Markers is { Count: > 0 } markers && !markerRect.IsEmpty)
                 {
                     if (frame.EventNumber > 0)
@@ -2190,6 +2202,48 @@ internal sealed class SkUiCalendarModel(ISkUiCalendarHost host)
             }
         }
     }
+
+    /// <summary>
+    /// Draws a day's badge (#204) at the top end of its number, drawn centered in <paramref name="numberRect"/>, like an exponent: from
+    /// the number's end, its middle at the top of the digits. In a cell too narrow for that it moves back over the number (never past
+    /// the number's middle) and up, above the digits; what still does not fit is shortened. Laid out left-to-right, then mirrored
+    /// around the number's middle right-to-left. It never leaves the cell: a badge taller than the cell is left out.
+    /// </summary>
+    private void DrawBadge(SKCanvas canvas, SkUiCalendarDayBadge badge, string text, string number, int numberSlot, in SkUiTextStyle numberStyle,
+        SKRect cell, SKRect numberRect, SKColor color, bool rightToLeft, SkUiLook look)
+    {
+        const float gap = 1;
+        const float digitHeight = 0.72f; // about the height of digits, in em
+        var fontSize = double.IsNaN(badge.FontSize) ? look.CalendarMarkerFontSize : badge.FontSize;
+        // Measured on the layout the number was drawn with, in the same snapped slot (DrawText): its lines are kept, nothing is laid out.
+        var numberWidth = (float)_texts.Get(number, numberSlot).Measure(number, numberStyle, default, MathF.Round(numberRect.Width * SlotSnap) / SlotSnap,
+            MathF.Round(numberRect.Height * SlotSnap) / SlotSnap).Width;
+        var badgeSize = _texts.Get(text, CustomSlot(fontSize, badge.FontAttributes, null) | MeasureSlot)
+            .Measure(text, CustomStyle(fontSize, badge.FontAttributes, null), default, double.PositiveInfinity);
+        var height = (float)Math.Ceiling(badgeSize.Height);
+        var mid = numberRect.MidX;
+        var right = cell.Right - 1;
+        var beside = mid + numberWidth / 2 + gap;
+        var left = Math.Max(Math.Min(beside, right - (float)Math.Ceiling(badgeSize.Width)), mid);
+        var width = right - left;
+        // A badge taller than the cell (a large FontSize) has no place in it: left out, as one with no room beside the number.
+        if (width <= 0 || height <= 0 || height > cell.Height)
+            return;
+        width = Math.Min(width, (float)Math.Ceiling(badgeSize.Width));
+        var digitsTop = numberRect.MidY - (float)numberStyle.FontSize * digitHeight / 2;
+        // Beside the digits: its middle at their top; over them: above them.
+        var top = BadgeTop(left < beside ? digitsTop - height : digitsTop - height / 2, cell, height);
+        if (rightToLeft)
+            left = 2 * mid - left - width;
+        DrawCustomText(canvas, text, SKRect.Create(left, top, width, height), color, fontSize, badge.FontAttributes, null, TextAlignment.Center);
+    }
+
+    /// <summary>
+    /// A badge's top: <paramref name="wanted"/>, kept so the badge ends above the cell's bottom and never starts above its top. Not
+    /// <c>Math.Clamp</c>: with a badge as tall as a cell whose top is fractional, <c>Bottom - height</c> rounds below <c>Top</c> and
+    /// Clamp would throw.
+    /// </summary>
+    internal static float BadgeTop(float wanted, SKRect cell, float height) => Math.Max(cell.Top, Math.Min(wanted, cell.Bottom - height));
 
     /// <summary>
     /// Draws a day's markers in one centered row in <paramref name="area"/>: dots, bars (as wide as half the number's shape),

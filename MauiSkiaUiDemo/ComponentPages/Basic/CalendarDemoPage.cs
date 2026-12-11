@@ -210,13 +210,24 @@ public sealed class CalendarDemoPage : ComponentDemoPage
 
     /// <summary>
     /// Sample events keyed on the day of the month: shifts, time off and vacation as bars (a legend under a month), birthdays as
-    /// a glyph, holidays as a caption and a tint, a cancelled day struck through. Descriptions (#159) tell screen readers what the
-    /// bars, dots, the glyph and the struck-through day mean.
+    /// a glyph, holidays as a caption and a tint, a cancelled day struck through, and a day with more time-off requests than its bar
+    /// shows as a "+N" badge by its number (#204), grey, or amber and bold when one of them needs attention. Descriptions (#159) tell
+    /// screen readers what the bars, dots, the glyph, the badges and the struck-through day mean.
     /// </summary>
     private static SkUiCalendarDayStyle? EventStyle(DateTime day) => day.Day switch
     {
         2 or 9 or 16 or 23 or 30 or 4 => new SkUiCalendarDayStyle { Markers = [SkUiCalendarMarker.Bar(Shift).WithDescription("Shift")] },
         5 or 12 => new SkUiCalendarDayStyle { Markers = [SkUiCalendarMarker.Bar(TimeOff).WithDescription("Time off")] },
+        10 => new SkUiCalendarDayStyle
+        {
+            Markers = [SkUiCalendarMarker.Bar(TimeOff).WithDescription("Time off")],
+            Badge = new SkUiCalendarDayBadge { Text = "+2", Color = Colors.Gray, Description = "2 more requests" },
+        },
+        17 => new SkUiCalendarDayStyle
+        {
+            Markers = [SkUiCalendarMarker.Bar(TimeOff).WithDescription("Time off")],
+            Badge = new SkUiCalendarDayBadge { Text = "+1", Color = Vacation, FontAttributes = FontAttributes.Bold, Description = "1 more request, needs attention" },
+        },
         26 or 27 => new SkUiCalendarDayStyle { Markers = [SkUiCalendarMarker.Bar(Vacation).WithDescription("Vacation")] },
         7 => new SkUiCalendarDayStyle { Markers = [SkUiCalendarMarker.Glyph("★", color: Vacation).WithDescription("Birthday"), SkUiCalendarMarker.Dot(Shift).WithDescription("Shift")] },
         14 => new SkUiCalendarDayStyle { Markers = [SkUiCalendarMarker.Caption("Holiday", Colors.Crimson)], BackgroundColor = Color.FromArgb("#FEE2E2") },

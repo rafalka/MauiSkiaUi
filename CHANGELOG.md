@@ -19,6 +19,10 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
   - Drawn by the compositor from what is already drawn: content scrolling behind the view records nothing. One blurred bar over a 400-card list keeps the Galaxy S9 at 58–60 fps ([Performance.md](docs/Performance.md#backdrop-blur-121-spike)).
   - Software surfaces, snapshots and reduced transparency draw a nearly opaque fill instead. `SkUiTransparency` follows iOS / Mac Catalyst "Reduce Transparency" and Windows "Transparency effects", and `ReduceTransparency` overrides it.
   - Gallery: the Backdrop blur page; the Effects stress page's backdrop bar; bench scenario `backdrop-blur-scroll`.
+- **Calendar day badges ([#204](https://github.com/rafalka/MauiSkiaUi/issues/204)):** `SkUiCalendarDayStyle.Badge` (`SkUiCalendarDayBadge`: `Text`, `Color`, `FontSize`, `FontAttributes`, `Description`) draws a short text by a day's number, like an exponent: the "+2" of a day whose bar shows the first of three requests. Both layers. See [SkUiCalendar](docs/controls/SkUiCalendar.md).
+  - On a selected day and on today filled the badge takes the number's color, so it stays readable on the fill. In a narrow cell it moves up above the digits, and it is shortened when it still does not fit.
+  - Screen readers read its description (or its text) after the day's description and before the markers'.
+  - Gallery: the calendar page's Events month (the 10th and the 17th).
 
 ### Other
 

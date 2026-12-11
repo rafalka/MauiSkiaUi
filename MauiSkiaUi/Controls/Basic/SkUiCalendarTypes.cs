@@ -305,8 +305,63 @@ public sealed class SkUiCalendarDayStyle
     public IReadOnlyList<SkUiCalendarMarker>? Markers { get; init; }
 
     /// <summary>
-    /// What screen readers say for the whole day, after its date and state and before its markers' descriptions (#159), without
+    /// A short text at the top end of the number, such as the count of events the markers leave out ("+2", #204), or <c>null</c>.
+    /// </summary>
+    public SkUiCalendarDayBadge? Badge { get; init; }
+
+    /// <summary>
+    /// What screen readers say for the whole day, after its date and state and before its badge's (#204) and markers' descriptions (#159), without
     /// drawing anything: "Public holiday", "Fully booked". <c>null</c> or empty: nothing.
+    /// </summary>
+    public string? Description { get; init; }
+}
+
+/// <summary>
+/// A short text beside a day's number (<see cref="SkUiCalendarDayStyle.Badge"/>, #204): drawn small at the number's top end
+/// (its top left right-to-left), like an exponent: <c>12⁺²</c>. It is shortened when the cell has no room for it. Selection and
+/// today are drawn under it, as under the number.
+/// </summary>
+public sealed class SkUiCalendarDayBadge
+{
+    /// <summary>The text, kept short: a count ("+2"), a letter or a symbol. <c>null</c> or empty: nothing is drawn.</summary>
+    public string? Text { get; init; }
+
+    /// <summary>
+    /// The text's color; <c>null</c>: the number's. On a selected day and on today filled (<see cref="SkUiCalendarTodayStyle.Filled"/>)
+    /// the badge takes the number's color instead, so it stays readable on the fill; on a day that cannot be chosen or belongs to a
+    /// neighbor month it is faded, as markers are.
+    /// </summary>
+    public Color? Color { get; init; }
+
+    /// <summary>
+    /// The font size in DIPs; NaN (the default): the look's marker caption size (<see cref="SkUiLook.CalendarMarkerFontSize"/>). A badge
+    /// taller than the day's cell is left out.
+    /// </summary>
+    public double FontSize
+    {
+        get;
+        init
+        {
+            if (!double.IsNaN(value))
+                SkUiValidate.ThrowIfNotFinitePositive(value, nameof(FontSize));
+            field = value;
+        }
+    } = double.NaN;
+
+    /// <summary>The font attributes (bold for a count that needs attention).</summary>
+    public FontAttributes FontAttributes
+    {
+        get;
+        init
+        {
+            SkUiValidate.ThrowIfNotFlags(value, nameof(FontAttributes));
+            field = value;
+        }
+    }
+
+    /// <summary>
+    /// What screen readers say for the badge, after the day's <see cref="SkUiCalendarDayStyle.Description"/> and before its markers'
+    /// (#159): "2 more requests". <c>null</c>: its <see cref="Text"/>; an empty string: nothing.
     /// </summary>
     public string? Description { get; init; }
 }
@@ -387,8 +442,8 @@ public readonly struct SkUiCalendarDayContext
 
 /// <summary>
 /// Draws a calendar day the app's way (<see cref="SkUiCalendar.DayPainter"/>), after the look's chrome (selection, range band,
-/// today). Returns <c>true</c> when it drew the day's contents itself: the calendar then draws neither the number nor the
-/// markers; <c>false</c>: they are drawn over what the painter drew.
+/// today). Returns <c>true</c> when it drew the day's contents itself: the calendar then draws neither the number, its badge nor
+/// the markers; <c>false</c>: they are drawn over what the painter drew.
 /// </summary>
 public delegate bool SkUiCalendarDayPainter(SKCanvas canvas, in SkUiCalendarDayContext day);
 
