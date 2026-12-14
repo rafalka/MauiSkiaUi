@@ -477,6 +477,6 @@ public class BasicControlsTests
         SkUiTestHelpers.Arrange(root, 40, 40);
         surface.Frame(200);
         Assert.True(surface.NeedsFrame);
+        Assert.Contains(SkUiSemanticsTree.Build(root).Flatten(), node => node.Role == SkUiSemanticsRole.ProgressBar);
     }
-
 }
