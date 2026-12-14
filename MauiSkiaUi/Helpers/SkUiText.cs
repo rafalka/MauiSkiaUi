@@ -540,6 +540,11 @@ internal sealed class SkUiTextLayout : ISkUiTextFitLayout
     private SkUiTextStyle Fitted(string text, in SkUiTextStyle style, double width, double height) =>
         style.IsFitted ? (_fit ??= new SkUiTextFit()).Fit(this, text, style, width, height) : style;
 
+    /// <summary>The scale <see cref="Draw"/> fits <paramref name="text"/> to in the padded slot on its own (1: not fitted): a fit group's member.</summary>
+    internal float FitScale(string text, in SkUiTextStyle style, Thickness padding, double width, double height) =>
+        text.Length == 0 || !style.IsFitted ? 1
+            : Fitted(text, style, Math.Max(0, width - padding.HorizontalThickness), SkUiTextFit.ContentHeight(height, padding)).Scale;
+
     /// <inheritdoc />
     bool ISkUiTextFitLayout.Fits(object text, in SkUiTextStyle style, double width, double height, out double estimate)
     {
@@ -902,17 +907,18 @@ internal sealed class SkUiTextLayout : ISkUiTextFitLayout
     /// </summary>
     internal void Draw(SKCanvas canvas, string text, in SkUiTextStyle style, Thickness padding,
         double width, double height, TextAlignment horizontal, TextAlignment vertical, SKPaint paint,
-        TextDecorations decorations = TextDecorations.None)
+        TextDecorations decorations = TextDecorations.None, float groupScale = 1)
     {
         if (text.Length == 0)
             return;
-        var fitted = Fitted(text, style, Math.Max(0, width - padding.HorizontalThickness), SkUiTextFit.ContentHeight(height, padding));
-        // A fitted scale draws the unscaled lines with a canvas scale.
-        var restore = SkUiTextFit.BeginScaled(canvas, fitted.Scale, ref padding, ref width, ref height);
+        var content = Math.Max(0, width - padding.HorizontalThickness);
+        var fitted = Fitted(text, style, content, SkUiTextFit.ContentHeight(height, padding));
+        // A fitted scale draws the unscaled lines with a canvas scale (a fit group's, when smaller: SkUiTextFit.DrawScale).
+        var restore = SkUiTextFit.BeginScaled(canvas, SkUiTextFit.DrawScale(fitted, groupScale), ref padding, ref width, ref height);
         var available = Math.Max(0, width - padding.HorizontalThickness);
         var lineStyle = SkUiTextFit.Unscaled(fitted);
         var primary = Primary(lineStyle);
-        EnsureLines(text, available, lineStyle, primary);
+        EnsureLines(text, SkUiTextFit.UnscaledWidth(content, fitted), lineStyle, primary);
         var total = 0f;
         foreach (var line in _lines)
             total += line.Height;
@@ -942,14 +948,15 @@ internal sealed class SkUiTextLayout : ISkUiTextFitLayout
     /// (not fitted, or fitted at scale 1). A text shadow drawn from the glyphs (1.14 B2) looks like the content raster only then:
     /// the raster is cast from what the node's clips keep, and a fit scale would scale the shadow's blur and gradient too.
     /// </summary>
-    internal bool DrawsInside(string text, in SkUiTextStyle style, Thickness padding, double width, double height)
+    internal bool DrawsInside(string text, in SkUiTextStyle style, Thickness padding, double width, double height, float groupScale = 1)
     {
         // Lines shorter than their spacing (LineHeight below 1) fit as boxes while the glyphs reach past them.
         if (text.Length == 0 || style.LineHeight is > 0 and < 1)
             return false;
         var available = Math.Max(0, width - padding.HorizontalThickness);
         var fitted = Fitted(text, style, available, SkUiTextFit.ContentHeight(height, padding));
-        if (fitted.Scale != 1) // exact: 1 is the unscaled sentinel BeginScaled checks
+        // exact: 1 is the unscaled sentinel BeginScaled checks
+        if (fitted.Scale != 1 || SkUiTextFit.DrawScale(fitted, groupScale) != 1)
             return false;
         var lineStyle = SkUiTextFit.Unscaled(fitted);
         EnsureLines(text, available, lineStyle, Primary(lineStyle));
@@ -978,15 +985,16 @@ internal sealed class SkUiTextLayout : ISkUiTextFitLayout
     /// <paramref name="boxes"/>, in the slot's coordinates: a skeleton's text bars (FR-31). Empty lines add none.
     /// </summary>
     internal void AddLineBoxes(List<SKRect> boxes, string text, in SkUiTextStyle style, Thickness padding,
-        double width, double height, TextAlignment horizontal, TextAlignment vertical)
+        double width, double height, TextAlignment horizontal, TextAlignment vertical, float groupScale = 1)
     {
         if (text.Length == 0)
             return;
-        var fitted = Fitted(text, style, Math.Max(0, width - padding.HorizontalThickness), SkUiTextFit.ContentHeight(height, padding));
-        var placement = SkUiTextFit.LinePlacement(fitted.Scale, ref padding, ref width, ref height);
+        var content = Math.Max(0, width - padding.HorizontalThickness);
+        var fitted = Fitted(text, style, content, SkUiTextFit.ContentHeight(height, padding));
+        var placement = SkUiTextFit.LinePlacement(SkUiTextFit.DrawScale(fitted, groupScale), ref padding, ref width, ref height);
         var available = Math.Max(0, width - padding.HorizontalThickness);
         var lineStyle = SkUiTextFit.Unscaled(fitted);
-        EnsureLines(text, available, lineStyle, Primary(lineStyle));
+        EnsureLines(text, SkUiTextFit.UnscaledWidth(content, fitted), lineStyle, Primary(lineStyle));
         var total = 0f;
         foreach (var line in _lines)
             total += line.Height;

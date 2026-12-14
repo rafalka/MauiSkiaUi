@@ -715,6 +715,8 @@ public partial class SkUiCoreNode : ISkUiCoreNode, INotifyPropertyChanged, ISkUi
         if (!SetProperty(ref _isVisible, value, nameof(IsVisible))) return this;
         if (!value)
             SkUiFocusManager.ValidateAll();
+        // A label of a fit group below may be shown or hidden now.
+        SkUiTextFitGroup.VisibilityChanged();
         OnIsVisibleChanged();
         InvalidateMeasure();
         return this;

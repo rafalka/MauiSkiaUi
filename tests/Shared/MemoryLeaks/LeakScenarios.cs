@@ -30,6 +30,7 @@ public static class LeakScenarios
         new("SlidersAndProgress", Controls, "Horizontal, vertical and Core sliders dragged and tapped; progress bars animating and indeterminate at close.", () => new SlidersRun()),
         new("RangeSlidersAndRatings", Controls, "Range sliders (drawn, vertical with a draggable range, and Core) dragged, tapped and pushed by their minimum range; ratings (drawn with a custom shape, and Core) tapped and dragged; a range drag in progress at close.", () => new RangeSlidersRun()),
         new("LabelsReshaped", Controls, "Wrapped, truncated, RTL, Arabic, emoji and Simple / Shaped labels; text and width changed repeatedly; formatted text (drawn and Core) with tappable spans bound to a long-lived command, tapped, restyled and replaced; HTML text with links (both layers), tapped and changed.", () => new LabelsRun()),
+        new("TextFitGroupShared", Controls, "Labels, a button and a Core label that shrink to fit, sharing a long-lived SkUiTextFitGroup (as an app-wide resource): texts lengthened and shortened so the group rescales, a member hidden, one leaving the group and joining again, the button's text changed.", () => new TextFitGroupRun()),
         new("MarkdownRebuilt", Controls, "Markdown views (drawn and Core) with tappable links, images and code buttons bound to a long-lived command, a link tapped, the text streamed and the style changed; they listen to the app-wide color scheme.", () => new MarkdownRun()),
         new("ShapesRestyled", Controls, "Every shape (drawn and Core) and borders shaped by them, painted with long-lived shared brushes, dash arrays and a stroke shape; brushes, gradient stops, points, path data and stroke shapes changed; a border tapped.", () => new ShapesRun()),
         new("EffectsRestyled", Controls, "Gradient backgrounds, shadows (outline and content shadows, on both layers) and clips from long-lived shared brushes, geometries and Core shadows; brushes, gradient stops, shadows and clips changed while shown; shadowed cards scrolled and animated.", () => new EffectsRun()),
@@ -185,6 +186,63 @@ public static class LeakScenarios
         }
 
         public override string? CheckInteraction() => _changes >= 6 ? null : $"{_changes} toggle changes, expected at least 6.";
+    }
+
+    private sealed class TextFitGroupRun : LeakScenarioRun
+    {
+        /// <summary>Outlives every screen, as a group in app resources does: it must not keep the page's labels.</summary>
+        private static readonly SkUiTextFitGroup LongLived = new();
+
+        private readonly List<SkUiLabel> _labels = [];
+        private SkUiButton? _button;
+        private SkUiCoreLabel? _core;
+
+        public override View Build(LeakScenarioContext context)
+        {
+            var stack = new SkUiVerticalStackLayout { Spacing = 6, Padding = new Thickness(12) };
+            foreach (var text in new[] { "Save", "Save as a copy", "Save every open document" })
+            {
+                var label = new SkUiLabel
+                {
+                    Text = text, ShrinkToFit = true, LineBreakMode = LineBreakMode.TailTruncation, WidthRequest = 120,
+                    HorizontalOptions = LayoutOptions.Start, TextColor = LeakColors.Ink, FitGroup = LongLived
+                };
+                _labels.Add(label);
+                stack.Children.Add(label);
+            }
+            _button = new SkUiButton { Text = "Open", ShrinkToFit = true, WidthRequest = 120, HorizontalOptions = LayoutOptions.Start, FitGroup = LongLived };
+            stack.Children.Add(_button);
+            _core = new SkUiCoreLabel().SetText("Core caption").SetShrinkToFit(true).SetLineBreakMode(LineBreakMode.TailTruncation).SetFitGroup(LongLived);
+            _core.SetHeight(24);
+            stack.Children.Add(new SkUiCoreHost { WidthRequest = 120, HorizontalOptions = LayoutOptions.Start }.SetContent(_core));
+            return Root(stack);
+        }
+
+        public override async Task InteractAsync(LeakScenarioContext context)
+        {
+            foreach (var text in new[] { "A much longer caption than the others", "Short", "Save every open document" })
+            {
+                _labels[1].Text = text;
+                _core!.SetText(text + " (Core)");
+                await context.SettleAsync();
+            }
+            _labels[2].IsVisible = false;
+            await context.SettleAsync();
+            _labels[2].IsVisible = true;
+            _labels[0].FitGroup = null;
+            await context.SettleAsync();
+            _labels[0].FitGroup = LongLived;
+            _button!.Text = "Open the selected documents";
+            await context.SettleAsync();
+        }
+
+        public override string? CheckInteraction()
+        {
+            if (_labels.Any(label => label.FitGroup != LongLived) || _button?.FitGroup != LongLived || _core?.FitGroup != LongLived)
+                return "A member is not in the group at the end.";
+            // Width, not the scale: text measures empty on hosts without fonts (Linux CI), so nothing shrinks there.
+            return _labels.Any(label => label.Width <= 0) ? "A label was not laid out." : null;
+        }
     }
 
     private sealed class LabelsRun : LeakScenarioRun

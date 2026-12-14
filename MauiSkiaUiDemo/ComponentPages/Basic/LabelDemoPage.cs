@@ -46,6 +46,7 @@ public sealed class LabelDemoPage : ComponentDemoPage
 
     private const string NoFormattedText = "None (Text)";
 
+    private const string FitGroupEditor = "FitGroup (the buttons below)";
     private const string LinksSample = "Links";
     private const string MixedRtlSample = "Mixed RTL";
     private static readonly string[] FormattedSamples = [NoFormattedText, "Styles", LinksSample, "Sizes", MixedRtlSample];
@@ -143,6 +144,17 @@ public sealed class LabelDemoPage : ComponentDemoPage
         Number(nameof(SkUiLabel.MinimumFontScale), 0.1, 1, 0.5, value => skia.MinimumFontScale = value, () => skia.MinimumFontScale);
         Toggle(nameof(SkUiLabel.GrowToFill), false, value => skia.GrowToFill = value, () => skia.GrowToFill);
         Number(nameof(SkUiLabel.MaximumFontScale), 1, 4, 2, value => skia.MaximumFontScale = value, () => skia.MaximumFontScale);
+        // SkiaUi only (1.21 T2): buttons whose captions shrink to fit, drawn at one size while they share a group.
+        var fitGroup = new SkUiTextFitGroup();
+        var fitButtons = new SkUiHorizontalStackLayout { Spacing = 8 };
+        foreach (var caption in new[] { "OK", "Cancel", "Save a copy as…" })
+            fitButtons.Children.Add(new SkUiButton { Text = caption, ShrinkToFit = true, MinimumFontScale = 0.3, WidthRequest = 84, Padding = new Thickness(6, 8) });
+        Toggle(FitGroupEditor, true, value =>
+        {
+            foreach (var button in fitButtons.Children.OfType<SkUiButton>())
+                button.FitGroup = value ? fitGroup : null;
+        }, () => fitButtons.Children.OfType<SkUiButton>().All(button => button.FitGroup == fitGroup));
+        AddEditor("FitGroup buttons", fitButtons, property: false);
         Choice(nameof(SkUiLabel.HorizontalTextAlignment), Enum.GetValues<TextAlignment>(), TextAlignment.Start, value => { skia.HorizontalTextAlignment = value; native.HorizontalTextAlignment = value; }, () => skia.HorizontalTextAlignment, () => native.HorizontalTextAlignment);
         Choice(nameof(SkUiLabel.FontAttributes), new[] { FontAttributes.None, FontAttributes.Bold, FontAttributes.Italic, FontAttributes.Bold | FontAttributes.Italic }, FontAttributes.None, value => { skia.FontAttributes = value; native.FontAttributes = value; }, () => skia.FontAttributes, () => native.FontAttributes);
         ColorEditor(nameof(SkUiLabel.TextColor), Ink, value => { skia.TextColor = value; native.TextColor = value; }, () => skia.TextColor, () => native.TextColor);

@@ -1146,6 +1146,9 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
     protected override void OnPropertyChanged(string? propertyName = null)
     {
         base.OnPropertyChanged(propertyName);
+        // A label of a fit group below may be shown or hidden now.
+        if (propertyName == nameof(IsVisible))
+            SkUiTextFitGroup.VisibilityChanged();
         if ((propertyName == nameof(IsEnabled) && !IsEnabled)
             || (propertyName == nameof(IsVisible) && !IsVisible)
             || (propertyName == nameof(InputTransparent) && InputTransparent))

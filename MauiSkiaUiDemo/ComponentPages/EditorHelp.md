@@ -72,6 +72,13 @@ gesture, so the editor is enabled only for the `FormattedText` samples with link
 hold a link in the drawn label to see it; HTML links (`TextType = Html`) show it too. In code:
 `SkUiSpan.SetShowsPressEffect(span, false)` (XAML: `skui:SkUiSpan.ShowsPressEffect="False"`); Core: `SetShowsPressEffect(false)`.
 
+## LabelDemoPage.FitGroup buttons
+
+SkiaUi only: three buttons 84 DIPs wide whose captions shrink to fit (`ShrinkToFit`). Alone, the long caption shrinks and the
+short ones keep their size; sharing an `SkUiTextFitGroup` (the `FitGroup` editor above), all three are drawn at the
+smallest scale among them, so the row reads as one size. In code: `var group = new SkUiTextFitGroup();` then
+`button.FitGroup = group` on each (XAML: a group in resources, `FitGroup="{StaticResource Captions}"`).
+
 ## EntryDemoPage.FontFeatures
 
 The OpenType features of the field's font (`SkUiFontFeatures.SupportedBy`), with their names and descriptions; pick any
