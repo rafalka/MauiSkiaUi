@@ -157,6 +157,30 @@ public class LoopAndFeedScrollBarTests
     }
 
     [Fact]
+    public void AFeedThatFitItsViewportGetsAThumbThatTravelsOnceItScrollsAgain()
+    {
+        // A feed whose content scrolls, then items removed until it fills its viewport exactly (the band stays the viewport, and the bar
+        // keeps its track): nothing scrolls, the thumb is as long as the track. That length is not held when more loads.
+        var rows = Rows(20);
+        var list = List(rows, SkUiVirtualScrollMode.InfiniteFeed);
+        var bar = list.VerticalScrollBar;
+        while (rows.Count > 10)
+            rows.RemoveAt(rows.Count - 1);
+        Relayout(list);
+        Relayout(list);
+        Assert.Equal(bar.Frame.Height, Thumb(bar).Length, Tolerance);
+
+        foreach (var row in Rows(10, 10))
+            rows.Add(row);
+        Relayout(list);
+        Relayout(list);
+        // 500 of 1,000 show: half the track, with room to travel.
+        var (length, range) = Thumb(bar);
+        Assert.Equal(bar.Frame.Height / 2, length, Tolerance);
+        Assert.True(range > 0);
+    }
+
+    [Fact]
     public void AFeedUnderAHeaderHoldsTheThumbToo()
     {
         var rows = Rows(20);

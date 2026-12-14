@@ -108,6 +108,37 @@ public sealed class AutoCompleteSheetTests : IDisposable
     }
 
     [Fact]
+    public void TheSheetsFieldLimitsInputAndShowsTextAsTheControlsField()
+    {
+        var features = SkUiFontFeatures.Parse("tnum");
+        var (root, field, surface) = Page(control =>
+        {
+            control.MaxLength = 4;
+            control.CaretColor = Colors.Red;
+            control.SelectionColor = Colors.Orange;
+            control.PlaceholderFontAttributes = FontAttributes.Italic;
+            control.PlaceholderFontFamily = SkUiTestHelpers.BundledFontFamily;
+            control.FontFeatures = features;
+            control.VerticalTextAlignment = TextAlignment.End;
+            control.SetInputFormatters(new SkUiFilteringFormatter("[A-Za-z]"));
+        });
+        using var _ = surface;
+        Assert.True(field.Focus());
+        Settle(surface);
+        var sheetField = field.Sheet.Field!;
+        Assert.Equal(4, sheetField.MaxLength);
+        Assert.Equal(Colors.Red, sheetField.CaretColor);
+        Assert.Equal(Colors.Orange, sheetField.SelectionColor);
+        Assert.Equal(FontAttributes.Italic, sheetField.PlaceholderFontAttributes);
+        Assert.Equal(SkUiTestHelpers.BundledFontFamily, sheetField.PlaceholderFontFamily);
+        Assert.Equal(features, sheetField.FontFeatures);
+        Assert.Equal(TextAlignment.End, sheetField.VerticalTextAlignment);
+        // What the user types in the sheet is filtered and cut as in the control.
+        Type(root, "L4u-sanne");
+        Assert.Equal("Lusa", sheetField.Text); // the digit and the dash filtered out, then cut at 4
+    }
+
+    [Fact]
     public void AChoiceWritesBackAndClosesTheSheet()
     {
         var (root, field, surface) = Page();

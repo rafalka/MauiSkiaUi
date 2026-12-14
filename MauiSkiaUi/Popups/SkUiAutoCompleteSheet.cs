@@ -59,6 +59,14 @@ internal sealed class SkUiAutoCompleteSheet(ISkUiAutoCompleteOwner owner, Action
             IsTextPredictionEnabled = style.IsTextPredictionEnabled,
             ReturnType = style.ReturnType,
             HorizontalTextAlignment = style.HorizontalTextAlignment,
+            VerticalTextAlignment = style.VerticalTextAlignment,
+            PlaceholderFontFamily = style.PlaceholderFontFamily,
+            PlaceholderFontAttributes = style.PlaceholderFontAttributes,
+            CaretColor = style.CaretColor,
+            SelectionColor = style.SelectionColor,
+            FontFeatures = style.FontFeatures,
+            // What limits input: the sheet's text becomes the control's, which would cut it.
+            MaxLength = style.Editor.MaxLength,
             FlowDirection = owner.IsRightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight,
             Margin = new Thickness(16, 0, 16, 8)
         };
@@ -70,6 +78,8 @@ internal sealed class SkUiAutoCompleteSheet(ISkUiAutoCompleteOwner owner, Action
             field.TextColor = textColor;
         if (style.PlaceholderColor is { } placeholderColor)
             field.PlaceholderColor = placeholderColor;
+        if (style.Editor.Formatters is { Count: > 0 } formatters)
+            field.SetInputFormatters(formatters);
         field.CursorPosition = field.Text.Length;
         field.TextChanged += OnTextChanged;
         field.Completed += OnCompleted;

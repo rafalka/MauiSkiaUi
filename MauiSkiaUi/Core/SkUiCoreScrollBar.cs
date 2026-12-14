@@ -284,10 +284,11 @@ public sealed class SkUiCoreScrollBar : SkUiCoreNode
             length = content <= 0 ? track : Math.Clamp(track * band / content, Math.Min(minimum, track), track);
             // A feed (1.21 L2) keeps the thumb's length while more items load, so the thumb moves back instead of shrinking
             // too; it gets longer when the content does not grow (items removed) or the bar or the band changes. Exact
-            // comparisons: whether the track and band are the ones the held length was for.
+            // comparisons: whether the track and band are the ones the held length was for. Only a thumb that travels is
+            // held: a feed that fit its viewport would keep a thumb as long as the track once it scrolls.
             if (mapping.HoldsThumbLength && length < _held.Length && track == _held.Track && band == _held.Band)
                 length = _held.Length;
-            _held = mapping.HoldsThumbLength ? (length, track, band) : default;
+            _held = mapping.HoldsThumbLength && max > 0 && length < track ? (length, track, band) : default;
             _thumb.SetTrack(0, max > 0 ? (float)max : 1, max > 0 ? (float)Math.Max(0, track - length) : 0, 0);
         }
         var frame = Vertical ? new Rect(cross, 0, thickness, length) : new Rect(0, cross, length, thickness);
