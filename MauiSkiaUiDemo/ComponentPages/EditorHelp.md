@@ -64,6 +64,14 @@ those the shaper needs for a script are not listed. The list follows the `FontFa
 fractions), Lobster (ligatures, kerning) or Roboto Mono (small caps) with the "Figures and ligatures" script sample. In code:
 `label.FontFeatures = [SkUiFontFeature.TabularFigures, SkUiFontFeature.Kerning.Disabled]`.
 
+## LabelDemoPage.SkUiSpan.ShowsPressEffect (Links, Mixed RTL)
+
+SkiaUi only: whether a tappable span (one with a tap gesture, as a link) shows the look's highlight while it is pressed: a
+rounded box in the span's text color behind its glyphs, one per line it wraps over. It does nothing for spans without a tap
+gesture, so the editor is enabled only for the `FormattedText` samples with links: **Links** and **Mixed RTL**. Press and
+hold a link in the drawn label to see it; HTML links (`TextType = Html`) show it too. In code:
+`SkUiSpan.SetShowsPressEffect(span, false)` (XAML: `skui:SkUiSpan.ShowsPressEffect="False"`); Core: `SetShowsPressEffect(false)`.
+
 ## EntryDemoPage.FontFeatures
 
 The OpenType features of the field's font (`SkUiFontFeatures.SupportedBy`), with their names and descriptions; pick any

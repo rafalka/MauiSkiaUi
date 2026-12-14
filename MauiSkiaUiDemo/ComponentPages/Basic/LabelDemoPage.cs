@@ -46,7 +46,12 @@ public sealed class LabelDemoPage : ComponentDemoPage
 
     private const string NoFormattedText = "None (Text)";
 
-    private static readonly string[] FormattedSamples = [NoFormattedText, "Styles", "Links", "Sizes", "Mixed RTL"];
+    private const string LinksSample = "Links";
+    private const string MixedRtlSample = "Mixed RTL";
+    private static readonly string[] FormattedSamples = [NoFormattedText, "Styles", LinksSample, "Sizes", MixedRtlSample];
+    // Only spans with a tap gesture show press feedback: the samples with links.
+    private const string SpanPressEditor = "SkUiSpan.ShowsPressEffect (Links, Mixed RTL)";
+    private static bool HasTappableSpans(string sample) => sample is LinksSample or MixedRtlSample;
 
     /// <summary>
     /// MAUI spans for <paramref name="sample"/>, built once per side (a formatted string belongs to one label); the
@@ -81,7 +86,7 @@ public sealed class LabelDemoPage : ComponentDemoPage
                     new Span { Text = "italic and small.", FontAttributes = FontAttributes.Italic, FontSize = 12 }
                 }
             },
-            "Links" => new FormattedString
+            LinksSample => new FormattedString
             {
                 Spans = { new Span { Text = "By continuing you accept the " }, Link("terms of use"), new Span { Text = " and the " }, Link("privacy policy"), new Span { Text = "." } }
             },
@@ -94,7 +99,7 @@ public sealed class LabelDemoPage : ComponentDemoPage
                     new Span { Text = "This span has its own line height.", LineHeight = 1.8, FontSize = 13 }
                 }
             },
-            "Mixed RTL" => new FormattedString
+            MixedRtlSample => new FormattedString
             {
                 Spans = { new Span { Text = "Order " }, new Span { Text = "הזמנה 1234", FontAttributes = FontAttributes.Bold }, new Span { Text = " — " }, Link("مدفوع"), new Span { Text = " today." } }
             },
@@ -160,6 +165,7 @@ public sealed class LabelDemoPage : ComponentDemoPage
         Choice(nameof(SkUiLabel.FormattedText), FormattedSamples, NoFormattedText, value =>
         {
             formatted = value;
+            EnableEditor(SpanPressEditor, HasTappableSpans(value));
             if (value == NoFormattedText)
             {
                 skia.Text = textEditor.Text ?? string.Empty;
@@ -171,13 +177,14 @@ public sealed class LabelDemoPage : ComponentDemoPage
                 SkUiSpan.SetShowsPressEffect(span, spanPress);
             native.FormattedText = Formatted(value, text => Feedback($"Span tapped: {text} ({skiaTaps})", $"Span tapped: {text} ({++nativeTaps})"));
         }, () => formatted, () => formatted);
-        // The highlight a pressed tappable span shows (the Links and Mixed RTL samples); drawn side only.
-        Toggle("SkUiSpan.ShowsPressEffect", true, value =>
+        // The highlight a pressed tappable span shows; drawn side only. Enabled while FormattedText has tappable spans.
+        Toggle(SpanPressEditor, true, value =>
         {
             spanPress = value;
             foreach (var span in skia.FormattedText?.Spans ?? [])
                 SkUiSpan.SetShowsPressEffect(span, value);
         }, () => spanPress);
+        EnableEditor(SpanPressEditor, HasTappableSpans(formatted));
         Number(nameof(SkUiLabel.Padding), 0, 24, 0, value => { skia.Padding = value; native.Padding = value; }, () => skia.Padding.Left, () => native.Padding.Left);
         // Badge / chip chrome without a wrapping border (MAUI's Label has none: the native side shows only the fill).
         ColorEditor(nameof(SkUiLabel.BackgroundColor), Colors.Transparent, value => { skia.BackgroundColor = value; native.BackgroundColor = value; }, () => skia.BackgroundColor, () => native.BackgroundColor);
