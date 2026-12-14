@@ -154,6 +154,17 @@ public class SkUiCoreCalendar : SkUiCoreNode, ISkUiCalendarHost, ISkUiKeyHandler
         return this;
     }
 
+    /// <inheritdoc cref="SkUiCalendar.FitsMonthWeeks" />
+    public bool FitsMonthWeeks { get => _model.FitsMonthWeeks; set => SetFitsMonthWeeks(value); }
+
+    /// <summary>Sets <see cref="FitsMonthWeeks"/>.</summary>
+    public SkUiCoreCalendar SetFitsMonthWeeks(bool value)
+    {
+        if (SetProperty(ref _model.FitsMonthWeeks, value, nameof(FitsMonthWeeks)))
+            PageShapeChanged(measure: true);
+        return this;
+    }
+
     /// <summary>The week's first day, its first column; <c>null</c> (default): the current culture's.</summary>
     public DayOfWeek? FirstDayOfWeek { get => _model.FirstDayOfWeek; set => SetFirstDayOfWeek(value); }
 
@@ -984,6 +995,8 @@ public class SkUiCoreCalendar : SkUiCoreNode, ISkUiCalendarHost, ISkUiKeyHandler
     /// <summary>Raises the display properties that changed since they were last reported.</summary>
     private void DisplayStateChanged()
     {
+        if (_model.MonthRowsChanged)
+            InvalidateMeasure(); // FitsMonthWeeks: the page shown has other weeks
         if (_reportedDisplay != _model.DisplayDate)
         {
             _reportedDisplay = _model.DisplayDate;

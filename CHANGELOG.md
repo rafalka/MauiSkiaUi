@@ -13,6 +13,12 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 
 ## Unreleased
 
+### New features
+
+- **Calendar month pages sized to their weeks ([#209](https://github.com/rafalka/MauiSkiaUi/issues/209)):** `FitsMonthWeeks` (`SetFitsMonthWeeks`, default `false`) makes a month page as tall as the weeks its month spans (4 to 6) instead of always six, so a legend or a form under the calendar follows the last week rather than an empty sixth row. Both layers. See [SkUiCalendar](docs/controls/SkUiCalendar.md).
+  - The calendar measures again when a page of another month, `FirstDayOfWeek` or `CalendarSystem` changes the count; the year, decade and century views keep the displayed month's height. Week strips (`VisibleWeeks` below 6) are not trimmed.
+  - Gallery: a `FitsMonthWeeks` switch on the Calendar page.
+
 ### Fixes
 
 - `SkUiActivityIndicator` and `SkUiCoreActivityIndicator` no longer set `IsRunning` to false when hidden. On `SkUiActivityIndicator` that write removed a binding on `IsRunning`, so an indicator with `IsVisible` and `IsRunning` bound to one flag drew nothing once it had been hidden. A hidden indicator still draws nothing and requests no frames, and `IsRunning` now keeps the app's value, as in MAUI (issue #207).

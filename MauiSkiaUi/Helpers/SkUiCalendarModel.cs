@@ -101,6 +101,7 @@ internal sealed class SkUiCalendarModel(ISkUiCalendarHost host)
 
     public DayOfWeek? FirstDayOfWeek;
     public int VisibleWeeks = SkUiCalendarGrid.MaxWeeks;
+    public bool FitsMonthWeeks;
     public StackOrientation NavigationOrientation = StackOrientation.Horizontal;
     public bool IsSwipeEnabled = true;
     public bool IsPinchEnabled = true;
@@ -760,12 +761,13 @@ internal sealed class SkUiCalendarModel(ISkUiCalendarHost host)
     {
         if (!CanStep(pages) || StepFrom(PageStart, pages) is not { } target)
             return false;
+        var rows = DisplayedMonthRows();
         _display = ClampToRange(target);
         // The focus follows to the same place on the new page when it was on the old one.
         if (_focus is { } focus && _keyboard)
             _focus = ClampToRange(MovePages(focus, pages) ?? focus);
         if (animated)
-            StartSlide(VisualPages(pages), from: null);
+            StartSlide(VisualPages(pages), from: null, rows);
         else
             StopSlide();
         host.CalendarDisplayChanged();
@@ -778,11 +780,12 @@ internal sealed class SkUiCalendarModel(ISkUiCalendarHost host)
     {
         var day = ClampToRange(date);
         var before = PageStart;
+        var rows = DisplayedMonthRows();
         var modeChanged = SetDisplayMode(MinimumDisplayMode);
         _display = day;
         var after = PageStart;
         if (animated && !modeChanged && after != before)
-            StartSlide(VisualPages(after > before ? 1 : -1), from: null);
+            StartSlide(VisualPages(after > before ? 1 : -1), from: null, rows);
         else
             StopSlide();
         host.CalendarDisplayChanged();
@@ -849,15 +852,35 @@ internal sealed class SkUiCalendarModel(ISkUiCalendarHost host)
     /// <summary>The page offset in visual pages for a move of <paramref name="pages"/>: the next page arrives from the right (left right-to-left) or from below.</summary>
     private int VisualPages(int pages) => NavigationOrientation == StackOrientation.Horizontal && host.CalendarRightToLeft ? -pages : pages;
 
-    private void StartSlide(int visualPages, float? from)
+    // oldRows: the displayed month's rows before the page changed (FitsMonthWeeks), else 0.
+    private void StartSlide(int visualPages, float? from, int oldRows = 0)
     {
         var transition = host.TransitionLook.GetTransition(SkUiTransitionKind.CalendarPage);
         _slide ??= new SkUiTween(host);
-        _slide.Jump(from ?? visualPages);
+        var start = from ?? visualPages;
+        if (oldRows > 0 && visualPages != 0)
+            start = SlideStart(start - visualPages, visualPages, oldRows);
+        _slide.Jump(start);
         if (transition.IsNone)
             _slide.Jump(0);
         else
             _slide.AnimateTo(0, transition);
+    }
+
+    /// <summary>
+    /// Where the page that came in starts its slide, in its own pages, when the old one was at <paramref name="offset"/> of its pages.
+    /// Sliding vertically, month pages of other weeks (<see cref="FitsMonthWeeks"/>) are of other heights: the new page starts where
+    /// it was drawn next to the old one (below it, or ending at its top), not a whole page of its own away.
+    /// </summary>
+    private float SlideStart(float offset, int visual, int oldRows)
+    {
+        if (NavigationOrientation != StackOrientation.Vertical || _mode != SkUiCalendarDisplayMode.Month)
+            return offset + visual;
+        var rows = DisplayedMonthRows();
+        if (rows == oldRows)
+            return offset + visual;
+        var ratio = (float)oldRows / rows;
+        return visual > 0 ? (offset + 1) * ratio : offset * ratio - 1;
     }
 
     private void StopSlide()
@@ -1184,8 +1207,10 @@ internal sealed class SkUiCalendarModel(ISkUiCalendarHost host)
 
     /// <summary>Where the parts of a calendar of a size go (left-to-right; <see cref="CellRect"/> and the header mirror).</summary>
     // EventNumber: with DayMarkerLayout Lines, the number's height at the top of a day (the markers take the rest), else 0.
+    // MonthRows: the week rows the height is shared by (the displayed month's, see DisplayedMonthRows); a neighbor page drawn in a
+    // slide keeps their height and draws its own weeks.
     private readonly record struct Frame(float Width, float Height, float HeaderHeight, float DayNamesHeight, float WeekColumn, float MarkerArea, bool RightToLeft,
-        float EventNumber = 0)
+        int MonthRows, float EventNumber = 0)
     {
         public float GridTop(bool month) => HeaderHeight + (month ? DayNamesHeight : 0);
         public SKRect GridArea => new(0, HeaderHeight, Width, Height);
@@ -1196,7 +1221,7 @@ internal sealed class SkUiCalendarModel(ISkUiCalendarHost host)
         var header = IsHeaderVisible ? (float)ResolvedHeaderHeight(look) : 0;
         var dayNames = AreDayNamesVisible ? (float)look.CalendarDayNamesHeight : 0;
         var weeks = AreWeekNumbersVisible ? (float)look.CalendarWeekNumberWidth : 0;
-        return new Frame(width, height, header, dayNames, weeks, (float)MarkerArea(look), host.CalendarRightToLeft,
+        return new Frame(width, height, header, dayNames, weeks, (float)MarkerArea(look), host.CalendarRightToLeft, DisplayedMonthRows(),
             DayMarkerLayout == SkUiCalendarDayMarkerLayout.Lines ? (float)look.CalendarEventNumberHeight : 0);
     }
 
@@ -1222,16 +1247,67 @@ internal sealed class SkUiCalendarModel(ISkUiCalendarHost host)
         var day = DayMarkerLayout == SkUiCalendarDayMarkerLayout.Lines
             ? DayRowHeight > 0 ? DayRowHeight : look.CalendarEventNumberHeight + MarkerArea(look)
             : row + MarkerArea(look);
-        var height = (IsHeaderVisible ? ResolvedHeaderHeight(look) : 0) + (AreDayNamesVisible ? look.CalendarDayNamesHeight : 0)
-            + Math.Clamp(VisibleWeeks, 1, 6) * day;
+        var rows = DisplayedMonthRows();
+        _measuredRows = rows;
+        var height = (IsHeaderVisible ? ResolvedHeaderHeight(look) : 0) + (AreDayNamesVisible ? look.CalendarDayNamesHeight : 0) + rows * day;
         return new Size(width, height);
     }
+
+    /// <summary>The week rows <see cref="Measure"/> last sized the calendar for; 0 before it measured.</summary>
+    private int _measuredRows;
+
+    /// <summary>
+    /// Whether the displayed month's week rows changed since the calendar was measured (<see cref="FitsMonthWeeks"/>: a page of
+    /// another month, another first day of the week): the control measures again.
+    /// </summary>
+    public bool MonthRowsChanged => _measuredRows > 0 && DisplayedMonthRows() != _measuredRows;
+
+    /// <summary>The week rows of a month page: <see cref="VisibleWeeks"/>, or with <see cref="FitsMonthWeeks"/> on a whole-month page the weeks its month spans (4 to 6).</summary>
+    private int RowsOf(DateTime start)
+    {
+        var weeks = Math.Clamp(VisibleWeeks, 1, SkUiCalendarGrid.MaxWeeks);
+        if (!FitsMonthWeeks || weeks < SkUiCalendarGrid.MaxWeeks)
+            return weeks;
+        DateTime last;
+        if (_system is null)
+            last = SkUiCalendarGrid.PageEnd(start, SkUiCalendarDisplayMode.Month, weeks);
+        else
+        {
+            MonthsAround(start);
+            last = _months.Last.Date;
+        }
+        var days = (last - SkUiCalendarGrid.GridStart(start, weeks, EffectiveFirstDayOfWeek)).Days;
+        return Math.Clamp(days / 7 + 1, 1, weeks);
+    }
+
+    /// <summary>
+    /// The week rows of the displayed month's page, which size the calendar: the year, decade and century views keep the rows of the
+    /// month last shown (or of the display date's month when the calendar never showed one), so zooming out and paging there keep the height. Kept per display date, first day and calendar system: a frame asks on every draw.
+    /// </summary>
+    private int DisplayedMonthRows()
+    {
+        if (!FitsMonthWeeks || VisibleWeeks < SkUiCalendarGrid.MaxWeeks)
+            return Math.Clamp(VisibleWeeks, 1, SkUiCalendarGrid.MaxWeeks);
+        // Paging a year, decade or century view moves the display date to the page's start: the height stays the month's last shown.
+        if (_mode != SkUiCalendarDisplayMode.Month && _displayedRows.Rows > 0)
+            return _displayedRows.Rows;
+        var first = EffectiveFirstDayOfWeek;
+        if (_displayedRows.Rows > 0 && _displayedRows.Display == _display && _displayedRows.First == first && _displayedRows.System == _system)
+            return _displayedRows.Rows;
+        var start = _mode == SkUiCalendarDisplayMode.Month ? PageStart
+            : SkUiCalendarGrid.PageStart(_display, SkUiCalendarDisplayMode.Month, SkUiCalendarGrid.MaxWeeks, first, _system);
+        var rows = RowsOf(start);
+        _displayedRows = (_display, first, _system, rows);
+        return rows;
+    }
+
+    private (DateTime Display, DayOfWeek First, SkUiCalendarSystem? System, int Rows) _displayedRows;
 
     /// <summary>A cell's rectangle on a page of <paramref name="month"/> days (else 4 × 3 periods), mirrored right-to-left.</summary>
     // periodMode: the mode of the period page the cell is on (a zoom draws the page it leaves too); null: the mode shown.
     private SKRect CellRect(in Frame frame, bool month, int row, int column, SkUiCalendarDisplayMode? periodMode = null)
     {
-        var rows = month ? Math.Clamp(VisibleWeeks, 1, SkUiCalendarGrid.MaxWeeks) : SkUiCalendarGrid.PeriodRowCount(periodMode ?? _mode, _system);
+        var rows = month ? frame.MonthRows : SkUiCalendarGrid.PeriodRowCount(periodMode ?? _mode, _system);
         var columns = month ? 7 : SkUiCalendarGrid.PeriodColumns;
         var left = month && !frame.RightToLeft ? frame.WeekColumn : 0;
         var right = frame.Width - (month && frame.RightToLeft ? frame.WeekColumn : 0);
@@ -1303,14 +1379,14 @@ internal sealed class SkUiCalendarModel(ISkUiCalendarHost host)
         if (month && frame.WeekColumn > 0)
         {
             var first = SkUiCalendarGrid.GridStart(start, VisibleWeeks, EffectiveFirstDayOfWeek);
-            for (var row = 0; row < Math.Clamp(VisibleWeeks, 1, SkUiCalendarGrid.MaxWeeks); row++)
+            for (var row = 0; row < frame.MonthRows; row++)
                 if (WeekNumberRect(frame, row).Contains(x, y))
                     return SkUiCalendarGrid.AddDays(first, row * 7) is { } weekStart
                         ? new SkUiCalendarHit(SkUiCalendarPart.WeekNumber, weekStart, row, true)
                         : default;
         }
         var columns = month ? 7 : SkUiCalendarGrid.PeriodColumns;
-        var rows = month ? Math.Clamp(VisibleWeeks, 1, SkUiCalendarGrid.MaxWeeks) : SkUiCalendarGrid.PeriodRowCount(_mode, _system);
+        var rows = month ? frame.MonthRows : SkUiCalendarGrid.PeriodRowCount(_mode, _system);
         for (var row = 0; row < rows; row++)
             for (var column = 0; column < columns; column++)
             {
@@ -1459,8 +1535,9 @@ internal sealed class SkUiCalendarModel(ISkUiCalendarHost host)
         {
             // A neighbor month's day: its month slides in.
             var before = PageStart;
+            var rows = DisplayedMonthRows();
             _display = ClampToRange(date);
-            StartSlide(VisualPages(PageStart > before ? 1 : -1), from: null);
+            StartSlide(VisualPages(PageStart > before ? 1 : -1), from: null, rows);
             host.CalendarDisplayChanged();
         }
         Choose(date);
@@ -1527,9 +1604,10 @@ internal sealed class SkUiCalendarModel(ISkUiCalendarHost host)
         var pages = LogicalPages(visual);
         if (visual != 0 && CanStep(pages) && StepFrom(PageStart, pages) is { } target)
         {
+            var rows = DisplayedMonthRows();
             _display = ClampToRange(target);
             // The new page is where the old one's neighbor was, a page away from the offset.
-            StartSlide(visual, from: Math.Clamp(offset + visual, -1, 1));
+            StartSlide(visual, from: Math.Clamp(offset + visual, -1, 1), rows);
             host.CalendarDisplayChanged();
         }
         else
@@ -1627,11 +1705,12 @@ internal sealed class SkUiCalendarModel(ISkUiCalendarHost host)
         if (!PageContains(day))
         {
             var before = PageStart;
+            var rows = DisplayedMonthRows();
             _display = day;
             var after = PageStart;
             if (after != before)
             {
-                StartSlide(VisualPages(after > before ? 1 : -1), from: null);
+                StartSlide(VisualPages(after > before ? 1 : -1), from: null, rows);
                 host.CalendarDisplayChanged();
             }
         }
@@ -1711,7 +1790,7 @@ internal sealed class SkUiCalendarModel(ISkUiCalendarHost host)
         var month = _mode == SkUiCalendarDisplayMode.Month;
         var start = PageStart;
         var columns = month ? 7 : SkUiCalendarGrid.PeriodColumns;
-        var rows = month ? Math.Clamp(VisibleWeeks, 1, SkUiCalendarGrid.MaxWeeks) : SkUiCalendarGrid.PeriodRowCount(_mode, _system);
+        var rows = month ? frame.MonthRows : SkUiCalendarGrid.PeriodRowCount(_mode, _system);
         for (var row = 0; row < rows; row++)
             for (var column = 0; column < columns; column++)
             {
@@ -1955,6 +2034,10 @@ internal sealed class SkUiCalendarModel(ISkUiCalendarHost host)
                 if (StepFrom(start, LogicalPages(visual)) is { } neighbor)
                 {
                     var neighborOffset = (offset + visual) * extent;
+                    // Sliding vertically, a month page above ends where the page shown starts: it may have other weeks than this one
+                    // (FitsMonthWeeks), drawn as tall as this page's.
+                    if (!horizontal && month && visual < 0)
+                        neighborOffset = offset * extent - RowsOf(neighbor) * extent / frame.MonthRows;
                     DrawPage(canvas, frame, _mode, neighbor, horizontal ? neighborOffset : 0, horizontal ? 0 : neighborOffset, palette, styles, look,
                         culture, false, withDayNames: false);
                 }
@@ -2086,7 +2169,7 @@ internal sealed class SkUiCalendarModel(ISkUiCalendarHost host)
         var today = DateTime.Today;
         var gridStart = SkUiCalendarGrid.GridStart(start, VisibleWeeks, first);
         var days = (today - gridStart).Days;
-        if (days < 0 || days >= 7 * Math.Clamp(VisibleWeeks, 1, SkUiCalendarGrid.MaxWeeks) || IsAdjacent(start, today) && !AreAdjacentDaysVisible)
+        if (days < 0 || days >= 7 * RowsOf(start) || IsAdjacent(start, today) && !AreAdjacentDaysVisible)
             return -1;
         return ((int)today.DayOfWeek - (int)first + 7) % 7;
     }
@@ -2114,7 +2197,7 @@ internal sealed class SkUiCalendarModel(ISkUiCalendarHost host)
     {
         var first = EffectiveFirstDayOfWeek;
         var gridStart = SkUiCalendarGrid.GridStart(start, VisibleWeeks, first);
-        var rows = Math.Clamp(VisibleWeeks, 1, SkUiCalendarGrid.MaxWeeks);
+        var rows = RowsOf(start);
         var today = DateTime.Today;
         var enabled = host.CalendarEnabled;
         for (var row = 0; row < rows; row++)

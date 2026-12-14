@@ -112,6 +112,28 @@ public sealed class CalendarAllocationTests : IDisposable
         Assert.Equal(0, bytes);
     }
 
+    /// <summary><c>FitsMonthWeeks</c> (#209): the weeks of the page and its neighbor are worked out per draw without allocating.</summary>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void AFittedSwipeFrameAllocatesNothing(bool vertical, bool hebrew)
+    {
+        var calendar = new SkUiCalendar
+        {
+            DisplayDate = November, FirstDayOfWeek = DayOfWeek.Monday, FontFamily = SkUiTestHelpers.BundledFontFamily, FitsMonthWeeks = true,
+            AreWeekNumbersVisible = true, NavigationOrientation = vertical ? StackOrientation.Vertical : StackOrientation.Horizontal,
+            CalendarSystem = hebrew ? new System.Globalization.HebrewCalendar() : null
+        };
+        using var surface = new SkUiTestSurface(calendar, Width, Height);
+        surface.Frame();
+
+        var bytes = BytesPerSwipeDraw(calendar.Engine);
+
+        _output.WriteLine($"Fitted swipe (vertical {vertical}, hebrew {hebrew}): {bytes} bytes per frame");
+        Assert.Equal(0, bytes);
+    }
+
     [Theory]
     [InlineData(false, false)]
     [InlineData(true, true)]
