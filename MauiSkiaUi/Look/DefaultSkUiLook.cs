@@ -112,7 +112,10 @@ public partial class DefaultSkUiLook : SkUiLook
     internal static readonly AsyncLocal<bool?> PhoneOverride = new();
 
     /// <summary>Whether the app runs on a phone (Android or iOS; headless runs, without a device, are not).</summary>
-    protected static bool IsPhone => PhoneOverride.Value ??
+    protected static bool IsPhone => IsPhoneDevice;
+
+    /// <summary><see cref="IsPhone"/> for the library's own choices (an autocomplete's <c>Auto</c> presentation).</summary>
+    internal static bool IsPhoneDevice => PhoneOverride.Value ??
         ((OperatingSystem.IsAndroid() || (OperatingSystem.IsIOS() && !OperatingSystem.IsMacCatalyst())) && DeviceInfo.Current.Idiom == DeviceIdiom.Phone);
 
     /// <summary>

@@ -90,6 +90,7 @@ Touch points: `SkUiAutoComplete`, `SkUiCoreAutoComplete`, `SkUiAutoCompleteContr
 - **U1** `SuggestionsPresentation` and the idiom check for `Auto`, on both layers.
 - **U2** The sheet's content: its field, the list, writing back and restoring the text, Back and Escape. *Check:* `AutoCompleteTests` cases for choosing, free text kept and refused, closing by the scrim; the leak scenario `AutoCompleteSuggested` run with the sheet presentation.
 - **U3** Gallery: a presentation picker on `AutoCompleteDemoPage`; docs; changelog.
+- *U1 to U3 built 14 December 2026* (`AutoCompleteSheetTests`, the leak scenario `AutoCompleteSuggested` with a sheet on both layers): `SkUiAutoCompleteSheet` beside the dropdown, driven by the shared controller. Deviations: both layers open an `SkUiSheet`, not the Core control an `SkUiCoreSheet`, because the list is the dropdown's drawn SkUi list (the Core control's dropdown is that list too), so one sheet serves both; the sheet opens when the field takes focus (a tap, Tab, a screen reader), and the field gives its focus up first, so the sheet does not hand it back on closing (which would open it again); at full height with the default look's `SheetTopMargin` of 0 there is no scrim to tap, so it closes by Back, Escape, a drag or the return key. Device feel (the keyboard over the sheet's list) joins the verification backlog.
 
 ## Phase P: parity (D6, D7, D8, S each)
 

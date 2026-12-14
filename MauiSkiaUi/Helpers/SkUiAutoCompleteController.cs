@@ -20,6 +20,15 @@ internal interface ISkUiAutoCompleteControl : ISkUiAutoCompleteOwner
     /// <summary>Whether the list may show: enabled, visible, editable, on a surface.</summary>
     bool CanOpen { get; }
 
+    /// <summary>Where the suggestions show: the dropdown or a sheet.</summary>
+    SkUiAutoCompletePresentation SuggestionsPresentation { get; }
+
+    /// <summary>The field's text input state: what the sheet's own field copies (placeholder, keyboard, fonts, colors).</summary>
+    SkUiTextFieldModel Field { get; }
+
+    /// <summary>Gives up keyboard focus (the sheet's field takes it).</summary>
+    void ReleaseFocus();
+
     /// <summary>Writes the chosen text into the field, caret at the end (not as the user's edit: it asks for no suggestions).</summary>
     void WriteText(string text);
 
@@ -40,7 +49,8 @@ internal interface ISkUiAutoCompleteControl : ISkUiAutoCompleteOwner
 }
 
 /// <summary>
-/// An autocomplete's behavior on either layer: the user's typing asks the model for suggestions and the dropdown shows them;
+/// An autocomplete's behavior on either layer: the user's typing asks the model for suggestions and the dropdown shows them (or,
+/// in the sheet presentation, focusing the field opens a sheet whose own field is typed in);
 /// Down, Up, Page Up / Down, Enter and Escape drive the list from the field; a choice writes the text and the item; leaving the
 /// field closes the list and, without free text, keeps only an item's text. <c>IsOpen</c> follows whether the list shows (or is
 /// asked to and waits for a provider).
@@ -62,12 +72,15 @@ internal sealed class SkUiAutoCompleteController
     private bool _typing;
     // The list was opened whatever the text's length (Down, the app's IsOpen): MinimumPrefixLength does not close it.
     private bool _forced;
+    // The field is giving its focus up to the sheet's field: that is no leaving.
+    private bool _openingSheet;
 
     public SkUiAutoCompleteController(ISkUiAutoCompleteControl control, Func<TimeSpan, CancellationToken, Task>? delay = null)
     {
         _control = control;
         Model = new SkUiAutoCompleteModel(OnSuggestions, delay);
         Dropdown = new SkUiAutoCompleteDropdown(control);
+        Sheet = new SkUiAutoCompleteSheet(control, SheetTextEdited, SheetReturn, SheetDismissed);
     }
 
     /// <summary>How the list's plain rows draw their text: the field's font and text color.</summary>
@@ -80,23 +93,129 @@ internal sealed class SkUiAutoCompleteController
     /// <summary>The list.</summary>
     public SkUiAutoCompleteDropdown Dropdown { get; }
 
+    /// <summary>The sheet presentation's sheet.</summary>
+    public SkUiAutoCompleteSheet Sheet { get; }
+
+    /// <summary>Whether the suggestions show: the dropdown, or the sheet.</summary>
+    public bool IsShown => Dropdown.IsShown || Sheet.IsShown;
+
+    /// <summary>
+    /// Whether the suggestions go to a sheet: <see cref="SkUiAutoCompletePresentation.Sheet"/>, or <see cref="SkUiAutoCompletePresentation.Auto"/>
+    /// on a phone; never with the control's own presenter.
+    /// </summary>
+    private bool UsesSheet => _control.PopupPresenter is null && _control.SuggestionsPresentation switch
+    {
+        SkUiAutoCompletePresentation.Sheet => true,
+        SkUiAutoCompletePresentation.Auto => DefaultSkUiLook.IsPhoneDevice,
+        _ => false
+    };
+
+    /// <summary>The text suggestions are for: the sheet's field while it shows, else the control's.</summary>
+    private string? QueryText => Sheet.IsShown ? Sheet.Text : _control.Text;
+
+    /// <summary>The field took keyboard focus: in the sheet presentation, the sheet opens with the field's text.</summary>
+    public void Focused()
+    {
+        if (UsesSheet && !Sheet.IsShown && _control.CanOpen)
+            OpenSheet(force: false);
+    }
+
+    /// <summary>
+    /// Opens the sheet: the field gives up its focus first (so the sheet does not hand it back when it closes, which would open it
+    /// again), and the sheet's field takes it; suggestions show for the text as typing would (<paramref name="force"/>: at any length).
+    /// </summary>
+    private void OpenSheet(bool force)
+    {
+        _openingSheet = true;
+        try
+        {
+            _control.ReleaseFocus();
+        }
+        finally
+        {
+            _openingSheet = false;
+        }
+        if (!Sheet.Open(_control.Text, _control.Field))
+            return;
+        _wantsOpen = true;
+        _typing = !force;
+        _forced = force;
+        SetIsOpen(true);
+        Model.Query(Sheet.Text, force);
+    }
+
+    /// <summary>The user edited the sheet's field: suggestions for its text.</summary>
+    private void SheetTextEdited(string text)
+    {
+        _typing = true;
+        _forced = false;
+        _wantsOpen = true;
+        Model.Query(text);
+    }
+
+    /// <summary>The sheet's return key: chooses the highlighted suggestion, else closes the sheet as a dismissal does.</summary>
+    private void SheetReturn()
+    {
+        if (Sheet.HighlightedSuggestion is { } highlighted)
+            Choose(highlighted);
+        else
+            SheetDismissed(Sheet.Text ?? string.Empty);
+    }
+
+    /// <summary>
+    /// The sheet closed without a choice (the scrim, a drag, Back, Escape, the return key) with <paramref name="text"/> in its field:
+    /// with free text the field takes it (and lets go of an item that is not its); without, only an item's text, else the field
+    /// keeps the text it had.
+    /// </summary>
+    private void SheetDismissed(string text)
+    {
+        var suggestions = Model.Suggestions;
+        Close();
+        if (text == (_control.Text ?? string.Empty))
+            return;
+        if (_control.AllowsFreeText)
+        {
+            _control.WriteText(text);
+            if (_control.SelectedItem is { } selected && Model.Display(selected) != text)
+                LetGoOfSelectedItem();
+            return;
+        }
+        if ((SkUiAutoCompleteModel.ItemWithText(Model.Items, text, Model.Display)
+                ?? SkUiAutoCompleteModel.ItemWithText(suggestions.Select(static suggestion => suggestion.Item), text, Model.Display)) is { } item)
+        {
+            _control.WriteText(Model.Display(item));
+            _control.WriteSelectedItem(item);
+        }
+    }
+
+    /// <summary>Clears <c>SelectedItem</c> as the user's typing does: the item stays the one the field goes back to without free text.</summary>
+    private void LetGoOfSelectedItem()
+    {
+        _clearingByEdit = true;
+        try
+        {
+            _control.WriteSelectedItem(null);
+        }
+        finally
+        {
+            _clearingByEdit = false;
+        }
+    }
+
     /// <summary>The user edited the text: a chosen item the text no longer shows is let go of, and suggestions are asked for.</summary>
     public void TextEdited()
     {
         if (_control.SelectedItem is { } selected && Model.Display(selected) != (_control.Text ?? string.Empty))
-        {
-            _clearingByEdit = true;
-            try
-            {
-                _control.WriteSelectedItem(null);
-            }
-            finally
-            {
-                _clearingByEdit = false;
-            }
-        }
+            LetGoOfSelectedItem();
         if (!_control.CanOpen)
             return;
+        if (UsesSheet)
+        {
+            // The field was typed in without the sheet (it had focus when the presentation changed): the sheet takes over.
+            if (!Sheet.IsShown)
+                OpenSheet(force: false);
+            return;
+        }
         _typing = true;
         _forced = false;
         QueryTyped();
@@ -120,7 +239,7 @@ internal sealed class SkUiAutoCompleteController
     private void QueryTyped()
     {
         _wantsOpen = true;
-        Model.Query(_control.Text);
+        Model.Query(QueryText);
         if (_wantsOpen && Model.IsQuerying)
             SetIsOpen(true);
     }
@@ -131,6 +250,14 @@ internal sealed class SkUiAutoCompleteController
         if (!_control.CanOpen)
         {
             SetIsOpen(false);
+            return;
+        }
+        if (UsesSheet)
+        {
+            if (Sheet.IsShown)
+                Model.Query(Sheet.Text, force: true);
+            else
+                OpenSheet(force: true);
             return;
         }
         _wantsOpen = true;
@@ -148,13 +275,14 @@ internal sealed class SkUiAutoCompleteController
         _announced = -1;
         Model.Clear();
         Dropdown.Close();
+        Sheet.Close();
         SetIsOpen(false);
     }
 
     /// <summary>The control's <c>IsOpen</c> changed: the app's change opens or closes the list.</summary>
     public void IsOpenChanged(bool open)
     {
-        if (_writingIsOpen || open == (_wantsOpen || Dropdown.IsShown))
+        if (_writingIsOpen || open == (_wantsOpen || IsShown))
             return;
         if (open)
             Open();
@@ -166,12 +294,17 @@ internal sealed class SkUiAutoCompleteController
     public void Refresh()
     {
         if (_wantsOpen)
-            Model.Query(_control.Text, force: true);
+            Model.Query(QueryText, force: true);
     }
 
     /// <summary>The list's look changed while it shows (template, highlight): it opens again with the same suggestions.</summary>
     public void Rebuild()
     {
+        if (Sheet.IsShown)
+        {
+            Sheet.Rebuild(Model.Suggestions);
+            return;
+        }
         if (!Dropdown.IsShown)
             return;
         Dropdown.Close();
@@ -202,6 +335,9 @@ internal sealed class SkUiAutoCompleteController
     /// <summary>The field lost focus: the list closes and, without free text, only an item's text stays.</summary>
     public void Unfocused()
     {
+        // Giving focus to the sheet's field, or the sheet shows: leaving is closing the sheet.
+        if (_openingSheet || Sheet.IsShown)
+            return;
         // A provider's items are not in Items: an exact match among the last suggestions (a provider's answer) counts too.
         var suggestions = Model.Suggestions;
         Close();
@@ -280,6 +416,13 @@ internal sealed class SkUiAutoCompleteController
 
     private void OnSuggestions()
     {
+        if (Sheet.IsShown)
+        {
+            // The sheet stays open with no suggestions (the field is still typed in).
+            Sheet.Show(Model.Suggestions);
+            Announce(Model.Suggestions.Count);
+            return;
+        }
         if (_wantsOpen)
             Show(Model.Suggestions);
     }
@@ -296,11 +439,19 @@ internal sealed class SkUiAutoCompleteController
             return;
         }
         SetIsOpen(true);
-        if (suggestions.Count == _announced)
+        Announce(suggestions.Count);
+    }
+
+    /// <summary>Screen readers hear how many suggestions show, once per count.</summary>
+    private void Announce(int count)
+    {
+        if (count == _announced)
             return;
-        _announced = suggestions.Count;
+        _announced = count;
+        if (count == 0)
+            return;
         var strings = SkUiStrings.Current;
-        _control.Announce(suggestions.Count == 1 ? strings.OneSuggestionText : string.Format(CultureInfo.CurrentCulture, strings.SuggestionsCountFormat, suggestions.Count));
+        _control.Announce(count == 1 ? strings.OneSuggestionText : string.Format(CultureInfo.CurrentCulture, strings.SuggestionsCountFormat, count));
     }
 
     private void SetIsOpen(bool open)

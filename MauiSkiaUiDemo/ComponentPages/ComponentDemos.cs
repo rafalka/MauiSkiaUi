@@ -62,7 +62,7 @@ public static class ComponentDemos
         new(typeof(SkUiEntry), typeof(EntryDemoPage), nameof(Entry), ComponentCategory.BasicControls, () => new EntryDemoPage()),
         new(typeof(SkUiAutoComplete), typeof(AutoCompleteDemoPage), ComponentDemo.SkUiOnlyCounterpart, ComponentCategory.BasicControls,
             () => new AutoCompleteDemoPage(), Scenario: "suggestions from a list or a slow search",
-            ChangedIn: "1.20", Changes: "New (U): an entry that suggests as you type."),
+            ChangedIn: "1.21", Changes: "SuggestionsPresentation (U): the suggestions in a sheet with its own field, on phones by Auto."),
         new(typeof(SkUiEditor), typeof(EditorDemoPage), nameof(Editor), ComponentCategory.BasicControls, () => new EditorDemoPage()),
         new(typeof(SkUiSearchBar), typeof(SearchBarDemoPage), nameof(SearchBar), ComponentCategory.BasicControls, () => new SearchBarDemoPage()),
         new(typeof(SkUiNumericEntry), typeof(NumericEntryDemoPage), "Entry (Keyboard = Numeric)", ComponentCategory.BasicControls, () => new NumericEntryDemoPage()),

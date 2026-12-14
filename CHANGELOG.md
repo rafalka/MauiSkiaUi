@@ -25,6 +25,10 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
   - The look draws it: `SkUiLook.DrawSpanPressHighlight` (`SkUiSpanPressPaint`: the boxes and the span's text color), `SpanPressHighlightPainter`; the default look fills the boxes in the text color at a fifth of its opacity.
   - On by default; `skui:SkUiSpan.ShowsPressEffect="False"` (Core: `SkUiCoreSpan.ShowsPressEffect`) turns it off for a span.
   - Gallery: a `SkUiSpan.ShowsPressEffect` toggle on the Label page (FormattedText: Links).
+- **The autocomplete's suggestions in a sheet (1.21 U):** `SuggestionsPresentation` (`SkUiAutoCompletePresentation`: `Dropdown`, the default; `Sheet`; `Auto`, a sheet on phones) on `SkUiAutoComplete` and `SkUiCoreAutoComplete` ([SkUiAutoComplete.md](docs/controls/SkUiAutoComplete.md#how-it-works)).
+  - A tap on the field opens a full-height sheet with a field of its own, focused, and the suggestion list under it, so the soft keyboard never hides the list.
+  - A choice writes the text and `SelectedItem` back; closing the sheet (Back, Escape, a drag, the return key) keeps typed text with `AllowsFreeText`, else only an item's text. A `PopupPresenter` still wins.
+  - Gallery: a `SuggestionsPresentation` choice on the autocomplete page.
 
 ### Other
 

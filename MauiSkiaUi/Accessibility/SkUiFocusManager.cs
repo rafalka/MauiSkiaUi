@@ -606,6 +606,10 @@ internal sealed class SkUiFocusManager(SkUiView root)
             _textInput?.Detach(left.TextInputClient);
         previous?.SetKeyboardFocus(false, false);
         node?.SetKeyboardFocus(true, _ringVisible);
+        // A focus handler moved focus on (an autocomplete handing it to its sheet's field): that change ran in full, events
+        // included, and this one is over.
+        if (!ReferenceEquals(_focused, node))
+            return;
         if (node is ISkUiTextInputNode { WantsTextInput: true } entered && ReferenceEquals(_focused, node))
             _textInput?.Attach(entered.TextInputClient);
         if (!double.IsPositiveInfinity(_keyboardTop))

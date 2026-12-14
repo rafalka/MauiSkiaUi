@@ -1,0 +1,312 @@
+using System.Globalization;
+using MauiSkiaUi.Core;
+using Xunit;
+
+namespace MauiSkiaUi.Tests;
+
+/// <summary>
+/// 1.21 U (D3 in docs/design/ImplementationPlan-1.21.md): an autocomplete's <see cref="SkUiAutoCompletePresentation.Sheet"/>
+/// presentation on both layers. Focusing the field opens a full-height sheet with a field of its own, focused, and the list under
+/// it; typing there suggests; a choice writes back; closing it keeps free text, or without free text only an item's text, and
+/// otherwise leaves the field's text; <c>IsOpen</c>; <c>Auto</c> on phones; an app's presenter still gets the dropdown.
+/// </summary>
+public sealed class AutoCompleteSheetTests : IDisposable
+{
+    private static readonly string[] Cities = ["Zürich", "Zug", "Bern", "Basel", "Lausanne", "Lugano", "Luzern", "Geneva"];
+    private static long _pointer = 240_000;
+
+    private readonly TestUiContext _ui = TestUiContext.Install();
+    private readonly IDisposable _font = SkUiTestHelpers.UseBundledFont();
+    private readonly CultureInfo _culture = CultureInfo.CurrentCulture;
+
+    public AutoCompleteSheetTests() => CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+
+    public void Dispose()
+    {
+        CultureInfo.CurrentCulture = _culture;
+        _font.Dispose();
+        _ui.Dispose();
+    }
+
+    private static (SkUiVerticalStackLayout Root, SkUiAutoComplete Field, SkUiTestSurface Surface) Page(Action<SkUiAutoComplete>? configure = null)
+    {
+        var field = new SkUiAutoComplete
+        {
+            FontFamily = SkUiTestHelpers.BundledFontFamily,
+            ItemsSource = Cities,
+            Placeholder = "City",
+            SuggestionsPresentation = SkUiAutoCompletePresentation.Sheet
+        };
+        configure?.Invoke(field);
+        var root = new SkUiVerticalStackLayout { Padding = new Thickness(20), Children = { field, new SkUiButton { Text = "Other" } } };
+        var surface = new SkUiTestSurface(root, 400, 800);
+        surface.Frame();
+        return (root, field, surface);
+    }
+
+    private static void Type(SkUiView root, string text)
+    {
+        foreach (var character in text)
+            root.FocusManager.KeyDown(character == ' ' ? SkUiKey.Space : SkUiKey.Character, character: character);
+    }
+
+    private static void Tap(SkUiView root, Point at)
+    {
+        var id = ++_pointer;
+        root.Touch(new(id, SkUiTouchAction.Pressed, at, TimeSpan.FromSeconds(1)));
+        root.Touch(new(id, SkUiTouchAction.Released, at, TimeSpan.FromSeconds(1.02)));
+    }
+
+    private static void Settle(SkUiTestSurface surface)
+    {
+        for (var frame = 0; frame < 60; frame++)
+            surface.Frame(frame * 16);
+    }
+
+    private static string[] Shown(SkUiAutoCompleteSheet sheet) =>
+        sheet.List is { } list ? [.. list.Suggestions.Select(static suggestion => suggestion.Text)] : [];
+
+    private static Rect Bounds(object element) => SkUiDiagnostics.GetRootBounds(element) ?? Rect.Zero;
+
+    /// <summary>Taps the list's row <paramref name="index"/>.</summary>
+    private static void TapRow(SkUiView root, SkUiAutoCompleteSheet sheet, int index)
+    {
+        var list = Bounds(sheet.List!);
+        Tap(root, new Point(list.Center.X, list.Top + SkUiLook.Current.PopupItemHeight * (index + 0.5)));
+    }
+
+    [Fact]
+    public void FocusOpensTheSheetWhoseOwnFieldSuggests()
+    {
+        var (root, field, surface) = Page();
+        using var _ = surface;
+        Assert.True(field.Focus());
+        Settle(surface);
+        var sheet = field.Sheet;
+        Assert.True(sheet.IsShown);
+        Assert.True(field.IsOpen);
+        Assert.False(field.Dropdown.IsShown);
+        Assert.Contains(root.SurfaceOverlay.Views, view => ReferenceEquals(view, sheet.View));
+        // The sheet's field took focus from the control's, with its placeholder and font.
+        Assert.True(sheet.Field!.IsFocused);
+        Assert.False(field.IsFocused);
+        Assert.Equal("City", sheet.Field.Placeholder);
+        Assert.Equal(SkUiTestHelpers.BundledFontFamily, sheet.Field.FontFamily);
+        // At full height, the field at its top and the list under it.
+        Assert.True(Bounds(sheet.Field).Top < 120, $"{Bounds(sheet.Field)}");
+        Assert.True(Bounds(sheet.List!).Top >= Bounds(sheet.Field).Bottom - 0.5);
+
+        Type(root, "lu");
+        surface.Frame(1000);
+        Assert.Equal(["Lugano", "Luzern"], Shown(sheet));
+        Assert.Equal("lu", sheet.Text);
+        Assert.True(string.IsNullOrEmpty(field.Text)); // the control's field waits for a choice or the close
+        Type(root, "x");
+        Assert.Empty(Shown(sheet));
+        Assert.True(sheet.IsShown); // no suggestions: the sheet stays, the field is still typed in
+        Assert.True(field.IsOpen);
+    }
+
+    [Fact]
+    public void AChoiceWritesBackAndClosesTheSheet()
+    {
+        var (root, field, surface) = Page();
+        using var _ = surface;
+        var chosen = new List<string>();
+        field.SuggestionChosen += (_, args) => chosen.Add(args.Text);
+        field.Focus();
+        Settle(surface);
+        Type(root, "z");
+        surface.Frame(1000);
+        TapRow(root, field.Sheet, 1);
+        Assert.Equal("Zug", field.Text);
+        Assert.Equal("Zug", field.SelectedItem);
+        Assert.Equal(["Zug"], chosen);
+        Assert.False(field.IsOpen);
+        Assert.False(field.Sheet.IsShown);
+        Settle(surface);
+        Assert.False(root.SurfaceOverlay.HasViews);
+
+        // The return key chooses the highlighted row (Down highlights the first).
+        field.Focus();
+        Settle(surface);
+        Assert.Equal("Zug", field.Sheet.Text);
+        root.FocusManager.KeyDown(SkUiKey.Backspace);
+        root.FocusManager.KeyDown(SkUiKey.Backspace);
+        surface.Frame(2000);
+        Assert.Equal(["Zürich", "Zug"], Shown(field.Sheet));
+        root.FocusManager.KeyDown(SkUiKey.Down);
+        root.FocusManager.KeyDown(SkUiKey.Enter);
+        Assert.Equal("Zürich", field.Text);
+        Assert.False(field.Sheet.IsShown);
+    }
+
+    [Fact]
+    public void ClosingKeepsFreeTextOrOnlyAnItemsText()
+    {
+        var (root, field, surface) = Page();
+        using var _ = surface;
+        field.SelectedItem = "Bern";
+        Assert.Equal("Bern", field.Text);
+
+        // Free text: Escape closes the sheet and the field takes what was typed, letting go of the item.
+        field.Focus();
+        Settle(surface);
+        root.FocusManager.KeyDown(SkUiKey.Character, character: 'x');
+        Assert.True(root.FocusManager.KeyDown(SkUiKey.Escape));
+        Settle(surface);
+        Assert.False(field.Sheet.IsShown);
+        Assert.False(field.IsOpen);
+        Assert.Equal("Bernx", field.Text);
+        Assert.Null(field.SelectedItem);
+        Assert.False(root.SurfaceOverlay.HasViews);
+
+        // Without free text: closing it as Back does (a full-height sheet leaves no scrim in the default look), text that is no
+        // item's leaves the field as it was.
+        field.AllowsFreeText = false;
+        field.SelectedItem = "Bern";
+        field.Focus();
+        Settle(surface);
+        Type(root, "zz");
+        field.Sheet.View!.Dismiss();
+        Settle(surface);
+        Assert.False(field.Sheet.IsShown);
+        Assert.Equal("Bern", field.Text);
+        Assert.Equal("Bern", field.SelectedItem);
+
+        // An item's text (case aside) selects it.
+        field.Focus();
+        Settle(surface);
+        field.Sheet.Field!.Text = "basel";
+        field.Sheet.View!.Dismiss();
+        Settle(surface);
+        Assert.Equal("Basel", field.Text);
+        Assert.Equal("Basel", field.SelectedItem);
+    }
+
+    [Fact]
+    public void IsOpenOpensTheSheetWithEverySuggestionAndClosesItLeavingTheText()
+    {
+        var (root, field, surface) = Page(field => field.Text = "Ge");
+        using var _ = surface;
+        field.IsOpen = true;
+        Settle(surface);
+        Assert.True(field.Sheet.IsShown);
+        Assert.Equal(["Geneva"], Shown(field.Sheet));
+        field.Sheet.Field!.Text = "Gen";
+        field.IsOpen = false;
+        Settle(surface);
+        Assert.False(field.Sheet.IsShown);
+        Assert.Equal("Ge", field.Text); // the app closed it: nothing is written
+        Assert.False(root.SurfaceOverlay.HasViews);
+
+        // Disabling the field closes it too.
+        field.Focus();
+        Settle(surface);
+        Assert.True(field.Sheet.IsShown);
+        field.IsEnabled = false;
+        Assert.False(field.Sheet.IsShown);
+        Assert.False(field.IsOpen);
+    }
+
+    [Fact]
+    public void ASheetReopenedWhileTheLastOneClosesLeavesNothingBehind()
+    {
+        var (root, field, surface) = Page();
+        using var _ = surface;
+        field.IsOpen = true;
+        Settle(surface);
+        var first = field.Sheet.List!;
+        field.IsOpen = false; // closing: its motion runs
+        surface.Frame(2000);
+        field.IsOpen = true;
+        var second = field.Sheet.List!;
+        Assert.NotSame(first, second);
+        field.IsOpen = false;
+        for (var frame = 0; frame < 60; frame++)
+            surface.Frame(3000 + frame * 16);
+        Assert.False(root.SurfaceOverlay.HasViews);
+        Assert.Null(first.List.ItemsSource); // each sheet released its own list
+        Assert.Null(second.List.ItemsSource);
+    }
+
+    [Fact]
+    public void FocusMovesToTheSheetsFieldAsTheLastFocusChange()
+    {
+        var (root, field, surface) = Page();
+        using var _ = surface;
+        var changes = new List<ISkUiAccessibleNode?>();
+        root.FocusManager.FocusChanged += changes.Add;
+        field.Focus();
+        Settle(surface);
+        var sheetField = field.Sheet.Field!;
+        Assert.True(sheetField.IsFocused);
+        Assert.Same(sheetField, root.FocusManager.Focused);
+        // The control's focus ended inside its own change (it gave focus to the sheet's field): it is not reported last.
+        Assert.Same(sheetField, changes[^1]);
+        Assert.DoesNotContain(changes, node => ReferenceEquals(node, field));
+    }
+
+    [Fact]
+    public void AutoIsASheetOnPhonesAndAPresenterStillGetsTheDropdown()
+    {
+        var (root, field, surface) = Page(field => field.SuggestionsPresentation = SkUiAutoCompletePresentation.Auto);
+        using var _ = surface;
+        DefaultSkUiLook.PhoneOverride.Value = false;
+        try
+        {
+            field.Focus();
+            Type(root, "lu");
+            Assert.False(field.Sheet.IsShown);
+            Assert.True(field.Dropdown.IsShown);
+            field.Unfocus();
+            Assert.False(field.IsOpen);
+
+            DefaultSkUiLook.PhoneOverride.Value = true;
+            field.Focus();
+            Settle(surface);
+            Assert.True(field.Sheet.IsShown);
+            field.IsOpen = false;
+            Settle(surface);
+
+            // An app's presenter wins over the presentation.
+            field.PopupPresenter = new SkUiSheetPopupPresenter();
+            field.SuggestionsPresentation = SkUiAutoCompletePresentation.Sheet;
+            field.Focus();
+            Assert.False(field.Sheet.IsShown);
+            Assert.True(field.IsFocused);
+        }
+        finally
+        {
+            DefaultSkUiLook.PhoneOverride.Value = null;
+        }
+    }
+
+    [Fact]
+    public void TheCoreTwinOpensTheSameSheet()
+    {
+        var core = new SkUiCoreAutoComplete().SetItemsSource(Cities).SetSuggestionsPresentation(SkUiAutoCompletePresentation.Sheet);
+        core.SetFontFamily(SkUiTestHelpers.BundledFontFamily);
+        Assert.ThrowsAny<ArgumentException>(() => core.SetSuggestionsPresentation((SkUiAutoCompletePresentation)7));
+        var root = new SkUiVerticalStackLayout { Padding = new Thickness(20), Children = { new SkUiCoreHost().SetContent(core) } };
+        using var surface = new SkUiTestSurface(root, 400, 800);
+        surface.Frame();
+        var changes = new List<string?>();
+        core.PropertyChanged += (_, args) => changes.Add(args.PropertyName);
+
+        core.Focus();
+        Settle(surface);
+        Assert.True(core.Sheet.IsShown);
+        Assert.True(core.IsOpen);
+        Type(root, "lu");
+        surface.Frame(1000);
+        Assert.Equal(["Lugano", "Luzern"], Shown(core.Sheet));
+        TapRow(root, core.Sheet, 1);
+        Assert.Equal("Luzern", core.Text);
+        Assert.Equal("Luzern", core.SelectedItem);
+        Assert.False(core.IsOpen);
+        Assert.Contains(nameof(SkUiCoreAutoComplete.IsOpen), changes);
+        Settle(surface);
+        Assert.False(root.SurfaceOverlay.HasViews);
+    }
+}

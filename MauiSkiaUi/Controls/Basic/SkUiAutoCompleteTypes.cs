@@ -13,6 +13,22 @@ public enum SkUiAutoCompleteFilterMode
     Custom
 }
 
+/// <summary>Where an autocomplete shows its suggestions (<c>SuggestionsPresentation</c>).</summary>
+public enum SkUiAutoCompletePresentation
+{
+    /// <summary>A list under the field (or above it), on the field's surface; the field keeps keyboard focus (the default).</summary>
+    Dropdown,
+
+    /// <summary>
+    /// A sheet at full height: a field of its own at its top, focused, and the suggestions under it. A tap on the field opens it;
+    /// a choice or closing it writes the text back to the field.
+    /// </summary>
+    Sheet,
+
+    /// <summary>A sheet on phones (Android and iOS), the dropdown elsewhere.</summary>
+    Auto
+}
+
 /// <summary>An autocomplete's suggestion was chosen (a tap, Enter): the item and the text the field took.</summary>
 /// <param name="item">The chosen item (of <c>ItemsSource</c>, or what the <c>SuggestionsProvider</c> returned).</param>
 /// <param name="text">Its display text, now the field's text.</param>

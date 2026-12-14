@@ -37,6 +37,9 @@ public sealed class AutoCompleteDemoPage : ComponentDemoPage
         LookColorEditor(nameof(SkUiAutoComplete.TextColor), value => field.TextColor = value, () => field.TextColor);
         LookColorEditor(nameof(SkUiAutoComplete.PlaceholderColor), value => field.PlaceholderColor = value, () => field.PlaceholderColor);
         Toggle(nameof(SkUiAutoComplete.AllowsFreeText), true, value => field.AllowsFreeText = value, () => field.AllowsFreeText);
+        // Sheet: a tap on the field opens a full-height sheet with its own field and the list; Auto: that on phones.
+        Choice(nameof(SkUiAutoComplete.SuggestionsPresentation), Enum.GetValues<SkUiAutoCompletePresentation>(), SkUiAutoCompletePresentation.Dropdown,
+            value => field.SuggestionsPresentation = value, () => field.SuggestionsPresentation);
         ActionButton("Open list", () => field.IsOpen = true);
     }
 
