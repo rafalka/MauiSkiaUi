@@ -224,4 +224,34 @@ public class TextFitGroupTests
         Assert.Equal(1, group.Scale);
         Assert.Equal(grouped[0] * 2, alone[0], InkTolerance * 2);
     }
+
+    [Fact]
+    public void TheTextThatFitsSamplesGroupedButtonsShareOneScale()
+    {
+        using var _ = SkUiTestHelpers.UseBundledFont();
+        var page = new MauiSkiaUiSamples.Samples.Controls.TextThatFitsSample();
+        var content = (SkUiView)page.SampleContent!;
+        var buttons = content.GetVisualTreeDescendants().OfType<SkUiButton>().ToArray();
+        Assert.Equal(6, buttons.Length);
+        foreach (var button in buttons)
+            button.FontFamily = SkUiTestHelpers.BundledFontFamily;
+        // The sample's drawn column, narrowed as by its slider (the sample's own surface is a platform view: taken out of it).
+        var host = content.GetVisualTreeDescendants().OfType<SkUiContentView>().Single();
+        var column = (SkUiView)host.Content!;
+        host.Content = null;
+        using var surface = new SkUiTestSurface(column, 200, 900);
+        surface.Frame(0);
+        surface.Frame(16);
+
+        var own = buttons.Select(button => ((ISkUiTextFitMember)button).OwnFitScale()).ToArray();
+        // Each on its own: "OK" keeps its size, "Save a copy" shrinks.
+        Assert.Equal(1, own[0], 3);
+        Assert.True(own[2] < 0.95f, $"{own[2]}");
+        // In the group all are drawn at the longest's scale.
+        var group = buttons[3].FitGroup!;
+        Assert.Null(buttons[0].FitGroup);
+        Assert.All(buttons[3..], button => Assert.Same(group, button.FitGroup));
+        Assert.Equal(own[5], group.Scale, 3);
+        Assert.True(group.Scale < 0.95f);
+    }
 }

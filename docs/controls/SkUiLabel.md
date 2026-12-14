@@ -83,7 +83,7 @@ Labels and buttons that shrink to fit in a row (captions of a tab bar, a dialog'
 - **When it changes:** a member's text, style, size or visibility. The group is settled after the frame's layout and before it records, so every member is drawn at the new scale in the same frame; the members record again and nothing is laid out again (fitted text is drawn with a canvas scale).
 - **Lifetime:** the group holds its members weakly, so one in app resources keeps no page alive; a label the app lets go of leaves it by itself. Core: `SetFitGroup(group)`; one group may hold labels of both layers. MAUI has no counterpart.
 
-`SkUiButton` inherits these properties (a title that does not fit gets tighter or smaller), and Core labels and buttons have them too (`SetShrinkToFit`, `SetMinimumFontScale`, `SetAllowsTightening`, `SetGrowToFill`, `SetMaximumFontScale`, `SetFitGroup`). The samples app shows a headline that tightens and shrinks and a year that grows, next to the custom breakers (**Controls › Text that fits**).
+`SkUiButton` inherits these properties (a title that does not fit gets tighter or smaller), and Core labels and buttons have them too (`SetShrinkToFit`, `SetMinimumFontScale`, `SetAllowsTightening`, `SetGrowToFill`, `SetMaximumFontScale`, `SetFitGroup`). The samples app shows a headline that tightens and shrinks, a year that grows, and a row of buttons shrinking each on its own next to one sharing a `FitGroup`, beside the custom breakers (**Controls › Text that fits**).
 
 ## Custom line breaking
 

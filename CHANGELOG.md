@@ -25,6 +25,7 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
   - The advice to hide a looping list's bar is gone; the gallery's horizontal stack page keeps its bar in `Loop`.
 - **One fitted size for a group of labels (1.21 T2):** `SkUiTextFitGroup`, shared as `FitGroup` by labels and buttons (and Core: `SetFitGroup`) that shrink to fit, draws all of them at the smallest scale among them; it settles before the frame records, so every member changes size in the same frame, without a layout pass ([SkUiLabel.md](docs/controls/SkUiLabel.md#one-size-for-a-group)).
   - The group holds its members weakly: one in app resources keeps no page alive.
+  - Samples app, **Controls › Text that fits**: a row of three buttons shrinking each on its own, above the same row sharing a `FitGroup`; narrow the column with the slider.
 - **Press feedback on tappable spans (1.21 T1):** while a press holds a span with a tap recognizer (Core: `Tapped` handlers) or an HTML link, the label draws a highlight behind it, one rounded box per line the span runs on (wrapped and right-to-left spans included); only the label records again ([SkUiLabel.md](docs/controls/SkUiLabel.md#formatted-text-spans)).
   - The look draws it: `SkUiLook.DrawSpanPressHighlight` (`SkUiSpanPressPaint`: the boxes and the span's text color), `SpanPressHighlightPainter`; the default look fills the boxes in the text color at a fifth of its opacity.
   - On by default; `skui:SkUiSpan.ShowsPressEffect="False"` (Core: `SkUiCoreSpan.ShowsPressEffect`) turns it off for a span.
