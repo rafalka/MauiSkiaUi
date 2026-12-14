@@ -1,4 +1,5 @@
 using System.Windows.Input;
+using MauiSkiaUi.Rendering;
 using SkiaSharp;
 
 namespace MauiSkiaUi.Core;
@@ -15,6 +16,7 @@ public class SkUiCoreImageButton : SkUiCoreImage, ISkUiBorderElement, SkUiImageB
     private Thickness _padding;
     private SkUiPressAnimator? _press;
     private Color? _disabledFillColor;
+    private Color? _imageColor;
 
     /// <summary>Creates an image button with a press/disabled tint overlay painter.</summary>
     public SkUiCoreImageButton() => SetPaintOverlay(PaintButtonOverlay);
@@ -153,6 +155,27 @@ public class SkUiCoreImageButton : SkUiCoreImage, ISkUiBorderElement, SkUiImageB
         set => SetDisabledFillColor(value);
     }
 
+    /// <summary>The color the image is drawn in (<c>null</c>, the default: as it is); see <see cref="SkUiImageButton.ImageColor"/>.</summary>
+    public Color? ImageColor
+    {
+        get => _imageColor;
+        set => SetImageColor(value);
+    }
+
+    /// <summary>Sets <see cref="ImageColor"/> (<c>null</c>: the image as it is).</summary>
+    public SkUiCoreImageButton SetImageColor(Color? value)
+    {
+        if (!SetProperty(ref _imageColor, value, nameof(ImageColor))) return this;
+        InvalidatePaint();
+        if (IsFadingIn)
+        {
+            // The fade's drawable recorded the image in the old color: make it again.
+            ForgetOwnDrawable();
+            InvalidateRender(SkUiRenderDirty.Props);
+        }
+        return this;
+    }
+
     /// <summary>Sets <see cref="DisabledFillColor"/> (<c>null</c>: the background).</summary>
     public SkUiCoreImageButton SetDisabledFillColor(Color? value)
     {
@@ -194,7 +217,7 @@ public class SkUiCoreImageButton : SkUiCoreImage, ISkUiBorderElement, SkUiImageB
 
     /// <inheritdoc />
     protected override void OnPaintContent(SKCanvas canvas) =>
-        SkUiImageButtonDrawing.PaintContent(canvas, this, (float)Frame.Width, (float)Frame.Height, _padding, ref _chrome);
+        SkUiImageButtonDrawing.PaintContent(canvas, this, (float)Frame.Width, (float)Frame.Height, _padding, ref _chrome, _imageColor);
 
     /// <summary>The <see cref="SkUiCoreNode.Background"/> (solid or gradient) fills the rounded bounds; disabled, <see cref="DisabledFillColor"/> when set.</summary>
     protected override void OnPaintBackground(SKCanvas canvas) =>

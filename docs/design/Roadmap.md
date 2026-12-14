@@ -217,7 +217,7 @@ Additive only. Proposed on 11 December 2026; decisions are agreed before each ph
 - **Phase B, backdrop blur** (F10): `BackdropBlurRadius` and `BackdropTint` on drawn views and Core nodes, drawn by the compositor through a backdrop save-layer, with a tint-only fallback on software surfaces and under reduce transparency (`SkUiTransparency`). Ships only if a spike holds 50 fps on the Galaxy S9 with one blurred bar over a scrolling list. B1, the spike, passed on 11 December 2026 (58–60 fps on the S9, [Performance.md](../Performance.md#backdrop-blur-121-spike)); B2–B6 built the same day ([SkUiView.md](../controls/SkUiView.md#backdrop-blur)).
 - **Phase L, lists:** a looping virtual list keeps its realized views across item changes; scroll bars for feeds and loops (FR-21, cut line).
 - **Phase U, autocomplete:** `SuggestionsPresentation` with a sheet that has a field of its own, for phones.
-- **Phase P, parity:** `SkUiSelectionModeConverter` and the migration checker inserting it (gallery G5; P1 built 14 December 2026); an empty optional date or time (G8); `ImageColor` on buttons.
+- **Phase P, parity:** `SkUiSelectionModeConverter` and the migration checker inserting it (gallery G5; P1 built 14 December 2026); an empty optional date or time (G8); `ImageColor` on buttons (P3 built 14 December 2026).
 - **Phase T, text:** press feedback on tappable spans; one fitted size for a group of labels (`SkUiTextFitGroup`, cut line).
 - **Outside the phases:** a badge by a calendar day's number (`SkUiCalendarDayStyle.Badge`, [issue #204](https://github.com/rafalka/MauiSkiaUi/issues/204), [SkUiCalendar.md](../controls/SkUiCalendar.md)), built 11 December 2026; the gallery's Events month on the phones joins the verification backlog. Month pages sized to their weeks (`FitsMonthWeeks`, [issue #209](https://github.com/rafalka/MauiSkiaUi/issues/209)), built 14 December 2026.
 
@@ -246,7 +246,7 @@ Taken up when a real app needs it, roughly in this order within each area. Items
 - **An empty optional date or time** (gallery G8): what MAUI 11's pickers show for a `null` `Date` / `Time` on each platform; the migration guide then says how to get it (SkiaUi shows `Placeholder`, else `Title`). Planned for [1.21](#1210-backdrop-blur-and-the-120-follow-ups-planned).
 - **Gesture recognizers on drawn views:** `PanGestureRecognizer` with `TouchPoints` other than 1 (reported and not run since 1.2).
 - **Labels:** span press feedback, HTML images, block indents; one fitted size for a group of labels. Span press feedback and the group's fitted size are planned for [1.21](#1210-backdrop-blur-and-the-120-follow-ups-planned).
-- **Templates:** button image tint (planned for [1.21](#1210-backdrop-blur-and-the-120-follow-ups-planned): `ImageColor`).
+- **Templates:** button image tint (built for [1.21](#1210-backdrop-blur-and-the-120-follow-ups-planned): `ImageColor`).
 - **Drawn meanings of platform-specifics,** as SkiaUi members on both layers: a tap on a slider's track that moves the thumb, swipe view transition modes (reveal / drag), the press ripple's color, search bar chrome (minimal / prominent); pulling from other edges is under [Lists and scrolling](#lists-and-scrolling).
 
 ### Text input
