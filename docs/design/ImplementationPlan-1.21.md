@@ -21,7 +21,7 @@
   - **Scope:** the phases below. No new twin pairs, and no new packages.
   - **Gate:** phase B ships only if its spike (B1) meets D2's bar. If it doesn't, the spike's numbers go into [Performance.md](../Performance.md#drawing-effects), F10 stays on the backlog, and the rest ships.
   - **Cut lines:** two steps carry one, and move to 1.22 if the earlier phases run long:
-    - L2, scroll bars for feeds and loops (its design is still open: D5);
+    - L2, scroll bars for feeds and loops (D5, agreed 14 December 2026 as proposed);
     - T2, the fitted size shared by a group of labels.
   - **Release:** `1.21.0`.
 - **D2 Backdrop blur.**
@@ -45,7 +45,7 @@
   - **The sheet:** a tap on the field (or typing its first character, by `MinimumPrefixLength`) opens a sheet at its large detent. At its top is a field of its own, with the control's text, placeholder, keyboard and fonts, focused. Under it is the same suggestion list, fed by the same `SkUiAutoCompleteModel`. Choosing closes the sheet and writes the item's text back (`WriteBack`). Closing with free text writes it back when `AllowsFreeText`, and otherwise restores the text from before. The SkUi\* control opens an `SkUiSheet`, the Core control an `SkUiCoreSheet` (both on the shared controller since 1.20).
   - **Not changed:** a `PopupPresenter` set on the control still wins over the presentation.
 - **D4 A loop's item changes keep its realized views.** `ChangeLoopItems` (`SkUiVirtualStackEngine`) maps each realized slot through the change, as `Normal` mode does: an insertion or removal shifts the slots after it in every copy, a replacement rebinds only that item's views, and a move moves them. Only removed items' views are released. `Reset` keeps releasing everything. The first item that shows stays where it shows, as today.
-- **D5 Scroll bars for feeds and loops (to agree; L2, cut line).** Proposed:
+- **D5 Scroll bars for feeds and loops (L2, cut line).** Agreed 14 December 2026 as proposed:
   - **`Loop`:** the bar maps one round, not the strip. The thumb shows the first visible item's place among the items and jumps to the start as the list wraps. Dragging the thumb scrolls within the current round, the shorter way, as `ScrollToIndex` does. This replaces today's advice to hide the bar.
   - **`InfiniteFeed`:** the bar maps the loaded items with the engine's estimate, as in `Normal`, but holds its size while more items load, so the thumb moves back instead of jumping.
   - **The alternative the roadmap named:** a thumb that shows direction and speed (centered at rest, pushed toward the scroll's direction by its velocity). Simpler to draw, but it can't be dragged to a place. Picked here only if the first form turns out wrong on a device.
@@ -82,6 +82,7 @@ Touch points: `SkUiVirtualStackEngine.cs` (2,372 lines; `ChangeLoopItems` at abo
 
 - **L1** Loop item changes keep the realized views (D4, S–M). *Check:* `VirtualScrollModeTests` gain insert / remove / move / replace cases that count views created and released, in both directions and on the Core stack; bench `collection-changes` within noise. *Built 14 December 2026* (branch `1.21-implementation`): `ChangeLoopItems` keeps the views of untouched items (`KeepLoopViews`, `PlaceLoopViews`): each goes to its item's slot, the copy the kept item showed in becoming the middle one, and the slots between the views are realized; a gap of more new slots than were realized cuts the views past it (a large insertion realizes what shows, not all of it). A move releases the moved items' views, as `Normal` mode does (D4 said "moves them"). Eight new `VirtualScrollModeTests` (insertions before, among and after what shows, removal, replacement, move, a 500-item insertion, the Core stack), all failing before. The bench catalog has no `collection-changes` scenario; the change runs only for a loop's item changes, so no bench was run.
 - **L2** Scroll bars for feeds and loops (D5, M, cut line). *Check:* tests of the thumb's place and size across a wrap, a drag on the thumb in a loop, and a feed loading more; the control page's advice to hide the bar replaced.
+  - *Built 14 December 2026* (`LoopAndFeedScrollBarTests`: a loop's thumb place and length across a wrap both ways, a thumb drag within the round and past its ends, a feed loading more directly in its scroller and under a header, the Core stack; all failing before). `SkUiVirtualStackEngine.ScrollBarMapping` gives the round (start and length) or the feed's hold through `ISkUiScrollBarSource` on both stacks; `SkUiScrollController.ScrollBarMapping` asks the scroller's content (a feed also one level down, under a header); the thumb's scroll link wraps its input every round (`SkUiRenderLink.Period`), so the compositor moves it during flings as before. Deviations: "the shorter way" applies to `ScrollToIndex`, not to a thumb drag, which stays within the round it started in (the thumb cannot leave it).
 
 ## Phase U: the autocomplete's sheet (D3, M)
 
@@ -112,7 +113,7 @@ Each phase updates:
 
 - **Control pages:** [SkUiAutoComplete.md](../controls/SkUiAutoComplete.md), [SkUiVirtualVerticalStackLayout.md](../controls/SkUiVirtualVerticalStackLayout.md) (scroll modes), [SkUiLabel.md](../controls/SkUiLabel.md) (span feedback, fit groups), the button and date / time picker pages.
 - **Design docs:** [RenderingPipeline.md](RenderingPipeline.md) and [ControlLook.md](ControlLook.md) (backdrop blur), [ScrollingAndCollectionViews.md](ScrollingAndCollectionViews.md) (loop changes, bars), [Accessibility.md](Accessibility.md) (reduce transparency).
-- **Status pages:** [Requirements.md](Requirements.md) (FR-21 done, if L2 ships), [Roadmap.md](Roadmap.md).
+- **Status pages:** [Requirements.md](Requirements.md) (FR-21 done, L2 shipped), [Roadmap.md](Roadmap.md).
 - **Release notes:** the changelog under `## Unreleased`.
 - **Migration:** [Migration.md](../Migration.md) and `plugins/skiaui-migration` (P1, P2, P3).
 - **Demo:** gallery pages marked `ChangedIn` / `Changes` in `ComponentDemos.cs`.

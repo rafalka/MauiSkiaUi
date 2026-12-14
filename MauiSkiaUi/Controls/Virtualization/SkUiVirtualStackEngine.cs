@@ -558,6 +558,25 @@ internal sealed class SkUiVirtualStackEngine<TView>(ISkUiVirtualStackHost<TView>
     private double CycleLength => Loops && _loopCount > 0 ? _sizes.OffsetOf(_loopCount) : 0;
 
     /// <summary>
+    /// What a scroll bar along the stack maps (1.21 L2), in the stack's coordinates: a loop's round from where a round's
+    /// first item starts, so the thumb shows the place among the items and wraps with them (right to left, from where a
+    /// round ends on the left: the thumb follows the offset, as in every horizontal list); a feed's extent with the thumb's
+    /// length held while more items load. Nothing (<c>default</c>) for the other axis, a plain list, or a round with no length.
+    /// </summary>
+    public SkUiScrollBarMapping ScrollBarMapping(bool vertical)
+    {
+        if (vertical == _horizontal)
+            return default;
+        if (_mode == SkUiVirtualScrollMode.InfiniteFeed)
+            return new SkUiScrollBarMapping(0, 0, HoldsThumbLength: true);
+        var cycle = CycleLength;
+        if (cycle < MinLoopCycle)
+            return default;
+        var start = _horizontal && host.IsRightToLeft ? MirrorWidth - PadStart - cycle : PadStart;
+        return new SkUiScrollBarMapping(start, cycle, HoldsThumbLength: false);
+    }
+
+    /// <summary>
     /// How many copies a loop's strip needs for a cycle of <paramref name="cycle"/> DIPs in a viewport of
     /// <paramref name="viewport"/>: on either side of the middle one, room for the drift before moving back
     /// (<see cref="SkUiCarouselEngine.RecenterDistance"/> of a cycle), the longest fling, two viewports and the prefetch ahead.

@@ -34,12 +34,8 @@ public sealed class VirtualHorizontalStackLayoutDemoPage : ComponentDemoPage
         Number(nameof(SkUiVirtualHorizontalStackLayout.PrefetchDistance), -1, 2000, -1, value => _strip.PrefetchDistance = value,
             () => _strip.PrefetchDistance, whole: true);
         Choice(nameof(SkUiVirtualHorizontalStackLayout.VirtualScrollMode), [SkUiVirtualScrollMode.Normal, SkUiVirtualScrollMode.Loop], SkUiVirtualScrollMode.Normal,
-            value =>
-            {
-                _strip.VirtualScrollMode = value;
-                // A loop's bar would map its strip of copies, not the cards.
-                scroller.HorizontalScrollBarVisibility = value == SkUiVirtualScrollMode.Loop ? ScrollBarVisibility.Never : ScrollBarVisibility.Default;
-            }, () => _strip.VirtualScrollMode);
+            // The bar maps one round of the cards in a loop (1.21 L2): its thumb wraps to the start with them.
+            value => _strip.VirtualScrollMode = value, () => _strip.VirtualScrollMode);
         Toggle("Right to left", false, value => scroller.FlowDirection = value ? FlowDirection.RightToLeft : FlowDirection.LeftToRight,
             () => scroller.FlowDirection == FlowDirection.RightToLeft);
         ActionButton("Scroll to the middle item", async () =>

@@ -164,12 +164,14 @@ The collection view's load-more, in the engine (since 1.20), so the stacks, `SkU
 - **`InfiniteFeed`:** an endless feed.
   - **Loading:** more items load at the end automatically: `LoadMoreMode` `None` reads as `Auto` (give the list a `LoadMoreCommand` or a `LoadingMore` handler; a mode set explicitly wins). On Core, which has no load-more row, page with `RemainingItemsThreshold` or an endless `ItemFactory`.
   - **Released items are estimated again:** an item released far from what shows forgets its measured size (a size from `QueryItemSize` is asked for again), and the scroll offset follows so nothing on screen moves. Scrolled back, items are measured again as they come. What was scrolled past leaves no views, no recycled views beyond the pool and no measured sizes behind; the items themselves are the app's.
+  - **Scroll bar (1.21):** maps the loaded items, as in `Normal`, but its thumb keeps its length while more items load, so the thumb moves back as the feed grows instead of also shrinking each time. It gets longer again when the items get fewer or the viewport changes. This holds for a feed directly in its scroller and for one under a header in a stack there.
 - **`Loop`:** the items wrap around in both directions (a carousel-like strip of cards, a wheel of days), with items of any size.
   - **Strip:** the layout lays out copies of the items, enough on either side for the longest fling, and starts at the first item of the middle copy. Once the scroll drifts three quarters of a round from it, the strip moves back by whole rounds and the offset with it: nothing on screen moves and a running fling goes on. Measured sizes hold for every copy of an item.
   - **Indices are items':** `ItemRealized`, `ItemReleased`, `VisibleRangeChanged` and `GetRealizedView` report items, so `FirstVisibleIndex` can be greater than `LastVisibleIndex` (the end of a round shows between them); an item shows in several views at once when a round is shorter than the viewport. `ScrollToIndex` takes the shorter way round.
   - **No end:** no load-more (the row is hidden, the commands never run) and no `RemainingItemsThreshold`.
   - **Changes:** a change of the items keeps the first item that shows where it shows, and keeps the views of the items it does not touch, as in `Normal` mode (1.21): an insertion or removal shifts the views after it in every copy, a replacement rebinds only the replaced items' views, a move releases the moved items' views (and realizes them where they land, if that shows). An insertion of more items than were realized realizes what shows, not all of them. A reset (`Clear`, a new `ItemsSource`), or switching to or from `Loop`, releases every view.
-  - **Alone in its scroller:** content before or after a looping list is many rounds away, and the scroller's bar maps the strip, not the items: set `VerticalScrollBarVisibility` (or `HorizontalScrollBarVisibility`) to `Never`. Snap points work (one per item, in every copy).
+  - **Scroll bar (1.21):** the bar maps one round of the items, not the strip of copies: the thumb is as long as the share of a round that shows, and its place is where the first visible item is among the items. As the list wraps the thumb jumps back to the start (or, scrolling back, to the end). Dragging the thumb scrolls within the round it started in, from its first item to its last; pressing the track pages one viewport, as on any bar. Right to left, the thumb follows the offset, as in every horizontal list.
+  - **Alone in its scroller:** content before or after a looping list is many rounds away, so the bar maps the round only when the list is the scroller's content. Snap points work (one per item, in every copy).
 
 ```xml
 <sk:SkUiVirtualScrollView ItemsSource="{Binding Days}" VirtualScrollMode="Loop" Orientation="Horizontal"
@@ -264,7 +266,7 @@ host.SetContent(scroller);
 
 ## Limits
 
-- A looping list belongs alone in its scroller, its scroll bar maps the strip of copies; FR-21's relative scroll bars (direction and speed instead of a position) are not done.
+- A looping list belongs alone in its scroller; its bar maps one round only there. The roadmap's alternative, a bar that shows direction and speed instead of a position, was not built (1.21 D5: a round's thumb can be dragged to a place).
 - The Core stack has no load-more row.
 - Across its axis the window is not checked: a horizontal strip scrolled out of view in a vertical page keeps the items of its own window realized (and the same for a vertical list in a horizontal pager).
 - `PrefetchDistance`, `QueryItemSize` and `VirtualScrollMode` are not in `ISkUiItemsView` / `ISkUiVirtualList` (adding interface members would break the 1.x API); the collection view has `PrefetchDistance` but no `QueryItemSize` (its rows are not its items).

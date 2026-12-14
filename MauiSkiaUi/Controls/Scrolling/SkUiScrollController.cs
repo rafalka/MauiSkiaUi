@@ -40,6 +40,27 @@ internal interface ISkUiSnapPointSource
 }
 
 /// <summary>
+/// Scrolled content whose scroll bar maps something other than its extent (a virtual list that loops or loads more, 1.21 L2):
+/// the scroller's bars ask the content directly inside it.
+/// </summary>
+internal interface ISkUiScrollBarSource
+{
+    /// <summary>How a bar along the vertical (or horizontal) axis maps this content; <c>default</c>: by its extent.</summary>
+    SkUiScrollBarMapping GetScrollBarMapping(bool vertical);
+}
+
+/// <summary>
+/// What a scroll bar maps (<see cref="ISkUiScrollBarSource"/>): with a <see cref="RoundLength"/>, one round of a loop that
+/// starts at <see cref="RoundStart"/> (content coordinates along the axis), so the thumb shows the place among the items and
+/// wraps with them; with <see cref="HoldsThumbLength"/>, the extent, but the thumb keeps its length while the content grows.
+/// </summary>
+internal readonly record struct SkUiScrollBarMapping(double RoundStart, double RoundLength, bool HoldsThumbLength)
+{
+    /// <summary>Whether the bar maps one round of a loop.</summary>
+    public bool Loops => RoundLength > 0;
+}
+
+/// <summary>
 /// Moves a scroller by steps of its own instead of lines and pages (a carousel: item by item), for the keyboard (arrow,
 /// page, Home and End keys) and screen readers' scroll actions.
 /// </summary>
@@ -1086,6 +1107,38 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
                 nearest = point;
         return nearest;
     }
+
+    /// <summary>
+    /// What the bar along the vertical (or horizontal) axis maps: the content directly inside the scroller says, when it
+    /// is an <see cref="ISkUiScrollBarSource"/> (a virtual list that loops or loads more); a feed one level down (under a
+    /// header in a stack) holds the thumb's length too, while a loop counts only alone in its scroller. Otherwise the extent.
+    /// </summary>
+    internal SkUiScrollBarMapping ScrollBarMapping(bool vertical)
+    {
+        var children = _barMappingChildren ??= [];
+        children.Clear();
+        owner.GetRenderChildren(children);
+        var content = children.FirstOrDefault(static child => child is not SkUiCoreScrollBar);
+        children.Clear();
+        if (content is ISkUiScrollBarSource source)
+            return source.GetScrollBarMapping(vertical);
+        if (content is null)
+            return default;
+        content.GetRenderChildren(children);
+        SkUiScrollBarMapping mapping = default;
+        foreach (var child in children)
+        {
+            if (child is ISkUiScrollBarSource { } inner && inner.GetScrollBarMapping(vertical) is { HoldsThumbLength: true } feed)
+            {
+                mapping = feed;
+                break;
+            }
+        }
+        children.Clear();
+        return mapping;
+    }
+
+    private List<ISkUiRenderable>? _barMappingChildren;
 
     /// <summary>
     /// The snap offsets along one axis, sorted: each child of the content (or the content itself, without children) aligned

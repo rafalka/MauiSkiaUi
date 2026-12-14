@@ -34,7 +34,7 @@ namespace MauiSkiaUi.Core;
 /// var scroller = new SkUiCoreScrollView().SetContent(list);
 /// </code>
 /// </remarks>
-public class SkUiCoreVirtualStackLayout : SkUiCoreNode, ISkUiPadded, ISkUiVirtualStackHost<SkUiCoreNode>
+public class SkUiCoreVirtualStackLayout : SkUiCoreNode, ISkUiPadded, ISkUiVirtualStackHost<SkUiCoreNode>, ISkUiScrollBarSource
 {
     /// <summary>The recycle key of the default labels (items without an item factory).</summary>
     private static readonly object LabelKey = new();
@@ -46,6 +46,14 @@ public class SkUiCoreVirtualStackLayout : SkUiCoreNode, ISkUiPadded, ISkUiVirtua
     private static readonly System.ComponentModel.PropertyChangedEventArgs LastVisibleIndexChanged = new(nameof(LastVisibleIndex));
 
     private readonly SkUiVirtualStackEngine<SkUiCoreNode> _engine;
+
+    /// <inheritdoc />
+    SkUiScrollBarMapping ISkUiScrollBarSource.GetScrollBarMapping(bool vertical)
+    {
+        var mapping = _engine.ScrollBarMapping(vertical);
+        // A round starts where the stack sits in the scrolled content.
+        return mapping.Loops ? mapping with { RoundStart = mapping.RoundStart + (vertical ? Frame.Y : Frame.X) } : mapping;
+    }
     private StackOrientation _orientation = StackOrientation.Vertical;
     private double _itemSpacing;
     private Thickness _padding;
