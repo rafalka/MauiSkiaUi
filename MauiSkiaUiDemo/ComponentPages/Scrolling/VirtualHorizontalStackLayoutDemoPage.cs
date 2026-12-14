@@ -7,14 +7,18 @@ namespace MauiSkiaUiDemo;
 /// different widths, created only near the viewport. The widths can come from
 /// <see cref="SkUiVirtualVerticalStackLayoutBase.QueryItemSize"/> (known up front: scrolling to an item is exact) or be measured
 /// as cards come into view; the prefetch distance can be set in DIPs instead of viewport widths. With
-/// <see cref="SkUiVirtualScrollMode.Loop"/> the strip wraps around both ways (fewer cards show it sooner).
+/// <see cref="SkUiVirtualScrollMode.Loop"/> the strip wraps around both ways (fewer cards show it sooner), its scroll bar maps one
+/// round of the cards, and a card inserted where the strip shows keeps the other cards' views (the status counts the cards created).
 /// </summary>
 public sealed class VirtualHorizontalStackLayoutDemoPage : ComponentDemoPage
 {
     private const double CardHeight = 140;
+    private const string InsertCard = "Insert a card after the first shown";
     private readonly SkUiVirtualHorizontalStackLayout _strip;
     private int _count = 10_000;
     private int _created;
+    private int _inserted;
+    private System.Collections.ObjectModel.ObservableCollection<Photo> _photos = [];
 
     private static readonly Func<int, object?, double> CardWidth = (_, item) => item is Photo photo ? photo.Width : double.NaN;
 
@@ -34,14 +38,16 @@ public sealed class VirtualHorizontalStackLayoutDemoPage : ComponentDemoPage
         Number(nameof(SkUiVirtualHorizontalStackLayout.PrefetchDistance), -1, 2000, -1, value => _strip.PrefetchDistance = value,
             () => _strip.PrefetchDistance, whole: true);
         Choice(nameof(SkUiVirtualHorizontalStackLayout.VirtualScrollMode), [SkUiVirtualScrollMode.Normal, SkUiVirtualScrollMode.Loop], SkUiVirtualScrollMode.Normal,
-            value =>
-            {
-                _strip.VirtualScrollMode = value;
-                // A loop's bar would map its strip of copies, not the cards.
-                scroller.HorizontalScrollBarVisibility = value == SkUiVirtualScrollMode.Loop ? ScrollBarVisibility.Never : ScrollBarVisibility.Default;
-            }, () => _strip.VirtualScrollMode);
+            // The bar maps one round of the cards in a loop (1.21 L2): its thumb wraps to the start with them.
+            value => _strip.VirtualScrollMode = value, () => _strip.VirtualScrollMode);
         Toggle("Right to left", false, value => scroller.FlowDirection = value ? FlowDirection.RightToLeft : FlowDirection.LeftToRight,
             () => scroller.FlowDirection == FlowDirection.RightToLeft);
+        // A loop keeps the views of the cards an insertion does not touch (1.21 L1): "cards created" grows by about one.
+        ActionButton(InsertCard, () =>
+        {
+            _inserted++;
+            _photos.Insert(Math.Max(0, _strip.FirstVisibleIndex + 1), new Photo(-_inserted, 120, DemoColors.Caption));
+        });
         ActionButton("Scroll to the middle item", async () =>
         {
             try
@@ -62,7 +68,8 @@ public sealed class VirtualHorizontalStackLayoutDemoPage : ComponentDemoPage
         for (var index = 0; index < photos.Length; index++)
             photos[index] = new Photo(index, (index % 4) switch { 0 => 100, 1 => 180, 2 => 140, _ => 220 },
                 (index % 3) switch { 0 => Accent, 1 => DemoColors.SampleA, _ => DemoColors.SampleB });
-        _strip.ItemsSource = photos;
+        _photos = new System.Collections.ObjectModel.ObservableCollection<Photo>(photos);
+        _strip.ItemsSource = _photos;
     }
 
     private void Status()
@@ -97,7 +104,7 @@ public sealed class VirtualHorizontalStackLayoutDemoPage : ComponentDemoPage
                 return;
             WidthRequest = photo.Width; // what a measured card reports when the widths are not queried
             Background = photo.Color;
-            _caption.Text = $"Photo {photo.Index + 1} · {photo.Width:F0}";
+            _caption.Text = photo.Index < 0 ? $"Inserted {-photo.Index}" : $"Photo {photo.Index + 1} · {photo.Width:F0}";
         }
     }
 }

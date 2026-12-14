@@ -46,7 +46,13 @@ public sealed class LabelDemoPage : ComponentDemoPage
 
     private const string NoFormattedText = "None (Text)";
 
-    private static readonly string[] FormattedSamples = [NoFormattedText, "Styles", "Links", "Sizes", "Mixed RTL"];
+    private const string FitGroupEditor = "FitGroup (the buttons below)";
+    private const string LinksSample = "Links";
+    private const string MixedRtlSample = "Mixed RTL";
+    private static readonly string[] FormattedSamples = [NoFormattedText, "Styles", LinksSample, "Sizes", MixedRtlSample];
+    // Only spans with a tap gesture show press feedback: the samples with links.
+    private const string SpanPressEditor = "SkUiSpan.ShowsPressEffect (Links, Mixed RTL)";
+    private static bool HasTappableSpans(string sample) => sample is LinksSample or MixedRtlSample;
 
     /// <summary>
     /// MAUI spans for <paramref name="sample"/>, built once per side (a formatted string belongs to one label); the
@@ -81,7 +87,7 @@ public sealed class LabelDemoPage : ComponentDemoPage
                     new Span { Text = "italic and small.", FontAttributes = FontAttributes.Italic, FontSize = 12 }
                 }
             },
-            "Links" => new FormattedString
+            LinksSample => new FormattedString
             {
                 Spans = { new Span { Text = "By continuing you accept the " }, Link("terms of use"), new Span { Text = " and the " }, Link("privacy policy"), new Span { Text = "." } }
             },
@@ -94,7 +100,7 @@ public sealed class LabelDemoPage : ComponentDemoPage
                     new Span { Text = "This span has its own line height.", LineHeight = 1.8, FontSize = 13 }
                 }
             },
-            "Mixed RTL" => new FormattedString
+            MixedRtlSample => new FormattedString
             {
                 Spans = { new Span { Text = "Order " }, new Span { Text = "הזמנה 1234", FontAttributes = FontAttributes.Bold }, new Span { Text = " — " }, Link("مدفوع"), new Span { Text = " today." } }
             },
@@ -138,6 +144,17 @@ public sealed class LabelDemoPage : ComponentDemoPage
         Number(nameof(SkUiLabel.MinimumFontScale), 0.1, 1, 0.5, value => skia.MinimumFontScale = value, () => skia.MinimumFontScale);
         Toggle(nameof(SkUiLabel.GrowToFill), false, value => skia.GrowToFill = value, () => skia.GrowToFill);
         Number(nameof(SkUiLabel.MaximumFontScale), 1, 4, 2, value => skia.MaximumFontScale = value, () => skia.MaximumFontScale);
+        // SkiaUi only (1.21 T2): buttons whose captions shrink to fit, drawn at one size while they share a group.
+        var fitGroup = new SkUiTextFitGroup();
+        var fitButtons = new SkUiHorizontalStackLayout { Spacing = 8 };
+        foreach (var caption in new[] { "OK", "Cancel", "Save a copy as…" })
+            fitButtons.Children.Add(new SkUiButton { Text = caption, ShrinkToFit = true, MinimumFontScale = 0.3, WidthRequest = 84, Padding = new Thickness(6, 8) });
+        Toggle(FitGroupEditor, true, value =>
+        {
+            foreach (var button in fitButtons.Children.OfType<SkUiButton>())
+                button.FitGroup = value ? fitGroup : null;
+        }, () => fitButtons.Children.OfType<SkUiButton>().All(button => button.FitGroup == fitGroup));
+        AddEditor("FitGroup buttons", fitButtons, property: false);
         Choice(nameof(SkUiLabel.HorizontalTextAlignment), Enum.GetValues<TextAlignment>(), TextAlignment.Start, value => { skia.HorizontalTextAlignment = value; native.HorizontalTextAlignment = value; }, () => skia.HorizontalTextAlignment, () => native.HorizontalTextAlignment);
         Choice(nameof(SkUiLabel.FontAttributes), new[] { FontAttributes.None, FontAttributes.Bold, FontAttributes.Italic, FontAttributes.Bold | FontAttributes.Italic }, FontAttributes.None, value => { skia.FontAttributes = value; native.FontAttributes = value; }, () => skia.FontAttributes, () => native.FontAttributes);
         ColorEditor(nameof(SkUiLabel.TextColor), Ink, value => { skia.TextColor = value; native.TextColor = value; }, () => skia.TextColor, () => native.TextColor);
@@ -156,9 +173,11 @@ public sealed class LabelDemoPage : ComponentDemoPage
         // Spans (MAUI's FormattedText): both labels get the same spans; setting Text (None) clears them, as on MAUI.
         var formatted = NoFormattedText;
         var (skiaTaps, nativeTaps) = (0, 0);
+        var spanPress = true;
         Choice(nameof(SkUiLabel.FormattedText), FormattedSamples, NoFormattedText, value =>
         {
             formatted = value;
+            EnableEditor(SpanPressEditor, HasTappableSpans(value));
             if (value == NoFormattedText)
             {
                 skia.Text = textEditor.Text ?? string.Empty;
@@ -166,8 +185,18 @@ public sealed class LabelDemoPage : ComponentDemoPage
                 return;
             }
             skia.FormattedText = Formatted(value, text => Feedback($"Span tapped: {text} ({++skiaTaps})", $"Span tapped: {text} ({nativeTaps})"));
+            foreach (var span in skia.FormattedText!.Spans)
+                SkUiSpan.SetShowsPressEffect(span, spanPress);
             native.FormattedText = Formatted(value, text => Feedback($"Span tapped: {text} ({skiaTaps})", $"Span tapped: {text} ({++nativeTaps})"));
         }, () => formatted, () => formatted);
+        // The highlight a pressed tappable span shows; drawn side only. Enabled while FormattedText has tappable spans.
+        Toggle(SpanPressEditor, true, value =>
+        {
+            spanPress = value;
+            foreach (var span in skia.FormattedText?.Spans ?? [])
+                SkUiSpan.SetShowsPressEffect(span, value);
+        }, () => spanPress);
+        EnableEditor(SpanPressEditor, HasTappableSpans(formatted));
         Number(nameof(SkUiLabel.Padding), 0, 24, 0, value => { skia.Padding = value; native.Padding = value; }, () => skia.Padding.Left, () => native.Padding.Left);
         // Badge / chip chrome without a wrapping border (MAUI's Label has none: the native side shows only the fill).
         ColorEditor(nameof(SkUiLabel.BackgroundColor), Colors.Transparent, value => { skia.BackgroundColor = value; native.BackgroundColor = value; }, () => skia.BackgroundColor, () => native.BackgroundColor);

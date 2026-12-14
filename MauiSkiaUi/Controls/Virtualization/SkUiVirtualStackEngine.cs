@@ -558,6 +558,25 @@ internal sealed class SkUiVirtualStackEngine<TView>(ISkUiVirtualStackHost<TView>
     private double CycleLength => Loops && _loopCount > 0 ? _sizes.OffsetOf(_loopCount) : 0;
 
     /// <summary>
+    /// What a scroll bar along the stack maps (1.21 L2), in the stack's coordinates: a loop's round from where a round's
+    /// first item starts, so the thumb shows the place among the items and wraps with them (right to left, from where a
+    /// round ends on the left: the thumb follows the offset, as in every horizontal list); a feed's extent with the thumb's
+    /// length held while more items load. Nothing (<c>default</c>) for the other axis, a plain list, or a round with no length.
+    /// </summary>
+    public SkUiScrollBarMapping ScrollBarMapping(bool vertical)
+    {
+        if (vertical == _horizontal)
+            return default;
+        if (_mode == SkUiVirtualScrollMode.InfiniteFeed)
+            return new SkUiScrollBarMapping(0, 0, HoldsThumbLength: true);
+        var cycle = CycleLength;
+        if (cycle < MinLoopCycle)
+            return default;
+        var start = _horizontal && host.IsRightToLeft ? MirrorWidth - PadStart - cycle : PadStart;
+        return new SkUiScrollBarMapping(start, cycle, HoldsThumbLength: false);
+    }
+
+    /// <summary>
     /// How many copies a loop's strip needs for a cycle of <paramref name="cycle"/> DIPs in a viewport of
     /// <paramref name="viewport"/>: on either side of the middle one, room for the drift before moving back
     /// (<see cref="SkUiCarouselEngine.RecenterDistance"/> of a cycle), the longest fling, two viewports and the prefetch ahead.
@@ -617,15 +636,15 @@ internal sealed class SkUiVirtualStackEngine<TView>(ISkUiVirtualStackHost<TView>
     /// The first realized item that shows, and where it starts from the start of the window (-1 when nothing is laid out):
     /// what a change of the slots keeps in place.
     /// </summary>
-    private (int Item, double Offset) KeptPlace()
+    private (int Item, double Offset, int Slot) KeptPlace()
     {
         if (_realized.Count == 0 || !HasWindow)
-            return (-1, 0);
+            return (-1, 0, -1);
         var top = ComputeWindow().Top - PadStart;
         foreach (var realized in _realized)
             if (_sizes.OffsetOf(realized.Index) + _sizes.SizeOf(realized.Index) > top)
-                return (ItemOf(realized.Index), _sizes.OffsetOf(realized.Index) - top);
-        return (-1, 0);
+                return (ItemOf(realized.Index), _sizes.OffsetOf(realized.Index) - top, realized.Index);
+        return (-1, 0, -1);
     }
 
     /// <summary>Shows <paramref name="slot"/> <paramref name="offset"/> DIPs from the start of the window, in the next pass with a window.</summary>
@@ -775,21 +794,125 @@ internal sealed class SkUiVirtualStackEngine<TView>(ISkUiVirtualStackHost<TView>
 
     /// <summary>
     /// Looping, the items changed (<paramref name="edit"/> turns each item's measured size, or NaN, into the new items'): the
-    /// strip is laid out again, the realized views are released, and the first item that showed stays where it showed
-    /// (<paramref name="map"/>: its index after the change).
+    /// strip is laid out again and the first item that showed stays where it showed (<paramref name="map"/>: its index after
+    /// the change, or the item taking its place). The realized views of items the change keeps stay, at their items' slots
+    /// in the new strip, as in <see cref="SkUiVirtualScrollMode.Normal"/> (<paramref name="viewMap"/>: an item's index after
+    /// the change, -1 when its views go: removed, replaced or moved); the slots between them are realized, so the range stays
+    /// contiguous.
     /// </summary>
-    private void ChangeLoopItems(Func<double[], double[]> edit, Func<int, int> map)
+    private void ChangeLoopItems(Func<double[], double[]> edit, Func<int, int> map, Func<int, int> viewMap)
     {
         var keep = KeptPlace();
         var sizes = edit(ItemSizes());
-        ReleaseAll(recycle: true);
         MapScrollTarget(_ => -1);
+        var oldCount = _loopCount;
+        // The copy of the old strip the kept item showed in becomes the middle copy of the new one; the views around it keep
+        // their place relative to it, a copy before or after it included.
+        var survivors = keep.Slot >= 0 && sizes.Length > 0 ? KeepLoopViews(viewMap, oldCount, sizes.Length, keep.Slot) : null;
+        if (survivors is null)
+            ReleaseAll(recycle: true);
         BuildLoop(sizes);
+        if (survivors is not null)
+            PlaceLoopViews(survivors, keep.Slot / oldCount);
         var item = keep.Item >= 0 ? map(keep.Item) : -1;
         if (_loopCount > 0)
             Place(HomeSlot + Math.Clamp(item, 0, _loopCount - 1), item >= 0 ? keep.Offset : 0);
+        if (_childrenChanged)
+        {
+            _childrenChanged = false;
+            host.InvalidateRenderChildren();
+        }
         host.InvalidateMeasureFromChild();
         Update();
+    }
+
+    /// <summary>
+    /// Before a loop's change: releases the views of items <paramref name="viewMap"/> drops, and, walking out from the kept
+    /// view each way, the views past the point where the new slots between them add up to more than were realized (filling
+    /// them would realize more views than the window needs: a large insertion, or a short loop's insertion repeated in every
+    /// copy; the pass after realizes what shows). Returns each remaining view's copy and item after the change, in the
+    /// realized order.
+    /// </summary>
+    private List<(int Copy, int Item)> KeepLoopViews(Func<int, int> viewMap, int oldCount, int newCount, int keptSlot)
+    {
+        var placed = new List<(int Copy, int Item)>(_realized.Count);
+        var anchor = 0; // the last view at or before the kept slot: the gaps are walked from it
+        for (var position = 0; position < _realized.Count;)
+        {
+            var slot = _realized[position].Index;
+            var item = viewMap(slot % oldCount);
+            if (item < 0)
+            {
+                ReleaseAt(position);
+                continue;
+            }
+            if (slot <= keptSlot)
+                anchor = placed.Count;
+            placed.Add((slot / oldCount, item));
+            position++;
+        }
+        if (placed.Count == 0)
+            return placed;
+        var limit = Math.Max(8, placed.Count);
+        // The new slots between two views: a round apart per copy.
+        int Gap(int position) => (placed[position + 1].Copy - placed[position].Copy) * newCount + placed[position + 1].Item - placed[position].Item - 1;
+        var gaps = 0;
+        for (var position = anchor; position < placed.Count - 1; position++)
+            if ((gaps += Gap(position)) > limit)
+            {
+                for (var cut = _realized.Count - 1; cut > position; cut--)
+                    ReleaseAt(cut);
+                placed.RemoveRange(position + 1, placed.Count - position - 1);
+                break;
+            }
+        gaps = 0;
+        for (var position = anchor - 1; position >= 0; position--)
+            if ((gaps += Gap(position)) > limit)
+            {
+                for (var cut = position; cut >= 0; cut--)
+                    ReleaseAt(cut);
+                placed.RemoveRange(0, position + 1);
+                break;
+            }
+        return placed;
+    }
+
+    /// <summary>
+    /// After a loop's strip was built again: the views <see cref="KeepLoopViews"/> kept move to their items' slots, the copy
+    /// <paramref name="keptCopy"/> (of the old strip) becoming the middle one, views outside the new strip are released, and
+    /// the slots between the views are realized.
+    /// </summary>
+    private void PlaceLoopViews(List<(int Copy, int Item)> survivors, int keptCopy)
+    {
+        for (var position = _realized.Count - 1; position >= 0; position--)
+        {
+            var (copy, item) = survivors[position];
+            var slot = (copy - keptCopy + _copies / 2) * _loopCount + item;
+            if (slot < 0 || slot >= _sizes.Count)
+            {
+                // Past the new strip's ends: released as the item it shows (slot = item is its slot in the first copy).
+                _realized[position] = _realized[position] with { Index = item };
+                ReleaseAt(position);
+                survivors.RemoveAt(position);
+                continue;
+            }
+            _realized[position] = _realized[position] with { Index = slot };
+        }
+        // The slots between the views (inserted, replaced or moved items) are realized: the range stays contiguous.
+        for (var position = 0; position < _realized.Count - 1; position++)
+        {
+            var next = _realized[position].Index + 1;
+            var gapEnd = _realized[position + 1].Index;
+            for (var slot = next; slot < gapEnd; slot++)
+            {
+                var realized = _realized.Count;
+                RealizeInside(slot, position + 1);
+                if (_realized.Count == realized)
+                    break;
+                position++;
+            }
+        }
+        _childrenChanged = true; // arranged at their new slots
     }
 
     #endregion
@@ -854,7 +977,7 @@ internal sealed class SkUiVirtualStackEngine<TView>(ISkUiVirtualStackHost<TView>
                 Array.Copy(sizes, 0, inserted, 0, index);
                 Array.Copy(sizes, index, inserted, index + count, sizes.Length - index);
                 return inserted;
-            }, item => item >= index ? item + count : item);
+            }, item => item >= index ? item + count : item, item => item >= index ? item + count : item);
             return;
         }
         ChangeItems(() =>
@@ -871,7 +994,8 @@ internal sealed class SkUiVirtualStackEngine<TView>(ISkUiVirtualStackHost<TView>
         if (Loops)
         {
             ChangeLoopItems(sizes => [.. sizes.AsSpan(0, index), .. sizes.AsSpan(index + count)],
-                item => item < index ? item : item >= index + count ? item - count : index);
+                item => item < index ? item : item >= index + count ? item - count : index,
+                item => item < index ? item : item >= index + count ? item - count : -1);
             return;
         }
         ChangeItems(() =>
@@ -891,7 +1015,7 @@ internal sealed class SkUiVirtualStackEngine<TView>(ISkUiVirtualStackHost<TView>
             {
                 Array.Fill(sizes, double.NaN, index, count);
                 return sizes;
-            }, item => item);
+            }, item => item, item => item >= index && item < index + count ? -1 : item);
             return;
         }
         ChangeItems(() =>
@@ -938,7 +1062,7 @@ internal sealed class SkUiVirtualStackEngine<TView>(ISkUiVirtualStackHost<TView>
                 var moved = sizes.AsSpan(index, count).ToArray();
                 double[] rest = [.. sizes.AsSpan(0, index), .. sizes.AsSpan(index + count)];
                 return [.. rest.AsSpan(0, newIndex), .. moved, .. rest.AsSpan(newIndex)];
-            }, item => MovedIndex(item, index, count, newIndex));
+            }, item => MovedIndex(item, index, count, newIndex), item => item >= index && item < index + count ? -1 : MovedIndex(item, index, count, newIndex));
             return;
         }
         ChangeItems(() =>

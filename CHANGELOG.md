@@ -13,6 +13,34 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 
 ## Unreleased
 
+### New features
+
+- **MAUI's `SelectionMode` in bindings (1.21 P1):** `SkUiSelectionModeConverter` (`IValueConverter`, `Instance`) binds a view model's MAUI `SelectionMode` to the `SelectionMode` of `SkUiCollectionView` and `SkUiPicker`: `SelectionMode="{Binding Mode, Converter={x:Static sk:SkUiSelectionModeConverter.Instance}}"`. Without it such a binding fails and the control keeps its default mode (`None` on the list, `Single` on the picker); a cast is wrong, as MAUI's `Multiple` has the value of `SingleDeselect`. See [Migration.md](docs/Migration.md).
+  - Both ways: `SingleDeselect` goes back as `Single`; in code, `SkUiSelectionModeConverter.ToSkUi` / `ToMaui`.
+  - The migration checker (`check_xaml.py --fix`) adds the converter to a `SelectionMode` binding whose source property is MAUI's `SelectionMode` in the app's C# (the `x:DataType` class, or the only type that property has in the project).
+- **A color for an image and a button's image (1.21 P3):** `ImageColor` (`Color?`, default `null`: drawn as it is) on `SkUiButton`, `SkUiImageButton` and their Core twins (`SetImageColor`) draws the image in one color, each pixel keeping its alpha: a monochrome icon that follows the theme, as the toolkit's `IconTintColorBehavior`. See [SkUiButton](docs/controls/SkUiButton.md#image-and-content-layout).
+  - Applied when drawn: changing it records the button again and never loads the image again. A disabled button without a fill dims it with its text.
+  - Gallery: an `ImageColor` choice on the Button and ImageButton pages.
+  - Images too: `ImageColor` on `SkUiImage` and `SkUiCoreImage` (the image buttons inherit it from them), the same draw-time color for an icon that follows the theme without decoding again (`SkUiTintTransformation` decodes once per color). Placeholders take it while `TransformPlaceholders` is on. See [SkUiImage](docs/controls/SkUiImage.md#a-color-for-the-image); gallery: an `ImageColor` choice on the Image page.
+- **Scroll bars for loops and feeds (1.21 L2):** a looping virtual list's bar maps one round of its items, not the strip of copies: the thumb shows where the first visible item is among the items, jumps back to the start as the list wraps, and dragging it scrolls within the round. An infinite feed's thumb keeps its length while more items load, so it moves back instead of also shrinking. Both layers ([SkUiVirtualVerticalStackLayout.md](docs/controls/SkUiVirtualVerticalStackLayout.md#scroll-modes)).
+  - The advice to hide a looping list's bar is gone; the gallery's horizontal stack page keeps its bar in `Loop`.
+- **One fitted size for a group of labels (1.21 T2):** `SkUiTextFitGroup`, shared as `FitGroup` by labels and buttons (and Core: `SetFitGroup`) that shrink to fit, draws all of them at the smallest scale among them; it settles before the frame records, so every member changes size in the same frame, without a layout pass ([SkUiLabel.md](docs/controls/SkUiLabel.md#one-size-for-a-group)).
+  - The group holds its members weakly: one in app resources keeps no page alive.
+  - Samples app, **Controls › Text that fits**: Apollo 11's command module, lunar module and landing site (Columbia, Eagle, Tranquility Base) as labels shrinking each on its own, above the same row sharing a `FitGroup`; narrow the column with the slider.
+- **Press feedback on tappable spans (1.21 T1):** while a press holds a span with a tap recognizer (Core: `Tapped` handlers) or an HTML link, the label draws a highlight behind it, one rounded box per line the span runs on (wrapped and right-to-left spans included); only the label records again ([SkUiLabel.md](docs/controls/SkUiLabel.md#formatted-text-spans)).
+  - The look draws it: `SkUiLook.DrawSpanPressHighlight` (`SkUiSpanPressPaint`: the boxes and the span's text color), `SpanPressHighlightPainter`; the default look fills the boxes in the text color at a fifth of its opacity.
+  - On by default; `skui:SkUiSpan.ShowsPressEffect="False"` (Core: `SkUiCoreSpan.ShowsPressEffect`) turns it off for a span.
+  - Gallery: a `SkUiSpan.ShowsPressEffect` toggle on the Label page, enabled with the FormattedText samples that have links (Links, Mixed RTL).
+- **The autocomplete's suggestions in a sheet (1.21 U):** `SuggestionsPresentation` (`SkUiAutoCompletePresentation`: `Dropdown`, the default; `Sheet`; `Auto`, a sheet on phones) on `SkUiAutoComplete` and `SkUiCoreAutoComplete` ([SkUiAutoComplete.md](docs/controls/SkUiAutoComplete.md#how-it-works)).
+  - A tap on the field opens a full-height sheet with a field of its own, focused, and the suggestion list under it, so the soft keyboard never hides the list.
+  - A choice writes the text and `SelectedItem` back; closing the sheet (Back, Escape, a drag, the return key) keeps typed text with `AllowsFreeText`, else only an item's text. A `PopupPresenter` still wins.
+  - Gallery: a `SuggestionsPresentation` choice on the autocomplete page.
+
+### Other
+
+- **Looping lists keep their views across item changes (1.21 L1):** a virtual stack or `SkUiVirtualScrollView` in `VirtualScrollMode="Loop"` (both layers) no longer releases and rebinds every view when an item is inserted, removed, replaced or moved: the views of the items the change does not touch stay, as in `Normal` mode, and only the changed items' views are released or created. A reset still releases every view.
+- **The assembly's informational version keeps the prerelease suffix on iOS and Mac Catalyst:** the Apple SDKs replace `Version` with the numeric `ApplicationDisplayVersion` in every project, so the library built for them said `1.21.0` and the demo's start page showed "New in 1.22" while 1.21 was in development; `Directory.Build.props` now sets `InformationalVersion` to the full version. The horizontal virtual stack's gallery page gains "Insert a card after the first shown" to show L1.
+
 ## 1.21.0-Prerelease02
 
 ### New features

@@ -21,6 +21,7 @@ public class SkUiButton : SkUiLabel, SkUiButtonImageLayout.IText
     private ImageSource? _imageSource;
     private SkUiWeakListener<SkUiButton>? _imageSourceListener; // a shared image source must not keep the button alive
     private SkUiImageSlot? _image;
+    private Color? _imageColor;
     private Button.ButtonContentLayout _contentLayout = DefaultContentLayout;
 
     /// <summary>MAUI Button's default <see cref="ContentLayout"/>: the image on the left, 10 DIPs from the text (before the bindable properties, which use it).</summary>
@@ -47,6 +48,9 @@ public class SkUiButton : SkUiLabel, SkUiButtonImageLayout.IText
     /// <summary>Bindable <see cref="ImageSource"/>.</summary>
     public static readonly BindableProperty ImageSourceProperty = BindableProperty.Create(nameof(ImageSource), typeof(ImageSource), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiButton)view).OnImageSourceChanged((ImageSource?)value));
+    /// <summary>Bindable <see cref="ImageColor"/>.</summary>
+    public static readonly BindableProperty ImageColorProperty = BindableProperty.Create(nameof(ImageColor), typeof(Color), BindableDeclaringType, null,
+        propertyChanged: (view, _, value) => ((SkUiButton)view).OnImageColorChanged((Color?)value));
     /// <summary>Bindable <see cref="ContentLayout"/> (MAUI's default: the image on the left, 10 DIPs from the text).</summary>
     public static readonly BindableProperty ContentLayoutProperty = BindableProperty.Create(nameof(ContentLayout), typeof(Button.ButtonContentLayout), BindableDeclaringType, DefaultContentLayout,
         validateValue: SkUiValidate.NotNull,
@@ -129,9 +133,15 @@ public class SkUiButton : SkUiLabel, SkUiButtonImageLayout.IText
     /// <summary>
     /// Image drawn beside the text (MAUI's <c>ImageSource</c>), loaded through the shared image loader and cache (files,
     /// <c>MauiImage</c> resources, <see cref="FontImageSource"/> glyphs, URIs, streams). It keeps its intrinsic size and
-    /// is scaled down (never up) to fit inside <see cref="SkUiLabel.Padding"/>; it is not tinted.
+    /// is scaled down (never up) to fit inside <see cref="SkUiLabel.Padding"/>; tinted by <see cref="ImageColor"/> when set.
     /// </summary>
     public ImageSource? ImageSource { get => (ImageSource?)GetValue(ImageSourceProperty); set => SetValue(ImageSourceProperty, value); }
+    /// <summary>
+    /// The color the image is drawn in: every pixel takes it and keeps its alpha, as a monochrome icon tinted (the toolkit's
+    /// <c>IconTintColorBehavior</c>); <c>null</c> (the default): drawn as it is. Applied when drawn, so changing it never loads
+    /// the image again. Disabled, it is dimmed with the text (<see cref="SkUiLook.DisabledButtonContentOpacity"/>).
+    /// </summary>
+    public Color? ImageColor { get => (Color?)GetValue(ImageColorProperty); set => SetValue(ImageColorProperty, value); }
     /// <summary>
     /// Where the image sits relative to the text, and the spacing between them (MAUI's type; XAML: <c>"Top, 10"</c>).
     /// Image and text are placed as one group by the text alignments (centered by default); the spacing applies only
@@ -172,6 +182,9 @@ public class SkUiButton : SkUiLabel, SkUiButtonImageLayout.IText
     private void OnDisabledFillColorChanged(Color? value) { _disabledFillColor = value; InvalidatePaint(); }
     /// <summary>Sets the image (same as the property setter).</summary>
     public SkUiButton SetImageSource(ImageSource? value) { ImageSource = value; return this; }
+    /// <summary>Sets <see cref="ImageColor"/> (same as the property setter; <c>null</c>: the image as it is).</summary>
+    public SkUiButton SetImageColor(Color? value) { ImageColor = value; return this; }
+    private void OnImageColorChanged(Color? value) { _imageColor = value; if (ImageSize.Width > 0) InvalidatePaint(); }
 
     private void OnImageSourceChanged(ImageSource? value)
     {
@@ -232,8 +245,10 @@ public class SkUiButton : SkUiLabel, SkUiButtonImageLayout.IText
     {
         if (_image is null) return;
         var area = ImagePlacement.Image;
-        if (area.Width > 0 && area.Height > 0)
-            _image.Paint(canvas, new SKRect((float)area.Left, (float)area.Top, (float)area.Right, (float)area.Bottom), Aspect.AspectFit);
+        if (area.Width <= 0 || area.Height <= 0) return;
+        var tintCount = SkUiImageButtonDrawing.BeginImageColor(canvas, _imageColor);
+        _image.Paint(canvas, new SKRect((float)area.Left, (float)area.Top, (float)area.Right, (float)area.Bottom), Aspect.AspectFit);
+        SkUiImageButtonDrawing.EndImageColor(canvas, tintCount);
     }
 
     bool SkUiButtonImageLayout.IText.HasText => HasText;

@@ -69,7 +69,7 @@ namespace MauiSkiaUi;
 /// }
 /// </code>
 /// </remarks>
-public abstract partial class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiPadded, ISkUiVirtualStackHost<ISkUiView>
+public abstract partial class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiPadded, ISkUiVirtualStackHost<ISkUiView>, ISkUiScrollBarSource
 {
     /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
     [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
@@ -83,6 +83,14 @@ public abstract partial class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISk
 
     /// <summary>The view-agnostic engine this layout runs on (shared with <see cref="Core.SkUiCoreVirtualStackLayout"/>).</summary>
     internal SkUiVirtualStackEngine<ISkUiView> Engine => _engine ??= new SkUiVirtualStackEngine<ISkUiView>(this);
+
+    /// <inheritdoc />
+    SkUiScrollBarMapping ISkUiScrollBarSource.GetScrollBarMapping(bool vertical)
+    {
+        var mapping = Engine.ScrollBarMapping(vertical);
+        // A round starts where the stack sits in the scrolled content.
+        return mapping.Loops ? mapping with { RoundStart = mapping.RoundStart + (vertical ? Frame.Y : Frame.X) } : mapping;
+    }
 
     /// <summary>Creates a layout without items (<see cref="ResetItems"/> gives it some).</summary>
     protected SkUiVirtualVerticalStackLayoutBase() => HwAccelerated = true;

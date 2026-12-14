@@ -239,6 +239,12 @@ internal sealed class SkUiGpuWarmUp
         paint.Color = SKColors.White.WithAlpha(128);
         canvas.DrawImage(r.Image, new SKRect(4, 64, 60, 124), sampling, paint);
         canvas.DrawPicture(r.Picture);
+        // A button's ImageColor: the image drawn into a layer whose paint has a SrcIn color filter.
+        using var tint = SKColorFilter.CreateBlendMode(SKColors.Teal, SKBlendMode.SrcIn);
+        using var tintPaint = new SKPaint { ColorFilter = tint };
+        canvas.SaveLayer(new SKRect(64, 64, 124, 124), tintPaint);
+        canvas.DrawImage(r.Image, new SKRect(64, 64, 124, 124), sampling);
+        canvas.Restore();
     }
 
     private static void DrawClips(SKCanvas canvas, Resources r)

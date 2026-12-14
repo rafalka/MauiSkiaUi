@@ -51,6 +51,7 @@ public class SkUiCoreImage : SkUiCoreNode
     private SkUiImageSource? _loadingPlaceholder;
     private SkUiImageSource? _errorPlaceholder;
     private bool _transformPlaceholders = true;
+    private Color? _imageColor;
 
     /// <summary>Shown while <see cref="Source"/> loads (see <c>SkUiImage.LoadingPlaceholder</c>).</summary>
     public SkUiImageSource? LoadingPlaceholder { get => _loadingPlaceholder; set => SetLoadingPlaceholder(value); }
@@ -63,6 +64,27 @@ public class SkUiCoreImage : SkUiCoreNode
 
     /// <summary>Whether a loading or error placeholder is drawn instead of the image.</summary>
     public bool IsShowingPlaceholder => _slot.IsShowingPlaceholder;
+
+    /// <summary>The color the image is drawn in (<c>null</c>, the default: as it is); see <see cref="SkUiImage.ImageColor"/>.</summary>
+    public Color? ImageColor
+    {
+        get => _imageColor;
+        set => SetImageColor(value);
+    }
+
+    /// <summary>Sets <see cref="ImageColor"/> (<c>null</c>: the image as it is).</summary>
+    public SkUiCoreImage SetImageColor(Color? value)
+    {
+        if (!SetProperty(ref _imageColor, value, nameof(ImageColor))) return this;
+        InvalidatePaint();
+        if (IsFadingIn)
+        {
+            // The fade's drawable recorded the image in the old color: make it again.
+            ForgetOwnDrawable();
+            InvalidateRender(SkUiRenderDirty.Props);
+        }
+        return this;
+    }
 
     /// <summary>Sets the loading placeholder.</summary>
     public SkUiCoreImage SetLoadingPlaceholder(SkUiImageSource? value) => SetPlaceholder(ref _loadingPlaceholder, value, nameof(LoadingPlaceholder));
@@ -483,10 +505,15 @@ public class SkUiCoreImage : SkUiCoreNode
     protected void PaintImage(SKCanvas canvas, SKRect area)
     {
         // While the image fades in, the content shows the placeholder it fades in over (the compositor draws the image).
-        if (_slot.IsFading && _fade is { PaintsImage: false })
+        var placeholder = _slot.IsFading && _fade is { PaintsImage: false };
+        var color = _imageColor is not null && (_transformPlaceholders || !(placeholder || _slot.IsShowingPlaceholder)) ? _imageColor : null;
+        // AspectFill and Center draw past the area (the parent's clip cuts them, not the image): the layer must not.
+        var tintCount = SkUiImageButtonDrawing.BeginImageColor(canvas, color, _aspect is Aspect.AspectFit or Aspect.Fill ? area : null);
+        if (placeholder)
             _slot.PaintPlaceholder(canvas, area, _aspect);
         else
             _slot.Paint(canvas, area, _aspect);
+        SkUiImageButtonDrawing.EndImageColor(canvas, tintCount);
     }
 
     // Called by the slot when a load succeeds with nothing shown: whether the image fades in.

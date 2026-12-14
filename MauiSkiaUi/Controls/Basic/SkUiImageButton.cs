@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Windows.Input;
+using MauiSkiaUi.Rendering;
 using SkiaSharp;
 
 namespace MauiSkiaUi;
@@ -143,6 +144,8 @@ public class SkUiImageButton : SkUiImage, ISkUiBorderElement, SkUiImageButtonDra
     /// <summary>Sets <see cref="DisabledFillColor"/> (same as the property setter; <c>null</c>: the background).</summary>
     public SkUiImageButton SetDisabledFillColor(Color? value) { DisabledFillColor = value; return this; }
     private void OnDisabledFillColorChanged(Color? value) { _disabledFillColor = value; InvalidatePaint(); }
+    /// <summary>Sets <see cref="SkUiImage.ImageColor"/> (same as the property setter; <c>null</c>: the image as it is).</summary>
+    public new SkUiImageButton SetImageColor(Color? value) { ImageColor = value; return this; }
 
     /// <summary>Creates an image button with a press/disabled tint overlay painter.</summary>
     public SkUiImageButton() => SetPaintOverlay(PaintButtonOverlay);

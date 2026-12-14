@@ -76,6 +76,79 @@ public sealed class ImageFadeTests : IDisposable
     }
 
     [Fact]
+    public async Task AnImageButtonsColorChangedDuringItsFadeShowsAtOnce()
+    {
+        // 1.21 P3: the fade's drawable is recorded with the image's color, so a new ImageColor makes it again.
+        var red = await CachedFile(SKColors.Red);
+        var button = new SkUiImageButton
+        {
+            FadeAnimationEnabled = true, FadeAnimationForCachedImages = true, FadeAnimationDuration = LongFade, ImageColor = Colors.Blue
+        };
+        var (renderer, frames) = Show(button);
+        using (renderer)
+        {
+            // Halfway through the fade, where the image shows enough to read its color.
+            SKColor Halfway()
+            {
+                while (frames.TryDequeue(out var frame))
+                    frame();
+                using var bitmap = new SKBitmap(Width, Height);
+                using var canvas = new SKCanvas(bitmap);
+                renderer.Render(canvas, bitmap.Info, SkUiRenderClock.Now + TimeSpan.FromMilliseconds(LongFade / 2));
+                return bitmap.GetPixel(Width / 2, Height / 2);
+            }
+
+            button.Source = ImageSource.FromFile(red);
+            Assert.True(button.IsFadingIn);
+            var blue = Halfway();
+            Assert.True(blue.Blue > 128 && blue.Green < 64, blue.ToString());
+
+            button.ImageColor = Colors.Lime;
+            Assert.True(button.IsFadingIn);
+            var lime = Halfway();
+            Assert.True(lime.Green > 128 && lime.Blue < 64, lime.ToString());
+        }
+    }
+
+    [Fact]
+    public async Task AnImagesColorChangedDuringItsFadeShowsAtOnce()
+    {
+        var red = await CachedFile(SKColors.Red);
+        var core = new SkUiCoreImage().SetFadeAnimationEnabled(true).SetFadeAnimationForCachedImages(true).SetFadeAnimationDuration(LongFade)
+            .SetImageColor(Colors.Blue);
+        var image = new SkUiImage { FadeAnimationEnabled = true, FadeAnimationForCachedImages = true, FadeAnimationDuration = LongFade, ImageColor = Colors.Blue };
+        foreach (var (root, setSource, setColor, fading) in new (SkUiView, Action, Action, Func<bool>)[]
+                 {
+                     (image, () => image.Source = ImageSource.FromFile(red), () => image.ImageColor = Colors.Lime, () => image.IsFadingIn),
+                     (new SkUiCoreHost().SetContent(core), () => core.SetSourceFile(red), () => core.SetImageColor(Colors.Lime), () => core.IsFadingIn)
+                 })
+        {
+            var (renderer, frames) = Show(root);
+            using (renderer)
+            {
+                SKColor Halfway()
+                {
+                    while (frames.TryDequeue(out var frame))
+                        frame();
+                    using var bitmap = new SKBitmap(Width, Height);
+                    using var canvas = new SKCanvas(bitmap);
+                    renderer.Render(canvas, bitmap.Info, SkUiRenderClock.Now + TimeSpan.FromMilliseconds(LongFade / 2));
+                    return bitmap.GetPixel(Width / 2, Height / 2);
+                }
+
+                setSource();
+                Assert.True(fading());
+                var blue = Halfway();
+                Assert.True(blue.Blue > 128 && blue.Green < 64, blue.ToString());
+                setColor();
+                Assert.True(fading());
+                var lime = Halfway();
+                Assert.True(lime.Green > 128 && lime.Blue < 64, lime.ToString());
+            }
+        }
+    }
+
+    [Fact]
     public async Task AnImageFadesInOverItsPlaceholderWhichGoesWhenTheFadeEnds()
     {
         using var _ = SkUiTestHelpers.UseTestDispatcher(); // the load completes on the dispatcher, as in an app

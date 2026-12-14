@@ -35,7 +35,7 @@ dates in the wrong format, a slider thumb in the wrong color, a selection mode t
 | P1 | G5 | `SkUiCollectionView.SelectionMode` / `SelectionChanged` don't take MAUI's types | Parity | S to M | Held for 2.0; 1.x converter on the backlog |
 | P2 | G6 | `RotationX` / `RotationY` not drawn on views | Parity | S | Fixed on branch (1.19 A5) |
 | P2 | G7 | No stack whose `Orientation` changes at run time | Parity | S to M | Fixed on branch (1.19 A6) |
-| P2 | G8 | Empty optional date or time shows an empty field | Parity | S | Backlog (check MAUI, document) |
+| P2 | G8 | Empty optional date or time shows an empty field | Parity | S | Checked in MAUI's source (1.21 P2): MAUI shows an empty field too; documented, no change |
 | P2 | G9 | Look details: Mac entry chrome, Android accent and label color | Look | S each | Planned (1.19 C3, 1.20 phase 0) |
 | P2 | G10 | Descendants' shadows are cut at the surface edge | Design | M | Backlog (design question) |
 | P3 | G11 | Migration audit script can't read .NET 11 XAML without `xmlns` | Tooling | S | Fixed on branch |
@@ -183,6 +183,12 @@ G3, G6 and G7 were fixed on the branch (1.19 steps A4 to A6), G4 and G9 are plan
 - **Decide first:** MAUI 11's nullable `Date` / `Time` may intend an empty field, and the native behavior may differ per
   platform. Check what MAUI 11 does on each platform, then either match it or document SkiaUi's choice (a placeholder
   property is the likely answer).
+- **Outcome (1.21 P2, 14 December 2026):** MAUI's own source (main and `release/10.0.1xx`) shows an empty field for a
+  `null` `Date` or `Time` on iOS, Mac Catalyst, Android and Windows (`Text = string.Empty`, WinUI's `Date = null` /
+  `SelectedTime = null`), with no placeholder member; only the hidden native wheel starts at today or midnight. Its
+  defaults are today and 00:00, as SkiaUi's. So the drawn pickers already match, and add `Placeholder`; the gallery's
+  "today" was a twin whose value was not `null`. No `NullValueDisplay` setting (D7's other branch); the migration guide
+  says so. A look on the four platforms joins the verification backlog.
 
 ### G9: look details
 

@@ -174,4 +174,31 @@ public class EditorHelpTests
                 yield return descendant;
         }
     }
+
+    [Fact]
+    public void AnEditorThatNeedsAnotherOnesValueIsEnabledOnlyWithIt()
+    {
+        using var dispatcher = SkUiTestHelpers.UseTestDispatcher();
+        var page = new LabelDemoPage();
+        var views = page.GetVisualTreeDescendants().OfType<VisualElement>().ToList();
+        var spanPress = views.OfType<SkUiSwitch>().Single(view => view.AutomationId == "EditSkUiSpan.ShowsPressEffect (Links, Mixed RTL)");
+        var formatted = views.OfType<SkUiPicker>().Single(view => view.AutomationId == "EditFormattedText");
+        Assert.False(spanPress.IsEnabled); // plain Text: no tappable span
+        formatted.SelectedItem = "Links";
+        Assert.True(spanPress.IsEnabled);
+        formatted.SelectedItem = "Styles";
+        Assert.False(spanPress.IsEnabled);
+    }
+
+    [Fact]
+    public void TheImageButtonPageOffersIconsToTint()
+    {
+        using var dispatcher = SkUiTestHelpers.UseTestDispatcher();
+        var page = new ImageButtonDemoPage();
+        var button = (SkUiImageButton)page.SkiaControl;
+        var source = page.GetVisualTreeDescendants().OfType<SkUiPicker>().Single(view => view.AutomationId == "EditSource");
+        Assert.IsType<FileImageSource>(button.Source); // the photo first
+        source.SelectedIndex = source.Items.Count - 1;
+        Assert.IsType<SkUiVectorImageSource>(button.Source);
+    }
 }

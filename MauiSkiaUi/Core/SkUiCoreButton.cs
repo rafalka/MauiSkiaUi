@@ -12,6 +12,7 @@ public class SkUiCoreButton : SkUiCoreLabel, SkUiButtonImageLayout.IText
 {
     private SkUiImageSource? _imageSource;
     private SkUiImageSlot? _image;
+    private Color? _imageColor;
     private Button.ButtonContentLayout _contentLayout = SkUiButton.DefaultContentLayout;
     private SkUiPressAnimator? _press;
     private SkUiCommandSlot<SkUiCoreButton>? _command;
@@ -70,12 +71,19 @@ public class SkUiCoreButton : SkUiCoreLabel, SkUiButtonImageLayout.IText
 
     /// <summary>
     /// Image drawn beside the text (see <see cref="SkUiButton.ImageSource"/>): intrinsic size, scaled down (never up) to
-    /// fit inside <see cref="SkUiCoreLabel.Padding"/>, not tinted.
+    /// fit inside <see cref="SkUiCoreLabel.Padding"/>, tinted by <see cref="ImageColor"/> when set.
     /// </summary>
     public SkUiImageSource? ImageSource
     {
         get => _imageSource;
         set => SetImageSource(value);
+    }
+
+    /// <summary>The color the image is drawn in (<c>null</c>, the default: as it is); see <see cref="SkUiButton.ImageColor"/>.</summary>
+    public Color? ImageColor
+    {
+        get => _imageColor;
+        set => SetImageColor(value);
     }
 
     /// <summary>
@@ -94,6 +102,14 @@ public class SkUiCoreButton : SkUiCoreLabel, SkUiButtonImageLayout.IText
         if (!SetProperty(ref _imageSource, value, nameof(ImageSource))) return this;
         if (value is not null || _image is not null)
             (_image ??= new SkUiImageSlot(this, InvalidateMeasure)).Load(value, default);
+        return this;
+    }
+
+    /// <summary>Sets <see cref="ImageColor"/> (<c>null</c>: the image as it is).</summary>
+    public SkUiCoreButton SetImageColor(Color? value)
+    {
+        if (!SetProperty(ref _imageColor, value, nameof(ImageColor))) return this;
+        if (ImageSize.Width > 0) InvalidatePaint();
         return this;
     }
 
@@ -130,8 +146,10 @@ public class SkUiCoreButton : SkUiCoreLabel, SkUiButtonImageLayout.IText
     {
         if (_image is null) return;
         var area = ImagePlacement.Image;
-        if (area.Width > 0 && area.Height > 0)
-            _image.Paint(canvas, new SKRect((float)area.Left, (float)area.Top, (float)area.Right, (float)area.Bottom), Aspect.AspectFit);
+        if (area.Width <= 0 || area.Height <= 0) return;
+        var tintCount = SkUiImageButtonDrawing.BeginImageColor(canvas, _imageColor);
+        _image.Paint(canvas, new SKRect((float)area.Left, (float)area.Top, (float)area.Right, (float)area.Bottom), Aspect.AspectFit);
+        SkUiImageButtonDrawing.EndImageColor(canvas, tintCount);
     }
 
     bool SkUiButtonImageLayout.IText.HasText => HasText;

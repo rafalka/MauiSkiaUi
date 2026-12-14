@@ -16,7 +16,7 @@ namespace MauiSkiaUi.Core;
 /// painter replaces it. Text fits the label on request: <see cref="ShrinkToFit"/> (down to <see cref="MinimumFontScale"/>),
 /// <see cref="AllowsTightening"/> and <see cref="GrowToFill"/> (up to <see cref="MaximumFontScale"/>).
 /// </summary>
-public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement, ISkUiPadded
+public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement, ISkUiPadded, ISkUiTextFitMember
 {
     private string _text = string.Empty;
     private string _displayText = string.Empty; // _text after _textTransform
@@ -42,6 +42,8 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement,
     private TextTransform _textTransform = TextTransform.Default;
     private List<SkUiInlineObject>? _inlineObjects; // what the spans last resolved show: they let go of what they drew when they leave, or when this label does
     private bool _shrinkToFit;
+    private SkUiTextFitGroup? _fitGroup;
+    private Size _fitSize;
     private double _minimumFontScale = SkUiTextFit.DefaultMinimumScale;
     private bool _growToFill;
     private double _maximumFontScale = SkUiTextFit.DefaultMaximumScale;
@@ -55,6 +57,8 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement,
     private SkUiRichTextLayout? _richLayout;
     private SkUiRichText? _richText; // _spans resolved against the label's defaults; null: rebuild
     private SkUiSpanTapGestureRecognizer? _spanTap;
+    private int _pressedSpan = -1; // the tappable span (or link run) a press holds; -1: none
+    private SkUiCoreSpan? _pressedSpanObject; // that span: spans inserted or removed during the press move its index
     private TextType _textType;
     private IReadOnlyList<SkUiHtmlRun>? _htmlRuns; // _text parsed as HTML; null: parse again
     private EventHandler<SkUiLinkTappedEventArgs>? _linkTapped;
@@ -194,6 +198,16 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement,
     {
         get => _shrinkToFit;
         set => SetShrinkToFit(value);
+    }
+
+    /// <summary>
+    /// The group whose members draw their shrunk text at one size: the smallest any of them shrinks to (null, default: the
+    /// label fits alone). Only a label that shrinks (<see cref="ShrinkToFit"/>) counts and follows; see <see cref="SkUiTextFitGroup"/>.
+    /// </summary>
+    public SkUiTextFitGroup? FitGroup
+    {
+        get => _fitGroup;
+        set => SetFitGroup(value);
     }
 
     /// <summary>The smallest scale <see cref="ShrinkToFit"/> shrinks the text to, more than 0 and at most 1 (default 0.5).</summary>
@@ -380,7 +394,11 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement,
         ClearSpans();
         if (!SetProperty(ref _text, value, nameof(Text))) return this;
         _htmlRuns = null;
-        if (IsHtml) InvalidateText();
+        if (IsHtml)
+        {
+            _spanTap?.Cancel(); // new runs: a held link's index may name another run
+            InvalidateText();
+        }
         UpdateDisplayText();
         return this;
     }
@@ -565,7 +583,7 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement,
     {
         // Taps arrive outside measuring and drawing: hit-test the text as laid out, under the subtree's look.
         using var lookScope = SkUiLookScope.Enter(this);
-        return RichLayout.HitTest(RichText, TextStyle, TextInset, Frame.Width, Frame.Height, _horizontal, _vertical, point);
+        return RichLayout.HitTest(RichText, TextStyle, TextInset, Frame.Width, Frame.Height, _horizontal, _vertical, point, GroupScale);
     }
 
     /// <inheritdoc />
@@ -575,6 +593,7 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement,
             recognizers.Add(_spanTap ??= new SkUiSpanTapGestureRecognizer
             {
                 TappableSpanAt = TappableSpanAt,
+                PressedHandler = (pressed, _) => SetPressedSpan(pressed ? _spanTap?.PressedSpan ?? -1 : -1),
                 TapHandler = args =>
                 {
                     if (_spanTap?.TappedSpan(args) is not (>= 0 and var index)) return;
@@ -587,6 +606,30 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement,
                 }
             });
         base.CollectGestureRecognizers(recognizers);
+    }
+
+    /// <summary>A press on a tappable span started or ended: when that changes the highlight, only the label's content is recorded again.</summary>
+    private void SetPressedSpan(int index)
+    {
+        var drawn = PressedSpan;
+        _pressedSpan = index;
+        _pressedSpanObject = index >= 0 && index < _spans.Length ? _spans[index] : null;
+        if (PressedSpan != drawn)
+            InvalidatePaint();
+    }
+
+    /// <summary>
+    /// The span drawn highlighted, or -1: the held span where it is now (spans may have changed during the press), unless its
+    /// <see cref="SkUiCoreSpan.ShowsPressEffect"/> is off.
+    /// </summary>
+    internal int PressedSpan
+    {
+        get
+        {
+            if (_pressedSpan < 0 || _spans.Length == 0)
+                return _pressedSpan;
+            return _pressedSpanObject is { ShowsPressEffect: true } span ? Array.IndexOf(_spans, span) : -1;
+        }
     }
 
     private int TappableSpanAt(Point point)
@@ -659,6 +702,17 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement,
         if (!SetProperty(ref _textTransform, value, nameof(TextTransform))) return this;
         if (UsesRichText) InvalidateText(); // spans inherit it; the (empty) plain text would not change
         UpdateDisplayText();
+        return this;
+    }
+
+    /// <summary>Sets <see cref="FitGroup"/>.</summary>
+    public SkUiCoreLabel SetFitGroup(SkUiTextFitGroup? value)
+    {
+        var old = _fitGroup;
+        if (!SetProperty(ref _fitGroup, value, nameof(FitGroup))) return this;
+        old?.Remove(this);
+        value?.Add(this);
+        InvalidatePaint();
         return this;
     }
 
@@ -956,9 +1010,9 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement,
     private void AddTextLines(List<SKRect> lines)
     {
         if (UsesRichText)
-            RichLayout.AddLineBoxes(lines, RichText, TextStyle, TextInset, Frame.Width, Frame.Height, _horizontal, _vertical);
+            RichLayout.AddLineBoxes(lines, RichText, TextStyle, TextInset, Frame.Width, Frame.Height, _horizontal, _vertical, GroupScale);
         else
-            _layout.AddLineBoxes(lines, _displayText, TextStyle, TextInset, Frame.Width, Frame.Height, _horizontal, _vertical);
+            _layout.AddLineBoxes(lines, _displayText, TextStyle, TextInset, Frame.Width, Frame.Height, _horizontal, _vertical, GroupScale);
     }
 
     /// <summary>Whether glyphs are clipped to the text's slot (<see cref="TextInset"/>), not only to the bounds: buttons keep text that does not fit out of their padding and image.</summary>
@@ -1011,15 +1065,36 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement,
         var inset = TextInset;
         if (UsesRichText)
         {
-            RichLayout.Draw(canvas, RichText, TextStyle, inset, Frame.Width, Frame.Height, _horizontal, _vertical, paint);
+            RichLayout.Draw(canvas, RichText, TextStyle, inset, Frame.Width, Frame.Height, _horizontal, _vertical, paint, PressedSpan, GroupScale);
             return;
         }
         paint.Color = ToSkColor(TextColor);
         PaintPlainText(canvas, paint);
     }
 
+    /// <summary>The scale <see cref="FitGroup"/> draws the text at (1: no group, or the label does not shrink).</summary>
+    private float GroupScale => _fitGroup is { } group && _shrinkToFit ? group.ScaleFor(this) : 1;
+
+    /// <inheritdoc />
+    float ISkUiTextFitMember.OwnFitScale()
+    {
+        if (!_shrinkToFit || Frame.Width <= 0 || Frame.Height <= 0 || !HasText || !IsShownNow())
+            return 1;
+        var inset = TextInset;
+        return Math.Min(1, UsesRichText
+            ? RichLayout.FitScale(RichText, TextStyle, inset, Frame.Width, Frame.Height)
+            : _layout.FitScale(_displayText, TextStyle, inset, Frame.Width, Frame.Height));
+    }
+
+    /// <inheritdoc />
+    void ISkUiTextFitMember.GroupScaleChanged()
+    {
+        if (_shrinkToFit)
+            InvalidatePaint();
+    }
+
     private void PaintPlainText(SKCanvas canvas, SKPaint paint) =>
-        _layout.Draw(canvas, _displayText, TextStyle, TextInset, Frame.Width, Frame.Height, _horizontal, _vertical, paint, _textDecorations);
+        _layout.Draw(canvas, _displayText, TextStyle, TextInset, Frame.Width, Frame.Height, _horizontal, _vertical, paint, _textDecorations, GroupScale);
 
     /// <summary>
     /// A plain <see cref="SkUiCoreLabel"/> (not a subclass, which may draw more) with plain text, no chrome fill, border or corner
@@ -1029,7 +1104,7 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement,
     internal override SKPicture? CreateTextShadow(Rendering.SkUiShadowStyle style, float width, float height) =>
         GetType() == typeof(SkUiCoreLabel) && !UsesRichText && HasText && PaintBackground is null && !ChromeFill.IsVisible && !DrawnChrome.HasBorder
         && !SkUiCornerRadii.HasAny(EffectiveCornerRadii) && _textDecorations == TextDecorations.None
-        && _layout.DrawsInside(_displayText, TextStyle, TextInset, Frame.Width, Frame.Height)
+        && _layout.DrawsInside(_displayText, TextStyle, TextInset, Frame.Width, Frame.Height, GroupScale)
             ? Rendering.SkUiShadowPainter.RecordGlyphs(style, width, height, this, static (canvas, paint, label) => label.PaintPlainText(canvas, paint))
             : null;
 
@@ -1037,6 +1112,8 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement,
     internal override void ReleaseDrawingResources()
     {
         base.ReleaseDrawingResources();
+        // Left its drawn parent or surface: it no longer counts in its group.
+        _fitGroup?.MarkStale();
         _chrome.ReleaseClip();
         _layout.Release();
         _richLayout?.Release();
@@ -1057,6 +1134,19 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement,
         _richText = null;
         _richLayout?.Invalidate();
         InvalidateMeasure();
+        // The group's scale is settled again before the next frame records (SkUiTextFitGroup.SettleStale).
+        _fitGroup?.MarkStale();
+    }
+
+    /// <inheritdoc />
+    protected override void ArrangeContent(Size size)
+    {
+        base.ArrangeContent(size);
+        // A new size changes the member's own fit: the group is settled before this frame records.
+        if (_fitGroup is null || size == _fitSize) // exact: a change of the arranged size
+            return;
+        _fitSize = size;
+        _fitGroup.MarkStale();
     }
 
     /// <inheritdoc />

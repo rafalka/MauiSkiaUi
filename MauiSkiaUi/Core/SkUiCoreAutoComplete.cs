@@ -25,6 +25,7 @@ public class SkUiCoreAutoComplete : SkUiCoreEntry, ISkUiAutoCompleteControl
     private bool _allowsFreeText = true;
     private bool _isOpen;
     private ISkUiPopupPresenter? _popupPresenter;
+    private SkUiAutoCompletePresentation _suggestionsPresentation;
 
     /// <summary>Creates an empty autocomplete.</summary>
     public SkUiCoreAutoComplete()
@@ -32,10 +33,14 @@ public class SkUiCoreAutoComplete : SkUiCoreEntry, ISkUiAutoCompleteControl
         Controller = new SkUiAutoCompleteController(this);
         KeyPreview = OnPreviewKey;
         Unfocused += (_, _) => Controller.Unfocused();
+        Focused += (_, _) => Controller.Focused();
     }
 
     /// <summary>The shared logic.</summary>
     internal SkUiAutoCompleteController Controller { get; }
+
+    /// <summary>The sheet (tests).</summary>
+    internal SkUiAutoCompleteSheet Sheet => Controller.Sheet;
 
     /// <summary>The list (tests).</summary>
     internal SkUiAutoCompleteDropdown Dropdown => Controller.Dropdown;
@@ -80,6 +85,9 @@ public class SkUiCoreAutoComplete : SkUiCoreEntry, ISkUiAutoCompleteControl
 
     /// <summary>The presenter that shows the list (default <c>null</c>: drawn on the host's surface); it must leave keyboard focus with the field.</summary>
     public ISkUiPopupPresenter? PopupPresenter { get => _popupPresenter; set => SetPopupPresenter(value); }
+
+    /// <summary>Where the suggestions show (default <see cref="SkUiAutoCompletePresentation.Dropdown"/>; see <see cref="SkUiAutoComplete.SuggestionsPresentation"/>).</summary>
+    public SkUiAutoCompletePresentation SuggestionsPresentation { get => _suggestionsPresentation; set => SetSuggestionsPresentation(value); }
 
     /// <summary>Raised when the user chose a suggestion, after the text and <see cref="SelectedItem"/> took it.</summary>
     public event EventHandler<SkUiSuggestionChosenEventArgs>? SuggestionChosen;
@@ -193,6 +201,15 @@ public class SkUiCoreAutoComplete : SkUiCoreEntry, ISkUiAutoCompleteControl
         return this;
     }
 
+    /// <summary>Sets <see cref="SuggestionsPresentation"/> (closes the list or sheet); throws for an undefined value.</summary>
+    public SkUiCoreAutoComplete SetSuggestionsPresentation(SkUiAutoCompletePresentation value)
+    {
+        SkUiValidate.ThrowIfNotDefined(value, nameof(value));
+        if (SetProperty(ref _suggestionsPresentation, value, nameof(SuggestionsPresentation)))
+            Controller.Close();
+        return this;
+    }
+
     /// <summary>Sets <see cref="PopupPresenter"/>.</summary>
     public SkUiCoreAutoComplete SetPopupPresenter(ISkUiPopupPresenter? value)
     {
@@ -260,7 +277,7 @@ public class SkUiCoreAutoComplete : SkUiCoreEntry, ISkUiAutoCompleteControl
     protected override void OnPopulateSemantics(SkUiSemanticsInfo info)
     {
         base.OnPopulateSemantics(info);
-        info.IsExpanded = Controller.Dropdown.IsShown;
+        info.IsExpanded = Controller.IsShown;
     }
 
     #region ISkUiAutoCompleteControl
@@ -289,6 +306,10 @@ public class SkUiCoreAutoComplete : SkUiCoreEntry, ISkUiAutoCompleteControl
         if (_isOpen != open)
             SetProperty(ref _isOpen, open, nameof(IsOpen));
     }
+
+    SkUiTextFieldModel ISkUiAutoCompleteControl.Field => Model;
+
+    void ISkUiAutoCompleteControl.ReleaseFocus() => Unfocus();
 
     void ISkUiAutoCompleteControl.RaiseSuggestionChosen(object item, string text) => SuggestionChosen?.Invoke(this, new SkUiSuggestionChosenEventArgs(item, text));
 

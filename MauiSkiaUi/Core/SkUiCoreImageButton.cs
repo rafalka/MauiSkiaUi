@@ -1,4 +1,5 @@
 using System.Windows.Input;
+using MauiSkiaUi.Rendering;
 using SkiaSharp;
 
 namespace MauiSkiaUi.Core;
@@ -151,6 +152,13 @@ public class SkUiCoreImageButton : SkUiCoreImage, ISkUiBorderElement, SkUiImageB
     {
         get => _disabledFillColor;
         set => SetDisabledFillColor(value);
+    }
+
+    /// <summary>Sets <see cref="SkUiCoreImage.ImageColor"/> (<c>null</c>: the image as it is).</summary>
+    public new SkUiCoreImageButton SetImageColor(Color? value)
+    {
+        base.SetImageColor(value);
+        return this;
     }
 
     /// <summary>Sets <see cref="DisabledFillColor"/> (<c>null</c>: the background).</summary>

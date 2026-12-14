@@ -44,6 +44,9 @@ public sealed class SkUiCoreScrollBar : SkUiCoreNode
     private bool _thumbAtStart;
     private SkUiRenderAnimation? _fade;
     private DragGesture? _gesture;
+    // What the content maps (a loop's round, a feed's held thumb), and the held thumb's length with the track and band it was for.
+    private SkUiScrollBarMapping _mapping;
+    private (double Length, double Track, double Band) _held;
 
     /// <summary>Creates a bar that follows <paramref name="scroller"/> along <paramref name="orientation"/>, placed by the app.</summary>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="orientation"/> is not Vertical or Horizontal.</exception>
@@ -235,6 +238,15 @@ public sealed class SkUiCoreScrollBar : SkUiCoreNode
 
     private bool Vertical => _orientation == ScrollOrientation.Vertical;
 
+    /// <summary>Where <paramref name="offset"/> is in a loop's round (0 up to its length); the offset itself otherwise.</summary>
+    private double Phase(double offset)
+    {
+        if (!_mapping.Loops)
+            return offset;
+        var phase = (offset - _mapping.RoundStart) % _mapping.RoundLength;
+        return phase < 0 ? phase + _mapping.RoundLength : phase;
+    }
+
     /// <summary>The thumb's rectangle across the bar (its offset and thickness), and its track length.</summary>
     private (double Cross, double Thickness, double Track) Geometry()
     {
@@ -257,10 +269,28 @@ public sealed class SkUiCoreScrollBar : SkUiCoreNode
         var minimum = Math.Max(0, SkUiLook.Current.ScrollBarMinimumThumbLength);
         // The visible part of the content: what covers the viewport counts for neither.
         var band = Vertical ? _scroller.Band.Height : _scroller.Band.Width;
-        var content = extent - (viewport - band);
-        var length = content <= 0 ? track : Math.Clamp(track * band / content, Math.Min(minimum, track), track);
-        var range = Math.Max(0, track - length);
-        _thumb.SetTrack(max > 0 ? (float)(range / max) : 0, (float)range);
+        var mapping = _mapping = _scroller.ScrollBarMapping(Vertical);
+        double length;
+        if (mapping.Loops)
+        {
+            // A loop (1.21 L2): one round of the items, which the band shows a part of; the thumb wraps with the rounds.
+            length = Math.Clamp(track * band / mapping.RoundLength, Math.Min(minimum, track), track);
+            var loopRange = Math.Max(0, track - length);
+            _thumb.SetTrack((float)mapping.RoundStart, (float)(mapping.RoundStart + mapping.RoundLength), (float)loopRange, (float)mapping.RoundLength);
+        }
+        else
+        {
+            var content = extent - (viewport - band);
+            length = content <= 0 ? track : Math.Clamp(track * band / content, Math.Min(minimum, track), track);
+            // A feed (1.21 L2) keeps the thumb's length while more items load, so the thumb moves back instead of shrinking
+            // too; it gets longer when the content does not grow (items removed) or the bar or the band changes. Exact
+            // comparisons: whether the track and band are the ones the held length was for. Only a thumb that travels is
+            // held: a feed that fit its viewport would keep a thumb as long as the track once it scrolls.
+            if (mapping.HoldsThumbLength && length < _held.Length && track == _held.Track && band == _held.Band)
+                length = _held.Length;
+            _held = mapping.HoldsThumbLength && max > 0 && length < track ? (length, track, band) : default;
+            _thumb.SetTrack(0, max > 0 ? (float)max : 1, max > 0 ? (float)Math.Max(0, track - length) : 0, 0);
+        }
         var frame = Vertical ? new Rect(cross, 0, thickness, length) : new Rect(0, cross, length, thickness);
         _thumb.Measure(frame.Width, frame.Height);
         _thumb.Arrange(frame);
@@ -407,9 +437,13 @@ public sealed class SkUiCoreScrollBar : SkUiCoreNode
     /// <summary>Drags the thumb (offset follows the pointer along the track) or pages by a viewport from a press on the track.</summary>
     private sealed class DragGesture(SkUiCoreScrollBar bar) : SkUiGestureRecognizer
     {
+        /// <summary>DIPs a loop's thumb drag stays short of the round's end: the link evaluates offsets as floats.</summary>
+        private const double RoundEndMargin = 1;
+
         private long? _pointer;
         private double _startPointer;
         private double _startOffset;
+        private double _startPhase;
 
         protected internal override bool IsExclusive => true;
 
@@ -430,6 +464,7 @@ public sealed class SkUiCoreScrollBar : SkUiCoreNode
                 _pointer = pointer.Id;
                 _startPointer = along;
                 _startOffset = bar.Vertical ? scroller.Y : scroller.X;
+                _startPhase = bar.Phase(_startOffset);
                 bar.SetDragging(true);
                 scroller.Dragging = true;
             }
@@ -454,7 +489,18 @@ public sealed class SkUiCoreScrollBar : SkUiCoreNode
             var range = track - length;
             if (range <= 0)
                 return;
-            var offset = _startOffset + ((bar.Vertical ? local.Y : local.X) - _startPointer) * max / range;
+            var moved = (bar.Vertical ? local.Y : local.X) - _startPointer;
+            double offset;
+            if (bar._mapping is { Loops: true } loop)
+            {
+                // Within the round the drag started in, wherever the strip's copies have been moved since (the loop recenters).
+                var current = bar.Vertical ? scroller.Y : scroller.X;
+                // Short of the round's end, which is the next round's start (the thumb would wrap to the track's start).
+                var phase = Math.Clamp(_startPhase + moved * loop.RoundLength / range, 0, Math.Max(0, loop.RoundLength - RoundEndMargin));
+                offset = current - bar.Phase(current) + phase;
+            }
+            else
+                offset = _startOffset + moved * max / range;
             if (bar.Vertical)
                 scroller.SetOffset(scroller.X, offset);
             else
@@ -489,9 +535,9 @@ public sealed class SkUiCoreScrollBar : SkUiCoreNode
     /// </summary>
     private sealed class Thumb(SkUiCoreScrollBar bar, ISkUiRenderable scroller) : SkUiCoreNode
     {
-        private (float Factor, float Range) _track;
+        private (float Start, float End, float Range, float Period) _track;
         private SkUiRenderLink[]? _links;
-        private (SkUiRenderNode? Source, float Factor, float Range) _linked;
+        private (SkUiRenderNode? Source, float Start, float End, float Range, float Period) _linked;
 
         /// <summary>The current translation along the track (UI side).</summary>
         public double Translation
@@ -504,11 +550,16 @@ public sealed class SkUiCoreScrollBar : SkUiCoreNode
             }
         }
 
-        public void SetTrack(float factor, float range)
+        /// <summary>
+        /// The thumb travels 0 to <paramref name="range"/> along the track as the offset goes from <paramref name="start"/> to
+        /// <paramref name="end"/>; with a <paramref name="period"/>, again every period (a loop's rounds).
+        /// </summary>
+        public void SetTrack(float start, float end, float range, float period)
         {
-            if (_track == (factor, range))
+            // Exact: a change of what the link is built from.
+            if (_track == (start, end, range, period))
                 return;
-            _track = (factor, range);
+            _track = (start, end, range, period);
             InvalidateRender(SkUiRenderDirty.Props);
         }
 
@@ -525,17 +576,15 @@ public sealed class SkUiCoreScrollBar : SkUiCoreNode
         internal override void OnGetRenderProps(ref SkUiRenderProps props)
         {
             var source = scroller.RenderState.Node;
-            var (factor, range) = _track;
+            var (start, end, range, period) = _track;
             // Exact comparisons: a cache key (the channel is rebuilt only when what it was built from changes).
-            if (_links is not { } links || !ReferenceEquals(_linked.Source, source) || _linked.Factor != factor || _linked.Range != range)
+            if (_links is not { } links || _linked != (source, start, end, range, period))
             {
-                // Along the track: factor · offset, held between 0 and the range (0 when the content fits or has no track).
-                var length = Math.Max(0, range);
-                var inputEnd = factor > 0 ? length / factor : 1;
-                var to = factor > 0 ? length : 0;
+                // Along the track: from 0 at the start offset to the range at the end one, held between (wrapping every
+                // period in a loop); 0 when the content fits or has no track.
                 var target = bar.Vertical ? SkUiRenderLinkTarget.TranslationY : SkUiRenderLinkTarget.TranslationX;
-                links = _links = [new SkUiRenderLink(source, horizontal: !bar.Vertical, target, 0, inputEnd, 0, to)];
-                _linked = (source, factor, range);
+                links = _links = [new SkUiRenderLink(source, horizontal: !bar.Vertical, target, start, end, 0, Math.Max(0, range)) { Period = period }];
+                _linked = (source, start, end, range, period);
             }
             props.Links = links;
             // The same placement on the UI side, for hit-testing and immediate painting.

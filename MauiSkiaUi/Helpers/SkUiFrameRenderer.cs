@@ -92,6 +92,8 @@ internal sealed class SkUiFrameRenderer : IDisposable
             _beforeFrame();
             // A descendant's measure changed: laid out in place now, so this frame records the new layout.
             _root.RelayoutIfNeeded();
+            // Labels sharing a fit group whose text changed: every member records at the group's new scale this frame.
+            SkUiTextFitGroup.SettleStale();
             Interlocked.Exchange(ref _repaintPending, 0);
             if (_disposed || _root.Width <= 0 || _root.Height <= 0)
                 return;

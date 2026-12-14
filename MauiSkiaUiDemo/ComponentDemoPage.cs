@@ -647,6 +647,7 @@ public abstract class ComponentDemoPage : ContentPage
         EditorDescriptions.Add((title, property, help));
         var row = new EditorRow(header, view);
         _editorRows.Add(row);
+        _rowsByTitle[title] = row;
         row.Apply(row.HeaderWidth <= _labelWidth ? _labelWidth : 0);
         // A line between editors (not above a section's first).
         if (editors.Children.Count > 0)
@@ -662,6 +663,18 @@ public abstract class ComponentDemoPage : ContentPage
     private const double MaxLabelWidth = 260;
 
     private readonly List<EditorRow> _editorRows = [];
+    private readonly Dictionary<string, EditorRow> _rowsByTitle = [];
+
+    /// <summary>
+    /// Enables the editor titled <paramref name="title"/> or dims and disables it: for an editor that only does something
+    /// while another editor has a given value (its help says which). Its title and help stay usable. No editor of that title
+    /// yet (the other editor's first apply runs before it is added): nothing happens.
+    /// </summary>
+    protected void EnableEditor(string title, bool enabled)
+    {
+        if (_rowsByTitle.TryGetValue(title, out var row))
+            row.SetEditorEnabled(enabled);
+    }
     /// <summary>Width of the titles' column beside the editors; 0 puts every title above its editor.</summary>
     private double _labelWidth;
 
@@ -707,6 +720,13 @@ public abstract class ComponentDemoPage : ContentPage
         }
 
         public SkUiGrid Grid { get; }
+
+        /// <summary>Dims and disables the editor, leaving its title and help button as they are.</summary>
+        public void SetEditorEnabled(bool enabled)
+        {
+            _editor.IsEnabled = enabled;
+            _editor.Opacity = enabled ? 1 : 0.4;
+        }
 
         /// <summary>The title's natural width (its caption and (?) button).</summary>
         public double HeaderWidth => ((IView)_header).Measure(double.PositiveInfinity, double.PositiveInfinity).Width;

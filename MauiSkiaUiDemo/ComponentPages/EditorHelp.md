@@ -64,6 +64,21 @@ those the shaper needs for a script are not listed. The list follows the `FontFa
 fractions), Lobster (ligatures, kerning) or Roboto Mono (small caps) with the "Figures and ligatures" script sample. In code:
 `label.FontFeatures = [SkUiFontFeature.TabularFigures, SkUiFontFeature.Kerning.Disabled]`.
 
+## LabelDemoPage.SkUiSpan.ShowsPressEffect (Links, Mixed RTL)
+
+SkiaUi only: whether a tappable span (one with a tap gesture, as a link) shows the look's highlight while it is pressed: a
+rounded box in the span's text color behind its glyphs, one per line it wraps over. It does nothing for spans without a tap
+gesture, so the editor is enabled only for the `FormattedText` samples with links: **Links** and **Mixed RTL**. Press and
+hold a link in the drawn label to see it; HTML links (`TextType = Html`) show it too. In code:
+`SkUiSpan.SetShowsPressEffect(span, false)` (XAML: `skui:SkUiSpan.ShowsPressEffect="False"`); Core: `SetShowsPressEffect(false)`.
+
+## LabelDemoPage.FitGroup buttons
+
+SkiaUi only: three buttons 84 DIPs wide whose captions shrink to fit (`ShrinkToFit`). Alone, the long caption shrinks and the
+short ones keep their size; sharing an `SkUiTextFitGroup` (the `FitGroup` editor above), all three are drawn at the
+smallest scale among them, so the row reads as one size. In code: `var group = new SkUiTextFitGroup();` then
+`button.FitGroup = group` on each (XAML: a group in resources, `FitGroup="{StaticResource Captions}"`).
+
 ## EntryDemoPage.FontFeatures
 
 The OpenType features of the field's font (`SkUiFontFeatures.SupportedBy`), with their names and descriptions; pick any
@@ -566,6 +581,10 @@ How long the demo's refresh (the `Command`) runs before it sets `IsRefreshing` b
 
 `QueryItemSize` gives every card its width from its photo before it is created: the extent and scrolling to the middle
 card are exact at once. Off, cards are measured as they come into view and the rest are estimated from their average.
+
+## VirtualHorizontalStackLayoutDemoPage.Insert a card after the first shown
+
+Inserts a grey card after the first card that shows. In `Loop` mode (since 1.21) the cards the insertion does not touch keep their views: the status's "cards created" grows by about one, not by every card that shows.
 
 ## VirtualHorizontalStackLayoutDemoPage.Right to left
 

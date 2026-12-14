@@ -15,6 +15,11 @@ public sealed class ButtonDemoPage : ComponentDemoPage
     private const string GrayDisabledFill = "Light gray";
     private const string TransparentDisabledFill = "Transparent";
     private static readonly string[] DisabledFills = [DefaultDisabledFill, GrayDisabledFill, TransparentDisabledFill];
+    // ImageColor (1.21 P3, SkiaUi only; MAUI tints with the toolkit's IconTintColorBehavior), shared with the image button page.
+    internal const string NoImageColor = "None (as drawn)";
+    internal const string WhiteImageColor = "White";
+    internal const string GoldImageColor = "Gold";
+    internal static readonly string[] ImageColorNames = [NoImageColor, WhiteImageColor, GoldImageColor];
     private static readonly Button.ButtonContentLayout.ImagePosition[] Positions =
         [Button.ButtonContentLayout.ImagePosition.Left, Button.ButtonContentLayout.ImagePosition.Top,
          Button.ButtonContentLayout.ImagePosition.Right, Button.ButtonContentLayout.ImagePosition.Bottom];
@@ -28,6 +33,16 @@ public sealed class ButtonDemoPage : ComponentDemoPage
         BotImage => ImageSource.FromFile(DemoAssets.DotnetBotImage),
         _ => null
     };
+
+    internal static Color? ImageColorOf(string name) => name switch
+    {
+        WhiteImageColor => Colors.White,
+        GoldImageColor => Colors.Gold,
+        _ => null
+    };
+
+    internal static string ImageColorName(Color? color) =>
+        color is null ? NoImageColor : color == Colors.White ? WhiteImageColor : GoldImageColor;
 
     private static Color? DisabledFill(string name) => name switch
     {
@@ -84,6 +99,9 @@ public sealed class ButtonDemoPage : ComponentDemoPage
             () => native.TextColor);
         Choice(nameof(SkUiButton.ImageSource), ImageNames, NoImage, name => { skia.ImageSource = CreateImage(name); native.ImageSource = CreateImage(name); },
             () => ImageName(skia.ImageSource), () => ImageName(native.ImageSource));
+        // SkiaUi only: the image drawn in one color (the badge and the bot become silhouettes).
+        Choice(nameof(SkUiButton.ImageColor), ImageColorNames, NoImageColor, name => skia.ImageColor = ImageColorOf(name),
+            () => ImageColorName(skia.ImageColor));
         var position = Button.ButtonContentLayout.ImagePosition.Left;
         var spacing = 10d;
         void Layout()

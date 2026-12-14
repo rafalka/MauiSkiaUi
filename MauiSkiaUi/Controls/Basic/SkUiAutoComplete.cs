@@ -90,6 +90,12 @@ public class SkUiAutoComplete : SkUiEntry, ISkUiAutoCompleteControl
     public static readonly BindableProperty IsOpenProperty = BindableProperty.Create(nameof(IsOpen), typeof(bool), BindableDeclaringType, false, BindingMode.TwoWay,
         propertyChanged: (view, _, value) => ((SkUiAutoComplete)view).Controller.IsOpenChanged((bool)value));
 
+    /// <summary>Bindable property for <see cref="SuggestionsPresentation"/>.</summary>
+    public static readonly BindableProperty SuggestionsPresentationProperty = BindableProperty.Create(nameof(SuggestionsPresentation),
+        typeof(SkUiAutoCompletePresentation), BindableDeclaringType, SkUiAutoCompletePresentation.Dropdown,
+        validateValue: SkUiValidate.Defined<SkUiAutoCompletePresentation>,
+        propertyChanged: (view, _, _) => ((SkUiAutoComplete)view).Controller.Close());
+
     /// <summary>Bindable property for <see cref="PopupPresenter"/>.</summary>
     public static readonly BindableProperty PopupPresenterProperty = BindableProperty.Create(nameof(PopupPresenter), typeof(ISkUiPopupPresenter), BindableDeclaringType);
 
@@ -169,6 +175,20 @@ public class SkUiAutoComplete : SkUiEntry, ISkUiAutoCompleteControl
     /// </summary>
     public ISkUiPopupPresenter? PopupPresenter { get => (ISkUiPopupPresenter?)GetValue(PopupPresenterProperty); set => SetValue(PopupPresenterProperty, value); }
 
+    /// <summary>
+    /// Where the suggestions show (default <see cref="SkUiAutoCompletePresentation.Dropdown"/>):
+    /// <see cref="SkUiAutoCompletePresentation.Sheet"/> opens a full-height sheet with a field of its own and the list when the
+    /// field takes focus (a tap), so the keyboard never hides the list; <see cref="SkUiAutoCompletePresentation.Auto"/> does on
+    /// phones. In the sheet, a choice writes its text and item back; closing it (the scrim, a drag, Back, Escape, the return key)
+    /// keeps the typed text with <see cref="AllowsFreeText"/>, else only an item's text, and the field's text stays as it was.
+    /// A <see cref="PopupPresenter"/> wins over it.
+    /// </summary>
+    public SkUiAutoCompletePresentation SuggestionsPresentation
+    {
+        get => (SkUiAutoCompletePresentation)GetValue(SuggestionsPresentationProperty);
+        set => SetValue(SuggestionsPresentationProperty, value);
+    }
+
     /// <summary>Raised when the user chose a suggestion, after the text and <see cref="SelectedItem"/> took it.</summary>
     public event EventHandler<SkUiSuggestionChosenEventArgs>? SuggestionChosen;
 
@@ -235,6 +255,14 @@ public class SkUiAutoComplete : SkUiEntry, ISkUiAutoCompleteControl
     /// <summary>Sets <see cref="IsOpen"/> (same as the property setter).</summary>
     public SkUiAutoComplete SetIsOpen(bool value) { IsOpen = value; return this; }
 
+    /// <summary>Sets <see cref="SuggestionsPresentation"/>; throws for an undefined value.</summary>
+    public SkUiAutoComplete SetSuggestionsPresentation(SkUiAutoCompletePresentation value)
+    {
+        SkUiValidate.ThrowIfNotDefined(value, nameof(value));
+        SuggestionsPresentation = value;
+        return this;
+    }
+
     /// <summary>Sets <see cref="PopupPresenter"/> (same as the property setter).</summary>
     public SkUiAutoComplete SetPopupPresenter(ISkUiPopupPresenter? value) { PopupPresenter = value; return this; }
 
@@ -242,6 +270,9 @@ public class SkUiAutoComplete : SkUiEntry, ISkUiAutoCompleteControl
 
     /// <summary>The list (tests).</summary>
     internal SkUiAutoCompleteDropdown Dropdown => Controller.Dropdown;
+
+    /// <summary>The sheet (tests).</summary>
+    internal SkUiAutoCompleteSheet Sheet => Controller.Sheet;
 
     private void OnModelChanged(Action<SkUiAutoCompleteModel> apply)
     {
@@ -274,6 +305,9 @@ public class SkUiAutoComplete : SkUiEntry, ISkUiAutoCompleteControl
             case nameof(IsFocused) when !IsFocused:
                 Controller.Unfocused();
                 break;
+            case nameof(IsFocused):
+                Controller.Focused();
+                break;
             case nameof(IsEnabled) when !IsEnabled:
             case nameof(IsVisible) when !IsVisible:
             case nameof(IsReadOnly) when IsReadOnly:
@@ -294,7 +328,7 @@ public class SkUiAutoComplete : SkUiEntry, ISkUiAutoCompleteControl
     protected override void OnPopulateSemantics(SkUiSemanticsInfo info)
     {
         base.OnPopulateSemantics(info);
-        info.IsExpanded = Controller.Dropdown.IsShown;
+        info.IsExpanded = Controller.IsShown;
     }
 
     #region ISkUiAutoCompleteControl
@@ -320,6 +354,8 @@ public class SkUiAutoComplete : SkUiEntry, ISkUiAutoCompleteControl
     }
 
     void ISkUiAutoCompleteControl.WriteIsOpen(bool open) => WriteBack(IsOpenProperty, open);
+    SkUiTextFieldModel ISkUiAutoCompleteControl.Field => Model;
+    void ISkUiAutoCompleteControl.ReleaseFocus() => Unfocus();
 
     void ISkUiAutoCompleteControl.RaiseSuggestionChosen(object item, string text) => SuggestionChosen?.Invoke(this, new SkUiSuggestionChosenEventArgs(item, text));
 

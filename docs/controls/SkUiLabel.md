@@ -67,7 +67,23 @@ A label measured at one width and drawn at a wider one reuses its lines when not
 - **Scale and system text size:** both scales apply to the size as drawn, after `FontAutoScalingEnabled` and `SkUiLook.FontScale`.
 - **Cost:** off by default and free when off. A fitted label lays its text out again only when its text, a text property or its space changes, and the fitted size is remembered for the measured and the arranged slot (measure and draw share one layout; a repaint needs none). Text that fits as set costs one layout. Fitted text is laid out at its own font size in a slot as much wider or narrower as it is scaled, and drawn with a canvas scale, so trials create no fonts and the trial that fits is the layout drawn; the paragraphs are shaped once per fit and reused by its trials. From how far one line overflows (or how much room it has) the size that fits is computed exactly: one line that shrinks costs two or three layouts, one that grows one; wrapped text a few more. In the headless benchmarks (`core-labels-fit`, `core-labels-grow`), 1,000 labels of which 750 shrink measure in about 11 ms instead of 4 ms, and 1,000 growing numbers in 1.7 ms instead of 1.2 ms.
 
-`SkUiButton` inherits these properties (a title that does not fit gets tighter or smaller), and Core labels and buttons have them too (`SetShrinkToFit`, `SetMinimumFontScale`, `SetAllowsTightening`, `SetGrowToFill`, `SetMaximumFontScale`). The samples app shows a headline that tightens and shrinks and a year that grows, next to the custom breakers (**Controls › Text that fits**).
+### One size for a group
+
+Labels and buttons that shrink to fit in a row (captions of a tab bar, a dialog's buttons) shrink each by its own text, so they end up at different sizes. Shared as their `FitGroup`, an `SkUiTextFitGroup` draws all of them at the smallest scale among them:
+
+```xml
+<ContentPage.Resources>
+    <skui:SkUiTextFitGroup x:Key="Captions" />
+</ContentPage.Resources>
+<skui:SkUiButton Text="OK" ShrinkToFit="True" FitGroup="{StaticResource Captions}" />
+<skui:SkUiButton Text="Save a copy as…" ShrinkToFit="True" FitGroup="{StaticResource Captions}" />
+```
+
+- **Who counts:** a member that shrinks (`ShrinkToFit`), is visible and laid out, and has text. Its own fit decides how it is measured and where its lines break; the group only draws it smaller. A label without `ShrinkToFit` neither counts nor follows, and one that grows (`GrowToFill`) or only tightens keeps its own fit.
+- **When it changes:** a member's text, style, size or visibility. The group is settled after the frame's layout and before it records, so every member is drawn at the new scale in the same frame; the members record again and nothing is laid out again (fitted text is drawn with a canvas scale).
+- **Lifetime:** the group holds its members weakly, so one in app resources keeps no page alive; a label the app lets go of leaves it by itself. Core: `SetFitGroup(group)`; one group may hold labels of both layers. MAUI has no counterpart.
+
+`SkUiButton` inherits these properties (a title that does not fit gets tighter or smaller), and Core labels and buttons have them too (`SetShrinkToFit`, `SetMinimumFontScale`, `SetAllowsTightening`, `SetGrowToFill`, `SetMaximumFontScale`, `SetFitGroup`). The samples app shows a headline that tightens and shrinks, a year that grows, and a row of labels (Apollo 11's craft and landing site) shrinking each on its own next to one sharing a `FitGroup`, beside the custom breakers (**Controls › Text that fits**).
 
 ## Custom line breaking
 
@@ -174,6 +190,7 @@ price.SetFontFeatures(SkUiFontFeatures.Parse("tnum, -liga"));           // the t
 - **Line heights:** a line is as tall as its tallest span; each span's line height adds its extra space above and below that span's glyphs, as with a plain label.
 - **Label settings:** `LineBreakMode`, `MaxLines`, alignment (also `Justify`), padding, direction and the rounded chrome apply. Truncation keeps the spans' styles; the ellipsis takes the style of the text it replaces. `LineBreaker` and `TextRendering` do not apply: spans are always shaped with HarfBuzz.
 - **Taps:** a span's `TapGestureRecognizer`s run when that span is tapped: the command (when it can execute), then `Tapped` with the label as the sender and `GetPosition(label)` in the label's coordinates. `NumberOfTapsRequired` 1 and 2 work (primary button). A press on a tappable span takes the tap from the label's own `Tapped` and from its ancestors; a press beside it (other spans, empty space) leaves them as they are. A tap counts when it is released on the span it was pressed on. `SpanAt(point)` returns the span drawn at a point. MAUI raises a recognizer's `Tapped` only from an internal method, which SkiaUi calls through an `UnsafeAccessor` (trimming- and Native-AOT-safe): if a future MAUI renames it, `Command` still runs but `Tapped` does not fire, so prefer commands; the headless tests check it against the pinned MAUI version. A span is hit on its glyph advances on its line (as MAUI), not on a wider target.
+- **Press feedback:** while a press holds a tappable span (or an HTML link), the label draws the look's highlight behind it, over its background: `SkUiLook.DrawSpanPressHighlight` with one box per line the span runs on (a wrapped span has several; right to left, where it is drawn). The default look fills them, a little larger and rounded, in the span's text color at a fifth of its opacity, which shows on light and dark backgrounds; `SpanPressHighlightPainter` or a look override draws something else. It shows once the press is the label's (at once when nothing else competes, after `PressDelay` inside a scroll view) and goes on release or cancel. Only the label records again. `skui:SkUiSpan.ShowsPressEffect="False"` on a span turns it off (Core: `SkUiCoreSpan.ShowsPressEffect`); MAUI's native labels show no press feedback on spans.
 - **Text and FormattedText:** setting `Text` clears `FormattedText`, and setting `FormattedText` clears `Text`, as on MAUI's Label.
 - **Updates:** adding, removing or changing spans updates the label. A change that only repaints (colors, backgrounds, decorations) keeps the shaped lines; the rest lays the text out again.
 
@@ -292,7 +309,7 @@ Fonts registered with MAUI's `ConfigureFonts` (`fonts.AddFont("file.ttf", "Alias
 
 ## Key properties
 
-`Text`, `FormattedText`, `TextType`, `LinkTappedCommand`, `TextColor`, `FontSize`, `FontAutoScalingEnabled`, `ShrinkToFit`, `MinimumFontScale`, `AllowsTightening`, `GrowToFill`, `MaximumFontScale`, `FontFamily`, `FontAttributes`, `LineBreakMode`, `MaxLines`, `LineHeight`, `CharacterSpacing`, `FontFeatures`, `TextDecorations`, `TextTransform`, `LineBreaker`, `HorizontalTextAlignment`, `VerticalTextAlignment`, `TextRendering`, `Padding`, `CornerRadii`, `CornerRadius`, `BorderColor`, `BorderWidth` (+ matching `Set*` setters); `InvalidateTextLayout()`, `SpanAt(point)`, `LinkAt(point)`; `LinkTapped`.
+`Text`, `FormattedText`, `TextType`, `LinkTappedCommand`, `TextColor`, `FontSize`, `FontAutoScalingEnabled`, `ShrinkToFit`, `MinimumFontScale`, `FitGroup`, `AllowsTightening`, `GrowToFill`, `MaximumFontScale`, `FontFamily`, `FontAttributes`, `LineBreakMode`, `MaxLines`, `LineHeight`, `CharacterSpacing`, `FontFeatures`, `TextDecorations`, `TextTransform`, `LineBreaker`, `HorizontalTextAlignment`, `VerticalTextAlignment`, `TextRendering`, `Padding`, `CornerRadii`, `CornerRadius`, `BorderColor`, `BorderWidth` (+ matching `Set*` setters); `InvalidateTextLayout()`, `SpanAt(point)`, `LinkAt(point)`; `LinkTapped`.
 
 ## Differences from MAUI Label
 
@@ -308,7 +325,7 @@ Fonts registered with MAUI's `ConfigureFonts` (`fonts.AddFont("file.ttf", "Alias
 | `LineHeight` | Extra space split above and below each line (iOS adds it above, Android below) |
 | `MaxLines` with `HeadTruncation` / `MiddleTruncation` / `NoWrap` | One line per paragraph, then at most `MaxLines` lines (MAUI shows a single line) |
 | Custom line breaking | `LineBreaker` (MAUI has none) |
-| Text that fits | `ShrinkToFit` / `MinimumFontScale`, `AllowsTightening`, `GrowToFill` / `MaximumFontScale` (MAUI has none) |
+| Text that fits | `ShrinkToFit` / `MinimumFontScale`, `FitGroup`, `AllowsTightening`, `GrowToFill` / `MaximumFontScale` (MAUI has none) |
 | Bidi / complex scripts | Supported (HarfBuzz + UAX #9 implicit levels). Explicit embedding / isolate control characters (LRE…PDI) are treated as neutral; LRM / RLM / ALM work |
 | Fallback fonts | Chosen by Skia's font manager per character; may differ from the native text stack's choice (e.g. a different Hebrew face on iOS) |
 | Selection / copy | Not supported |

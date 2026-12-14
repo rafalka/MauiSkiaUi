@@ -133,6 +133,12 @@ internal sealed class SkUiRenderLink
 
     public bool Horizontal { get; }
 
+    /// <summary>
+    /// When positive, the input wraps every this many DIPs from <see cref="InputStart"/> before it is mapped: the output
+    /// repeats with the offset (a looping list's scroll bar thumb, which shows the place in one round of the items).
+    /// </summary>
+    public float Period { get; init; }
+
     public SkUiRenderLinkTarget Target { get; }
 
     public float InputStart { get; }
@@ -160,6 +166,11 @@ internal sealed class SkUiRenderLink
     /// <summary>The output for an input offset.</summary>
     public float Evaluate(float input)
     {
+        if (Period > 0)
+        {
+            var phase = (input - InputStart) % Period;
+            input = InputStart + (phase < 0 ? phase + Period : phase);
+        }
         if (Inputs is { } inputs && Outputs is { } outputs)
             return Piecewise(inputs, outputs, input);
         float progress;

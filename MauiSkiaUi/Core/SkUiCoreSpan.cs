@@ -26,6 +26,7 @@ public sealed class SkUiCoreSpan : INotifyPropertyChanged
     private double _baselineShift;
     private SkUiInlineObject? _inlineObject;
     private EventHandler<SkUiTappedEventArgs>? _tapped;
+    private bool _showsPressEffect = true;
 
     /// <summary>Creates a span with <paramref name="text"/>.</summary>
     public SkUiCoreSpan(string? text = null) => _text = text ?? string.Empty;
@@ -96,6 +97,12 @@ public sealed class SkUiCoreSpan : INotifyPropertyChanged
     /// </summary>
     public event EventHandler<SkUiTappedEventArgs>? Tapped { add => _tapped += value; remove => _tapped -= value; }
 
+    /// <summary>
+    /// Whether the span shows the look's highlight (<see cref="SkUiLook.DrawSpanPressHighlight"/>: a rounded fill in a faint text
+    /// color) while a finger or the mouse holds it, when it has <see cref="Tapped"/> handlers. Default <c>true</c>.
+    /// </summary>
+    public bool ShowsPressEffect { get => _showsPressEffect; set => SetShowsPressEffect(value); }
+
     /// <summary>Whether the span has <see cref="Tapped"/> handlers.</summary>
     internal bool IsTappable => _tapped is not null;
 
@@ -103,6 +110,9 @@ public sealed class SkUiCoreSpan : INotifyPropertyChanged
 
     /// <summary>Sets <see cref="Text"/>.</summary>
     public SkUiCoreSpan SetText(string? value) => Set(ref _text, value ?? string.Empty, layout: true);
+
+    /// <summary>Sets <see cref="ShowsPressEffect"/>.</summary>
+    public SkUiCoreSpan SetShowsPressEffect(bool value) => Set(ref _showsPressEffect, value, layout: false);
 
     /// <summary>Sets <see cref="TextColor"/>.</summary>
     public SkUiCoreSpan SetTextColor(Color? value) => Set(ref _textColor, value, layout: false);

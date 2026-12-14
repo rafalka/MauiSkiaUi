@@ -1,0 +1,215 @@
+namespace MauiSkiaUi;
+
+/// <summary>
+/// An autocomplete's sheet presentation (<see cref="SkUiAutoCompletePresentation.Sheet"/>): a modal <see cref="SkUiSheet"/> at full
+/// height on the field's surface overlay, with a field of its own at its top (the control's text, placeholder, keyboard, fonts and
+/// colors; focused) and the suggestion list under it, so the soft keyboard never covers what is suggested. Both layers use it: the
+/// list is the dropdown's drawn list. The control's field keeps its text while the sheet shows; the controller writes back on a
+/// choice or when the sheet is dismissed.
+/// </summary>
+/// <param name="owner">The control.</param>
+/// <param name="edited">The user edited the sheet's field (its text).</param>
+/// <param name="returned">The return key in the sheet's field.</param>
+/// <param name="dismissed">The user closed the sheet without a choice (the scrim, a drag, Back, Escape), with the field's text.</param>
+internal sealed class SkUiAutoCompleteSheet(ISkUiAutoCompleteOwner owner, Action<string> edited, Action returned, Action<string> dismissed)
+{
+    private SkUiSheet? _sheet;
+    private SkUiEntry? _field;
+    private SkUiAutoCompletePopup? _list;
+    private SkUiView? _root;
+
+    /// <summary>Whether the sheet shows (or opens).</summary>
+    public bool IsShown => _sheet is not null;
+
+    /// <summary>The sheet while it shows (tests).</summary>
+    internal SkUiSheet? View => _sheet;
+
+    /// <summary>The sheet's field while it shows (tests).</summary>
+    internal SkUiEntry? Field => _field;
+
+    /// <summary>The list while the sheet shows (tests).</summary>
+    internal SkUiAutoCompletePopup? List => _list;
+
+    /// <summary>The sheet's field's text while it shows.</summary>
+    public string? Text => _field?.Text;
+
+    /// <summary>The highlighted suggestion, if any.</summary>
+    public SkUiAutoCompleteSuggestion? HighlightedSuggestion => _list?.HighlightedSuggestion;
+
+    /// <summary>
+    /// Opens the sheet with <paramref name="text"/> in its field, styled as <paramref name="style"/> (the control's field), and focuses
+    /// that field. Returns whether it shows (not on a surface: it cannot).
+    /// </summary>
+    public bool Open(string? text, SkUiTextFieldModel style)
+    {
+        if (_sheet is not null)
+            return true;
+        if (SkUiDiagnostics.GetSurfaceRoot(owner.Node) is not { } root)
+            return false;
+        _root = root;
+        var field = _field = new SkUiEntry
+        {
+            Text = text ?? string.Empty,
+            Placeholder = style.Placeholder,
+            Keyboard = style.Keyboard,
+            FontAttributes = style.FontAttributes,
+            FontAutoScalingEnabled = style.FontAutoScalingEnabled,
+            CharacterSpacing = style.CharacterSpacing,
+            IsSpellCheckEnabled = style.IsSpellCheckEnabled,
+            IsTextPredictionEnabled = style.IsTextPredictionEnabled,
+            ReturnType = style.ReturnType,
+            HorizontalTextAlignment = style.HorizontalTextAlignment,
+            VerticalTextAlignment = style.VerticalTextAlignment,
+            PlaceholderFontFamily = style.PlaceholderFontFamily,
+            PlaceholderFontAttributes = style.PlaceholderFontAttributes,
+            CaretColor = style.CaretColor,
+            SelectionColor = style.SelectionColor,
+            FontFeatures = style.FontFeatures,
+            // What limits input: the sheet's text becomes the control's, which would cut it.
+            MaxLength = style.Editor.MaxLength,
+            FlowDirection = owner.IsRightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight,
+            Margin = new Thickness(16, 0, 16, 8)
+        };
+        if (style.FontFamily is { } family)
+            field.FontFamily = family;
+        if (!double.IsNaN(style.FontSize))
+            field.FontSize = style.FontSize;
+        if (style.TextColor is { } textColor)
+            field.TextColor = textColor;
+        if (style.PlaceholderColor is { } placeholderColor)
+            field.PlaceholderColor = placeholderColor;
+        if (style.Editor.Formatters is { Count: > 0 } formatters)
+            field.SetInputFormatters(formatters);
+        field.CursorPosition = field.Text.Length;
+        field.TextChanged += OnTextChanged;
+        field.Completed += OnCompleted;
+        field.KeyPreview = OnPreviewKey;
+        var list = _list = NewList();
+        var content = new SkUiGrid
+        {
+            RowDefinitions = { new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Star) }
+        };
+        content.Add(field, 0, 0);
+        content.Add(list, 0, 1);
+        var sheet = _sheet = new SkUiSheet
+        {
+            Content = content,
+            Detents = [SkUiSheetDetent.Fraction(1)],
+            AutomationId = "SkUiAutoCompleteSheet"
+        };
+        sheet.Closed += OnClosed;
+        root.SurfaceOverlay.Add(sheet);
+        sheet.IsOpen = true;
+        field.Focus();
+        return true;
+    }
+
+    private SkUiAutoCompletePopup NewList() =>
+        new(owner.RowStyle, owner.ItemTemplate, owner.HighlightsMatch, owner.IsRightToLeft, owner.Choose) { BackgroundColor = Colors.Transparent };
+
+    /// <summary>Shows <paramref name="suggestions"/> in the list (none: an empty list; the sheet stays).</summary>
+    public void Show(IReadOnlyList<SkUiAutoCompleteSuggestion> suggestions) => _list?.Show(suggestions);
+
+    /// <summary>The rows' look changed (template, highlight): a new list with the same suggestions.</summary>
+    public void Rebuild(IReadOnlyList<SkUiAutoCompleteSuggestion> suggestions)
+    {
+        if (_list is not { } old || old.Parent is not SkUiGrid content)
+            return;
+        var list = _list = NewList();
+        content.Remove(old);
+        old.Release();
+        content.Add(list, 0, 1);
+        list.Show(suggestions);
+    }
+
+    /// <summary>Closes the sheet (the control's call: a choice, the control's <c>IsOpen</c>, disabled, detached); reports nothing.</summary>
+    public void Close()
+    {
+        if (_sheet is not { } sheet)
+            return;
+        var closing = Forget(sheet);
+        if (closing.Root.HasLiveSurface && sheet.IsOpen)
+        {
+            // It leaves the overlay once its closing motion ends; a sheet opened meanwhile is another one, with its own parts.
+            sheet.Closed += closing.Remove;
+            sheet.IsOpen = false;
+        }
+        else
+            closing.Remove(sheet, EventArgs.Empty);
+    }
+
+    /// <summary>The user closed the sheet: the controller decides what the field keeps.</summary>
+    private void OnClosed(object? sender, SkUiSheetClosedEventArgs args)
+    {
+        if (_sheet is not { } sheet || !ReferenceEquals(sender, sheet))
+            return;
+        var text = _field?.Text ?? string.Empty;
+        Forget(sheet).Remove(sheet, args);
+        dismissed(text);
+    }
+
+    /// <summary>Lets go of the sheet's field and events; returns what takes the closed sheet off its overlay and releases its list.</summary>
+    private Closing Forget(SkUiSheet sheet)
+    {
+        sheet.Closed -= OnClosed;
+        if (_field is { } field)
+        {
+            field.TextChanged -= OnTextChanged;
+            field.Completed -= OnCompleted;
+            field.KeyPreview = null;
+            field.Unfocus();
+        }
+        var closing = new Closing(_root!, _list);
+        _sheet = null;
+        _field = null;
+        _list = null;
+        _root = null;
+        return closing;
+    }
+
+    /// <summary>A closed (or closing) sheet's surface and list: each sheet leaves with its own, whatever opened since.</summary>
+    private sealed class Closing(SkUiView root, SkUiAutoCompletePopup? list)
+    {
+        public SkUiView Root => root;
+
+        public void Remove(object? sender, EventArgs args)
+        {
+            if (sender is not SkUiSheet sheet)
+                return;
+            sheet.Closed -= Remove;
+            root.SurfaceOverlay.Remove(sheet);
+            list?.Release();
+        }
+    }
+
+    private void OnTextChanged(object? sender, TextChangedEventArgs args)
+    {
+        if (ReferenceEquals(sender, _field))
+            edited(args.NewTextValue ?? string.Empty);
+    }
+
+    private void OnCompleted(object? sender, EventArgs args) => returned();
+
+    /// <summary>The list's keys on the sheet's field: Down, Up, Page Down and Page Up move the highlight.</summary>
+    private bool OnPreviewKey(in SkUiKeyEvent key)
+    {
+        if (key.Modifiers != SkUiKeyModifiers.None || _list is not { Count: > 0 } list)
+            return false;
+        var rows = key.Key switch
+        {
+            SkUiKey.Down => 1,
+            SkUiKey.Up => -1,
+            SkUiKey.PageDown => PageRows(list),
+            SkUiKey.PageUp => -PageRows(list),
+            _ => 0
+        };
+        if (rows == 0)
+            return false;
+        var from = list.Highlighted;
+        list.Highlight(Math.Clamp(from < 0 && rows > 0 ? rows - 1 : from + rows, -1, list.Count - 1));
+        return true;
+    }
+
+    private static int PageRows(SkUiAutoCompletePopup list) =>
+        list.Height > 0 ? Math.Max(1, (int)(list.Height / SkUiLook.Current.PopupItemHeight) - 1) : 1;
+}

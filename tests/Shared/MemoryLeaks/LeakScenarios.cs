@@ -30,6 +30,7 @@ public static class LeakScenarios
         new("SlidersAndProgress", Controls, "Horizontal, vertical and Core sliders dragged and tapped; progress bars animating and indeterminate at close.", () => new SlidersRun()),
         new("RangeSlidersAndRatings", Controls, "Range sliders (drawn, vertical with a draggable range, and Core) dragged, tapped and pushed by their minimum range; ratings (drawn with a custom shape, and Core) tapped and dragged; a range drag in progress at close.", () => new RangeSlidersRun()),
         new("LabelsReshaped", Controls, "Wrapped, truncated, RTL, Arabic, emoji and Simple / Shaped labels; text and width changed repeatedly; formatted text (drawn and Core) with tappable spans bound to a long-lived command, tapped, restyled and replaced; HTML text with links (both layers), tapped and changed.", () => new LabelsRun()),
+        new("TextFitGroupShared", Controls, "Labels, a button and a Core label that shrink to fit, sharing a long-lived SkUiTextFitGroup (as an app-wide resource): texts lengthened and shortened so the group rescales, a member hidden, one leaving the group and joining again, the button's text changed.", () => new TextFitGroupRun()),
         new("MarkdownRebuilt", Controls, "Markdown views (drawn and Core) with tappable links, images and code buttons bound to a long-lived command, a link tapped, the text streamed and the style changed; they listen to the app-wide color scheme.", () => new MarkdownRun()),
         new("ShapesRestyled", Controls, "Every shape (drawn and Core) and borders shaped by them, painted with long-lived shared brushes, dash arrays and a stroke shape; brushes, gradient stops, points, path data and stroke shapes changed; a border tapped.", () => new ShapesRun()),
         new("EffectsRestyled", Controls, "Gradient backgrounds, shadows (outline and content shadows, on both layers) and clips from long-lived shared brushes, geometries and Core shadows; brushes, gradient stops, shadows and clips changed while shown; shadowed cards scrolled and animated.", () => new EffectsRun()),
@@ -66,7 +67,7 @@ public static class LeakScenarios
         new("ChipsShown", Controls, "SkUiChipGroup and SkUiCoreChipGroup over a long-lived collection (input chips removed through a long-lived command and ChipRemoved, a filter group selecting several, a single-choice group in a scrolling row with edge padding), and chips with a long-lived icon, a badge and a long-lived command: chips tapped and removed, items added, the selection set by code, a group switched between wrapping and scrolling; closed with chips pressed.", () => new ChipsRun()),
         new("SheetOpenedAndClosed", Controls, "SkUiSheet placed on a page (a scrolled list inside, a title, an action button with a long-lived command, a one-way binding to a long-lived source) and sheets opened by SkUiSheet.ShowAsync over the surface: opened, dragged to the full detent and flung back, the inner list scrolled and handed over, a sheet placed before it opened over it and a dialog from that one's content, closed by the scrim, by Escape and with a result; a dialog shown and closed with a result; a picker opened through SkUiSheetPopupPresenter and dismissed; closed with a sheet open mid-motion.", () => new SheetRun()),
         new("SegmentedControlShown", Controls, "SkUiSegmentedControl and SkUiCoreSegmentedControl with segments (one with a long-lived icon) and a long-lived command, and over a long-lived collection (a long-lived display binding / a display function): segments tapped (the marker sliding), the selection set by code, a segment added, disabled and removed, an item added and one removed, the items replaced; closed while a marker slides.", () => new SegmentedControlRun()),
-        new("AutoCompleteSuggested", Controls, "SkUiAutoComplete over a long-lived list (a long-lived display binding) and one with a long-lived slow provider, and a SkUiCoreAutoComplete: typed in so their lists open on the surface overlay, a suggestion tapped, the list narrowed to nothing, opened by Down and moved through, chosen with Enter (Core), closed by Escape; closed with a list open and a provider call pending.", () => new AutoCompleteRun()),
+        new("AutoCompleteSuggested", Controls, "SkUiAutoComplete over a long-lived list (a long-lived display binding) and one with a long-lived slow provider, and a SkUiCoreAutoComplete: typed in so their lists open on the surface overlay, a suggestion tapped, the list narrowed to nothing, opened by Down and moved through, chosen with Enter (Core), closed by Escape; one in the sheet presentation focused, typed in its sheet and a row chosen with Enter, and the Core twin's sheet opened and closed; closed with a list open and a provider call pending.", () => new AutoCompleteRun()),
         new("PickerOpened", Controls, "SkUiPicker and SkUiCorePicker over a long-lived collection (a display binding, an item template), opened on a long-lived presenter that keeps the last request (as a popup stack does): tapped open and an item chosen in the drawn list, dismissed, closed by IsOpen = false and by hiding the picker, opened by the keyboard, the Core picker chosen; closed with a popup open.", () => new PickerRun()),
         new("DisplayBindingChips", Controls, "Chips an app control builds from view-model items through a long-lived SkUiDisplayBinding over a long-lived binding (as one in app resources), fading on press: texts read from a list, from a sequence and one item alone, chips tapped, the items replaced and read again.", () => new DisplayBindingRun()),
         new("PickerWheelsOpened", Controls, "SkUiPicker with several choices (tokens with a template) and SkUiMultiColumnPicker, and their Core twins, over long-lived collections (columns' items, a long-lived presenter that keeps the last request): tapped open, rows toggled and wheels set through the request, completed with a selection, a draft accepted (UpdateMode WhenFinished), dismissed, closed by IsOpen = false and by hiding, columns removed while open; inline SkUiPickerWheels over the same items: chosen with a key, set by the app, built again when a column comes and goes; pickers of your own (a value picker and one on SkUiPickerBase) whose popup bodies hold their picker, completed through the request the presenter keeps; closed with a popup open.", () => new PickerWheelsRun()),
@@ -185,6 +186,63 @@ public static class LeakScenarios
         }
 
         public override string? CheckInteraction() => _changes >= 6 ? null : $"{_changes} toggle changes, expected at least 6.";
+    }
+
+    private sealed class TextFitGroupRun : LeakScenarioRun
+    {
+        /// <summary>Outlives every screen, as a group in app resources does: it must not keep the page's labels.</summary>
+        private static readonly SkUiTextFitGroup LongLived = new();
+
+        private readonly List<SkUiLabel> _labels = [];
+        private SkUiButton? _button;
+        private SkUiCoreLabel? _core;
+
+        public override View Build(LeakScenarioContext context)
+        {
+            var stack = new SkUiVerticalStackLayout { Spacing = 6, Padding = new Thickness(12) };
+            foreach (var text in new[] { "Save", "Save as a copy", "Save every open document" })
+            {
+                var label = new SkUiLabel
+                {
+                    Text = text, ShrinkToFit = true, LineBreakMode = LineBreakMode.TailTruncation, WidthRequest = 120,
+                    HorizontalOptions = LayoutOptions.Start, TextColor = LeakColors.Ink, FitGroup = LongLived
+                };
+                _labels.Add(label);
+                stack.Children.Add(label);
+            }
+            _button = new SkUiButton { Text = "Open", ShrinkToFit = true, WidthRequest = 120, HorizontalOptions = LayoutOptions.Start, FitGroup = LongLived };
+            stack.Children.Add(_button);
+            _core = new SkUiCoreLabel().SetText("Core caption").SetShrinkToFit(true).SetLineBreakMode(LineBreakMode.TailTruncation).SetFitGroup(LongLived);
+            _core.SetHeight(24);
+            stack.Children.Add(new SkUiCoreHost { WidthRequest = 120, HorizontalOptions = LayoutOptions.Start }.SetContent(_core));
+            return Root(stack);
+        }
+
+        public override async Task InteractAsync(LeakScenarioContext context)
+        {
+            foreach (var text in new[] { "A much longer caption than the others", "Short", "Save every open document" })
+            {
+                _labels[1].Text = text;
+                _core!.SetText(text + " (Core)");
+                await context.SettleAsync();
+            }
+            _labels[2].IsVisible = false;
+            await context.SettleAsync();
+            _labels[2].IsVisible = true;
+            _labels[0].FitGroup = null;
+            await context.SettleAsync();
+            _labels[0].FitGroup = LongLived;
+            _button!.Text = "Open the selected documents";
+            await context.SettleAsync();
+        }
+
+        public override string? CheckInteraction()
+        {
+            if (_labels.Any(label => label.FitGroup != LongLived) || _button?.FitGroup != LongLived || _core?.FitGroup != LongLived)
+                return "A member is not in the group at the end.";
+            // Width, not the scale: text measures empty on hosts without fonts (Linux CI), so nothing shrinks there.
+            return _labels.Any(label => label.Width <= 0) ? "A label was not laid out." : null;
+        }
     }
 
     private sealed class LabelsRun : LeakScenarioRun
@@ -1369,6 +1427,7 @@ public static class LeakScenarios
         private SkUiAutoComplete? _list;
         private SkUiAutoComplete? _slow;
         private SkUiCoreAutoComplete? _core;
+        private SkUiAutoComplete? _sheet;
         private int _chosen;
 
         /// <summary>A long-lived provider (a static method): its pending call must not keep the field alive.</summary>
@@ -1387,7 +1446,9 @@ public static class LeakScenarios
             _core.SuggestionChosen += (_, _) => _chosen++;
             var host = new SkUiCoreHost { HeightRequest = 48 };
             host.SetContent(_core);
-            return Root(new SkUiVerticalStackLayout { Spacing = 12, Padding = new Thickness(12), Children = { _list, host, _slow } });
+            _sheet = new SkUiAutoComplete { Placeholder = "Sheet", ItemsSource = Cities, SuggestionsPresentation = SkUiAutoCompletePresentation.Sheet };
+            _sheet.SuggestionChosen += (_, _) => _chosen++;
+            return Root(new SkUiVerticalStackLayout { Spacing = 12, Padding = new Thickness(12), Children = { _list, host, _slow, _sheet } });
         }
 
         public override async Task InteractAsync(LeakScenarioContext context)
@@ -1416,6 +1477,22 @@ public static class LeakScenarios
             focus?.KeyDown(SkUiKey.Enter);
             await context.SettleAsync();
 
+            // The sheet presentation: focusing opens the sheet, its own field is typed in, a row is chosen; then the Core twin's
+            // sheet opens and is closed.
+            _sheet!.Focus();
+            await context.WaitAsync(400); // the sheet's opening motion
+            if (_sheet.Sheet.Field is { } sheetField)
+                TextFieldsRun.Type(sheetField, "ba");
+            await context.SettleAsync();
+            focus?.KeyDown(SkUiKey.Down);
+            focus?.KeyDown(SkUiKey.Enter);
+            await context.WaitAsync(400);
+            _core.SetSuggestionsPresentation(SkUiAutoCompletePresentation.Sheet);
+            _core.Focus();
+            await context.WaitAsync(400);
+            _core.SetIsOpen(false);
+            await context.WaitAsync(400);
+
             // Closed with the SkUi list open and the provider's call pending.
             _slow!.Focus();
             TextFieldsRun.Type(_slow, "ge");
@@ -1424,7 +1501,7 @@ public static class LeakScenarios
             await context.SettleAsync();
         }
 
-        public override string? CheckInteraction() => _chosen < 2 ? $"{_chosen} suggestions chosen, expected 2." : null;
+        public override string? CheckInteraction() => _chosen < 3 ? $"{_chosen} suggestions chosen, expected 3." : null;
     }
 
     // ---- Layouts ----------------------------------------------------------------------------------------------

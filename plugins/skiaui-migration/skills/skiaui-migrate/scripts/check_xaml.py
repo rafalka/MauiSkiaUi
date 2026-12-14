@@ -15,7 +15,10 @@ styles (default: the current folder). Prints `file:line: error|warning: message`
   {Binding Info.Title});
 - platform-specifics with a drawn member: iOS Entry.CursorColor -> CaretColor, Android Entry.ImeOptions -> ReturnType,
   iOS Picker / DatePicker / TimePicker UpdateMode -> UpdateMode, as {OnPlatform iOS=..., MacCatalyst=...} (Android=...)
-  so they still apply on that platform only; --all-platforms writes the plain value instead.
+  so they still apply on that platform only; --all-platforms writes the plain value instead;
+- SelectionMode="{Binding Mode}" on SkUiCollectionView / SkUiPicker whose source property is MAUI's SelectionMode (found
+  in the project's C#: the class named by x:DataType, else the only type that property has in the project) gains
+  Converter={x:Static sk:SkUiSelectionModeConverter.Instance}: the enums' values differ, so the binding fails without it.
 What it cannot convert stays reported.
 
 A drawn tree is everything inside a SkiaUi view (an element from the MauiSkiaUi XAML namespace). Inside one, it reports:
@@ -126,6 +129,8 @@ RELATIVE_TEMPLATED_PARENT_RE = re.compile(r"RelativeSource\s+(?:Mode\s*=\s*)?Tem
 OWN_SOURCE_RE = re.compile(r"\b(?:Source|RelativeSource|ElementName|x:Reference)\b")
 # A first argument that names the path (Path=...), not a positional path that starts with "Path".
 PATH_ARGUMENT_RE = re.compile(r"Path\s*=")
+# Drawn controls whose SelectionMode is SkUiSelectionMode (MAUI's SelectionMode needs SkUiSelectionModeConverter).
+SELECTION_MODE_CONTROLS = ("SkUiCollectionView", "SkUiPicker")
 PLATFORM_NS = {"iOSSpecific": "iOS", "AndroidSpecific": "Android", "WindowsSpecific": "Windows"}
 # (platform, attached property) -> (drawn member, value map or None for the same value); OnPlatform names per platform.
 PLATFORM_CONVERSIONS = {
@@ -399,12 +404,17 @@ class ProjectIndex:
     types of implicit styles."""
 
     CLASS_RE = re.compile(r"\bclass\s+(\w+)\s*(?:<[^>{]*>)?\s*:\s*([\w.]+)")
+    TYPE_DECLARATION_RE = re.compile(r"\b(?:class|record|struct)\s+(\w+)")
+    # A property (or a toolkit [ObservableProperty] field) of a selection-mode type: MAUI's SelectionMode or SkiaUi's.
+    SELECTION_PROPERTY_RE = re.compile(
+        r"(\[ObservableProperty\][^;{]*?)?\b((?:Microsoft\.Maui\.Controls\.)?SelectionMode|(?:MauiSkiaUi\.)?SkUiSelectionMode)\??\s+(\w+)\s*(\{|=>|;|=)")
 
     def __init__(self, root):
         self.root = root
         self.bases = {}
         self.styles = {}
         self.implicit_styles = {}  # target type (no prefix) -> first "path:line" declaring one
+        self.selection_modes = {}  # (declaring type, property) -> "maui" or "skui"
         for folder, dirs, files in os.walk(root):
             dirs[:] = [d for d in dirs if d not in ("bin", "obj", ".git", "node_modules") and not d.startswith(".")]
             for file in files:
@@ -423,6 +433,37 @@ class ProjectIndex:
             base = base.split(".")[-1]
             # Partial classes repeat without a base; interfaces after the base are ignored by the regex.
             self.bases.setdefault(name, base)
+        if "SelectionMode" in text:
+            self._index_selection_modes(text)
+
+    def _index_selection_modes(self, text):
+        declarations = [(match.start(), match.group(1)) for match in self.TYPE_DECLARATION_RE.finditer(text)]
+        for match in self.SELECTION_PROPERTY_RE.finditer(text):
+            observable, type_name, name, after = match.groups()
+            if observable:
+                # The toolkit's generator names the property from the field: m_mode / _mode / mode -> Mode.
+                name = re.sub(r"^(m_|_+)", "", name)
+                name = name[:1].upper() + name[1:]
+            elif after in (";", "="):
+                continue  # a plain field or a local: bindings do not reach it
+            owner = next((declared for start, declared in reversed(declarations) if start < match.start()), None)
+            self.selection_modes[(owner, name)] = "skui" if type_name.endswith("SkUiSelectionMode") else "maui"
+
+    def selection_mode_type(self, owner, name):
+        """'maui' or 'skui' for the property `name` of the type `owner` (None: any type), None when unknown or ambiguous."""
+        if owner is not None and (owner, name) in self.selection_modes:
+            return self.selection_modes[(owner, name)]
+        kinds = {kind for (declared, prop), kind in self.selection_modes.items() if prop == name}
+        return kinds.pop() if len(kinds) == 1 else None
+
+    def derives_from(self, name, targets):
+        seen = set()
+        while name and name not in seen:
+            if name in targets:
+                return True
+            seen.add(name)
+            name = self.bases.get(name)
+        return False
 
     def _index_xaml(self, path):
         try:
@@ -661,6 +702,8 @@ class Checker:
                 self.report(path, node, "error", f"{local} on SkUiCollectionView: {COLLECTION_VIEW_MAUI_ONLY[local]}")
             elif local in DATA_VIEW_PROPERTIES.get(node.name, ()) and BINDING_RE.match(value.strip()):
                 self.check_data_view(path, node, local, value)
+            elif local == "SelectionMode" and uri is None and BINDING_RE.match(value.strip()) and self.index.derives_from(node.name, SELECTION_MODE_CONTROLS):
+                self.check_selection_mode_binding(path, node, value)
             elif PLATFORM_NS.get((clr_namespace(uri or "") or "").rsplit(".", 1)[-1]):
                 self.check_platform_specific(path, node, (uri, local), value)
             elif node.name == "SkUiCollectionView" and local == "IsPullToRefreshEnabled" and value.strip().lower() != "false" and in_refresh_view(node):
@@ -711,6 +754,61 @@ class Checker:
             name = current.qnames.get(key, key[1])
             self.fixes.add(path, current, name, attribute_text(name, rebound))
         self.report(path, node, "fixed", f"{local}=\"{value}\" on {node.name}: removed; {len(rebind)} binding(s) in {local}Template now start at {path_argument}")
+
+    def check_selection_mode_binding(self, path, node, value):
+        """SelectionMode="{Binding Mode}" from MAUI's SelectionMode: the drawn enum's values differ, so it needs the converter."""
+        stripped = value.strip()
+        if find_markup(stripped, 0) != len(stripped):
+            return
+        arguments = split_arguments(stripped[len("{Binding"):-1].strip()) if re.match(r"\{Binding\b", stripped) else []
+        if any(re.match(r"Converter\s*=", argument) for argument in arguments):
+            return  # the app converts it already
+        if arguments and PATH_ARGUMENT_RE.match(arguments[0]):
+            source_path = arguments[0].partition("=")[2].strip()
+        elif arguments and "=" not in arguments[0]:
+            source_path = arguments[0]
+        else:
+            return  # the binding context itself, or a path this check does not read
+        if not re.fullmatch(r"[\w.]+", source_path):
+            return
+        segments = source_path.split(".")
+        owner = self.data_type(node) if len(segments) == 1 else None
+        if self.index.selection_mode_type(owner, segments[-1]) != "maui":
+            return
+        converter = self.converter_markup(node)
+        fixed = "{Binding " + ", ".join(arguments + ["Converter=" + converter]) + "}" if converter else None
+        message = f"SelectionMode=\"{value}\" on {node.name}: {source_path} is MAUI's SelectionMode, which does not bind to SkUiSelectionMode (their values differ)"
+        if fixed is not None and self.fixes is not None:
+            qname = node.qnames.get((None, "SelectionMode"), "SelectionMode")
+            self.fixes.add(path, node, qname, attribute_text(qname, fixed))
+            self.report(path, node, "fixed", f"SelectionMode=\"{value}\" on {node.name} -> \"{fixed}\"")
+        elif fixed is not None:
+            self.report(path, node, "error", f"{message}; use \"{fixed}\" (--fix rewrites it)")
+        else:
+            self.report(path, node, "error", f"{message}; add Converter={{x:Static sk:SkUiSelectionModeConverter.Instance}}")
+
+    @staticmethod
+    def data_type(node):
+        """The type (no prefix) of the nearest x:DataType on the element or its ancestors; None when there is none."""
+        current = node
+        while current is not None:
+            declared = current.attr("DataType", X_NS)
+            if declared:
+                declared = re.sub(r"^\{\s*x:Type\s+(?:TypeName\s*=\s*)?(.*?)\s*\}$", r"\1", declared.strip())
+                return declared.split(":")[-1].split(".")[-1]
+            current = current.parent
+        return None
+
+    @staticmethod
+    def converter_markup(node):
+        """{x:Static sk:SkUiSelectionModeConverter.Instance} with the file's prefixes; None when one is missing."""
+        prefixes = root_of(node).prefixes or {}
+        x_prefix = prefixes.get(X_NS)
+        sk_prefix = node.qname.split(":")[0] if ":" in node.qname and is_skia_uri(node.uri) else next(
+            (prefix for uri, prefix in prefixes.items() if is_skia_uri(uri) and prefix), None)
+        if not x_prefix or not sk_prefix:
+            return None
+        return "{" + x_prefix + ":Static " + sk_prefix + ":SkUiSelectionModeConverter.Instance}"
 
     def check_platform_specific(self, path, node, key, value):
         """An attached platform-specific on a drawn view: ignored, unless SkiaUi has a member for it (converted)."""

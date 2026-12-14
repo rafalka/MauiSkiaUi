@@ -554,6 +554,43 @@ public class ComponentDemoTests
     }
 
     [Fact]
+    public void TheProductVersionKeepsItsSuffixOnEveryPlatform()
+    {
+        // The Apple SDKs set $(Version) to $(ApplicationDisplayVersion) ("1.21.0") in every project: without the full version as
+        // InformationalVersion, the demo built for iOS or Mac Catalyst took a prerelease for the stable release and showed "New in 1.22".
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Directory.Build.props")))
+            directory = directory.Parent;
+        Assert.NotNull(directory);
+        var props = System.Xml.Linq.XDocument.Load(Path.Combine(directory.FullName, "Directory.Build.props"));
+        Assert.Equal("$(Version)", props.Descendants("InformationalVersion").Single().Value);
+    }
+
+    [Fact]
+    public void ACardInsertedIntoTheLoopingStripKeepsTheOtherCardsViews()
+    {
+        var page = new VirtualHorizontalStackLayoutDemoPage();
+        var scroller = (SkUiScrollView)page.SkiaControl;
+        var strip = (SkUiVirtualHorizontalStackLayout)scroller.Content;
+        strip.VirtualScrollMode = SkUiVirtualScrollMode.Loop;
+        strip.PrefetchBudget = TimeSpan.FromSeconds(10);
+        SkUiTestHelpers.Arrange(scroller, 340, 180);
+        SkUiTestHelpers.Arrange(scroller, 340, 180);
+        var first = strip.FirstVisibleIndex;
+        var shown = strip.GetRealizedView(first + 1);
+        Assert.NotNull(shown);
+        var insert = Descendants(page.Editors).OfType<SkUiButton>().Single(button => button.AutomationId == "Insertacardafterthefirstshown");
+        SkUiTestHelpers.Arrange(insert, 200, 40);
+        insert.Touch(new SkUiTouchEvent(1, SkUiTouchAction.Pressed, new Point(100, 20), TimeSpan.FromSeconds(1)));
+        insert.Touch(new SkUiTouchEvent(1, SkUiTouchAction.Released, new Point(100, 20), TimeSpan.FromSeconds(1.05)));
+        SkUiTestHelpers.Arrange(scroller, 340, 180);
+
+        // The card that showed after the first one moved one index on, in the same view; the new card is at its old index.
+        Assert.Same(shown, strip.GetRealizedView(first + 2));
+        Assert.Equal("Inserted 1", ((SkUiLabel)((SkUiBorder)strip.GetRealizedView(first + 1)!).Content!).Text);
+    }
+
+    [Fact]
     public void TilePhotosRemovedThenResetKeepTheSecondPhotoEditor()
     {
         var page = new TileLayoutDemoPage();

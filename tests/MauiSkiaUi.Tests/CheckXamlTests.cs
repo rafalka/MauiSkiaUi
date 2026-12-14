@@ -542,6 +542,76 @@ public class CheckXamlTests
         }
     }
 
+    [Fact]
+    public void FixAddsTheSelectionModeConverterToBindingsFromMauisSelectionMode()
+    {
+        var project = Directory.CreateTempSubdirectory("skiaui-check-xaml");
+        try
+        {
+            File.WriteAllText(Path.Combine(project.FullName, "ViewModels.cs"), """
+                using CommunityToolkit.Mvvm.ComponentModel;
+                namespace App;
+                public partial class ListModel : ObservableObject
+                {
+                    public SelectionMode Mode { get; set; } = SelectionMode.Multiple;
+                    public SkUiSelectionMode DrawnMode { get; set; }
+                    [ObservableProperty] private Microsoft.Maui.Controls.SelectionMode _pickMode;
+                    [ObservableProperty] private SelectionMode m_chipMode;
+                    private SelectionMode _ignored;
+                }
+                public class OtherModel { public SkUiSelectionMode Mode => SkUiSelectionMode.Single; }
+                public class Settings { public SelectionMode Shared { get; set; } }
+                public class ListPage : SkUiCollectionView { }
+                """);
+            var page = Path.Combine(project.FullName, "Page.xaml");
+            File.WriteAllText(page, """
+                <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+                             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+                             xmlns:skui="clr-namespace:MauiSkiaUi;assembly=MauiSkiaUi"
+                             xmlns:vm="clr-namespace:App"
+                             x:DataType="vm:ListModel">
+                  <skui:SkUiVerticalStackLayout>
+                    <skui:SkUiCollectionView SelectionMode="{Binding Mode}" />
+                    <skui:SkUiPicker SelectionMode="{Binding Path=PickMode, Mode=OneWay}" />
+                    <skui:SkUiPicker SelectionMode="{Binding ChipMode}" />
+                    <skui:SkUiCollectionView SelectionMode="{Binding DrawnMode}" />
+                    <skui:SkUiCollectionView SelectionMode="{Binding Mode, Converter={StaticResource Mine}}" />
+                    <skui:SkUiCollectionView SelectionMode="Multiple" />
+                    <vm:ListPage SelectionMode="{Binding Settings.Shared}" />
+                    <skui:SkUiCollectionView x:DataType="vm:OtherModel" SelectionMode="{Binding Mode}" />
+                  </skui:SkUiVerticalStackLayout>
+                </ContentPage>
+                """);
+
+            var (exitCode, output) = Run(project.FullName);
+            Assert.Equal(1, exitCode);
+            var errors = output.Split('\n').Where(line => line.Contains("error:")).ToArray();
+            Assert.Equal(4, errors.Length);
+            Assert.Contains(errors, error => error.Contains("Page.xaml:7:") && error.Contains("--fix rewrites it"));
+            Assert.Contains(errors, error => error.Contains("Page.xaml:8:") && error.Contains("PickMode"));
+            Assert.Contains(errors, error => error.Contains("Page.xaml:9:") && error.Contains("ChipMode"));
+            Assert.Contains(errors, error => error.Contains("Page.xaml:13:") && error.Contains("Settings.Shared"));
+
+            (_, output) = Run(project.FullName, "--fix");
+            Assert.Equal(4, output.Split('\n').Count(line => line.Contains("fixed:")));
+            var fixedXaml = File.ReadAllText(page);
+            const string converter = "Converter={x:Static skui:SkUiSelectionModeConverter.Instance}";
+            Assert.Contains("<skui:SkUiCollectionView SelectionMode=\"{Binding Mode, " + converter + "}\" />", fixedXaml);
+            Assert.Contains("<skui:SkUiPicker SelectionMode=\"{Binding Path=PickMode, Mode=OneWay, " + converter + "}\" />", fixedXaml);
+            Assert.Contains("<skui:SkUiPicker SelectionMode=\"{Binding ChipMode, " + converter + "}\" />", fixedXaml);
+            Assert.Contains("<vm:ListPage SelectionMode=\"{Binding Settings.Shared, " + converter + "}\" />", fixedXaml);
+            // Drawn-typed sources, the app's own converter and plain values stay.
+            Assert.Contains("SelectionMode=\"{Binding DrawnMode}\"", fixedXaml);
+            Assert.Contains("SelectionMode=\"{Binding Mode, Converter={StaticResource Mine}}\"", fixedXaml);
+            Assert.Contains("x:DataType=\"vm:OtherModel\" SelectionMode=\"{Binding Mode}\"", fixedXaml);
+            Assert.Equal(0, Run(project.FullName).ExitCode);
+        }
+        finally
+        {
+            project.Delete(recursive: true);
+        }
+    }
+
     private static (int ExitCode, string Output) Run(string project, params string[] options)
     {
         var start = new ProcessStartInfo("python3") { RedirectStandardOutput = true, RedirectStandardError = true };

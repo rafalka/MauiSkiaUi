@@ -98,6 +98,14 @@ internal sealed class SkUiTextFit
     internal static double UnscaledWidth(double width, in SkUiTextStyle style) => style.Scale == 1 ? width : width / style.Scale;
 
     /// <summary>
+    /// The scale a <paramref name="fitted"/> text draws at in an <see cref="SkUiTextFitGroup"/> whose members draw at
+    /// <paramref name="groupScale"/> (1: no group): the group's when the text shrinks to fit (not grown) and the group's is
+    /// smaller, else its own. Its lines stay broken at its own scale (<see cref="UnscaledWidth"/>) and are drawn smaller.
+    /// </summary>
+    internal static float DrawScale(in SkUiTextStyle fitted, float groupScale) =>
+        fitted.MinimumScale < 1 && fitted.Scale <= 1 && groupScale < fitted.Scale ? groupScale : fitted.Scale;
+
+    /// <summary>
     /// Draws the lines of a <paramref name="scale"/>d text (see <see cref="Unscaled"/>): scales <paramref name="canvas"/>
     /// about the padded slot's corner and turns the slot into its unscaled size without padding. Returns the save count to
     /// restore, or -1 when the text is not scaled (the slot is left as it is).
