@@ -93,7 +93,7 @@ Touch points: `SkUiAutoComplete`, `SkUiCoreAutoComplete`, `SkUiAutoCompleteContr
 
 ## Phase P: parity (D6, D7, D8, S each)
 
-- **P1** `SkUiSelectionModeConverter` with tests (each value both ways, a binding from a MAUI-typed source), the migration checker's rule, [Migration.md](../Migration.md), the skill's reference.
+- **P1** `SkUiSelectionModeConverter` with tests (each value both ways, a binding from a MAUI-typed source), the migration checker's rule, [Migration.md](../Migration.md), the skill's reference. *Built 14 December 2026* (branch `feature/1.21-selection-mode-converter`): the converter (each direction converts to the enum the binding's target type asks for, so it also works one-way-to-source and from a drawn source into a MAUI target; anything else gives `UnsetValue`) with `ToSkUi` / `ToMaui` for code, `SelectionModeConverterTests` (a binding without it fails and leaves the list at `None`), and the checker's rule: a `SelectionMode` binding on `SkUiCollectionView` / `SkUiPicker` (or a class derived from them) whose source property is MAUI's `SelectionMode` in the project's C# (the `x:DataType` class, else the only type the property name has; toolkit `[ObservableProperty]` fields included) gains the converter under `--fix`.
 - **P2** The MAUI 11 check of D7 on the four platforms, recorded in [Review-Gallery-2026-11.md](Review-Gallery-2026-11.md#g8-empty-optional-date-or-time); then the setting or the docs D7 picks.
 - **P3** `ImageColor` on the buttons of both layers. *Check:* pixel tests (tinted, untinted, disabled), a tint change records again and doesn't load the image again; `TwinParityTests`; gallery: the button page's image options.
 

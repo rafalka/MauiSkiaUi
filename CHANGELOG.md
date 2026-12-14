@@ -13,6 +13,12 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 
 ## Unreleased
 
+### New features
+
+- **MAUI's `SelectionMode` in bindings (1.21 P1):** `SkUiSelectionModeConverter` (`IValueConverter`, `Instance`) binds a view model's MAUI `SelectionMode` to the `SelectionMode` of `SkUiCollectionView` and `SkUiPicker`: `SelectionMode="{Binding Mode, Converter={x:Static sk:SkUiSelectionModeConverter.Instance}}"`. Without it such a binding fails and the control keeps its default mode (`None` on the list, `Single` on the picker); a cast is wrong, as MAUI's `Multiple` has the value of `SingleDeselect`. See [Migration.md](docs/Migration.md).
+  - Both ways: `SingleDeselect` goes back as `Single`; in code, `SkUiSelectionModeConverter.ToSkUi` / `ToMaui`.
+  - The migration checker (`check_xaml.py --fix`) adds the converter to a `SelectionMode` binding whose source property is MAUI's `SelectionMode` in the app's C# (the `x:DataType` class, or the only type that property has in the project).
+
 ## 1.21.0-Prerelease02
 
 ### New features

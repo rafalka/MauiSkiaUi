@@ -15,7 +15,7 @@ A drawn picker: a field that shows the selected item (or a title), and a list to
 
 ## Several choices
 
-`SelectionMode="Multiple"` (SkiaUi; default `Single`) turns the list into check boxes:
+`SelectionMode="Multiple"` (SkiaUi; default `Single`) turns the list into check boxes (a view model's MAUI `SelectionMode` binds through `SkUiSelectionModeConverter`, as on [SkUiCollectionView](SkUiCollectionView.md)):
 
 - **The choice** is `SelectedItems` (an `IList<object>` of items of `ItemsSource`, else texts of `Items`; never `null`), with `SelectedIndices` (ascending) and `SelectionChanged` (`SkUiSelectionChangedEventArgs`: the items before and after, once per change), as `SkUiCollectionView`'s multiple selection. Change the list, or bind it to a view model's (`SelectedItems="{Binding Chosen}"`; an `INotifyCollectionChanged` list is followed, weakly), to choose from code; `SelectAll()` and `ClearSelection()`. `SelectedIndex` / `SelectedItem` stay -1 / `null` (setting them does nothing). Switching the mode keeps the first choice: the selected item becomes the only one chosen, or the first chosen item becomes the selection.
 - **The items change:** chosen items that leave them leave `SelectedItems`; ones that move stay chosen. Items chosen before the picker has any items wait for them.

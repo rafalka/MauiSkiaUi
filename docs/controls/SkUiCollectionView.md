@@ -162,7 +162,7 @@ An interactive list (a selection mode, an `ItemTapped` handler or command, or `A
 | `IsStickyGroupHeader` | `false` | The current group's header stays at the start, pushed away by the next one |
 | `AllowGroupExpandCollapse` | `false` | A tap on a group header collapses / expands the group |
 | `AutoExpandGroups` | `true` | Whether new groups start expanded (an `ISkUiExpandableGroup` starts as it says) |
-| `SelectionMode` | `None` | `None`, `Single`, `SingleDeselect` (tapping the selected item clears it), `Multiple` |
+| `SelectionMode` | `None` | `None`, `Single`, `SingleDeselect` (tapping the selected item clears it), `Multiple`. A view model's MAUI `SelectionMode` binds through `SkUiSelectionModeConverter` (`Converter={x:Static sk:SkUiSelectionModeConverter.Instance}`): the enums' values differ, and without it the binding fails |
 | `SelectedItem` | `null` | Two-way; the selection of `Single` / `SingleDeselect` |
 | `SelectedItems` | a new `ObservableCollection<object>` | The selection of `Multiple`; set a list of yours to share it |
 | `SelectedItemTemplate` | `null` | A selected item's row uses it instead of `ItemTemplate` (a `DataTemplate` or selector; a selector choosing none falls back): selected rows that show more or differ in size. A selection change swaps the row's view (recycled per template) and measures it again, what shows staying in place; grid cells too. For a look only, the `Selected` visual state is cheaper. Rows of another size need `ItemSizingStrategy="MeasureAllItems"` (the default). `SetSelectedItemTemplate(value)` |
