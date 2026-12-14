@@ -836,3 +836,42 @@ public sealed class OneWayBindingItemsTests : IDisposable
         Assert.Equal("Blue", RadioButtonGroup.GetSelectedValue(layout));
     }
 }
+
+/// <summary>A control's own reaction to another property (hiding) does not cut a binding on its state (issue #92's bug class).</summary>
+public sealed class OneWayBindingStateTests : IDisposable
+{
+    private readonly IDisposable _dispatcher = SkUiTestHelpers.UseTestDispatcher();
+
+    public void Dispose() => _dispatcher.Dispose();
+
+    // Issue #207: hiding wrote IsRunning = false, which cut a binding on it, so the indicator never spun again.
+    [Fact]
+    public void ActivityIndicatorBoundToOneFlagSpinsAgainAfterBeingHidden()
+    {
+        var indicator = new SkUiActivityIndicator { WidthRequest = 20, HeightRequest = 20 };
+        var source = new BindingSource<bool>(false);
+        indicator.SetBinding(VisualElement.IsVisibleProperty, new Binding(nameof(source.Value), source: source));
+        indicator.SetBinding(SkUiActivityIndicator.IsRunningProperty, new Binding(nameof(source.Value), source: source));
+        var root = new SkUiContentView { Content = indicator };
+        using var surface = new SkUiTestSurface(root, 40, 40);
+        surface.Frame(0);
+        Assert.False(surface.NeedsFrame);
+
+        source.Value = true;
+        SkUiTestHelpers.Arrange(root, 40, 40);
+        surface.Frame(100);
+        Assert.True(indicator.IsRunning);
+        Assert.True(surface.NeedsFrame);
+
+        source.Value = false;
+        SkUiTestHelpers.Arrange(root, 40, 40);
+        surface.Frame(200);
+        Assert.False(surface.NeedsFrame);
+
+        source.Value = true;
+        SkUiTestHelpers.Arrange(root, 40, 40);
+        surface.Frame(300);
+        Assert.True(indicator.IsRunning);
+        Assert.True(surface.NeedsFrame);
+    }
+}

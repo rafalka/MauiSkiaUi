@@ -465,6 +465,30 @@ public class CoreLayerTests
         Assert.True(surface2.NeedsFrame);
     }
 
+    // Issue #207 (parity with SkUiActivityIndicator): hiding keeps IsRunning, so showing the spinner again spins it.
+    [Fact]
+    public void ActivityIndicator_HidingKeepsIsRunningAndShowingSpinsAgain()
+    {
+        var spinner = new SkUiCoreActivityIndicator();
+        spinner.SetWidth(20).SetHeight(20);
+        spinner.SetIsRunning(true);
+        var host = new SkUiCoreHost().SetContent(spinner);
+        using var surface = new SkUiTestSurface(host, 40, 40);
+        surface.Frame(0);
+        Assert.True(surface.NeedsFrame);
+
+        spinner.SetIsVisible(false);
+        surface.Frame(100);
+        Assert.True(spinner.IsRunning);
+        Assert.False(surface.NeedsFrame);
+        Assert.DoesNotContain(SkUiSemanticsTree.Build(host).Flatten(), node => node.Role == SkUiSemanticsRole.ProgressBar);
+
+        spinner.SetIsVisible(true);
+        surface.Frame(200);
+        Assert.True(surface.NeedsFrame);
+        Assert.Contains(SkUiSemanticsTree.Build(host).Flatten(), node => node.Role == SkUiSemanticsRole.ProgressBar);
+    }
+
     [Fact]
     public void CoreNode_TransformsAndOpacityCompositeAndHitTest()
     {

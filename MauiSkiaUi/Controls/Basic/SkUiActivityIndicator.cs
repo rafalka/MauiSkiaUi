@@ -98,13 +98,6 @@ public class SkUiActivityIndicator : SkUiView
         props.ContentSpinPeriod = _isRunning ? 1 : 0;
 
     /// <inheritdoc />
-    protected override void OnPropertyChanged(string? propertyName = null)
-    {
-        base.OnPropertyChanged(propertyName);
-        if (propertyName == nameof(IsVisible) && !IsVisible) SetIsRunning(false);
-    }
-
-    /// <inheritdoc />
     protected override void OnPopulateSemantics(SkUiSemanticsInfo info)
     {
         base.OnPopulateSemantics(info);

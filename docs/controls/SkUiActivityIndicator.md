@@ -6,7 +6,7 @@ Indeterminate spinner that spins on the render thread.
 
 ## How it works
 
-While `IsRunning` is true, the arc is recorded once and the compositor rotates it about the slot center on the render thread (one revolution per second). No per-frame re-recording and no UI-thread work, so it keeps spinning while the UI thread is busy. Spinning only requests frames while the indicator is actually drawn: hidden, culled or detached indicators cost nothing. Hiding (`IsVisible=false`) clears `IsRunning`. Detaching keeps `IsRunning`, so a rehost resumes automatically. Intrinsic measure comes from `SkUiLook.Current.DefaultActivityIndicatorSize` (default 36×36 DIPs). The arc comes from `SkUiLook.Current.DrawActivityIndicator`, drawn at `sweepStart = 0`, so custom painters must draw centered, rotation-symmetric geometry. `SkUiCoreActivityIndicator` uses the same path.
+While `IsRunning` is true, the arc is recorded once and the compositor rotates it about the slot center on the render thread (one revolution per second). No per-frame re-recording and no UI-thread work, so it keeps spinning while the UI thread is busy. Spinning only requests frames while the indicator is actually drawn: hidden, culled or detached indicators cost nothing. Hiding (`IsVisible=false`) and detaching keep `IsRunning` as the app set or bound it, as MAUI does, so showing or rehosting the indicator resumes the spin; binding `IsVisible` and `IsRunning` to one flag works. Intrinsic measure comes from `SkUiLook.Current.DefaultActivityIndicatorSize` (default 36×36 DIPs). The arc comes from `SkUiLook.Current.DrawActivityIndicator`, drawn at `sweepStart = 0`, so custom painters must draw centered, rotation-symmetric geometry. `SkUiCoreActivityIndicator` uses the same path.
 
 
 ## Shared conventions
@@ -35,7 +35,7 @@ All SkiaUi controls inherit [`SkUiView`](SkUiView.md) behavior:
 | Topic | SkiaUi |
 | --- | --- |
 | Appearance | Drawn arc on Skia (not platform spinner) |
-| Lifecycle | Unbinds on hide/detach; `IsRunning` resumes after rehost |
+| Lifecycle | Stops requesting frames while hidden or detached; `IsRunning` is kept, so it spins again when shown or rehosted |
 | Size | Fixed intrinsic size unless constrained by layout |
 
 ## Related

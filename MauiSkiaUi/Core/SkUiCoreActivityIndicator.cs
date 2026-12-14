@@ -80,13 +80,6 @@ public class SkUiCoreActivityIndicator : SkUiCoreNode
         props.ContentSpinPeriod = _isRunning ? 1 : 0;
 
     /// <inheritdoc />
-    protected override void OnIsVisibleChanged()
-    {
-        if (!IsVisible)
-            SetIsRunning(false);
-    }
-
-    /// <inheritdoc />
     protected override void OnPopulateSemantics(SkUiSemanticsInfo info)
     {
         base.OnPopulateSemantics(info);
