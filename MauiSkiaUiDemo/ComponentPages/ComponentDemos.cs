@@ -171,7 +171,7 @@ public static class ComponentDemos
         new(typeof(SkUiVirtualVerticalStackLayout), typeof(VirtualVerticalStackLayoutDemoPage), ComponentDemo.SkUiOnlyCounterpart, ComponentCategory.ScrollingAndCollections, () => new VirtualVerticalStackLayoutDemoPage(),
             ChangedIn: "1.21", Changes: "InfiniteFeed: the scroll bar's thumb keeps its length while more loads (L2)."),
         new(typeof(SkUiVirtualHorizontalStackLayout), typeof(VirtualHorizontalStackLayoutDemoPage), ComponentDemo.SkUiOnlyCounterpart, ComponentCategory.ScrollingAndCollections, () => new VirtualHorizontalStackLayoutDemoPage(),
-            ChangedIn: "1.21", Changes: "Loop: the scroll bar maps one round of the cards and wraps with them (L2)."),
+            ChangedIn: "1.21", Changes: "Loop: the scroll bar maps one round of the cards and wraps with them (L2); a card inserted keeps the other cards' views (L1: Insert a card, then watch \"cards created\")."),
         new(typeof(SkUiCoreGrid), typeof(CoreGridDemoPage), ComponentDemo.SkUiOnlyCounterpart, ComponentCategory.Core, () => new CoreGridDemoPage()),
         new(typeof(SkUiCoreDragger), typeof(CoreDraggerDemoPage), ComponentDemo.SkUiOnlyCounterpart, ComponentCategory.Core, () => new CoreDraggerDemoPage()),
         new(typeof(SkUiCoreGridSplitter), typeof(CoreGridSplitterDemoPage), ComponentDemo.SkUiOnlyCounterpart, ComponentCategory.Core, () => new CoreGridSplitterDemoPage(),

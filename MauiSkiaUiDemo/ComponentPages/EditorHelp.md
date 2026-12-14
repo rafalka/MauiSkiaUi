@@ -582,6 +582,10 @@ How long the demo's refresh (the `Command`) runs before it sets `IsRefreshing` b
 `QueryItemSize` gives every card its width from its photo before it is created: the extent and scrolling to the middle
 card are exact at once. Off, cards are measured as they come into view and the rest are estimated from their average.
 
+## VirtualHorizontalStackLayoutDemoPage.Insert a card after the first shown
+
+Inserts a grey card after the first card that shows. In `Loop` mode (since 1.21) the cards the insertion does not touch keep their views: the status's "cards created" grows by about one, not by every card that shows.
+
 ## VirtualHorizontalStackLayoutDemoPage.Right to left
 
 The scroller's `FlowDirection`: right to left, the first card is at the right edge and the strip scrolls towards the left.
