@@ -21,7 +21,6 @@ public class SkUiImageButton : SkUiImage, ISkUiBorderElement, SkUiImageButtonDra
     private bool _syncingCornerRadius;
     private Thickness _padding;
     private Color? _disabledFillColor;
-    private Color? _imageColor;
 
     private static readonly BindablePropertyKey IsPressedPropertyKey =
         BindableProperty.CreateReadOnly(nameof(IsPressed), typeof(bool), BindableDeclaringType, false);
@@ -59,9 +58,6 @@ public class SkUiImageButton : SkUiImage, ISkUiBorderElement, SkUiImageButtonDra
     /// <summary>Bindable <see cref="DisabledFillColor"/>.</summary>
     public static readonly BindableProperty DisabledFillColorProperty = BindableProperty.Create(nameof(DisabledFillColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiImageButton)view).OnDisabledFillColorChanged((Color?)value));
-    /// <summary>Bindable <see cref="ImageColor"/>.</summary>
-    public static readonly BindableProperty ImageColorProperty = BindableProperty.Create(nameof(ImageColor), typeof(Color), BindableDeclaringType, null,
-        propertyChanged: (view, _, value) => ((SkUiImageButton)view).OnImageColorChanged((Color?)value));
 
     /// <summary>Raised for a valid enabled tap, even without a command.</summary>
     public event EventHandler? Clicked;
@@ -93,12 +89,6 @@ public class SkUiImageButton : SkUiImage, ISkUiBorderElement, SkUiImageButtonDra
     /// <c>Background</c> as set (also from a <c>Disabled</c> visual state). The look's disabled tint covers either.
     /// </summary>
     public Color? DisabledFillColor { get => (Color?)GetValue(DisabledFillColorProperty); set => SetValue(DisabledFillColorProperty, value); }
-    /// <summary>
-    /// The color the image is drawn in: every pixel takes it and keeps its alpha, as a monochrome icon tinted (the toolkit's
-    /// <c>IconTintColorBehavior</c>); <c>null</c> (the default): drawn as it is. Applied when drawn, so changing it never loads
-    /// the image again. Disabled, the button dims it with the rest of its content.
-    /// </summary>
-    public Color? ImageColor { get => (Color?)GetValue(ImageColorProperty); set => SetValue(ImageColorProperty, value); }
 
     /// <summary>Sets command; command notifications use a weak target.</summary>
     public SkUiImageButton SetCommand(ICommand? value)
@@ -154,17 +144,8 @@ public class SkUiImageButton : SkUiImage, ISkUiBorderElement, SkUiImageButtonDra
     /// <summary>Sets <see cref="DisabledFillColor"/> (same as the property setter; <c>null</c>: the background).</summary>
     public SkUiImageButton SetDisabledFillColor(Color? value) { DisabledFillColor = value; return this; }
     private void OnDisabledFillColorChanged(Color? value) { _disabledFillColor = value; InvalidatePaint(); }
-    /// <summary>Sets <see cref="ImageColor"/> (same as the property setter; <c>null</c>: the image as it is).</summary>
-    public SkUiImageButton SetImageColor(Color? value) { ImageColor = value; return this; }
-    private void OnImageColorChanged(Color? value)
-    {
-        _imageColor = value;
-        InvalidatePaint();
-        if (!IsFadingIn) return;
-        // The fade's drawable recorded the image in the old color: make it again.
-        ForgetOwnDrawable();
-        InvalidateRender(SkUiRenderDirty.Props);
-    }
+    /// <summary>Sets <see cref="SkUiImage.ImageColor"/> (same as the property setter; <c>null</c>: the image as it is).</summary>
+    public new SkUiImageButton SetImageColor(Color? value) { ImageColor = value; return this; }
 
     /// <summary>Creates an image button with a press/disabled tint overlay painter.</summary>
     public SkUiImageButton() => SetPaintOverlay(PaintButtonOverlay);
@@ -232,7 +213,7 @@ public class SkUiImageButton : SkUiImage, ISkUiBorderElement, SkUiImageButtonDra
 
     /// <inheritdoc />
     protected override void OnPaintContent(SKCanvas canvas) =>
-        SkUiImageButtonDrawing.PaintContent(canvas, this, (float)Width, (float)Height, _padding, ref _chrome, _imageColor);
+        SkUiImageButtonDrawing.PaintContent(canvas, this, (float)Width, (float)Height, _padding, ref _chrome);
 
     /// <summary>The background (solid or gradient) fills the rounded bounds; disabled, <see cref="DisabledFillColor"/> when set.</summary>
     protected override void OnPaintBackground(SKCanvas canvas)

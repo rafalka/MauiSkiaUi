@@ -17,7 +17,10 @@ public enum IconKind
     Png,
 
     /// <summary>A font glyph, recolored by its source.</summary>
-    Font
+    Font,
+
+    /// <summary>The PNG, recolored when drawn by the image's <c>ImageColor</c> (1.21): a new color loads and decodes nothing.</summary>
+    PngColor
 }
 
 /// <summary>The icons shared by the icon scenarios; vector members by name, so a baseline without them still builds.</summary>
@@ -126,6 +129,11 @@ public sealed class IconGrid(bool core, IconKind kind) : BenchScenario
         typeof(SkUiImageSource).GetMethod("FromVector", [typeof(SkUiImageSource), typeof(Color), typeof(double)])
             ?.CreateDelegate<Func<SkUiImageSource, Color?, double, SkUiImageSource>>();
     private static readonly SkUiTintTransformation[] Tints = [.. BenchIcons.Colors.Select(static color => new SkUiTintTransformation(color))];
+    // ImageColor (1.21), looked up once: a baseline without it draws the icons in their own color.
+    private static readonly BindableProperty? ImageColor =
+        typeof(SkUiImage).GetField("ImageColorProperty", BindingFlags.Public | BindingFlags.Static)?.GetValue(null) as BindableProperty;
+    private static readonly Func<SkUiCoreImage, Color?, SkUiCoreImage>? SetCoreImageColor =
+        typeof(SkUiCoreImage).GetMethod("SetImageColor", [typeof(Color)])?.CreateDelegate<Func<SkUiCoreImage, Color?, SkUiCoreImage>>();
 
     private int _round;
 
@@ -181,10 +189,12 @@ public sealed class IconGrid(bool core, IconKind kind) : BenchScenario
             var image = new SkUiImage { WidthRequest = BenchIcons.Size, HeightRequest = BenchIcons.Size };
             if (kind == IconKind.Png)
                 image.Transformations.Add(Tints[_round % Tints.Length]);
+            if (kind == IconKind.PngColor && ImageColor is not null)
+                image.SetValue(ImageColor, CurrentColor);
             image.Source = kind switch
             {
                 IconKind.Svg => NewVectorSource(index),
-                IconKind.Png => ImageSource.FromFile(BenchIcons.Png(index)),
+                IconKind.Png or IconKind.PngColor => ImageSource.FromFile(BenchIcons.Png(index)),
                 _ => new FontImageSource { Glyph = BenchIcons.Glyph(index), Size = BenchIcons.Size, Color = CurrentColor }
             };
             Grid.SetRow(image, index / Columns);
@@ -217,6 +227,10 @@ public sealed class IconGrid(bool core, IconKind kind) : BenchScenario
                 node.SetTransformations(Tints[_round % Tints.Length]);
                 node.SetSourceFile(BenchIcons.Png(index));
                 break;
+            case IconKind.PngColor:
+                SetCoreImageColor?.Invoke(node, CurrentColor);
+                node.SetSourceFile(BenchIcons.Png(index));
+                break;
             default:
                 node.SetSourceFont(BenchIcons.Glyph(index), null, BenchIcons.Size, CurrentColor);
                 break;
@@ -245,6 +259,9 @@ public sealed class IconGrid(bool core, IconKind kind) : BenchScenario
                     break;
                 case IconKind.Png:
                     image.Transformations[0] = Tints[_round % Tints.Length];
+                    break;
+                case IconKind.PngColor when ImageColor is not null:
+                    image.SetValue(ImageColor, CurrentColor);
                     break;
                 case IconKind.Font:
                     ((FontImageSource)image.Source!).Color = CurrentColor;

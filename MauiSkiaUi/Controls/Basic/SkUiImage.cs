@@ -20,6 +20,7 @@ public class SkUiImage : SkUiView
 
     private ImageSource? _source;
     private Aspect _aspect = Aspect.AspectFit;
+    private Color? _imageColor;
     private SkUiImageOptions _options;
     private bool _downsampleToViewSize;
     private SkUiViewSizedDecode _viewSizedDecode;
@@ -112,6 +113,10 @@ public class SkUiImage : SkUiView
     public static readonly BindableProperty TransformPlaceholdersProperty = BindableProperty.Create(nameof(TransformPlaceholders), typeof(bool), BindableDeclaringType, true,
         propertyChanged: (view, _, _) => ((SkUiImage)view).UpdatePlaceholders());
 
+    /// <summary>Bindable <see cref="ImageColor"/>.</summary>
+    public static readonly BindableProperty ImageColorProperty = BindableProperty.Create(nameof(ImageColor), typeof(Color), BindableDeclaringType, null,
+        propertyChanged: (view, _, value) => ((SkUiImage)view).OnImageColorChanged((Color?)value));
+
     /// <summary>Raised when a load of <see cref="Source"/> starts (also for a memory-cache hit, which finishes at once).</summary>
     public event EventHandler<SkUiImageLoadStartedEventArgs>? LoadingStarted;
     /// <summary>
@@ -134,6 +139,14 @@ public class SkUiImage : SkUiView
     /// a circle avatar's placeholder is a circle too).
     /// </summary>
     public bool TransformPlaceholders { get => (bool)GetValue(TransformPlaceholdersProperty); set => SetValue(TransformPlaceholdersProperty, value); }
+
+    /// <summary>
+    /// The color the image is drawn in: every pixel takes it and keeps its alpha, as a monochrome icon tinted (the toolkit's
+    /// <c>IconTintColorBehavior</c>); <c>null</c> (the default): drawn as it is. Applied when drawn, so changing it (a theme,
+    /// a state) never loads or decodes the image again, unlike an <see cref="SkUiTintTransformation"/>. Placeholders take it
+    /// too while <see cref="TransformPlaceholders"/> is on. An image button dims it with the rest of its content when disabled.
+    /// </summary>
+    public Color? ImageColor { get => (Color?)GetValue(ImageColorProperty); set => SetValue(ImageColorProperty, value); }
 
     /// <summary>
     /// Image source; loading starts when it changes. A relative <see cref="FileImageSource"/> names a <c>MauiImage</c>
@@ -291,6 +304,19 @@ public class SkUiImage : SkUiView
     }
     /// <summary>Sets <see cref="TransformPlaceholders"/> (same as the property setter).</summary>
     public SkUiImage SetTransformPlaceholders(bool value) { TransformPlaceholders = value; return this; }
+
+    /// <summary>Sets <see cref="ImageColor"/> (same as the property setter; <c>null</c>: the image as it is).</summary>
+    public SkUiImage SetImageColor(Color? value) { ImageColor = value; return this; }
+
+    private void OnImageColorChanged(Color? value)
+    {
+        _imageColor = value;
+        InvalidatePaint();
+        if (!IsFadingIn) return;
+        // The fade's drawable recorded the image in the old color: make it again.
+        ForgetOwnDrawable();
+        InvalidateRender(SkUiRenderDirty.Props);
+    }
 
     // Bindings inside a placeholder (a font glyph, a URI) resolve against the image, and their changes reload it.
     private void OnPlaceholderChanged(ImageSource? oldValue, ImageSource? newValue)
@@ -591,10 +617,15 @@ public class SkUiImage : SkUiView
     /// </summary>
     protected void PaintImage(SKCanvas canvas, SKRect area)
     {
-        if (Slot.IsFading && _fade is { PaintsImage: false })
+        var placeholder = Slot.IsFading && _fade is { PaintsImage: false };
+        var color = _imageColor is not null && (TransformPlaceholders || !(placeholder || Slot.IsShowingPlaceholder)) ? _imageColor : null;
+        // AspectFill and Center draw past the area (the parent's clip cuts them, not the image): the layer must not.
+        var tintCount = SkUiImageButtonDrawing.BeginImageColor(canvas, color, _aspect is Aspect.AspectFit or Aspect.Fill ? area : null);
+        if (placeholder)
             Slot.PaintPlaceholder(canvas, area, _aspect);
         else
             Slot.Paint(canvas, area, _aspect);
+        SkUiImageButtonDrawing.EndImageColor(canvas, tintCount);
     }
 
     // Called by the slot when a load succeeds with nothing shown: whether the image fades in.

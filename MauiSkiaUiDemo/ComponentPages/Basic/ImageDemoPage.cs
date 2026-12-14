@@ -69,6 +69,9 @@ public sealed class ImageDemoPage : ComponentDemoPage
         Toggle(nameof(SkUiImage.IsAnimationPlaying), true,
             value => { _skia.IsAnimationPlaying = value; _native.IsAnimationPlaying = value; }, () => _skia.IsAnimationPlaying, () => _native.IsAnimationPlaying);
         Choice(nameof(SkUiImage.Transformations) + " (SkiaUi)", [.. TransformationChoices.Keys], TransformNone, SetTransformation, () => _transformation);
+        // Drawn in the color, so switching colors never decodes again (Tint above decodes once per color); try the Glyph or SVG source.
+        Choice(nameof(SkUiImage.ImageColor) + " (SkiaUi)", ButtonDemoPage.ImageColorNames, ButtonDemoPage.NoImageColor,
+            name => _skia.ImageColor = ButtonDemoPage.ImageColorOf(name), () => ButtonDemoPage.ImageColorName(_skia.ImageColor));
         Number(nameof(SkUiImage.DownsampleWidth) + " (SkiaUi)", 0, 300, 0, value => _skia.DownsampleWidth = value, () => _skia.DownsampleWidth, whole: true);
         // Resize the preview area: a larger size decodes again, a smaller one keeps the image ("loaded from …" below).
         Toggle(nameof(SkUiImage.FadeAnimationEnabled) + " (SkiaUi)", false, value => _skia.SetFadeAnimation(value).SetFadeAnimationForCachedImages(value),

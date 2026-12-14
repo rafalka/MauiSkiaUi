@@ -605,8 +605,7 @@ Keep an icon as it is when it works: `FontImageSource` and `MauiImage` work on d
 | MAUI | SkiaUi |
 | --- | --- |
 | `<FontImageSource Glyph="&#xE8B8;" FontFamily="Icons" Color="{AppThemeBinding …}" Size="24" />` | `<sk:SkUiVectorImageSource Source="settings.svg" Color="{AppThemeBinding …}" Size="24" />`: one element changes, in the same properties |
-| An icon `Image` with the Community Toolkit's `IconTintColorBehavior` | `SkUiVectorImageSource` with `Color`, if the file uses `currentColor`; else `SkUiTintTransformation` in `Transformations`, which works for PNGs too |
-| `IconTintColorBehavior` on a `Button` or `ImageButton` (its `TintColor`) | `ImageColor` on `SkUiButton` / `SkUiImageButton` (1.21): drawn in the color, so a theme or state change never loads the image again |
+| An icon `Image`, `Button` or `ImageButton` with the Community Toolkit's `IconTintColorBehavior` (its `TintColor`) | `ImageColor` on `SkUiImage`, `SkUiButton` or `SkUiImageButton` (1.21): drawn in the color, so a theme or state change never loads the image again. Before 1.21, an image took `SkUiVectorImageSource` with `Color` (a file using `currentColor`) or `SkUiTintTransformation` in `Transformations` (decoded once per color) |
 | An `.svg` `MauiImage` by its `.png` name | Works as it is. To draw it at runtime, move the file out of `Resources/Images` (to `Resources/Raw`), and refer to it by its `.svg` name |
 
 - A `MauiImage` of the same name wins over the asset: remove the old item, or `Color` and `Size` do nothing.

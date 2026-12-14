@@ -136,6 +136,6 @@ Third-party pickers with no MAUI counterpart can become drawn ones: a multi-sele
 Leave `FontImageSource` and `MauiImage` icons as they are unless the user asks to move them; both work on drawn controls. When asked:
 
 - `FontImageSource` to `<sk:SkUiVectorImageSource Source="name.svg" Color="…" Size="24" />`, in the same property; `Color` is the starting value of `currentColor`.
-- Community Toolkit `IconTintColorBehavior` on an icon to `SkUiVectorImageSource.Color` when the file uses `currentColor`, else `SkUiTintTransformation` in `Transformations`. On an `sk:SkUiButton` or `sk:SkUiImageButton`: its `TintColor` → `ImageColor` on the button (SkiaUi 1.21), and the behavior goes.
+- Community Toolkit `IconTintColorBehavior` on an `sk:SkUiImage`, `sk:SkUiButton` or `sk:SkUiImageButton`: its `TintColor` → `ImageColor` on the control (SkiaUi 1.21), and the behavior goes. Before 1.21, an image took `SkUiVectorImageSource.Color` (a file using `currentColor`) or `SkUiTintTransformation` in `Transformations`.
 - The `.svg` ships as a `MauiAsset` (`Resources/Raw`), and any `MauiImage` of that name is removed: it would win, and `Color` would do nothing. So is a `color` written in the file, which wins over `Color` for what is inside it.
 - Gradients, `<use>`, `<pattern>`, filters and embedded images give a `LoadError` naming them: keep those files `MauiImage`.

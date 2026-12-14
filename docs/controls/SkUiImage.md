@@ -287,16 +287,29 @@ new SkUiCoreImage().SetCacheKey($"avatar-{user.Id}").SetSourceStream(token => ph
 | `SkUiFlipTransformation` | `Horizontal` / `Vertical` mirror |
 | `SkUiRotateTransformation` | `Degrees` clockwise; the image grows to hold the rotated pixels |
 | `SkUiBlurTransformation` | Gaussian `Radius`, edges clamped |
-| `SkUiTintTransformation` | `Color` with a `BlendMode` (default `SrcIn`: recolors monochrome icons) |
+| `SkUiTintTransformation` | `Color` with a `BlendMode` (default `SrcIn`: recolors monochrome icons; for a color that changes, `ImageColor` draws it without decoding again: [below](#a-color-for-the-image)) |
 | `SkUiColorMatrixTransformation`, `SkUiGrayscaleTransformation`, `SkUiSepiaTransformation` | 4 × 5 color matrix |
 
 Write your own by implementing `ISkUiImageTransformation` (`Key` + `Transform(SKImage, pixelsPerDip)`), or deriving from `SkUiImageTransformation` for the raster-canvas helper. The `Key` must identify every setting: it is part of the cache key. Settings are read when a load starts, so changing a property of a transformation in use applies on the next load: the stock ones are copied for each load. A custom transformation is used as it is: keep its settings fixed while it is in use, or replace it; if its `Key` changes during a load, that result is shown but not cached. A load that is cancelled stops between frames and transformations.
 
 Transformations change the decoded pixels once. For clipping that follows the layout (rounded corners at the view's size), use `SkUiImageButton`'s `CornerRadii` or a `SkUiBorder` instead.
 
+## A color for the image
+
+`ImageColor` (SkiaUi 1.21, `Color?`, default `null`: drawn as it is) draws the image in one color: every pixel takes the color and keeps its alpha, so a monochrome icon (a PNG, a glyph, an SVG) follows the theme or a state, as the Community Toolkit's `IconTintColorBehavior` does.
+
+```xml
+<sk:SkUiImage Source="bell.png" ImageColor="{AppThemeBinding Light=Black, Dark=White}" WidthRequest="24" HeightRequest="24" />
+```
+
+- **Drawn, not decoded:** the color is applied when the image is drawn (a layer with an `SrcIn` color filter over what the image draws), so a new color records the image again and never loads or decodes it, and every color shares one cache entry. `SkUiTintTransformation` recolors the decoded pixels instead: one decode and one cache entry per color, and no drawing cost after that. Use `ImageColor` for a color that changes (a theme, a selection, a state), the transformation for a fixed one on many images.
+- **Placeholders** take the color while `TransformPlaceholders` is on (the default), as they take the transformations. A fade-in shows the new color at once.
+- **Other blends:** `ImageColor` always replaces the color (`SrcIn`); for another `BlendMode` use the transformation. A vector source whose file uses `currentColor` can also take its `Color` (only the parts drawn in `currentColor` change).
+- `SkUiImageButton` inherits it (disabled, it dims it with the rest of its content); `SkUiCoreImage` / `SkUiCoreImageButton`: `ImageColor`, `SetImageColor`. Text buttons have their own `ImageColor` ([SkUiButton](SkUiButton.md#image-and-content-layout)). MAUI's `Image` has no counterpart.
+
 ## Key properties
 
-`Source`, `Aspect`, `IsAnimationPlaying`, `Transformations`, `CacheType`, `CacheKey`, `DownsampleWidth`, `DownsampleHeight`, `DownsampleToViewSize`, `LoadingPlaceholder`, `ErrorPlaceholder`, `TransformPlaceholders`, `FadeAnimationEnabled`, `FadeAnimationDuration`, `FadeAnimationForCachedImages`, `IsLoading`, `LoadingProgress`, `LoadError`, `ImageSize`, `IsShowingPlaceholder`, `LoadingTask`, `ReloadAsync()`. Events: `LoadingStarted`, `LoadingFinished`, `DownloadProgress`. Fluent: `SetSource`, `SetAspect`, `SetIsAnimationPlaying`, `SetTransformations(...)` (`params` array or span), `SetCacheType`, `SetCacheKey`, `SetDownsample(width, height)`, `SetDownsampleToViewSize`, `SetFadeAnimation(enabled, duration)`, `SetFadeAnimationForCachedImages`, `SetPlaceholders(loading, error)`, `SetTransformPlaceholders`.
+`Source`, `Aspect`, `IsAnimationPlaying`, `ImageColor`, `Transformations`, `CacheType`, `CacheKey`, `DownsampleWidth`, `DownsampleHeight`, `DownsampleToViewSize`, `LoadingPlaceholder`, `ErrorPlaceholder`, `TransformPlaceholders`, `FadeAnimationEnabled`, `FadeAnimationDuration`, `FadeAnimationForCachedImages`, `IsLoading`, `LoadingProgress`, `LoadError`, `ImageSize`, `IsShowingPlaceholder`, `LoadingTask`, `ReloadAsync()`. Events: `LoadingStarted`, `LoadingFinished`, `DownloadProgress`. Fluent: `SetSource`, `SetAspect`, `SetIsAnimationPlaying`, `SetTransformations(...)` (`params` array or span), `SetCacheType`, `SetCacheKey`, `SetDownsample(width, height)`, `SetDownsampleToViewSize`, `SetFadeAnimation(enabled, duration)`, `SetFadeAnimationForCachedImages`, `SetPlaceholders(loading, error)`, `SetTransformPlaceholders`.
 
 `DownsampleWidth` / `DownsampleHeight` are DIPs at the display density (FFImageLoading's with `DownsampleUseDipUnits`). The image is decoded no larger than that, aspect kept, never upscaled. Use them for thumbnails of large photos.
 
