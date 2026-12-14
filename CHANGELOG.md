@@ -13,6 +13,8 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 
 ## Unreleased
 
+## 1.21.0-Prerelease02
+
 ### New features
 
 - **Calendar month pages sized to their weeks ([#209](https://github.com/rafalka/MauiSkiaUi/issues/209)):** `FitsMonthWeeks` (`SetFitsMonthWeeks`, default `false`) makes a month page as tall as the weeks its month spans (4 to 6) instead of always six, so a legend or a form under the calendar follows the last week rather than an empty sixth row. Both layers. See [SkUiCalendar](docs/controls/SkUiCalendar.md).
