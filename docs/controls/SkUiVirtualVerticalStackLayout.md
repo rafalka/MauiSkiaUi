@@ -168,7 +168,7 @@ The collection view's load-more, in the engine (since 1.20), so the stacks, `SkU
   - **Strip:** the layout lays out copies of the items, enough on either side for the longest fling, and starts at the first item of the middle copy. Once the scroll drifts three quarters of a round from it, the strip moves back by whole rounds and the offset with it: nothing on screen moves and a running fling goes on. Measured sizes hold for every copy of an item.
   - **Indices are items':** `ItemRealized`, `ItemReleased`, `VisibleRangeChanged` and `GetRealizedView` report items, so `FirstVisibleIndex` can be greater than `LastVisibleIndex` (the end of a round shows between them); an item shows in several views at once when a round is shorter than the viewport. `ScrollToIndex` takes the shorter way round.
   - **No end:** no load-more (the row is hidden, the commands never run) and no `RemainingItemsThreshold`.
-  - **Changes:** a change of the items, or switching to or from `Loop`, releases the views and keeps the first item that shows where it shows.
+  - **Changes:** a change of the items keeps the first item that shows where it shows, and keeps the views of the items it does not touch, as in `Normal` mode (1.21): an insertion or removal shifts the views after it in every copy, a replacement rebinds only the replaced items' views, a move releases the moved items' views (and realizes them where they land, if that shows). An insertion of more items than were realized realizes what shows, not all of them. A reset (`Clear`, a new `ItemsSource`), or switching to or from `Loop`, releases every view.
   - **Alone in its scroller:** content before or after a looping list is many rounds away, and the scroller's bar maps the strip, not the items: set `VerticalScrollBarVisibility` (or `HorizontalScrollBarVisibility`) to `Never`. Snap points work (one per item, in every copy).
 
 ```xml
@@ -264,7 +264,7 @@ host.SetContent(scroller);
 
 ## Limits
 
-- A looping list belongs alone in its scroller, its scroll bar maps the strip of copies, and a change of its items releases and rebinds the views that show; FR-21's relative scroll bars (direction and speed instead of a position) are not done.
+- A looping list belongs alone in its scroller, its scroll bar maps the strip of copies; FR-21's relative scroll bars (direction and speed instead of a position) are not done.
 - The Core stack has no load-more row.
 - Across its axis the window is not checked: a horizontal strip scrolled out of view in a vertical page keeps the items of its own window realized (and the same for a vertical list in a horizontal pager).
 - `PrefetchDistance`, `QueryItemSize` and `VirtualScrollMode` are not in `ISkUiItemsView` / `ISkUiVirtualList` (adding interface members would break the 1.x API); the collection view has `PrefetchDistance` but no `QueryItemSize` (its rows are not its items).

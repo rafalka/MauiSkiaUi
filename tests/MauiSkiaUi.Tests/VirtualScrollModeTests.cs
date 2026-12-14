@@ -370,6 +370,224 @@ public class VirtualScrollModeTests
         Assert.Equal(9, ((Row)((View)list.GetRealizedView(0)!).BindingContext).Index);
     }
 
+    /// <summary>The views that show, with the row each shows, top to bottom.</summary>
+    private static List<(Row Row, View View)> ShownViews(SkUiVirtualScrollView list)
+    {
+        var shown = new List<(Row Row, View View, double Start)>();
+        foreach (var view in list.Items.RealizedViews.Cast<View>())
+        {
+            var start = view.Frame.Y + list.Items.Frame.Y - list.ScrollY;
+            if (start < Height - 0.5 && start + view.Frame.Height > 0.5)
+                shown.Add(((Row)view.BindingContext, view, start));
+        }
+        return [.. shown.OrderBy(entry => entry.Start).Select(entry => (entry.Row, entry.View))];
+    }
+
+    /// <summary>A loop of 20 rows of 50 (a round longer than the viewport), scrolled so row 3 shows first, 10 DIPs cut off.</summary>
+    private static (SkUiVirtualScrollView List, ObservableCollection<Row> Rows, Func<int> Created) ScrolledLoop()
+    {
+        var created = 0;
+        var rows = Rows(20, _ => 50);
+        var list = List(rows, SkUiVirtualScrollMode.Loop);
+        list.ItemTemplate = new DataTemplate(() =>
+        {
+            created++;
+            return new RowView(horizontal: false);
+        });
+        Shown(list);
+        ScrollBy(list, 160);
+        Assert.Equal((3, -10d), OnScreen(list)[0]);
+        return (list, rows, () => created);
+    }
+
+    /// <summary>Each row that showed before and still shows is shown by the same view.</summary>
+    private static void AssertKeptViews(List<(Row Row, View View)> before, List<(Row Row, View View)> after)
+    {
+        var kept = 0;
+        foreach (var (row, view) in after)
+            if (before.FirstOrDefault(entry => ReferenceEquals(entry.Row, row)) is { View: { } old })
+            {
+                Assert.Same(old, view);
+                kept++;
+            }
+        Assert.True(kept >= before.Count - 2, $"{kept} of {before.Count} views kept");
+    }
+
+    [Theory]
+    [InlineData(1)] // before what shows
+    [InlineData(6)] // among what shows
+    [InlineData(15)] // after it, in the next round's direction
+    public void LoopInsertionsKeepTheRealizedViews(int index)
+    {
+        var (list, rows, created) = ScrolledLoop();
+        var before = ShownViews(list);
+        var released = new List<object?>();
+        list.Items.ItemReleased += (_, e) => released.Add(e.Item);
+        var createdBefore = created();
+
+        rows.Insert(index, new Row(100, 50));
+        Relayout(list);
+
+        Assert.Equal((3, -10d), OnScreen(list)[0]);
+        AssertKeptViews(before, ShownViews(list));
+        Assert.DoesNotContain(released, item => before.Any(entry => ReferenceEquals(entry.Row, item)));
+        Assert.True(created() - createdBefore <= 3, $"{created() - createdBefore} views created"); // the new row's, a copy or two at most
+        if (index == 6)
+            Assert.Contains(ShownViews(list), entry => entry.Row.Index == 100);
+    }
+
+    [Fact]
+    public void LoopRemovalsReleaseOnlyTheRemovedItemsViews()
+    {
+        var (list, rows, created) = ScrolledLoop();
+        var before = ShownViews(list);
+        var removed = rows[6];
+        var released = new List<object?>();
+        list.Items.ItemReleased += (_, e) => released.Add(e.Item);
+        var createdBefore = created();
+
+        rows.RemoveAt(6);
+        Relayout(list);
+
+        Assert.Equal((3, -10d), OnScreen(list)[0]);
+        Assert.Contains(removed, released);
+        Assert.DoesNotContain(released, item => item != removed && before.Any(entry => ReferenceEquals(entry.Row, item)));
+        Assert.DoesNotContain(ShownViews(list), entry => ReferenceEquals(entry.Row, removed));
+        AssertKeptViews(before, ShownViews(list));
+        Assert.True(created() - createdBefore <= 2, $"{created() - createdBefore} views created"); // the row moving up into view
+    }
+
+    [Fact]
+    public void LoopReplacementsRebindOnlyTheReplacedItemsViews()
+    {
+        var (list, rows, _) = ScrolledLoop();
+        var before = ShownViews(list);
+        var old = rows[6];
+
+        rows[6] = new Row(200, 50);
+        Relayout(list);
+
+        var after = ShownViews(list);
+        Assert.Equal((3, -10d), OnScreen(list)[0]);
+        Assert.Equal(before.Select(entry => entry.Row.Index == 6 ? 200 : entry.Row.Index), after.Select(entry => entry.Row.Index));
+        for (var position = 0; position < after.Count; position++)
+            if (!ReferenceEquals(before[position].Row, old))
+                Assert.Same(before[position].View, after[position].View);
+    }
+
+    [Fact]
+    public void LoopMovesKeepTheOtherItemsViews()
+    {
+        var (list, rows, _) = ScrolledLoop();
+        var before = ShownViews(list);
+        var moved = rows[6];
+
+        rows.Move(6, 16);
+        Relayout(list);
+
+        Assert.Equal((3, -10d), OnScreen(list)[0]);
+        var after = ShownViews(list);
+        Assert.DoesNotContain(after, entry => ReferenceEquals(entry.Row, moved));
+        AssertKeptViews([.. before.Where(entry => !ReferenceEquals(entry.Row, moved))], after);
+    }
+
+    /// <summary>Rows that can insert many in one change (one Add event with all of them).</summary>
+    private sealed class RangeRows(IEnumerable<Row> rows) : ObservableCollection<Row>(rows)
+    {
+        public void InsertRange(int index, IReadOnlyList<Row> added)
+        {
+            for (var offset = 0; offset < added.Count; offset++)
+                Items.Insert(index + offset, added[offset]);
+            OnCollectionChanged(new System.Collections.Specialized.NotifyCollectionChangedEventArgs(
+                System.Collections.Specialized.NotifyCollectionChangedAction.Add, added.ToList(), index));
+        }
+    }
+
+    [Fact]
+    public void ALargeLoopInsertionAmongWhatShowsRealizesOnlyWhatShows()
+    {
+        var created = 0;
+        var rows = new RangeRows(Rows(20, _ => 50));
+        var list = List(rows, SkUiVirtualScrollMode.Loop);
+        list.ItemTemplate = new DataTemplate(() =>
+        {
+            created++;
+            return new RowView(horizontal: false);
+        });
+        Shown(list);
+        ScrollBy(list, 160);
+        var before = ShownViews(list);
+        var createdBefore = created;
+
+        rows.InsertRange(6, [.. Enumerable.Range(0, 500).Select(item => new Row(1000 + item, 50))]);
+        Relayout(list);
+
+        Assert.Equal((3, -10d), OnScreen(list)[0]);
+        Assert.Equal(520, list.ItemCount);
+        // The views before the gap stay; the 500 new rows are not all realized, only what shows and its prefetch.
+        AssertKeptViews([.. before.Where(entry => entry.Row.Index < 6)], ShownViews(list));
+        Assert.True(created - createdBefore < 40, $"{created - createdBefore} views created");
+        Assert.Contains(ShownViews(list), entry => entry.Row.Index == 1000);
+    }
+
+    [Fact]
+    public void AShortLoopsInsertionRealizesOnlyWhatShows()
+    {
+        // Three rows repeat in every copy of the strip: an insertion makes a gap in each copy, which add up to far more new
+        // views than the window needs although each is small.
+        var created = 0;
+        var rows = new RangeRows(Rows(3, _ => 50));
+        var list = List(rows, SkUiVirtualScrollMode.Loop);
+        list.ItemTemplate = new DataTemplate(() =>
+        {
+            created++;
+            return new RowView(horizontal: false);
+        });
+        Shown(list);
+        ScrollBy(list, 60);
+        var createdBefore = created;
+        Assert.True(createdBefore > 20, $"{createdBefore} views realized before");
+
+        rows.InsertRange(1, [.. Enumerable.Range(0, createdBefore).Select(item => new Row(1000 + item, 50))]);
+        Relayout(list);
+
+        Assert.Equal(3 + createdBefore, list.ItemCount);
+        Assert.True(created - createdBefore < 40, $"{created - createdBefore} views created");
+    }
+
+    [Fact]
+    public void CoreLoopInsertionsKeepTheRealizedNodes()
+    {
+        var rows = Rows(20, _ => 50);
+        var created = 0;
+        var stack = new SkUiCoreVirtualStackLayout().SetItemsSource(rows).SetPrefetchBudget(TimeSpan.FromSeconds(10))
+            .SetItemFactory(_ => { created++; return new SkUiCoreBox(); }, static (node, item) => node.SetHeight(((Row)item!).Length))
+            .SetVirtualScrollMode(SkUiVirtualScrollMode.Loop);
+        var scroller = new SkUiCoreScrollView().SetVerticalScrollBarVisibility(ScrollBarVisibility.Never).SetOverscroll(SkUiOverscrollMode.None);
+        scroller.SetContent(stack);
+        var host = new SkUiCoreHost().SetContent(scroller);
+        SkUiTestHelpers.Arrange(host, Width, Height);
+        SkUiTestHelpers.Arrange(host, Width, Height);
+        scroller.ScrollTo(0, scroller.ScrollY + 160);
+        SkUiTestHelpers.Arrange(host, Width, Height);
+        var nodes = Enumerable.Range(3, 8).Select(item => stack.GetRealizedNode(item)).ToList();
+        Assert.All(nodes, Assert.NotNull);
+        var createdBefore = created;
+
+        rows.Insert(6, new Row(100, 50));
+        rows.RemoveAt(1);
+        SkUiTestHelpers.Arrange(host, Width, Height);
+
+        // Items 3..5 moved up by one (the removal), 6..10 stayed (the insertion before them).
+        for (var item = 3; item <= 10; item++)
+        {
+            var index = item <= 5 ? item - 1 : item;
+            Assert.Same(nodes[item - 3], stack.GetRealizedNode(index));
+        }
+        Assert.True(created - createdBefore <= 3, $"{created - createdBefore} nodes created");
+        Assert.Equal(2, stack.FirstVisibleIndex);
+    }
+
     [Fact]
     public void SwitchingToAndFromLoopKeepsWhatShows()
     {

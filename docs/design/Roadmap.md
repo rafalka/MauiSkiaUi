@@ -215,7 +215,7 @@ Additive only. Moved from 1.19 on 1 December 2026, decisions and step numbers un
 Additive only. Proposed on 11 December 2026; decisions are agreed before each phase starts. Steps, decisions, sizes and cut lines: [ImplementationPlan-1.21.md](ImplementationPlan-1.21.md).
 
 - **Phase B, backdrop blur** (F10): `BackdropBlurRadius` and `BackdropTint` on drawn views and Core nodes, drawn by the compositor through a backdrop save-layer, with a tint-only fallback on software surfaces and under reduce transparency (`SkUiTransparency`). Ships only if a spike holds 50 fps on the Galaxy S9 with one blurred bar over a scrolling list. B1, the spike, passed on 11 December 2026 (58–60 fps on the S9, [Performance.md](../Performance.md#backdrop-blur-121-spike)); B2–B6 built the same day ([SkUiView.md](../controls/SkUiView.md#backdrop-blur)).
-- **Phase L, lists:** a looping virtual list keeps its realized views across item changes; scroll bars for feeds and loops (FR-21, cut line).
+- **Phase L, lists:** a looping virtual list keeps its realized views across item changes (L1 built 14 December 2026); scroll bars for feeds and loops (FR-21, cut line).
 - **Phase U, autocomplete:** `SuggestionsPresentation` with a sheet that has a field of its own, for phones.
 - **Phase P, parity:** `SkUiSelectionModeConverter` and the migration checker inserting it (gallery G5; P1 built 14 December 2026); an empty optional date or time (G8); `ImageColor` on buttons (P3 built 14 December 2026).
 - **Phase T, text:** press feedback on tappable spans; one fitted size for a group of labels (`SkUiTextFitGroup`, cut line).

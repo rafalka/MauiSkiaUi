@@ -22,6 +22,10 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
   - Applied when drawn: changing it records the button again and never loads the image again. A disabled button without a fill dims it with its text.
   - Gallery: an `ImageColor` choice on the Button and ImageButton pages.
 
+### Other
+
+- **Looping lists keep their views across item changes (1.21 L1):** a virtual stack or `SkUiVirtualScrollView` in `VirtualScrollMode="Loop"` (both layers) no longer releases and rebinds every view when an item is inserted, removed, replaced or moved: the views of the items the change does not touch stay, as in `Normal` mode, and only the changed items' views are released or created. A reset still releases every view.
+
 ## 1.21.0-Prerelease02
 
 ### New features
