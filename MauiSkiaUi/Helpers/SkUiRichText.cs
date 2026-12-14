@@ -553,7 +553,7 @@ internal sealed class SkUiRichTextLayout : ISkUiTextSpanFonts, ISkUiTextFitLayou
     /// glyphs and decorations in its own color. <paramref name="paint"/> is reused for every span.
     /// </summary>
     internal void Draw(SKCanvas canvas, SkUiRichText text, in SkUiTextStyle style, Thickness padding,
-        double width, double height, TextAlignment horizontal, TextAlignment vertical, SKPaint paint)
+        double width, double height, TextAlignment horizontal, TextAlignment vertical, SKPaint paint, int pressedSpan = -1)
     {
         if (text.Text.Length == 0)
             return;
@@ -580,6 +580,8 @@ internal sealed class SkUiRichTextLayout : ISkUiTextSpanFonts, ISkUiTextFitLayou
                 }
             }
         }
+        if (pressedSpan >= 0 && pressedSpan < paints.Length)
+            DrawSpanPress(canvas, pressedSpan, paints[pressedSpan].TextColor, padding, height, horizontal, vertical, available);
         foreach (var (line, left, top) in Placed(padding, height, horizontal, vertical, available))
         {
             var baseline = top + line.Ascent;
@@ -604,6 +606,34 @@ internal sealed class SkUiRichTextLayout : ISkUiTextSpanFonts, ISkUiTextFitLayou
         }
         if (restore >= 0)
             canvas.RestoreToCount(restore);
+    }
+
+    /// <summary>
+    /// The pressed span's highlight, drawn by the look: one box per line, from the first of its pieces on the line to the
+    /// last (pieces between them of other spans, as bidi reordering can put there, are covered too), as tall as its tallest
+    /// piece. Only while a span is pressed: the list is made then.
+    /// </summary>
+    private void DrawSpanPress(SKCanvas canvas, int span, SKColor textColor, Thickness padding, double height,
+        TextAlignment horizontal, TextAlignment vertical, double available)
+    {
+        var boxes = new List<SKRect>();
+        foreach (var (line, left, top) in Placed(padding, height, horizontal, vertical, available))
+        {
+            var baseline = top + line.Ascent;
+            var box = SKRect.Empty;
+            foreach (var piece in line.Pieces)
+            {
+                if (piece.Span != span || piece.Width <= 0)
+                    continue;
+                var pieceTop = baseline - piece.BaselineShift - piece.Ascent;
+                var pieceBox = new SKRect(left + piece.X, pieceTop, left + piece.X + piece.Width, pieceTop + piece.Ascent + piece.Descent);
+                box = box.IsEmpty ? pieceBox : SKRect.Union(box, pieceBox);
+            }
+            if (!box.IsEmpty)
+                boxes.Add(box);
+        }
+        if (boxes.Count > 0)
+            SkUiLook.Current.DrawSpanPressHighlight(canvas, new SkUiSpanPressPaint(boxes, textColor));
     }
 
     /// <summary>

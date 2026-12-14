@@ -55,6 +55,8 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement,
     private SkUiRichTextLayout? _richLayout;
     private SkUiRichText? _richText; // _spans resolved against the label's defaults; null: rebuild
     private SkUiSpanTapGestureRecognizer? _spanTap;
+    private int _pressedSpan = -1; // the tappable span (or link run) a press holds; -1: none
+    private SkUiCoreSpan? _pressedSpanObject; // that span: spans inserted or removed during the press move its index
     private TextType _textType;
     private IReadOnlyList<SkUiHtmlRun>? _htmlRuns; // _text parsed as HTML; null: parse again
     private EventHandler<SkUiLinkTappedEventArgs>? _linkTapped;
@@ -380,7 +382,11 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement,
         ClearSpans();
         if (!SetProperty(ref _text, value, nameof(Text))) return this;
         _htmlRuns = null;
-        if (IsHtml) InvalidateText();
+        if (IsHtml)
+        {
+            _spanTap?.Cancel(); // new runs: a held link's index may name another run
+            InvalidateText();
+        }
         UpdateDisplayText();
         return this;
     }
@@ -575,6 +581,7 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement,
             recognizers.Add(_spanTap ??= new SkUiSpanTapGestureRecognizer
             {
                 TappableSpanAt = TappableSpanAt,
+                PressedHandler = (pressed, _) => SetPressedSpan(pressed ? _spanTap?.PressedSpan ?? -1 : -1),
                 TapHandler = args =>
                 {
                     if (_spanTap?.TappedSpan(args) is not (>= 0 and var index)) return;
@@ -587,6 +594,30 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement,
                 }
             });
         base.CollectGestureRecognizers(recognizers);
+    }
+
+    /// <summary>A press on a tappable span started or ended: when that changes the highlight, only the label's content is recorded again.</summary>
+    private void SetPressedSpan(int index)
+    {
+        var drawn = PressedSpan;
+        _pressedSpan = index;
+        _pressedSpanObject = index >= 0 && index < _spans.Length ? _spans[index] : null;
+        if (PressedSpan != drawn)
+            InvalidatePaint();
+    }
+
+    /// <summary>
+    /// The span drawn highlighted, or -1: the held span where it is now (spans may have changed during the press), unless its
+    /// <see cref="SkUiCoreSpan.ShowsPressEffect"/> is off.
+    /// </summary>
+    internal int PressedSpan
+    {
+        get
+        {
+            if (_pressedSpan < 0 || _spans.Length == 0)
+                return _pressedSpan;
+            return _pressedSpanObject is { ShowsPressEffect: true } span ? Array.IndexOf(_spans, span) : -1;
+        }
     }
 
     private int TappableSpanAt(Point point)
@@ -1011,7 +1042,7 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement,
         var inset = TextInset;
         if (UsesRichText)
         {
-            RichLayout.Draw(canvas, RichText, TextStyle, inset, Frame.Width, Frame.Height, _horizontal, _vertical, paint);
+            RichLayout.Draw(canvas, RichText, TextStyle, inset, Frame.Width, Frame.Height, _horizontal, _vertical, paint, PressedSpan);
             return;
         }
         paint.Color = ToSkColor(TextColor);

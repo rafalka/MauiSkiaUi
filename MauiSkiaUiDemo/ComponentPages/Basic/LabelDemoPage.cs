@@ -156,6 +156,7 @@ public sealed class LabelDemoPage : ComponentDemoPage
         // Spans (MAUI's FormattedText): both labels get the same spans; setting Text (None) clears them, as on MAUI.
         var formatted = NoFormattedText;
         var (skiaTaps, nativeTaps) = (0, 0);
+        var spanPress = true;
         Choice(nameof(SkUiLabel.FormattedText), FormattedSamples, NoFormattedText, value =>
         {
             formatted = value;
@@ -166,8 +167,17 @@ public sealed class LabelDemoPage : ComponentDemoPage
                 return;
             }
             skia.FormattedText = Formatted(value, text => Feedback($"Span tapped: {text} ({++skiaTaps})", $"Span tapped: {text} ({nativeTaps})"));
+            foreach (var span in skia.FormattedText!.Spans)
+                SkUiSpan.SetShowsPressEffect(span, spanPress);
             native.FormattedText = Formatted(value, text => Feedback($"Span tapped: {text} ({skiaTaps})", $"Span tapped: {text} ({++nativeTaps})"));
         }, () => formatted, () => formatted);
+        // The highlight a pressed tappable span shows (the Links and Mixed RTL samples); drawn side only.
+        Toggle("SkUiSpan.ShowsPressEffect", true, value =>
+        {
+            spanPress = value;
+            foreach (var span in skia.FormattedText?.Spans ?? [])
+                SkUiSpan.SetShowsPressEffect(span, value);
+        }, () => spanPress);
         Number(nameof(SkUiLabel.Padding), 0, 24, 0, value => { skia.Padding = value; native.Padding = value; }, () => skia.Padding.Left, () => native.Padding.Left);
         // Badge / chip chrome without a wrapping border (MAUI's Label has none: the native side shows only the fill).
         ColorEditor(nameof(SkUiLabel.BackgroundColor), Colors.Transparent, value => { skia.BackgroundColor = value; native.BackgroundColor = value; }, () => skia.BackgroundColor, () => native.BackgroundColor);

@@ -108,6 +108,18 @@ public static class SkUiSpan
     public static readonly BindableProperty InlineObjectProperty = BindableProperty.CreateAttached("InlineObject", typeof(SkUiInlineObject), BindableDeclaringType, null);
 
     /// <summary>
+    /// Whether the span shows the look's highlight while pressed (<see cref="SkUiLook.DrawSpanPressHighlight"/>), when it has a tap
+    /// recognizer; see <see cref="SkUiCoreSpan.ShowsPressEffect"/>. Default <c>true</c>.
+    /// </summary>
+    public static readonly BindableProperty ShowsPressEffectProperty = BindableProperty.CreateAttached("ShowsPressEffect", typeof(bool), BindableDeclaringType, true);
+
+    /// <summary>Gets <see cref="ShowsPressEffectProperty"/>.</summary>
+    public static bool GetShowsPressEffect(Span span) => (bool)span.GetValue(ShowsPressEffectProperty);
+
+    /// <summary>Sets <see cref="ShowsPressEffectProperty"/>.</summary>
+    public static void SetShowsPressEffect(Span span, bool value) => span.SetValue(ShowsPressEffectProperty, value);
+
+    /// <summary>
     /// The span's own OpenType features, as <see cref="SkUiLabel.FontFeatures"/> takes them (in XAML,
     /// <c>skui:SkUiSpan.FontFeatures="smcp"</c>); <c>null</c> (default): the label's. They replace the label's for the span; an
     /// empty list shapes it with the font's defaults.

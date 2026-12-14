@@ -1445,6 +1445,22 @@ public partial class DefaultSkUiLook : SkUiLook
             DrawRipple(canvas, overlay.Bounds, overlay.CornerRadii, overlay.Press, new SKColor(0, 0, 0, 56));
     }
 
+    /// <inheritdoc />
+    /// <remarks>
+    /// A rounded fill in the span's text color at a fifth of its opacity, a little larger than each box: the text's own color
+    /// shows on light and dark backgrounds alike, where a dark press tint would not.
+    /// </remarks>
+    protected override void DrawSpanPressHighlightCore(SKCanvas canvas, SkUiSpanPressPaint press)
+    {
+        var paint = Paint(press.TextColor.WithAlpha((byte)(press.TextColor.Alpha / 5)));
+        foreach (var box in press.Boxes)
+        {
+            var rect = SKRect.Inflate(box, 2, 1);
+            var radius = Math.Min(4, rect.Height / 2);
+            canvas.DrawRoundRect(rect, radius, radius, paint);
+        }
+    }
+
     /// <summary>How focus rings draw: two lines that show on any fill (Fluent) or one soft thick line, a halo (the Mac).</summary>
     public virtual SkUiFocusRingStyle FocusRingStyle => SkUiFocusRingStyle.Double;
 

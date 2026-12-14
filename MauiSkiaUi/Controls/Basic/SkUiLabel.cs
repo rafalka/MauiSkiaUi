@@ -58,6 +58,8 @@ public class SkUiLabel : SkUiView, ISkUiFontElement, ISkUiBorderElement, ISkUiPa
     private SkUiRichTextLayout? _richLayout;
     private SkUiRichText? _richText; // _formattedText resolved against the label's defaults; null: rebuild
     private SkUiSpanTapGestureRecognizer? _spanTap;
+    private int _pressedSpan = -1; // the tappable span (or link run) a press holds; -1: none
+    private Span? _pressedSpanObject; // that span: spans inserted or removed during the press move its index
     private TextType _textType;
     private IReadOnlyList<SkUiHtmlRun>? _htmlRuns; // _text parsed as HTML; null: parse again
     private ICommand? _linkTappedCommand;
@@ -332,7 +334,11 @@ public class SkUiLabel : SkUiView, ISkUiFontElement, ISkUiBorderElement, ISkUiPa
         if (_text == value) return;
         _text = value;
         _htmlRuns = null;
-        if (IsHtml) InvalidateText();
+        if (IsHtml)
+        {
+            _spanTap?.Cancel(); // new runs: a held link's index may name another run
+            InvalidateText();
+        }
         UpdateDisplayText();
     }
     /// <summary>Sets formatted text (same as the property setter).</summary>
@@ -746,6 +752,7 @@ public class SkUiLabel : SkUiView, ISkUiFontElement, ISkUiBorderElement, ISkUiPa
             {
                 TappableSpanAt = TappableSpanAt,
                 SpanTakesPress = SpanTakesPress,
+                PressedHandler = (pressed, _) => SetPressedSpan(pressed ? _spanTap?.PressedSpan ?? -1 : -1),
                 MaxTaps = SpanTapCount,
                 TapHandler = args => RaiseSpanTap(args, 1),
                 DoubleTapHandler = args => RaiseSpanTap(args, 2),
@@ -771,6 +778,30 @@ public class SkUiLabel : SkUiView, ISkUiFontElement, ISkUiBorderElement, ISkUiPa
     private bool SpanTakesPress(int index, SkUiPointerButtons buttons) => _formattedText is { } formatted
         ? index < formatted.Spans.Count && SkUiMauiTaps.Takes(formatted.Spans[index].GestureRecognizers, buttons)
         : SkUiMauiTaps.ButtonOf(buttons) == ButtonsMask.Primary;
+
+    /// <summary>A press on a tappable span started or ended: when that changes the highlight, only the label's content is recorded again.</summary>
+    private void SetPressedSpan(int index)
+    {
+        var drawn = PressedSpan;
+        _pressedSpan = index;
+        _pressedSpanObject = index >= 0 && _formattedText is { } formatted && index < formatted.Spans.Count ? formatted.Spans[index] : null;
+        if (PressedSpan != drawn)
+            InvalidatePaint();
+    }
+
+    /// <summary>
+    /// The span drawn highlighted, or -1: the held span where it is now (spans may have changed during the press), unless its
+    /// <see cref="SkUiSpan.ShowsPressEffectProperty"/> is off.
+    /// </summary>
+    internal int PressedSpan
+    {
+        get
+        {
+            if (_pressedSpan < 0 || _formattedText is not { } formatted)
+                return _pressedSpan;
+            return _pressedSpanObject is { } span && SkUiSpan.GetShowsPressEffect(span) ? formatted.Spans.IndexOf(span) : -1;
+        }
+    }
 
     private static bool HasSpanTaps(FormattedString formatted)
     {
@@ -952,7 +983,7 @@ public class SkUiLabel : SkUiView, ISkUiFontElement, ISkUiBorderElement, ISkUiPa
         var inset = TextInset;
         if (UsesRichText)
         {
-            RichLayout.Draw(canvas, RichText, TextStyle, inset, Width, Height, _horizontalTextAlignment, _verticalTextAlignment, paint);
+            RichLayout.Draw(canvas, RichText, TextStyle, inset, Width, Height, _horizontalTextAlignment, _verticalTextAlignment, paint, PressedSpan);
             return;
         }
         paint.Color = ToSkColor(EffectiveTextColor);

@@ -234,7 +234,7 @@ Attached properties stay MAUI's (`Grid.Row`, `AbsoluteLayout.LayoutBounds`, `Fle
 | `CarouselView`, `IndicatorView` | `SkUiCarouselView`, `SkUiIndicatorView` | Prefix swap, with the items layout as properties of the carousel: see [Carousels](#carousels-carouselview-indicatorview) |
 | `Border` | `SkUiBorder` | `StrokeShape`, brush strokes, dashes |
 | `Frame` (obsolete) | `SkUiBorder` | `CornerRadius` → `StrokeShape="RoundRectangle N"`, `HasShadow` → `Shadow`, `BorderColor` → `Stroke` |
-| `Label` | `SkUiLabel` | Spans, span taps, `TextType="Html"`. Plus `ShrinkToFit` / `MinimumFontScale` and `AllowsTightening` (text that does not fit gets tighter and smaller), `GrowToFill` / `MaximumFontScale` (text that fills its label) and a custom `LineBreaker` |
+| `Label` | `SkUiLabel` | Spans, span taps (a pressed tappable span is highlighted, unlike MAUI's; `skui:SkUiSpan.ShowsPressEffect="False"` turns it off), `TextType="Html"`. Plus `ShrinkToFit` / `MinimumFontScale` and `AllowsTightening` (text that does not fit gets tighter and smaller), `GrowToFill` / `MaximumFontScale` (text that fills its label) and a custom `LineBreaker` |
 | `Button` | `SkUiButton` | `ImageSource`, `ContentLayout` |
 | `Image` | `SkUiImage` | Shared memory and disk cache, transformations, placeholders |
 | `ImageButton` | `SkUiImageButton` | |

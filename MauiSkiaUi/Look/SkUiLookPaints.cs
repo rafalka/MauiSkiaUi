@@ -251,6 +251,18 @@ public readonly record struct SkUiButtonPaint(
 public readonly record struct SkUiPressOverlayPaint(SKRect Bounds, CornerRadius CornerRadii, SkUiPressVisual Press, bool IsEnabled);
 
 /// <summary>
+/// What a look draws behind a pressed tappable span of a label (<see cref="SkUiLook.DrawSpanPressHighlight"/>): a span with a tap
+/// recognizer (Core: <c>Tapped</c>) or an HTML link, while a finger or the mouse holds it.
+/// </summary>
+/// <param name="Boxes">
+/// The span's boxes, one per line it runs on (a wrapped span has several; right to left, in drawing order), from the
+/// font's ascent to its descent, in the text's drawing coordinates: the label's, or, while the text is fitted (shrunk,
+/// tightened or grown), its unscaled layout's, the canvas carrying the fit's scale.
+/// </param>
+/// <param name="TextColor">The span's text color, which shows on whatever the label is drawn on.</param>
+public readonly record struct SkUiSpanPressPaint(IReadOnlyList<SKRect> Boxes, SKColor TextColor);
+
+/// <summary>
 /// What a look draws around the drawn control that has keyboard focus (<see cref="SkUiLook.DrawFocusRing"/>), while focus
 /// came from the keyboard. Drawn over the control, inside its rectangle (leaf controls clip to their bounds).
 /// </summary>

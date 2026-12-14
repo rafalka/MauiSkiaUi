@@ -42,6 +42,7 @@ public class SkUiLook
     public void DrawRadioButton(SKCanvas canvas, SkUiRadioButtonPaint radio) { … }   // → RadioButtonPainter ?? DrawRadioButtonCore
     public void DrawButton(SKCanvas canvas, SkUiButtonPaint button) { … }            // fill (FillPaint: a gradient Background), border, press feedback → ButtonPainter ?? DrawButtonCore
     public void DrawPressOverlay(SKCanvas canvas, SkUiPressOverlayPaint overlay) { … } // over content: ImageButton, ShowsPressEffect → PressOverlayPainter ?? DrawPressOverlayCore
+    public void DrawSpanPressHighlight(SKCanvas canvas, SkUiSpanPressPaint press) { … } // a pressed tappable span or link, one box per line, under its glyphs → SpanPressHighlightPainter ?? DrawSpanPressHighlightCore
     // Slider / ProgressBar draw in horizontal left-to-right coordinates: the controls rotate the canvas for
     // vertical sliders and mirror RTL.
     public void DrawSlider(SKCanvas canvas, SkUiSliderPaint slider) { … }            // → SliderPainter ?? DrawSliderCore

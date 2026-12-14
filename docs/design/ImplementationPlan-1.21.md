@@ -101,7 +101,7 @@ Touch points: `SkUiAutoComplete`, `SkUiCoreAutoComplete`, `SkUiAutoCompleteContr
 
 Touch points: `SkUiLabel.cs` (`SpanTakesPress`, the span tap wiring), `SkUiCoreSpan.cs`, `SkUiSpanTapGestureRecognizer.cs`, `SkUiRichTextLayout` (run boxes), `SkUiTextFit.cs` (`Helpers`). T1 and T2 both edit the labels: one after the other.
 
-- **T1** Span press feedback (D9, S–M). *Check:* a press on a span re-records that label only and shows the highlight over each of its runs (a span wrapped over two lines, right to left); a press beside it shows nothing; `ShowsPressEffect = false`; both layers.
+- **T1** Span press feedback (D9, S–M). *Built 14 December 2026* (`SpanPressTests`): `SkUiLook.DrawSpanPressHighlight` with `SkUiSpanPressPaint` (the boxes, one per line, and the span's text color), `SkUiSpan.ShowsPressEffect` (attached) and `SkUiCoreSpan.ShowsPressEffect`; HTML links too. Deviation: the default highlight is the span's text color at a fifth of its opacity, not the press overlay's dark tint, which barely shows on dark backgrounds; a span's boxes on a line run from its first piece to its last. *Check:* a press on a span re-records that label only and shows the highlight over each of its runs (a span wrapped over two lines, right to left); a press beside it shows nothing; `ShowsPressEffect = false`; both layers.
 - **T2** `SkUiTextFitGroup` (D10, M, cut line). *Check:* three labels of different lengths in a group draw at the smallest one's scale; a text change in one rescales the others without a layout pass; a collected label leaves the group (`MemoryLeakTests` scenario `TextFitGroupShared`).
 
 ## Docs, demo and release

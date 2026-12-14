@@ -2741,6 +2741,26 @@ public partial class SkUiLook
     /// <summary>Optional press-overlay painter (press feedback over content, ImageButton disabled dimming); replaces <see cref="DrawPressOverlayCore"/>.</summary>
     public Action<SKCanvas, SkUiPressOverlayPaint>? PressOverlayPainter { get; set; }
 
+    /// <summary>Optional painter of a pressed span's highlight; replaces <see cref="DrawSpanPressHighlightCore"/>.</summary>
+    public Action<SKCanvas, SkUiSpanPressPaint>? SpanPressHighlightPainter { get; set; }
+
+    /// <summary>
+    /// Draws the highlight behind a pressed tappable span of a label (a span with a tap recognizer, an HTML link): under its
+    /// glyphs, over its background. Recorded with the label's content on press and release.
+    /// </summary>
+    public void DrawSpanPressHighlight(SKCanvas canvas, SkUiSpanPressPaint press)
+    {
+        if (SpanPressHighlightPainter is { } painter)
+        {
+            painter(canvas, press);
+            return;
+        }
+        DrawSpanPressHighlightCore(canvas, press);
+    }
+
+    /// <summary>Default pressed span highlight (none here).</summary>
+    protected virtual void DrawSpanPressHighlightCore(SKCanvas canvas, SkUiSpanPressPaint press) { }
+
     /// <summary>Draws an image with aspect fit / fill / stretch / center.</summary>
     public void DrawImage(SKCanvas canvas, SKImage image, float viewWidth, float viewHeight, Aspect aspect)
     {

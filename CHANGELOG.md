@@ -21,6 +21,10 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 - **A color for a button's image (1.21 P3):** `ImageColor` (`Color?`, default `null`: drawn as it is) on `SkUiButton`, `SkUiImageButton` and their Core twins (`SetImageColor`) draws the image in one color, each pixel keeping its alpha: a monochrome icon that follows the theme, as the toolkit's `IconTintColorBehavior`. See [SkUiButton](docs/controls/SkUiButton.md#image-and-content-layout).
   - Applied when drawn: changing it records the button again and never loads the image again. A disabled button without a fill dims it with its text.
   - Gallery: an `ImageColor` choice on the Button and ImageButton pages.
+- **Press feedback on tappable spans (1.21 T1):** while a press holds a span with a tap recognizer (Core: `Tapped` handlers) or an HTML link, the label draws a highlight behind it, one rounded box per line the span runs on (wrapped and right-to-left spans included); only the label records again ([SkUiLabel.md](docs/controls/SkUiLabel.md#formatted-text-spans)).
+  - The look draws it: `SkUiLook.DrawSpanPressHighlight` (`SkUiSpanPressPaint`: the boxes and the span's text color), `SpanPressHighlightPainter`; the default look fills the boxes in the text color at a fifth of its opacity.
+  - On by default; `skui:SkUiSpan.ShowsPressEffect="False"` (Core: `SkUiCoreSpan.ShowsPressEffect`) turns it off for a span.
+  - Gallery: a `SkUiSpan.ShowsPressEffect` toggle on the Label page (FormattedText: Links).
 
 ### Other
 
