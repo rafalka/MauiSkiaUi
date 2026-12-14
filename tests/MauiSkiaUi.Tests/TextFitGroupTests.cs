@@ -226,15 +226,16 @@ public class TextFitGroupTests
     }
 
     [Fact]
-    public void TheTextThatFitsSamplesGroupedButtonsShareOneScale()
+    public void TheTextThatFitsSamplesGroupedLabelsShareOneScale()
     {
         using var _ = SkUiTestHelpers.UseBundledFont();
         var page = new MauiSkiaUiSamples.Samples.Controls.TextThatFitsSample();
         var content = (SkUiView)page.SampleContent!;
-        var buttons = content.GetVisualTreeDescendants().OfType<SkUiButton>().ToArray();
-        Assert.Equal(6, buttons.Length);
-        foreach (var button in buttons)
-            button.FontFamily = SkUiTestHelpers.BundledFontFamily;
+        // Columbia, Eagle, Tranquility Base: each on its own, then in a group.
+        var labels = content.GetVisualTreeDescendants().OfType<SkUiGrid>().SelectMany(grid => grid.Children.OfType<SkUiLabel>()).ToArray();
+        Assert.Equal(6, labels.Length);
+        foreach (var label in labels)
+            label.FontFamily = SkUiTestHelpers.BundledFontFamily;
         // The sample's drawn column, narrowed as by its slider (the sample's own surface is a platform view: taken out of it).
         var host = content.GetVisualTreeDescendants().OfType<SkUiContentView>().Single();
         var column = (SkUiView)host.Content!;
@@ -243,15 +244,15 @@ public class TextFitGroupTests
         surface.Frame(0);
         surface.Frame(16);
 
-        var own = buttons.Select(button => ((ISkUiTextFitMember)button).OwnFitScale()).ToArray();
-        // Each on its own: "OK" keeps its size, "Save a copy" shrinks.
-        Assert.Equal(1, own[0], 3);
-        Assert.True(own[2] < 0.95f, $"{own[2]}");
+        var own = labels.Select(label => ((ISkUiTextFitMember)label).OwnFitScale()).ToArray();
+        // Each on its own: "Eagle" shrinks least, "Tranquility Base" most.
+        Assert.True(own[1] > own[2] + 0.2f, $"{own[1]} {own[2]}");
+        Assert.True(own[0] > own[2], $"{own[0]} {own[2]}");
         // In the group all are drawn at the longest's scale.
-        var group = buttons[3].FitGroup!;
-        Assert.Null(buttons[0].FitGroup);
-        Assert.All(buttons[3..], button => Assert.Same(group, button.FitGroup));
+        var group = labels[3].FitGroup!;
+        Assert.Null(labels[0].FitGroup);
+        Assert.All(labels[3..], label => Assert.Same(group, label.FitGroup));
         Assert.Equal(own[5], group.Scale, 3);
-        Assert.True(group.Scale < 0.95f);
+        Assert.True(group.Scale < own[4]);
     }
 }
