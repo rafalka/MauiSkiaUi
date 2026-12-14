@@ -219,7 +219,7 @@ Additive only. Proposed on 11 December 2026; decisions are agreed before each ph
 - **Phase U, autocomplete:** `SuggestionsPresentation` with a sheet that has a field of its own, for phones.
 - **Phase P, parity:** `SkUiSelectionModeConverter` and the migration checker inserting it (gallery G5); an empty optional date or time (G8); `ImageColor` on buttons.
 - **Phase T, text:** press feedback on tappable spans; one fitted size for a group of labels (`SkUiTextFitGroup`, cut line).
-- **Outside the phases:** a badge by a calendar day's number (`SkUiCalendarDayStyle.Badge`, [issue #204](https://github.com/rafalka/MauiSkiaUi/issues/204), [SkUiCalendar.md](../controls/SkUiCalendar.md)), built 11 December 2026; the gallery's Events month on the phones joins the verification backlog.
+- **Outside the phases:** a badge by a calendar day's number (`SkUiCalendarDayStyle.Badge`, [issue #204](https://github.com/rafalka/MauiSkiaUi/issues/204), [SkUiCalendar.md](../controls/SkUiCalendar.md)), built 11 December 2026; the gallery's Events month on the phones joins the verification backlog. Month pages sized to their weeks (`FitsMonthWeeks`, [issue #209](https://github.com/rafalka/MauiSkiaUi/issues/209)), built 14 December 2026.
 
 ## Backlog (1.x)
 

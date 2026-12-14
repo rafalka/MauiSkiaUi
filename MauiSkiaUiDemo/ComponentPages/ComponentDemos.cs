@@ -74,7 +74,7 @@ public static class ComponentDemos
         new(typeof(SkUiPickerWheels), typeof(PickerWheelsDemoPage), ComponentDemo.SkUiOnlyCounterpart, ComponentCategory.BasicControls, () => new PickerWheelsDemoPage()),
         new(typeof(SkUiDatePicker), typeof(DatePickerDemoPage), nameof(DatePicker), ComponentCategory.BasicControls, () => new DatePickerDemoPage()),
         new(typeof(SkUiCalendar), typeof(CalendarDemoPage), ComponentDemo.SkUiOnlyCounterpart, ComponentCategory.BasicControls, () => new CalendarDemoPage(),
-            ChangedIn: "1.21", Changes: "A badge by a day's number (#204): the \"+2\" on the 10th and 17th of the Events month."),
+            ChangedIn: "1.21", Changes: "A badge by a day's number (#204): the \"+2\" on the 10th and 17th of the Events month. FitsMonthWeeks (#209): month pages as tall as their weeks."),
         new(typeof(SkUiDateRangePicker), typeof(DateRangePickerDemoPage), ComponentDemo.SkUiOnlyCounterpart, ComponentCategory.BasicControls,
             () => new DateRangePickerDemoPage()),
         new(typeof(SkUiTimePicker), typeof(TimePickerDemoPage), nameof(TimePicker), ComponentCategory.BasicControls, () => new TimePickerDemoPage()),

@@ -62,6 +62,7 @@ public sealed class CalendarDemoPage : ComponentDemoPage
         Choice(nameof(SkUiCalendar.MaximumDisplayMode), Enum.GetValues<SkUiCalendarDisplayMode>(), SkUiCalendarDisplayMode.Century,
             value => _calendar.MaximumDisplayMode = value, () => _calendar.MaximumDisplayMode);
         Number(nameof(SkUiCalendar.VisibleWeeks), 1, 6, 6, value => _calendar.VisibleWeeks = (int)value, () => _calendar.VisibleWeeks, whole: true);
+        Toggle(nameof(SkUiCalendar.FitsMonthWeeks), false, value => _calendar.FitsMonthWeeks = value, () => _calendar.FitsMonthWeeks);
         Choice(nameof(SkUiCalendar.FirstDayOfWeek), ["Culture", .. Enum.GetNames<DayOfWeek>()], "Culture",
             value => _calendar.FirstDayOfWeek = value == "Culture" ? null : Enum.Parse<DayOfWeek>(value),
             () => _calendar.FirstDayOfWeek?.ToString() ?? "Culture");
@@ -92,6 +93,8 @@ public sealed class CalendarDemoPage : ComponentDemoPage
             value => _calendar.TodayStyle = value, () => _calendar.TodayStyle);
         Choice(nameof(SkUiCalendar.SelectionShape), Enum.GetValues<SkUiCalendarSelectionShape>(), SkUiCalendarSelectionShape.Circle,
             value => _calendar.SelectionShape = value, () => _calendar.SelectionShape);
+        // White by default: the calendar as it sits on a card.
+        ColorEditor(nameof(SkUiCalendar.BackgroundColor), Colors.White, value => _calendar.BackgroundColor = value, () => _calendar.BackgroundColor);
         ColorEditor(nameof(SkUiCalendar.SelectionColor), Accent, value => _calendar.SelectionColor = value, () => _calendar.SelectionColor ?? Accent);
         ColorEditor(nameof(SkUiCalendar.TodayColor), Accent, value => _calendar.TodayColor = value, () => _calendar.TodayColor ?? Accent);
         LookColorEditor(nameof(SkUiCalendar.TextColor), value => _calendar.TextColor = value, () => _calendar.TextColor);

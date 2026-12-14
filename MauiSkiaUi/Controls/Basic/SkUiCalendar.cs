@@ -176,6 +176,25 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
         return this;
     }
 
+    /// <summary>Bindable property for <see cref="FitsMonthWeeks"/>.</summary>
+    public static readonly BindableProperty FitsMonthWeeksProperty = BindableProperty.Create(nameof(FitsMonthWeeks), typeof(bool), BindableDeclaringType, false,
+        propertyChanged: (view, _, value) => ((SkUiCalendar)view).Revalidated(model => model.FitsMonthWeeks = (bool)value, measure: true));
+
+    /// <summary>
+    /// Whether a month page is as tall as the weeks its month spans (4 to 6) rather than always six (default <c>false</c>), so
+    /// content under the calendar follows the last week: the calendar measures again when a page of another month, another
+    /// <see cref="FirstDayOfWeek"/> or <see cref="CalendarSystem"/> changes the count. The year, decade and century views keep the
+    /// displayed month's height. Pages of fewer <see cref="VisibleWeeks"/> are not trimmed.
+    /// </summary>
+    public bool FitsMonthWeeks { get => (bool)GetValue(FitsMonthWeeksProperty); set => SetValue(FitsMonthWeeksProperty, value); }
+
+    /// <summary>Sets <see cref="FitsMonthWeeks"/>.</summary>
+    public SkUiCalendar SetFitsMonthWeeks(bool value)
+    {
+        FitsMonthWeeks = value;
+        return this;
+    }
+
     /// <summary>Bindable property for <see cref="FirstDayOfWeek"/>.</summary>
     public static readonly BindableProperty FirstDayOfWeekProperty = BindableProperty.Create(nameof(FirstDayOfWeek), typeof(DayOfWeek?), BindableDeclaringType, null,
         validateValue: (_, value) => value is null || Enum.IsDefined((DayOfWeek)value),
@@ -1468,6 +1487,8 @@ public class SkUiCalendar : SkUiView, ISkUiCalendarHost, ISkUiKeyHandler, ISkUiF
     /// <summary>Raises <see cref="Title"/>, <see cref="CanGoToPrevious"/> and <see cref="CanGoToNext"/> when the title changed; redraws.</summary>
     private void DisplayStateChanged()
     {
+        if (Model.MonthRowsChanged)
+            InvalidateMeasureOverride(); // FitsMonthWeeks: the page shown has other weeks
         var title = Model.Title;
         if (!ReferenceEquals(_reportedTitle, title))
         {
