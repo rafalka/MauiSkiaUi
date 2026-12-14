@@ -456,4 +456,27 @@ public class BasicControlsTests
         surface.Frame(100);
         Assert.False(surface.NeedsFrame);
     }
+
+    [Fact]
+    public void ActivityIndicatorHiddenKeepsIsRunningButIsNotReadOrSpun()
+    {
+        var indicator = new SkUiActivityIndicator { IsRunning = true, WidthRequest = 20, HeightRequest = 20 };
+        var root = new SkUiContentView { Content = indicator };
+        using var surface = new SkUiTestSurface(root, 40, 40);
+        surface.Frame(0);
+        Assert.Contains(SkUiSemanticsTree.Build(root).Flatten(), node => node.Role == SkUiSemanticsRole.ProgressBar);
+
+        indicator.IsVisible = false;
+        SkUiTestHelpers.Arrange(root, 40, 40);
+        surface.Frame(100);
+        Assert.True(indicator.IsRunning);
+        Assert.False(surface.NeedsFrame);
+        Assert.DoesNotContain(SkUiSemanticsTree.Build(root).Flatten(), node => node.Role == SkUiSemanticsRole.ProgressBar);
+
+        indicator.IsVisible = true;
+        SkUiTestHelpers.Arrange(root, 40, 40);
+        surface.Frame(200);
+        Assert.True(surface.NeedsFrame);
+    }
+
 }

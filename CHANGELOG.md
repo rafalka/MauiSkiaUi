@@ -13,6 +13,10 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 
 ## Unreleased
 
+### Fixes
+
+- `SkUiActivityIndicator` and `SkUiCoreActivityIndicator` no longer set `IsRunning` to false when hidden. On `SkUiActivityIndicator` that write removed a binding on `IsRunning`, so an indicator with `IsVisible` and `IsRunning` bound to one flag drew nothing once it had been hidden. A hidden indicator still draws nothing and requests no frames, and `IsRunning` now keeps the app's value, as in MAUI (issue #207).
+
 ## 1.21.0-Prerelease01
 
 ### New features
