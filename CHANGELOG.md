@@ -13,6 +13,19 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 
 ## Unreleased
 
+### Breaking changes
+
+- **The net11 assets need MAUI 11.0.20:** all four packages' `net11.0-*` assets now reference MAUI 11.0.20 (was 11.0.10). A .NET 11 app with its own `Microsoft.Maui.Controls` reference below 11.0.20 must raise it, or restore fails with NU1605 (package downgrade). .NET 10 apps still need MAUI 10.0.130.
+- **SkiaUi.Maui.CommunityToolkit needs Community Toolkit 16.0.0 (.NET 10) or 18.0.0 (.NET 11):** they were 15.0.1 and 17.0.0. Both are major versions with breaking changes of their own for apps that use the toolkit directly ([16.0.0](https://github.com/CommunityToolkit/Maui/releases/tag/16.0.0), [18.0.0](https://github.com/CommunityToolkit/Maui/releases/tag/18.0.0)). SkiaUi's popup presenter and toolkit layouts need no change in the app.
+
+### Fixes
+
+- **Toolkit popups when the app cancels their closing:** a popup of `SkUiToolkitPopupPresenter` whose close the app cancels (`Window.ModalPopping`, `Shell.Navigating`) stays open, as the toolkit reports it since 16.0.0, without an unobserved exception.
+
+### Other
+
+- **Dependencies:** SkiaSharp 4.159.0 (was 4.158.0), HarfBuzzSharp 15.0.0.100 (was 15.0.0).
+
 ## 1.21.0
 
 ### New features

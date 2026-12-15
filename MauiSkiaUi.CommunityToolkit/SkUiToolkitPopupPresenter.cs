@@ -371,7 +371,8 @@ public sealed class SkUiToolkitPopupPresenter : ISkUiPopupPresenter
     }
 #endif
 
-    private static async Task CloseAsync(Popup popup)
+    /// <summary>Closes the popup; one the toolkit cannot close now, or whose closing the app cancels, is left as it is.</summary>
+    internal static async Task CloseAsync(Popup popup)
     {
         try
         {
@@ -380,6 +381,11 @@ public sealed class SkUiToolkitPopupPresenter : ISkUiPopupPresenter
         catch (InvalidOperationException)
         {
             // Already closing (a tap outside at the same time), or blocked by a modal page above it: it closes with it.
+        }
+        catch (OperationCanceledException)
+        {
+            // The app cancelled the navigation that removes the popup (Window.ModalPopping, Shell.Navigating; toolkit 16 and later):
+            // it stays open, and a tap outside or Back still closes it.
         }
     }
 }
