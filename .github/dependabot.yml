@@ -14,7 +14,7 @@ updates:
       interval: monthly
     open-pull-requests-limit: 5
     ignore:
-      # MAUI stays on 10.x; a major version (MAUI 11, SkiaSharp 5, xUnit 3) is an upgrade done by hand.
+      # net10 stays on MAUI 10.x; a major version (SkiaSharp 5, the Community Toolkit's, xUnit 3) is an upgrade done by hand.
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
     groups:

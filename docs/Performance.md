@@ -117,7 +117,7 @@ In brackets: 21 October, before borders with the same outline shared their conte
 
 ### Backdrop blur (1.21 spike)
 
-Step B1 of the [1.21 plan](design/ImplementationPlan-1.21.md#phase-b-backdrop-blur-f10-d2-m), 11 December 2026: a hard-coded backdrop blur in the compositor (an empty save-layer whose `SKCanvasSaveLayerRec.Backdrop` is a blur, then a tint drawn over it), on branch `spike/1.21-backdrop-blur`. The Effects stress page's **backdrop bar** puts one 88 DIP bar over the top of the 400-card list, on the surface overlay: blur radius 20 (sigma 12 DIPs, about 46 px on the S9), 55 % white tint, a bold title. The cards are the baseline ones. Matrix runs, Release builds, net11 (MAUI 11.0.10, SkiaSharp 4.157.0), render-thread scroll; each launch warms up first.
+Step B1 of the [1.21 plan](archive/ImplementationPlan-1.21.md#phase-b-backdrop-blur-f10-d2-m), 11 December 2026: a hard-coded backdrop blur in the compositor (an empty save-layer whose `SKCanvasSaveLayerRec.Backdrop` is a blur, then a tint drawn over it), on branch `spike/1.21-backdrop-blur`. The Effects stress page's **backdrop bar** puts one 88 DIP bar over the top of the 400-card list, on the surface overlay: blur radius 20 (sigma 12 DIPs, about 46 px on the S9), 55 % white tint, a bold title. The cards are the baseline ones. Matrix runs, Release builds, net11 (MAUI 11.0.10, SkiaSharp 4.157.0), render-thread scroll; each launch warms up first.
 
 | Run | Baseline | Backdrop bar | Translucent cards (for comparison) |
 | --- | --- | --- | --- |

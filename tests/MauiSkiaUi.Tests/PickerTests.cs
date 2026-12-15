@@ -953,6 +953,32 @@ public sealed class ToolkitPopupPresenterTests : IDisposable
     }
 
     [Fact]
+    public async Task AClosingTheAppCancelsLeavesThePopupOpen()
+    {
+        var page = new ContentPage();
+        var window = new Window(page);
+        var cancels = true;
+        var asked = 0;
+        window.ModalPopping += (_, args) =>
+        {
+            asked++;
+            args.Cancel = cancels;
+        };
+        var popup = new global::CommunityToolkit.Maui.Views.Popup { Content = new SkUiContentView() };
+        global::CommunityToolkit.Maui.Extensions.PopupExtensions.ShowPopup(page, popup);
+        Assert.Single(page.Navigation.ModalStack);
+
+        // The toolkit (16 and later) throws OperationCanceledException for it: nobody awaits the presenter's close.
+        await MauiSkiaUi.CommunityToolkit.SkUiToolkitPopupPresenter.CloseAsync(popup);
+        Assert.Equal(1, asked);
+        Assert.Single(page.Navigation.ModalStack);
+
+        cancels = false;
+        await MauiSkiaUi.CommunityToolkit.SkUiToolkitPopupPresenter.CloseAsync(popup);
+        Assert.Empty(page.Navigation.ModalStack);
+    }
+
+    [Fact]
     public void WindowPopupsAlignInTheSafeAreaOverADimmedPage()
     {
         var request = Request(SkUiPopupPlacement.Window);

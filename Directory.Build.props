@@ -7,25 +7,25 @@
     -->
     <!-- Microsoft.Maui.Controls (and the MAUI workload's implicit packages). net10 stays at its floor: apps may use any later 10.x. -->
     <Maui10Version>10.0.130</Maui10Version>
-    <Maui11Version>11.0.10</Maui11Version>
+    <Maui11Version>11.0.20</Maui11Version>
 
     <!-- Pin SkiaSharp and its companion packages (HarfBuzz, Views, native assets) via $(SkiaSharpVersion); keep them in lockstep. One
          version for both lines: SkiaSharp.Views.Maui.Controls has net10 assets only, which net11 builds use on MAUI 11. -->
-    <SkiaSharpVersion>4.158.0</SkiaSharpVersion>
-    <!-- CommunityToolkit.Maui for SkiaUi.Maui.CommunityToolkit, the demo, the samples and the tests: 15.x is the last net10 line,
-         17.x targets net11 only. -->
-    <CommunityToolkitMaui10Version>15.0.1</CommunityToolkitMaui10Version>
-    <CommunityToolkitMaui11Version>17.0.0</CommunityToolkitMaui11Version>
+    <SkiaSharpVersion>4.159.0</SkiaSharpVersion>
+    <!-- CommunityToolkit.Maui for SkiaUi.Maui.CommunityToolkit, the demo, the samples and the tests: 16.x targets net10,
+         17.x and later net11 only. -->
+    <CommunityToolkitMaui10Version>16.0.0</CommunityToolkitMaui10Version>
+    <CommunityToolkitMaui11Version>18.0.0</CommunityToolkitMaui11Version>
     <!-- Microsoft.Extensions.* packages the apps reference directly (the demo's Logging.Debug). -->
     <MicrosoftExtensions10Version>10.0.13</MicrosoftExtensions10Version>
-    <MicrosoftExtensions11Version>11.0.0</MicrosoftExtensions11Version>
+    <MicrosoftExtensions11Version>11.0.1</MicrosoftExtensions11Version>
     <!-- Markdig for SkiaUi.Maui.Markdown; CSharpMath.Rendering for SkiaUi.Maui.Markdown.Math. -->
     <MarkdigVersion>1.6.0</MarkdigVersion>
     <CSharpMathVersion>0.5.1</CSharpMathVersion>
     <!-- HarfBuzzSharp version SkiaSharp.HarfBuzz $(SkiaSharpVersion) depends on (for the Linux native assets of headless projects). -->
-    <HarfBuzzSharpVersion>15.0.0</HarfBuzzSharpVersion>
+    <HarfBuzzSharpVersion>15.0.0.100</HarfBuzzSharpVersion>
     <!-- The DevFlow agent the demo and samples apps reference in Debug (docs/DevFlow.md): one preview build for both. -->
-    <MauiDevFlowAgentVersion>0.1.0-preview.16.26575.3</MauiDevFlowAgentVersion>
+    <MauiDevFlowAgentVersion>0.1.0-preview.17.26612.1</MauiDevFlowAgentVersion>
 
     <!--
       Shared product version for SkiaUi.Maui NuGet (PackageVersion/Version) and the demo app

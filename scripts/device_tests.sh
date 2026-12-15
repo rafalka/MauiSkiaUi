@@ -3,7 +3,7 @@
 # Run the on-device tests (tests/MauiSkiaUi.DeviceTests: a render check, the hosted-control, surface-state, password reveal and shared-services checks and memory leak
 # scenarios with real handlers and platform views) and report the results. Builds the app (Release by default), installs it, launches it with --autorun --exit,
 # collects its "SKUILEAK" console lines and exits non-zero when anything failed.
-# Results: artifacts/device-tests/<timestamp>/{<target>.log,build.log}.
+# Results: artifacts/device-tests/<timestamp>/{<target>.log,build.log} (Android: also logcat.log, the device's whole log).
 #
 #   scripts/device_tests.sh -t maccatalyst
 #   scripts/device_tests.sh -t android                         # the only adb device
@@ -212,6 +212,29 @@ app_args=(--autorun --exit)
 
 filter() { grep "$PREFIX" | sed "s/.*$PREFIX/$PREFIX/"; }
 
+# A system dialog ("… isn't responding", "… keeps stopping": common for the launcher or System UI on a slow emulator) keeps the
+# window focus, and Android connects the keyboard only to the focused window: every text input check under one fails. On an
+# emulator, no new ones show while the tests run (the setting is put back afterwards), and those that show are closed. Either way
+# Android ends an app that hangs instead of asking, the test app included, so a phone is left alone: the focus check names the dialog.
+hide_system_dialogs() {
+    [[ "$(adb -s "$DEVICE" shell getprop ro.boot.qemu | tr -d '\r')" == 1 ]] || return 0
+    HIDE_ERROR_DIALOGS="$(adb -s "$DEVICE" shell settings get global hide_error_dialogs | tr -d '\r')"
+    trap restore_system_dialogs EXIT
+    adb -s "$DEVICE" shell settings put global hide_error_dialogs 1
+    adb -s "$DEVICE" shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null || true
+}
+
+restore_system_dialogs() {
+    if [[ "$HIDE_ERROR_DIALOGS" == null ]]; then
+        adb -s "$DEVICE" shell settings delete global hide_error_dialogs >/dev/null || true
+    else
+        adb -s "$DEVICE" shell settings put global hide_error_dialogs "$HIDE_ERROR_DIALOGS" || true
+    fi
+}
+
+# The title of the window that has the focus ("Application Not Responding: com.android.systemui"), empty without one.
+focused_window() { adb -s "$DEVICE" shell dumpsys window | sed -n 's/.*mCurrentFocus=Window{[^ ]* [^ ]* \(.*\)}.*/\1/p' | tr -d '\r' | head -1; }
+
 run_android() {
     local apk
     # The build holds only the ABI of the device it was made for (above).
@@ -223,18 +246,30 @@ run_android() {
     local extras=(--ez autorun true --ez exit true)
     [[ -n "$SCENARIOS" ]] && extras+=(--es scenarios "$SCENARIOS")
     [[ -n "$PLACEMENT_TOLERANCE" ]] && extras+=(--es placementTolerance "$PLACEMENT_TOLERANCE")
+    hide_system_dialogs
     adb -s "$DEVICE" shell am start -n "$ACTIVITY" "${extras[@]}" >/dev/null
-    local waited=0
+    local waited=0 unfocused=0 window other=""
     until adb -s "$DEVICE" logcat -d | grep -q "${PREFIX}_DONE"; do
         sleep 2; waited=$((waited + 2))
         if [[ $waited -ge $TIMEOUT ]]; then log "timeout"; break; fi
         if [[ $waited -ge 20 ]] && ! adb -s "$DEVICE" shell pidof "$APP_ID" >/dev/null; then
             # It may have finished and exited since the check above.
-            adb -s "$DEVICE" logcat -d | grep -q "${PREFIX}_DONE" || log "the app is not running (crash?)"
+            if ! adb -s "$DEVICE" logcat -d | grep -q "${PREFIX}_DONE"; then
+                if adb -s "$DEVICE" logcat -d | grep "ANR in $APP_ID" >/dev/null; then
+                    log "the app hung (an ANR) and Android ended it"
+                else
+                    log "the app is not running (crash?)"
+                fi
+            fi
             break
         fi
+        window="$(focused_window || true)"
+        if [[ "$window" != "$APP_ID/"* ]]; then unfocused=$((unfocused + 1)); other="${window:-none}"; fi
     done
-    adb -s "$DEVICE" logcat -d | filter >"$LOG" || true
+    # A check or two is the app starting; more means something covers it.
+    [[ $unfocused -lt 3 ]] || log "the app's window had no focus in $unfocused checks (last: $other): text input checks fail without it"
+    adb -s "$DEVICE" logcat -d >"$OUT/logcat.log" || true # everything, for what the results don't say (other apps' dialogs, crashes)
+    filter <"$OUT/logcat.log" >"$LOG" || true
     adb -s "$DEVICE" shell am force-stop "$APP_ID"
 }
 

@@ -180,8 +180,8 @@ jobs:
   # The same device tests on an Android emulator (x86_64, KVM): Linux runners, so no macOS slot. Fully trimmed build
   # (fails on trim warnings from SkiaUi); the net11 line (net11.0-android, API 37). The emulator is started here rather than
   # through a third-party action (the repository allows only GitHub's, its own and listed actions).
-  # Red on purpose until TextFieldsEdited passes on Android (a pre-existing bug, being fixed in its own PR): it fails the
-  # same way on phones, so hiding it would hide a real bug.
+  # The script closes the emulator's system dialogs and hides new ones ("System UI isn't responding" on a slow runner): one
+  # that stays keeps the window focus, and every text input check fails (reveal, services, TextFieldsEdited).
   device-tests-android:
     name: Device tests (Android emulator, trimmed, net11)
     runs-on: ubuntu-24.04

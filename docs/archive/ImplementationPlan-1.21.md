@@ -2,7 +2,7 @@
 
 **Goal:** a small, additive release:
 
-- **Backdrop blur** (review [F10](ImplementationPlan-PerformanceAndControls.md#f10-backdrop-blur)): a frosted panel over drawn content, behind a spike that must hold 50 fps on the Galaxy S9 ([D8 of the review plan](ImplementationPlan-PerformanceAndControls.md#decisions)).
+- **Backdrop blur** (review [F10](../design/ImplementationPlan-PerformanceAndControls.md#f10-backdrop-blur)): a frosted panel over drawn content, behind a spike that must hold 50 fps on the Galaxy S9 ([D8 of the review plan](../design/ImplementationPlan-PerformanceAndControls.md#decisions)).
 - **The 1.20 follow-ups:**
   - the autocomplete's sheet with a field of its own for phones (moved out of 1.20's phase U);
   - a looping virtual list keeping its realized views across item changes;
@@ -13,7 +13,7 @@
   - press feedback on tappable spans;
   - one fitted text size for a group of labels.
 
-**Status:** proposed 11 December 2026, after 1.20.0. Each decision is agreed before its phase starts. Touch points were surveyed in the code on 11 December 2026 (under each phase); the survey is redone when a phase starts.
+**Status:** released in 1.21.0 (14 December 2026): phases B, L, U, P and T, the cut-line steps L2 and T2 included. The open device checks are on the [verification backlog](../design/Roadmap.md#verification-backlog). Before release: proposed 11 December 2026, after 1.20.0. Each decision is agreed before its phase starts. Touch points were surveyed in the code on 11 December 2026 (under each phase); the survey is redone when a phase starts.
 
 ## Decisions
 
@@ -50,7 +50,7 @@
   - **`InfiniteFeed`:** the bar maps the loaded items with the engine's estimate, as in `Normal`, but holds its size while more items load, so the thumb moves back instead of jumping.
   - **The alternative the roadmap named:** a thumb that shows direction and speed (centered at rest, pushed toward the scroll's direction by its velocity). Simpler to draw, but it can't be dragged to a place. Picked here only if the first form turns out wrong on a device.
   - **Where:** the scroll view asks its content for a bar mapping through an internal interface the virtual stacks implement. `SkUiCoreScrollBar` and the SkUi\* scroller's bar read it. No public interface changes in 1.x.
-- **D6 MAUI's `SelectionMode` in bindings.** A public `SkUiSelectionModeConverter` (`IValueConverter`, with a static `Instance`) maps MAUI's `None` / `Single` / `Multiple` to `SkUiSelectionMode` and back. `SingleDeselect` maps back to `Single`. A cast would be wrong: `Multiple` is 2 in MAUI and 3 in SkiaUi. The migration checker (`skiaui-migrate`) inserts it into bindings whose source is MAUI-typed. [Migration.md](../Migration.md) gains the row. The event argument types stay [held for 2.0](Roadmap.md#held-for-20).
+- **D6 MAUI's `SelectionMode` in bindings.** A public `SkUiSelectionModeConverter` (`IValueConverter`, with a static `Instance`) maps MAUI's `None` / `Single` / `Multiple` to `SkUiSelectionMode` and back. `SingleDeselect` maps back to `Single`. A cast would be wrong: `Multiple` is 2 in MAUI and 3 in SkiaUi. The migration checker (`skiaui-migrate`) inserts it into bindings whose source is MAUI-typed. [Migration.md](../Migration.md) gains the row. The event argument types stay [held for 2.0](../design/Roadmap.md#held-for-20).
 - **D7 An empty optional date or time.** First check what MAUI 11's `DatePicker` and `TimePicker` show for `null` on iOS, Mac Catalyst, Android and Windows (the gallery saw today's date on Apple).
   - **If they agree:** match them with an opt-in `NullValueDisplay` (`Placeholder`, the default and today's behavior; `DefaultValue`, which shows `DefaultHighlightedDate` / the time default, greyed as a placeholder) on the date, time and date-time pickers of both layers.
   - **If they differ:** document SkiaUi's choice and the setting in [Migration.md](../Migration.md) and the migration skill.
@@ -73,7 +73,7 @@ Touch points: `SkUiRenderProps.cs` (470 lines: the plain props, `LayerBounds`), 
 - **B3** The compositor: the cached filter per node, the clip, the backdrop save-layer and the tint; disposal on replace and node removal. *Check:* a `SkUiFrameRenderer` test with a scrolling list under a blurred bar re-records the bar zero times over 60 frames; output pixels under the bar differ from the unblurred content and match a reference blur within a tolerance.
 - **B4** The fallback: software surfaces and `SkUiTransparency` (OS readers per platform, override). *Check:* tests of the fallback's pixels on a raster surface and with the override.
 - **B5** The immediate painter draws the fallback; the GPU warm-up draws one backdrop save-layer, so the first blurred frame compiles nothing.
-- **B6** Bench `backdrop-blur-scroll` (headless: re-records and UI-side cost; added through `TrySet` so older baselines build), gallery page next to the shadows page, control docs in [ControlLook.md](ControlLook.md) and a page section for `SkUiView`, [RenderingPipeline.md](RenderingPipeline.md) (a composite-time effect), changelog.
+- **B6** Bench `backdrop-blur-scroll` (headless: re-records and UI-side cost; added through `TrySet` so older baselines build), gallery page next to the shadows page, control docs in [ControlLook.md](../design/ControlLook.md) and a page section for `SkUiView`, [RenderingPipeline.md](../design/RenderingPipeline.md) (a composite-time effect), changelog.
 - *B2–B6 built 11 December 2026* (branch `feature/1.21-backdrop-blur`): the members on both layers, `SkUiBackdrop` (props from the view, the shape, the fills), the compositor's blur before the opacity layer (so a translucent view still blurs) and the tint with the body, the raster and reduced-transparency fallback (`SkUiTransparency`, `BackdropBlursOnRaster` for tests), the immediate painter's fallback, the GPU warm-up, `BackdropBlurTests` (14), the gallery's `BackdropBlurDemoPage`, bench `backdrop-blur-scroll` (device), docs. **Changed from D2:** the props hold one immutable `SkUiBackdropStyle` reference (null without a blur) instead of four fields, after the headless bench showed every scenario allocating 1–7 % more with 44 bytes more per node; the tint is filled after the node's clips with the body, not inside the backdrop layer; below full opacity the opacity layer itself takes the blur as its backdrop, so the blur, tint and body fade as one group (PR #205 review); Windows' setting is `UISettings.AdvancedEffectsEnabled`.
 
 ## Phase L: lists (D4, D5)
@@ -96,7 +96,7 @@ Touch points: `SkUiAutoComplete`, `SkUiCoreAutoComplete`, `SkUiAutoCompleteContr
 ## Phase P: parity (D6, D7, D8, S each)
 
 - **P1** `SkUiSelectionModeConverter` with tests (each value both ways, a binding from a MAUI-typed source), the migration checker's rule, [Migration.md](../Migration.md), the skill's reference. *Built 14 December 2026* (branch `feature/1.21-selection-mode-converter`): the converter (each direction converts to the enum the binding's target type asks for, so it also works one-way-to-source and from a drawn source into a MAUI target; anything else gives `UnsetValue`) with `ToSkUi` / `ToMaui` for code, `SelectionModeConverterTests` (a binding without it fails and leaves the list at `None`), and the checker's rule: a `SelectionMode` binding on `SkUiCollectionView` / `SkUiPicker` (or a class derived from them) whose source property is MAUI's `SelectionMode` in the project's C# (the `x:DataType` class, else the only type the property name has; toolkit `[ObservableProperty]` fields included) gains the converter under `--fix`.
-- **P2** The MAUI 11 check of D7 on the four platforms, recorded in [Review-Gallery-2026-11.md](Review-Gallery-2026-11.md#g8-empty-optional-date-or-time); then the setting or the docs D7 picks. *Done 14 December 2026 from MAUI's source, not on devices:* MAUI 10 and 11 show an empty field for `null` on all four platforms, with defaults of today and 00:00, as SkiaUi; neither of D7's branches fits exactly (they agree, and SkiaUi already matches), so no setting was added and the migration guide and skill say it. Seeing it on the four platforms joins the verification backlog.
+- **P2** The MAUI 11 check of D7 on the four platforms, recorded in [Review-Gallery-2026-11.md](../design/Review-Gallery-2026-11.md#g8-empty-optional-date-or-time); then the setting or the docs D7 picks. *Done 14 December 2026 from MAUI's source, not on devices:* MAUI 10 and 11 show an empty field for `null` on all four platforms, with defaults of today and 00:00, as SkiaUi; neither of D7's branches fits exactly (they agree, and SkiaUi already matches), so no setting was added and the migration guide and skill say it. Seeing it on the four platforms joins the verification backlog.
 - **P3** `ImageColor` on the buttons of both layers. *Check:* pixel tests (tinted, untinted, disabled), a tint change records again and doesn't load the image again; `TwinParityTests`; gallery: the button page's image options. *Built 14 December 2026* (branch `1.21-implementation`): the image drawn into a layer whose paint has the `SrcIn` color filter (`SkUiImageButtonDrawing.BeginImageColor`: the look's `DrawImage` takes no paint), on the four buttons; an image button fading in makes its fade's drawable again on a change; the GPU warm-up draws one such layer; `ButtonImageColorTests` (5); the gallery's Button and ImageButton pages. Extended 14 December 2026 at the review of the branch: `ImageColor` moved down to `SkUiImage` / `SkUiCoreImage` (the image buttons inherit it), drawn in `PaintImage` with a layer (bounded to the image's area for `AspectFit` and `Fill`, which stay inside it); placeholders take it while `TransformPlaceholders` is on (`ImageColorTests`, a fade case in `ImageFadeTests`); the Image page gains the choice. D8 had scoped it to buttons because images could already tint through `SkUiTintTransformation`, which decodes once per color.
 
 ## Phase T: text (D9, D10)
@@ -112,8 +112,8 @@ Touch points: `SkUiLabel.cs` (`SpanTakesPress`, the span tap wiring), `SkUiCoreS
 Each phase updates:
 
 - **Control pages:** [SkUiAutoComplete.md](../controls/SkUiAutoComplete.md), [SkUiVirtualVerticalStackLayout.md](../controls/SkUiVirtualVerticalStackLayout.md) (scroll modes), [SkUiLabel.md](../controls/SkUiLabel.md) (span feedback, fit groups), the button and date / time picker pages.
-- **Design docs:** [RenderingPipeline.md](RenderingPipeline.md) and [ControlLook.md](ControlLook.md) (backdrop blur), [ScrollingAndCollectionViews.md](ScrollingAndCollectionViews.md) (loop changes, bars), [Accessibility.md](Accessibility.md) (reduce transparency).
-- **Status pages:** [Requirements.md](Requirements.md) (FR-21 done, L2 shipped), [Roadmap.md](Roadmap.md).
+- **Design docs:** [RenderingPipeline.md](../design/RenderingPipeline.md) and [ControlLook.md](../design/ControlLook.md) (backdrop blur), [ScrollingAndCollectionViews.md](../design/ScrollingAndCollectionViews.md) (loop changes, bars), [Accessibility.md](../design/Accessibility.md) (reduce transparency).
+- **Status pages:** [Requirements.md](../design/Requirements.md) (FR-21 done, L2 shipped), [Roadmap.md](../design/Roadmap.md).
 - **Release notes:** the changelog under `## Unreleased`.
 - **Migration:** [Migration.md](../Migration.md) and `plugins/skiaui-migration` (P1, P2, P3).
 - **Demo:** gallery pages marked `ChangedIn` / `Changes` in `ComponentDemos.cs`.
@@ -133,7 +133,7 @@ Each phase updates:
 - The charts package (F4), Lottie (F8), the data grid (F9), full SVG.
 - A blurred backdrop that includes hosted native views, or reaches past its surface; animating the blur radius on the render thread.
 - MAUI's own selection types on the collection view, and the Core API changes held for 2.0.
-- A device pass of the [verification backlog](Roadmap.md#verification-backlog). Only phase B's spike needs the phones before it ships. The rest of the new items join the backlog until run.
+- A device pass of the [verification backlog](../design/Roadmap.md#verification-backlog). Only phase B's spike needs the phones before it ships. The rest of the new items join the backlog until run.
 
 ## Verification
 

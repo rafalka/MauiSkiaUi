@@ -5,7 +5,7 @@ using Xunit;
 namespace MauiSkiaUi.Tests;
 
 /// <summary>
-/// 1.21 U (D3 in docs/design/ImplementationPlan-1.21.md): an autocomplete's <see cref="SkUiAutoCompletePresentation.Sheet"/>
+/// 1.21 U (D3 in docs/archive/ImplementationPlan-1.21.md): an autocomplete's <see cref="SkUiAutoCompletePresentation.Sheet"/>
 /// presentation on both layers. Focusing the field opens a full-height sheet with a field of its own, focused, and the list under
 /// it; typing there suggests; a choice writes back; closing it keeps free text, or without free text only an item's text, and
 /// otherwise leaves the field's text; <c>IsOpen</c>; <c>Auto</c> on phones; an app's presenter still gets the dropdown.
