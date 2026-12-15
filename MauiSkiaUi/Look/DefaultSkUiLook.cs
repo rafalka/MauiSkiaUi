@@ -373,7 +373,7 @@ public partial class DefaultSkUiLook : SkUiLook
         SkUiTransitionKind.Ripple => EffectivePressEffect == SkUiPressEffect.Ripple ? SkUiTransition.FromMilliseconds(450, Easing.CubicOut) : SkUiTransition.None,
         SkUiTransitionKind.SliderThumb => SkUiTransition.FromMilliseconds(150, Easing.CubicOut),
         SkUiTransitionKind.IndicatorPosition => SkUiTransition.FromMilliseconds(250, Easing.CubicOut),
-        SkUiTransitionKind.FieldFocus => SkUiTransition.FromMilliseconds(150, Easing.CubicOut),
+        SkUiTransitionKind.FieldFocus or SkUiTransitionKind.FieldLabel => SkUiTransition.FromMilliseconds(150, Easing.CubicOut),
         SkUiTransitionKind.PickerOpen => SkUiTransition.FromMilliseconds(200, Easing.CubicInOut),
         SkUiTransitionKind.ReorderLift => SkUiTransition.FromMilliseconds(150, Easing.CubicOut),
         SkUiTransitionKind.ReorderMove => SkUiTransition.FromMilliseconds(200, Easing.CubicOut),
@@ -1545,7 +1545,7 @@ public partial class DefaultSkUiLook : SkUiLook
     /// a button's), the border color and width, and the corner radii.
     /// </summary>
     private void DrawFieldFrame(SKCanvas canvas, SKRect bounds, SkUiPickerFieldStyle style, in SkUiFieldChrome chrome, SKColor accent, SKColor border,
-        SKColor foreground, float focused, bool pointerOver, bool enabled, SKColor? error = null, bool textBox = false)
+        SKColor foreground, float focused, bool pointerOver, bool enabled, SKColor? error = null, bool textBox = false, SKRect labelGap = default)
     {
         var focus = enabled ? Math.Clamp(focused, 0, 1) : 0;
         if (style == SkUiPickerFieldStyle.ComboBox)
@@ -1574,7 +1574,18 @@ public partial class DefaultSkUiLook : SkUiLook
                     var tint = Mix(border, foreground, pointerOver && enabled ? 0.2f : 0);
                     DrawRoundRect(canvas, bounds, radii, Paint(tint.WithAlpha((byte)(enabled ? 28 : 14))));
                 }
+                // Open where a label sits on the border, but never in a corner (which is at most half the field, as a pill's).
+                labelGap = new SKRect(Math.Max(labelGap.Left, bounds.Left + (float)Math.Min(radii.TopLeft, bounds.Height / 2)), labelGap.Top,
+                    Math.Min(labelGap.Right, bounds.Right - (float)Math.Min(radii.TopRight, bounds.Height / 2)), labelGap.Bottom);
+                var opens = labelGap.Width > 0 && labelGap.Height > 0;
+                if (opens)
+                {
+                    canvas.Save();
+                    canvas.ClipRect(labelGap, SKClipOperation.Difference);
+                }
                 DrawInnerRing(canvas, bounds, radii, idleWidth + focus, Paint(line));
+                if (opens)
+                    canvas.Restore();
                 break;
             }
             case SkUiPickerFieldStyle.Underline or SkUiPickerFieldStyle.Filled:
@@ -1679,6 +1690,15 @@ public partial class DefaultSkUiLook : SkUiLook
     /// </summary>
     public virtual SkUiTextFieldStyle DefaultTextFieldStyle => SkUiTextFieldStyle.Outline;
 
+    /// <summary>A field's own style, else <see cref="TextFieldStyle"/>, else the look's <see cref="DefaultTextFieldStyle"/>.</summary>
+    private SkUiTextFieldStyle ResolveTextFieldStyle(SkUiTextFieldStyle style) => style != SkUiTextFieldStyle.Default ? style
+        : TextFieldStyle == SkUiTextFieldStyle.Default ? DefaultTextFieldStyle : TextFieldStyle;
+
+    /// <inheritdoc />
+    /// <remarks>On an outline's top border, inside the field in the other styles.</remarks>
+    public override SkUiFieldLabelPlacement GetTextFieldLabelPlacement(SkUiTextFieldStyle style) =>
+        ResolveTextFieldStyle(style) == SkUiTextFieldStyle.Outline ? SkUiFieldLabelPlacement.OnBorder : SkUiFieldLabelPlacement.Inside;
+
     /// <inheritdoc />
     /// <remarks>
     /// The field's own <see cref="SkUiTextFieldPaint.Style"/>, else <see cref="TextFieldStyle"/>'s chrome, as picker fields': idle in
@@ -1691,8 +1711,7 @@ public partial class DefaultSkUiLook : SkUiLook
         var bounds = field.Bounds;
         if (bounds.Width <= 0 || bounds.Height <= 0)
             return;
-        var textFieldStyle = field.Style != SkUiTextFieldStyle.Default ? field.Style
-            : TextFieldStyle == SkUiTextFieldStyle.Default ? DefaultTextFieldStyle : TextFieldStyle;
+        var textFieldStyle = ResolveTextFieldStyle(field.Style);
         var style = textFieldStyle switch
         {
             SkUiTextFieldStyle.Underline => SkUiPickerFieldStyle.Underline,
@@ -1703,7 +1722,7 @@ public partial class DefaultSkUiLook : SkUiLook
             _ => SkUiPickerFieldStyle.Outline
         };
         DrawFieldFrame(canvas, bounds, style, field.Chrome, field.Accent, field.Border, field.Foreground, field.Focused, field.IsPointerOver, field.IsEnabled,
-            field.HasError ? field.Error : null, textFieldStyle == SkUiTextFieldStyle.TextBox);
+            field.HasError ? field.Error : null, textFieldStyle == SkUiTextFieldStyle.TextBox, field.LabelGap);
     }
 
     /// <summary>

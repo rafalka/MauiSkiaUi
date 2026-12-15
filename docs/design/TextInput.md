@@ -73,6 +73,8 @@ The contract (`TextInput/SkUiTextInput.cs`): the focused field's model is an `IS
 - **Caret.** Not recorded: `GetCaretDrawable` returns a `SkUiCaretDrawable` (a rectangle and a clip) in the node's render props, so moving or blinking the caret is a props change. The blink is a UI timer (`CaretBlinkInterval`, 500 ms) that toggles it, rather than a render-thread animation that would draw every frame; typing restarts it solid.
 - **Selecting all on focus** (1.22). `SetFocused(true)` selects all while `SelectsAllOnFocus` is set; `Tapped` and `MousePressed` leave the selection of the press that focused the field, until the mouse has moved `MouseDragSlop` (4 DIPs) from it. A press that focuses finds its character before the focus changes the layout (a clear button that shows narrows the text box). Text longer than the field (a line, or an editor's lines) keeps its scroll position while the selection is the one focusing made, so the text does not move under the pointer. A numeric entry's engine does its own selecting, after it has put the plain number in the field, with the same flag (on by default); the character under the press is found after that, in the plain number.
 - **Shrink to fit** (1.22). `LayOutToFit`: a single line wider than the text box (with the caret) is laid out again at the largest font size that fits, in the labels' steps (`SkUiTextFit.Step`) and down to `MinimumFontScale`, so carets, hit-testing, selection and the proxies need nothing of their own; labels draw a base-size layout under a canvas scale instead, which here every one of those would have to undo. The fit is kept by text, style and box width. `Measure` reports the size at the field's own font size.
+- **Label and counter** (1.22, `SkUiTextFieldModel.Label.cs`): [FieldLabel.md](FieldLabel.md).
+- **The look outside of drawing.** `SkUiLook.Current` is a subtree's own look only while that subtree is measured or recorded, so the model keeps the look of its last measure or drawing (`Look`) for the geometry that presses, the caret and the input method ask for.
 - **Scrolling.** A single line scrolls horizontally to keep the caret in view (`KeepCaretInView`); the editor scrolls vertically. Wheel input goes to the field (`ISkUiWheelHandler`) while it can scroll, else to the scrollers around it.
 - **Keys.** `OnKeyDown` maps keys and modifiers per platform (⌘ / ⌥ on Apple, Ctrl elsewhere) to editor moves, deletions, clipboard and undo shortcuts, Return and Tab.
 - **Return.** Multiline: a line break. Otherwise `Completed`, then `ReturnType.Next` moves focus; a search bar on a phone gives focus up; iOS (not Mac Catalyst) gives focus up; Android hides the keyboard (MAUI's native fields' behavior).
@@ -158,7 +160,7 @@ Left open: device checks (a trailing button tapped while the keyboard is up on i
 - **Visual states.** `SkUiInputView.ChangeVisualState` after the common and focus groups, while enabled: `InvalidFocused` (focused; when no group has it, `Invalid`), `Invalid`, or `Valid`. A group of their own keeps the common states; `Invalid` in `CommonStates` replaces the field's common state while it has an error. Core nodes have no visual states.
 - **Screen readers.** `SkUiSemanticsTextField` carries `HasError` and the message; the tree puts the message first in the node's hint (VoiceOver's hint, Narrator's help text). Android reads no hint for text fields but the placeholder, so there an error is the `EditText`'s (`Error`, `ContentInvalid`; TalkBack says "error") and a helper text follows the placeholder in its hint text.
 
-Left open: Windows' `IsDataValidForForm` (Narrator does not say "invalid"); a character counter in the band (future extension 10); device checks with TalkBack, VoiceOver and Narrator.
+Left open: Windows' `IsDataValidForForm` (Narrator does not say "invalid"); device checks with TalkBack, VoiceOver and Narrator.
 
 ## Moving the caret by touch, magnifier (D15)
 
@@ -194,7 +196,7 @@ Not scheduled for 1.0; ordered from most to less important among ideas that fit 
 
 | # | Extension | Notes |
 | --- | --- | --- |
-| 1 | **Floating label** | Material 3 / Avalonia `UseFloatingPlaceholder`: label animates above the field when focused or non-empty; distinct from `Placeholder` |
+| 1 | **Floating label** | Material 3 / Avalonia `UseFloatingPlaceholder`: shipped in 1.22 as `Label` ([FieldLabel.md](FieldLabel.md)) |
 | 2 | **Autocomplete / typeahead** | Suggest / append modes; separate control on the entry engine + popup overlay, not a second editor |
 | 3 | **Numeric entry** | Shipped as D16, see [Numeric entry](#numeric-entry-d16) |
 | 4 | **Preset masks** | Phone, card spacing, IP, email presets on top of `SkUiMaskFormatter`; optional placeholders (`9`, `?`, `a`, `C`), a prompt character shown for empty slots, and a bindable value without literal characters (today `SkUiMaskFormatter.Unmask`) |
@@ -203,4 +205,4 @@ Not scheduled for 1.0; ordered from most to less important among ideas that fit 
 | 7 | **Custom edit / context menu** | Flutter `contextMenuBuilder`: app items alongside platform Cut / Copy / Paste |
 | 8 | **OTP-friendly defaults** | Single field with `AutofillHint.OneTimeCode`, numeric keyboard, non-secure entry; segmented OTP UI would be a separate control |
 | 9 | **Helper / supporting text** | Shipped with D10 as `HelperText` ([validation chrome](#validation-chrome-d10)) |
-| 10 | **Character counter** | Show `length / MaxLength` when `MaxLength` is set (Material 3 counter) |
+| 10 | **Character counter** | Shipped in 1.22 as `ShowsCharacterCount` ([FieldLabel.md](FieldLabel.md)) |

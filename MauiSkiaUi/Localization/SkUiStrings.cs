@@ -102,6 +102,24 @@ public class SkUiStrings
     /// <summary>A text field's clear button (<c>ClearButtonVisibility</c>, a search bar's) as screen readers read it, as iOS's. Default "Clear text".</summary>
     public virtual string ClearTextButtonText { get; set => Set(ref field, value); } = "Clear text";
 
+    /// <summary>
+    /// A text field's character counter (<c>ShowsCharacterCount</c>) with a <c>MaxLength</c> (1.22): a <c>string.Format</c> format with the
+    /// count as <c>{0}</c> and the limit as <c>{1}</c>. Default "{0} / {1}".
+    /// </summary>
+    public virtual string CharacterCountFormat { get; set => Set(ref field, value); } = "{0} / {1}";
+
+    /// <summary>
+    /// A text field's character counter with a <c>MaxLength</c> as screen readers read it (1.22): a <c>string.Format</c> format with the
+    /// count as <c>{0}</c> and the limit as <c>{1}</c>. Default "{0} of {1} characters".
+    /// </summary>
+    public virtual string CharacterCountOfMaximumText { get; set => Set(ref field, value); } = "{0} of {1} characters";
+
+    /// <summary>
+    /// A text field's character counter without a <c>MaxLength</c> as screen readers read it (1.22): a <c>string.Format</c> format with
+    /// the count as <c>{0}</c>. Default "{0} characters".
+    /// </summary>
+    public virtual string CharacterCountText { get; set => Set(ref field, value); } = "{0} characters";
+
     /// <summary>A password field's reveal button (<c>ShowsPasswordRevealButton</c>) as screen readers read it while the text is masked. Default "Show password".</summary>
     public virtual string ShowPasswordText { get; set => Set(ref field, value); } = "Show password";
 

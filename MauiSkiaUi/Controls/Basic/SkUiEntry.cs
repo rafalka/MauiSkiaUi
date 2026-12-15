@@ -60,6 +60,23 @@ public class SkUiEntry : SkUiInputView
         validateValue: (_, value) => Enum.IsDefined((ClearButtonVisibility)value),
         propertyChanged: (view, _, value) => ((SkUiEntry)view).Apply(model => model.ClearButtonVisibility = (ClearButtonVisibility)value));
 
+    /// <summary>Bindable property for <see cref="Label"/>.</summary>
+    public static readonly BindableProperty LabelProperty = BindableProperty.Create(nameof(Label), typeof(string), BindableDeclaringType, null,
+        propertyChanged: (view, _, value) => ((SkUiEntry)view).ApplyLabel(model => model.Label = (string?)value));
+
+    /// <summary>Bindable property for <see cref="LabelMode"/>.</summary>
+    public static readonly BindableProperty LabelModeProperty = BindableProperty.Create(nameof(LabelMode), typeof(SkUiFieldLabelMode), BindableDeclaringType, SkUiFieldLabelMode.Auto,
+        validateValue: SkUiValidate.Defined<SkUiFieldLabelMode>,
+        propertyChanged: (view, _, value) => ((SkUiEntry)view).ApplyLabel(model => model.LabelMode = (SkUiFieldLabelMode)value));
+
+    /// <summary>Bindable property for <see cref="LabelColor"/>.</summary>
+    public static readonly BindableProperty LabelColorProperty = BindableProperty.Create(nameof(LabelColor), typeof(Color), BindableDeclaringType, null,
+        propertyChanged: (view, _, value) => ((SkUiEntry)view).Apply(model => model.LabelColor = (Color?)value));
+
+    /// <summary>Bindable property for <see cref="ShowsCharacterCount"/>.</summary>
+    public static readonly BindableProperty ShowsCharacterCountProperty = BindableProperty.Create(nameof(ShowsCharacterCount), typeof(bool), BindableDeclaringType, false,
+        propertyChanged: (view, _, value) => ((SkUiEntry)view).ApplyMessage(model => model.ShowsCharacterCount = (bool)value));
+
     // ShrinkToFit and MinimumFontScale repaint only: neither changes the measured size, as the field asks for its text's own size either way.
 
     /// <summary>Bindable property for <see cref="ShrinkToFit"/>.</summary>
@@ -109,6 +126,30 @@ public class SkUiEntry : SkUiInputView
     public ClearButtonVisibility ClearButtonVisibility { get => (ClearButtonVisibility)GetValue(ClearButtonVisibilityProperty); set => SetValue(ClearButtonVisibilityProperty, value); }
 
     /// <summary>
+    /// The field's name, drawn in it (SkiaUi, 1.22; Material's floating label): in the value's place while the field is empty and not
+    /// focused, else smaller above the value (on the top border of an outlined field). <see cref="SkUiInputView.Placeholder"/> shows
+    /// once the label has moved up. The field keeps its height as the label moves; screen readers read it as the field's name.
+    /// <c>null</c> (default) or empty: none.
+    /// </summary>
+    public string? Label { get => (string?)GetValue(LabelProperty); set => SetValue(LabelProperty, value); }
+
+    /// <summary>When <see cref="Label"/> is raised (SkiaUi): while focused or with text (<see cref="SkUiFieldLabelMode.Auto"/>, default), or always.</summary>
+    public SkUiFieldLabelMode LabelMode { get => (SkUiFieldLabelMode)GetValue(LabelModeProperty); set => SetValue(LabelModeProperty, value); }
+
+    /// <summary>
+    /// The color of <see cref="Label"/> (SkiaUi); <c>null</c> (default): the color scheme's muted color, its accent color while
+    /// focused. An invalid field's label has the error color.
+    /// </summary>
+    public Color? LabelColor { get => (Color?)GetValue(LabelColorProperty); set => SetValue(LabelColorProperty, value); }
+
+    /// <summary>
+    /// Whether the number of characters is drawn under the field at its end (SkiaUi; default <c>false</c>), beside its message:
+    /// "12", or "12 / 100" with a <see cref="SkUiInputView.MaxLength"/>. It counts what the limit counts, UTF-16 units (an emoji is
+    /// two or more).
+    /// </summary>
+    public bool ShowsCharacterCount { get => (bool)GetValue(ShowsCharacterCountProperty); set => SetValue(ShowsCharacterCountProperty, value); }
+
+    /// <summary>
     /// Makes text wider than the field smaller, down to <see cref="MinimumFontScale"/>, instead of scrolling it (SkiaUi, as the
     /// labels' <see cref="SkUiLabel.ShrinkToFit"/>; iOS's <c>AdjustsFontSizeToFitWidth</c>). Default <c>false</c>. It follows the
     /// text as the user types; text too long also at the smallest size scrolls there. The field keeps its height, and the
@@ -148,6 +189,18 @@ public class SkUiEntry : SkUiInputView
 
     /// <summary>Sets <see cref="ClearButtonVisibility"/>.</summary>
     public SkUiEntry SetClearButtonVisibility(ClearButtonVisibility value) { ThrowIfUndefined(value); ClearButtonVisibility = value; return this; }
+
+    /// <summary>Sets <see cref="Label"/>.</summary>
+    public SkUiEntry SetLabel(string? value) { Label = value; return this; }
+
+    /// <summary>Sets <see cref="LabelMode"/>.</summary>
+    public SkUiEntry SetLabelMode(SkUiFieldLabelMode value) { SkUiValidate.ThrowIfNotDefined(value, nameof(value)); LabelMode = value; return this; }
+
+    /// <summary>Sets <see cref="LabelColor"/>.</summary>
+    public SkUiEntry SetLabelColor(Color? value) { LabelColor = value; return this; }
+
+    /// <summary>Sets <see cref="ShowsCharacterCount"/>.</summary>
+    public SkUiEntry SetShowsCharacterCount(bool value) { ShowsCharacterCount = value; return this; }
 
     /// <summary>Sets <see cref="ShrinkToFit"/>.</summary>
     public SkUiEntry SetShrinkToFit(bool value) { ShrinkToFit = value; return this; }

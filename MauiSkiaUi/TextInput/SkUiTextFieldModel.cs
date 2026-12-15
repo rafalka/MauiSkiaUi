@@ -64,10 +64,19 @@ internal interface ISkUiTextFieldOwner : ISkUiTransitionHost
 /// the input client the platform's text input talks to (<see cref="ISkUiTextInputClient"/>). The controls hold the properties
 /// of their layer and copy the values here.
 /// </summary>
-internal sealed class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTextEditorOwner, ISkUiTextEditGeometry
+internal sealed partial class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTextEditorOwner, ISkUiTextEditGeometry
 {
     /// <summary>The font size of fields that set none: the look's, as SkiaUi's labels and pickers.</summary>
     internal static double DefaultFontSize => SkUiLook.Current.DefaultFontSize;
+
+    // The look of the last measure or drawing.
+    private SkUiLook? _look;
+
+    /// <summary>
+    /// The look the field is measured and drawn with. <see cref="SkUiLook.Current"/> is a subtree's own look only while that runs, and
+    /// presses, the caret and the input method ask for the field's geometry outside of it.
+    /// </summary>
+    private SkUiLook Look => _look ?? SkUiLook.Current;
 
     // A caret this close to the text box's edge counts as inside it (scrolling keeps it in view).
     private const float ScrollMargin = 1;
@@ -145,7 +154,7 @@ internal sealed class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTextEditor
     /// <summary>The font size set on the control, or NaN for the look's (<see cref="EffectiveFontSize"/>).</summary>
     public double FontSize = double.NaN;
 
-    /// <summary>The font size to lay text out with: <see cref="FontSize"/>, or the look's.</summary>
+    /// <summary>The control's font size as it reads: <see cref="FontSize"/>, or the look's.</summary>
     public double EffectiveFontSize => SkUiLook.FontSizeOrDefault(FontSize);
     public FontAttributes FontAttributes;
     public bool FontAutoScalingEnabled = true;
@@ -300,6 +309,8 @@ internal sealed class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTextEditor
     public string? SetMaxLength(int value)
     {
         Editor.MaxLength = value;
+        if (ShowsCharacterCount)
+            MessageChanged();
         var shown = Cut(Editor.Text);
         return shown == Editor.Text ? null : shown;
     }
@@ -389,6 +400,8 @@ internal sealed class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTextEditor
         _layoutDirty = true;
         _placeholderLayout?.Invalidate();
         _messageLayout?.Invalidate();
+        _label?.Layout.Invalidate();
+        _counter?.Layout.Invalidate();
         Steps?.InvalidateLayout();
         _owner.InvalidateMeasure();
         _owner.InvalidatePaint();
@@ -404,6 +417,7 @@ internal sealed class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTextEditor
     {
         // The layout keeps its lines until told: its key is the style and width, not the text.
         _messageLayout?.Invalidate();
+        _counter?.Layout.Invalidate();
         _owner.InvalidateMeasure();
         _owner.InvalidatePaint();
         _owner.InvalidateSemantics();
@@ -431,7 +445,7 @@ internal sealed class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTextEditor
 
     #region Text and geometry
 
-    private SkUiTextStyle TextStyle => new(SkUiTypefaces.Resolve(FontFamily, FontAttributes), SkUiFontScaling.ScaleFontSize(EffectiveFontSize, FontAutoScalingEnabled),
+    private SkUiTextStyle TextStyle => new(SkUiTypefaces.Resolve(FontFamily, FontAttributes), SkUiFontScaling.ScaleFontSize(double.IsNaN(FontSize) ? Look.DefaultFontSize : FontSize, FontAutoScalingEnabled),
         LineBreakMode.WordWrap, null, -1, -1, CharacterSpacing, _owner.TextDirection, SkUiTextRendering.Default, FontAttributes,
         Features: SkUiFontFeatures.OrNull(FontFeatures));
 
@@ -485,8 +499,8 @@ internal sealed class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTextEditor
     {
         get
         {
-            var look = SkUiLook.Current;
-            var padding = Padding ?? look.TextFieldPadding;
+            var look = Look;
+            var padding = EffectivePadding;
             var rightToLeft = _owner.IsRightToLeft;
             var spacing = (float)look.TextFieldAdornmentSpacing;
             var leading = (float)LeadingSize.Width;
@@ -508,12 +522,14 @@ internal sealed class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTextEditor
     {
         get
         {
-            var padding = Padding ?? SkUiLook.Current.TextFieldPadding;
+            var padding = EffectivePadding;
             var row = Row;
-            var (top, bottom) = BarRoom;
+            var (barTop, bottom) = BarRoom;
+            // A label on the border reaches into the field by its lower half; one inside has its line above the value.
+            var top = Math.Max(padding.Top, LabelRoomAbove) + LabelRoomInside + barTop;
             return _owner.IsRightToLeft
-                ? new Thickness(row.End, padding.Top + top, row.Start, padding.Bottom + bottom)
-                : new Thickness(row.Start, padding.Top + top, row.End, padding.Bottom + bottom);
+                ? new Thickness(row.End, top, row.Start, padding.Bottom + bottom)
+                : new Thickness(row.Start, top, row.End, padding.Bottom + bottom);
         }
     }
 
@@ -581,8 +597,8 @@ internal sealed class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTextEditor
     }
 
     /// <summary>
-    /// The field's rectangle in a node of the given size: <see cref="FieldArea"/>, else the node above the message (the whole node
-    /// without one). A node too short for the field and its message (a fixed height) keeps the field at its own height and the
+    /// The field's rectangle in a node of the given size: <see cref="FieldArea"/>, else the node above the message and under the
+    /// upper half of a label on the border (the whole node without either). A node too short for the field and its message (a fixed height) keeps the field at its own height and the
     /// message hangs below the node (<see cref="GetOverflow"/>).
     /// </summary>
     private SKRect Area(float width, float height)
@@ -590,8 +606,10 @@ internal sealed class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTextEditor
         if (FieldArea is { } area)
             return area;
         var message = MessageHeight(width);
-        return message <= 0 ? new SKRect(0, 0, width, height)
-            : new SKRect(0, 0, width, Math.Min(height, Math.Max(height - message, _fieldHeight)));
+        var bottom = message <= 0 ? height : Math.Min(height, Math.Max(height - message, _fieldHeight));
+        // A field too short for both keeps the value's line; the label gets what is left.
+        var top = LabelRoomAbove is > 0 and var label ? Math.Clamp(bottom - LineHeight, 0, label) : 0;
+        return new SKRect(0, top, width, bottom);
     }
 
     /// <summary>
@@ -602,23 +620,47 @@ internal sealed class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTextEditor
 
     /// <summary>The message's text: the field's font family at the look's message size, wrapped.</summary>
     private SkUiTextStyle MessageStyle => new(SkUiTypefaces.Resolve(FontFamily),
-        SkUiFontScaling.ScaleFontSize(SkUiLook.Current.TextFieldMessageFontSize, FontAutoScalingEnabled), Direction: _owner.TextDirection);
+        SkUiFontScaling.ScaleFontSize(Look.TextFieldMessageFontSize, FontAutoScalingEnabled), Direction: _owner.TextDirection);
 
-    /// <summary>The message's padding in its band: the field's horizontal padding (start and end), the look's spacing above it.</summary>
+    /// <summary>The padding of the message's band: the field's horizontal padding (start and end), the look's spacing above it.</summary>
+    private Thickness MessageSides
+    {
+        get
+        {
+            var padding = EffectivePadding;
+            var (left, right) = _owner.IsRightToLeft ? (padding.Right, padding.Left) : (padding.Left, padding.Right);
+            return new Thickness(left, Look.TextFieldMessageSpacing, right, 0);
+        }
+    }
+
+    /// <summary>The message's padding in its band (<see cref="MessageSides"/>), with the counter's room at the end side.</summary>
     private Thickness MessagePadding
     {
         get
         {
-            var look = SkUiLook.Current;
-            var padding = Padding ?? look.TextFieldPadding;
-            var (left, right) = _owner.IsRightToLeft ? (padding.Right, padding.Left) : (padding.Left, padding.Right);
-            return new Thickness(left, look.TextFieldMessageSpacing, right, 0);
+            var padding = MessageSides;
+            if (!ShowsCharacterCount)
+                return padding;
+            var counter = CounterSize.Width + Look.TextFieldAdornmentSpacing;
+            return _owner.IsRightToLeft
+                ? new Thickness(padding.Left + counter, padding.Top, padding.Right, 0)
+                : new Thickness(padding.Left, padding.Top, padding.Right + counter, 0);
         }
     }
 
     /// <summary>The height of the message's band under the field (its spacing and wrapped lines) in a node <paramref name="width"/> DIPs wide; 0 without one.</summary>
-    private float MessageHeight(float width) =>
-        FieldArea is null && Message is { } message ? (float)MessageLayout.Measure(message, MessageStyle, MessagePadding, width).Height : 0;
+    private float MessageHeight(float width) => HasMessageBand ? (float)MeasureMessageBand(width).Height : 0;
+
+    /// <summary>The message's band: the message's wrapped lines with the counter beside them, or the counter alone.</summary>
+    private Size MeasureMessageBand(double width)
+    {
+        var message = Message is { } text ? MessageLayout.Measure(text, MessageStyle, MessagePadding, width) : new Size();
+        if (!ShowsCharacterCount)
+            return message;
+        var sides = MessageSides;
+        var counter = CounterSize;
+        return new Size(Math.Max(message.Width, counter.Width + sides.HorizontalThickness), Math.Max(message.Height, counter.Height + sides.Top));
+    }
 
     /// <summary>The stretch from <paramref name="from"/> to <paramref name="to"/> DIPs past the area's start side (its left, or its right in right-to-left).</summary>
     private SKRect FromStart(SKRect area, float from, float to, float top, float bottom) => _owner.IsRightToLeft
@@ -653,9 +695,10 @@ internal sealed class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTextEditor
     /// <summary>Where an adornment <paramref name="height"/> DIPs tall sits: aligned with the text box as the text is, inside the area.</summary>
     private (float Top, float Bottom) AdornmentBand(SKRect area, double height)
     {
-        var padding = Padding ?? SkUiLook.Current.TextFieldPadding;
+        var padding = EffectivePadding;
         var size = (float)Math.Min(height, area.Height);
-        var top = area.Top + (float)padding.Top;
+        // Beside an editor's first line; a single-line field's are centered in the whole field, also with a label inside it.
+        var top = area.Top + (float)Math.Max(padding.Top, LabelRoomAbove) + (IsMultiline ? LabelRoomInside : 0);
         var bottom = Math.Max(top, area.Bottom - (float)padding.Bottom);
         var y = VerticalTextAlignment switch
         {
@@ -674,7 +717,15 @@ internal sealed class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTextEditor
         var inset = Inset;
         var left = area.Left + (float)inset.Left;
         var top = area.Top + (float)inset.Top;
-        return new SKRect(left, top, Math.Max(left, area.Right - (float)inset.Right), Math.Max(top, area.Bottom - (float)inset.Bottom));
+        var bottom = area.Bottom - (float)inset.Bottom;
+        if (LabelRoomInside is > 0 and var label && bottom - top < LineHeight)
+        {
+            // Too short for the label and the value (a fixed height): the value's line takes the padding below it, then the label's room.
+            var (_, barBottom) = BarRoom;
+            bottom = Math.Min(top + LineHeight, area.Bottom - barBottom);
+            top = Math.Max(top - label - (float)EffectivePadding.Top, Math.Min(top, bottom - LineHeight));
+        }
+        return new SKRect(left, top, Math.Max(left, area.Right - (float)inset.Right), Math.Max(top, bottom));
     }
 
     /// <summary>The clear button's room at the end side of the field, inside the trailing view and the reveal button.</summary>
@@ -683,7 +734,7 @@ internal sealed class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTextEditor
         var area = RowArea(Area(width, height));
         var row = Row;
         var from = row.EndButtons + row.EndPadding + row.Trailing + row.Reveal;
-        return FromEnd(area, from, from + (float)SkUiLook.Current.TextFieldClearButtonWidth, area.Top, area.Bottom);
+        return FromEnd(area, from, from + (float)Look.TextFieldClearButtonWidth, area.Top, area.Bottom);
     }
 
     /// <summary>A password's reveal button room at the end side of the field, inside the trailing view.</summary>
@@ -701,13 +752,16 @@ internal sealed class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTextEditor
         var area = RowArea(Area(width, height));
         var row = Row;
         var from = row.StartButtons + row.StartPadding;
-        return FromStart(area, from, from + (float)SkUiLook.Current.SearchIconWidth, area.Top, area.Bottom);
+        return FromStart(area, from, from + (float)Look.SearchIconWidth, area.Top, area.Bottom);
     }
 
     private SkUiTextLayout PlaceholderLayout => _placeholderLayout ??= new SkUiTextLayout(_owner);
 
     /// <summary>Whether the placeholder's and the message's layouts were made (tests: a field without either makes none).</summary>
     internal (bool Placeholder, bool Message) HasLayouts => (_placeholderLayout is not null, _messageLayout is not null);
+
+    /// <summary>Whether the label's and the counter's layouts were made (tests: a field without either makes none).</summary>
+    internal (bool Label, bool Counter) HasLabelLayouts => (_label is not null, _counter is not null);
 
     private SkUiTextLayout MessageLayout => _messageLayout ??= new SkUiTextLayout(_owner);
 
@@ -798,7 +852,7 @@ internal sealed class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTextEditor
         fit.MinimumScale = MinimumFontScale;
         fit.NaturalSize = new Size(_layout.Width, _layout.Height);
         fit.FontSize = style.FontSize;
-        var room = boxWidth - SkUiLook.Current.CaretWidth;
+        var room = boxWidth - Look.CaretWidth;
         // No room yet (not arranged): nothing to fit to.
         if (room <= 0 || LineExtent <= room + SkUiTextLayout.FitTolerance)
             return;
@@ -852,6 +906,7 @@ internal sealed class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTextEditor
     /// </summary>
     public Size Measure(double widthConstraint, double heightConstraint)
     {
+        _look = SkUiLook.Current;
         var inset = Inset;
         var available = Math.Max(0, widthConstraint - inset.HorizontalThickness);
         EnsureLayout(double.IsFinite(available) ? (float)available : float.PositiveInfinity);
@@ -865,18 +920,22 @@ internal sealed class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTextEditor
             width = Math.Max(width, placeholder.Width);
             height = Math.Max(height, placeholder.Height);
         }
+        if (HasLabel)
+            width = Math.Max(width, LabelSize.Width);
         // Room for the caret at the end of the text.
-        width += SkUiLook.Current.CaretWidth;
+        width += Look.CaretWidth;
         var size = new Size(Math.Min(widthConstraint, width + inset.HorizontalThickness),
             Math.Max(height + inset.VerticalThickness, Math.Max(LeadingSize.Height, TrailingSize.Height)));
         if (!HasExplicitMinimumHeight)
-            size.Height = Math.Max(size.Height, SkUiLook.Current.DefaultTextFieldMinimumHeight);
+            size.Height = Math.Max(size.Height, Look.DefaultTextFieldMinimumHeight);
+        // A label on the border: its upper half is above the field's own height.
+        size.Height += LabelRoomAbove;
         _fieldHeight = (float)size.Height;
-        if (FieldArea is not null || Message is not { } message)
+        if (!HasMessageBand)
             return size;
         // The message under the field, wrapped at the width the field may take: the field is at least as wide as the message's
         // longest line, so the lines drawn at the arranged width are never more than the lines measured here.
-        var band = MessageLayout.Measure(message, MessageStyle, MessagePadding, widthConstraint);
+        var band = MeasureMessageBand(widthConstraint);
         return new Size(Math.Min(widthConstraint, Math.Max(size.Width, band.Width)), size.Height + band.Height);
     }
 
@@ -915,7 +974,7 @@ internal sealed class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTextEditor
         if (_layout.Lines.Count == 0)
             return;
         var caret = _layout.CaretRect(ToDisplay(Editor.Caret), Editor.CaretUpstream);
-        var caretWidth = (float)SkUiLook.Current.CaretWidth;
+        var caretWidth = (float)Look.CaretWidth;
         _selectedByFocus &= Editor.HasSelection && Editor.SelectionStart == 0 && Editor.SelectionEnd == Editor.Text.Length;
         if (!IsMultiline)
         {
@@ -967,13 +1026,17 @@ internal sealed class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTextEditor
     /// <summary>Draws the field: the look's chrome, then (clipped to the text box) the selection, the text or placeholder and the composition's underline, then the clear button.</summary>
     public void Draw(SKCanvas canvas, float width, float height)
     {
+        _look = SkUiLook.Current;
         var foreground = ToSkColor(TextColor ?? SkUiColors.DefaultForeground);
         var chrome = Chrome.ToPaint();
+        var area = Area(width, height);
+        var box = TextBox(width, height);
         // A search bar with a field style of its own: that text field's chrome, then the search field's icon only.
         if (!IsSearch || FieldStyle != SkUiTextFieldStyle.Default)
-            SkUiLook.Current.DrawTextField(canvas, new SkUiTextFieldPaint
+            Look.DrawTextField(canvas, new SkUiTextFieldPaint
             {
-                Bounds = Area(width, height),
+                Bounds = area,
+                LabelGap = LabelGap(area, box),
                 Accent = ToSkColor(SkUiColors.Accent),
                 Border = ToSkColor(SkUiColors.Muted),
                 Foreground = foreground,
@@ -989,9 +1052,9 @@ internal sealed class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTextEditor
                 Chrome = chrome
             });
         if (IsSearch)
-            SkUiLook.Current.DrawSearchField(canvas, new SkUiSearchFieldPaint
+            Look.DrawSearchField(canvas, new SkUiSearchFieldPaint
             {
-                Bounds = Area(width, height),
+                Bounds = area,
                 IconBounds = SearchIconBounds(width, height),
                 Accent = ToSkColor(SkUiColors.Accent),
                 Fill = ToSkColor(SkUiColors.Muted),
@@ -1008,9 +1071,8 @@ internal sealed class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTextEditor
         if (Steps is { HasButtons: true } steps)
         {
             var (decrement, increment) = StepButtonBounds(width, height);
-            steps.Draw(canvas, Area(width, height), decrement, increment, ToSkColor(SkUiColors.Muted), foreground, IsEnabled, _owner.IsRightToLeft);
+            steps.Draw(canvas, area, decrement, increment, ToSkColor(SkUiColors.Muted), foreground, IsEnabled, _owner.IsRightToLeft);
         }
-        var box = TextBox(width, height);
         EnsureLayout(box.Width);
         KeepCaretInView(box);
         var origin = TextOrigin(box);
@@ -1021,16 +1083,16 @@ internal sealed class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTextEditor
         {
             _rects.Clear();
             _layout.AddRangeRects(ToDisplay(Editor.SelectionStart), ToDisplay(Editor.SelectionEnd), _rects);
-            paint.Color = ToSkColor(SelectionColor ?? SkUiLook.Current.DefaultSelectionColor);
+            paint.Color = ToSkColor(SelectionColor ?? Look.DefaultSelectionColor);
             foreach (var rect in _rects)
                 canvas.DrawRect(rect.Left + origin.X, rect.Top + origin.Y, rect.Width, rect.Height, paint);
         }
         if (Editor.Text.Length == 0)
         {
-            if (!string.IsNullOrEmpty(Placeholder))
+            if (!string.IsNullOrEmpty(Placeholder) && PlaceholderOpacity is > 0 and var opacity)
             {
                 var color = ToSkColor(PlaceholderColor ?? SkUiColors.Muted);
-                paint.Color = IsEnabled ? color : color.WithAlpha((byte)(color.Alpha * 0.5f));
+                paint.Color = color.WithAlpha((byte)(color.Alpha * (IsEnabled ? opacity : opacity * 0.5f)));
                 // Aligned by its own height: its font (PlaceholderFontFamily / PlaceholderFontAttributes) may have taller or
                 // shorter lines than the empty value line a single-line origin is aligned by.
                 var placeholderHeight = PlaceholderHeight(box);
@@ -1048,28 +1110,33 @@ internal sealed class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTextEditor
                 DrawComposition(canvas, origin, paint);
         }
         canvas.Restore();
+        DrawLabel(canvas, area, box, paint);
         if (HandlesShown)
             DrawHandles(canvas, width, height);
         else if (InsertionHandleShown)
             DrawInsertionHandle(canvas, width, height);
         if (RevealButtonShown)
-            SkUiLook.Current.DrawTextFieldPasswordRevealButton(canvas, new SkUiPasswordRevealButtonPaint(RevealButtonBounds(width, height),
+            Look.DrawTextFieldPasswordRevealButton(canvas, new SkUiPasswordRevealButtonPaint(RevealButtonBounds(width, height),
                 ToSkColor(SkUiColors.Muted), IsPasswordRevealed, _revealPressed, IsEnabled));
         if (ClearButtonShown)
-            SkUiLook.Current.DrawTextFieldClearButton(canvas, new SkUiClearButtonPaint(ClearButtonBounds(width, height), ToSkColor(ClearButtonColor ?? SkUiColors.Muted),
+            Look.DrawTextFieldClearButton(canvas, new SkUiClearButtonPaint(ClearButtonBounds(width, height), ToSkColor(ClearButtonColor ?? SkUiColors.Muted),
                 ToSkColor(SkUiColors.DefaultBackground), _clearPressed, IsEnabled));
         DrawMessage(canvas, width, height, paint);
     }
 
-    /// <summary>The message under the field: the error color (<see cref="ErrorColor"/>) with an error (also for helper text), else the muted color; dimmed when disabled.</summary>
+    /// <summary>The message under the field and the counter at its end: the error color (<see cref="ErrorColor"/>) with an error (also for helper text), else the muted color; dimmed when disabled.</summary>
     private void DrawMessage(SKCanvas canvas, float width, float height, SKPaint paint)
     {
-        if (FieldArea is not null || Message is not { } message)
+        if (!HasMessageBand)
             return;
         var color = ToSkColor(HasError ? ErrorColor ?? SkUiColors.Error : SkUiColors.Muted);
         paint.Color = IsEnabled ? color : color.WithAlpha((byte)(color.Alpha * 0.5f));
         var padding = MessagePadding;
         var top = Area(width, height).Bottom;
+        if (ShowsCharacterCount)
+            DrawCounter(canvas, width, top + (float)padding.Top, paint);
+        if (Message is not { } message)
+            return;
         MessageLayout.Draw(canvas, message, MessageStyle, new Thickness(padding.Left, top + padding.Top, padding.Right, 0), width, height,
             TextAlignment.Start, TextAlignment.Start, paint);
     }
@@ -1088,7 +1155,7 @@ internal sealed class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTextEditor
     internal SKRect? GetOverflow(float width, float height)
     {
         var bounds = new SKRect(0, 0, width, height);
-        var look = SkUiLook.Current;
+        var look = Look;
         if (HandlesShown)
         {
             var (start, end) = HandleEdges(width, height);
@@ -1098,7 +1165,7 @@ internal sealed class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTextEditor
         {
             bounds = look.GetTextInsertionHandleBounds(CaretEdge(width, height));
         }
-        if (FieldArea is null && MessageHeight(width) is > 0 and var message)
+        if (MessageHeight(width) is > 0 and var message)
             bounds.Bottom = Math.Max(bounds.Bottom, Area(width, height).Bottom + message);
         var overflow = new SKRect(Math.Max(0, -bounds.Left), Math.Max(0, -bounds.Top), Math.Max(0, bounds.Right - width), Math.Max(0, bounds.Bottom - height));
         return overflow is { Left: <= 0, Top: <= 0, Right: <= 0, Bottom: <= 0 } ? null : overflow;
@@ -1161,19 +1228,19 @@ internal sealed class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTextEditor
     private void DrawHandles(SKCanvas canvas, float width, float height)
     {
         var (start, end) = HandleEdges(width, height);
-        var color = ToSkColor(CaretColor ?? SkUiLook.Current.DefaultCaretColor);
+        var color = ToSkColor(CaretColor ?? Look.DefaultCaretColor);
         if (InView(start, width, height))
-            SkUiLook.Current.DrawTextSelectionHandle(canvas, new SkUiTextSelectionHandlePaint { Edge = start, IsStart = true, Color = color });
+            Look.DrawTextSelectionHandle(canvas, new SkUiTextSelectionHandlePaint { Edge = start, IsStart = true, Color = color });
         if (InView(end, width, height))
-            SkUiLook.Current.DrawTextSelectionHandle(canvas, new SkUiTextSelectionHandlePaint { Edge = end, IsStart = false, Color = color });
+            Look.DrawTextSelectionHandle(canvas, new SkUiTextSelectionHandlePaint { Edge = end, IsStart = false, Color = color });
     }
 
     private void DrawInsertionHandle(SKCanvas canvas, float width, float height)
     {
         var caret = CaretEdge(width, height);
         if (InView(caret, width, height))
-            SkUiLook.Current.DrawTextInsertionHandle(canvas,
-                new SkUiTextInsertionHandlePaint { Caret = caret, Color = ToSkColor(CaretColor ?? SkUiLook.Current.DefaultCaretColor) });
+            Look.DrawTextInsertionHandle(canvas,
+                new SkUiTextInsertionHandlePaint { Caret = caret, Color = ToSkColor(CaretColor ?? Look.DefaultCaretColor) });
     }
 
     /// <summary>
@@ -1183,7 +1250,7 @@ internal sealed class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTextEditor
     internal int HandleAt(Point local)
     {
         var (width, height) = Size;
-        var look = SkUiLook.Current;
+        var look = Look;
         var radius = look.TextSelectionHandleTouchRadius;
         if (HandlesShown)
         {
@@ -1208,11 +1275,11 @@ internal sealed class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTextEditor
     /// </summary>
     internal bool GrabsCaret(Point local)
     {
-        if (SkUiLook.Current.ShowsTextInsertionHandle || !_owner.IsFocused || Editor.HasSelection || Editor.IsReadOnly || !IsEnabled)
+        if (Look.ShowsTextInsertionHandle || !_owner.IsFocused || Editor.HasSelection || Editor.IsReadOnly || !IsEnabled)
             return false;
         var (width, height) = Size;
         var caret = CaretEdge(width, height);
-        return InView(caret, width, height) && Distance(caret, local) <= SkUiLook.Current.TextSelectionHandleTouchRadius / 2;
+        return InView(caret, width, height) && Distance(caret, local) <= Look.TextSelectionHandleTouchRadius / 2;
     }
 
     /// <summary><see cref="HandleAt"/>'s value for the caret.</summary>
@@ -1304,7 +1371,7 @@ internal sealed class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTextEditor
     /// <summary>Shows the insertion handle (where the look has one) and starts its timeout.</summary>
     private void ShowInsertionHandle()
     {
-        var look = SkUiLook.Current;
+        var look = Look;
         if (!look.ShowsTextInsertionHandle || Editor.IsReadOnly)
             return;
         _insertionHandleTimer?.Dispose();
@@ -1459,7 +1526,7 @@ internal sealed class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTextEditor
         EnsureLayout(box.Width);
         KeepCaretInView(box);
         var origin = TextOrigin(box);
-        var look = SkUiLook.Current;
+        var look = Look;
         var caretWidth = (float)look.CaretWidth;
         var caret = _layout.CaretRect(ToDisplay(Editor.Caret), Editor.CaretUpstream);
         // Centered on the caret position, kept inside the box at its edges.
@@ -1478,6 +1545,8 @@ internal sealed class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTextEditor
         _layout.Release();
         _placeholderLayout?.Release();
         _messageLayout?.Release();
+        _label?.Layout.Release();
+        _counter?.Layout.Release();
         Steps?.ReleaseDrawingResources();
         _layoutDirty = true;
         _caret.Forget();
@@ -1503,6 +1572,7 @@ internal sealed class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTextEditor
     {
         if (Math.Abs(_focus.Target - (focused ? 1f : 0f)) > 0)
             _focus.AnimateTo(focused ? 1f : 0f, SkUiTransitionKind.FieldFocus);
+        MoveLabel();
         if (focused)
         {
             RestartBlink();
@@ -1546,7 +1616,7 @@ internal sealed class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTextEditor
         _caretShown = true;
         if (changed)
             _owner.InvalidateCaret();
-        var interval = SkUiLook.Current.CaretBlinkInterval;
+        var interval = Look.CaretBlinkInterval;
         if (_owner.IsFocused && interval > TimeSpan.Zero)
             _blink = SkUiGestureSettings.Schedule(interval, Blink);
     }
@@ -1559,7 +1629,7 @@ internal sealed class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTextEditor
         // A finger moving the caret: it stays solid, as native carets do.
         _caretShown = !_caretShown || _draggedHandle == CaretHandle;
         _owner.InvalidateCaret();
-        var interval = SkUiLook.Current.CaretBlinkInterval;
+        var interval = Look.CaretBlinkInterval;
         if (interval > TimeSpan.Zero)
             _blink = SkUiGestureSettings.Schedule(interval, Blink);
     }
@@ -1585,8 +1655,13 @@ internal sealed class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTextEditor
         HideEditMenu();
         HideInsertionHandle();
         _layoutDirty = true;
+        MoveLabel();
+        CountChanged();
         if (byUser)
+        {
             _owner.TextEdited(Editor.Text);
+            AnnounceLimit(oldText.Length);
+        }
         if (_fromInput == 0)
             _proxy?.StateChanged(this, textChanged: true);
         AutofillHost?.TextChanged(this);
@@ -1801,10 +1876,14 @@ internal sealed class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTextEditor
     {
         if (!IsEnabled || _owner.AdornmentTakesPointer(local) || Steps?.ButtonAt(local) is -1 or 1)
             return false;
-        if (FieldArea is null && Message is null)
+        if (!HasMessageBand && FieldArea is null)
             return true;
         var (width, height) = Size;
-        return Area(width, height).Contains((float)local.X, (float)local.Y);
+        var area = Area(width, height);
+        // The raised label's upper half is the field's too.
+        if (FieldArea is null)
+            area.Top = 0;
+        return area.Contains((float)local.X, (float)local.Y);
     }
 
     /// <summary>
@@ -1813,7 +1892,7 @@ internal sealed class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTextEditor
     /// </summary>
     internal bool HitsOverflowMessage(Point local)
     {
-        if (FieldArea is not null || Message is null)
+        if (!HasMessageBand)
             return false;
         var (width, height) = Size;
         var message = MessageHeight(width);
@@ -2130,18 +2209,20 @@ internal sealed class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTextEditor
     #region Screen readers
 
     /// <summary>
-    /// An editable text field: the placeholder as its name, the text (bullets for a password, unless revealed) as its value, the
-    /// message under it (helper or error text) read after them, whether its input is invalid, and its clear and reveal buttons.
+    /// An editable text field: its label as its name (the placeholder a hint while it shows), else the placeholder; the text (bullets for a password, unless revealed) as its value, the
+    /// message under it (helper or error text) and the character count read after them, whether its input is invalid, and its clear and reveal buttons.
     /// </summary>
     public void PopulateSemantics(SkUiSemanticsInfo info)
     {
         info.Role = SkUiSemanticsRole.TextField;
-        info.Text = Placeholder;
+        info.Text = HasLabel ? Label : Placeholder;
+        var placeholder = HasLabel && Editor.Text.Length == 0 && RaisesLabel ? Placeholder : null;
+        info.Hint = placeholder; // an app's own hint replaces it
         info.Value = Masks ? new string('•', ToDisplayIndex(Editor.Text.Length)) : Editor.Text;
         info.IsEnabled &= IsEnabled;
         info.Actions |= SkUiSemanticsActions.Activate;
         var (start, end) = Masks ? (ToDisplayIndex(Editor.SelectionStart), ToDisplayIndex(Editor.SelectionEnd)) : (Editor.SelectionStart, Editor.SelectionEnd);
-        info.TextField = new SkUiSemanticsTextField(start, end, Masks, Editor.IsReadOnly, IsMultiline, HasError, Message);
+        info.TextField = new SkUiSemanticsTextField(start, end, Masks, Editor.IsReadOnly, IsMultiline, HasError, Message, SpokenCount, placeholder);
         Steps?.PopulateSemantics(info);
         if (ClearButtonShown)
         {
@@ -2256,7 +2337,7 @@ internal sealed class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTextEditor
         _proxy = proxy;
     }
 
-    string? ISkUiTextInputClient.Placeholder => Placeholder;
+    string? ISkUiTextInputClient.Placeholder => HasLabel ? Label : Placeholder;
 
     /// <summary>The platform's autofill that knows the field (Android), or <c>null</c>.</summary>
     public ISkUiAutofillHost? AutofillHost { get; set; }

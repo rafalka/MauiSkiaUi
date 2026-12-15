@@ -116,12 +116,18 @@ public sealed class AutoCompleteSheetTests : IDisposable
             control.SelectsAllOnFocus = true;
             control.ShrinkToFit = true;
             control.MinimumFontScale = 0.7;
+            control.Label = "City";
+            control.LabelMode = SkUiFieldLabelMode.Always;
+            control.LabelColor = Colors.Red;
+            control.ShowsCharacterCount = true;
         });
         using var _ = surface;
         Assert.True(field.Focus());
         Settle(surface);
         var sheetField = field.Sheet.Field!;
         Assert.Equal((true, 0.7), (sheetField.ShrinkToFit, sheetField.MinimumFontScale));
+        Assert.Equal(("City", SkUiFieldLabelMode.Always, Colors.Red, true),
+            (sheetField.Label, sheetField.LabelMode, sheetField.LabelColor, sheetField.ShowsCharacterCount));
         Assert.Equal("lu", sheetField.Model.Editor.SelectedText);
         Type(root, "g");
         Assert.Equal("g", field.Sheet.Text);

@@ -353,8 +353,7 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
                 node.ContentInvalid = true;
                 node.Error = field.Message;
             }
-            var hintText = field is { HasError: false, Message: { } helper } ? element.Label is { } label ? $"{label}, {helper}" : helper : element.Label;
-            if (OperatingSystem.IsAndroidVersionAtLeast(26) && hintText is not null)
+            if (OperatingSystem.IsAndroidVersionAtLeast(26) && field.HintText(element.Label) is { } hintText)
                 node.HintText = hintText;
             node.Focused = element.IsFocused;
             if (!field.IsReadOnly && element.IsEnabled)

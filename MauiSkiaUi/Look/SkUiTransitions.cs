@@ -71,7 +71,9 @@ public enum SkUiTransitionKind
     /// </summary>
     Sheet,
     /// <summary>A sheet shown as a dialog fades and scales in, or out.</summary>
-    SheetDialog
+    SheetDialog,
+    /// <summary>A text field's label moves up as the field gets focus or text, or back into the value's place.</summary>
+    FieldLabel
     // New members go last: the values are compiled into callers (a look built against an earlier 1.x keeps its meaning).
 }
 
@@ -272,6 +274,24 @@ public enum SkUiTextFieldStyle
     None,
     /// <summary>A light, rounded field with a faint outline and a darker bottom line, a thicker accent line while focused (Fluent's text box).</summary>
     TextBox
+}
+
+/// <summary>When a text field's label (<see cref="SkUiEntry.Label"/>) is raised out of the value's place.</summary>
+public enum SkUiFieldLabelMode
+{
+    /// <summary>While the field is focused or has text; an empty field without focus shows the label in the value's place.</summary>
+    Auto,
+    /// <summary>Always.</summary>
+    Always
+}
+
+/// <summary>Where a look puts a text field's raised label (<see cref="SkUiLook.GetTextFieldLabelPlacement"/>).</summary>
+public enum SkUiFieldLabelPlacement
+{
+    /// <summary>In the field, on a line above the value.</summary>
+    Inside,
+    /// <summary>Centered on the top border, which is open there (<see cref="SkUiTextFieldPaint.LabelGap"/>).</summary>
+    OnBorder
 }
 
 /// <summary>

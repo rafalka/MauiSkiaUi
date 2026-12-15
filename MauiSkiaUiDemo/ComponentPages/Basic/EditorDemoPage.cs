@@ -33,6 +33,11 @@ public sealed class EditorDemoPage : ComponentDemoPage
         Choice(nameof(SkUiEditor.HorizontalTextAlignment), [TextAlignment.Start, TextAlignment.Center, TextAlignment.End], TextAlignment.Start,
             value => { skia.HorizontalTextAlignment = value; native.HorizontalTextAlignment = value; }, () => skia.HorizontalTextAlignment, () => native.HorizontalTextAlignment);
         Number(nameof(SkUiEditor.FontSize), 10, 32, 16, value => { skia.FontSize = value; native.FontSize = value; }, () => skia.FontSize, () => native.FontSize);
+        // SkiaUi only (MAUI has neither): a label that moves up as the field gets focus or text, and a counter under the field.
+        Text(nameof(SkUiEditor.Label), string.Empty, value => skia.Label = value, () => skia.Label ?? string.Empty);
+        Choice(nameof(SkUiEditor.FieldStyle), Enum.GetValues<SkUiTextFieldStyle>(), SkUiTextFieldStyle.Default, value => skia.FieldStyle = value, () => skia.FieldStyle);
+        Choice(nameof(SkUiEditor.LabelMode), Enum.GetValues<SkUiFieldLabelMode>(), SkUiFieldLabelMode.Auto, value => skia.LabelMode = value, () => skia.LabelMode);
+        Toggle(nameof(SkUiEditor.ShowsCharacterCount), false, value => skia.ShowsCharacterCount = value, () => skia.ShowsCharacterCount);
         Number(nameof(SkUiEditor.MaxLength), 10, 500, 500, value =>
         {
             var length = value >= 500 ? int.MaxValue : (int)value;

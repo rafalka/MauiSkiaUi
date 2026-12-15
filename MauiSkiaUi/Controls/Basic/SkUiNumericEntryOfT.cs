@@ -285,6 +285,18 @@ public class SkUiNumericEntry<[DynamicallyAccessedMembers(DynamicallyAccessedMem
     /// <inheritdoc cref="SkUiInputView.SetSelectsAllOnFocus" />
     public new SkUiNumericEntry<T> SetSelectsAllOnFocus(bool value) { base.SetSelectsAllOnFocus(value); return this; }
 
+    /// <inheritdoc cref="SkUiEntry.SetLabel" />
+    public new SkUiNumericEntry<T> SetLabel(string? value) { base.SetLabel(value); return this; }
+
+    /// <inheritdoc cref="SkUiEntry.SetLabelMode" />
+    public new SkUiNumericEntry<T> SetLabelMode(SkUiFieldLabelMode value) { base.SetLabelMode(value); return this; }
+
+    /// <inheritdoc cref="SkUiEntry.SetLabelColor" />
+    public new SkUiNumericEntry<T> SetLabelColor(Color? value) { base.SetLabelColor(value); return this; }
+
+    /// <inheritdoc cref="SkUiEntry.SetShowsCharacterCount" />
+    public new SkUiNumericEntry<T> SetShowsCharacterCount(bool value) { base.SetShowsCharacterCount(value); return this; }
+
     /// <inheritdoc cref="SkUiEntry.SetShrinkToFit" />
     public new SkUiNumericEntry<T> SetShrinkToFit(bool value) { base.SetShrinkToFit(value); return this; }
 

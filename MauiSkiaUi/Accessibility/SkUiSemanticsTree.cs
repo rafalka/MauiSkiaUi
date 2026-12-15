@@ -580,7 +580,7 @@ internal sealed class SkUiSemanticsTree
                 Bounds = new Rect(visible.Left, visible.Top, visible.Width, visible.Height),
                 Role = info.Role,
                 Label = label,
-                Hint = Clean(WithMessage(info.Hint, info.TextField?.Message)),
+                Hint = Clean(WithMessage(WithMessage(info.Hint, info.TextField?.Count), info.TextField?.Message)),
                 Value = Clean(info.Value),
                 CheckState = info.CheckState,
                 Range = info.Range,

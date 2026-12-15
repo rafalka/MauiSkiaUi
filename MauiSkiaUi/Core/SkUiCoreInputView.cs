@@ -398,7 +398,9 @@ public abstract class SkUiCoreInputView : SkUiCoreNode, ISkUiFontElement, ISkUiF
     public SkUiCoreInputView SetFieldStyle(SkUiTextFieldStyle value)
     {
         if (!Enum.IsDefined(value)) throw new ArgumentOutOfRangeException(nameof(value), value, null);
-        return Update(ref Model.FieldStyle, value, nameof(FieldStyle));
+        if (SetProperty(ref Model.FieldStyle, value, nameof(FieldStyle)))
+            Model.FieldStyleChanged();
+        return this;
     }
 
     /// <summary>Sets <see cref="TextPadding"/> (<c>null</c>: the look's).</summary>
@@ -419,7 +421,9 @@ public abstract class SkUiCoreInputView : SkUiCoreNode, ISkUiFontElement, ISkUiF
     {
         if (value is { } width)
             SkUiValidate.ThrowIfNegativeOrNotFinite(width, nameof(value));
-        return Update(ref Model.Chrome.BorderWidth, value, nameof(BorderWidth));
+        if (SetProperty(ref Model.Chrome.BorderWidth, value, nameof(BorderWidth)))
+            Model.FieldStyleChanged();
+        return this;
     }
 
     /// <summary>Sets <see cref="CornerRadii"/> (<c>null</c>: the style's).</summary>
@@ -438,7 +442,7 @@ public abstract class SkUiCoreInputView : SkUiCoreNode, ISkUiFontElement, ISkUiF
         return SetCornerRadii(value is { } uniform ? new CornerRadius(uniform) : null);
     }
 
-    private SkUiCoreInputView UpdateMessage<T>(ref T field, T value, string name)
+    private protected SkUiCoreInputView UpdateMessage<T>(ref T field, T value, string name)
     {
         if (SetProperty(ref field, value, name))
             Model.MessageChanged();

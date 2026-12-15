@@ -477,6 +477,12 @@ public readonly record struct SkUiTextFieldPaint
 
     /// <summary>The field's own idle chrome over its style's (its <c>FillColor</c>, <c>BorderColor</c>, <c>BorderWidth</c>, <c>CornerRadii</c>).</summary>
     public SkUiFieldChrome Chrome { get; init; }
+
+    /// <summary>
+    /// Where a label sits on the top border (1.22; <see cref="SkUiLook.GetTextFieldLabelPlacement"/>), with the space around it: no
+    /// border is drawn in this rectangle, or the line runs through the label. It opens as the label moves up; empty without one.
+    /// </summary>
+    public SKRect LabelGap { get; init; }
 }
 
 /// <summary>What a look draws a handle of a touch selection with (<see cref="SkUiLook.DrawTextSelectionHandle"/>).</summary>
