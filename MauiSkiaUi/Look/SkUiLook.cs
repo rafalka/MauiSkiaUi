@@ -1065,10 +1065,7 @@ public partial class SkUiLook
         }
         if (!chip.BadgeBounds.IsEmpty)
         {
-            paint.Style = SKPaintStyle.Fill;
-            paint.Color = chip.BadgeFill;
-            var radius = chip.BadgeBounds.Height / 2;
-            canvas.DrawRoundRect(chip.BadgeBounds, radius, radius, paint);
+            DrawBadge(canvas, new SkUiBadgePaint(chip.BadgeBounds, chip.BadgeBounds.Height / 2, chip.BadgeFill, SKColors.Transparent, 0, IsDot: false, chip.IsEnabled));
         }
         if (!chip.RemoveBounds.IsEmpty)
         {
@@ -2551,6 +2548,15 @@ public partial class SkUiLook
     /// <summary>A text badge's minimum height when it sets none (<see cref="SkUiBadge.MinHeightProperty"/> -1).</summary>
     public virtual double BadgeMinHeight => 16;
 
+    /// <summary>The side of a badge's icon when it sets none (<see cref="SkUiBadge.IconSizeProperty"/> -1), before font scaling.</summary>
+    public virtual double BadgeIconSize => 12;
+
+    /// <summary>The space between a badge's icon and its text.</summary>
+    public virtual double BadgeIconSpacing => 2;
+
+    /// <summary>How large a badge grows before it comes back when its text changes (<see cref="SkUiTransitionKind.BadgeChange"/>), times its size.</summary>
+    public virtual double BadgeChangeScale => 1.2;
+
     /// <summary>The space around a badge's text inside its pill when it sets none (<see cref="SkUiBadge.PaddingProperty"/>).</summary>
     public virtual Thickness BadgePadding => new(4, 1);
 
@@ -2598,7 +2604,7 @@ public partial class SkUiLook
         return new SKRect(left, top, left + width, top + height);
     }
 
-    /// <summary>Optional badge painter; when set, replaces <see cref="DrawBadgeCore"/> (the badge draws its text over it).</summary>
+    /// <summary>Optional badge painter; when set, replaces <see cref="DrawBadgeCore"/> (a badge draws its icon and text over it); also for the badges of tab headers and chips.</summary>
     public Action<SKCanvas, SkUiBadgePaint>? BadgePainter { get; set; }
 
     /// <summary>Draws a badge's shape (delegate or <see cref="DrawBadgeCore"/>) in <see cref="SkUiBadgePaint.Bounds"/>; the badge draws its text over it.</summary>

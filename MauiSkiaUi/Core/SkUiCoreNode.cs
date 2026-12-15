@@ -10,7 +10,7 @@ namespace MauiSkiaUi.Core;
 /// Implements <see cref="INotifyPropertyChanged"/>; fluent <c>Set*</c> methods are the single apply path
 /// and raise notifications via <see cref="SetProperty{T}"/>.
 /// </summary>
-public partial class SkUiCoreNode : ISkUiCoreNode, INotifyPropertyChanged, ISkUiRenderable, ISkUiGestureElement, ISkUiTransitionHost, ISkUiShadowCaster, ISkUiAnimationTarget
+public partial class SkUiCoreNode : ISkUiCoreNode, INotifyPropertyChanged, ISkUiRenderable, ISkUiGestureElement, ISkUiBadgeHost, ISkUiShadowCaster, ISkUiAnimationTarget
 {
     private bool _measureDirty = true;
     private bool _arrangeDirty = true;
@@ -1162,7 +1162,10 @@ public partial class SkUiCoreNode : ISkUiCoreNode, INotifyPropertyChanged, ISkUi
                 ReleaseReplacedDrawable(own);
         }
         if (_badge is not null)
+        {
             props.AdornmentBounds = GetBadgeBounds(); // after the shadow, which leaves the badge out
+            props.AdornmentMotion = _badge.State.Motion;
+        }
     }
 
     /// <summary>

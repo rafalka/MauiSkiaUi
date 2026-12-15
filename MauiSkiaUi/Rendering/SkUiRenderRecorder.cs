@@ -73,7 +73,8 @@ internal sealed class SkUiRenderRecorder : IDisposable
             var content = (dirty & SkUiRenderDirty.Content) != 0 || sizeChanged;
             // The adornment records on its own changes, and when the content moved it (an image or text anchor, a new size);
             // a content change that leaves it in place (a press, a transition frame) keeps its picture.
-            var adornment = (dirty & SkUiRenderDirty.Adornment) != 0 || sizeChanged || adornmentMoved;
+            // One on its way out (a badge shrinking away: not drawn any more, but still with bounds) keeps it until it has none.
+            var adornment = ((dirty & SkUiRenderDirty.Adornment) != 0 || sizeChanged || adornmentMoved) && (node.HasAdornment || props.AdornmentBounds.IsEmpty);
             if (content || adornment)
             {
                 if (props.IsSkipped && !FadesIn(state, props) && !RecordsTransparent(node, props))

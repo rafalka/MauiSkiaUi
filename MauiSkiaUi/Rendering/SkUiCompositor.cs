@@ -949,7 +949,32 @@ internal sealed class SkUiCompositor : IDisposable
             DrawBody(canvas, node, ownSave: adornment is not null);
         }
         if (adornment is not null)
-            canvas.DrawPicture(adornment); // outside the node's clips, inside its transform, opacity layer and scroll-linked clip
+            DrawAdornment(canvas, adornment, props); // outside the node's clips, inside its transform, opacity layer and scroll-linked clip
+        canvas.RestoreToCount(save);
+    }
+
+    /// <summary>A node's adornment (a badge), at the scale its motion has now.</summary>
+    private void DrawAdornment(SKCanvas canvas, SKPicture adornment, in SkUiRenderProps props)
+    {
+        if (props.AdornmentMotion is not { } motion)
+        {
+            canvas.DrawPicture(adornment);
+            return;
+        }
+        if (motion.IsRunning(_now))
+            _spinning = true; // the frames keep coming while it is drawn
+        var scale = motion.ScaleAt(_now);
+        if (scale <= 0)
+            return;
+        // Exact: a settled motion ends at 1.
+        if (scale == 1)
+        {
+            canvas.DrawPicture(adornment);
+            return;
+        }
+        var save = canvas.Save();
+        canvas.Scale(scale, scale, props.AdornmentBounds.MidX, props.AdornmentBounds.MidY);
+        canvas.DrawPicture(adornment);
         canvas.RestoreToCount(save);
     }
 

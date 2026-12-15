@@ -73,7 +73,13 @@ public enum SkUiTransitionKind
     /// <summary>A sheet shown as a dialog fades and scales in, or out.</summary>
     SheetDialog,
     /// <summary>A text field's label moves up as the field gets focus or text, or back into the value's place.</summary>
-    FieldLabel
+    FieldLabel,
+    /// <summary>A badge grows in (its count goes above 0, it is shown, its icon was loaded).</summary>
+    BadgeAppear,
+    /// <summary>A badge shrinks away.</summary>
+    BadgeDisappear,
+    /// <summary>A badge's text changes: it grows to <see cref="SkUiLook.BadgeChangeScale"/> and comes back (the easing is not used).</summary>
+    BadgeChange
     // New members go last: the values are compiled into callers (a look built against an earlier 1.x keeps its meaning).
 }
 

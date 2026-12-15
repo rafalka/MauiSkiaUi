@@ -1,13 +1,16 @@
 using MauiSkiaUi;
 using MauiSkiaUi.Core;
+using SkiaSharp;
 
 namespace MauiSkiaUiDemo;
 
 /// <summary>
 /// Badges on any drawn view (<see cref="SkUiBadge"/>'s attached properties, a <see cref="SkUiCoreBadge"/> on Core): icon
-/// buttons with a count and a dot anchored to their image, a row of tab-like labels, an avatar, a long count, and the same on
-/// Core nodes. The visibility, color and size editors change every badge; the placement and ring editors only the icon buttons'
-/// (both layers), so the other rows keep their own placement. The badges stick out of their views, outside the views' clips.
+/// buttons with a count, a dot, a long count and an icon anchored to their image, a badge with an icon and a text, one with its
+/// own painter, a row of tab-like labels, an avatar, and the same on Core nodes. The count editors (and a tap on the inbox)
+/// change the inbox buttons; the visibility, motion, color and size editors every badge; the placement and ring editors only the
+/// icon buttons' (both layers), so the other rows keep their own placement. The badges stick out of their views, outside the
+/// views' clips.
 /// </summary>
 public sealed class BadgesDemoPage : ComponentDemoPage
 {
@@ -29,15 +32,19 @@ public sealed class BadgesDemoPage : ComponentDemoPage
 
         // Icon buttons: a count on the image, a dot, a long count.
         _inbox = IconButton("Inbox", DemoAssets.VectorFlag);
-        SkUiBadge.SetText(_inbox, _count.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        SkUiBadge.SetCount(_inbox, _count);
         _inbox.Clicked += (_, _) => SetCount(_count + 1);
         var settings = IconButton("Settings", DemoAssets.VectorGear);
         SkUiBadge.SetText(settings, "");
         SkUiBadge.SetSemanticDescription(settings, "update available");
         var tasks = IconButton("Done", DemoAssets.VectorCheck);
-        SkUiBadge.SetText(tasks, "999+");
+        SkUiBadge.SetCount(tasks, 1200);
+        SkUiBadge.SetMaxCount(tasks, 999);
+        var backup = IconButton("Backup", DemoAssets.VectorGear);
+        SkUiBadge.SetIcon(backup, BadgeIcon());
+        SkUiBadge.SetSemanticDescription(backup, "up to date");
         stack.Children.Add(Caption("Icon buttons, anchored to the image"));
-        stack.Children.Add(new SkUiHorizontalStackLayout { Spacing = 20, Padding = new Thickness(4, 10), Children = { _inbox, settings, tasks } });
+        stack.Children.Add(new SkUiHorizontalStackLayout { Spacing = 28, Padding = new Thickness(4, 10), Children = { _inbox, settings, tasks, backup } });
 
         // A wide button: the badge just after its centered text, not at the far edge.
         var messages = new SkUiButton { Text = "Messages", WidthRequest = 260, HorizontalOptions = LayoutOptions.Start };
@@ -49,6 +56,19 @@ public sealed class BadgesDemoPage : ComponentDemoPage
         _others.Add(messages);
         stack.Children.Add(Caption("A wide button, after the text: anchor Text, End"));
         stack.Children.Add(messages);
+
+        // An icon before the text, and a badge with its own shape.
+        var saved = new SkUiButton { Text = "Saved" };
+        SkUiBadge.SetText(saved, "new");
+        SkUiBadge.SetIcon(saved, BadgeIcon());
+        var offer = new SkUiButton { Text = "Offers" };
+        SkUiBadge.SetText(offer, "SALE");
+        SkUiBadge.SetPainter(offer, DrawTag);
+        SkUiBadge.SetPadding(offer, new Thickness(8, 1)); // room for the tag's point
+        _others.Add(saved);
+        _others.Add(offer);
+        stack.Children.Add(Caption("An icon and a text; a painter of its own"));
+        stack.Children.Add(new SkUiHorizontalStackLayout { Spacing = 44, Padding = new Thickness(4, 10), Children = { saved, offer } });
 
         // A tab-like row: badges inside the labels' end (overhang 0), so the row's clip doesn't cut them. Even padding: a label's
         // padding is not mirrored right to left.
@@ -84,15 +104,23 @@ public sealed class BadgesDemoPage : ComponentDemoPage
         stack.Children.Add(new SkUiContentView { Padding = new Thickness(4, 4, 12, 12), HorizontalOptions = LayoutOptions.Start, Content = avatar });
 
         // Core nodes: the same badges as SkUiCoreBadge objects.
-        _coreInbox = new SkUiCoreBadge().SetText(_count.ToString(System.Globalization.CultureInfo.InvariantCulture)).SetAnchor(SkUiBadgeAnchor.Image);
+        _coreInbox = new SkUiCoreBadge().SetCount(_count).SetAnchor(SkUiBadgeAnchor.Image);
         var coreRow = new SkUiCoreHorizontalStackLayout().SetSpacing(20);
         coreRow.Add(CoreIconButton("Core inbox", DemoAssets.VectorFlag, _coreInbox));
         coreRow.Add(CoreIconButton("Core settings", DemoAssets.VectorGear, new SkUiCoreBadge().SetText("").SetAnchor(SkUiBadgeAnchor.Image)));
+        coreRow.Add(CoreIconButton("Core backup", DemoAssets.VectorGear, new SkUiCoreBadge().SetIcon(BadgeIcon()).SetSemanticDescription("up to date").SetAnchor(SkUiBadgeAnchor.Image)));
         stack.Children.Add(Caption("Core nodes: SkUiCoreBadge"));
         stack.Children.Add(new SkUiCoreHost { Margin = new Thickness(4, 10), ClipToBounds = false }.SetContent(coreRow));
 
         DocumentTypes(typeof(SkUiCoreBadge));
         Number(Count, 0, 1200, _count, value => SetCount((int)value), () => _count, whole: true);
+        Number(nameof(SkUiCoreBadge.MaxCount), 1, 999, 99, value =>
+        {
+            SkUiBadge.SetMaxCount(_inbox, (int)value);
+            _coreInbox.SetMaxCount((int)value);
+        }, () => Agreed(SkUiBadge.GetMaxCount(_inbox), _coreInbox.MaxCount), whole: true);
+        Toggle(nameof(SkUiCoreBadge.AnimatesChanges), true, value => Apply(view => SkUiBadge.SetAnimatesChanges(view, value), badge => badge.SetAnimatesChanges(value), all: true),
+            () => SkUiBadge.GetAnimatesChanges(_inbox) && _coreInbox.AnimatesChanges);
         Choice(nameof(SkUiCoreBadge.Alignment), Enum.GetValues<SkUiBadgeAlignment>(), SkUiBadgeAlignment.TopEnd, value => Apply(
                 view => SkUiBadge.SetAlignment(view, value), badge => badge.SetAlignment(value)),
             () => SkUiBadge.GetAlignment(_inbox) == _coreInbox.Alignment ? _coreInbox.Alignment : (SkUiBadgeAlignment)(-1));
@@ -148,9 +176,26 @@ public sealed class BadgesDemoPage : ComponentDemoPage
     private void SetCount(int count)
     {
         _count = Math.Max(0, count);
-        var text = _count == 0 ? null : _count > 99 ? "99+" : _count.ToString(System.Globalization.CultureInfo.InvariantCulture);
-        SkUiBadge.SetText(_inbox, text);
-        _coreInbox.SetText(text);
+        SkUiBadge.SetCount(_inbox, _count); // "99+" past the maximum, nothing at 0
+        _coreInbox.SetCount(_count);
+    }
+
+    private static SkUiVectorImageSource BadgeIcon() => new() { Source = DemoAssets.VectorCheck, Size = 12 };
+
+    /// <summary>A price tag: a point on the left, square corners on the right.</summary>
+    private static void DrawTag(SKCanvas canvas, SkUiBadgePaint paint)
+    {
+        var bounds = paint.Bounds;
+        using var builder = new SKPathBuilder();
+        builder.MoveTo(bounds.Left, bounds.MidY);
+        builder.LineTo(bounds.Left + 6, bounds.Top);
+        builder.LineTo(bounds.Right, bounds.Top);
+        builder.LineTo(bounds.Right, bounds.Bottom);
+        builder.LineTo(bounds.Left + 6, bounds.Bottom);
+        builder.Close();
+        using var path = builder.Detach();
+        using var fill = new SKPaint { IsAntialias = true, Color = paint.Fill };
+        canvas.DrawPath(path, fill);
     }
 
     /// <summary>Sets a badge value on the icon buttons of both layers, and with <paramref name="all"/> on the other rows' badges too.</summary>

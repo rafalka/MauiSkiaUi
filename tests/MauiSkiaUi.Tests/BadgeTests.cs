@@ -196,6 +196,7 @@ public sealed class BadgeTests
     public void AHiddenBadgeDrawsNothingAndAViewWithoutOneHasNoAdornment()
     {
         var (root, box) = DotScene();
+        SkUiBadge.SetAnimatesChanges(box, false); // at once (BadgeContentTests has the motion)
         var plain = new SkUiBox();
         Assert.False(((ISkUiRenderable)plain).HasAdornment);
         Assert.True(AdornmentBounds(plain).IsEmpty);
@@ -407,6 +408,12 @@ public sealed class BadgeTests
     {
         if (type == typeof(double))
             return [-1d, 0d, 0.5, 1d, 2d, 12d, -2d, double.NaN, double.PositiveInfinity];
+        if (type == typeof(int?) || type == typeof(int))
+            return type == typeof(int) ? [1, 99, int.MaxValue, 0, -1] : [null, 0, 5, -1];
+        if (type == typeof(ImageSource))
+            return [null, ImageSource.FromFile("badge.png")];
+        if (type == typeof(Action<SKCanvas, SkUiBadgePaint>))
+            return [null, new Action<SKCanvas, SkUiBadgePaint>(static (_, _) => { })];
         if (type == typeof(Point))
             return [default(Point), new Point(1, -2), new Point(double.NaN, 0), new Point(0, double.NegativeInfinity)];
         if (type == typeof(Thickness))
@@ -427,7 +434,7 @@ public sealed class BadgeTests
     {
         var attached = typeof(SkUiBadge).GetFields(BindingFlags.Public | BindingFlags.Static)
             .Select(field => field.GetValue(null)).OfType<BindableProperty>().ToList();
-        Assert.Equal(19, attached.Count);
+        Assert.Equal(25, attached.Count);
         var differences = new List<string>();
         var coreProperties = typeof(SkUiCoreBadge).GetProperties(BindingFlags.Public | BindingFlags.Instance).Select(p => p.Name).ToHashSet();
         foreach (var property in attached)
@@ -441,7 +448,7 @@ public sealed class BadgeTests
                 continue;
             }
             var coreType = Nullable.GetUnderlyingType(core.PropertyType) ?? core.PropertyType;
-            if (coreType != property.ReturnType)
+            if (coreType != (Nullable.GetUnderlyingType(property.ReturnType) ?? property.ReturnType))
                 differences.Add($"SkUiCoreBadge.{name} is {coreType.Name}, SkUiBadge.{name} {property.ReturnType.Name}");
             if (!Equals(core.GetValue(new SkUiCoreBadge()), property.DefaultValue))
                 differences.Add($"SkUiCoreBadge.{name} default: {core.GetValue(new SkUiCoreBadge())}, SkUiBadge's {property.DefaultValue}");

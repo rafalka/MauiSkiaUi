@@ -17,12 +17,29 @@ public partial class SkUiView
     /// <remarks>Can run before the constructor body (an implicit style applied in MAUI's constructor): the state is made here.</remarks>
     internal void OnBadgeChanged(Action<SkUiBadgeState, object?> apply, object? value, bool semantics, bool adornment)
     {
-        apply(_badge ??= new SkUiBadgeState(), value);
-        if (adornment)
-            InvalidateRender(SkUiRenderDirty.Adornment);
+        apply(_badge ??= new SkUiBadgeState { Host = this }, value);
+        UpdateBadge(semantics, adornment);
+    }
+
+    private void UpdateBadge(bool semantics, bool adornment)
+    {
+        if (adornment && _badge?.Refresh() is { } dirty and not SkUiRenderDirty.None)
+            InvalidateRender(dirty);
         if (semantics)
             SkUiSemantics.Invalidate(this);
     }
+
+    /// <summary>Bindings and dynamic resources inside the badge's icon (a font glyph, a URI) resolve against the view, as in its other images.</summary>
+    internal void AdoptBadgeIcon(ImageSource? oldValue, ImageSource? newValue) => AdoptImageSource(oldValue, newValue);
+
+    /// <inheritdoc />
+    protected override void OnBindingContextChanged()
+    {
+        base.OnBindingContextChanged();
+        InheritBindingContext(_badge?.Icon);
+    }
+
+    void ISkUiBadgeHost.OnBadgeUpdated(bool semantics) => UpdateBadge(semantics, adornment: true);
 
     /// <summary>
     /// The rectangle a badge is placed against, in the view's local DIPs: the bounds for <see cref="SkUiBadgeAnchor.Bounds"/>;
@@ -48,11 +65,11 @@ public partial class SkUiView
     /// <summary>Whether the badge draws: it shows, and the view draws itself (not skeleton bones in its place).</summary>
     private bool DrawsBadge => _badge is { Shows: true } && !DrawsSkeletonInstead;
 
-    /// <summary>Where the badge draws, in local DIPs, in the look the view records with; empty without one.</summary>
+    /// <summary>Where the badge draws, in local DIPs, in the look the view records with; while it disappears, where it was; empty without one.</summary>
     private SKRect GetBadgeBounds()
     {
         if (!DrawsBadge)
-            return SKRect.Empty;
+            return DrawsSkeletonInstead ? SKRect.Empty : _badge!.LeavingBounds;
         using var scope = SkUiLookScope.Enter(this);
         var anchor = GetBadgeAnchor(_badge!.Anchor);
         return _badge.GetBounds(new SKRect((float)anchor.Left, (float)anchor.Top, (float)anchor.Right, (float)anchor.Bottom), IsRightToLeft);
@@ -63,6 +80,6 @@ public partial class SkUiView
     void ISkUiRenderable.RecordAdornment(SKCanvas canvas, SKRect bounds)
     {
         if (DrawsBadge)
-            _badge!.Draw(canvas, bounds, IsEnabled);
+            _badge!.Draw(canvas, bounds, IsEnabled, IsRightToLeft);
     }
 }

@@ -162,6 +162,12 @@ internal record struct SkUiRenderProps
     public SKRect AdornmentBounds;
 
     /// <summary>
+    /// The scale the adornment is drawn with while it appears, disappears or bumps; <c>null</c> = its own size. Read from the
+    /// render clock, so nothing is recorded per frame. <see cref="VisualBounds"/> leaves room for it.
+    /// </summary>
+    public SkUiRenderAdornmentMotion? AdornmentMotion;
+
+    /// <summary>
     /// The node's backdrop blur (<c>BackdropBlurRadius</c>, <c>BackdropTint</c>): null for nodes without one, so the props of
     /// every other node grow by one reference only. Immutable and managed (the compositor makes and caches the blur filter,
     /// <see cref="SkUiRenderNode.BackdropFilter"/>); the view reuses it while its values stay the same.
@@ -177,13 +183,18 @@ internal record struct SkUiRenderProps
     /// <summary>Local layout rectangle.</summary>
     public readonly SKRect Bounds => new(0, 0, Width, Height);
 
-    /// <summary>Local ink rectangle including <see cref="Overflow"/> and <see cref="AdornmentBounds"/>.</summary>
+    /// <summary>Local ink rectangle including <see cref="Overflow"/> and <see cref="AdornmentBounds"/> at its largest (<see cref="AdornmentMotion"/>).</summary>
     public readonly SKRect VisualBounds
     {
         get
         {
             var visual = BodyBounds;
-            return AdornmentBounds.IsEmpty ? visual : SKRect.Union(visual, AdornmentBounds);
+            if (AdornmentBounds.IsEmpty)
+                return visual;
+            var adornment = AdornmentBounds;
+            if (AdornmentMotion is { } motion)
+                adornment.Inflate(adornment.Width * (motion.MaxScale - 1) / 2, adornment.Height * (motion.MaxScale - 1) / 2);
+            return SKRect.Union(visual, adornment);
         }
     }
 

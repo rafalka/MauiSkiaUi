@@ -71,7 +71,7 @@ internal sealed class SkUiTabStripModel(ISkUiTabStripOwner owner, ISkUiTransitio
     private sealed class Header
     {
         public SkUiTextLayout? Layout;
-        public SkUiTextLayout? BadgeLayout;
+        public SkUiBadgeState? Badge;
         public SkUiIconSlot? Icon;
 
         public bool HasIcon => Icon?.Source is not null;
@@ -163,7 +163,7 @@ internal sealed class SkUiTabStripModel(ISkUiTabStripOwner owner, ISkUiTransitio
         {
             var header = _headers[^1];
             header.Layout?.Release();
-            header.BadgeLayout?.Release();
+            header.Badge?.Release();
             header.Icon?.Dispose();
             _headers.RemoveAt(_headers.Count - 1);
         }
@@ -174,7 +174,7 @@ internal sealed class SkUiTabStripModel(ISkUiTabStripOwner owner, ISkUiTransitio
             var header = _headers[index];
             header.TextSize = new Size(-1, -1);
             header.Layout?.Invalidate();
-            header.BadgeLayout?.Invalidate();
+            header.Badge?.Invalidate();
             header.IsCustom = headers.HasHeaderView(index);
             header.CustomWidth = 0;
             var icon = header.IsCustom ? null : owner.IconOf(index); // a header view shows the icon itself, if it wants it
@@ -191,7 +191,7 @@ internal sealed class SkUiTabStripModel(ISkUiTabStripOwner owner, ISkUiTransitio
         foreach (var header in _headers)
         {
             header.Layout?.Release();
-            header.BadgeLayout?.Release();
+            header.Badge?.Release();
         }
     }
 
@@ -496,7 +496,7 @@ internal sealed class SkUiTabStripModel(ISkUiTabStripOwner owner, ISkUiTransitio
             var rect = new SKRect((float)bounds.Left, (float)bounds.Top, (float)bounds.Right, (float)bounds.Bottom);
             DrawHeader(canvas, index, rect, look.GetTabHeaderTextColor(text, selectedText, index == selected ? 1 : 0, IsTabEnabled(index)), style, metrics);
             if (owner.BadgeOf(index) is { } badge)
-                DrawBadge(canvas, _headers[index], rect, badge);
+                DrawBadge(canvas, _headers[index], rect, badge, IsTabEnabled(index));
         }
     }
 
@@ -559,37 +559,23 @@ internal sealed class SkUiTabStripModel(ISkUiTabStripOwner owner, ISkUiTransitio
         return paint;
     }
 
-    /// <summary>A badge at the header's top end: a dot for an empty text, else the text in a small pill.</summary>
-    private void DrawBadge(SKCanvas canvas, Header item, SKRect header, string text)
+    /// <summary>
+    /// A badge at the header's top end: a dot for an empty text, else the text in a small pill, in the look's and the scheme's
+    /// badge sizes and colors (<see cref="SkUiBadge"/>'s defaults).
+    /// </summary>
+    private void DrawBadge(SKCanvas canvas, Header item, SKRect header, string text, bool enabled)
     {
-        using var scratch = SkUiScratchPaint.Rent();
-        var fill = scratch.Paint;
-        fill.IsAntialias = true;
-        fill.Color = ToSk(SkUiColors.Error);
-        var rtl = owner.IsRightToLeft;
-        var edge = rtl ? header.Left + 8 : header.Right - 8;
-        if (text.Length == 0)
-        {
-            canvas.DrawCircle(edge, header.Top + 8, 4, fill);
-            return;
-        }
-        var style = new SkUiTextStyle(SkUiTypefaces.Resolve(null, FontAttributes.Bold), SkUiFontScaling.ScaleFontSize(BadgeFontSize, owner.FontAutoScalingEnabled),
-            LineBreakMode.NoWrap, null, 1, -1, 0, SkUiTextDirection.Auto, SkUiTextRendering.Default, FontAttributes.Bold);
-        var layout = item.BadgeLayout ??= new SkUiTextLayout(host);
-        var size = layout.Measure(text, style, default, double.PositiveInfinity);
-        var height = Math.Max(16, (float)Math.Ceiling(size.Height) + 2);
-        var width = Math.Max(height, (float)Math.Ceiling(size.Width) + 8);
-        var pill = rtl ? new SKRect(edge, header.Top + 2, edge + width, header.Top + 2 + height) : new SKRect(edge - width, header.Top + 2, edge, header.Top + 2 + height);
-        canvas.DrawRoundRect(pill, height / 2, height / 2, fill);
-        var textPaint = SkUiTextResources.TextPaint;
-        textPaint.Color = SKColors.White;
-        var save = canvas.Save();
-        canvas.Translate(pill.Left, pill.Top);
-        layout.Draw(canvas, text, style, default, width, height, TextAlignment.Center, TextAlignment.Center, textPaint);
-        canvas.RestoreToCount(save);
+        var badge = item.Badge ??= new SkUiBadgeState();
+        badge.Text = text;
+        badge.FontAutoScalingEnabled = owner.FontAutoScalingEnabled;
+        var size = badge.Measure(SkUiLook.Current);
+        // A dot around the point 8 DIPs in from the corner, a pill from there towards the middle of the header.
+        var dot = text.Length == 0;
+        var inset = dot ? 8 - size.Width / 2 : 8;
+        var left = owner.IsRightToLeft ? header.Left + inset : header.Right - inset - size.Width;
+        var top = header.Top + (dot ? 8 - size.Height / 2 : 2);
+        badge.Draw(canvas, SKRect.Create(left, top, size.Width, size.Height), enabled, owner.IsRightToLeft);
     }
-
-    private const double BadgeFontSize = 11;
 
     /// <summary>
     /// The color the look gives tab <paramref name="index"/>'s header text now (selected, unselected or disabled, with the tab

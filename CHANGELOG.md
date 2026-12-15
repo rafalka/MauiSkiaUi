@@ -20,6 +20,9 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 - **Character counter:** `ShowsCharacterCount` on the same fields draws "12", or "12 / 100" with a `MaxLength`, at the end of the line under the field, beside its helper or error text. Screen readers read it with the field and hear once that the limit is reached (texts: `SkUiStrings.CharacterCountFormat`, `CharacterCountOfMaximumText`, `CharacterCountText`).
 - **Select all on focus:** `SelectsAllOnFocus` on every text field (entry, editor, search bar and their Core twins): taking focus by a tap, a click, Tab or `Focus()` selects all the text, so typing replaces it; the next tap places the caret. The numeric entries, which did this already (but for a mouse click), have it on by default and can turn it off.
 - **Entry text that shrinks to fit:** `ShrinkToFit` and `MinimumFontScale` (default 0.5) on `SkUiEntry` and `SkUiCoreEntry`, as on labels: text wider than the field gets smaller as it is typed and scrolls only below the minimum; the field keeps its height. `check_xaml.py --fix` converts iOS's `Entry.AdjustsFontSizeToFitWidth` to it.
+- **Badges: counts, icons and motion:** on `SkUiBadge`'s attached properties and `SkUiCoreBadge`. `Count` shows a number, "99+" past `MaxCount` (99) and nothing at 0, so no converter is needed; `Icon` / `IconSize` put an image in the text color before the text or alone in a round badge; `Painter` draws one badge's shape. See [SkUiBadge.md](docs/controls/SkUiBadge.md).
+  - Badges grow in, shrink away and bump when their text changes, on the render thread and without recording a frame; not before their view was first drawn, nor with reduced motion. `AnimatesChanges="False"` turns it off for a badge, `SkUiTransitionKind.BadgeAppear` / `BadgeDisappear` / `BadgeChange` in a look for all.
+  - For looks: `BadgeIconSize`, `BadgeIconSpacing`, `BadgeChangeScale`. On Core, `node.SetBadgeCount(3)`.
 
 ### Breaking changes
 
@@ -33,6 +36,8 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 
 ### Other
 
+- **Badges animate by default:** an existing `SkUiBadge` whose text changes or that shows or hides now moves (above).
+- **Tab view badges use the badge drawing:** they take the scheme's `BadgeBackground` / `BadgeForeground` and a look's `BadgePainter` and badge sizes, instead of white on the scheme's `Error`. With the built-in schemes only dark Material and Windows change: dark text on their pale red. A look's `BadgePainter` now shapes chips' badges as well.
 - **Numeric entries, mouse:** the click that focuses a numeric entry now selects the whole number, as a tap and Tab do, and the next click places the caret; a press and drag still selects digits. It used to place the caret at once; `SelectsAllOnFocus="False"` brings that back (and turns the selecting off for a tap and Tab too).
 - **Dependencies:** SkiaSharp 4.159.0 (was 4.158.0), HarfBuzzSharp 15.0.0.100 (was 15.0.0).
 
