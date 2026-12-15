@@ -5,7 +5,7 @@ using Xunit;
 namespace MauiSkiaUi.Tests;
 
 /// <summary>
-/// Press feedback on tappable spans (1.21 T1, D9 in docs/design/ImplementationPlan-1.21.md): while a press holds a span
+/// Press feedback on tappable spans (1.21 T1, D9 in docs/archive/ImplementationPlan-1.21.md): while a press holds a span
 /// with a tap recognizer (Core: <c>Tapped</c>) or an HTML link, the label records again with the look's highlight over
 /// the span's boxes, one per line, also right to left; <c>ShowsPressEffect</c> turns it off; both layers.
 /// </summary>

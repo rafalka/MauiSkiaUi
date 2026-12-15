@@ -34,6 +34,7 @@ What the next releases bring, and the work after them. What has shipped is in th
 | **1.19.0** | As 1.11.0 | As 1.11.0 | 11.0.100 | As 1.11.0 | `master`, released 2 December 2026 |
 | **1.19.1** | As 1.11.0 | As 1.11.0 | 11.0.100 | As 1.11.0 | `master`, released 3 December 2026 |
 | **1.20.0** | As 1.11.0 | As 1.11.0 | 11.0.100 | As 1.11.0 | `master`, released 10 December 2026 |
+| **1.21.0** | As 1.11.0 | As 1.11.0 | 11.0.100 | As 1.11.0 | `master`, released 14 December 2026 |
 
 SkiaUi up to 1.10 targets MAUI 10.x only; 1.11 adds net11 targets with MAUI 11 next to them ([1.11.0](#1110-net-11-and-maui-11-shipped)). Development happens on `devel`; `master` holds stable releases ([Releasing.md](../Releasing.md#branches-and-versions)).
 
@@ -210,9 +211,9 @@ Additive only. Moved from 1.19 on 1 December 2026, decisions and step numbers un
 - **Phase L, the virtual stack:** a public horizontal layout, `PrefetchDistance`, `QueryItemSize` (L1–L2 done 3 December 2026: `SkUiVirtualHorizontalStackLayout`, `SkUiVirtualScrollView.Orientation`), load-more in the engine (L3 done 7 December 2026), a Core twin on a shared engine (L5 done 10 December 2026: `SkUiCoreVirtualStackLayout`), `VirtualScrollMode` (L4 done 10 December 2026: `InfiniteFeed` loads at the end and estimates released items again; `Loop` wraps items of any size, on both layers).
 - **Phase S, the sheet finished:** a platform pane title (S1 done 9 December 2026: the open sheet's panel is a pane element, with Android's pane title and events, VoiceOver's escape gesture and an accessibility-modal surface, a Narrator dialog and landmark), overlay masks (S2 done 9 December 2026: hosted native views a drawn overlay covers are frozen as snapshots, a focused one unfocused); a Core sheet (S3 done 10 December 2026: `SkUiCoreSheet`, shown over its anchor's surface by `ShowAsync`, Core parts on a controller shared with `SkUiSheet`).
 
-### 1.21.0: backdrop blur and the 1.20 follow-ups (planned)
+### 1.21.0: backdrop blur and the 1.20 follow-ups (shipped)
 
-Additive only. Proposed on 11 December 2026; decisions are agreed before each phase starts. Steps, decisions, sizes and cut lines: [ImplementationPlan-1.21.md](ImplementationPlan-1.21.md).
+Additive only. Proposed on 11 December 2026, released 14 December 2026 with every phase, the cut-line steps L2 and T2 included. Steps, decisions, sizes and cut lines: [ImplementationPlan-1.21.md](../archive/ImplementationPlan-1.21.md). The device checks left open are on the [verification backlog](#verification-backlog).
 
 - **Phase B, backdrop blur** (F10): `BackdropBlurRadius` and `BackdropTint` on drawn views and Core nodes, drawn by the compositor through a backdrop save-layer, with a tint-only fallback on software surfaces and under reduce transparency (`SkUiTransparency`). Ships only if a spike holds 50 fps on the Galaxy S9 with one blurred bar over a scrolling list. B1, the spike, passed on 11 December 2026 (58–60 fps on the S9, [Performance.md](../Performance.md#backdrop-blur-121-spike)); B2–B6 built the same day ([SkUiView.md](../controls/SkUiView.md#backdrop-blur)).
 - **Phase L, lists:** a looping virtual list keeps its realized views across item changes (L1 built 14 December 2026); scroll bars for feeds and loops (FR-21, L2 built 14 December 2026: a loop's bar maps one round, a feed's thumb holds its length).
@@ -220,6 +221,18 @@ Additive only. Proposed on 11 December 2026; decisions are agreed before each ph
 - **Phase P, parity:** `SkUiSelectionModeConverter` and the migration checker inserting it (gallery G5; P1 built 14 December 2026); an empty optional date or time (G8; P2 checked 14 December 2026: MAUI shows an empty field too, so only docs); `ImageColor` on buttons and images (P3 built 14 December 2026; images added the same day).
 - **Phase T, text:** press feedback on tappable spans (T1 built 14 December 2026); one fitted size for a group of labels (`SkUiTextFitGroup`, T2 built 14 December 2026).
 - **Outside the phases:** a badge by a calendar day's number (`SkUiCalendarDayStyle.Badge`, [issue #204](https://github.com/rafalka/MauiSkiaUi/issues/204), [SkUiCalendar.md](../controls/SkUiCalendar.md)), built 11 December 2026; the gallery's Events month on the phones joins the verification backlog. Month pages sized to their weeks (`FitsMonthWeeks`, [issue #209](https://github.com/rafalka/MauiSkiaUi/issues/209)), built 14 December 2026.
+
+### 1.22.0: text fields, badges, popups and accessibility (planned)
+
+Picked on 15 December 2026 from the backlog below; decisions are agreed before each step starts.
+
+- **Dependencies and CI** (built 15 December 2026): MAUI 11.0.20, SkiaSharp 4.159.0, Community Toolkit 16.0.0 / 18.0.0; the Android device tests keep the emulator's system dialogs away from the window focus ([Testing.md](Testing.md)).
+- **Text fields:** a floating label and a character counter, select all on focus, shrink to fit; a number entry's step commands and faster stepping while held.
+- **Badges, phase 2:** counts with a maximum, icons, motion ([Badges.md](Badges.md)).
+- **Looks:** popups in their opener's look and color scheme; a tree's own color scheme following light and dark mode.
+- **Gestures:** swipe view reveal and drag modes and the press ripple's color; pull to refresh from other edges; pan gestures with more than one finger.
+- **Accessibility:** public custom screen reader actions; arrow keys within a radio group; links inside text as elements of their own.
+- **Device pass** of the [verification backlog](#verification-backlog).
 
 ## Backlog (1.x)
 
@@ -236,18 +249,18 @@ Taken up when a real app needs it, roughly in this order within each area. Items
   - **Chips** (F5, [1.18](#1180-the-sheet-chips-tab-headers-and-the-time-clock-screen-set-shipped), built), which the pickers' tokens are drawn as since [1.20](#1200-value-inputs-lists-and-the-sheet-finished-shipped); **range slider and rating** (F6, shipped in [1.20](#1200-value-inputs-lists-and-the-sheet-finished-shipped)) and **autocomplete** (F7), shipped in [1.20](#1200-value-inputs-lists-and-the-sheet-finished-shipped).
   - **Lottie** (F8) in an optional `SkiaUi.Maui.Lottie` package on Skottie, drawn by the compositor.
   - **Data grid** (F9): virtualized rows, frozen header and columns, sorting, column resize; builds on the virtual stack's Core twin and horizontal layout (both shipped in 1.20).
-  - **Backdrop blur** (F10): only if it holds 50 fps on the Galaxy S9. Built for [1.21](#1210-backdrop-blur-and-the-120-follow-ups-planned): the spike held 58–60 fps.
+  - **Backdrop blur** (F10): shipped in [1.21](#1210-backdrop-blur-and-the-120-follow-ups-shipped); its spike held 58–60 fps on the Galaxy S9 (the bar was 50).
 - **Badges on any drawn view** ([issue #162](https://github.com/rafalka/MauiSkiaUi/issues/162), design: [Badges.md](Badges.md)). A dot, count or short text, later an icon, set with `SkUiBadge` attached properties on any `SkUiView` or with a `SkUiCoreBadge` on any Core node. It is drawn in a new adornment pass outside the view's clips, so it can stick out past corners. The tab view, chip and avatar keep their badges and later share the drawing. Shipped in [1.19](#1190-and-1191-colors-that-follow-the-system-and-badges-shipped) (phase E: text and dot badges, [SkUiBadge.md](../controls/SkUiBadge.md)); icons, counts and motion later.
 
 ### MAUI parity
 
 - **MAUI 11 members:** shipped in [1.19](#1190-and-1191-colors-that-follow-the-system-and-badges-shipped) (step A1): `BoxView.Fill`, `Editor.ReturnCommand` / `ReturnCommandParameter` (both layers, both frameworks), `LongPressGestureRecognizer` on drawn views (net11), `CancellationToken` overloads of the render-thread `AnimateAsync` / `SkUiViewAnimation.RunAsync`, and tests that controls follow `InvalidateStyle` / `InvalidateVisualStates` and a style taken off and put back. The parity test has no MAUI 11 gaps left.
-- **Collection view selection in 1.x** (the [gallery findings](Review-Gallery-2026-11.md#g5-collection-view-selection-types), G5; MAUI's own types are [held for 2.0](#held-for-20)): a public value converter between MAUI's `SelectionMode` and `SkUiSelectionMode` for bindings (their values differ, so a cast is wrong), and the migration checker inserting it. Built for [1.21](#1210-backdrop-blur-and-the-120-follow-ups-planned) (`SkUiSelectionModeConverter`).
-- **An empty optional date or time** (gallery G8): checked for [1.21](#1210-backdrop-blur-and-the-120-follow-ups-planned) in MAUI's source: MAUI 10 and 11 show an empty field for a `null` `Date` / `Time` on every platform, as SkiaUi (which can add a `Placeholder`); documented in the migration guide. A look on the four platforms is on the verification backlog.
+- **Collection view selection in 1.x** (the [gallery findings](Review-Gallery-2026-11.md#g5-collection-view-selection-types), G5; MAUI's own types are [held for 2.0](#held-for-20)): a public value converter between MAUI's `SelectionMode` and `SkUiSelectionMode` for bindings (their values differ, so a cast is wrong), and the migration checker inserting it. Shipped in [1.21](#1210-backdrop-blur-and-the-120-follow-ups-shipped) (`SkUiSelectionModeConverter`).
+- **An empty optional date or time** (gallery G8): checked for [1.21](#1210-backdrop-blur-and-the-120-follow-ups-shipped) in MAUI's source: MAUI 10 and 11 show an empty field for a `null` `Date` / `Time` on every platform, as SkiaUi (which can add a `Placeholder`); documented in the migration guide. A look on the four platforms is on the verification backlog.
 - **Gesture recognizers on drawn views:** `PanGestureRecognizer` with `TouchPoints` other than 1 (reported and not run since 1.2).
-- **Labels:** span press feedback, HTML images, block indents; one fitted size for a group of labels. Span press feedback and the group's fitted size are planned for [1.21](#1210-backdrop-blur-and-the-120-follow-ups-planned).
-- **Templates:** button image tint (built for [1.21](#1210-backdrop-blur-and-the-120-follow-ups-planned): `ImageColor`).
-- **Drawn meanings of platform-specifics,** as SkiaUi members on both layers: a tap on a slider's track that moves the thumb, swipe view transition modes (reveal / drag), the press ripple's color, search bar chrome (minimal / prominent); pulling from other edges is under [Lists and scrolling](#lists-and-scrolling).
+- **Labels:** HTML images, block indents. (Span press feedback and one fitted size for a group of labels shipped in [1.21](#1210-backdrop-blur-and-the-120-follow-ups-shipped).)
+- **Templates:** button image tint: shipped in [1.21](#1210-backdrop-blur-and-the-120-follow-ups-shipped) (`ImageColor`).
+- **Drawn meanings of platform-specifics,** as SkiaUi members on both layers: swipe view transition modes (reveal / drag), the press ripple's color, search bar chrome (minimal / prominent); pulling from other edges is under [Lists and scrolling](#lists-and-scrolling).
 
 ### Text input
 
@@ -259,7 +272,7 @@ Taken up when a real app needs it, roughly in this order within each area. Items
 
 ### Lists and scrolling
 
-- Virtual stack: FR-21's relative scroll bars for feeds and loops (direction and speed instead of a position); a looping list's item changes that keep the realized views (1.20's rebuild releases them). Both planned for [1.21](#1210-backdrop-blur-and-the-120-follow-ups-planned) (the bars after a cut line).
+- (Virtual stack: scroll bars for feeds and loops, and a looping list's item changes that keep the realized views: shipped in [1.21](#1210-backdrop-blur-and-the-120-follow-ups-shipped).)
 - Scroll bars: the thumb shrinking during a bounce (iOS), repeated paging on a held track press; native overlays following a stretch.
 - Pull to refresh from other edges (render-thread effects linked to overscroll: [1.16](#1160-scroll-linked-effects-shipped)).
 - Markdown: long documents as virtualized rows, measuring and recording only the top-level blocks near the viewport (the first frame of a 100 KB document takes about 760 ms on the S9, [Performance.md](../Performance.md#markdown)). Not planned for now. Can build on the virtual stack's Core twin (1.20) or start on `SkUiMarkdownView` only, and an opt-in way to scroll, since the view is as tall as its document today. Design notes: [1.8 plan, V2](../archive/ImplementationPlan-1.8.md#phase-v--long-documents).

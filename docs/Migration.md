@@ -650,7 +650,7 @@ Platform-specifics (`ios:`, `android:`, `windows:` attached properties) compile 
 | iOS `Picker.UpdateMode`, `DatePicker.UpdateMode`, `TimePicker.UpdateMode` | `UpdateMode` (every picker, every platform) |
 | iOS `Entry.AdjustsFontSizeToFitWidth` | None: the drawn entry does not shrink its text |
 
-The checker reports the others as ignored. Drawn meanings of some of them (a tap on a slider's track, swipe transition modes) are in the [roadmap's backlog](design/Roadmap.md#backlog-1x).
+The checker reports the others as ignored. A tap on a drawn slider's track always moves the thumb (iOS `Slider.UpdateOnTap`). Drawn meanings of some of the others (swipe transition modes) are in the [roadmap's backlog](design/Roadmap.md#backlog-1x).
 
 ## Checklist
 
