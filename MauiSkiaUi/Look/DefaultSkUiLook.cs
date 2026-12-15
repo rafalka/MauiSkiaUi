@@ -387,6 +387,9 @@ public partial class DefaultSkUiLook : SkUiLook
         SkUiTransitionKind.StackedBar => SkUiTransition.FromMilliseconds(250, Easing.CubicOut),
         SkUiTransitionKind.Sheet => SkUiTransition.FromMilliseconds(300, Easing.CubicOut),
         SkUiTransitionKind.SheetDialog => SkUiTransition.FromMilliseconds(200, Easing.CubicOut),
+        SkUiTransitionKind.BadgeAppear => SkUiTransition.FromMilliseconds(200, Easing.CubicOut),
+        SkUiTransitionKind.BadgeDisappear => SkUiTransition.FromMilliseconds(150, Easing.CubicIn),
+        SkUiTransitionKind.BadgeChange => SkUiTransition.FromMilliseconds(250),
         // Determinate progress follows Progress at once, as MAUI's ProgressBar (ProgressTo animates).
         _ => SkUiTransition.None
     };

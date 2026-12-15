@@ -51,12 +51,12 @@ public enum SkUiBadgeAnchor
 /// <param name="IsRightToLeft">The view flows right to left: start and end are mirrored.</param>
 public readonly record struct SkUiBadgeLayout(SKRect Anchor, SKSize Size, SkUiBadgeAlignment Alignment, double Overhang, Point Offset, bool IsRightToLeft);
 
-/// <summary>What the look draws a badge's shape from (<see cref="SkUiLook.DrawBadge"/>); the text is drawn over it by the badge.</summary>
+/// <summary>What the look draws a badge's shape from (<see cref="SkUiLook.DrawBadge"/>); the icon and the text are drawn over it by the badge.</summary>
 /// <param name="Bounds">The badge, in the view's local DIPs.</param>
 /// <param name="CornerRadius">The corner radius (half the height for a pill or a dot).</param>
 /// <param name="Fill">The fill.</param>
 /// <param name="Border">The ring's color.</param>
 /// <param name="BorderWidth">The ring's width, inside <paramref name="Bounds"/> (0: none).</param>
-/// <param name="IsDot">The badge is a dot (no text).</param>
+/// <param name="IsDot">The badge is a dot (no text or icon).</param>
 /// <param name="IsEnabled">The view is enabled (a look may dim the badge of a disabled one; the default look does not).</param>
 public readonly record struct SkUiBadgePaint(SKRect Bounds, float CornerRadius, SKColor Fill, SKColor Border, float BorderWidth, bool IsDot, bool IsEnabled);

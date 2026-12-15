@@ -1,8 +1,8 @@
 # Badges on any drawn view
 
-**Goal:** a dot, a count or a short text, later an icon, drawn at a corner or edge of any drawn view, on both layers, so an app doesn't have to subclass a control or stack a second view over it. Requested for buttons in [issue #162](https://github.com/rafalka/MauiSkiaUi/issues/162). This design covers any `SkUiView` and any `SkUiCoreNode`.
+**Goal:** a dot, a count, a short text or an icon, drawn at a corner or edge of any drawn view, on both layers, so an app doesn't have to subclass a control or stack a second view over it. Requested for buttons in [issue #162](https://github.com/rafalka/MauiSkiaUi/issues/162). This design covers any `SkUiView` and any `SkUiCoreNode`.
 
-**Status:** phase 1 built on 1 December 2026 and shipped in 1.19.0 ([1.19 plan, D15 and phase E](../archive/ImplementationPlan-1.19.md#phase-e-badges-d15)); phase 2 comes later. B1, attached properties on the SkUi layer, was decided on 1 December 2026. The current state below was surveyed in the code on 1 December 2026, before the build. Where the build differs from the proposal, this page says what was built (placement, bounds, the text color). User documentation: [SkUiBadge.md](../controls/SkUiBadge.md).
+**Status:** phase 1 built on 1 December 2026 and shipped in 1.19.0 ([1.19 plan, D15 and phase E](../archive/ImplementationPlan-1.19.md#phase-e-badges-d15)); phase 2 built on 15 December 2026 for 1.22 ([below](#phase-2-more-content-and-motion)). B1, attached properties on the SkUi layer, was decided on 1 December 2026. The current state below was surveyed in the code on 1 December 2026, before the build. Where the build differs from the proposal, this page says what was built (placement, bounds, the text color). User documentation: [SkUiBadge.md](../controls/SkUiBadge.md).
 
 ## Current state
 
@@ -191,6 +191,19 @@ Vertically, `Top` puts the badge's top at `A.Top − o·H`, `Bottom` puts its bo
 
 ### Phase 2: more content and motion
 
+Built on 15 December 2026 (1.22 B4), but for the avatar and several badges per view. What was decided on the way:
+
+- **`SkUiBadgeState` holds everything** for both layers, as in phase 1: the shown text (`DisplayText`: `Text`, else the count), the icon slot, the size, the drawing and the motion. Its host is an `ISkUiBadgeHost`, which gives it the look, the clock and a way to ask for a frame.
+- **The motion is one scale of the adornment picture**, `SkUiRenderAdornmentMotion`, an immutable object in `SkUiRenderProps` with its start on the render clock. The compositor scales the picture about the middle of `AdornmentBounds` and asks for frames while it runs; nothing is recorded ([RenderingPipeline.md](RenderingPipeline.md#adornments)).
+- **Going away keeps the picture:** the node keeps its adornment and its last bounds until a UI clock animation of the same length ends it. Screen readers stop reading the badge at once. Shown again meanwhile, it grows from the size it had.
+- **On by default**, with the look's transitions, `AnimatesChanges` per badge to turn it off, and none before the view's first frame. A recycled row's badge does not move: its cell is off the drawn tree while it is bound to another item.
+- **The icon is tinted** through the image button's color filter and always takes the text color. An icon alone makes a circle, as a single digit does.
+- **Screen readers hear what is shown** ("99+"), and an icon alone only with a description.
+- **The tab view's badges** are drawn by a `SkUiBadgeState` each, so they take the look's badge sizes, the scheme's `BadgeBackground` / `BadgeForeground` (they were white on `Error`: dark text on the pale error colors of the dark Material and Windows schemes now) and a `BadgePainter`. **The chip's** shape goes through `DrawBadge`; its text, size and place stay the chip's.
+- **The avatar's badge stays its own:** a dot sized by the avatar, with its own painter. An avatar takes a `SkUiBadge` besides it.
+
+The proposal:
+
 - **Icon content:** an `ImageSource` (vector, font or bitmap) in the dot or pill, tinted with `TextColor`, through the shared image loader and cache.
 - **`Count` / `MaxCount`:** an `int?` that shows "99+" past the maximum and hides at 0, with `Text` winning when both are set.
 - **Motion:** appear and disappear scale, and a bump when the text changes, as look transitions on the render thread (a composite-time scale for the adornment picture).
@@ -200,7 +213,7 @@ Vertically, `Top` puts the badge's top at `A.Top − o·H`, `Bottom` puts its bo
 
 ## Open questions
 
-1. **Chip default:** the chip's inline badge uses the button color, not `BadgeBackground`. Should it move to `BadgeBackground` when it shares the drawing in phase 2? That would change how chips look.
+1. **Chip default** (settled in phase 2): the chip's inline badge keeps the button color, so chips look as they did.
 2. **Font scaling cap:** should a badge stop growing past a text scale (say 1.5×) so it doesn't cover the icon at accessibility sizes?
-3. **`Count` in phase 1:** it is the most common use. Moving it up costs little. To be decided before E2.
+3. **`Count` in phase 1** (settled): it came with phase 2.
 4. **Clip warning:** should a diagnostics-build warning flag a badge cut by an ancestor's clip?

@@ -1,10 +1,11 @@
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
+using SkiaSharp;
 
 namespace MauiSkiaUi;
 
 /// <summary>
-/// Attached properties that draw a badge (a dot, a count or a short text) at a corner or edge of any drawn view:
+/// Attached properties that draw a badge (a dot, a count, a short text or an icon) at a corner or edge of any drawn view:
 /// <c>sk:SkUiBadge.Text="3"</c>. The badge is drawn over the view, outside its own clips, and takes no part in layout or
 /// hit-testing; screen readers hear its text after the view's name. Core nodes take a <see cref="Core.SkUiCoreBadge"/>.
 /// </summary>
@@ -24,6 +25,40 @@ public static class SkUiBadge
     /// <summary>Attached: the badge's text. <c>null</c> (the default): no badge; <c>""</c>: a dot; anything else: the text in a pill.</summary>
     public static readonly BindableProperty TextProperty = Create("Text", typeof(string), null, null,
         (badge, value) => badge.Text = (string?)value, semantics: true);
+
+    /// <summary>
+    /// Attached: a count to show (default <c>null</c>: none): the number, or "99+" past <see cref="MaxCountProperty"/>; 0 and
+    /// below show no badge. <see cref="TextProperty"/> wins when both are set.
+    /// </summary>
+    public static readonly BindableProperty CountProperty = Create("Count", typeof(int?), null, null,
+        (badge, value) => badge.Count = (int?)value, semantics: true);
+
+    /// <summary>Attached: the largest <see cref="CountProperty"/> shown as it is (default 99); a larger one shows this with a "+".</summary>
+    public static readonly BindableProperty MaxCountProperty = Create("MaxCount", typeof(int), SkUiBadgeState.DefaultMaxCount,
+        (_, value) => value is > 0, (badge, value) => badge.MaxCount = (int)value!, semantics: true);
+
+    /// <summary>
+    /// Attached: an icon before the text, or alone in a round badge (default <c>null</c>: none), drawn in the text color. A
+    /// badge that has only an icon shows once it is loaded.
+    /// </summary>
+    public static readonly BindableProperty IconProperty = Create("Icon", typeof(ImageSource), null, null,
+        (badge, value) => badge.Icon = (ImageSource?)value, semantics: true);
+
+    /// <summary>Attached: the icon's size in DIPs (default -1: the look's <see cref="SkUiLook.BadgeIconSize"/>, 12); it follows the system text size as the text does.</summary>
+    public static readonly BindableProperty IconSizeProperty = Create("IconSize", typeof(double), -1d, SkUiValidate.NonNegativeOrLook,
+        (badge, value) => badge.IconSize = (double)value!);
+
+    /// <summary>Attached: draws this badge's shape instead of the look (default <c>null</c>: the look's); the icon and the text are drawn over it.</summary>
+    public static readonly BindableProperty PainterProperty = Create("Painter", typeof(Action<SKCanvas, SkUiBadgePaint>), null, null,
+        (badge, value) => badge.Painter = (Action<SKCanvas, SkUiBadgePaint>?)value);
+
+    /// <summary>
+    /// Attached: whether the badge grows in, shrinks away and bumps when its text changes, as the look animates them
+    /// (<see cref="SkUiTransitionKind.BadgeAppear"/>, <see cref="SkUiTransitionKind.BadgeDisappear"/>,
+    /// <see cref="SkUiTransitionKind.BadgeChange"/>; default <c>true</c>). Never while motion is reduced, nor before its view was drawn.
+    /// </summary>
+    public static readonly BindableProperty AnimatesChangesProperty = Create("AnimatesChanges", typeof(bool), true, null,
+        (badge, value) => badge.AnimatesChanges = (bool)value!);
 
     /// <summary>Attached: whether the badge shows (default <c>true</c>); hides it without losing its text.</summary>
     public static readonly BindableProperty IsVisibleProperty = Create("IsVisible", typeof(bool), true, null,
@@ -145,6 +180,8 @@ public static class SkUiBadge
     /// <summary>Whether <paramref name="offset"/> is finite.</summary>
     internal static bool IsOffset(Point offset) => double.IsFinite(offset.X) && double.IsFinite(offset.Y);
 
+    internal static void ThrowIfNotMaxCount(int value, string name) => ArgumentOutOfRangeException.ThrowIfNegativeOrZero(value, name);
+
     internal static void ThrowIfNotFontSize(double value, string name)
     {
         if (!IsFontSize(value))
@@ -176,6 +213,50 @@ public static class SkUiBadge
 
     /// <summary>Sets <see cref="TextProperty"/> (<c>null</c>: no badge; <c>""</c>: a dot).</summary>
     public static void SetText(BindableObject view, string? value) => view.SetValue(TextProperty, value);
+
+    /// <summary>Gets <see cref="CountProperty"/>.</summary>
+    public static int? GetCount(BindableObject view) => (int?)view.GetValue(CountProperty);
+
+    /// <summary>Sets <see cref="CountProperty"/> (<c>null</c>, 0 and below: no badge).</summary>
+    public static void SetCount(BindableObject view, int? value) => view.SetValue(CountProperty, value);
+
+    /// <summary>Gets <see cref="MaxCountProperty"/>.</summary>
+    public static int GetMaxCount(BindableObject view) => (int)view.GetValue(MaxCountProperty);
+
+    /// <summary>Sets <see cref="MaxCountProperty"/> (at least 1).</summary>
+    public static void SetMaxCount(BindableObject view, int value)
+    {
+        ThrowIfNotMaxCount(value, nameof(value));
+        view.SetValue(MaxCountProperty, value);
+    }
+
+    /// <summary>Gets <see cref="IconProperty"/>.</summary>
+    public static ImageSource? GetIcon(BindableObject view) => (ImageSource?)view.GetValue(IconProperty);
+
+    /// <summary>Sets <see cref="IconProperty"/>.</summary>
+    public static void SetIcon(BindableObject view, ImageSource? value) => view.SetValue(IconProperty, value);
+
+    /// <summary>Gets <see cref="IconSizeProperty"/>.</summary>
+    public static double GetIconSize(BindableObject view) => (double)view.GetValue(IconSizeProperty);
+
+    /// <summary>Sets <see cref="IconSizeProperty"/> (-1: the look's).</summary>
+    public static void SetIconSize(BindableObject view, double value)
+    {
+        SkUiValidate.ThrowIfNotNonNegativeOrLook(value, nameof(value));
+        view.SetValue(IconSizeProperty, value);
+    }
+
+    /// <summary>Gets <see cref="PainterProperty"/>.</summary>
+    public static Action<SKCanvas, SkUiBadgePaint>? GetPainter(BindableObject view) => (Action<SKCanvas, SkUiBadgePaint>?)view.GetValue(PainterProperty);
+
+    /// <summary>Sets <see cref="PainterProperty"/>.</summary>
+    public static void SetPainter(BindableObject view, Action<SKCanvas, SkUiBadgePaint>? value) => view.SetValue(PainterProperty, value);
+
+    /// <summary>Gets <see cref="AnimatesChangesProperty"/>.</summary>
+    public static bool GetAnimatesChanges(BindableObject view) => (bool)view.GetValue(AnimatesChangesProperty);
+
+    /// <summary>Sets <see cref="AnimatesChangesProperty"/>.</summary>
+    public static void SetAnimatesChanges(BindableObject view, bool value) => view.SetValue(AnimatesChangesProperty, value);
 
     /// <summary>Gets <see cref="IsVisibleProperty"/>.</summary>
     public static bool GetIsVisible(BindableObject view) => (bool)view.GetValue(IsVisibleProperty);

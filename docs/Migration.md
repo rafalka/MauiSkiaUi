@@ -478,13 +478,13 @@ MAUI has none of them; these replace third-party controls and hand-made ones (1.
 
 MAUI has no badge. Apps stack a second view over the control, or use a vendor badge view. Both become attached properties on the drawn control itself (1.19, [SkUiBadge.md](controls/SkUiBadge.md)):
 
-- **A `Border` + `Label` overlaid in a `Grid`** (`HorizontalOptions="End"`, `VerticalOptions="Start"`, a negative `Margin`, `IsVisible` bound to the count) → `sk:SkUiBadge.Text="{Binding Count}"` on the control: `null` hides it, `""` is a dot. The `Grid` and the overlay go. The corner → `sk:SkUiBadge.Alignment` (`TopEnd` by default, mirrored right to left); the negative margin → `Overhang` (`0.5`: centered on the edge) and `Offset`; the overlay's colors → `Color` and `TextColor`; its font → `FontSize`, `FontFamily`, `FontAttributes`; a white ring → `BorderWidth` and `BorderColor`.
+- **A `Border` + `Label` overlaid in a `Grid`** (`HorizontalOptions="End"`, `VerticalOptions="Start"`, a negative `Margin`, `IsVisible` bound to the count) → `sk:SkUiBadge.Count="{Binding Count}"` on the control (nothing at 0), or `Text` for a text: `null` hides it, `""` is a dot. The `Grid` and the overlay go. The corner → `sk:SkUiBadge.Alignment` (`TopEnd` by default, mirrored right to left); the negative margin → `Overhang` (`0.5`: centered on the edge) and `Offset`; the overlay's colors → `Color` and `TextColor`; its font → `FontSize`, `FontFamily`, `FontAttributes`; a white ring → `BorderWidth` and `BorderColor`.
 - **A vendor badge view** (wrapping the control, or with a `BadgeText` / `BadgeColor` / `BadgePosition` of its own) → the same attached properties. A badge on the icon rather than the whole button → `sk:SkUiBadge.Anchor="Image"`. Next to the text of a wide button → `Anchor="Text"` with `Alignment="End"` and `Overhang="1"`.
-- **"99+"**: format the text in the view model or a converter; a `Count` with a maximum is planned.
+- **"99+"**: `Count` shows it past `MaxCount` (99 by default, 1.22); the converter or view model property that formatted it goes. An icon in the badge → `sk:SkUiBadge.Icon` (drawn in `TextColor`). A scale animation on change → built in; `AnimatesChanges="False"` turns it off.
 - **Screen readers:** the badge is read after the control's name ("Messages, 3"). An overlaid label read as a separate element goes; a dot needs `SemanticDescription` to be read.
 - **Clipping:** the badge is drawn outside the control's own clips. A parent that clips (a scroll view's edge, a border with `ClipToBounds`) still cuts it: give the control a margin.
 
-Core nodes: `node.SetBadgeText("3")`, or a `SkUiCoreBadge`.
+Core nodes: `node.SetBadgeCount(3)` or `SetBadgeText("new")`, or a `SkUiCoreBadge`.
 
 ## Bottom sheets and dialogs
 

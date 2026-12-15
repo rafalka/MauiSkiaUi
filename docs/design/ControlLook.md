@@ -90,9 +90,11 @@ public class SkUiLook
     // Badges on any view (1.19, SkUiBadge / SkUiCoreBadge): default sizes, the placement on the anchor, and the shape; the
     // badge draws its text over the shape with the shared text engine.
     public virtual double BadgeFontSize => 11;            // and BadgeDotSize 8, BadgeMinHeight 16, BadgePadding (4, 1),
-                                                          // BadgeBorderWidth 0, BadgeOverhang 0.5
+                                                          // BadgeBorderWidth 0, BadgeOverhang 0.5, BadgeIconSize 12,
+                                                          // BadgeIconSpacing 2, BadgeChangeScale 1.2 (1.22)
     public virtual SKRect GetBadgeBounds(SkUiBadgeLayout layout) { … } // the inner edge (1 − overhang) heights inside the anchor
-    public void DrawBadge(SKCanvas canvas, SkUiBadgePaint paint) { … }  // → BadgePainter ?? DrawBadgeCore (a pill or dot, a ring)
+    public void DrawBadge(SKCanvas canvas, SkUiBadgePaint paint) { … }  // → BadgePainter ?? DrawBadgeCore (a pill or dot, a ring);
+                                                                        // tab headers' and chips' badges too (1.22)
     // Shimmers (C9): default colors from the scheme, the default wave's tilt, and the wave band's shader: made once when a
     // shimmer's wave changes (per bone in Bones mode); the band filled with it is moved on the render thread.
     public virtual SkUiShimmerColors GetShimmerColors() { … } // Bone: TrackOff halfway to the background; Highlight: lighter
@@ -218,7 +220,7 @@ Looks draw every point of a transition, not only the resting states. Switches, c
 
 Drawing the blend makes interruptions free: a switch toggled back mid-way reverses from where it is. (A third state mid-way, only possible with three-state toggles, starts again from the nearer of the two states.)
 
-**How long, which curve.** `GetTransition(kind)` returns a `SkUiTransition(Duration, Easing)`; `None` (zero duration) turns a transition off. Kinds: `Switch`, `CheckBox`, `RadioButton`, `Press`, `Release`, `Ripple`, `SliderThumb`, `Progress`, `IndicatorPosition`, `FieldFocus`, `FieldLabel`, `PickerOpen`, `ReorderLift`, `ReorderMove`, `ItemInsert`, `ItemRemove`, `ItemMove`, `ImageFadeIn`.
+**How long, which curve.** `GetTransition(kind)` returns a `SkUiTransition(Duration, Easing)`; `None` (zero duration) turns a transition off. Kinds: `Switch`, `CheckBox`, `RadioButton`, `Press`, `Release`, `Ripple`, `SliderThumb`, `Progress`, `IndicatorPosition`, `FieldFocus`, `FieldLabel`, `PickerOpen`, `ReorderLift`, `ReorderMove`, `ItemInsert`, `ItemRemove`, `ItemMove`, `ImageFadeIn`, `BadgeAppear`, `BadgeDisappear`, `BadgeChange`.
 
 | Kind | `DefaultSkUiLook` |
 | --- | --- |
@@ -236,6 +238,8 @@ Drawing the blend makes interruptions free: a switch toggled back mid-way revers
 | ItemInsert / ItemRemove | 120 ms, linear (a collection view's inserted items fade in, removed ones fade out; RecyclerView's `DefaultItemAnimator`). iOS: 300 ms, cubic in-out; Windows: 167 ms, linear |
 | ItemMove | 250 ms, sine in-out (the items a collection view change moves glide to their new places). iOS: 300 ms, the iOS curve; Windows: 250 ms, Fluent's decelerate |
 | ImageFadeIn | 200 ms, cubic out (a loaded image fades in, with `FadeAnimationEnabled`; its `FadeAnimationDuration` replaces the duration) |
+| BadgeAppear / BadgeDisappear | 200 ms, cubic out / 150 ms, cubic in (a badge grows in and shrinks away; `AnimatesChanges` turns it off per badge) |
+| BadgeChange | 250 ms (a badge whose text changes grows to `BadgeChangeScale`, 1.2, and back) |
 | Progress | None, as MAUI's `ProgressBar` (`ProgressTo` animates on its own) |
 
 **Collection view item animations** run only where `AnimatesItemChanges` (or, unset, the look's `CollectionViewAnimatesItemChanges`, `false` in `DefaultSkUiLook` in 1.x) turns them on; a look that overrides the property turns them on for every list.

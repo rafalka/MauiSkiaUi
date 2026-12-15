@@ -1,9 +1,10 @@
 using System.ComponentModel;
+using SkiaSharp;
 
 namespace MauiSkiaUi.Core;
 
 /// <summary>
-/// A badge (a dot, a count or a short text) drawn at a corner or edge of a Core node (the Core form of <see cref="SkUiBadge"/>'s
+/// A badge (a dot, a count, a short text or an icon) drawn at a corner or edge of a Core node (the Core form of <see cref="SkUiBadge"/>'s
 /// attached properties): <c>node.SetBadge(new SkUiCoreBadge().SetText("3"))</c>, or <c>node.SetBadgeText("3")</c>. Drawn over
 /// the node, outside its own clips; it takes no part in layout or hit-testing, and screen readers hear its text after the
 /// node's name. A plain object with change notification; it belongs to one node at a time.
@@ -11,6 +12,12 @@ namespace MauiSkiaUi.Core;
 public sealed class SkUiCoreBadge : INotifyPropertyChanged
 {
     private static readonly PropertyChangedEventArgs TextArgs = new(nameof(Text));
+    private static readonly PropertyChangedEventArgs CountArgs = new(nameof(Count));
+    private static readonly PropertyChangedEventArgs MaxCountArgs = new(nameof(MaxCount));
+    private static readonly PropertyChangedEventArgs IconArgs = new(nameof(Icon));
+    private static readonly PropertyChangedEventArgs IconSizeArgs = new(nameof(IconSize));
+    private static readonly PropertyChangedEventArgs PainterArgs = new(nameof(Painter));
+    private static readonly PropertyChangedEventArgs AnimatesChangesArgs = new(nameof(AnimatesChanges));
     private static readonly PropertyChangedEventArgs IsVisibleArgs = new(nameof(IsVisible));
     private static readonly PropertyChangedEventArgs ColorArgs = new(nameof(Color));
     private static readonly PropertyChangedEventArgs TextColorArgs = new(nameof(TextColor));
@@ -34,13 +41,31 @@ public sealed class SkUiCoreBadge : INotifyPropertyChanged
     internal SkUiBadgeState State { get; } = new();
 
     /// <summary>The node the badge is set on, or <c>null</c>.</summary>
-    internal SkUiCoreNode? Owner { get; set; }
+    internal SkUiCoreNode? Owner { get => (SkUiCoreNode?)State.Host; set => State.Host = value; }
 
     /// <inheritdoc />
     public event PropertyChangedEventHandler? PropertyChanged;
 
     /// <summary>The badge's text: <c>null</c> (default) no badge; <c>""</c> a dot; anything else the text in a pill.</summary>
     public string? Text { get => State.Text; set => SetText(value); }
+
+    /// <summary>A count to show (default <c>null</c>: none): the number, or "99+" past <see cref="MaxCount"/>; 0 and below show no badge. <see cref="Text"/> wins when both are set.</summary>
+    public int? Count { get => State.Count; set => SetCount(value); }
+
+    /// <summary>The largest <see cref="Count"/> shown as it is (default 99); a larger one shows this with a "+".</summary>
+    public int MaxCount { get => State.MaxCount; set => SetMaxCount(value); }
+
+    /// <summary>An icon before the text, or alone in a round badge (default <c>null</c>: none), drawn in the text color. A badge that has only an icon shows once it is loaded.</summary>
+    public ImageSource? Icon { get => State.Icon; set => SetIcon(value); }
+
+    /// <summary>The icon's size in DIPs (default -1: the look's <see cref="SkUiLook.BadgeIconSize"/>, 12); it follows the system text size as the text does.</summary>
+    public double IconSize { get => State.IconSize; set => SetIconSize(value); }
+
+    /// <summary>Draws this badge's shape instead of the look (default <c>null</c>: the look's); the icon and the text are drawn over it.</summary>
+    public Action<SKCanvas, SkUiBadgePaint>? Painter { get => State.Painter; set => SetPainter(value); }
+
+    /// <summary>Whether the badge grows in, shrinks away and bumps when its text changes, as the look animates them (default <c>true</c>); never while motion is reduced, nor before its node was drawn.</summary>
+    public bool AnimatesChanges { get => State.AnimatesChanges; set => SetAnimatesChanges(value); }
 
     /// <summary>Whether the badge shows (default <c>true</c>); hides it without losing its text.</summary>
     public bool IsVisible { get => State.IsVisible; set => SetIsVisible(value); }
@@ -103,6 +128,68 @@ public sealed class SkUiCoreBadge : INotifyPropertyChanged
             return this;
         State.Text = value;
         Changed(TextArgs, semantics: true, adornment: true);
+        return this;
+    }
+
+    /// <summary>Sets <see cref="Count"/>.</summary>
+    public SkUiCoreBadge SetCount(int? value)
+    {
+        if (EqualityComparer<int?>.Default.Equals(State.Count, value))
+            return this;
+        State.Count = value;
+        Changed(CountArgs, semantics: true, adornment: true);
+        return this;
+    }
+
+    /// <summary>Sets <see cref="MaxCount"/>.</summary>
+    public SkUiCoreBadge SetMaxCount(int value)
+    {
+        SkUiBadge.ThrowIfNotMaxCount(value, nameof(value));
+        if (EqualityComparer<int>.Default.Equals(State.MaxCount, value))
+            return this;
+        State.MaxCount = value;
+        Changed(MaxCountArgs, semantics: true, adornment: true);
+        return this;
+    }
+
+    /// <summary>Sets <see cref="Icon"/>.</summary>
+    public SkUiCoreBadge SetIcon(ImageSource? value)
+    {
+        if (EqualityComparer<ImageSource?>.Default.Equals(State.Icon, value))
+            return this;
+        State.Icon = value;
+        Changed(IconArgs, semantics: true, adornment: true);
+        return this;
+    }
+
+    /// <summary>Sets <see cref="IconSize"/>.</summary>
+    public SkUiCoreBadge SetIconSize(double value)
+    {
+        SkUiValidate.ThrowIfNotNonNegativeOrLook(value, nameof(value));
+        if (EqualityComparer<double>.Default.Equals(State.IconSize, value))
+            return this;
+        State.IconSize = value;
+        Changed(IconSizeArgs, semantics: false, adornment: true);
+        return this;
+    }
+
+    /// <summary>Sets <see cref="Painter"/>.</summary>
+    public SkUiCoreBadge SetPainter(Action<SKCanvas, SkUiBadgePaint>? value)
+    {
+        if (EqualityComparer<Action<SKCanvas, SkUiBadgePaint>?>.Default.Equals(State.Painter, value))
+            return this;
+        State.Painter = value;
+        Changed(PainterArgs, semantics: false, adornment: true);
+        return this;
+    }
+
+    /// <summary>Sets <see cref="AnimatesChanges"/>.</summary>
+    public SkUiCoreBadge SetAnimatesChanges(bool value)
+    {
+        if (EqualityComparer<bool>.Default.Equals(State.AnimatesChanges, value))
+            return this;
+        State.AnimatesChanges = value;
+        Changed(AnimatesChangesArgs, semantics: false, adornment: true);
         return this;
     }
 
@@ -326,6 +413,20 @@ public static class SkUiCoreBadgeExtensions
             badge.SetText(text);
         else if (text is not null)
             node.Badge = new SkUiCoreBadge().SetText(text);
+        return node;
+    }
+
+    /// <summary>
+    /// Sets the count of <paramref name="node"/>'s badge ("99+" past its <see cref="SkUiCoreBadge.MaxCount"/>; <c>null</c>, 0 and
+    /// below: none), making the badge on first use, and returns the node.
+    /// </summary>
+    public static T SetBadgeCount<T>(this T node, int? count) where T : SkUiCoreNode
+    {
+        ArgumentNullException.ThrowIfNull(node);
+        if (node.Badge is { } badge)
+            badge.SetCount(count);
+        else if (count is not null)
+            node.Badge = new SkUiCoreBadge().SetCount(count);
         return node;
     }
 }

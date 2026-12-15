@@ -38,11 +38,13 @@ public partial class SkUiCoreNode
     /// <summary>The badge changed: it records again (<see cref="SkUiRenderDirty.Adornment"/>: not the content), or only its semantics are read again.</summary>
     internal void OnBadgeChanged(bool semantics, bool adornment)
     {
-        if (adornment)
-            InvalidateRender(SkUiRenderDirty.Adornment);
+        if (adornment && (_badge is null ? SkUiRenderDirty.Adornment : _badge.State.Refresh()) is var dirty and not SkUiRenderDirty.None)
+            InvalidateRender(dirty);
         if (semantics)
             SkUiSemantics.Invalidate(this);
     }
+
+    void ISkUiBadgeHost.OnBadgeUpdated(bool semantics) => OnBadgeChanged(semantics, adornment: true);
 
     /// <summary>
     /// The rectangle a badge is placed against, in the node's local DIPs: the bounds for <see cref="SkUiBadgeAnchor.Bounds"/>;
@@ -59,11 +61,11 @@ public partial class SkUiCoreNode
     /// <summary>Whether the badge draws: it shows, and the node draws itself (not skeleton bones in its place).</summary>
     private bool DrawsBadge => _badge is { State.Shows: true } && !DrawsSkeletonInstead;
 
-    /// <summary>Where the badge draws, in local DIPs, in the look the node records with; empty without one.</summary>
+    /// <summary>Where the badge draws, in local DIPs, in the look the node records with; while it disappears, where it was; empty without one.</summary>
     private SKRect GetBadgeBounds()
     {
         if (!DrawsBadge)
-            return SKRect.Empty;
+            return DrawsSkeletonInstead ? SKRect.Empty : _badge!.State.LeavingBounds;
         using var scope = SkUiLookScope.Enter(this);
         var state = _badge!.State;
         var anchor = GetBadgeAnchor(state.Anchor);
@@ -75,6 +77,6 @@ public partial class SkUiCoreNode
     void ISkUiRenderable.RecordAdornment(SKCanvas canvas, SKRect bounds)
     {
         if (DrawsBadge)
-            _badge!.State.Draw(canvas, bounds, IsEnabled);
+            _badge!.State.Draw(canvas, bounds, IsEnabled, IsRightToLeft);
     }
 }

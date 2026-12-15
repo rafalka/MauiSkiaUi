@@ -1096,7 +1096,7 @@ public static class LeakScenarios
             _bell = context.Track(new SkUiImageButton { Source = LeakIcons.Shared, WidthRequest = 40, HeightRequest = 40, Command = LeakCommands.Shared }, "badged image button");
             SkUiBadge.SetText(_bell, "");
             SkUiBadge.SetAnchor(_bell, SkUiBadgeAnchor.Image);
-            _coreBadge = context.Track(new SkUiCoreBadge().SetText("9+").SetAnchor(SkUiBadgeAnchor.Image).SetBorderWidth(1.5), "core badge");
+            _coreBadge = context.Track(new SkUiCoreBadge().SetText("9+").SetIcon(LeakIcons.Shared).SetAnchor(SkUiBadgeAnchor.Image).SetBorderWidth(1.5), "core badge");
             _coreBell = context.Track(new SkUiCoreImageButton().SetBadge(_coreBadge), "core badged image button");
             _coreBell.SetSource(LeakIcons.Shared);
             _coreBell.SetWidth(40);
@@ -1108,7 +1108,9 @@ public static class LeakScenarios
             coreRow.Add(_coreBell);
             coreRow.Add(_coreDot);
             _removed = context.Track(new SkUiButton { Text = "Leaving", Command = LeakCommands.Shared }, "removed badged button");
-            SkUiBadge.SetText(_removed, "1");
+            SkUiBadge.SetCount(_removed, 120);
+            SkUiBadge.SetIcon(_removed, LeakIcons.Shared);
+            SkUiBadge.SetPainter(_removed, static (canvas, paint) => canvas.DrawColor(paint.Fill));
             var row = new SkUiHorizontalStackLayout { Spacing = 16, Padding = new Thickness(8), Children = { _bell, new SkUiCoreHost { ClipToBounds = false }.SetContent(coreRow), _removed } };
             _stack = new SkUiVerticalStackLayout { Spacing = 8, Padding = new Thickness(12), Children = { row, _list } };
             return Root(_stack);
@@ -1135,7 +1137,9 @@ public static class LeakScenarios
             _coreBadge!.SetText("10");
             ((SkUiHorizontalStackLayout)_removed!.Parent).Children.Remove(_removed);
             await context.SettleAsync();
-            await context.DragAsync(_list!, 0, -400, durationMs: 60); // closes mid-fling
+            await context.DragAsync(_list!, 0, -400, durationMs: 60); // closes mid-fling,
+            SkUiBadge.SetIsVisible(_bell!, false); // with a badge shrinking away
+            _coreBadge!.SetText("11"); // and one bumping
         }
 
         public override string? CheckInteraction() =>

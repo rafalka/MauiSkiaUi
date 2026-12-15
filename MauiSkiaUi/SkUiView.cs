@@ -7,7 +7,7 @@ using System.Diagnostics.CodeAnalysis;
 namespace MauiSkiaUi;
 
 /// <summary>Base for Skia-drawn views, with layout that does not require a handler.</summary>
-public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureElement, ISkUiTransitionHost, ISkUiShadowCaster, ISkUiAnimationTarget
+public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureElement, ISkUiBadgeHost, ISkUiShadowCaster, ISkUiAnimationTarget
 {
     /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
     [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
@@ -1400,7 +1400,10 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
                 ReleaseReplacedDrawable(own);
         }
         if (_badge is not null)
+        {
             props.AdornmentBounds = GetBadgeBounds(); // after the shadow, which leaves the badge out
+            props.AdornmentMotion = _badge.Motion;
+        }
     }
 
     /// <summary>
