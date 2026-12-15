@@ -208,7 +208,7 @@ public partial class SkUiCoreNode : ISkUiAccessibleNode
         if (_semantics is { } semantics)
         {
             info.Description = semantics.Description;
-            info.Hint = semantics.Hint;
+            info.Hint = semantics.Hint ?? info.Hint;
             info.HeadingLevel = semantics.HeadingLevel;
             info.IsInAccessibleTree = semantics.IsInAccessibleTree;
             info.ExcludedWithChildren = semantics.ExcludedWithChildren;

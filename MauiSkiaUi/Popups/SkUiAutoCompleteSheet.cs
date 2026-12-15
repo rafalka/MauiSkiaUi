@@ -51,6 +51,10 @@ internal sealed class SkUiAutoCompleteSheet(ISkUiAutoCompleteOwner owner, Action
         {
             Text = text ?? string.Empty,
             Placeholder = style.Placeholder,
+            Label = style.Label,
+            LabelMode = style.LabelMode,
+            LabelColor = style.LabelColor,
+            ShowsCharacterCount = style.ShowsCharacterCount,
             Keyboard = style.Keyboard,
             FontAttributes = style.FontAttributes,
             FontAutoScalingEnabled = style.FontAutoScalingEnabled,

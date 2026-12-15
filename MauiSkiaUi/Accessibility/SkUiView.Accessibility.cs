@@ -182,7 +182,7 @@ public partial class SkUiView : ISkUiAccessibleNode
         OnPopulateSemantics(info);
 #pragma warning disable CS0618 // AutomationProperties.Name / HelpText: still read, after SemanticProperties
         info.Description = SemanticProperties.GetDescription(this) ?? AutomationProperties.GetName(this);
-        info.Hint = SemanticProperties.GetHint(this) ?? AutomationProperties.GetHelpText(this);
+        info.Hint = SemanticProperties.GetHint(this) ?? AutomationProperties.GetHelpText(this) ?? info.Hint;
 #pragma warning restore CS0618
         info.HeadingLevel = SemanticProperties.GetHeadingLevel(this);
         info.IsInAccessibleTree = AutomationProperties.GetIsInAccessibleTree(this);

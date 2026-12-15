@@ -23,6 +23,8 @@ SkiaUi shows or reads out only a few texts of its own; everything else (labels, 
 | `ExpandedStateText` / `CollapsedStateText` | "Expanded" / "Collapsed" | What screen readers read after the header of an `SkUiExpander` or a collapsible collection view group |
 | `MoveUpText`, `MoveDownText`, `MoveLeftText`, `MoveRightText` | "Move up", "Move down", "Move left", "Move right" | The screen-reader actions that move an item of a reorderable collection view (`CanReorderItems`) one place, named by the way one place goes on screen |
 | `OneSuggestionText` / `SuggestionsCountFormat` | "1 suggestion" / "{0} suggestions" | What screen readers announce when an autocomplete's list opens or its count changes (1.20), the count as `{0}` |
+| `CharacterCountFormat` | "{0} / {1}" | A text field's character counter with a `MaxLength` (`ShowsCharacterCount`, 1.22): the count as `{0}`, the limit as `{1}`; without a limit the number alone |
+| `CharacterCountOfMaximumText` / `CharacterCountText` | "{0} of {1} characters" / "{0} characters" | What screen readers read for it, with and without a limit |
 | `SheetGrabberText` | "Drag handle" | What screen readers read for a sheet's grabber, the button that moves the sheet to its next detent (1.18) |
 | `SheetPaneText` | "Sheet" | What screen readers call an open sheet without a `Title` when it appears (its pane title, Narrator's landmark type) (1.20) |
 | `DialogPaneText` | "Dialog" | The same for a sheet shown as a dialog (1.20) |
@@ -76,7 +78,7 @@ SkUiStrings.NotifyChanged();
 Replacing `SkUiStrings.Current`, setting a text on the current instance, or `SkUiStrings.NotifyChanged()` raises `SkUiStrings.CurrentChanged` (a weak event: subscribers are not kept alive):
 
 - Live surfaces rebuild what screen readers read.
-- Drawn texts SkiaUi created take the new text (the load-more button).
+- Drawn texts SkiaUi created take the new text (the load-more button, a text field's character counter).
 - Popups read the texts when they open; an open popup keeps the texts it opened with.
 
 Change the texts on the UI thread.

@@ -194,7 +194,7 @@ public abstract class SkUiInputView : SkUiView, ISkUiFontElement, ISkUiFieldChro
     /// <summary>Bindable property for <see cref="FieldStyle"/>.</summary>
     public static readonly BindableProperty FieldStyleProperty = BindableProperty.Create(nameof(FieldStyle), typeof(SkUiTextFieldStyle), BindableDeclaringType, SkUiTextFieldStyle.Default,
         validateValue: (_, value) => Enum.IsDefined((SkUiTextFieldStyle)value),
-        propertyChanged: (view, _, value) => ((SkUiInputView)view).Apply(model => model.FieldStyle = (SkUiTextFieldStyle)value));
+        propertyChanged: (view, _, value) => ((SkUiInputView)view).ApplyFieldStyle(model => model.FieldStyle = (SkUiTextFieldStyle)value));
 
     /// <summary>Bindable property for <see cref="TextPadding"/>.</summary>
     public static readonly BindableProperty TextPaddingProperty = BindableProperty.Create(nameof(TextPadding), typeof(Thickness?), BindableDeclaringType, null,
@@ -212,7 +212,7 @@ public abstract class SkUiInputView : SkUiView, ISkUiFontElement, ISkUiFieldChro
     /// <summary>Bindable property for <see cref="BorderWidth"/>.</summary>
     public static readonly BindableProperty BorderWidthProperty = BindableProperty.Create(nameof(BorderWidth), typeof(double?), BindableDeclaringType, null,
         validateValue: SkUiValidate.OptionalNonNegative,
-        propertyChanged: (view, _, value) => ((SkUiInputView)view).Apply(model => model.Chrome.BorderWidth = (double?)value));
+        propertyChanged: (view, _, value) => ((SkUiInputView)view).ApplyFieldStyle(model => model.Chrome.BorderWidth = (double?)value));
 
     /// <summary>Bindable property for <see cref="CornerRadii"/>.</summary>
     public static readonly BindableProperty CornerRadiiProperty = BindableProperty.Create(nameof(CornerRadii), typeof(CornerRadius?), BindableDeclaringType, null,
@@ -645,7 +645,13 @@ public abstract class SkUiInputView : SkUiView, ISkUiFontElement, ISkUiFieldChro
         Model.OptionsChanged();
     }
 
-    private void ApplyMessage(Action<SkUiTextFieldModel> apply)
+    private protected void ApplyLabel(Action<SkUiTextFieldModel> apply)
+    {
+        apply(Model);
+        Model.LabelChanged();
+    }
+
+    private protected void ApplyMessage(Action<SkUiTextFieldModel> apply)
     {
         apply(Model);
         Model.MessageChanged();
@@ -669,6 +675,12 @@ public abstract class SkUiInputView : SkUiView, ISkUiFontElement, ISkUiFieldChro
     {
         if (!_syncingCornerRadius)
             CornerRadii = value is { } radius ? new CornerRadius(radius) : null;
+    }
+
+    private void ApplyFieldStyle(Action<SkUiTextFieldModel> apply)
+    {
+        apply(Model);
+        Model.FieldStyleChanged();
     }
 
     private void OnHasErrorChanged(bool value)

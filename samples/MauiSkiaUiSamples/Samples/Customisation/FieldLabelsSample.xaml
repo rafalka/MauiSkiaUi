@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!--
+  Labels inside the fields of a form (FieldLabelsSample.xaml.cs): each label rests where the value goes, and moves up as the field
+  gets focus or text. A placeholder shows an example once the label is up, a counter shows how much text is left.
+-->
+<samples:SamplePage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+                    xmlns:sk="clr-namespace:MauiSkiaUi;assembly=MauiSkiaUi"
+                    xmlns:samples="clr-namespace:MauiSkiaUiSamples"
+                    x:Class="MauiSkiaUiSamples.Samples.Customisation.FieldLabelsSample">
+
+    <sk:SkUiVerticalStackLayout Spacing="14" Padding="16" BackgroundColor="{x:Static samples:SampleColors.Surface}">
+
+        <!-- An outlined field: the raised label sits on its border. -->
+        <sk:SkUiEntry Label="Full name" FieldStyle="Outline" ReturnType="Next" />
+
+        <!-- The placeholder is an example, shown once the label is up. -->
+        <sk:SkUiEntry Label="Phone" Placeholder="+41 79 123 45 67" Keyboard="Telephone" FieldStyle="Outline" ReturnType="Next" />
+
+        <!-- A filled field: the raised label is inside it, above the value. -->
+        <sk:SkUiEntry Label="Email" Placeholder="name@example.com" Keyboard="Email" FieldStyle="Filled" ReturnType="Next"
+                      HelperText="We only use it to send the receipt." />
+
+        <!-- A label that is always up, as the fields around it have values. -->
+        <sk:SkUiNumericEntry Label="Guests" LabelMode="Always" Value="2" Minimum="1" Maximum="12" FieldStyle="Outline" ButtonPlacement="End" />
+
+        <!-- The counter beside the message: the field takes no more than MaxLength. The minimum height is the whole control's, with the
+             label's room above the border and the message under it: the border is about 50 high. -->
+        <sk:SkUiEditor Label="Message" FieldStyle="Outline" AutoSize="TextChanges" MinimumHeightRequest="75" MaxLength="120" ShowsCharacterCount="True"
+                       HelperText="Allergies, a pram, a birthday cake…" />
+
+    </sk:SkUiVerticalStackLayout>
+</samples:SamplePage>

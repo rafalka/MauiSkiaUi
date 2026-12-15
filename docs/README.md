@@ -36,6 +36,7 @@ Design docs, by mechanism:
 | [RenderingPipeline](design/RenderingPipeline.md) | Retained render tree, UI and render threads, surfaces, animation tiers, shadows and clips, composite-time effects |
 | [EventMechanism](design/EventMechanism.md) | Gesture arena, recognizers, hover and tooltips, native coordination |
 | [ScrollingAndCollectionViews](design/ScrollingAndCollectionViews.md) | Scroll engine, virtual stack, collection view, pull to refresh, carousel |
+| [FieldLabel](design/FieldLabel.md) | 1.22: a text field's floating label and character counter, how they are placed, drawn and read |
 | [TextInput](design/TextInput.md) | Editing engine, platform input proxies, text fields and their extensions |
 | [ControlLook](design/ControlLook.md) | Looks: painters, default sizes, transitions, platform looks |
 | [ColorScheme](design/ColorScheme.md) | Default palettes |

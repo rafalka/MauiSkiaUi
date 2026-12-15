@@ -1837,6 +1837,21 @@ public partial class SkUiLook
     /// <summary>The room a password field keeps for its reveal button (<c>ShowsPasswordRevealButton</c>) at the end, in DIPs (default 40).</summary>
     public virtual double TextFieldPasswordRevealButtonWidth => 40;
 
+    /// <summary>The size of a text field's raised label (1.22), as a part of the value's font size (default 0.75, as Material's).</summary>
+    public virtual double TextFieldLabelScale => 0.75;
+
+    /// <summary>
+    /// The space between a text field's edges and its content, in DIPs, when its raised label is inside it above the value (1.22;
+    /// <see cref="SkUiFieldLabelPlacement.Inside"/>). Default: <see cref="TextFieldPadding"/>.
+    /// </summary>
+    public virtual Thickness TextFieldLabelPadding => TextFieldPadding;
+
+    /// <summary>
+    /// Where the raised label of a text field in <paramref name="style"/> goes (1.22). Default: inside the field. A look that answers
+    /// <see cref="SkUiFieldLabelPlacement.OnBorder"/> leaves the border open at <see cref="SkUiTextFieldPaint.LabelGap"/>.
+    /// </summary>
+    public virtual SkUiFieldLabelPlacement GetTextFieldLabelPlacement(SkUiTextFieldStyle style) => SkUiFieldLabelPlacement.Inside;
+
     /// <summary>
     /// The space between a text field's leading or trailing view (<c>LeadingView</c>, <c>TrailingView</c>) and its text, in DIPs
     /// (default 8). A clear button between the text and the trailing view is the space there.

@@ -74,8 +74,23 @@ public enum SkUiSemanticsActions
 /// <param name="IsMultiline">Several lines (an editor).</param>
 /// <param name="HasError">The input is invalid (the field's <c>HasError</c>).</param>
 /// <param name="Message">The message under the field (its helper text, or its error text with an error), read after the field.</param>
+/// <param name="Count">The count of its characters (<c>ShowsCharacterCount</c>), read after the message.</param>
+/// <param name="Placeholder">The placeholder, while it shows under a raised label (which is the field's name then).</param>
 internal readonly record struct SkUiSemanticsTextField(int SelectionStart, int SelectionEnd, bool IsPassword, bool IsReadOnly, bool IsMultiline,
-    bool HasError = false, string? Message = null);
+    bool HasError = false, string? Message = null, string? Count = null, string? Placeholder = null)
+{
+    /// <summary>
+    /// The hint of Android's <c>EditText</c>, which has no other place for these texts: the field's name, its helper text (an error has
+    /// one of its own), the count and the placeholder.
+    /// </summary>
+    public string? HintText(string? name)
+    {
+        var helper = HasError ? null : Message;
+        // Most fields have a name only: nothing is joined.
+        return helper is null && Count is null && Placeholder is null ? name
+            : string.Join(", ", new[] { name, helper, Count, Placeholder }.Where(static text => !string.IsNullOrWhiteSpace(text)));
+    }
+}
 
 /// <summary>
 /// A part drawn inside a control that is an element of its own: a button child of the control's element (a text field's or a

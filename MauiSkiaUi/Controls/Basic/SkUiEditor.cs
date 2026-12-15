@@ -34,6 +34,47 @@ public class SkUiEditor : SkUiInputView
     /// </summary>
     public EditorAutoSizeOption AutoSize { get => (EditorAutoSizeOption)GetValue(AutoSizeProperty); set => SetValue(AutoSizeProperty, value); }
 
+    /// <summary>Bindable property for <see cref="Label"/>.</summary>
+    public static readonly BindableProperty LabelProperty = BindableProperty.Create(nameof(Label), typeof(string), BindableDeclaringType, null,
+        propertyChanged: (view, _, value) => ((SkUiEditor)view).ApplyLabel(model => model.Label = (string?)value));
+
+    /// <summary>Bindable property for <see cref="LabelMode"/>.</summary>
+    public static readonly BindableProperty LabelModeProperty = BindableProperty.Create(nameof(LabelMode), typeof(SkUiFieldLabelMode), BindableDeclaringType, SkUiFieldLabelMode.Auto,
+        validateValue: SkUiValidate.Defined<SkUiFieldLabelMode>,
+        propertyChanged: (view, _, value) => ((SkUiEditor)view).ApplyLabel(model => model.LabelMode = (SkUiFieldLabelMode)value));
+
+    /// <summary>Bindable property for <see cref="LabelColor"/>.</summary>
+    public static readonly BindableProperty LabelColorProperty = BindableProperty.Create(nameof(LabelColor), typeof(Color), BindableDeclaringType, null,
+        propertyChanged: (view, _, value) => ((SkUiEditor)view).Apply(model => model.LabelColor = (Color?)value));
+
+    /// <summary>Bindable property for <see cref="ShowsCharacterCount"/>.</summary>
+    public static readonly BindableProperty ShowsCharacterCountProperty = BindableProperty.Create(nameof(ShowsCharacterCount), typeof(bool), BindableDeclaringType, false,
+        propertyChanged: (view, _, value) => ((SkUiEditor)view).ApplyMessage(model => model.ShowsCharacterCount = (bool)value));
+
+    /// <summary>
+    /// The field's name, drawn in it (SkiaUi, 1.22; Material's floating label): in the value's place while the field is empty and not
+    /// focused, else smaller above the value (on the top border of an outlined field). <see cref="SkUiInputView.Placeholder"/> shows
+    /// once the label has moved up. The field keeps its height as the label moves; screen readers read it as the field's name.
+    /// <c>null</c> (default) or empty: none.
+    /// </summary>
+    public string? Label { get => (string?)GetValue(LabelProperty); set => SetValue(LabelProperty, value); }
+
+    /// <summary>When <see cref="Label"/> is raised (SkiaUi): while focused or with text (<see cref="SkUiFieldLabelMode.Auto"/>, default), or always.</summary>
+    public SkUiFieldLabelMode LabelMode { get => (SkUiFieldLabelMode)GetValue(LabelModeProperty); set => SetValue(LabelModeProperty, value); }
+
+    /// <summary>
+    /// The color of <see cref="Label"/> (SkiaUi); <c>null</c> (default): the color scheme's muted color, its accent color while
+    /// focused. An invalid field's label has the error color.
+    /// </summary>
+    public Color? LabelColor { get => (Color?)GetValue(LabelColorProperty); set => SetValue(LabelColorProperty, value); }
+
+    /// <summary>
+    /// Whether the number of characters is drawn under the field at its end (SkiaUi; default <c>false</c>), beside its message:
+    /// "12", or "12 / 100" with a <see cref="SkUiInputView.MaxLength"/>. It counts what the limit counts, UTF-16 units (an emoji is
+    /// two or more).
+    /// </summary>
+    public bool ShowsCharacterCount { get => (bool)GetValue(ShowsCharacterCountProperty); set => SetValue(ShowsCharacterCountProperty, value); }
+
     /// <summary>Bindable property for <see cref="ReturnCommand"/>.</summary>
     public static readonly BindableProperty ReturnCommandProperty = BindableProperty.Create(nameof(ReturnCommand), typeof(ICommand), BindableDeclaringType);
 
@@ -51,6 +92,18 @@ public class SkUiEditor : SkUiInputView
 
     /// <summary>Raised when the editor loses focus after the user was in it (MAUI's <c>Editor.Completed</c>), before <see cref="ReturnCommand"/>.</summary>
     public event EventHandler? Completed;
+
+    /// <summary>Sets <see cref="Label"/>.</summary>
+    public SkUiEditor SetLabel(string? value) { Label = value; return this; }
+
+    /// <summary>Sets <see cref="LabelMode"/>.</summary>
+    public SkUiEditor SetLabelMode(SkUiFieldLabelMode value) { SkUiValidate.ThrowIfNotDefined(value, nameof(value)); LabelMode = value; return this; }
+
+    /// <summary>Sets <see cref="LabelColor"/>.</summary>
+    public SkUiEditor SetLabelColor(Color? value) { LabelColor = value; return this; }
+
+    /// <summary>Sets <see cref="ShowsCharacterCount"/>.</summary>
+    public SkUiEditor SetShowsCharacterCount(bool value) { ShowsCharacterCount = value; return this; }
 
     /// <summary>Sets <see cref="AutoSize"/>.</summary>
     public SkUiEditor SetAutoSize(EditorAutoSizeOption value) { ThrowIfUndefined(value); AutoSize = value; return this; }

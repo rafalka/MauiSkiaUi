@@ -218,7 +218,7 @@ Looks draw every point of a transition, not only the resting states. Switches, c
 
 Drawing the blend makes interruptions free: a switch toggled back mid-way reverses from where it is. (A third state mid-way, only possible with three-state toggles, starts again from the nearer of the two states.)
 
-**How long, which curve.** `GetTransition(kind)` returns a `SkUiTransition(Duration, Easing)`; `None` (zero duration) turns a transition off. Kinds: `Switch`, `CheckBox`, `RadioButton`, `Press`, `Release`, `Ripple`, `SliderThumb`, `Progress`, `IndicatorPosition`, `FieldFocus`, `PickerOpen`, `ReorderLift`, `ReorderMove`, `ItemInsert`, `ItemRemove`, `ItemMove`, `ImageFadeIn`.
+**How long, which curve.** `GetTransition(kind)` returns a `SkUiTransition(Duration, Easing)`; `None` (zero duration) turns a transition off. Kinds: `Switch`, `CheckBox`, `RadioButton`, `Press`, `Release`, `Ripple`, `SliderThumb`, `Progress`, `IndicatorPosition`, `FieldFocus`, `FieldLabel`, `PickerOpen`, `ReorderLift`, `ReorderMove`, `ItemInsert`, `ItemRemove`, `ItemMove`, `ImageFadeIn`.
 
 | Kind | `DefaultSkUiLook` |
 | --- | --- |
@@ -229,6 +229,7 @@ Drawing the blend makes interruptions free: a switch toggled back mid-way revers
 | SliderThumb | 150 ms, cubic out (taps only; drags and code follow at once) |
 | IndicatorPosition | 250 ms, cubic out (an indicator view's selection; a linked carousel's scrolling drives it instead) |
 | FieldFocus | 150 ms, cubic out (a picker field's focus and open highlight, a text field's focus) |
+| FieldLabel | 150 ms, cubic out (a text field's label moves up, or back into the value's place) |
 | PickerOpen | 200 ms, cubic in-out (a picker's chevron turns while its popup opens and closes) |
 | ReorderLift | 150 ms, cubic out (a collection view item lifted to be reordered scales to `ReorderLiftScale`, and back when put down) |
 | ReorderMove | 200 ms, cubic out (items move aside from a dragged item; the dropped item goes to its place) |

@@ -51,6 +51,41 @@ public class SkUiCoreEntry : SkUiCoreInputView
     /// <summary>Whether a clear button shows while the field is focused and has text.</summary>
     public ClearButtonVisibility ClearButtonVisibility { get => Model.ClearButtonVisibility; set => SetClearButtonVisibility(value); }
 
+    /// <summary>The field's name, drawn in the value's place or smaller above it (see <see cref="SkUiEntry.Label"/>).</summary>
+    public string? Label { get => Model.Label; set => SetLabel(value); }
+
+    /// <summary>When <see cref="Label"/> is raised (see <see cref="SkUiEntry.LabelMode"/>).</summary>
+    public SkUiFieldLabelMode LabelMode { get => Model.LabelMode; set => SetLabelMode(value); }
+
+    /// <summary>The color of <see cref="Label"/>; <c>null</c> (default): the color scheme's (see <see cref="SkUiEntry.LabelColor"/>).</summary>
+    public Color? LabelColor { get => Model.LabelColor; set => SetLabelColor(value); }
+
+    /// <summary>Whether the number of characters is drawn under the field at its end (see <see cref="SkUiEntry.ShowsCharacterCount"/>).</summary>
+    public bool ShowsCharacterCount { get => Model.ShowsCharacterCount; set => SetShowsCharacterCount(value); }
+
+    /// <summary>Sets <see cref="Label"/>.</summary>
+    public SkUiCoreEntry SetLabel(string? value)
+    {
+        if (SetProperty(ref Model.Label, value, nameof(Label)))
+            Model.LabelChanged();
+        return this;
+    }
+
+    /// <summary>Sets <see cref="LabelMode"/>.</summary>
+    public SkUiCoreEntry SetLabelMode(SkUiFieldLabelMode value)
+    {
+        SkUiValidate.ThrowIfNotDefined(value, nameof(value));
+        if (SetProperty(ref Model.LabelMode, value, nameof(LabelMode)))
+            Model.LabelChanged();
+        return this;
+    }
+
+    /// <summary>Sets <see cref="LabelColor"/>.</summary>
+    public SkUiCoreEntry SetLabelColor(Color? value) { Update(ref Model.LabelColor, value, nameof(LabelColor)); return this; }
+
+    /// <summary>Sets <see cref="ShowsCharacterCount"/>.</summary>
+    public SkUiCoreEntry SetShowsCharacterCount(bool value) { UpdateMessage(ref Model.ShowsCharacterCount, value, nameof(ShowsCharacterCount)); return this; }
+
     /// <summary>
     /// Makes text wider than the field smaller, down to <see cref="MinimumFontScale"/>, instead of scrolling it (see
     /// <see cref="SkUiEntry.ShrinkToFit"/>). Default <c>false</c>.

@@ -142,6 +142,10 @@ public class AndroidMaterial3SkUiLook : AndroidSkUiLook
     public override Thickness TextFieldPadding => new(16, 19.8);
 
     /// <inheritdoc />
+    /// <remarks>A filled field with a label is as high as one without: the label's line takes the room from the padding.</remarks>
+    public override Thickness TextFieldLabelPadding => new(16, 11, 16, 14.5);
+
+    /// <inheritdoc />
     public override SkUiColorScheme GetColorScheme(bool isDark) => isDark ? AndroidMaterial3SkUiColorScheme.Dark : AndroidMaterial3SkUiColorScheme.Light;
 
     // Calendars (1.15): Material 3's date picker grid. Days in 48 dp rows under 40 dp weekday labels, their 40 dp circles from

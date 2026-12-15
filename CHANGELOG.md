@@ -15,6 +15,9 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 
 ### New features
 
+- **Labels inside text fields:** `Label` on `SkUiEntry`, `SkUiEditor`, the numeric entries, `SkUiAutoComplete` and their Core twins (Material's floating label): it rests where the value goes, and moves up smaller as the field gets focus or text, on the top border of an outlined field and inside the others. The field keeps its height as it moves, `Placeholder` shows under the raised label, and screen readers read the label as the field's name.
+  - `LabelMode` (`SkUiFieldLabelMode`: `Auto`, `Always`), `LabelColor`; for looks `TextFieldLabelScale`, `TextFieldLabelPadding`, `GetTextFieldLabelPlacement`, `SkUiTransitionKind.FieldLabel`. A `TextFieldPainter` of your own that draws an outline leaves `SkUiTextFieldPaint.LabelGap` open.
+- **Character counter:** `ShowsCharacterCount` on the same fields draws "12", or "12 / 100" with a `MaxLength`, at the end of the line under the field, beside its helper or error text. Screen readers read it with the field and hear once that the limit is reached (texts: `SkUiStrings.CharacterCountFormat`, `CharacterCountOfMaximumText`, `CharacterCountText`).
 - **Select all on focus:** `SelectsAllOnFocus` on every text field (entry, editor, search bar and their Core twins): taking focus by a tap, a click, Tab or `Focus()` selects all the text, so typing replaces it; the next tap places the caret. The numeric entries, which did this already (but for a mouse click), have it on by default and can turn it off.
 - **Entry text that shrinks to fit:** `ShrinkToFit` and `MinimumFontScale` (default 0.5) on `SkUiEntry` and `SkUiCoreEntry`, as on labels: text wider than the field gets smaller as it is typed and scrolls only below the minimum; the field keeps its height. `check_xaml.py --fix` converts iOS's `Entry.AdjustsFontSizeToFitWidth` to it.
 
@@ -26,6 +29,7 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 ### Fixes
 
 - **Toolkit popups when the app cancels their closing:** a popup of `SkUiToolkitPopupPresenter` whose close the app cancels (`Window.ModalPopping`, `Shell.Navigating`) stays open, as the toolkit reports it since 16.0.0, without an unobserved exception.
+- **Text fields with a look of their own (`Look` on the field or a parent):** presses, the caret and the input method now use that look's font size and padding instead of the app's, so a tap finds the character under it. An autocomplete's suggestions have that font size too.
 
 ### Other
 

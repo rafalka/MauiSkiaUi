@@ -228,6 +228,18 @@ public class SkUiCoreNumericEntry<T> : SkUiCoreNumericEntryBase, ISkUiNumericVal
     /// <inheritdoc cref="SkUiCoreInputView.SetSelectsAllOnFocus" />
     public new SkUiCoreNumericEntry<T> SetSelectsAllOnFocus(bool value) { base.SetSelectsAllOnFocus(value); return this; }
 
+    /// <inheritdoc cref="SkUiCoreEntry.SetLabel" />
+    public new SkUiCoreNumericEntry<T> SetLabel(string? value) { base.SetLabel(value); return this; }
+
+    /// <inheritdoc cref="SkUiCoreEntry.SetLabelMode" />
+    public new SkUiCoreNumericEntry<T> SetLabelMode(SkUiFieldLabelMode value) { base.SetLabelMode(value); return this; }
+
+    /// <inheritdoc cref="SkUiCoreEntry.SetLabelColor" />
+    public new SkUiCoreNumericEntry<T> SetLabelColor(Color? value) { base.SetLabelColor(value); return this; }
+
+    /// <inheritdoc cref="SkUiCoreEntry.SetShowsCharacterCount" />
+    public new SkUiCoreNumericEntry<T> SetShowsCharacterCount(bool value) { base.SetShowsCharacterCount(value); return this; }
+
     /// <inheritdoc cref="SkUiCoreEntry.SetShrinkToFit" />
     public new SkUiCoreNumericEntry<T> SetShrinkToFit(bool value) { base.SetShrinkToFit(value); return this; }
 

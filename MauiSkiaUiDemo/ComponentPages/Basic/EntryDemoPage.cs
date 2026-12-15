@@ -84,6 +84,10 @@ public sealed class EntryDemoPage : ComponentDemoPage
             value => skia.LeadingView = AdornmentOf(leading = value, skia), () => leading);
         Choice(nameof(SkUiEntry.TrailingView), [NoView, UnitView, ButtonView], NoView,
             value => skia.TrailingView = AdornmentOf(trailing = value, skia), () => trailing);
+        // SkiaUi only (MAUI has neither): a label that moves up as the field gets focus or text, and a counter under the field.
+        Text(nameof(SkUiEntry.Label), string.Empty, value => skia.Label = value, () => skia.Label ?? string.Empty);
+        Choice(nameof(SkUiEntry.LabelMode), Enum.GetValues<SkUiFieldLabelMode>(), SkUiFieldLabelMode.Auto, value => skia.LabelMode = value, () => skia.LabelMode);
+        Toggle(nameof(SkUiEntry.ShowsCharacterCount), false, value => skia.ShowsCharacterCount = value, () => skia.ShowsCharacterCount);
         // SkiaUi only: validation chrome. The app decides when the input is invalid; here, a check on each change.
         Text(nameof(SkUiEntry.HelperText), string.Empty, value => skia.HelperText = value, () => skia.HelperText ?? string.Empty);
         Text(nameof(SkUiEntry.ErrorText), EmailError, value => skia.ErrorText = value, () => skia.ErrorText ?? string.Empty);
@@ -103,6 +107,7 @@ public sealed class EntryDemoPage : ComponentDemoPage
         ColorEditor(nameof(SkUiEntry.TextColor), Ink, value => { skia.TextColor = value; native.TextColor = value; }, () => skia.TextColor ?? Ink, () => native.TextColor ?? Ink);
         LookColorEditor(nameof(SkUiEntry.PlaceholderColor), value => { skia.PlaceholderColor = value; native.PlaceholderColor = value; }, () => skia.PlaceholderColor, () => native.PlaceholderColor);
         ColorEditor(nameof(SkUiEntry.CaretColor), Accent, value => skia.CaretColor = value, () => skia.CaretColor ?? Accent);
+        LookColorEditor(nameof(SkUiEntry.LabelColor), value => skia.LabelColor = value, () => skia.LabelColor);
         ColorEditor(nameof(SkUiEntry.ErrorColor), SkUiColors.Error, value => skia.ErrorColor = value, () => skia.ErrorColor ?? SkUiColors.Error);
         // SkiaUi only: the field's own chrome over the look's (MAUI's Entry takes a background, beside it here).
         Choice(nameof(SkUiEntry.FieldStyle), Enum.GetValues<SkUiTextFieldStyle>(), SkUiTextFieldStyle.Default, value => skia.FieldStyle = value, () => skia.FieldStyle);
