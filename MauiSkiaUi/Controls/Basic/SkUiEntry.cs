@@ -60,6 +60,8 @@ public class SkUiEntry : SkUiInputView
         validateValue: (_, value) => Enum.IsDefined((ClearButtonVisibility)value),
         propertyChanged: (view, _, value) => ((SkUiEntry)view).Apply(model => model.ClearButtonVisibility = (ClearButtonVisibility)value));
 
+    // ShrinkToFit and MinimumFontScale repaint only: neither changes the measured size, as the field asks for its text's own size either way.
+
     /// <summary>Bindable property for <see cref="ShrinkToFit"/>.</summary>
     public static readonly BindableProperty ShrinkToFitProperty = BindableProperty.Create(nameof(ShrinkToFit), typeof(bool), BindableDeclaringType, false,
         propertyChanged: (view, _, value) => ((SkUiEntry)view).Apply(model => model.ShrinkToFit = (bool)value));

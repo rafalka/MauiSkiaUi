@@ -66,6 +66,7 @@ public class SkUiCoreEntry : SkUiCoreInputView
     /// <summary>Sets <see cref="ShrinkToFit"/>.</summary>
     public SkUiCoreEntry SetShrinkToFit(bool value)
     {
+        // Repaints only: it does not change the measured size: the field asks for its text's own size either way.
         if (SetProperty(ref Model.ShrinkToFit, value, nameof(ShrinkToFit)))
             Model.PaintChanged();
         return this;

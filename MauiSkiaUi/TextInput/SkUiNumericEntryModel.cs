@@ -184,7 +184,7 @@ internal abstract class SkUiNumericEntryModel : ISkUiTextFieldStepOwner
         {
             ShowValue();
             if (IsEditing && Field.SelectsAllOnFocus)
-                Field.Editor.SelectAll();
+                Field.SelectAllOnFocus();
             return;
         }
         if (_dirty)

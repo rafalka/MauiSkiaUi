@@ -916,6 +916,7 @@ internal sealed class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTextEditor
             return;
         var caret = _layout.CaretRect(ToDisplay(Editor.Caret), Editor.CaretUpstream);
         var caretWidth = (float)SkUiLook.Current.CaretWidth;
+        _selectedByFocus &= Editor.HasSelection && Editor.SelectionStart == 0 && Editor.SelectionEnd == Editor.Text.Length;
         if (!IsMultiline)
         {
             var line = _layout.Lines[0];
@@ -929,7 +930,6 @@ internal sealed class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTextEditor
             // The aligned line's left edge in the box; the scroll keeps the caret between the box's edges.
             var x = caret.Left;
             var maxScroll = Math.Max(0, content - box.Width + Math.Min(0, line.Offset));
-            _selectedByFocus &= Editor.HasSelection && Editor.SelectionStart == 0 && Editor.SelectionEnd == Editor.Text.Length;
             if (!_selectedByFocus)
             {
                 if (x - _scrollX < ScrollMargin)
@@ -940,7 +940,7 @@ internal sealed class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTextEditor
             _scrollX = Math.Clamp(_scrollX, Math.Min(0, line.Offset), Math.Max(maxScroll, line.Offset + _layout.Width + caretWidth - box.Width));
             return;
         }
-        if (_manualScroll)
+        if (_manualScroll || _selectedByFocus)
         {
             _scrollY = Math.Clamp(_scrollY, 0, Math.Max(0, _layout.Height - box.Height));
             return;
@@ -1508,10 +1508,7 @@ internal sealed class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTextEditor
             RestartBlink();
             // A numeric entry selects its number once it shows it plain (after this).
             if (SelectsAllOnFocus && Steps is null)
-            {
-                Editor.SelectAll();
-                _selectedByFocus = true;
-            }
+                SelectAllOnFocus();
         }
         else
         {
@@ -1530,6 +1527,13 @@ internal sealed class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTextEditor
         _owner.InvalidatePaint();
         _owner.InvalidateCaret();
         _owner.InvalidateSemantics();
+    }
+
+    /// <summary>Selects all the text because the field took focus (<see cref="SelectsAllOnFocus"/>): the text stays where it is scrolled.</summary>
+    internal void SelectAllOnFocus()
+    {
+        Editor.SelectAll();
+        _selectedByFocus = true;
     }
 
     /// <summary>Shows the caret solid and starts its blink again (after typing or moving it).</summary>
@@ -1819,7 +1823,7 @@ internal sealed class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTextEditor
     // Pointer selection: what a drag extends by (characters, words, paragraphs) from the range the press selected.
     private int _dragUnit;
     private (int Start, int End) _dragOrigin;
-    // Focusing selected all the text (SelectsAllOnFocus) and nothing changed that since: a single line does not scroll to the
+    // Focusing selected all the text (SelectsAllOnFocus) and nothing changed that since: the field does not scroll to the
     // selection's end, so the text does not move under the pointer that focused the field (a drag selects from where it started).
     private bool _selectedByFocus;
     // Where the press that focused the field was, until it moves on as a drag (MouseDragSlop): until then it is a click, which keeps

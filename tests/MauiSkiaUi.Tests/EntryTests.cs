@@ -1211,6 +1211,32 @@ public class EntryTests
     }
 
     [Fact]
+    public void FocusingATallEditorSelectsAllWithoutScrollingToItsEnd()
+    {
+        using var _ = SkUiTestHelpers.UseBundledFont();
+        var text = string.Join('\n', Enumerable.Range(1, 30).Select(line => $"Line {line}"));
+        var editor = new SkUiEditor
+        {
+            Text = text, CursorPosition = 0, SelectsAllOnFocus = true, HeightRequest = 80, FontFamily = SkUiTestHelpers.BundledFontFamily
+        };
+        var core = new SkUiCoreEditor().SetText(text).SetSelectsAllOnFocus(true).SetFontFamily(SkUiTestHelpers.BundledFontFamily);
+        core.SetHeight(80);
+        core.SetCursorPosition(0);
+        var root = new SkUiVerticalStackLayout { Children = { editor, new SkUiCoreHost().SetContent(core) } };
+        SkUiTestHelpers.Arrange(root, 300, 400);
+        foreach (var (model, focus) in new (SkUiTextFieldModel, Func<bool>)[] { (editor.Model, editor.Focus), (core.Model, () => core.Focus()) })
+        {
+            var top = model.GetCaretBounds(0).Y;
+            Assert.True(focus());
+            Assert.Equal(text, model.Editor.SelectedText);
+            Assert.Equal(top, model.GetCaretBounds(0).Y, 3);
+            // Once the caret moves, it is kept in view again.
+            Key(root, SkUiKey.Right);
+            Assert.InRange(model.GetCaretBounds(text.Length).Bottom, model.GetTextBounds().Top, model.GetTextBounds().Bottom + 0.01);
+        }
+    }
+
+    [Fact]
     public void ADoubleClickThatFocusesSelectsTheWord()
     {
         using var _ = SkUiTestHelpers.UseBundledFont();
@@ -1345,6 +1371,37 @@ public class EntryTests
         shrinks.Model.Measure(200, 200);
         Assert.Equal(plain.Model.Measure(1000, 200), shrinks.Model.Measure(1000, 200));
         Assert.Equal(plain.Model.Measure(double.PositiveInfinity, 200), shrinks.Model.Measure(double.PositiveInfinity, 200));
+    }
+
+    [Theory]
+    [InlineData(LongText)]
+    [InlineData("abc")]
+    [InlineData("")]
+    public void TurningShrinkToFitOnOrOffKeepsTheArrangedFieldsMeasuredSize(string text)
+    {
+        using var _ = SkUiTestHelpers.UseBundledFont();
+        // Why the setters only repaint: the field asks for the same size either way, in a wide and in a narrow parent.
+        foreach (var width in (double[])[800, 120])
+        {
+            var entry = new SkUiEntry { Text = text, Placeholder = "Hint", FontFamily = SkUiTestHelpers.BundledFontFamily };
+            var core = new SkUiCoreEntry().SetText(text).SetPlaceholder("Hint").SetFontFamily(SkUiTestHelpers.BundledFontFamily);
+            SkUiTestHelpers.Arrange(new SkUiVerticalStackLayout { Children = { entry, new SkUiCoreHost().SetContent(core) } }, width, 200);
+            Size Measured(SkUiTextFieldModel model)
+            {
+                LayOut(model);
+                return model.Measure(width, double.PositiveInfinity);
+            }
+            var (size, coreSize) = (Measured(entry.Model), Measured(core.Model));
+            entry.ShrinkToFit = true;
+            core.ShrinkToFit = true;
+            Assert.Equal((size, coreSize), (Measured(entry.Model), Measured(core.Model)));
+            entry.MinimumFontScale = 0.9;
+            core.MinimumFontScale = 0.9;
+            Assert.Equal((size, coreSize), (Measured(entry.Model), Measured(core.Model)));
+            entry.ShrinkToFit = false;
+            core.ShrinkToFit = false;
+            Assert.Equal((size, coreSize), (Measured(entry.Model), Measured(core.Model)));
+        }
     }
 
     [Fact]

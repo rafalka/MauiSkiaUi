@@ -322,6 +322,17 @@ public class NumericEntryTests
     }
 
     [Fact]
+    public void FocusingALongNumberSelectsAllWithoutScrollingIt()
+    {
+        using var _ = SkUiTestHelpers.UseBundledFont();
+        var (root, entry) = Field(new SkUiNumericEntry<long> { Value = 1234567890123456789, WidthRequest = 100, HorizontalOptions = LayoutOptions.Start, CursorPosition = 0 });
+        var start = entry.Model.GetCaretBounds(0).X;
+        Tap(root, new Point(30, entry.Height / 2));
+        Assert.Equal("1234567890123456789", entry.Model.Editor.SelectedText);
+        Assert.Equal(start, entry.Model.GetCaretBounds(0).X, 3);
+    }
+
+    [Fact]
     public void AStepCommitsTheTypedTextFirstAndKeepsFocus()
     {
         using var _ = SkUiTestHelpers.UseBundledFont();
