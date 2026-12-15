@@ -51,8 +51,34 @@ public class SkUiCoreEntry : SkUiCoreInputView
     /// <summary>Whether a clear button shows while the field is focused and has text.</summary>
     public ClearButtonVisibility ClearButtonVisibility { get => Model.ClearButtonVisibility; set => SetClearButtonVisibility(value); }
 
+    /// <summary>
+    /// Makes text wider than the field smaller, down to <see cref="MinimumFontScale"/>, instead of scrolling it (see
+    /// <see cref="SkUiEntry.ShrinkToFit"/>). Default <c>false</c>.
+    /// </summary>
+    public bool ShrinkToFit { get => Model.ShrinkToFit; set => SetShrinkToFit(value); }
+
+    /// <summary>The smallest scale <see cref="ShrinkToFit"/> shrinks the text to, more than 0 and at most 1 (default 0.5, as labels).</summary>
+    public double MinimumFontScale { get => Model.MinimumFontScale; set => SetMinimumFontScale(value); }
+
     /// <summary>Raised when the user finishes with the return key (before <see cref="ReturnCommand"/>).</summary>
     public event EventHandler? Completed;
+
+    /// <summary>Sets <see cref="ShrinkToFit"/>.</summary>
+    public SkUiCoreEntry SetShrinkToFit(bool value)
+    {
+        if (SetProperty(ref Model.ShrinkToFit, value, nameof(ShrinkToFit)))
+            Model.PaintChanged();
+        return this;
+    }
+
+    /// <summary>Sets <see cref="MinimumFontScale"/> (more than 0, at most 1).</summary>
+    public SkUiCoreEntry SetMinimumFontScale(double value)
+    {
+        SkUiValidate.ThrowIfNotFraction(value, nameof(value));
+        if (SetProperty(ref Model.MinimumFontScale, value, nameof(MinimumFontScale)))
+            Model.PaintChanged();
+        return this;
+    }
 
     /// <summary>Sets <see cref="IsPassword"/>.</summary>
     public SkUiCoreEntry SetIsPassword(bool value)
@@ -205,6 +231,9 @@ public class SkUiCoreEntry : SkUiCoreInputView
 
     /// <inheritdoc cref="SkUiCoreInputView.SetInputFormatters" />
     public new SkUiCoreEntry SetInputFormatters(params IEnumerable<SkUiTextInputFormatter> formatters) { base.SetInputFormatters(formatters); return this; }
+
+    /// <inheritdoc cref="SkUiCoreInputView.SetSelectsAllOnFocus" />
+    public new SkUiCoreEntry SetSelectsAllOnFocus(bool value) { base.SetSelectsAllOnFocus(value); return this; }
 
     /// <inheritdoc cref="SkUiCoreInputView.SetFormatsAssignedText" />
     public new SkUiCoreEntry SetFormatsAssignedText(bool value) { base.SetFormatsAssignedText(value); return this; }

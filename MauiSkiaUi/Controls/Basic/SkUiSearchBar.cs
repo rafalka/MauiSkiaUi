@@ -153,6 +153,9 @@ public class SkUiSearchBar : SkUiInputView
     /// <inheritdoc cref="SkUiInputView.SetInputFormatters" />
     public new SkUiSearchBar SetInputFormatters(params IEnumerable<SkUiTextInputFormatter> formatters) { base.SetInputFormatters(formatters); return this; }
 
+    /// <inheritdoc cref="SkUiInputView.SetSelectsAllOnFocus" />
+    public new SkUiSearchBar SetSelectsAllOnFocus(bool value) { base.SetSelectsAllOnFocus(value); return this; }
+
     /// <inheritdoc cref="SkUiInputView.SetFormatsAssignedText" />
     public new SkUiSearchBar SetFormatsAssignedText(bool value) { base.SetFormatsAssignedText(value); return this; }
 

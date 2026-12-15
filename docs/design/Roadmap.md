@@ -227,7 +227,7 @@ Additive only. Proposed on 11 December 2026, released 14 December 2026 with ever
 Picked on 15 December 2026 from the backlog below; decisions are agreed before each step starts.
 
 - **Dependencies and CI** (built 15 December 2026): MAUI 11.0.20, SkiaSharp 4.159.0, Community Toolkit 16.0.0 / 18.0.0; the Android device tests keep the emulator's system dialogs away from the window focus ([Testing.md](Testing.md)).
-- **Text fields:** a floating label and a character counter, select all on focus, shrink to fit; a number entry's step commands and faster stepping while held.
+- **Text fields:** select all on focus and shrink to fit (`SelectsAllOnFocus`, `ShrinkToFit` / `MinimumFontScale`, built 15 December 2026: [SkUiEntry.md](../controls/SkUiEntry.md)); a floating label and a character counter; a number entry's step commands and faster stepping while held.
 - **Badges, phase 2:** counts with a maximum, icons, motion ([Badges.md](Badges.md)).
 - **Looks:** popups in their opener's look and color scheme; a tree's own color scheme following light and dark mode.
 - **Gestures:** swipe view reveal and drag modes and the press ripple's color; pull to refresh from other edges; pan gestures with more than one finger.
@@ -267,7 +267,6 @@ Taken up when a real app needs it, roughly in this order within each area. Items
 - Autofill groups smaller than a surface; keyboard inline suggestions and the autofilled highlight on Android.
 - (A token template for pickers: shipped in [1.20](#1200-value-inputs-lists-and-the-sheet-finished-shipped), `SkUiPicker.TokenTemplate`; the searchable list shipped earlier: `IsSearchEnabled`.)
 - A split caret at bidi boundaries, visual Left / Right through mixed-direction lines; re-shaping per keystroke without the shaping engine's arrays (1.14 reuses the edit layout's own objects: [TextInput.md](TextInput.md); the runs' glyph arrays are the rest).
-- Shrink to fit on the drawn entry (the migration checker reports iOS `Entry.AdjustsFontSizeToFitWidth` with advice until then).
 - Number entries: repeat acceleration. More ideas: [TextInput.md](TextInput.md#possible-future-extensions).
 
 ### Lists and scrolling

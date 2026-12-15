@@ -72,6 +72,10 @@ public sealed class EntryDemoPage : ComponentDemoPage
         FontFeaturesEditor(() => skia.FontFamily, () => skia.FontAttributes, value => skia.FontFeatures = value, () => skia.FontFeatures);
         Choice(nameof(SkUiEntry.InputFormatters), [NoFormatters, DigitsOnly, PhoneMask, CardNumber, NoSpaces], NoFormatters,
             value => skia.SetInputFormatters(FormattersOf(value)), () => NameOf(skia.InputFormatters));
+        // SkiaUi only: type a long text to see it get smaller; MAUI has the iOS platform-specific AdjustsFontSizeToFitWidth.
+        Toggle(nameof(SkUiEntry.SelectsAllOnFocus), false, value => skia.SelectsAllOnFocus = value, () => skia.SelectsAllOnFocus);
+        Toggle(nameof(SkUiEntry.ShrinkToFit), false, value => skia.ShrinkToFit = value, () => skia.ShrinkToFit);
+        Number(nameof(SkUiEntry.MinimumFontScale), 0.1, 1, 0.5, value => skia.MinimumFontScale = value, () => skia.MinimumFontScale);
         Toggle(nameof(SkUiEntry.FormatsAssignedText), false, value => skia.FormatsAssignedText = value, () => skia.FormatsAssignedText);
         // SkiaUi only (MAUI's Entry has none): drawn views inside the field; the button acts without taking focus from it.
         var leading = NoView;

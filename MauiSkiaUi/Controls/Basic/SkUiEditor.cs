@@ -139,6 +139,9 @@ public class SkUiEditor : SkUiInputView
     /// <inheritdoc cref="SkUiInputView.SetInputFormatters" />
     public new SkUiEditor SetInputFormatters(params IEnumerable<SkUiTextInputFormatter> formatters) { base.SetInputFormatters(formatters); return this; }
 
+    /// <inheritdoc cref="SkUiInputView.SetSelectsAllOnFocus" />
+    public new SkUiEditor SetSelectsAllOnFocus(bool value) { base.SetSelectsAllOnFocus(value); return this; }
+
     /// <inheritdoc cref="SkUiInputView.SetFormatsAssignedText" />
     public new SkUiEditor SetFormatsAssignedText(bool value) { base.SetFormatsAssignedText(value); return this; }
 

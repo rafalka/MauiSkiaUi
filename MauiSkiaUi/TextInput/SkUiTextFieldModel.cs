@@ -233,8 +233,18 @@ internal sealed class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTextEditor
     /// <summary>A numeric entry's keyboard (digits, a decimal separator, a sign), in place of <see cref="Keyboard"/>; none: <see cref="Keyboard"/>.</summary>
     public SkUiNumberKeyboard NumberKeyboard;
 
-    /// <summary>A tap that focuses the field selects all its text instead of placing the caret (a numeric entry: typing replaces the value).</summary>
-    public bool SelectsAllOnFocusTap;
+    /// <summary>
+    /// The control's <c>SelectsAllOnFocus</c>: taking focus selects all the text, and the tap or click that focuses the field keeps it
+    /// selected instead of placing the caret (typing then replaces the text). On by default in a numeric entry, which selects its
+    /// number itself once it shows it plain, and where a mouse click still places the caret.
+    /// </summary>
+    public bool SelectsAllOnFocus;
+
+    /// <summary>An entry's <c>ShrinkToFit</c>: text wider than the field is laid out smaller, down to <see cref="MinimumFontScale"/>, before it scrolls.</summary>
+    public bool ShrinkToFit;
+
+    /// <summary>An entry's <c>MinimumFontScale</c>: the smallest scale of <see cref="ShrinkToFit"/>.</summary>
+    public double MinimumFontScale = SkUiTextFit.DefaultMinimumScale;
 
     /// <summary>
     /// Whether text the app sets, and text already in the field when <c>MaxLength</c> shrinks, is cut to <c>MaxLength</c> (as MAUI's
@@ -743,9 +753,72 @@ internal sealed class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTextEditor
             _display = DisplayText(Editor.Text);
             _layoutDirty = false;
         }
-        _layout.Update(_display, TextStyle, IsMultiline ? boxWidth : double.PositiveInfinity);
+        if (Shrinks)
+            LayOutToFit(boxWidth);
+        else
+            _layout.Update(_display, TextStyle, IsMultiline ? boxWidth : double.PositiveInfinity);
         _layout.Arrange(HorizontalTextAlignment, Math.Max(0, boxWidth));
     }
+
+    private bool Shrinks => ShrinkToFit && !IsMultiline;
+
+    /// <summary>The last fit: what it was made from, the text's size at the field's own font size, and the fitted font size.</summary>
+    private sealed class TextFit
+    {
+        public string? Text;
+        public SkUiTextStyle Style;
+        public float BoxWidth;
+        public double MinimumScale;
+        public Size NaturalSize;
+        public double FontSize;
+    }
+
+    // Only a field that shrinks its text has one.
+    private TextFit? _fit;
+
+    /// <summary>
+    /// Lays the line out at the largest font size that fits a text box <paramref name="boxWidth"/> wide with the caret after it,
+    /// between the field's size and <see cref="MinimumFontScale"/> of it, in the labels' steps (<see cref="SkUiTextFit.Step"/>: fonts
+    /// are cached by size). Carets, selection and hit-testing follow the layout. The result is kept, as each frame asks several times.
+    /// </summary>
+    private void LayOutToFit(float boxWidth)
+    {
+        var style = TextStyle;
+        var fit = _fit ??= new TextFit();
+        // Exact: these are the fit's key.
+        if (ReferenceEquals(fit.Text, _display) && fit.Style == style && fit.BoxWidth.Equals(boxWidth) && fit.MinimumScale.Equals(MinimumFontScale))
+        {
+            _layout.Update(_display, AtFontSize(style, fit.FontSize), double.PositiveInfinity);
+            return;
+        }
+        _layout.Update(_display, style, double.PositiveInfinity);
+        fit.Text = _display;
+        fit.Style = style;
+        fit.BoxWidth = boxWidth;
+        fit.MinimumScale = MinimumFontScale;
+        fit.NaturalSize = new Size(_layout.Width, _layout.Height);
+        fit.FontSize = style.FontSize;
+        var room = boxWidth - SkUiLook.Current.CaretWidth;
+        // No room yet (not arranged): nothing to fit to.
+        if (room <= 0 || LineExtent <= room + SkUiTextLayout.FitTolerance)
+            return;
+        var minimum = style.FontSize * MinimumFontScale;
+        fit.FontSize = Math.Max(minimum, Math.Floor(style.FontSize * room / LineExtent / SkUiTextFit.Step) * SkUiTextFit.Step);
+        _layout.Update(_display, AtFontSize(style, fit.FontSize), double.PositiveInfinity);
+        // Advances do not scale exactly with the size (hinting): a step less until it fits.
+        while (LineExtent > room + SkUiTextLayout.FitTolerance && fit.FontSize > minimum)
+        {
+            fit.FontSize = Math.Max(minimum, fit.FontSize - SkUiTextFit.Step);
+            _layout.Update(_display, AtFontSize(style, fit.FontSize), double.PositiveInfinity);
+        }
+    }
+
+    /// <summary>The field's style at a fitted font size, its character spacing scaled alike (as labels scale it).</summary>
+    private static SkUiTextStyle AtFontSize(in SkUiTextStyle style, double fontSize) =>
+        style with { FontSize = fontSize, CharacterSpacing = style.CharacterSpacing * fontSize / style.FontSize };
+
+    /// <summary>The width of a single-line field's line with its trailing spaces.</summary>
+    private float LineExtent => _layout.Lines.Count == 0 ? 0 : Math.Max(_layout.Width, MaxExtent(_layout.Lines[0]));
 
     /// <summary>
     /// Android's font padding (<see cref="SkUiLook.TextIncludesFontPadding"/>) above the first line and below the last, which
@@ -782,8 +855,10 @@ internal sealed class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTextEditor
         var inset = Inset;
         var available = Math.Max(0, widthConstraint - inset.HorizontalThickness);
         EnsureLayout(double.IsFinite(available) ? (float)available : float.PositiveInfinity);
-        var width = (double)_layout.Width;
-        var height = (double)Math.Max(_layout.Height, LineHeight) + FontPadding;
+        // A field that shrinks its text asks for the room the text needs at its own size, and keeps that height when it shrinks.
+        var text = Shrinks && _fit is { } fit ? fit.NaturalSize : new Size(_layout.Width, _layout.Height);
+        var width = text.Width;
+        var height = Math.Max(text.Height, LineHeight) + FontPadding;
         if (Editor.Text.Length == 0 && !string.IsNullOrEmpty(Placeholder))
         {
             var placeholder = PlaceholderLayout.Measure(Placeholder, PlaceholderStyle, default, available);
@@ -844,8 +919,9 @@ internal sealed class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTextEditor
         if (!IsMultiline)
         {
             var line = _layout.Lines[0];
-            var content = Math.Max(_layout.Width, MaxExtent(line)) + caretWidth;
-            if (content <= box.Width)
+            var content = LineExtent + caretWidth;
+            // A field sized to its text is arranged a rounding error narrower at times.
+            if (content <= box.Width + SkUiTextLayout.FitTolerance)
             {
                 _scrollX = 0;
                 return;
@@ -853,10 +929,14 @@ internal sealed class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTextEditor
             // The aligned line's left edge in the box; the scroll keeps the caret between the box's edges.
             var x = caret.Left;
             var maxScroll = Math.Max(0, content - box.Width + Math.Min(0, line.Offset));
-            if (x - _scrollX < ScrollMargin)
-                _scrollX = x - ScrollMargin;
-            else if (x + caretWidth - _scrollX > box.Width - ScrollMargin)
-                _scrollX = x + caretWidth - box.Width + ScrollMargin;
+            _selectedByFocus &= Editor.HasSelection && Editor.SelectionStart == 0 && Editor.SelectionEnd == Editor.Text.Length;
+            if (!_selectedByFocus)
+            {
+                if (x - _scrollX < ScrollMargin)
+                    _scrollX = x - ScrollMargin;
+                else if (x + caretWidth - _scrollX > box.Width - ScrollMargin)
+                    _scrollX = x + caretWidth - box.Width + ScrollMargin;
+            }
             _scrollX = Math.Clamp(_scrollX, Math.Min(0, line.Offset), Math.Max(maxScroll, line.Offset + _layout.Width + caretWidth - box.Width));
             return;
         }
@@ -1426,6 +1506,12 @@ internal sealed class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTextEditor
         if (focused)
         {
             RestartBlink();
+            // A numeric entry selects its number once it shows it plain (after this).
+            if (SelectsAllOnFocus && Steps is null)
+            {
+                Editor.SelectAll();
+                _selectedByFocus = true;
+            }
         }
         else
         {
@@ -1733,6 +1819,20 @@ internal sealed class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTextEditor
     // Pointer selection: what a drag extends by (characters, words, paragraphs) from the range the press selected.
     private int _dragUnit;
     private (int Start, int End) _dragOrigin;
+    // Focusing selected all the text (SelectsAllOnFocus) and nothing changed that since: a single line does not scroll to the
+    // selection's end, so the text does not move under the pointer that focused the field (a drag selects from where it started).
+    private bool _selectedByFocus;
+    // Where the press that focused the field was, until it moves on as a drag (MouseDragSlop): until then it is a click, which keeps
+    // everything selected (SelectsAllOnFocus) or its caret, also when focusing laid the text out anew (a clear button that shows).
+    private Point? _focusingPress;
+    // How far a mouse moves before the press that focused the field is a drag, in DIPs (as Windows').
+    private const double MouseDragSlop = 4;
+
+    /// <summary>
+    /// The caret position under a press that is about to focus the field, in the text as the user sees it; <c>null</c> when it is
+    /// focused already, and in a numeric entry, which shows another text once focused.
+    /// </summary>
+    private (int Index, bool Upstream)? CaretBeforeFocus(Point local) => _owner.IsFocused || Steps is not null ? null : CaretAt(local);
 
     /// <summary>A mouse (or pen) press: focuses, places the caret (1 click), selects a word (2) or a paragraph (3).</summary>
     internal void MousePressed(Point local, int clicks)
@@ -1750,12 +1850,16 @@ internal sealed class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTextEditor
                 SetPasswordRevealed(true);
             return;
         }
+        var wasFocused = _owner.IsFocused;
+        var pressed = CaretBeforeFocus(local);
         Focus();
         _dragUnit = Math.Clamp(clicks, 1, 3);
+        _focusingPress = wasFocused ? null : local;
         if (_dragUnit == 1)
         {
-            var (index, upstream) = CaretAt(local);
-            Editor.Select(index, index, upstream);
+            var (index, upstream) = pressed ?? CaretAt(local);
+            if (wasFocused || !SelectsAllOnFocus || Steps is not null || !_owner.IsFocused || !Editor.HasSelection)
+                Editor.Select(index, index, upstream);
             _dragOrigin = (index, index);
         }
         else
@@ -1784,6 +1888,12 @@ internal sealed class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTextEditor
         }
         if (_dragUnit == 0)
             return;
+        if (_focusingPress is { } press)
+        {
+            if (local.Distance(press) < MouseDragSlop)
+                return;
+            _focusingPress = null;
+        }
         var (index, upstream) = CaretAt(local);
         if (_dragUnit == 1)
         {
@@ -1837,12 +1947,13 @@ internal sealed class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTextEditor
             return;
         }
         var wasFocused = _owner.IsFocused;
+        var pressed = CaretBeforeFocus(local);
         Focus();
         // A tap asks for the keyboard (also the one that focuses: Android's focus alone asks implicitly, which an input method may
         // decline); the proxies ignore it while the keyboard shows.
         _proxy?.ShowKeyboard(this);
-        // A numeric entry keeps everything selected when a tap focuses it: typing replaces the value.
-        if (!wasFocused && SelectsAllOnFocusTap && _owner.IsFocused && Editor.HasSelection)
+        // The tap that focuses the field keeps everything selected: typing replaces the text.
+        if (!wasFocused && SelectsAllOnFocus && _owner.IsFocused && Editor.HasSelection)
             return;
         if (taps >= 2)
         {
@@ -1850,7 +1961,7 @@ internal sealed class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTextEditor
             ShowEditMenuAtSelection();
             return;
         }
-        var (index, upstream) = CaretAt(local);
+        var (index, upstream) = pressed ?? CaretAt(local);
         // A tap on the caret of a focused field toggles the edit menu (paste), as native fields.
         if (wasFocused && !Editor.HasSelection && index == Editor.Caret)
         {

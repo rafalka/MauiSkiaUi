@@ -526,9 +526,10 @@ public class CheckXamlTests
             var (exitCode, output) = Run(project.FullName, "--fix");
             Assert.Equal(0, exitCode);
             var lines = output.Split('\n');
-            Assert.Equal(3, lines.Count(line => line.Contains("fixed:")));
-            Assert.Equal(3, lines.Count(line => line.Contains("warning:") && line.Contains("ignored")));
+            Assert.Equal(4, lines.Count(line => line.Contains("fixed:")));
+            Assert.Equal(2, lines.Count(line => line.Contains("warning:") && line.Contains("ignored")));
             var fixedXaml = File.ReadAllText(page);
+            Assert.Contains("ShrinkToFit=\"{OnPlatform iOS=True, MacCatalyst=True}\"", fixedXaml);
             Assert.Contains("""<sk:SkUiEntry CaretColor="{OnPlatform iOS=Red, MacCatalyst=Red}" ReturnType="{OnPlatform Android=Search}" />""", fixedXaml);
             Assert.Contains("""<sk:SkUiPicker UpdateMode="{OnPlatform iOS=WhenFinished, MacCatalyst=WhenFinished}" />""", fixedXaml);
 

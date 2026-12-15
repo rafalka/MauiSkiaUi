@@ -308,6 +308,20 @@ public class NumericEntryTests
     }
 
     [Fact]
+    public void SelectsAllOnFocusIsOnByDefaultAndCanBeTurnedOff()
+    {
+        using var _ = SkUiTestHelpers.UseBundledFont();
+        var (_, entry) = Field(new SkUiNumericEntry<int> { Value = 1234 });
+        Assert.True(entry.SelectsAllOnFocus);
+        Assert.True(new Core.SkUiCoreNumericEntry().SelectsAllOnFocus);
+        Assert.True(entry.Focus());
+        Assert.Equal("1234", entry.Model.Editor.SelectedText);
+        var (_, off) = Field(new SkUiNumericEntry<int> { Value = 1234, SelectsAllOnFocus = false });
+        Assert.True(off.Focus());
+        Assert.False(off.Model.Editor.HasSelection);
+    }
+
+    [Fact]
     public void AStepCommitsTheTypedTextFirstAndKeepsFocus()
     {
         using var _ = SkUiTestHelpers.UseBundledFont();

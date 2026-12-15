@@ -60,6 +60,15 @@ public class SkUiEntry : SkUiInputView
         validateValue: (_, value) => Enum.IsDefined((ClearButtonVisibility)value),
         propertyChanged: (view, _, value) => ((SkUiEntry)view).Apply(model => model.ClearButtonVisibility = (ClearButtonVisibility)value));
 
+    /// <summary>Bindable property for <see cref="ShrinkToFit"/>.</summary>
+    public static readonly BindableProperty ShrinkToFitProperty = BindableProperty.Create(nameof(ShrinkToFit), typeof(bool), BindableDeclaringType, false,
+        propertyChanged: (view, _, value) => ((SkUiEntry)view).Apply(model => model.ShrinkToFit = (bool)value));
+
+    /// <summary>Bindable property for <see cref="MinimumFontScale"/>.</summary>
+    public static readonly BindableProperty MinimumFontScaleProperty = BindableProperty.Create(nameof(MinimumFontScale), typeof(double), BindableDeclaringType,
+        SkUiTextFit.DefaultMinimumScale, validateValue: SkUiValidate.Fraction,
+        propertyChanged: (view, _, value) => ((SkUiEntry)view).Apply(model => model.MinimumFontScale = (double)value));
+
     /// <summary>Whether the text is masked (bullets); copying is off and the keyboard offers no suggestions.</summary>
     public bool IsPassword { get => (bool)GetValue(IsPasswordProperty); set => SetValue(IsPasswordProperty, value); }
 
@@ -97,6 +106,17 @@ public class SkUiEntry : SkUiInputView
     /// <summary>Whether a clear button shows while the field is focused and has text (default <see cref="ClearButtonVisibility.Never"/>).</summary>
     public ClearButtonVisibility ClearButtonVisibility { get => (ClearButtonVisibility)GetValue(ClearButtonVisibilityProperty); set => SetValue(ClearButtonVisibilityProperty, value); }
 
+    /// <summary>
+    /// Makes text wider than the field smaller, down to <see cref="MinimumFontScale"/>, instead of scrolling it (SkiaUi, as the
+    /// labels' <see cref="SkUiLabel.ShrinkToFit"/>; iOS's <c>AdjustsFontSizeToFitWidth</c>). Default <c>false</c>. It follows the
+    /// text as the user types; text too long also at the smallest size scrolls there. The field keeps its height, and the
+    /// placeholder its size.
+    /// </summary>
+    public bool ShrinkToFit { get => (bool)GetValue(ShrinkToFitProperty); set => SetValue(ShrinkToFitProperty, value); }
+
+    /// <summary>The smallest scale <see cref="ShrinkToFit"/> shrinks the text to, more than 0 and at most 1 (default 0.5, as labels).</summary>
+    public double MinimumFontScale { get => (double)GetValue(MinimumFontScaleProperty); set => SetValue(MinimumFontScaleProperty, value); }
+
     /// <summary>Raised when the user finishes with the return key (before <see cref="ReturnCommand"/>).</summary>
     public event EventHandler? Completed;
 
@@ -126,6 +146,12 @@ public class SkUiEntry : SkUiInputView
 
     /// <summary>Sets <see cref="ClearButtonVisibility"/>.</summary>
     public SkUiEntry SetClearButtonVisibility(ClearButtonVisibility value) { ThrowIfUndefined(value); ClearButtonVisibility = value; return this; }
+
+    /// <summary>Sets <see cref="ShrinkToFit"/>.</summary>
+    public SkUiEntry SetShrinkToFit(bool value) { ShrinkToFit = value; return this; }
+
+    /// <summary>Sets <see cref="MinimumFontScale"/> (more than 0, at most 1).</summary>
+    public SkUiEntry SetMinimumFontScale(double value) { SkUiValidate.ThrowIfNotFraction(value, nameof(value)); MinimumFontScale = value; return this; }
 
     /// <inheritdoc cref="SkUiInputView.SetText" />
     public new SkUiEntry SetText(string? value) { base.SetText(value); return this; }
@@ -204,6 +230,9 @@ public class SkUiEntry : SkUiInputView
 
     /// <inheritdoc cref="SkUiInputView.SetInputFormatters" />
     public new SkUiEntry SetInputFormatters(params IEnumerable<SkUiTextInputFormatter> formatters) { base.SetInputFormatters(formatters); return this; }
+
+    /// <inheritdoc cref="SkUiInputView.SetSelectsAllOnFocus" />
+    public new SkUiEntry SetSelectsAllOnFocus(bool value) { base.SetSelectsAllOnFocus(value); return this; }
 
     /// <inheritdoc cref="SkUiInputView.SetFormatsAssignedText" />
     public new SkUiEntry SetFormatsAssignedText(bool value) { base.SetFormatsAssignedText(value); return this; }

@@ -83,7 +83,7 @@ internal abstract class SkUiNumericEntryModel : ISkUiTextFieldStepOwner
         var field = host.Field;
         field.Steps = new SkUiTextFieldSteps(field, this, host);
         field.Editor.InputRules = new SkUiNumericInputRules(this);
-        field.SelectsAllOnFocusTap = true;
+        field.SelectsAllOnFocus = true;
         // The text shows the value: MaxLength limits typing, it never cuts the value.
         field.CutsAssignedText = false;
         UpdateKeyboard();
@@ -175,15 +175,15 @@ internal abstract class SkUiNumericEntryModel : ISkUiTextFieldStepOwner
     }
 
     /// <summary>
-    /// The field gained focus: while it can be typed in, it shows the plain number with everything selected (a tap that focused it
-    /// keeps the selection). Lost: the text is committed and shown formatted.
+    /// The field gained focus: while it can be typed in, it shows the plain number, with everything selected (a tap that focused it
+    /// keeps the selection) unless <c>SelectsAllOnFocus</c> is off. Lost: the text is committed and shown formatted.
     /// </summary>
     public void FocusChanged(bool focused)
     {
         if (focused)
         {
             ShowValue();
-            if (IsEditing)
+            if (IsEditing && Field.SelectsAllOnFocus)
                 Field.Editor.SelectAll();
             return;
         }

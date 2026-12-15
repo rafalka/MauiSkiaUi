@@ -108,6 +108,26 @@ public sealed class AutoCompleteSheetTests : IDisposable
     }
 
     [Fact]
+    public void TheSheetsFieldSelectsAllAndShrinksAsTheControlsField()
+    {
+        var (root, field, surface) = Page(control =>
+        {
+            control.Text = "lu";
+            control.SelectsAllOnFocus = true;
+            control.ShrinkToFit = true;
+            control.MinimumFontScale = 0.7;
+        });
+        using var _ = surface;
+        Assert.True(field.Focus());
+        Settle(surface);
+        var sheetField = field.Sheet.Field!;
+        Assert.Equal((true, 0.7), (sheetField.ShrinkToFit, sheetField.MinimumFontScale));
+        Assert.Equal("lu", sheetField.Model.Editor.SelectedText);
+        Type(root, "g");
+        Assert.Equal("g", field.Sheet.Text);
+    }
+
+    [Fact]
     public void TheSheetsFieldLimitsInputAndShowsTextAsTheControlsField()
     {
         var features = SkUiFontFeatures.Parse("tnum");

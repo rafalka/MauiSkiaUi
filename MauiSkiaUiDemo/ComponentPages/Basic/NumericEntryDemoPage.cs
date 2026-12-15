@@ -48,6 +48,7 @@ public sealed class NumericEntryDemoPage : ComponentDemoPage
             value => skia.ValueChangeMode = value, () => skia.ValueChangeMode);
         Toggle(nameof(SkUiNumericEntry.AllowNull), true, value => skia.AllowNull = value, () => skia.AllowNull);
         Toggle(nameof(SkUiNumericEntry.IsEditable), true, value => skia.IsEditable = value, () => skia.IsEditable);
+        Toggle(nameof(SkUiNumericEntry.SelectsAllOnFocus), true, value => skia.SelectsAllOnFocus = value, () => skia.SelectsAllOnFocus);
         Toggle(nameof(SkUiNumericEntry.AutoReverse), false, value => skia.AutoReverse = value, () => skia.AutoReverse);
         Toggle(nameof(SkUiNumericEntry.IsReadOnly), false, value => { skia.IsReadOnly = value; native.IsReadOnly = value; }, () => skia.IsReadOnly, () => native.IsReadOnly);
         var texts = NoText;
