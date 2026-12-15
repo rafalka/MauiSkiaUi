@@ -175,7 +175,7 @@ internal abstract class SkUiNumericEntryModel : ISkUiTextFieldStepOwner
     }
 
     /// <summary>
-    /// The field gained focus: while it can be typed in, it shows the plain number, with everything selected (a tap that focused it
+    /// The field gained focus: while it can be typed in, it shows the plain number, with everything selected (the press that focused it
     /// keeps the selection) unless <c>SelectsAllOnFocus</c> is off. Lost: the text is committed and shown formatted.
     /// </summary>
     public void FocusChanged(bool focused)

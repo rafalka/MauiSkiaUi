@@ -341,8 +341,7 @@ public abstract class SkUiInputView : SkUiView, ISkUiFontElement, ISkUiFieldChro
     /// <summary>
     /// Whether taking focus selects all the text (SkiaUi; default <c>false</c>, <c>true</c> in the numeric entries), so typing
     /// replaces it: by a tap or click, Tab, <c>Focus()</c> or a screen reader. The tap or click that focuses the field keeps the
-    /// selection instead of placing the caret (a mouse drag still selects from where it starts; in a numeric entry a mouse click
-    /// places the caret); the next one places the caret.
+    /// selection instead of placing the caret (a mouse drag still selects from where it starts); the next one places the caret.
     /// </summary>
     public bool SelectsAllOnFocus { get => (bool)GetValue(SelectsAllOnFocusProperty); set => SetValue(SelectsAllOnFocusProperty, value); }
 

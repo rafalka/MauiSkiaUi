@@ -322,6 +322,71 @@ public class NumericEntryTests
     }
 
     [Fact]
+    public void TheClickThatFocusesSelectsTheNumberAndTheNextPlacesTheCaret()
+    {
+        using var _ = SkUiTestHelpers.UseBundledFont();
+        var (root, entry) = Field(new SkUiNumericEntry<int> { Value = 1234567, Format = "N0", Culture = CultureInfo.InvariantCulture });
+        entry.Model.GetCaretBounds(0);
+        void Mouse(int id, SkUiTouchAction action, double character, double ms)
+        {
+            // Nine characters while formatted (1,234,567), seven while edited, in a fixed-width font.
+            var advance = entry.Model.Layout.Width / entry.Model.Editor.Text.Length;
+            root.Touch(new SkUiTouchEvent(id, action, new Point(SkUiLook.Current.TextFieldPadding.Left + advance * character, 20),
+                TimeSpan.FromMilliseconds(ms), Device: SkUiPointerDevice.Mouse));
+        }
+        Mouse(1, SkUiTouchAction.Pressed, 2, 0);
+        Mouse(1, SkUiTouchAction.Released, 2, 50);
+        Assert.Equal("1234567", entry.Model.Editor.SelectedText);
+        Mouse(2, SkUiTouchAction.Pressed, 2, 2000);
+        Mouse(2, SkUiTouchAction.Released, 2, 2050);
+        Assert.Equal((2, 0), (entry.CursorPosition, entry.SelectionLength));
+        // Pressed and dragged: the digits under the drag.
+        entry.Unfocus();
+        entry.Model.GetCaretBounds(0);
+        Mouse(3, SkUiTouchAction.Pressed, 2, 4000);
+        Assert.Equal("1234567", entry.Model.Editor.SelectedText);
+        entry.Model.GetCaretBounds(0);
+        Mouse(3, SkUiTouchAction.Moved, 5, 4020);
+        Assert.Equal("345", entry.Model.Editor.SelectedText);
+        Mouse(3, SkUiTouchAction.Released, 5, 4040);
+    }
+
+    [Theory]
+    [InlineData(SkUiPointerDevice.Mouse)]
+    [InlineData(SkUiPointerDevice.Touch)]
+    public void TheFocusingPressKeepsASelectionTheAppMakesOnFocus(SkUiPointerDevice device)
+    {
+        using var _ = SkUiTestHelpers.UseBundledFont();
+        var (root, entry) = Field(new SkUiNumericEntry<int> { Value = 1234 });
+        entry.Focused += (_, _) =>
+        {
+            entry.Model.Editor.Select(0, 2);
+            // The platform's input asks where the caret is, which lays the text out with the app's selection.
+            entry.Model.GetCaretBounds(0);
+        };
+        var point = new Point(SkUiLook.Current.TextFieldPadding.Left + 1, 20);
+        root.Touch(new SkUiTouchEvent(1, SkUiTouchAction.Pressed, point, TimeSpan.Zero, Device: device));
+        root.Touch(new SkUiTouchEvent(1, SkUiTouchAction.Released, point, TimeSpan.FromMilliseconds(50), Device: device));
+        Assert.Equal("12", entry.Model.Editor.SelectedText);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TheFocusingClickPlacesTheCaretWhenNothingIsSelectedOnFocus(bool selects)
+    {
+        using var _ = SkUiTestHelpers.UseBundledFont();
+        // Turned off, or not editable (the formatted text shows, and focusing selects nothing); a selection left from before goes.
+        var (root, entry) = Field(new SkUiNumericEntry<int> { Value = 1234, SelectsAllOnFocus = selects, IsEditable = !selects });
+        entry.Model.Editor.SelectAll();
+        var point = new Point(SkUiLook.Current.TextFieldPadding.Left + 1, 20);
+        root.Touch(new SkUiTouchEvent(1, SkUiTouchAction.Pressed, point, TimeSpan.Zero, Device: SkUiPointerDevice.Mouse));
+        root.Touch(new SkUiTouchEvent(1, SkUiTouchAction.Released, point, TimeSpan.FromMilliseconds(50), Device: SkUiPointerDevice.Mouse));
+        Assert.True(entry.IsFocused);
+        Assert.Equal((0, 0), (entry.CursorPosition, entry.SelectionLength));
+    }
+
+    [Fact]
     public void FocusingALongNumberSelectsAllWithoutScrollingIt()
     {
         using var _ = SkUiTestHelpers.UseBundledFont();

@@ -236,7 +236,7 @@ internal sealed class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTextEditor
     /// <summary>
     /// The control's <c>SelectsAllOnFocus</c>: taking focus selects all the text, and the tap or click that focuses the field keeps it
     /// selected instead of placing the caret (typing then replaces the text). On by default in a numeric entry, which selects its
-    /// number itself once it shows it plain, and where a mouse click still places the caret.
+    /// number itself once it shows it plain.
     /// </summary>
     public bool SelectsAllOnFocus;
 
@@ -1506,6 +1506,7 @@ internal sealed class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTextEditor
         if (focused)
         {
             RestartBlink();
+            _selectedByFocus = _focusSelects = false;
             // A numeric entry selects its number once it shows it plain (after this).
             if (SelectsAllOnFocus && Steps is null)
                 SelectAllOnFocus();
@@ -1533,7 +1534,7 @@ internal sealed class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTextEditor
     internal void SelectAllOnFocus()
     {
         Editor.SelectAll();
-        _selectedByFocus = true;
+        _selectedByFocus = _focusSelects = true;
     }
 
     /// <summary>Shows the caret solid and starts its blink again (after typing or moving it).</summary>
@@ -1826,6 +1827,8 @@ internal sealed class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTextEditor
     // Focusing selected all the text (SelectsAllOnFocus) and nothing changed that since: the field does not scroll to the
     // selection's end, so the text does not move under the pointer that focused the field (a drag selects from where it started).
     private bool _selectedByFocus;
+    // Taking focus selected all the text: the press that gave it leaves the selection, also one the app's Focused handler made of it.
+    private bool _focusSelects;
     // Where the press that focused the field was, until it moves on as a drag (MouseDragSlop): until then it is a click, which keeps
     // everything selected (SelectsAllOnFocus) or its caret, also when focusing laid the text out anew (a clear button that shows).
     private Point? _focusingPress;
@@ -1862,7 +1865,7 @@ internal sealed class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTextEditor
         if (_dragUnit == 1)
         {
             var (index, upstream) = pressed ?? CaretAt(local);
-            if (wasFocused || !SelectsAllOnFocus || Steps is not null || !_owner.IsFocused || !Editor.HasSelection)
+            if (wasFocused || !_focusSelects || !_owner.IsFocused || !Editor.HasSelection)
                 Editor.Select(index, index, upstream);
             _dragOrigin = (index, index);
         }
@@ -1957,7 +1960,7 @@ internal sealed class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTextEditor
         // decline); the proxies ignore it while the keyboard shows.
         _proxy?.ShowKeyboard(this);
         // The tap that focuses the field keeps everything selected: typing replaces the text.
-        if (!wasFocused && SelectsAllOnFocus && _owner.IsFocused && Editor.HasSelection)
+        if (!wasFocused && _focusSelects && _owner.IsFocused && Editor.HasSelection)
             return;
         if (taps >= 2)
         {
