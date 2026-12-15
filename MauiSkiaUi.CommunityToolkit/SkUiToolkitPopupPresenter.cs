@@ -371,7 +371,7 @@ public sealed class SkUiToolkitPopupPresenter : ISkUiPopupPresenter
     }
 #endif
 
-    /// <summary>Closes the popup; one the toolkit cannot close now, or whose closing the app cancels, is left as it is.</summary>
+    /// <summary>Closes the popup. If the toolkit cannot close it now, or the app cancels the closing, the popup is left as it is.</summary>
     internal static async Task CloseAsync(Popup popup)
     {
         try
