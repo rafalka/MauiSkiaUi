@@ -191,7 +191,7 @@ Vertically, `Top` puts the badge's top at `A.Top − o·H`, `Bottom` puts its bo
 
 ### Phase 2: more content and motion
 
-Built on 15 December 2026 (1.22 B4), but for the avatar and several badges per view. What was decided on the way:
+Built on 15 December 2026 (1.22 B4). Two parts of the proposal were not built: the avatar's badge on the shared drawing, and several badges per view. What was decided on the way:
 
 - **`SkUiBadgeState` holds everything** for both layers, as in phase 1: the shown text (`DisplayText`: `Text`, else the count), the icon slot, the size, the drawing and the motion. Its host is an `ISkUiBadgeHost`, which gives it the look, the clock and a way to ask for a frame.
 - **The motion is one scale of the adornment picture**, `SkUiRenderAdornmentMotion`, an immutable object in `SkUiRenderProps` with its start on the render clock. The compositor scales the picture about the middle of `AdornmentBounds` and asks for frames while it runs; nothing is recorded ([RenderingPipeline.md](RenderingPipeline.md#adornments)).
