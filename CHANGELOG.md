@@ -29,7 +29,7 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 ### Fixes
 
 - **Toolkit popups when the app cancels their closing:** a popup of `SkUiToolkitPopupPresenter` whose close the app cancels (`Window.ModalPopping`, `Shell.Navigating`) stays open, as the toolkit reports it since 16.0.0, without an unobserved exception.
-- **Text fields with a look of their own (`Look` on the field or a parent):** presses, the caret and the input method now use that look's font size and padding instead of the app's, so a tap finds the character under it.
+- **Text fields with a look of their own (`Look` on the field or a parent):** presses, the caret and the input method now use that look's font size and padding instead of the app's, so a tap finds the character under it. An autocomplete's suggestions have that font size too.
 
 ### Other
 

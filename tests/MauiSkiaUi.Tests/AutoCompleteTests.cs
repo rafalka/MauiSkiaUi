@@ -478,6 +478,22 @@ public sealed class AutoCompleteTests : IDisposable
     }
 
     [Fact]
+    public void SuggestionsHaveTheFontSizeOfTheFieldsOwnLook()
+    {
+        // Neither sets a font size: the field draws its text at its look's size (14), not at the app look's (16).
+        var look = new WindowsSkUiLook();
+        Assert.NotEqual(SkUiLook.Current.DefaultFontSize, look.DefaultFontSize);
+        var (root, field, surface) = Page(new SkUiAutoComplete { Look = look, HighlightsMatch = false });
+        using var _ = surface;
+        field.Focus();
+        Type(root, "b");
+        surface.Frame();
+        var rows = Descendants(field.Dropdown.Popup!).OfType<SkUiLabel>().Where(static label => label.Text is "Bern" or "Basel").ToList();
+        Assert.Equal(2, rows.Count);
+        Assert.All(rows, label => Assert.Equal(look.DefaultFontSize, label.FontSize));
+    }
+
+    [Fact]
     public void RowsDrawTheMatchBold()
     {
         var (root, field, surface) = Page(new SkUiAutoComplete { FilterMode = SkUiAutoCompleteFilterMode.Contains });

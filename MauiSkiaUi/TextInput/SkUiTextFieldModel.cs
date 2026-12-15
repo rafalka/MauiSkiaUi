@@ -154,8 +154,8 @@ internal sealed partial class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTe
     /// <summary>The font size set on the control, or NaN for the look's (<see cref="EffectiveFontSize"/>).</summary>
     public double FontSize = double.NaN;
 
-    /// <summary>The control's font size as it reads: <see cref="FontSize"/>, or the look's.</summary>
-    public double EffectiveFontSize => SkUiLook.FontSizeOrDefault(FontSize);
+    /// <summary>The font size of the field's text, and of an autocomplete's suggestions: <see cref="FontSize"/>, or that of the field's look.</summary>
+    public double EffectiveFontSize => double.IsNaN(FontSize) ? Look.DefaultFontSize : FontSize;
     public FontAttributes FontAttributes;
     public bool FontAutoScalingEnabled = true;
     public double CharacterSpacing;
@@ -445,7 +445,7 @@ internal sealed partial class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTe
 
     #region Text and geometry
 
-    private SkUiTextStyle TextStyle => new(SkUiTypefaces.Resolve(FontFamily, FontAttributes), SkUiFontScaling.ScaleFontSize(double.IsNaN(FontSize) ? Look.DefaultFontSize : FontSize, FontAutoScalingEnabled),
+    private SkUiTextStyle TextStyle => new(SkUiTypefaces.Resolve(FontFamily, FontAttributes), SkUiFontScaling.ScaleFontSize(EffectiveFontSize, FontAutoScalingEnabled),
         LineBreakMode.WordWrap, null, -1, -1, CharacterSpacing, _owner.TextDirection, SkUiTextRendering.Default, FontAttributes,
         Features: SkUiFontFeatures.OrNull(FontFeatures));
 
