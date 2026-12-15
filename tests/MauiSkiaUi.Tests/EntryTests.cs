@@ -1109,4 +1109,313 @@ public class EntryTests
         Assert.True(entry.IsFocused);
         Assert.True(entry.Model.IsEditMenuShown);
     }
+
+    private static void Mouse(SkUiView root, int id, SkUiTouchAction action, Point point, double ms) =>
+        root.Touch(new SkUiTouchEvent(id, action, point, TimeSpan.FromMilliseconds(ms), Device: SkUiPointerDevice.Mouse));
+
+    [Theory]
+    [InlineData(false, 0)]
+    [InlineData(true, 13)]
+    public void SelectsAllOnFocusSelectsTheTextWhenFocusedFromCode(bool selects, int selected)
+    {
+        using var _ = SkUiTestHelpers.UseBundledFont();
+        var (root, entry) = Field(new SkUiEntry { Text = "one two three", SelectsAllOnFocus = selects });
+        Assert.True(entry.Focus());
+        Assert.Equal(selected, entry.SelectionLength);
+        if (!selects)
+            return;
+        // Typing replaces it, and what is typed next is added.
+        Type(root, "no");
+        Assert.Equal("no", entry.Text);
+        // Focused again: again everything.
+        entry.Unfocus();
+        Assert.True(entry.Focus());
+        Assert.Equal("no", entry.Model.Editor.SelectedText);
+    }
+
+    [Fact]
+    public void SelectsAllOnFocusFollowsTab()
+    {
+        using var _ = SkUiTestHelpers.UseBundledFont();
+        var first = new SkUiEntry { Text = "first", FontFamily = SkUiTestHelpers.BundledFontFamily };
+        var second = new SkUiSearchBar { Text = "second", FontFamily = SkUiTestHelpers.BundledFontFamily, SelectsAllOnFocus = true };
+        var root = new SkUiVerticalStackLayout { Children = { first, second } };
+        SkUiTestHelpers.Arrange(root, 300, 200);
+        Assert.True(first.Focus());
+        Assert.False(first.Model.Editor.HasSelection);
+        Key(root, SkUiKey.Tab);
+        Assert.True(second.IsFocused);
+        Assert.Equal("second", second.Model.Editor.SelectedText);
+    }
+
+    [Fact]
+    public void TheTapThatFocusesKeepsEverythingSelectedAndTheNextPlacesTheCaret()
+    {
+        using var _ = SkUiTestHelpers.UseBundledFont();
+        var (root, entry) = Field(new SkUiEntry { Text = "one two three", SelectsAllOnFocus = true });
+        var point = new Point(SkUiLook.Current.TextFieldPadding.Left + 30, 20);
+        root.Touch(new SkUiTouchEvent(1, SkUiTouchAction.Pressed, point, TimeSpan.Zero));
+        root.Touch(new SkUiTouchEvent(1, SkUiTouchAction.Released, point, TimeSpan.FromMilliseconds(50)));
+        Assert.True(entry.IsFocused);
+        Assert.Equal("one two three", entry.Model.Editor.SelectedText);
+        root.Touch(new SkUiTouchEvent(2, SkUiTouchAction.Pressed, point, TimeSpan.FromSeconds(2)));
+        root.Touch(new SkUiTouchEvent(2, SkUiTouchAction.Released, point, TimeSpan.FromSeconds(2.05)));
+        Assert.False(entry.Model.Editor.HasSelection);
+    }
+
+    [Fact]
+    public void TheClickThatFocusesKeepsEverythingSelectedUnlessItDrags()
+    {
+        using var _ = SkUiTestHelpers.UseBundledFont();
+        var (root, entry) = Field(new SkUiEntry { Text = "one two three", SelectsAllOnFocus = true });
+        entry.Model.Measure(300, 200);
+        var advance = entry.Model.Layout.Width / 13;
+        Point At(double character) => new(SkUiLook.Current.TextFieldPadding.Left + advance * character, 20);
+        Mouse(root, 1, SkUiTouchAction.Pressed, At(4.6), 0);
+        // A hand's tremble is no drag, also over the middle of a character, where the caret's position changes.
+        Mouse(root, 1, SkUiTouchAction.Moved, At(4.4), 20);
+        Mouse(root, 1, SkUiTouchAction.Released, At(4.4), 40);
+        Assert.Equal("one two three", entry.Model.Editor.SelectedText);
+        // Focused: a click places the caret.
+        Mouse(root, 2, SkUiTouchAction.Pressed, At(4), 2000);
+        Mouse(root, 2, SkUiTouchAction.Released, At(4), 2050);
+        Assert.Equal((4, 0), (entry.CursorPosition, entry.SelectionLength));
+        // A press that focuses and then drags selects from where it started, also back over its start.
+        entry.Unfocus();
+        Mouse(root, 3, SkUiTouchAction.Pressed, At(4), 4000);
+        Mouse(root, 3, SkUiTouchAction.Moved, At(7), 4020);
+        Assert.Equal("two", entry.Model.Editor.SelectedText);
+        Mouse(root, 3, SkUiTouchAction.Moved, At(4), 4040);
+        Assert.False(entry.Model.Editor.HasSelection);
+        Mouse(root, 3, SkUiTouchAction.Released, At(4), 4060);
+    }
+
+    [Fact]
+    public void FocusingLongTextSelectsAllWithoutScrollingItUnderThePointer()
+    {
+        using var _ = SkUiTestHelpers.UseBundledFont();
+        var (root, entry) = Field(new SkUiEntry { Text = LongText + LongText, CursorPosition = 0, SelectsAllOnFocus = true });
+        var start = entry.Model.GetCaretBounds(0);
+        var advance = entry.Model.Layout.Width / 80;
+        Point At(double character) => new(start.X + advance * character, 20);
+        Mouse(root, 1, SkUiTouchAction.Pressed, At(4), 0);
+        // A frame between the press and the drag.
+        Assert.Equal(start.X, entry.Model.GetCaretBounds(0).X, 3);
+        Assert.Equal(80, entry.SelectionLength);
+        Mouse(root, 1, SkUiTouchAction.Moved, At(7), 20);
+        Mouse(root, 1, SkUiTouchAction.Released, At(7), 40);
+        Assert.Equal((4, 3), (entry.CursorPosition, entry.SelectionLength));
+        // Once the caret moves, it is kept in view again.
+        Key(root, SkUiKey.End);
+        Assert.True(entry.Model.GetCaretBounds(80).Right <= entry.Model.GetTextBounds().Right + 0.01);
+    }
+
+    [Fact]
+    public void FocusingATallEditorSelectsAllWithoutScrollingToItsEnd()
+    {
+        using var _ = SkUiTestHelpers.UseBundledFont();
+        var text = string.Join('\n', Enumerable.Range(1, 30).Select(line => $"Line {line}"));
+        var editor = new SkUiEditor
+        {
+            Text = text, CursorPosition = 0, SelectsAllOnFocus = true, HeightRequest = 80, FontFamily = SkUiTestHelpers.BundledFontFamily
+        };
+        var core = new SkUiCoreEditor().SetText(text).SetSelectsAllOnFocus(true).SetFontFamily(SkUiTestHelpers.BundledFontFamily);
+        core.SetHeight(80);
+        core.SetCursorPosition(0);
+        var root = new SkUiVerticalStackLayout { Children = { editor, new SkUiCoreHost().SetContent(core) } };
+        SkUiTestHelpers.Arrange(root, 300, 400);
+        foreach (var (model, focus) in new (SkUiTextFieldModel, Func<bool>)[] { (editor.Model, editor.Focus), (core.Model, () => core.Focus()) })
+        {
+            var top = model.GetCaretBounds(0).Y;
+            Assert.True(focus());
+            Assert.Equal(text, model.Editor.SelectedText);
+            Assert.Equal(top, model.GetCaretBounds(0).Y, 3);
+            // Once the caret moves, it is kept in view again.
+            Key(root, SkUiKey.Right);
+            Assert.InRange(model.GetCaretBounds(text.Length).Bottom, model.GetTextBounds().Top, model.GetTextBounds().Bottom + 0.01);
+        }
+    }
+
+    [Fact]
+    public void ADoubleClickThatFocusesSelectsTheWord()
+    {
+        using var _ = SkUiTestHelpers.UseBundledFont();
+        var (root, entry) = Field(new SkUiEntry { Text = "one two three", SelectsAllOnFocus = true });
+        entry.Model.Measure(300, 200);
+        var point = new Point(SkUiLook.Current.TextFieldPadding.Left + entry.Model.Layout.Width / 13 * 5.5, 20);
+        Mouse(root, 1, SkUiTouchAction.Pressed, point, 0);
+        Mouse(root, 1, SkUiTouchAction.Released, point, 50);
+        Mouse(root, 2, SkUiTouchAction.Pressed, point, 150);
+        Mouse(root, 2, SkUiTouchAction.Released, point, 200);
+        Assert.Equal("two", entry.Model.Editor.SelectedText);
+    }
+
+    private const string LongText = "0123456789012345678901234567890123456789"; // 40 characters, wider than the 300 of Field
+
+    /// <summary>The laid-out font size, read from the line's height (the font's box scales with the size).</summary>
+    private static double Scale(SkUiTextFieldModel model, double natural) => model.Layout.Lines[0].Height / natural;
+
+    /// <summary>Lays the text out in the arranged field, as a frame does, and returns its box.</summary>
+    private static Rect LayOut(SkUiTextFieldModel model)
+    {
+        model.GetCaretBounds(0);
+        return model.GetTextBounds();
+    }
+
+    [Fact]
+    public void ShrinkToFitMakesTheTextSmallerKeepsTheFieldAndFollowsTyping()
+    {
+        using var _ = SkUiTestHelpers.UseBundledFont();
+        var (root, plain) = Field(new SkUiEntry { Text = LongText });
+        SkUiTestHelpers.Arrange(root, 300, 200);
+        LayOut(plain.Model);
+        var (natural, height) = (plain.Model.Layout.Lines[0].Height, plain.Height);
+
+        var (shrinkRoot, entry) = Field(new SkUiEntry { Text = LongText, ShrinkToFit = true });
+        Assert.Equal(height, entry.Height, 3);
+        var box = LayOut(entry.Model);
+        var width = entry.Model.Layout.Width;
+        Assert.InRange(Scale(entry.Model, natural), 0.5, 0.99);
+        // As large as fits: within two steps of the font size of the room, caret included.
+        Assert.InRange(width + SkUiLook.Current.CaretWidth, box.Width * 0.94, box.Width + 0.01);
+
+        // Short text has its own size again.
+        Assert.True(entry.Focus());
+        entry.Model.Editor.SelectAll();
+        Type(shrinkRoot, "abc");
+        SkUiTestHelpers.Arrange(shrinkRoot, 300, 200);
+        LayOut(entry.Model);
+        Assert.Equal(1, Scale(entry.Model, natural), 3);
+    }
+
+    [Fact]
+    public void ShrinkToFitStopsAtTheMinimumScaleAndScrollsThere()
+    {
+        using var _ = SkUiTestHelpers.UseBundledFont();
+        var (_, plain) = Field(new SkUiEntry { Text = "0" });
+        LayOut(plain.Model);
+        var natural = plain.Model.Layout.Lines[0].Height;
+        var (root, entry) = Field(new SkUiEntry { Text = LongText + LongText, ShrinkToFit = true, MinimumFontScale = 0.75 });
+        var box = LayOut(entry.Model);
+        Assert.Equal(0.75, Scale(entry.Model, natural), 2);
+        Assert.True(entry.Model.Layout.Width > box.Width);
+        Assert.True(entry.Focus());
+        Key(root, SkUiKey.End);
+        var caret = entry.Model.GetCaretBounds(entry.CursorPosition);
+        Assert.InRange(caret.Right, box.Left, box.Right + 0.01);
+        // Changing the minimum lays it out again.
+        entry.MinimumFontScale = 0.6;
+        LayOut(entry.Model);
+        Assert.Equal(0.6, Scale(entry.Model, natural), 2);
+        entry.ShrinkToFit = false;
+        LayOut(entry.Model);
+        Assert.Equal(1, Scale(entry.Model, natural), 3);
+    }
+
+    [Fact]
+    public void ClicksFindTheirCharacterInShrunkText()
+    {
+        using var _ = SkUiTestHelpers.UseBundledFont();
+        var (root, entry) = Field(new SkUiEntry { Text = LongText, ShrinkToFit = true });
+        var box = LayOut(entry.Model);
+        var advance = entry.Model.Layout.Width / LongText.Length;
+        Mouse(root, 1, SkUiTouchAction.Pressed, new Point(box.Left + advance * 30, 20), 0);
+        Mouse(root, 1, SkUiTouchAction.Released, new Point(box.Left + advance * 30, 20), 50);
+        Assert.Equal(30, entry.CursorPosition);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheFocusingPressFindsItsCharacterBeforeAClearButtonShows(bool touch)
+    {
+        using var _ = SkUiTestHelpers.UseBundledFont();
+        var (root, entry) = Field(new SkUiEntry { Text = LongText[..35], ShrinkToFit = true, ClearButtonVisibility = ClearButtonVisibility.WhileEditing });
+        var box = LayOut(entry.Model);
+        var point = new Point(box.Left + entry.Model.Layout.Width / 35 * 25, 20);
+        var device = touch ? SkUiPointerDevice.Touch : SkUiPointerDevice.Mouse;
+        root.Touch(new SkUiTouchEvent(1, SkUiTouchAction.Pressed, point, TimeSpan.Zero, Device: device));
+        root.Touch(new SkUiTouchEvent(1, SkUiTouchAction.Moved, new Point(point.X + 1, point.Y), TimeSpan.FromMilliseconds(20), Device: device));
+        root.Touch(new SkUiTouchEvent(1, SkUiTouchAction.Released, point, TimeSpan.FromMilliseconds(50), Device: device));
+        Assert.Equal((25, 0), (entry.CursorPosition, entry.SelectionLength));
+    }
+
+    [Fact]
+    public void ShrinkToFitKeepsTextThatFitsAFieldSizedToIt()
+    {
+        using var _ = SkUiTestHelpers.UseBundledFont();
+        // Fractional paddings and centering: the arranged box is the measured one up to rounding.
+        foreach (var padding in (double[])[3.3, 4.1, 7.7])
+            for (var length = 1; length <= 30; length++)
+            {
+                SkUiEntry Create(bool shrinks) => new()
+                {
+                    Text = new string('a', length), FontFamily = SkUiTestHelpers.BundledFontFamily, FontSize = 14, ShrinkToFit = shrinks,
+                    TextPadding = new Thickness(padding, 4), HorizontalOptions = LayoutOptions.Center
+                };
+                var (plain, entry) = (Create(false), Create(true));
+                SkUiTestHelpers.Arrange(new SkUiGrid { Children = { plain, entry } }, 800, 200);
+                LayOut(plain.Model);
+                LayOut(entry.Model);
+                Assert.Equal(plain.Model.Layout.Width, entry.Model.Layout.Width);
+            }
+    }
+
+    [Fact]
+    public void ShrinkToFitAsksForTheTextsOwnWidth()
+    {
+        using var _ = SkUiTestHelpers.UseBundledFont();
+        var plain = new SkUiEntry { Text = LongText, FontFamily = SkUiTestHelpers.BundledFontFamily };
+        var shrinks = new SkUiEntry { Text = LongText, FontFamily = SkUiTestHelpers.BundledFontFamily, ShrinkToFit = true };
+        // Narrow first: the natural size is what it asks for, not the shrunk one.
+        shrinks.Model.Measure(200, 200);
+        Assert.Equal(plain.Model.Measure(1000, 200), shrinks.Model.Measure(1000, 200));
+        Assert.Equal(plain.Model.Measure(double.PositiveInfinity, 200), shrinks.Model.Measure(double.PositiveInfinity, 200));
+    }
+
+    [Theory]
+    [InlineData(LongText)]
+    [InlineData("abc")]
+    [InlineData("")]
+    public void TurningShrinkToFitOnOrOffKeepsTheArrangedFieldsMeasuredSize(string text)
+    {
+        using var _ = SkUiTestHelpers.UseBundledFont();
+        // Why the setters only repaint: the field asks for the same size either way, in a wide and in a narrow parent.
+        foreach (var width in (double[])[800, 120])
+        {
+            var entry = new SkUiEntry { Text = text, Placeholder = "Hint", FontFamily = SkUiTestHelpers.BundledFontFamily };
+            var core = new SkUiCoreEntry().SetText(text).SetPlaceholder("Hint").SetFontFamily(SkUiTestHelpers.BundledFontFamily);
+            SkUiTestHelpers.Arrange(new SkUiVerticalStackLayout { Children = { entry, new SkUiCoreHost().SetContent(core) } }, width, 200);
+            Size Measured(SkUiTextFieldModel model)
+            {
+                LayOut(model);
+                return model.Measure(width, double.PositiveInfinity);
+            }
+            var (size, coreSize) = (Measured(entry.Model), Measured(core.Model));
+            entry.ShrinkToFit = true;
+            core.ShrinkToFit = true;
+            Assert.Equal((size, coreSize), (Measured(entry.Model), Measured(core.Model)));
+            entry.MinimumFontScale = 0.9;
+            core.MinimumFontScale = 0.9;
+            Assert.Equal((size, coreSize), (Measured(entry.Model), Measured(core.Model)));
+            entry.ShrinkToFit = false;
+            core.ShrinkToFit = false;
+            Assert.Equal((size, coreSize), (Measured(entry.Model), Measured(core.Model)));
+        }
+    }
+
+    [Fact]
+    public void TheCoreEntryHasTheSameFocusAndFitOptions()
+    {
+        using var _ = SkUiTestHelpers.UseBundledFont();
+        var field = new SkUiCoreEntry().SetFontFamily(SkUiTestHelpers.BundledFontFamily).SetText(LongText).SetSelectsAllOnFocus(true).SetShrinkToFit(true);
+        SkUiTestHelpers.Arrange(new SkUiCoreHost().SetContent(field), 300, 200);
+        var box = LayOut(field.Model);
+        Assert.InRange(field.Model.Layout.Width, 1, box.Width);
+        Assert.True(field.Focus());
+        Assert.Equal(LongText, field.Model.Editor.SelectedText);
+        Assert.Equal(0.5, field.MinimumFontScale);
+        Assert.Throws<ArgumentOutOfRangeException>(() => field.SetMinimumFontScale(0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new SkUiEntry().SetMinimumFontScale(1.5));
+    }
 }

@@ -155,6 +155,11 @@ public abstract class SkUiInputView : SkUiView, ISkUiFontElement, ISkUiFieldChro
     public static readonly BindableProperty SelectionColorProperty = BindableProperty.Create(nameof(SelectionColor), typeof(Color), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiInputView)view).Apply(model => model.SelectionColor = (Color?)value));
 
+    /// <summary>Bindable property for <see cref="SelectsAllOnFocus"/>.</summary>
+    public static readonly BindableProperty SelectsAllOnFocusProperty = BindableProperty.Create(nameof(SelectsAllOnFocus), typeof(bool), BindableDeclaringType, false,
+        propertyChanged: (view, _, value) => ((SkUiInputView)view).Model.SelectsAllOnFocus = (bool)value,
+        defaultValueCreator: view => view is SkUiNumericEntryBase);
+
     /// <summary>Bindable property for <see cref="AutofillHint"/>.</summary>
     public static readonly BindableProperty AutofillHintProperty = BindableProperty.Create(nameof(AutofillHint), typeof(string), BindableDeclaringType, null,
         validateValue: SkUiValidate.AutofillHint,
@@ -332,6 +337,13 @@ public abstract class SkUiInputView : SkUiView, ISkUiFontElement, ISkUiFieldChro
     /// already in the field (<see cref="Text"/> follows); text the app sets later is formatted only with <see cref="FormatsAssignedText"/>.
     /// </summary>
     public IList<SkUiTextInputFormatter> InputFormatters => field ??= CreateInputFormatters();
+
+    /// <summary>
+    /// Whether taking focus selects all the text (SkiaUi; default <c>false</c>, <c>true</c> in the numeric entries), so typing
+    /// replaces it: by a tap or click, Tab, <c>Focus()</c> or a screen reader. The tap or click that focuses the field keeps the
+    /// selection instead of placing the caret (a mouse drag still selects from where it starts); the next one places the caret.
+    /// </summary>
+    public bool SelectsAllOnFocus { get => (bool)GetValue(SelectsAllOnFocusProperty); set => SetValue(SelectsAllOnFocusProperty, value); }
 
     /// <summary>
     /// Whether text the app sets (<see cref="Text"/>, a binding) goes through <see cref="InputFormatters"/> too (SkiaUi; default
@@ -544,6 +556,9 @@ public abstract class SkUiInputView : SkUiView, ISkUiFontElement, ISkUiFieldChro
             target.Add(formatter);
         return this;
     }
+
+    /// <summary>Sets <see cref="SelectsAllOnFocus"/>.</summary>
+    public SkUiInputView SetSelectsAllOnFocus(bool value) { SelectsAllOnFocus = value; return this; }
 
     /// <summary>Sets <see cref="FormatsAssignedText"/>.</summary>
     public SkUiInputView SetFormatsAssignedText(bool value) { FormatsAssignedText = value; return this; }

@@ -135,13 +135,11 @@ PLATFORM_NS = {"iOSSpecific": "iOS", "AndroidSpecific": "Android", "WindowsSpeci
 # (platform, attached property) -> (drawn member, value map or None for the same value); OnPlatform names per platform.
 PLATFORM_CONVERSIONS = {
     ("iOS", "Entry.CursorColor"): ("CaretColor", None),
+    ("iOS", "Entry.AdjustsFontSizeToFitWidth"): ("ShrinkToFit", None),
     ("Android", "Entry.ImeOptions"): ("ReturnType", {"Done": "Done", "Go": "Go", "Next": "Next", "Search": "Search", "Send": "Send"}),
     ("iOS", "Picker.UpdateMode"): ("UpdateMode", None),
     ("iOS", "DatePicker.UpdateMode"): ("UpdateMode", None),
     ("iOS", "TimePicker.UpdateMode"): ("UpdateMode", None),
-}
-PLATFORM_ADVICE = {
-    ("iOS", "Entry.AdjustsFontSizeToFitWidth"): "the drawn entry does not shrink its text: drop it (a smaller FontSize fits long text)",
 }
 ON_PLATFORM_NAMES = {"iOS": ("iOS", "MacCatalyst"), "Android": ("Android",), "Windows": ("WinUI",)}
 # Drawn view -> the MAUI types it replaces (implicit styles of those no longer reach it).
@@ -816,8 +814,8 @@ class Checker:
         platform = PLATFORM_NS[clr_namespace(uri).rsplit(".", 1)[-1]]
         conversion = PLATFORM_CONVERSIONS.get((platform, local))
         if conversion is None:
-            advice = PLATFORM_ADVICE.get((platform, local), "drawn views do not read platform-specifics; remove it (or keep this part native)")
-            self.report(path, node, "warning", f"{platform} platform-specific {local} on {node.name} is ignored: {advice}")
+            self.report(path, node, "warning", f"{platform} platform-specific {local} on {node.name} is ignored: "
+                                               "drawn views do not read platform-specifics; remove it (or keep this part native)")
             return
         member, values = conversion
         mapped = value if values is None or value.strip().startswith("{") else values.get(value.strip())

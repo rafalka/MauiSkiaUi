@@ -225,6 +225,15 @@ public class SkUiCoreNumericEntry<T> : SkUiCoreNumericEntryBase, ISkUiNumericVal
     /// <inheritdoc cref="SkUiCoreInputView.SetInputFormatters" />
     public new SkUiCoreNumericEntry<T> SetInputFormatters(params IEnumerable<SkUiTextInputFormatter> formatters) { base.SetInputFormatters(formatters); return this; }
 
+    /// <inheritdoc cref="SkUiCoreInputView.SetSelectsAllOnFocus" />
+    public new SkUiCoreNumericEntry<T> SetSelectsAllOnFocus(bool value) { base.SetSelectsAllOnFocus(value); return this; }
+
+    /// <inheritdoc cref="SkUiCoreEntry.SetShrinkToFit" />
+    public new SkUiCoreNumericEntry<T> SetShrinkToFit(bool value) { base.SetShrinkToFit(value); return this; }
+
+    /// <inheritdoc cref="SkUiCoreEntry.SetMinimumFontScale" />
+    public new SkUiCoreNumericEntry<T> SetMinimumFontScale(double value) { base.SetMinimumFontScale(value); return this; }
+
     /// <inheritdoc cref="SkUiCoreInputView.SetFormatsAssignedText" />
     public new SkUiCoreNumericEntry<T> SetFormatsAssignedText(bool value) { base.SetFormatsAssignedText(value); return this; }
 

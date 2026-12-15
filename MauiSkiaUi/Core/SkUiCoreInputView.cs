@@ -118,6 +118,12 @@ public abstract class SkUiCoreInputView : SkUiCoreNode, ISkUiFontElement, ISkUiF
     /// </summary>
     public IList<SkUiTextInputFormatter> InputFormatters => field ??= CreateInputFormatters();
 
+    /// <summary>
+    /// Whether taking focus selects all the text, so typing replaces it (default <c>false</c>, <c>true</c> in the numeric entries;
+    /// see <see cref="SkUiInputView.SelectsAllOnFocus"/>).
+    /// </summary>
+    public bool SelectsAllOnFocus { get => Model.SelectsAllOnFocus; set => SetSelectsAllOnFocus(value); }
+
     /// <summary>Whether text the app sets goes through <see cref="InputFormatters"/> too (default <c>false</c>; see <see cref="SkUiInputView.FormatsAssignedText"/>).</summary>
     public bool FormatsAssignedText { get => Model.FormatsAssignedText; set => SetFormatsAssignedText(value); }
 
@@ -350,6 +356,13 @@ public abstract class SkUiCoreInputView : SkUiCoreNode, ISkUiFontElement, ISkUiF
         target.Clear();
         foreach (var formatter in list)
             target.Add(formatter);
+        return this;
+    }
+
+    /// <summary>Sets <see cref="SelectsAllOnFocus"/>.</summary>
+    public SkUiCoreInputView SetSelectsAllOnFocus(bool value)
+    {
+        SetProperty(ref Model.SelectsAllOnFocus, value, nameof(SelectsAllOnFocus));
         return this;
     }
 

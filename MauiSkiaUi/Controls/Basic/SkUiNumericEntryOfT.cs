@@ -282,6 +282,15 @@ public class SkUiNumericEntry<[DynamicallyAccessedMembers(DynamicallyAccessedMem
     /// <inheritdoc cref="SkUiInputView.SetInputFormatters" />
     public new SkUiNumericEntry<T> SetInputFormatters(params IEnumerable<SkUiTextInputFormatter> formatters) { base.SetInputFormatters(formatters); return this; }
 
+    /// <inheritdoc cref="SkUiInputView.SetSelectsAllOnFocus" />
+    public new SkUiNumericEntry<T> SetSelectsAllOnFocus(bool value) { base.SetSelectsAllOnFocus(value); return this; }
+
+    /// <inheritdoc cref="SkUiEntry.SetShrinkToFit" />
+    public new SkUiNumericEntry<T> SetShrinkToFit(bool value) { base.SetShrinkToFit(value); return this; }
+
+    /// <inheritdoc cref="SkUiEntry.SetMinimumFontScale" />
+    public new SkUiNumericEntry<T> SetMinimumFontScale(double value) { base.SetMinimumFontScale(value); return this; }
+
     /// <inheritdoc cref="SkUiInputView.SetFormatsAssignedText" />
     public new SkUiNumericEntry<T> SetFormatsAssignedText(bool value) { base.SetFormatsAssignedText(value); return this; }
 

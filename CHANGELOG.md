@@ -13,6 +13,11 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 
 ## Unreleased
 
+### New features
+
+- **Select all on focus:** `SelectsAllOnFocus` on every text field (entry, editor, search bar and their Core twins): taking focus by a tap, a click, Tab or `Focus()` selects all the text, so typing replaces it; the next tap places the caret. The numeric entries, which did this already (but for a mouse click), have it on by default and can turn it off.
+- **Entry text that shrinks to fit:** `ShrinkToFit` and `MinimumFontScale` (default 0.5) on `SkUiEntry` and `SkUiCoreEntry`, as on labels: text wider than the field gets smaller as it is typed and scrolls only below the minimum; the field keeps its height. `check_xaml.py --fix` converts iOS's `Entry.AdjustsFontSizeToFitWidth` to it.
+
 ### Breaking changes
 
 - **The net11 assets need MAUI 11.0.20:** all four packages' `net11.0-*` assets now reference MAUI 11.0.20 (was 11.0.10). A .NET 11 app with its own `Microsoft.Maui.Controls` reference below 11.0.20 must raise it, or restore fails with NU1605 (package downgrade). .NET 10 apps still need MAUI 10.0.130.
@@ -24,6 +29,7 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 
 ### Other
 
+- **Numeric entries, mouse:** the click that focuses a numeric entry now selects the whole number, as a tap and Tab do, and the next click places the caret; a press and drag still selects digits. It used to place the caret at once; `SelectsAllOnFocus="False"` brings that back (and turns the selecting off for a tap and Tab too).
 - **Dependencies:** SkiaSharp 4.159.0 (was 4.158.0), HarfBuzzSharp 15.0.0.100 (was 15.0.0).
 
 ## 1.21.0

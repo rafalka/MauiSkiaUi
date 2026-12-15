@@ -65,6 +65,9 @@ internal sealed class SkUiAutoCompleteSheet(ISkUiAutoCompleteOwner owner, Action
             CaretColor = style.CaretColor,
             SelectionColor = style.SelectionColor,
             FontFeatures = style.FontFeatures,
+            SelectsAllOnFocus = style.SelectsAllOnFocus,
+            ShrinkToFit = style.ShrinkToFit,
+            MinimumFontScale = style.MinimumFontScale,
             // What limits input: the sheet's text becomes the control's, which would cut it.
             MaxLength = style.Editor.MaxLength,
             FlowDirection = owner.IsRightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight,
