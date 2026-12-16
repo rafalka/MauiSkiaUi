@@ -23,6 +23,7 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 - **Badges: counts, icons and motion:** on `SkUiBadge`'s attached properties and `SkUiCoreBadge`. `Count` shows a number, "99+" past `MaxCount` (99) and nothing at 0, so no converter is needed; `Icon` / `IconSize` put an image in the text color before the text or alone in a round badge; `Painter` draws one badge's shape. See [SkUiBadge.md](docs/controls/SkUiBadge.md).
   - Badges grow in, shrink away and bump when their text changes, on the render thread and without recording a frame; not before their view was first drawn, nor with reduced motion. `AnimatesChanges="False"` turns it off for a badge, `SkUiTransitionKind.BadgeAppear` / `BadgeDisappear` / `BadgeChange` in a look for all.
   - For looks: `BadgeIconSize`, `BadgeIconSpacing`, `BadgeChangeScale`. On Core, `node.SetBadgeCount(3)`.
+- **Step commands on numeric entries:** `IncrementCommand` / `DecrementCommand` with `IncrementCommandParameter` / `DecrementCommandParameter`, on both layers, run after a step of the user's that changed the value (buttons and their repeats, keys, the wheel, screen readers), after `ValueChanged`. Typed text and values the app sets do not run them; a command that cannot execute does not stop the step.
 
 ### Breaking changes
 
@@ -33,9 +34,11 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 
 - **Toolkit popups when the app cancels their closing:** a popup of `SkUiToolkitPopupPresenter` whose close the app cancels (`Window.ModalPopping`, `Shell.Navigating`) stays open, as the toolkit reports it since 16.0.0, without an unobserved exception.
 - **Text fields with a look of their own (`Look` on the field or a parent):** presses, the caret and the input method now use that look's font size and padding instead of the app's, so a tap finds the character under it. An autocomplete's suggestions have that font size too.
+- **Steppers disabled while a button is held:** a `ValueChanged` handler that disables the stepper ends the hold and the button's pressed look. The button stayed pressed, and a stepper enabled again before its next repeat went on stepping.
 
 ### Other
 
+- **Held step buttons speed up:** a − or + held on a stepper or a numeric entry repeats faster the longer it is held, from every 100 ms to every 25 ms after 14 repeats, without skipping values. For looks: `StepperMinimumRepeatInterval` (25 ms); returning `StepperRepeatInterval`'s value brings the steady pace back.
 - **Badges animate by default:** an existing `SkUiBadge` whose text changes or that shows or hides now moves (above).
 - **Tab view badges use the badge drawing:** they take the scheme's `BadgeBackground` / `BadgeForeground` and a look's `BadgePainter` and badge sizes, instead of white on the scheme's `Error`. With the built-in schemes only dark Material and Windows change: dark text on their pale red. A look's `BadgePainter` now shapes chips' badges as well.
 - **Numeric entries, mouse:** the click that focuses a numeric entry now selects the whole number, as a tap and Tab do, and the next click places the caret; a press and drag still selects digits. It used to place the caret at once; `SelectsAllOnFocus="False"` brings that back (and turns the selecting off for a tap and Tab too).

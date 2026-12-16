@@ -123,7 +123,7 @@ public class SkUiLook
     // Stepper (D7): two segments with − and + (or none where the control draws its text), side by side or stacked, a divider,
     // pressed / disabled per button, focus; the control's corner radius and outline (width, color), the divider then in the outline's.
     public void DrawStepper(SKCanvas canvas, SkUiStepperPaint stepper) { … }
-    public virtual Size StepperButtonSize => new(47, 32);  // and StepperRepeatDelay (400 ms), StepperRepeatInterval (100 ms)
+    public virtual Size StepperButtonSize => new(47, 32);  // and StepperRepeatDelay (400 ms), StepperRepeatInterval (100 ms), StepperMinimumRepeatInterval (25 ms)
     public virtual double DefaultStepperCornerRadius => 8; // until the stepper's CornerRadius is set
     // Segmented control and tab strip (1.17 S3): the control draws the texts and icons, the look the chrome. The segments'
     // rectangles come from SkUiSegmentedEngine. DefaultSkUiLook.SegmentedStyle: Pill (default), Thumb (iOS, Mac), Outlined

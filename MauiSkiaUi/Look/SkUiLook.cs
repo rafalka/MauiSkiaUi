@@ -2302,8 +2302,17 @@ public partial class SkUiLook
     /// <summary>How long a held stepper button waits before it repeats (default 400 ms).</summary>
     public virtual TimeSpan StepperRepeatDelay => TimeSpan.FromMilliseconds(400);
 
-    /// <summary>How often a held stepper button repeats (default every 100 ms).</summary>
+    /// <summary>
+    /// The time between a held step button's first repeats (default 100 ms; a stepper's and a numeric entry's). Each repeat then comes
+    /// 10 % sooner than the one before, down to <see cref="StepperMinimumRepeatInterval"/>.
+    /// </summary>
     public virtual TimeSpan StepperRepeatInterval => TimeSpan.FromMilliseconds(100);
+
+    /// <summary>
+    /// The shortest time between a held step button's repeats (default 25 ms, reached after 14 repeats): the pace it speeds up to. The
+    /// same value as <see cref="StepperRepeatInterval"/>, or a longer one, keeps a steady pace.
+    /// </summary>
+    public virtual TimeSpan StepperMinimumRepeatInterval => TimeSpan.FromMilliseconds(25);
 
     /// <summary>Optional stepper painter; when set, replaces <see cref="DrawStepperCore"/>.</summary>
     public Action<SKCanvas, SkUiStepperPaint>? StepperPainter { get; set; }

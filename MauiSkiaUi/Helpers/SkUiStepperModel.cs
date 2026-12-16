@@ -441,13 +441,21 @@ internal interface ISkUiStepButtons
 }
 
 /// <summary>
-/// A held step button repeating: one step at once, then after the look's <see cref="SkUiLook.StepperRepeatDelay"/> one every
-/// <see cref="SkUiLook.StepperRepeatInterval"/> until stopped or a step cannot move.
+/// A held step button repeating: one step at once, then after the look's <see cref="SkUiLook.StepperRepeatDelay"/> one after the
+/// other, <see cref="SkUiLook.StepperRepeatInterval"/> apart at first and <see cref="SpeedUp"/> times that after each repeat, down to
+/// <see cref="SkUiLook.StepperMinimumRepeatInterval"/>, until stopped or a step cannot move. Only the time between steps shrinks, so
+/// no value is skipped.
 /// </summary>
 internal sealed class SkUiStepRepeat
 {
+    /// <summary>Each repeat's interval, as a share of the one before (100 ms reach 25 ms after 14 repeats, about 1.1 s into the hold).</summary>
+    private const double SpeedUp = 0.9;
+
     private IDisposable? _timer;
     private Func<int, bool>? _step;
+
+    // The delay the next timer gets after the first one.
+    private TimeSpan _interval;
 
     /// <summary>The held button (-1, +1), or 0.</summary>
     public int Held { get; private set; }
@@ -458,16 +466,24 @@ internal sealed class SkUiStepRepeat
         _timer?.Dispose();
         Held = button;
         _step = step;
+        _interval = SkUiLook.Current.StepperRepeatInterval;
         step(button);
-        _timer = SkUiGestureSettings.Schedule(SkUiLook.Current.StepperRepeatDelay, Repeat);
+        // A step runs the app's code (value handlers, a step command), which can stop the repeat: disabling or removing the control.
+        if (Held != 0)
+            _timer = SkUiGestureSettings.Schedule(SkUiLook.Current.StepperRepeatDelay, Repeat);
     }
 
     private void Repeat()
     {
         _timer = null;
-        if (Held == 0 || _step is not { } step || !step(Held))
+        if (Held == 0 || _step is not { } step || !step(Held) || Held == 0)
             return;
-        _timer = SkUiGestureSettings.Schedule(SkUiLook.Current.StepperRepeatInterval, Repeat);
+        _timer = SkUiGestureSettings.Schedule(_interval, Repeat);
+        var look = SkUiLook.Current;
+        var next = _interval * SpeedUp;
+        // A minimum above the interval counts as the interval: a steady pace.
+        var minimum = look.StepperMinimumRepeatInterval < look.StepperRepeatInterval ? look.StepperMinimumRepeatInterval : look.StepperRepeatInterval;
+        _interval = next > minimum ? next : minimum;
     }
 
     /// <summary>Stops repeating; returns whether a button was held.</summary>

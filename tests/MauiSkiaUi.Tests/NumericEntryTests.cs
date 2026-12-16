@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Runtime.ExceptionServices;
+using System.Windows.Input;
 using MauiSkiaUi.Core;
 using SkiaSharp;
 using Xunit;
@@ -556,6 +557,135 @@ public class NumericEntryTests
         Assert.Equal((0, 3), (entry.CursorPosition, entry.SelectionLength));
     }
 
+    // Both layers' entries in one shape for the step command tests: 0–5 on int, the buttons at the end.
+    private sealed record StepField(SkUiVerticalStackLayout Root, SkUiTextFieldModel Model, ISkUiAccessibleNode Node, List<string> Log,
+        Func<int?> Value, Action<int?> SetValue, Action<bool> SetReadOnly, Action<bool> SetAutoReverse, Func<bool> Focus);
+
+    private static StepField Stepping(bool core, bool canExecute = true)
+    {
+        var log = new List<string>();
+        ICommand Logged(string name) => new Command<string>(parameter => log.Add($"{name} {parameter}"), _ => canExecute);
+        if (!core)
+        {
+            var (root, entry) = Field(new SkUiNumericEntry<int> { Minimum = 0, Maximum = 5, Value = 2, LargeIncrement = 2, ButtonPlacement = SkUiStepButtonPlacement.End }
+                .SetIncrementCommand(Logged("up")).SetIncrementCommandParameter("a").SetDecrementCommand(Logged("down")).SetDecrementCommandParameter("b"));
+            entry.ValueChanged += (_, args) => log.Add($"value {args.NewValue}");
+            return new(root, entry.Model, entry, log, () => entry.Value, value => entry.Value = value, value => entry.IsReadOnly = value,
+                value => entry.AutoReverse = value, () => entry.Focus());
+        }
+        var twin = new SkUiCoreNumericEntry<int>().SetRange(0, 5).SetValue(2).SetLargeIncrement(2).SetButtonPlacement(SkUiStepButtonPlacement.End)
+            .SetCulture(English).SetFontFamily(SkUiTestHelpers.BundledFontFamily)
+            .SetIncrementCommand(Logged("up")).SetIncrementCommandParameter("a").SetDecrementCommand(Logged("down")).SetDecrementCommandParameter("b");
+        twin.ValueChanged += (_, args) => log.Add($"value {args.NewValue}");
+        var host = new SkUiVerticalStackLayout { Children = { new SkUiCoreHost().SetContent(twin) } };
+        SkUiTestHelpers.Arrange(host, 300, 200);
+        return new(host, twin.Model, twin, log, () => twin.Value, value => twin.SetValue(value), value => twin.SetIsReadOnly(value),
+            value => twin.SetAutoReverse(value), () => twin.Focus());
+    }
+
+    // What the log gained since the last call.
+    private static string[] Take(List<string> log)
+    {
+        var taken = log.ToArray();
+        log.Clear();
+        return taken;
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void EveryStepThatMovedRunsItsCommandAfterValueChanged(bool core)
+    {
+        using var _ = SkUiTestHelpers.UseBundledFont();
+        var field = Stepping(core);
+        var (minus, plus) = field.Model.StepButtonBounds();
+        Tap(field.Root, Center(plus));
+        Assert.Equal(["value 3", "up a"], Take(field.Log));
+        Tap(field.Root, Center(minus), 1000);
+        Assert.Equal(["value 2", "down b"], Take(field.Log));
+        Assert.True(field.Node.PerformSemanticsAction(SkUiSemanticsActions.Increment));
+        Assert.Equal(["value 3", "up a"], Take(field.Log));
+        Assert.True(field.Node.PerformSemanticsAction(SkUiSemanticsActions.Decrement));
+        Assert.Equal(["value 2", "down b"], Take(field.Log));
+
+        Assert.True(field.Focus());
+        Key(field.Root, SkUiKey.Up);
+        Key(field.Root, SkUiKey.Down);
+        Assert.Equal(["value 3", "up a", "value 2", "down b"], Take(field.Log));
+        Key(field.Root, SkUiKey.PageUp);
+        Key(field.Root, SkUiKey.PageDown);
+        Assert.Equal(["value 4", "up a", "value 2", "down b"], Take(field.Log));
+        // 40 DIPs are two steps: the command runs for each.
+        field.Root.Touch(new SkUiTouchEvent(1, SkUiTouchAction.Wheel, new Point(20, 10), WheelDelta: 40, Device: SkUiPointerDevice.Mouse));
+        Assert.Equal(["value 3", "up a", "value 4", "up a"], Take(field.Log));
+
+        // Wrapping keeps the direction of the step, not of the value.
+        field.SetAutoReverse(true);
+        field.SetValue(5);
+        Take(field.Log);
+        Key(field.Root, SkUiKey.Up);
+        Key(field.Root, SkUiKey.Down);
+        Assert.Equal(["value 0", "up a", "value 5", "down b"], Take(field.Log));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AHeldButtonRunsTheStepCommandForEachRepeat(bool core)
+    {
+        using var dispatcher = SkUiTestHelpers.UseTestDispatcher();
+        var field = Stepping(core);
+        var plus = Center(field.Model.StepButtonBounds().Item2);
+        field.Root.Touch(new SkUiTouchEvent(1, SkUiTouchAction.Pressed, plus, TimeSpan.Zero, Device: SkUiPointerDevice.Mouse));
+        for (var i = 0; i < 4; i++)
+            TestDispatcherProvider.RunDelayed();
+        field.Root.Touch(new SkUiTouchEvent(1, SkUiTouchAction.Released, plus, TimeSpan.FromSeconds(1), Device: SkUiPointerDevice.Mouse));
+        // 2 → 5, then the range's end: no command for the repeat that could not move.
+        Assert.Equal(["value 3", "up a", "value 4", "up a", "value 5", "up a"], Take(field.Log));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void StepCommandsDoNotRunWithoutAStep(bool core)
+    {
+        using var _ = SkUiTestHelpers.UseBundledFont();
+        var field = Stepping(core);
+        // The app's value and typed text.
+        field.SetValue(4);
+        Assert.True(field.Focus());
+        field.Model.Editor.SelectAll();
+        Type(field.Root, "5");
+        Key(field.Root, SkUiKey.Enter);
+        Assert.Equal(["value 4", "value 5"], Take(field.Log));
+        // The range's end, also when the step only commits typed text.
+        Key(field.Root, SkUiKey.Up);
+        Assert.Empty(field.Log);
+        field.SetValue(3);
+        field.Model.Editor.SelectAll();
+        Type(field.Root, "9");
+        Take(field.Log);
+        Key(field.Root, SkUiKey.Up);
+        Assert.Equal(["value 5"], Take(field.Log));
+        // Read-only.
+        field.SetReadOnly(true);
+        Key(field.Root, SkUiKey.Down);
+        Tap(field.Root, Center(field.Model.StepButtonBounds().Item1));
+        Assert.Empty(field.Log);
+        Assert.Equal(5, field.Value());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AStepCommandThatCannotExecuteDoesNotStopTheStep(bool core)
+    {
+        using var _ = SkUiTestHelpers.UseBundledFont();
+        var field = Stepping(core, canExecute: false);
+        Tap(field.Root, Center(field.Model.StepButtonBounds().Item2));
+        Assert.Equal(["value 3"], field.Log);
+    }
+
     [Fact]
     public void TheWheelStepsOnlyWhileFocused()
     {
@@ -813,5 +943,28 @@ public class NumericEntryXamlTests
         Assert.Equal((2.5, 0d, 10d, 0.5, SkUiStepButtonPlacement.End), (plain.Value, plain.Minimum, plain.Maximum, plain.Increment, plain.ButtonPlacement));
         var typed = Assert.IsType<SkUiNumericEntry<int>>(children[1]);
         Assert.Equal((7, -5, StackOrientation.Vertical, false), (typed.Value, typed.Minimum, typed.ButtonOrientation, typed.AllowNull));
+    }
+
+    [Fact]
+    public void StepCommandsBindInXaml()
+    {
+        using var dispatcher = SkUiTestHelpers.UseTestDispatcher();
+        const string xaml = """
+            <ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+                         xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+                         xmlns:sk="clr-namespace:MauiSkiaUi;assembly=MauiSkiaUi">
+              <sk:SkUiNumericEntry Value="1" IncrementCommand="{Binding [up]}" IncrementCommandParameter="more"
+                                   DecrementCommand="{Binding [down]}" DecrementCommandParameter="{Binding Value, Source={RelativeSource Self}}" />
+            </ContentView>
+            """;
+        var runs = new List<object?>();
+        var root = new ContentView();
+        Microsoft.Maui.Controls.Xaml.Extensions.LoadFromXaml(root, xaml);
+        root.BindingContext = new Dictionary<string, ICommand> { ["up"] = new Command(runs.Add), ["down"] = new Command(runs.Add) };
+        var entry = Assert.IsType<SkUiNumericEntry>(root.Content);
+        Assert.True(entry.Numeric.Step(1, large: false));
+        // A parameter bound to the value is the new one: the command runs after the step.
+        Assert.True(entry.Numeric.Step(-1, large: false));
+        Assert.Equal(["more", 1d], runs);
     }
 }

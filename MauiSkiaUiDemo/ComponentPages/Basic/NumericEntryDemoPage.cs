@@ -10,6 +10,8 @@ namespace MauiSkiaUiDemo;
 public sealed class NumericEntryDemoPage : ComponentDemoPage
 {
     private const string Placeholder = "Amount";
+    // One width for every number: a size change writes the bounds over the message of the step that made it.
+    private const double PreviewWidth = 180;
     private const string NoFormat = "None";
     private const string CurrentCulture = "Current";
     private const string AnyDigits = "Any";
@@ -22,15 +24,21 @@ public sealed class NumericEntryDemoPage : ComponentDemoPage
     private static readonly double[] Increments = [0.1, 0.5, 1, 5, 10];
 
     public NumericEntryDemoPage() : base(nameof(SkUiNumericEntry), new SkUiNumericEntry { Placeholder = Placeholder, ButtonPlacement = SkUiStepButtonPlacement.End },
-        new Entry { Placeholder = Placeholder, Keyboard = Keyboard.Numeric })
+        new Entry { Placeholder = Placeholder, Keyboard = Keyboard.Numeric }, minimumWidth: PreviewWidth)
     {
         var skia = (SkUiNumericEntry)SkiaControl;
         var native = (Entry)NativeControl!;
         skia.ValueChanged += (_, args) => Feedback($"Value {Show(args.NewValue)} (was {Show(args.OldValue)}), text \"{skia.Text}\"", $"Text \"{native.Text}\"");
         skia.Completed += (_, _) => Feedback($"Completed: {Show(skia.Value)}");
+        // After ValueChanged, for the user's steps only: not for typed text or the editors below.
+        var (ups, downs) = (0, 0);
+        void Stepped(string command) => Feedback($"Value {Show(skia.Value)}, {command} ran ({ups} up, {downs} down)", $"Text \"{native.Text}\"");
+        skia.IncrementCommand = new Command(() => { ups++; Stepped(nameof(SkUiNumericEntry.IncrementCommand)); });
+        skia.DecrementCommand = new Command(() => { downs++; Stepped(nameof(SkUiNumericEntry.DecrementCommand)); });
         native.TextChanged += (_, args) => Feedback($"Value {Show(skia.Value)}", $"Text \"{args.NewTextValue}\"");
         Number(nameof(SkUiNumericEntry.Minimum), -100, 0, -100, value => skia.Minimum = value, () => skia.Minimum, whole: true);
-        Number(nameof(SkUiNumericEntry.Maximum), 0, 100, 100, value => skia.Maximum = value, () => skia.Maximum, whole: true);
+        // Up to 1000: a held button speeds up.
+        Number(nameof(SkUiNumericEntry.Maximum), 0, 1000, 100, value => skia.Maximum = value, () => skia.Maximum, whole: true);
         Number(nameof(SkUiNumericEntry.Value), -100, 100, 25, value => skia.Value = value, () => skia.Value ?? 0, whole: true,
             follow: () => skia.Value ?? double.NaN);
         Choice(nameof(SkUiNumericEntry.Increment), Increments, 1, value => skia.Increment = value, () => skia.Increment);
