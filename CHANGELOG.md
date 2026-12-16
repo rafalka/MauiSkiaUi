@@ -43,6 +43,7 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 - **Steppers disabled while a button is held:** a `ValueChanged` handler that disables the stepper ends the hold and the button's pressed look. The button stayed pressed, and a stepper enabled again before its next repeat went on stepping.
 - **Popup rows and titles when a color scheme's token changes in place:** their text follows the new color, as the popup's background did. The title of an `SkUiSheet` in a tree with its own scheme takes that scheme's text color instead of the app's.
 - **Calendars in a tree with its own look:** presses, swipes and screen readers find the days where that look draws them; they used the app look's header and row heights.
+- **Buttons with an image, right-to-left:** `Padding` stays on the sides it is set for (`Padding.Left` on the left), as without an image and as on MAUI's Android and iOS buttons, on both layers; adding an icon to a button with uneven padding moved its inset to the other side. The same fixes two controls: a chip with an image and a badge or ×, whose text ran under them, and the icon of a `SkUiSwipeView` item in `Execute` mode, which sat 4 DIPs from the content's edge instead of 20.
 
 ### Other
 
