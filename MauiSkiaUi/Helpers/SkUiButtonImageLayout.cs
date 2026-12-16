@@ -8,7 +8,8 @@ namespace MauiSkiaUi;
 /// the content area, and image and text are placed as one group; the spacing applies only when there is text. Beside the
 /// text (Left, Right) the image is fitted first and the text gets the width left (it wraps or is cut); above or below it
 /// (Top, Bottom) the text's lines are measured first and the image gets the height left, so a constrained button shows
-/// both. Left and Right follow the reading direction (Left is the start side in RTL).
+/// both. Left and Right follow the reading direction (Left is the start side in RTL); the padding does not: its left stays
+/// on the left, as without an image.
 /// </summary>
 internal static class SkUiButtonImageLayout
 {
@@ -56,6 +57,9 @@ internal static class SkUiButtonImageLayout
     public static Placement Arrange(IText text, Size image, Button.ButtonContentLayout layout, Thickness padding, double width, double height,
         TextAlignment horizontal, TextAlignment vertical, bool rightToLeft)
     {
+        // Laid out left to right and mirrored below; the padding is of the physical sides, so it is swapped here to come back as set.
+        if (rightToLeft)
+            padding = new Thickness(padding.Right, padding.Top, padding.Left, padding.Bottom);
         var spacing = Spacing(text, image, layout);
         var contentWidth = Math.Max(0, width - padding.HorizontalThickness);
         var contentHeight = Math.Max(0, height - padding.VerticalThickness);

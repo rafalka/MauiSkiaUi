@@ -1201,8 +1201,7 @@ public class SwipeViewTests
 public class SwipeViewIconTests
 {
     /// <summary>
-    /// An execute item's icon sits 20 DIPs from the physical edge the transition uncovers first, also in right-to-left layouts,
-    /// where a button with an icon mirrors its padding.
+    /// An execute item's icon sits 20 DIPs from the physical edge the transition uncovers first, also in right-to-left layouts.
     /// </summary>
     [Theory]
     [InlineData(SwipeTransitionMode.Drag, FlowDirection.LeftToRight, 80)]

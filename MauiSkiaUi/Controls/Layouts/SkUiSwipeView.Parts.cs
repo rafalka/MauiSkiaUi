@@ -255,9 +255,6 @@ public partial class SkUiSwipeView
                         padding = new Thickness(4, EdgeInset, 4, 4);
                         break;
                 }
-            // A button with an icon mirrors its padding in right-to-left layouts, one with text only does not: the same on both sides fits both.
-            if (IsRightToLeft)
-                padding.Left = padding.Right = Math.Max(padding.Left, padding.Right);
             HorizontalTextAlignment = horizontal;
             VerticalTextAlignment = vertical;
             Padding = padding;
