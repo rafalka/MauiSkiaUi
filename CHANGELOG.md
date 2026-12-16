@@ -32,6 +32,7 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 
 ### Breaking changes
 
+- **Labels mirror `Padding` in right-to-left layouts:** `Padding.Left` of `SkUiLabel` and `SkUiCoreLabel` is then on the right, as on MAUI's Android and iOS labels since .NET 10 SR6. **Text moves in right-to-left apps whose labels have different left and right padding;** where an app swapped the two itself, remove that. Left-to-right layouts, even paddings, buttons and chips do not change. The effective `FlowDirection` decides, not the direction of the text. See [SkUiLabel.md](docs/controls/SkUiLabel.md).
 - **The net11 assets need MAUI 11.0.20:** all four packages' `net11.0-*` assets now reference MAUI 11.0.20 (was 11.0.10). A .NET 11 app with its own `Microsoft.Maui.Controls` reference below 11.0.20 must raise it, or restore fails with NU1605 (package downgrade). .NET 10 apps still need MAUI 10.0.130.
 - **SkiaUi.Maui.CommunityToolkit needs Community Toolkit 16.0.0 (.NET 10) or 18.0.0 (.NET 11):** they were 15.0.1 and 17.0.0. Both are major versions with breaking changes of their own for apps that use the toolkit directly ([16.0.0](https://github.com/CommunityToolkit/Maui/releases/tag/16.0.0), [18.0.0](https://github.com/CommunityToolkit/Maui/releases/tag/18.0.0)). SkiaUi's popup presenter and toolkit layouts need no change in the app.
 
@@ -44,6 +45,7 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 - **Popup rows and titles when a color scheme's token changes in place:** their text follows the new color, as the popup's background did. The title of an `SkUiSheet` in a tree with its own scheme takes that scheme's text color instead of the app's.
 - **Calendars in a tree with its own look:** presses, swipes and screen readers find the days where that look draws them; they used the app look's header and row heights.
 - **Buttons with an image, right-to-left:** `Padding` stays on the sides it is set for (`Padding.Left` on the left), as without an image and as on MAUI's Android and iOS buttons, on both layers; adding an icon to a button with uneven padding moved its inset to the other side. The same fixes two controls: a chip with an image and a badge or ×, whose text ran under them, and the icon of a `SkUiSwipeView` item in `Execute` mode, which sat 4 DIPs from the content's edge instead of 20.
+- **Picker lists with check boxes, right-to-left:** a row's text, and "Select all", sits 12 DIPs from its check box as in left-to-right. The row's end padding was added between them and missing at the other edge.
 
 ### Other
 

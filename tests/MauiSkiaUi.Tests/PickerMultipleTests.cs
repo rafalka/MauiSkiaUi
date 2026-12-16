@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Reflection;
 using Xunit;
 
 namespace MauiSkiaUi.Tests;
@@ -97,6 +98,47 @@ public sealed class PickerMultipleTests : IDisposable
         Assert.False(picker.IsOpen);
         Assert.Equal([1], picker.SelectedIndices);
         Assert.Equal(["Opened", "Changed 2", "Changed 1", "Closed"], events);
+    }
+
+    /// <summary>A row's text starts 12 DIPs from its check box and ends at the row's padding, on the mirrored sides right to left.</summary>
+    [Theory]
+    [InlineData(FlowDirection.LeftToRight)]
+    [InlineData(FlowDirection.RightToLeft)]
+    public void ARowsTextSitsBesideItsCheckBoxInBothDirections(FlowDirection direction)
+    {
+        var picker = Picker(Monkeys);
+        picker.FlowDirection = direction;
+        picker.IsOpen = true;
+        var content = Assert.IsType<SkUiPickerPopup>(Shown().Content);
+        using var surface = new SkUiTestSurface(content, 300, 300);
+        surface.Frame();
+        var row = Assert.IsAssignableFrom<SkUiView>(content.List.GetRealizedView(0));
+        var check = Descendants(row).OfType<SkUiCheckBox>().Single();
+        var label = Descendants(row).OfType<SkUiLabel>().Single();
+        var box = BoundsIn(row, check, new Rect(0, 0, check.Width, check.Height));
+        var anchor = (Rect)typeof(SkUiLabel).GetMethod("GetBadgeAnchor", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(label, [SkUiBadgeAnchor.Content])!;
+        var text = BoundsIn(row, label, anchor);
+        var padding = SkUiLook.Current.PopupItemPadding;
+        if (direction == FlowDirection.LeftToRight)
+        {
+            Assert.Equal(12, text.Left - box.Right, 1);
+            Assert.Equal(padding.Right, row.Width - text.Right, 1);
+        }
+        else
+        {
+            Assert.Equal(12, box.Left - text.Right, 1);
+            Assert.Equal(padding.Right, text.Left, 1);
+        }
+    }
+
+    private static IEnumerable<SkUiView> Descendants(SkUiView view) =>
+        view.SkiaChildren.OfType<SkUiView>().SelectMany(child => Descendants(child).Prepend(child));
+
+    private static Rect BoundsIn(SkUiView ancestor, SkUiView view, Rect bounds)
+    {
+        for (var current = view; !ReferenceEquals(current, ancestor); current = (SkUiView)current.Parent!)
+            bounds = bounds.Offset(current.Frame.X, current.Frame.Y);
+        return bounds;
     }
 
     [Fact]
