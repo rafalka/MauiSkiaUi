@@ -310,7 +310,10 @@ public class SkUiLabel : SkUiView, ISkUiFontElement, ISkUiBorderElement, ISkUiPa
     public TextAlignment HorizontalTextAlignment { get => (TextAlignment)GetValue(HorizontalTextAlignmentProperty); set => SetValue(HorizontalTextAlignmentProperty, value); }
     /// <summary>Vertical text placement.</summary>
     public TextAlignment VerticalTextAlignment { get => (TextAlignment)GetValue(VerticalTextAlignmentProperty); set => SetValue(VerticalTextAlignmentProperty, value); }
-    /// <summary>Text inset in DIPs.</summary>
+    /// <summary>
+    /// Text inset in DIPs. In a right-to-left layout a label's left and right swap sides, as on MAUI's labels; a button's stay where
+    /// they are, as on MAUI's buttons.
+    /// </summary>
     public Thickness Padding { get => (Thickness)GetValue(PaddingProperty); set => SetValue(PaddingProperty, value); }
     /// <summary>
     /// Per-corner radii in DIPs of the background and border (like <see cref="SkUiBorder.CornerRadius"/>); text is
@@ -927,7 +930,7 @@ public class SkUiLabel : SkUiView, ISkUiFontElement, ISkUiBorderElement, ISkUiPa
     /// <summary>Whether there is text to draw (plain, spans or HTML).</summary>
     private protected bool HasText => (UsesRichText ? RichText.Text : _displayText).Length > 0;
 
-    /// <summary>The text's slot in the arranged label, as an inset from its edges: <see cref="Padding"/> (buttons: beside their image).</summary>
+    /// <summary>The text's slot in the arranged label, as an inset from its edges: <see cref="ContentPadding"/> (buttons: beside their image).</summary>
     private protected virtual Thickness TextInset => ContentPadding;
 
     /// <summary>
@@ -936,9 +939,29 @@ public class SkUiLabel : SkUiView, ISkUiFontElement, ISkUiBorderElement, ISkUiPa
     /// </summary>
     private protected virtual Thickness ChromeInset => default;
 
-    /// <summary>The padding plus the <see cref="ChromeInset"/>: where the text and image go.</summary>
-    private protected Thickness ContentPadding => ChromeInset is var chrome && chrome == default ? _padding
-        : new Thickness(_padding.Left + chrome.Left, _padding.Top + chrome.Top, _padding.Right + chrome.Right, _padding.Bottom + chrome.Bottom);
+    /// <summary>
+    /// Whether the left and right <see cref="Padding"/> swap sides in a right-to-left layout (its left is then on the right), as on
+    /// MAUI's labels; buttons keep it on the physical sides, as MAUI's do.
+    /// </summary>
+    private protected virtual bool MirrorsPadding => true;
+
+    /// <summary>
+    /// The padding on the physical sides (<see cref="MirrorsPadding"/>; by the layout's direction, not the text's) plus the
+    /// <see cref="ChromeInset"/>: where the text and image go.
+    /// </summary>
+    private protected Thickness ContentPadding
+    {
+        get
+        {
+            var padding = _padding;
+            // Exact: an even padding skips the walk up the tree for the direction.
+            if (padding.Left != padding.Right && MirrorsPadding && IsRightToLeft)
+                padding = new Thickness(padding.Right, padding.Top, padding.Left, padding.Bottom);
+            var chrome = ChromeInset;
+            return chrome == default ? padding
+                : new Thickness(padding.Left + chrome.Left, padding.Top + chrome.Top, padding.Right + chrome.Right, padding.Bottom + chrome.Bottom);
+        }
+    }
 
     /// <summary>The padding drawn: <see cref="Padding"/>, or the look's default under a subtree's own look when unset.</summary>
     private protected Thickness AppliedPadding => ContentPadding;

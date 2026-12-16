@@ -136,6 +136,9 @@ public class SkUiCoreButton : SkUiCoreLabel, SkUiButtonImageLayout.IText
         HorizontalTextAlignment, VerticalTextAlignment, IsRightToLeft);
 
     /// <inheritdoc />
+    private protected override bool MirrorsPadding => false;
+
+    /// <inheritdoc />
     private protected override Thickness TextInset => ImageSize.Width > 0 ? ImagePlacement.TextInset : base.TextInset;
 
     /// <inheritdoc />
