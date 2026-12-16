@@ -533,6 +533,13 @@ public abstract class SkUiCorePickerBase : SkUiCoreNode, ISkUiFontElement, ISkUi
     private protected override bool PaintsFromChildLayout => true;
 
     /// <inheritdoc />
+    private protected override void ForgetLookDefaults()
+    {
+        base.ForgetLookDefaults();
+        Model.LookChanged();
+    }
+
+    /// <inheritdoc />
     protected override Size MeasureContent(double widthConstraint, double heightConstraint)
     {
         Model.HasExplicitMinimumHeight = HasMinimumHeight;

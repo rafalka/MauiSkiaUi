@@ -811,6 +811,13 @@ public abstract class SkUiPickerBase : SkUiView, ISkUiFontElement, ISkUiFieldChr
     #region Field
 
     /// <inheritdoc />
+    private protected override void ForgetLookDefaults()
+    {
+        base.ForgetLookDefaults();
+        Model.LookChanged();
+    }
+
+    /// <inheritdoc />
     protected override Size MeasureContent(double widthConstraint, double heightConstraint)
     {
         MeasureLeadingView(widthConstraint, heightConstraint);
