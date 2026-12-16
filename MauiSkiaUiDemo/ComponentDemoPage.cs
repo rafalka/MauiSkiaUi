@@ -1420,6 +1420,18 @@ public abstract class ComponentDemoPage : ContentPage
         Choice(nameof(SkUiView.PressedScale), PressedScales.Keys.ToArray(), LookPressedScale, name => apply(PressedScales[name]),
             // Exact: the editor's own values come back unchanged.
             () => PressedScales.FirstOrDefault(entry => entry.Value == skia()).Key ?? skia().ToString(System.Globalization.CultureInfo.InvariantCulture));
+
+    private const string LookPressColor = "The look's";
+    private static readonly Dictionary<string, Color?> PressColors = new()
+    {
+        [LookPressColor] = null, ["Gold, half see-through"] = Colors.Gold.WithAlpha(0.5f), ["Red, opaque"] = Colors.Red
+    };
+
+    /// <summary>A press feedback color editor (<c>PressEffectColor</c>; a native control's Android <c>RippleColor</c>): the look's, or a color.</summary>
+    protected void PressColorChoice(Action<Color?> apply, Func<Color?> skia, string name = nameof(SkUiView.PressEffectColor)) =>
+        Choice(name, PressColors.Keys.ToArray(), LookPressColor, choice => apply(PressColors[choice]),
+            () => PressColors.FirstOrDefault(entry => Equals(entry.Value, skia())).Key ?? skia()!.ToArgbHex(true));
+
     protected void Feedback(string skia, string? native = null)
     {
         _skiaStatus.Text = skia;

@@ -156,7 +156,11 @@ public readonly record struct SkUiStackedBarPaint(
 /// <param name="IsEnabled">The chip is enabled.</param>
 public readonly record struct SkUiChipPaint(
     SKRect Bounds, CornerRadius CornerRadii, SkUiChipKind Kind, bool IsSelected, SKColor Fill, SKColor Stroke, float StrokeWidth, SKColor Foreground,
-    SkUiPressVisual Press, SKRect CheckBounds, SKRect BadgeBounds, SKColor BadgeFill, SKRect RemoveBounds, bool IsRemovePressed, bool IsEnabled);
+    SkUiPressVisual Press, SKRect CheckBounds, SKRect BadgeBounds, SKColor BadgeFill, SKRect RemoveBounds, bool IsRemovePressed, bool IsEnabled)
+{
+    /// <summary>The chip's <c>PressEffectColor</c>: what the press feedback is drawn in, its own opacity included; <c>null</c>: the look's.</summary>
+    public SKColor? PressColor { get; init; }
+}
 
 /// <summary>
 /// What a look draws for a dragger (<see cref="SkUiLook.DrawDragger"/>, also a grid splitter): a line through the middle of
@@ -237,6 +241,12 @@ public readonly record struct SkUiButtonPaint(
     /// colors only can ignore it: <see cref="Fill"/> then holds the stops averaged.
     /// </summary>
     public Paint? FillPaint { get; init; }
+
+    /// <summary>
+    /// The button's <c>PressEffectColor</c>: what the ripple or the press tint is drawn in, its own opacity included; <c>null</c>: the
+    /// look's. With a color the fill keeps its unpressed color and the press goes over it.
+    /// </summary>
+    public SKColor? PressColor { get; init; }
 }
 
 /// <summary>
@@ -248,7 +258,11 @@ public readonly record struct SkUiButtonPaint(
 /// <param name="CornerRadii">Corner radii the feedback is clipped to (the control's rounded shape).</param>
 /// <param name="Press">Press amount, press point and ripple.</param>
 /// <param name="IsEnabled">The control is enabled (and its command can execute).</param>
-public readonly record struct SkUiPressOverlayPaint(SKRect Bounds, CornerRadius CornerRadii, SkUiPressVisual Press, bool IsEnabled);
+public readonly record struct SkUiPressOverlayPaint(SKRect Bounds, CornerRadius CornerRadii, SkUiPressVisual Press, bool IsEnabled)
+{
+    /// <summary>The control's <c>PressEffectColor</c>: what the ripple or the press tint is drawn in, its own opacity included; <c>null</c>: the look's.</summary>
+    public SKColor? PressColor { get; init; }
+}
 
 /// <summary>
 /// What a look draws behind a pressed tappable span of a label (<see cref="SkUiLook.DrawSpanPressHighlight"/>): a span with a tap

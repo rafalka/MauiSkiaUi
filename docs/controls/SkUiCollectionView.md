@@ -172,6 +172,7 @@ An interactive list (a selection mode, an `ItemTapped` handler or command, or `A
 | `SelectionBackground` | `null` | A brush (in XAML a color) behind selected items; `null`: the accent at 12 %; `Transparent`: none (style the item with the `Selected` state) |
 | `ItemTappedCommand` (+ `…Parameter`) | `null` | Runs on an item tap, with the parameter when set, else the item |
 | `ShowsItemPressEffect` | `false` | Item containers show the press effect while pressed |
+| `ItemPressEffectColor` | `null` | The press effect's color on the items ([`PressEffectColor`](SkUiView.md) of their containers); `null`: the look's. Drawn over the item. SkiaUi extension (1.22) |
 | `ClipItemsToBounds` | `true` | Item and group header containers clip their content to their slot (native views in items too); `false` lets a shadow or an overlapping part draw past the edge, under the items after it. `SetClipItemsToBounds(value)` |
 | `AnimatesItemChanges` | `null` (the look's: off in 1.x) | Animates inserts, removes and moves ([Animated changes](#animated-changes)). `SetAnimatesItemChanges(value)` |
 | `CanReorderItems` | `false` | MAUI's: a long press (touch) or a press and drag (mouse) lifts an item to move it (see above). `SetCanReorderItems(value)` |

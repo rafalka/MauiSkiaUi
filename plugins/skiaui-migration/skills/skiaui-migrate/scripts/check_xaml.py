@@ -14,7 +14,8 @@ styles (default: the current folder). Prints `file:line: error|warning: message`
   an inline template: the attribute goes and the template binds through the list's context ({Binding Title} becomes
   {Binding Info.Title});
 - platform-specifics with a drawn member: iOS Entry.CursorColor -> CaretColor, Android Entry.ImeOptions -> ReturnType,
-  iOS Picker / DatePicker / TimePicker UpdateMode -> UpdateMode, as {OnPlatform iOS=..., MacCatalyst=...} (Android=...)
+  iOS Picker / DatePicker / TimePicker UpdateMode -> UpdateMode, SwipeView.SwipeTransitionMode -> SwipeTransitionMode,
+  Android Button / ImageButton RippleColor -> PressEffectColor, as {OnPlatform iOS=..., MacCatalyst=...} (Android=...)
   so they still apply on that platform only; --all-platforms writes the plain value instead;
 - SelectionMode="{Binding Mode}" on SkUiCollectionView / SkUiPicker whose source property is MAUI's SelectionMode (found
   in the project's C#: the class named by x:DataType, else the only type that property has in the project) gains
@@ -140,6 +141,14 @@ PLATFORM_CONVERSIONS = {
     ("iOS", "Picker.UpdateMode"): ("UpdateMode", None),
     ("iOS", "DatePicker.UpdateMode"): ("UpdateMode", None),
     ("iOS", "TimePicker.UpdateMode"): ("UpdateMode", None),
+    ("iOS", "SwipeView.SwipeTransitionMode"): ("SwipeTransitionMode", None),
+    ("Android", "SwipeView.SwipeTransitionMode"): ("SwipeTransitionMode", None),
+    ("Android", "Button.RippleColor"): ("PressEffectColor", None),
+    ("Android", "ImageButton.RippleColor"): ("PressEffectColor", None),
+}
+# What to look at after a conversion, where the drawn member differs from the platform's.
+PLATFORM_CONVERSION_NOTES = {
+    "ImageButton.RippleColor": "it is drawn over the image: give an opaque color some transparency",
 }
 ON_PLATFORM_NAMES = {"iOS": ("iOS", "MacCatalyst"), "Android": ("Android",), "Windows": ("WinUI",)}
 # Drawn view -> the MAUI types it replaces (implicit styles of those no longer reach it).
@@ -825,13 +834,43 @@ class Checker:
         if node.attr(member) is not None:
             self.report(path, node, "warning", f"{platform} platform-specific {local} on {node.name} is ignored: {member} is set too; remove {local}")
             return
-        converted = mapped if self.all_platforms else "{OnPlatform " + ", ".join(f"{name}={mapped}" for name in ON_PLATFORM_NAMES[platform]) + "}"
         qname = node.qnames.get(key, local)
+        # The same member set for more than one platform (iOS and Android SwipeTransitionMode): one attribute holds them all.
+        same = self.platform_specifics_of(node, member)
+        if same[0][0] != key:
+            first = node.qnames.get(same[0][0], same[0][0][1])
+            if self.fixes is not None:
+                self.fixes.add(path, node, qname, None)
+                self.report(path, node, "fixed", f"{qname}=\"{value}\" on {node.name} -> part of the {member} converted from {first}")
+            else:
+                self.report(path, node, "error", f"{qname}=\"{value}\" on {node.name} is ignored by drawn views: goes into the {member} converted from {first} (--fix rewrites it)")
+            return
+        if self.all_platforms and len({other for _, _, other in same}) == 1:
+            converted = mapped
+        else:
+            converted = "{OnPlatform " + ", ".join(f"{name}={other}" for _, its, other in same for name in ON_PLATFORM_NAMES[its]) + "}"
+        note = f"; {PLATFORM_CONVERSION_NOTES[local]}" if local in PLATFORM_CONVERSION_NOTES else ""
         if self.fixes is not None:
             self.fixes.add(path, node, qname, attribute_text(member, converted))
-            self.report(path, node, "fixed", f"{qname}=\"{value}\" on {node.name} -> {member}=\"{converted}\"")
+            self.report(path, node, "fixed", f"{qname}=\"{value}\" on {node.name} -> {member}=\"{converted}\"{note}")
         else:
-            self.report(path, node, "error", f"{qname}=\"{value}\" on {node.name} is ignored by drawn views: use {member}=\"{converted}\" (--fix rewrites it)")
+            self.report(path, node, "error", f"{qname}=\"{value}\" on {node.name} is ignored by drawn views: use {member}=\"{converted}\" (--fix rewrites it){note}")
+
+    @staticmethod
+    def platform_specifics_of(node, member):
+        """The node's platform-specifics that convert to this member: (attribute key, platform, drawn value), in the order written."""
+        found = []
+        for key, value in node.attrs.items():
+            namespace = clr_namespace(key[0]).rsplit(".", 1)[-1] if key[0] else None
+            platform = PLATFORM_NS.get(namespace)
+            conversion = PLATFORM_CONVERSIONS.get((platform, key[1]))
+            if conversion is None or conversion[0] != member:
+                continue
+            values = conversion[1]
+            mapped = value if values is None or value.strip().startswith("{") else values.get(value.strip())
+            if mapped is not None:
+                found.append((key, platform, mapped))
+        return found
 
     def check_implicit_styles(self, path, node):
         if node.name in self.index.implicit_styles or (path, node.name) in self.implicit_reported:

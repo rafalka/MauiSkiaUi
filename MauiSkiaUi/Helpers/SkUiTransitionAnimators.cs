@@ -225,6 +225,9 @@ internal sealed class SkUiPressAnimator
     /// <summary>The press amount to draw (0–1).</summary>
     public float Pressed => _pressed.Value;
 
+    /// <summary>Whether the press draws something now: the control is pressed, or its release or ripple still shows.</summary>
+    public bool IsShown => _isPressed || _releasePending || Visual is { Pressed: > 0 } or { HasRipple: true };
+
     /// <summary>The control's press state changed; <paramref name="origin"/> is the press point in its coordinates.</summary>
     public void SetPressed(bool pressed, Point origin)
     {

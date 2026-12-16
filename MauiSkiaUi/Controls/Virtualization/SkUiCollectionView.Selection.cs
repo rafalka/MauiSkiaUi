@@ -63,6 +63,10 @@ public partial class SkUiCollectionView
     public static readonly BindableProperty ShowsItemPressEffectProperty = BindableProperty.Create(nameof(ShowsItemPressEffect), typeof(bool), BindableDeclaringType, false,
         propertyChanged: (bindable, _, value) => ((SkUiCollectionView)bindable).OnShowsItemPressEffectChanged((bool)value));
 
+    /// <summary>Bindable property for <see cref="ItemPressEffectColor"/>.</summary>
+    public static readonly BindableProperty ItemPressEffectColorProperty = BindableProperty.Create(nameof(ItemPressEffectColor), typeof(Color), BindableDeclaringType, null,
+        propertyChanged: (bindable, _, _) => ((SkUiCollectionView)bindable).OnItemPressEffectColorChanged());
+
     /// <summary>
     /// How taps select items: <see cref="SkUiSelectionMode.None"/> (default), <see cref="SkUiSelectionMode.Single"/>,
     /// <see cref="SkUiSelectionMode.SingleDeselect"/> (tapping the selected item clears the selection) or
@@ -118,6 +122,15 @@ public partial class SkUiCollectionView
 
     /// <summary>Whether item containers show the press effect (<see cref="SkUiView.ShowsPressEffect"/>) while an item is pressed (default <c>false</c>).</summary>
     public bool ShowsItemPressEffect { get => (bool)GetValue(ShowsItemPressEffectProperty); set => SetValue(ShowsItemPressEffectProperty, value); }
+
+    /// <summary>
+    /// The color of the press effect of <see cref="ShowsItemPressEffect"/> (<see cref="SkUiView.PressEffectColor"/> of the item containers);
+    /// <c>null</c> (default): the look's. It is drawn over the item, so an opaque color hides it while pressed.
+    /// </summary>
+    public Color? ItemPressEffectColor { get => (Color?)GetValue(ItemPressEffectColorProperty); set => SetValue(ItemPressEffectColorProperty, value); }
+
+    /// <summary>Sets <see cref="ItemPressEffectColor"/> (same as the property setter; <c>null</c>: the look's).</summary>
+    public SkUiCollectionView SetItemPressEffectColor(Color? value) { ItemPressEffectColor = value; return this; }
 
     /// <summary>
     /// A tap is about to change the selection: set <see cref="SkUiSelectionChangingEventArgs.Cancel"/> to keep it. Raised for
@@ -310,6 +323,12 @@ public partial class SkUiCollectionView
             else if (view is GridRowPart row)
                 foreach (var cell in row.Cells)
                     cell.ShowsPressEffect = value;
+    }
+
+    private void OnItemPressEffectColorChanged()
+    {
+        foreach (var host in RealizedItemHosts())
+            host.OnPressEffectColorChanged();
     }
 
     /// <summary>A tap on an item: it becomes the current item, see <see cref="ActivateItem"/>.</summary>

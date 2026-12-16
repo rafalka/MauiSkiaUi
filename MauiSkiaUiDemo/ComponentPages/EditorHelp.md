@@ -282,6 +282,11 @@ per name, two per message), so the skeleton keeps the layout of the loaded feed.
 
 Expands or collapses every expander on the page at once, outer and nested.
 
+## SwipeViewDemoPage.Card corner radius
+
+The corner radius of the swiped card, the content of both views. With `SwipeTransitionMode` set to `Reveal` the items lie
+under the card, so they show in its rounded corners while they are open or moving, and not at all while it is closed.
+
 ## SwipeItemViewDemoPage.Reply can execute
 
 Whether the Reply item's `Command` can execute; when it cannot, the item is dimmed and ignores taps.

@@ -1,4 +1,5 @@
 using MauiSkiaUi;
+using AndroidImageButton = Microsoft.Maui.Controls.PlatformConfiguration.AndroidSpecific.ImageButton;
 
 namespace MauiSkiaUiDemo;
 
@@ -50,6 +51,12 @@ public sealed class ImageButtonDemoPage : ComponentDemoPage
         // SkiaUi only (1.21 P3): the image in one color, for monochrome icons (pick an icon Source); a photo becomes a silhouette.
         Choice(nameof(SkUiImageButton.ImageColor), ButtonDemoPage.ImageColorNames, ButtonDemoPage.NoImageColor,
             name => skia.ImageColor = ButtonDemoPage.ImageColorOf(name), () => ButtonDemoPage.ImageColorName(skia.ImageColor));
+        // Over the image: an opaque color hides it while pressed. MAUI's ripple, on Android only, is under its image.
+        PressColorChoice(value =>
+        {
+            skia.PressEffectColor = value;
+            AndroidImageButton.SetRippleColor(native, value);
+        }, () => skia.PressEffectColor);
         Toggle(nameof(VisualElement.IsEnabled), true, value => { skia.IsEnabled = value; native.IsEnabled = value; }, () => skia.IsEnabled, () => native.IsEnabled);
         OnReset(() => { skiaClicks = nativeClicks = 0; Counts(); });
     }

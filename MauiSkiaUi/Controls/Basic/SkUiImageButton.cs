@@ -158,6 +158,9 @@ public class SkUiImageButton : SkUiImage, ISkUiBorderElement, SkUiImageButtonDra
     private protected override void RaiseIsPressedChanged() => SetValue(IsPressedPropertyKey, IsPressed);
 
     /// <inheritdoc />
+    internal override bool ShowsPressColor => _press is { IsShown: true } || base.ShowsPressColor;
+
+    /// <inheritdoc />
     protected override void OnPressedChanged()
     {
         (_press ??= new SkUiPressAnimator(this)).SetPressed(IsPressed, PressPosition);
@@ -247,7 +250,7 @@ public class SkUiImageButton : SkUiImage, ISkUiBorderElement, SkUiImageButtonDra
     /// <see cref="SkUiView.PaintOverlay"/>. Subclasses may call or re-register this painter.
     /// </summary>
     protected void PaintButtonOverlay(SKCanvas canvas) =>
-        SkUiImageButtonDrawing.PaintOverlay(canvas, (float)Width, (float)Height, _chrome, _press?.Visual ?? SkUiPressVisual.None, IsVisualStateEnabled);
+        SkUiImageButtonDrawing.PaintOverlay(canvas, (float)Width, (float)Height, _chrome, _press?.Visual ?? SkUiPressVisual.None, PressColorOf(_press), IsVisualStateEnabled);
 
     void SkUiImageButtonDrawing.IImage.Paint(SKCanvas canvas, SKRect area) => PaintImage(canvas, area);
 

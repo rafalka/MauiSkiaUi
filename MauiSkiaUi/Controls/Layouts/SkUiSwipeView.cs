@@ -1,4 +1,5 @@
 using MauiSkiaUi.Rendering;
+using SkiaSharp;
 using ISwipeItem = Microsoft.Maui.Controls.ISwipeItem;
 using System.Diagnostics.CodeAnalysis;
 
@@ -21,8 +22,9 @@ namespace MauiSkiaUi;
 /// </para>
 /// <para>
 /// The swipe competes with scrolling through the gesture arena: a horizontal drag reveals left or right items, a vertical
-/// one scrolls (or reveals top or bottom items when there are any). Content and items move at composite time (no
-/// re-recording while dragging); items are created when their side is first revealed. Left and right are physical sides,
+/// one scrolls (or reveals top or bottom items when there are any). The items slide in with the content's edge, or stay in
+/// place under it (<see cref="SwipeTransitionMode"/>); either way the move is at composite time (no re-recording while
+/// dragging). Items are created when their side is first revealed. Left and right are physical sides,
 /// also in right-to-left layouts.
 /// </para>
 /// </remarks>
@@ -91,6 +93,7 @@ public partial class SkUiSwipeView : SkUiView, ISkUiPadded
     private double _dragStart; // the signed offset when the current drag started
     private bool _open;
     private bool _dragging;
+    private SwipeTransitionMode _transitionMode = SwipeTransitionMode.Drag;
     private Thickness _padding;
     private Rect _contentRect;
     private List<SkUiScrollController>? _watchedScrollers;
@@ -130,6 +133,12 @@ public partial class SkUiSwipeView : SkUiView, ISkUiPadded
     /// <summary>Bindable <see cref="Threshold"/>.</summary>
     public static readonly BindableProperty ThresholdProperty = BindableProperty.Create(
         nameof(Threshold), typeof(double), BindableDeclaringType, 0d, validateValue: SkUiValidate.Finite);
+
+    /// <summary>Bindable <see cref="SwipeTransitionMode"/>.</summary>
+    public static readonly BindableProperty SwipeTransitionModeProperty = BindableProperty.Create(
+        nameof(SwipeTransitionMode), typeof(SwipeTransitionMode), BindableDeclaringType, SwipeTransitionMode.Drag,
+        validateValue: SkUiValidate.Defined<SwipeTransitionMode>,
+        propertyChanged: (bindable, _, newValue) => ((SkUiSwipeView)bindable).OnSwipeTransitionModeChanged((SwipeTransitionMode)newValue));
 
     /// <summary>Bindable <see cref="Padding"/>.</summary>
     public static readonly BindableProperty PaddingProperty = BindableProperty.Create(
@@ -218,6 +227,19 @@ public partial class SkUiSwipeView : SkUiView, ISkUiPadded
         set => SetValue(ThresholdProperty, value);
     }
 
+    /// <summary>
+    /// How the items appear, on every side and platform (MAUI's iOS and Android platform-specific):
+    /// <see cref="Microsoft.Maui.SwipeTransitionMode.Drag"/> (default; MAUI's is <c>Reveal</c>) slides them in with the content's edge,
+    /// <see cref="Microsoft.Maui.SwipeTransitionMode.Reveal"/> keeps them in place and the content slides off them. Not to be confused with
+    /// <see cref="SwipeMode.Reveal"/>, what a swipe does. In <c>Reveal</c> the items lie under the content: one without a
+    /// background shows them through, as on MAUI.
+    /// </summary>
+    public SwipeTransitionMode SwipeTransitionMode
+    {
+        get => (SwipeTransitionMode)GetValue(SwipeTransitionModeProperty);
+        set => SetValue(SwipeTransitionModeProperty, value);
+    }
+
     /// <summary>Inset around the content; items are revealed beside the content, inside the padding.</summary>
     public Thickness Padding
     {
@@ -264,6 +286,14 @@ public partial class SkUiSwipeView : SkUiView, ISkUiPadded
     {
         SkUiValidate.ThrowIfNotFinite(value, nameof(value));
         Threshold = value;
+        return this;
+    }
+
+    /// <summary>Sets <see cref="SwipeTransitionMode"/> (same as the property setter, but throws on an undefined value).</summary>
+    public SkUiSwipeView SetSwipeTransitionMode(SwipeTransitionMode value)
+    {
+        SkUiValidate.ThrowIfNotDefined(value, nameof(value));
+        SwipeTransitionMode = value;
         return this;
     }
 
@@ -515,6 +545,15 @@ public partial class SkUiSwipeView : SkUiView, ISkUiPadded
         InvalidateMeasureOverride();
     }
 
+    private void OnSwipeTransitionModeChanged(SwipeTransitionMode value)
+    {
+        _transitionMode = value;
+        foreach (var part in _parts)
+            part?.AlignItems();
+        ApplyOffset();
+        InvalidateSemantics(); // what the content covers of the items
+    }
+
     /// <summary>Shows a side's items (created on first use) behind the content, hiding another side at once.</summary>
     private void Reveal(OpenSwipeItem side)
     {
@@ -592,14 +631,17 @@ public partial class SkUiSwipeView : SkUiView, ISkUiPadded
         SetValue(IsOpenPropertyKey, value);
     }
 
-    /// <summary>Moves the content by the shown distance and the items along with its edge (composite-time).</summary>
+    /// <summary>
+    /// Moves the content by the shown distance, and the items along with its edge (<see cref="Microsoft.Maui.SwipeTransitionMode.Drag"/>)
+    /// or not at all (composite-time).
+    /// </summary>
     private void ApplyOffset()
     {
         if (_shownPart is not { } part)
             return;
         var offset = Sign(part.Side) * _shown;
-        // The items' inner edge follows the content's edge: they slide in from the side.
-        var itemsOffset = offset - Sign(part.Side) * part.Length;
+        // Dragged, the items' inner edge follows the content's edge: they slide in from the side. Revealed, they stay in place.
+        var itemsOffset = _transitionMode == SwipeTransitionMode.Drag ? offset - Sign(part.Side) * part.Length : 0;
         if (IsHorizontal(part.Side))
         {
             _contentPart.TranslationX = offset;
@@ -615,6 +657,24 @@ public partial class SkUiSwipeView : SkUiView, ISkUiPadded
             part.TranslationY = itemsOffset;
         }
         // Native views in the content follow it: a translation change places them again (SkUiView.OnPropertyChanged).
+    }
+
+    /// <summary>
+    /// The part of a side's items the content has uncovered, in the items' coordinates; <c>null</c> when it covers none of them
+    /// (dragged items are always beside it). The content lets pointers through while items show, so the items take them only here.
+    /// </summary>
+    private SKRect? UncoveredItems(ItemsPart part)
+    {
+        if (_transitionMode == SwipeTransitionMode.Drag || !ReferenceEquals(part, _shownPart))
+            return null;
+        var (width, height, shown) = ((float)part.Width, (float)part.Height, (float)_shown);
+        return part.Side switch
+        {
+            OpenSwipeItem.LeftItems => new SKRect(0, 0, Math.Min(shown, width), height),
+            OpenSwipeItem.RightItems => new SKRect(Math.Max(0, width - shown), 0, width, height),
+            OpenSwipeItem.TopItems => new SKRect(0, 0, width, Math.Min(shown, height)),
+            _ => new SKRect(0, Math.Max(0, height - shown), width, height)
+        };
     }
 
     #region Swipe input
@@ -1030,7 +1090,8 @@ public partial class SkUiSwipeView : SkUiView, ISkUiPadded
         var content = _contentRect;
         ((IView)part).Measure(content.Width, content.Height);
         var length = part.Length;
-        ((IView)part).Arrange(part.Side switch
+        // Sides are physical, and a right-to-left view mirrors what it arranges: the items go to the other side there first.
+        ((IView)part).Arrange((IsRightToLeft && IsHorizontal(part.Side) ? Opposite(part.Side) : part.Side) switch
         {
             OpenSwipeItem.LeftItems => new Rect(content.X, content.Y, length, content.Height),
             OpenSwipeItem.RightItems => new Rect(content.Right - length, content.Y, length, content.Height),

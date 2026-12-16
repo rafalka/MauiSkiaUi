@@ -228,7 +228,7 @@ public class SkUiCoreImageButton : SkUiCoreImage, ISkUiBorderElement, SkUiImageB
     /// <see cref="SkUiCoreNode.PaintOverlay"/>. Subclasses may call or re-register this painter.
     /// </summary>
     protected void PaintButtonOverlay(SKCanvas canvas) =>
-        SkUiImageButtonDrawing.PaintOverlay(canvas, (float)Frame.Width, (float)Frame.Height, _chrome, _press?.Visual ?? SkUiPressVisual.None, IsInteractionEnabled);
+        SkUiImageButtonDrawing.PaintOverlay(canvas, (float)Frame.Width, (float)Frame.Height, _chrome, _press?.Visual ?? SkUiPressVisual.None, PressColorOf(_press), IsInteractionEnabled);
 
     void SkUiImageButtonDrawing.IImage.Paint(SKCanvas canvas, SKRect area) => PaintImage(canvas, area);
 
@@ -249,6 +249,9 @@ public class SkUiCoreImageButton : SkUiCoreImage, ISkUiBorderElement, SkUiImageB
         Clicked?.Invoke(this, EventArgs.Empty);
         _command?.Execute();
     }
+
+    /// <inheritdoc />
+    internal override bool ShowsPressColor => _press is { IsShown: true } || base.ShowsPressColor;
 
     /// <inheritdoc />
     protected override void OnPressedChanged()

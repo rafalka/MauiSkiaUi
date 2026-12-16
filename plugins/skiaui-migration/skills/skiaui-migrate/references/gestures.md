@@ -33,7 +33,7 @@ Recognizers on native views *around* a surface root (a page's background `TapGes
 | `LongPressCommand` / `LongPressCommandParameter` | `LongPressedCommand` / `LongPressedCommandParameter` |
 | `TouchGestureCompleted` event | `Tapped` |
 | `PressedScale` | `PressedScale` on the drawn view (same value; the look's transitions replace `DefaultAnimationDuration` / `DefaultAnimationEasing`) |
-| `PressedOpacity`, `PressedBackgroundColor`, `DefaultAnimationDuration` | `ShowsPressEffect="True"` (the look's dim or ripple; add `PressFeedback="Fade"` for `PressedOpacity`: the view fades to the look's `PressedContentOpacity`, 0.4), or a `Pressed` visual state with `Opacity` / `BackgroundColor` setters |
+| `PressedOpacity`, `PressedBackgroundColor`, `DefaultAnimationDuration` | `ShowsPressEffect="True"` (the look's dim or ripple; add `PressFeedback="Fade"` for `PressedOpacity`: the view fades to the look's `PressedContentOpacity`, 0.4; `PressEffectColor="#40…"` (SkiaUi 1.22) for `PressedBackgroundColor`, see-through, as it is drawn over the content), or a `Pressed` visual state with `Opacity` / `BackgroundColor` setters |
 | `IsEnabled` | `IsEnabled` on the view, or bind the command's `CanExecute` |
 | `ShouldMakeChildrenInputTransparent` | Usually unnecessary (children without gesture handlers let touches through); otherwise `InputTransparent` on the children |
 

@@ -1,11 +1,14 @@
 using MauiSkiaUi;
+using AndroidSwipeView = Microsoft.Maui.Controls.PlatformConfiguration.AndroidSpecific.SwipeView;
+using AppleSwipeView = Microsoft.Maui.Controls.PlatformConfiguration.iOSSpecific.SwipeView;
 
 namespace MauiSkiaUiDemo;
 
 /// <summary>
 /// <see cref="SkUiSwipeView"/> (C1) next to MAUI's <see cref="SwipeView"/>, with the same <see cref="SwipeItems"/> on both:
 /// swipe the card left or right (or down, with top items on). Editors switch the right items between reveal and execute,
-/// what an invoked item does, and the threshold; the status lines report the swipe events and invoked items.
+/// what an invoked item does, how the items appear (<see cref="SkUiSwipeView.SwipeTransitionMode"/>; MAUI's platform-specific on the
+/// native view), the card's corners and the threshold; the status lines report the swipe events and invoked items.
 /// </summary>
 public sealed class SwipeViewDemoPage : ComponentDemoPage
 {
@@ -52,6 +55,22 @@ public sealed class SwipeViewDemoPage : ComponentDemoPage
         Choice(nameof(SwipeItems.SwipeBehaviorOnInvoked), Enum.GetValues<SwipeBehaviorOnInvoked>(), SwipeBehaviorOnInvoked.Auto,
             value => { _behavior = value; ApplyItemOptions(); },
             () => _skia.RightItems.SwipeBehaviorOnInvoked, () => _native.RightItems.SwipeBehaviorOnInvoked);
+        // Drag is the drawn view's default, Reveal MAUI's: the native view is set to the same one (Windows has only its own).
+        Choice(nameof(SkUiSwipeView.SwipeTransitionMode), [SwipeTransitionMode.Drag, SwipeTransitionMode.Reveal], SwipeTransitionMode.Drag,
+            value =>
+            {
+                _skia.SwipeTransitionMode = value;
+                AppleSwipeView.SetSwipeTransitionMode(_native, value);
+                AndroidSwipeView.SetSwipeTransitionMode(_native, value);
+            },
+            () => _skia.SwipeTransitionMode, () => AppleSwipeView.GetSwipeTransitionMode(_native));
+        var (skiaCard, nativeCard) = ((SkUiBorder)_skia.Content!, (Border)_native.Content!);
+        Number("Card corner radius", 0, 30, 0,
+            value =>
+            {
+                skiaCard.CornerRadius = value;
+                nativeCard.StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = value };
+            }, () => skiaCard.CornerRadius.TopLeft, () => ((Microsoft.Maui.Controls.Shapes.RoundRectangle)nativeCard.StrokeShape!).CornerRadius.TopLeft);
         Number(nameof(SkUiSwipeView.Threshold), 0, 300, 0, value => { _skia.Threshold = value; _native.Threshold = value; },
             () => _skia.Threshold, () => _native.Threshold, whole: true);
         ActionButton(OpenLeft, () => { _skia.Open(OpenSwipeItem.LeftItems); _native.Open(OpenSwipeItem.LeftItems); });

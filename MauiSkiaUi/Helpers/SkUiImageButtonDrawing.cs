@@ -69,9 +69,9 @@ internal static class SkUiImageButtonDrawing
     }
 
     /// <summary>Press / disabled feedback over the whole button, then the border on top.</summary>
-    public static void PaintOverlay(SKCanvas canvas, float width, float height, in SkUiChromeState chrome, SkUiPressVisual press, bool isEnabled)
+    public static void PaintOverlay(SKCanvas canvas, float width, float height, in SkUiChromeState chrome, SkUiPressVisual press, SKColor? pressColor, bool isEnabled)
     {
-        SkUiLook.Current.DrawPressOverlay(canvas, new SkUiPressOverlayPaint(new SKRect(0, 0, width, height), chrome.Radii, press, isEnabled));
+        SkUiLook.Current.DrawPressOverlay(canvas, new SkUiPressOverlayPaint(new SKRect(0, 0, width, height), chrome.Radii, press, isEnabled) { PressColor = pressColor });
         chrome.DrawBorder(canvas, width, height, chrome.Radii);
     }
 }
