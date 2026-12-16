@@ -198,7 +198,7 @@ public sealed class SkUiToolkitPopupPresenter : ISkUiPopupPresenter
             Content = content,
             Padding = 0,
             // Opaque, as the drawn content: Android casts a view's shadow from its background's outline (a clear one casts none).
-            BackgroundColor = content.BackgroundColor ?? SkUiColors.DefaultBackground,
+            BackgroundColor = content.BackgroundColor ?? request.ColorScheme.DefaultBackground,
             CanBeDismissedByTappingOutsideOfPopup = request.IsDismissible,
             // A pane is aligned to the popup page's bottom, so its whole height fits there even when the page is inset (iOS: by the
             // safe area); once shown it moves down to the window's edge.

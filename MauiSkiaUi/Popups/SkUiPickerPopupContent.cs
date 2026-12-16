@@ -273,7 +273,7 @@ internal sealed class SkUiCustomPopup : SkUiContentView, ISkUiKeyHandler, ISkUiP
     private protected override void ForgetLookDefaults()
     {
         base.ForgetLookDefaults();
-        BackgroundColor = SkUiColors.DefaultBackground;
+        BackgroundColor = EffectiveColorScheme.DefaultBackground;
     }
 
     private readonly WeakReference<ISkUiPickerOwner> _owner;
@@ -290,6 +290,7 @@ internal sealed class SkUiCustomPopup : SkUiContentView, ISkUiKeyHandler, ISkUiP
     {
         _content = content;
         _owner = new WeakReference<ISkUiPickerOwner>(owner);
+        SkUiPopupParts.TakeOpenersLook(this);
         FlowDirection = setup.RightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
         BackgroundColor = SkUiColors.DefaultBackground;
         var body = content.BuildBody(context);

@@ -227,6 +227,26 @@ public class SkUiPopupRequest
     public bool IsAnimated { get; init; } = true;
 
     /// <summary>
+    /// The look the popup opens in: the one its opener draws with (its tree's <see cref="SkUiView.Look"/>, else the app's).
+    /// The drawn <see cref="Content"/> already has it; a presenter reads it for a frame, buttons or a picker of its own. It stays the
+    /// same while the popup shows.
+    /// </summary>
+    public SkUiLook Look { get; } = SkUiLook.Current; // a request is created in its opener's scope
+
+    /// <summary>
+    /// The color scheme the popup opens in: the one its opener draws with (its tree's <see cref="SkUiView.ColorScheme"/>, else
+    /// the app's). The drawn <see cref="Content"/> already has it; a presenter colors its own frame with it. It stays the same while the
+    /// popup shows.
+    /// </summary>
+    public SkUiColorScheme ColorScheme { get; } = SkUiColorScheme.Current;
+
+    /// <summary>The opener's tree's look, or <c>null</c> when it draws with the app's (a presenter's drawn frame then sets none).</summary>
+    internal SkUiLook? TreeLook { get; } = SkUiLook.Scoped;
+
+    /// <summary>The opener's tree's color scheme, or <c>null</c> when it draws with the app's.</summary>
+    internal SkUiColorScheme? TreeScheme { get; } = SkUiColorScheme.Scoped;
+
+    /// <summary>
     /// The popup's corner radii, from the look (<see cref="SkUiLook.GetPopupCornerRadius"/>). The drawn
     /// <see cref="Content"/> is already clipped to them; a presenter gives its container (the popup's shape, a border) the
     /// same, so its background and shadow follow the content's corners.

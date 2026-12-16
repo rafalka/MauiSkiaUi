@@ -20,7 +20,7 @@ internal sealed class SkUiDateTimeCalendarPopup : SkUiContentView, ISkUiKeyHandl
     private protected override void ForgetLookDefaults()
     {
         base.ForgetLookDefaults();
-        BackgroundColor = SkUiColors.DefaultBackground;
+        BackgroundColor = EffectiveColorScheme.DefaultBackground;
     }
 
     /// <summary>The rows the time wheels show (fewer than the wheel popup's, under a calendar).</summary>
@@ -63,6 +63,7 @@ internal sealed class SkUiDateTimeCalendarPopup : SkUiContentView, ISkUiKeyHandl
         _rightToLeft = setup.RightToLeft;
         // The same rules with only the time columns: the date of a value comes from the value itself (the chosen day).
         _timeSettings = settings with { WheelFormat = TimeFormat(wheels), BlackoutDates = null, DateEnabled = null, ShowsHeaders = false };
+        SkUiPopupParts.TakeOpenersLook(this);
         FlowDirection = _rightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
         BackgroundColor = SkUiColors.DefaultBackground;
         AutomationProperties.SetIsInAccessibleTree(this, false);
@@ -175,6 +176,7 @@ internal sealed class SkUiDateTimeCalendarPopup : SkUiContentView, ISkUiKeyHandl
     /// </summary>
     private void Show(DateTime value)
     {
+        using var scope = SkUiLookScope.Enter(this); // new wheels are built from the look, also long after the popup opened
         _time = SkUiDateTimeWheels.Create(_timeSettings with { Value = value, Highlighted = value }, SkUiDateTimeCulture.Current,
             SkUiStrings.Current);
         _draft = _time.Coerce(value);

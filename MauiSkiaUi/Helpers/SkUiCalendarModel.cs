@@ -1362,7 +1362,7 @@ internal sealed class SkUiCalendarModel(ISkUiCalendarHost host)
     /// <summary>The part of a <paramref name="width"/> × <paramref name="height"/> calendar at <paramref name="point"/>.</summary>
     public SkUiCalendarHit HitTest(Point point, float width, float height)
     {
-        var look = SkUiLook.Current;
+        var look = host.TransitionLook; // the one it draws with: a press is outside any scope
         var frame = Layout(width, height, look);
         var (x, y) = ((float)point.X, (float)point.Y);
         if (y < frame.HeaderHeight)
@@ -1559,7 +1559,7 @@ internal sealed class SkUiCalendarModel(ISkUiCalendarHost host)
     /// <summary>The page extent a swipe moves across: the grid area's width, or its height for vertical navigation.</summary>
     private float Extent(float width, float height)
     {
-        var frame = Layout(width, height, SkUiLook.Current);
+        var frame = Layout(width, height, host.TransitionLook);
         return NavigationOrientation == StackOrientation.Horizontal ? width : Math.Max(1, height - frame.GridTop(_mode == SkUiCalendarDisplayMode.Month));
     }
 
@@ -1778,7 +1778,7 @@ internal sealed class SkUiCalendarModel(ISkUiCalendarHost host)
         var size = host.CalendarSize;
         if (size.Width <= 0 || size.Height <= 0)
             return;
-        var look = SkUiLook.Current;
+        var look = host.TransitionLook;
         var frame = Layout((float)size.Width, (float)size.Height, look);
         var (title, previous, next) = HeaderRects(frame, look);
         if (!title.IsEmpty)

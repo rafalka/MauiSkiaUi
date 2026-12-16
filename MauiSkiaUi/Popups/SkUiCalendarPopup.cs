@@ -15,7 +15,7 @@ internal sealed class SkUiCalendarPopup : SkUiContentView, ISkUiKeyHandler, ISkU
     private protected override void ForgetLookDefaults()
     {
         base.ForgetLookDefaults();
-        BackgroundColor = SkUiColors.DefaultBackground;
+        BackgroundColor = EffectiveColorScheme.DefaultBackground;
     }
 
     private readonly SkUiDateTimeWheels _wheels;
@@ -41,6 +41,7 @@ internal sealed class SkUiCalendarPopup : SkUiContentView, ISkUiKeyHandler, ISkU
         _current = current;
         _apply = apply;
         var style = setup.RowStyle;
+        SkUiPopupParts.TakeOpenersLook(this);
         FlowDirection = setup.RightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
         BackgroundColor = SkUiColors.DefaultBackground;
         AutomationProperties.SetIsInAccessibleTree(this, false);

@@ -870,6 +870,10 @@ Core subtree can have its own scheme or follow the page's (`App's`).
 Changes the `Accent` of the light scheme in place (`scheme.Accent = …`). Every part using that scheme redraws with the
 new accent; colors set on a control stay.
 
+## ColorSchemesDemoPage.Popups
+
+Where the pickers of all three parts open their popup: with the app's presenter (Community Toolkit's popup, in this demo) or in a drawn sheet (`SkUiSheetPopupPresenter`). Either way it opens in the color scheme of the part the picker is in. An autocomplete's list is drawn in the page, so this choice does not change it.
+
 ## ColorSchemesDemoPage.Follow system theme
 
 Turns on `SkUiColorScheme.FollowSystemTheme` and `UseSystemAccent` while this page shows (and clears the demo's

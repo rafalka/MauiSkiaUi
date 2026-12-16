@@ -37,11 +37,17 @@ internal readonly record struct SkUiPickerRowStyle(string? FontFamily, double Fo
 /// </remarks>
 internal sealed class SkUiPickerPopup : SkUiContentView, ISkUiKeyHandler, ISkUiPickerPopupContent
 {
-    /// <summary>The popup's surface is the color scheme's background: its color again when the scheme changes.</summary>
+    /// <summary>What the popup took from the color scheme and the look as it was built (background, highlight): again when they change.</summary>
     private protected override void ForgetLookDefaults()
     {
         base.ForgetLookDefaults();
+        using var scope = SkUiLookScope.Enter(this);
         BackgroundColor = SkUiColors.DefaultBackground;
+        // Not made yet while the constructor takes the opener's look.
+        if (_list is not null && _style.SelectionBackground is null)
+            _list.SelectionBackground = new SolidColorBrush(SkUiLook.Current.PopupHighlightColor);
+        if (_noResults is not null)
+            _noResults.TextColor = SkUiColors.Muted;
     }
 
     /// <summary>Items whose texts are measured for the popup's width (more would cost too much on a long list).</summary>
@@ -115,6 +121,7 @@ internal sealed class SkUiPickerPopup : SkUiContentView, ISkUiKeyHandler, ISkUiP
         if (_multiple)
             _initialChecked = [.. checkedIndices ?? []];
         _highlighted = !_multiple && selected >= 0 && selected < texts.Count ? selected : -1;
+        SkUiPopupParts.TakeOpenersLook(this);
         var look = SkUiLook.Current;
         FlowDirection = rightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
         BackgroundColor = SkUiColors.DefaultBackground;
@@ -130,7 +137,7 @@ internal sealed class SkUiPickerPopup : SkUiContentView, ISkUiKeyHandler, ISkUiP
         _list = new SkUiCollectionView
         {
             SelectionBackground = style.SelectionBackground ?? new SolidColorBrush(look.PopupHighlightColor),
-            ItemTemplate = new DataTemplate(() => new RowView(template, style, _multiple)),
+            ItemTemplate = new DataTemplate(NewRow),
             ItemsSource = _shown
         };
         if (search is not null)
@@ -306,7 +313,7 @@ internal sealed class SkUiPickerPopup : SkUiContentView, ISkUiKeyHandler, ISkUiP
     private double RowsHeight(IReadOnlyList<Row> rows, double width, double maximumHeight, int limit = MeasuredTemplatedRows)
     {
         if (_template is null)
-            return rows.Count * SkUiLook.Current.PopupItemHeight;
+            return rows.Count * EffectiveLook.PopupItemHeight;
         if (rows.Count == 0)
             return 0;
         var probe = Probe();
@@ -322,7 +329,23 @@ internal sealed class SkUiPickerPopup : SkUiContentView, ISkUiKeyHandler, ISkUiP
     }
 
     /// <summary>The row that measures templated rows (bound to each in turn).</summary>
-    private RowView Probe() => _probe ??= new RowView(_template, _style, _multiple);
+    private RowView Probe()
+    {
+        if (_probe is { } probe)
+            return probe;
+        probe = _probe = NewRow();
+        // In no tree: the popup's look and scheme, as the rows in the list.
+        probe.Look = Look;
+        probe.ColorScheme = ColorScheme;
+        return probe;
+    }
+
+    /// <summary>A row for the list, built from the popup's look (the list makes rows as it scrolls and filters, not only in a measure).</summary>
+    private RowView NewRow()
+    {
+        using var scope = SkUiLookScope.Enter(this);
+        return new RowView(_template, _style, _multiple);
+    }
 
     /// <summary>The height of everything but the rows at <paramref name="width"/>: the title, header, search field, footer and buttons.</summary>
     private double PartsHeight(double width) => SkUiPopupParts.ExtraHeight(width, _title, _appHeader, _search, _selectAll, _appFooter, _footer);
@@ -356,7 +379,7 @@ internal sealed class SkUiPickerPopup : SkUiContentView, ISkUiKeyHandler, ISkUiP
         if (_filterResizes)
             height = parts + (_shown.Count > 0 ? RowsHeight(_shown, width, height) : _noResults!.Measure(width, double.PositiveInfinity).Height);
         var available = request.AvailableArea;
-        var bounds = SkUiPopupGeometry.Fitted(_opened, height, available, parts + SkUiLook.Current.PopupItemHeight, out var bottomStays);
+        var bounds = SkUiPopupGeometry.Fitted(_opened, height, available, parts + EffectiveLook.PopupItemHeight, out var bottomStays);
         if (_search is not null && _opened.Placement == SkUiPopupPlacement.Anchored && bottomStays != _searchUnderRows)
             LayOutParts(_searchUnderRows = bottomStays);
         // A bottom pane over the soft keyboard: no room kept for the home indicator the keyboard covers.
@@ -549,7 +572,7 @@ internal sealed class SkUiPickerPopup : SkUiContentView, ISkUiKeyHandler, ISkUiP
         }
         if (count == 0 || key.HasCommandModifier)
             return false;
-        var page = Math.Max(1, (int)(_list.Height / SkUiLook.Current.PopupItemHeight) - 1);
+        var page = Math.Max(1, (int)(_list.Height / EffectiveLook.PopupItemHeight) - 1);
         var target = key.Key switch
         {
             SkUiKey.Down => at + 1,
@@ -812,7 +835,7 @@ internal sealed class SkUiPickerPopup : SkUiContentView, ISkUiKeyHandler, ISkUiP
             FontFamily = style.FontFamily,
             FontSize = style.FontSize,
             FontAutoScalingEnabled = style.FontAutoScalingEnabled,
-            TextColor = style.TextColor ?? SkUiColors.DefaultForeground,
+            TextColor = style.TextColor!, // none: the scheme's foreground as it draws
             Margin = new Thickness(padding.Left, 8, padding.Right, 4)
         };
     }
@@ -853,7 +876,7 @@ internal sealed class SkUiPickerPopup : SkUiContentView, ISkUiKeyHandler, ISkUiP
                 FontSize = style.FontSize,
                 FontAttributes = style.FontAttributes,
                 FontAutoScalingEnabled = style.FontAutoScalingEnabled,
-                TextColor = style.TextColor ?? SkUiColors.DefaultForeground,
+                TextColor = style.TextColor!, // none: the scheme's foreground as it draws
                 Padding = new Thickness(0, padding.Top, padding.Right, padding.Bottom),
                 VerticalTextAlignment = TextAlignment.Center,
                 LineBreakMode = LineBreakMode.TailTruncation,
@@ -997,7 +1020,7 @@ internal sealed class SkUiPickerPopup : SkUiContentView, ISkUiKeyHandler, ISkUiP
                     FontAttributes = style.FontAttributes,
                     FontAutoScalingEnabled = style.FontAutoScalingEnabled,
                     CharacterSpacing = style.CharacterSpacing,
-                    TextColor = style.TextColor ?? SkUiColors.DefaultForeground,
+                    TextColor = style.TextColor!, // none: the scheme's foreground as it draws
                     Padding = multiple ? new Thickness(0, look.PopupItemPadding.Top, look.PopupItemPadding.Right, look.PopupItemPadding.Bottom) : look.PopupItemPadding,
                     VerticalTextAlignment = TextAlignment.Center,
                     LineBreakMode = LineBreakMode.TailTruncation,
@@ -1091,7 +1114,15 @@ internal sealed class SkUiPickerPopup : SkUiContentView, ISkUiKeyHandler, ISkUiP
             if (_check is null)
                 return;
             _check.IsChecked = _row?.IsChecked == true;
-            BackgroundColor = _row?.IsCursor == true ? SkUiColors.DefaultForeground.WithAlpha(0.08f) : Colors.Transparent;
+            BackgroundColor = _row?.IsCursor == true ? EffectiveColorScheme.DefaultForeground.WithAlpha(0.08f) : Colors.Transparent;
+        }
+
+        /// <summary>The cursor's color is the scheme's: the popup's once the row is in its list, and again when the scheme changes.</summary>
+        private protected override void ForgetLookDefaults()
+        {
+            base.ForgetLookDefaults();
+            if (_row?.IsCursor == true)
+                ShowState();
         }
     }
 }

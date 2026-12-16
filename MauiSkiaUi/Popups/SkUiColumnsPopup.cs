@@ -16,7 +16,7 @@ internal sealed class SkUiColumnsPopup : SkUiContentView, ISkUiKeyHandler, ISkUi
     private protected override void ForgetLookDefaults()
     {
         base.ForgetLookDefaults();
-        BackgroundColor = SkUiColors.DefaultBackground;
+        BackgroundColor = EffectiveColorScheme.DefaultBackground;
     }
 
     private readonly string[][] _texts;
@@ -47,6 +47,7 @@ internal sealed class SkUiColumnsPopup : SkUiContentView, ISkUiKeyHandler, ISkUi
         _initial = [.. selected];
         _apply = apply;
         _current = current;
+        SkUiPopupParts.TakeOpenersLook(this);
         FlowDirection = rightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
         BackgroundColor = SkUiColors.DefaultBackground;
         AutomationProperties.SetIsInAccessibleTree(this, false);
