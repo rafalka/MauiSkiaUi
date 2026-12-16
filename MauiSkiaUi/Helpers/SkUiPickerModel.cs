@@ -387,6 +387,9 @@ internal sealed class SkUiPickerModel
         _owner.InvalidateSemantics();
     }
 
+    /// <summary>The look changed (or the text scale): the tokens are laid out again, also at the same width.</summary>
+    public void LookChanged() => _tokenLayoutWidth = double.NaN;
+
     /// <summary>A paint-only property changed (a color).</summary>
     public void PaintChanged() => _owner.InvalidatePaint();
 
@@ -403,6 +406,12 @@ internal sealed class SkUiPickerModel
     #endregion
 
     #region Field
+
+    /// <summary>
+    /// The look the field is drawn with, for what runs outside measuring and recording (presses, arranging, screen readers): the
+    /// app's is current there, and its sizes may differ.
+    /// </summary>
+    private SkUiLookScope EnterLook() => SkUiLookScope.Enter(_owner.Node);
 
     /// <summary>The text style of the field (and of the popup's rows without a template).</summary>
     internal SkUiTextStyle TextStyle => FieldTextStyle(FontFamily, FontAttributes);
@@ -460,6 +469,7 @@ internal sealed class SkUiPickerModel
     {
         get
         {
+            using var lookScope = EnterLook();
             var padding = FieldPadding;
             return new Thickness(padding.Left + LeadingRoom, padding.Top, padding.Right + EndRoom, padding.Bottom);
         }
@@ -472,6 +482,7 @@ internal sealed class SkUiPickerModel
     /// </summary>
     internal Rect LeadingFrame(double width, double height)
     {
+        using var lookScope = EnterLook();
         var padding = FieldPadding;
         var size = Math.Min(LeadingSize.Height, height);
         var top = padding.Top;
@@ -515,8 +526,11 @@ internal sealed class SkUiPickerModel
     }
 
     /// <summary>Whether <paramref name="point"/> (field coordinates) is on the shown clear button.</summary>
-    public bool HitsClearButton(Point point, double width, double height) =>
-        ClearButtonShown && ClearButtonBounds((float)width, (float)height).Contains((float)point.X, (float)point.Y);
+    public bool HitsClearButton(Point point, double width, double height)
+    {
+        using var lookScope = EnterLook();
+        return ClearButtonShown && ClearButtonBounds((float)width, (float)height).Contains((float)point.X, (float)point.Y);
+    }
 
     /// <summary>
     /// The field's size: the shown text (or the title) with the padding, the leading view and the chevron, at least the look's
@@ -828,6 +842,7 @@ internal sealed class SkUiPickerModel
     {
         if (!TokensShown)
             return -1;
+        using var lookScope = EnterLook();
         var (left, top) = TokenOrigin((float)width, (float)height);
         foreach (var box in _tokenBoxes)
         {
@@ -853,6 +868,7 @@ internal sealed class SkUiPickerModel
         frames.Clear();
         if (!TokensShown)
             return;
+        using var lookScope = EnterLook();
         var (left, top) = TokenOrigin((float)width, (float)height);
         foreach (var box in _tokenBoxes)
         {
@@ -868,6 +884,7 @@ internal sealed class SkUiPickerModel
     /// <summary>The tokens as laid out in a field of <paramref name="width"/> × <paramref name="height"/>: their texts and rectangles (tests).</summary>
     internal IReadOnlyList<(string Text, Rect Bounds, Rect Remove)> TokenBoxes(double width, double height)
     {
+        using var lookScope = EnterLook();
         var (left, top) = TokenOrigin((float)width, (float)height);
         return [.. _tokenBoxes.Select(box => (box.Text, new Rect(box.Bounds.Left + left, box.Bounds.Top + top, box.Bounds.Width, box.Bounds.Height),
             box.Remove.IsEmpty ? Rect.Zero : new Rect(box.Remove.Left + left, box.Remove.Top + top, box.Remove.Width, box.Remove.Height)))];
@@ -975,6 +992,7 @@ internal sealed class SkUiPickerModel
         info.IsEnabled &= IsEnabled;
         if (ClearButtonShown)
         {
+            using var lookScope = EnterLook();
             var bounds = ClearButtonBounds((float)width, (float)height);
             info.AddPart(new SkUiSemanticsPart(ClearButtonSemanticsId, ClearButtonPart, new Rect(bounds.Left, bounds.Top, bounds.Width, bounds.Height),
                 ClearText ?? SkUiStrings.Current.ClearText, SkUiAccessibility.ClearButtonAutomationIdSuffix));
