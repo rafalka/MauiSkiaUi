@@ -11,6 +11,7 @@ internal struct SkUiTreeLookCache
     private SkUiLook? _look;
     private SkUiColorScheme? _scheme;
     private int _version; // TreeLookVersion + 1 it was resolved at; 0: never
+    private int _themeVersion; // TreeThemeVersion the node was told about (or first resolved at); resolving again tells it nothing
 
     /// <summary>The look <paramref name="node"/> draws with when it or an ancestor sets one, else <c>null</c>.</summary>
     public SkUiLook? Get(ISkUiRenderable node)
@@ -31,11 +32,33 @@ internal struct SkUiTreeLookCache
         var version = SkUiLook.TreeLookVersion + 1;
         if (_version == version)
             return;
-        // A view drawn away from its logical parent (an open sheet on the overlay layer) keeps the looks of its logical ancestors.
-        var parent = node is SkUiView view ? view.SkiaParent : node.RenderParent;
-        _look = node.LookOverride ?? parent?.TreeLook;
-        _scheme = node.SchemeOverride ?? parent?.TreeScheme;
+        var parent = ParentOf(node);
+        if (_version == 0)
+            ThemeTold();
+        var parentLook = parent?.TreeLook; // also with a look and a scheme of its own: CatchUpWithTheme counts on resolved ancestors
+        _look = node.LookOverride ?? parentLook;
+        _scheme = node.SchemeOverride is { } scheme ? SkUiColorScheme.ForTree(scheme, _look) : parent?.TreeScheme;
         _version = version;
+    }
+
+    /// <summary>
+    /// The node <paramref name="node"/> takes its look and scheme from: a view drawn away from its logical parent (an open sheet on
+    /// the overlay layer) keeps the looks of its logical ancestors.
+    /// </summary>
+    internal static ISkUiRenderable? ParentOf(ISkUiRenderable node) => node is SkUiView view ? view.SkiaParent : node.RenderParent;
+
+    /// <summary>The node was told of the current theme (it forgot its look defaults and re-records where it follows the theme).</summary>
+    public void ThemeTold() => _themeVersion = SkUiColorScheme.TreeThemeVersion;
+
+    /// <summary>
+    /// <paramref name="node"/> comes (back) to a surface: when the theme changed since the node was last told of one, the trees under
+    /// it that follow the theme (<see cref="SkUiThemeColorScheme"/>) take it now, as no surface told them. Reading the scheme in
+    /// between resolves it, which is not being told.
+    /// </summary>
+    public readonly void CatchUpWithTheme(ISkUiRenderable node)
+    {
+        if (_version != 0 && _themeVersion != SkUiColorScheme.TreeThemeVersion)
+            SkUiRenderInvalidation.MarkThemeChanged(node);
     }
 
     /// <summary>
@@ -52,5 +75,7 @@ internal struct SkUiTreeLookCache
         Resolve(node);
         if (!ReferenceEquals(look, _look) || !ReferenceEquals(scheme, _scheme))
             SkUiRenderInvalidation.MarkLookChanged(node);
+        else
+            CatchUpWithTheme(node);
     }
 }

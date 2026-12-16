@@ -4,6 +4,9 @@ public partial class SkUiColorScheme
 {
     private static bool _followSystemTheme;
     private static bool _useSystemAccent;
+    private static bool _treesFollowTheme; // a view or node set a SkUiThemeColorScheme (never cleared: no reference count)
+    private static bool _listensToTheme;
+    private static readonly SkUiWeakEvent TreeThemeSet = new();
     private static (SkUiColorScheme Base, Color Accent, SkUiColorScheme Copy)? _accented; // the last scheme given the system accent
     private static SkUiColorScheme? _applied; // the scheme following last made current: the app's own replaces it
 
@@ -29,22 +32,70 @@ public partial class SkUiColorScheme
         {
             if (_followSystemTheme == value) return;
             _followSystemTheme = value;
-            var theme = SystemTheme;
             if (value)
             {
-                theme.Changed += OnSystemThemeChanged;
-                SkUiLook.CurrentChanged += OnSystemThemeChanged;
-                theme.Attach();
+                SkUiLook.CurrentChanged += OnAppLookChanged;
+                ListenToTheme();
                 ApplySystemTheme();
             }
             else
             {
-                theme.Changed -= OnSystemThemeChanged;
-                SkUiLook.CurrentChanged -= OnSystemThemeChanged;
-                theme.Detach();
+                SkUiLook.CurrentChanged -= OnAppLookChanged;
+                ListenToTheme();
                 ForgetAccented();
             }
         }
+    }
+
+    /// <summary>Listens to the theme while the app's scheme or a tree's follows it.</summary>
+    private static void ListenToTheme()
+    {
+        var listen = _followSystemTheme || _treesFollowTheme;
+        if (_listensToTheme == listen) return;
+        _listensToTheme = listen;
+        var theme = SystemTheme;
+        if (listen)
+        {
+            theme.Changed += OnSystemThemeChanged;
+            theme.Attach();
+        }
+        else
+        {
+            theme.Changed -= OnSystemThemeChanged;
+            theme.Detach();
+        }
+    }
+
+    /// <summary>
+    /// Raised after the theme changed while trees follow it (<see cref="SkUiThemeColorScheme"/>) and <see cref="Current"/> stayed as it
+    /// was: surfaces redraw those trees only. When <see cref="Current"/> changed with it, <see cref="CurrentChanged"/> redraws all.
+    /// </summary>
+    internal static event EventHandler? TreeThemeChanged
+    {
+        add => TreeThemeSet.Add(value);
+        remove => TreeThemeSet.Remove(value);
+    }
+
+    /// <summary>Whether a view or node set a <see cref="SkUiThemeColorScheme"/> so far.</summary>
+    internal static bool TreesFollowTheme => _treesFollowTheme;
+
+    /// <summary>
+    /// Which theme change the trees that follow the theme are at (<see cref="SkUiLook.TreeLookVersion"/> as it changed): a node last
+    /// told of another one has nodes below that may still show the old theme (<see cref="SkUiTreeLookCache.CatchUpWithTheme"/>).
+    /// </summary>
+    internal static int TreeThemeVersion { get; private set; }
+
+    /// <summary>
+    /// The scheme a tree draws with whose root sets <paramref name="scheme"/> and draws with <paramref name="treeLook"/>
+    /// (<c>null</c>: the app's look): the theme's of a <see cref="SkUiThemeColorScheme"/>, any other as it is.
+    /// </summary>
+    internal static SkUiColorScheme ForTree(SkUiColorScheme scheme, SkUiLook? treeLook)
+    {
+        if (scheme is not SkUiThemeColorScheme pair)
+            return scheme;
+        var themed = pair.For(treeLook ?? SkUiLook.App);
+        themed._inTree = true; // its token changes redraw surfaces
+        return themed;
     }
 
     /// <summary>
@@ -78,7 +129,10 @@ public partial class SkUiColorScheme
         }
     }
 
-    /// <summary>Where <see cref="FollowSystemTheme"/> reads the theme from: MAUI's application; tests swap it while not following.</summary>
+    /// <summary>
+    /// Where the theme is read from: MAUI's application; tests swap it while not following. Trees that follow the old one stop
+    /// doing so (a <see cref="SkUiThemeColorScheme"/> set afterwards listens to the new one).
+    /// </summary>
     internal static ISkUiSystemTheme SystemTheme
     {
         get => field ??= new SkUiMauiAppTheme();
@@ -86,30 +140,49 @@ public partial class SkUiColorScheme
         {
             if (_followSystemTheme)
                 throw new InvalidOperationException("Turn FollowSystemTheme off before replacing the theme source.");
+            _treesFollowTheme = false;
+            ListenToTheme();
             field = value;
         }
     }
 
     /// <summary>
     /// Called when a surface connects: hooks the <see cref="Application"/> if it appeared (or was replaced) since
-    /// <see cref="FollowSystemTheme"/> turned on, and applies its theme.
+    /// <see cref="FollowSystemTheme"/> turned on or a tree follows the theme, and applies its theme.
     /// </summary>
     internal static void EnsureFollowingSystemTheme()
     {
-        if (_followSystemTheme && SystemTheme.Attach())
-            ApplySystemTheme();
+        if (_listensToTheme && SystemTheme.Attach())
+            OnSystemThemeChanged(null, EventArgs.Empty);
     }
 
     /// <summary>The scheme <paramref name="look"/> pairs with the light or dark theme.</summary>
-    internal static SkUiColorScheme ForTheme(SkUiLook look, bool isDark) =>
-        look is DefaultSkUiLook defaultLook
-            ? defaultLook.GetColorScheme(isDark)
-            : isDark ? DarkSkUiColorScheme.Instance : LightSkUiColorScheme.Instance;
+    internal static SkUiColorScheme ForTheme(SkUiLook look, bool isDark)
+    {
+        var scheme = (look as DefaultSkUiLook)?.GetColorScheme(isDark);
+        if (scheme is SkUiThemeColorScheme pair) // a look that returns a pair for both: the theme's of it
+            scheme = pair.Own(isDark);
+        return scheme ?? (isDark ? DarkSkUiColorScheme.Instance : LightSkUiColorScheme.Instance);
+    }
 
-    private static void OnSystemThemeChanged(object? sender, EventArgs args)
+    private static void OnAppLookChanged(object? sender, EventArgs args)
     {
         if (_followSystemTheme)
             ApplySystemTheme();
+    }
+
+    private static void OnSystemThemeChanged(object? sender, EventArgs args)
+    {
+        if (_treesFollowTheme)
+        {
+            SkUiLook.TreeChanged(); // first: what redraws below resolves the new theme's schemes
+            TreeThemeVersion = SkUiLook.TreeLookVersion;
+        }
+        var current = _current;
+        if (_followSystemTheme)
+            ApplySystemTheme();
+        if (_treesFollowTheme && ReferenceEquals(current, _current))
+            TreeThemeSet.Raise(null, EventArgs.Empty);
     }
 
     /// <summary>
@@ -164,7 +237,7 @@ public partial class SkUiColorScheme
     }
 }
 
-/// <summary>The theme <see cref="SkUiColorScheme.FollowSystemTheme"/> follows.</summary>
+/// <summary>The theme <see cref="SkUiColorScheme.FollowSystemTheme"/> and <see cref="SkUiThemeColorScheme"/> follow.</summary>
 internal interface ISkUiSystemTheme
 {
     /// <summary>Whether the theme is dark now.</summary>

@@ -26,7 +26,7 @@ public sealed class FollowSystemThemeTests : IDisposable
         Application.Current = _app;
     }
 
-    private sealed class FakeTheme : ISkUiSystemTheme
+    internal sealed class FakeTheme : ISkUiSystemTheme
     {
         public bool IsDark { get; set; }
         public bool Attached { get; private set; }

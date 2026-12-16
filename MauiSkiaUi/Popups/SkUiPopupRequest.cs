@@ -236,15 +236,19 @@ public class SkUiPopupRequest
     /// <summary>
     /// The color scheme the popup opens in: the one its opener draws with (its tree's <see cref="SkUiView.ColorScheme"/>, else
     /// the app's). The drawn <see cref="Content"/> already has it; a presenter colors its own frame with it. It stays the same while the
-    /// popup shows.
+    /// popup shows, also when the opener's tree follows the theme (<see cref="SkUiThemeColorScheme"/>): the drawn content then
+    /// switches by itself.
     /// </summary>
     public SkUiColorScheme ColorScheme { get; } = SkUiColorScheme.Current;
 
     /// <summary>The opener's tree's look, or <c>null</c> when it draws with the app's (a presenter's drawn frame then sets none).</summary>
     internal SkUiLook? TreeLook { get; } = SkUiLook.Scoped;
 
-    /// <summary>The opener's tree's color scheme, or <c>null</c> when it draws with the app's.</summary>
-    internal SkUiColorScheme? TreeScheme { get; } = SkUiColorScheme.Scoped;
+    /// <summary>
+    /// The opener's tree's color scheme, or <c>null</c> when it draws with the app's. For a tree that follows the theme, the pair:
+    /// what a presenter draws of SkiaUi's then follows it with the content.
+    /// </summary>
+    internal SkUiColorScheme? TreeScheme { get; } = SkUiPopupParts.OpenersScheme;
 
     /// <summary>
     /// The popup's corner radii, from the look (<see cref="SkUiLook.GetPopupCornerRadius"/>). The drawn

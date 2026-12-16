@@ -255,6 +255,184 @@ public sealed class PopupLookTests : IDisposable
         Assert.Equal(app.Pixels, tree.Pixels);
     }
 
+    /// <summary>
+    /// The theme changes while a popup is open: it then looks as one opened in that theme, down to its footer's buttons, in a tree that
+    /// follows the theme (<see cref="SkUiThemeColorScheme"/>) as in an app that does. Not the app's own content, which here reads its
+    /// colors as it is built.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(DrawnKinds))]
+    public void AnOpenPopupFollowsTheThemeWithItsTree(Kind kind, bool core)
+    {
+        var dark = Scheme();
+        var light = new LightSkUiColorScheme { Accent = Colors.Teal };
+        var previous = SkUiColorScheme.SystemTheme;
+        var theme = new FollowSystemThemeTests.FakeTheme { IsDark = true };
+        SkUiColorScheme.SystemTheme = theme;
+        try
+        {
+            foreach (var inTree in new[] { true, false })
+            {
+                var expected = Themed(kind, core, inTree, light, dark, theme, opensDark: true);
+                Assert.Equal(expected, Themed(kind, core, inTree, light, dark, theme, opensDark: false));
+            }
+        }
+        finally
+        {
+            SkUiColorScheme.FollowSystemTheme = false;
+            SkUiColorScheme.SystemTheme = previous;
+        }
+    }
+
+    /// <summary>The pixels in the dark theme of a popup opened in it, or in the light one before.</summary>
+    private byte[] Themed(Kind kind, bool core, bool inTree, SkUiColorScheme light, SkUiColorScheme dark, FollowSystemThemeTests.FakeTheme theme, bool opensDark)
+    {
+        var card = new SkUiVerticalStackLayout { Padding = new Thickness(10, 20) };
+        theme.Switch(opensDark);
+        if (inTree)
+            card.ColorScheme = new SkUiThemeColorScheme(light, dark);
+        else
+        {
+            SkUiLook.Current = new SchemesLook(light, dark);
+            SkUiColorScheme.FollowSystemTheme = true;
+        }
+        var picker = Picker(kind);
+        var corePicker = CorePicker(kind);
+        card.Children.Add(core ? new SkUiCoreHost().SetContent(corePicker) : picker);
+        SkUiTestHelpers.Arrange(new SkUiVerticalStackLayout { Children = { card } }, 360, 800);
+        if (core)
+            corePicker.IsOpen = true;
+        else
+            picker.IsOpen = true;
+        var request = _presenter.Current!;
+        Assert.Same(opensDark ? dark : light, request.ColorScheme); // a scheme, never the pair
+        var content = (SkUiView)request.Content!;
+        using var surface = new SkUiTestSurface(content, (int)request.Bounds.Width, (int)request.Bounds.Height);
+        surface.Frame();
+        UseIt(content);
+        surface.Frame(16);
+        theme.Switch(isDark: true);
+        Assert.Same(dark, content.EffectiveColorScheme);
+        Assert.Equal(dark.DefaultBackground, MarkAsALiveSurface(content, inTree).BackgroundColor);
+        for (var frame = 2; frame < 40; frame++)
+            surface.Frame(frame * 16);
+        var pixels = surface.Bitmap.Bytes;
+        request.Cancel();
+        _ui.RunPending();
+        return pixels;
+    }
+
+    private static SkUiView MarkAsALiveSurface(SkUiView content, bool inTree)
+    {
+        if (inTree)
+            Rendering.SkUiRenderInvalidation.MarkThemeChanged(content);
+        else
+            Rendering.SkUiRenderInvalidation.MarkLookChanged(content);
+        return content;
+    }
+
+    private sealed class SchemesLook(SkUiColorScheme light, SkUiColorScheme dark) : DefaultSkUiLook
+    {
+        public override SkUiColorScheme GetColorScheme(bool isDark) => isDark ? dark : light;
+    }
+
+    /// <summary>An autocomplete's list and sheet, SkiaUi's sheet around a popup, and the app's own content follow the theme too.</summary>
+    [Fact]
+    public async Task EverythingOpenedFromATreeThatFollowsTheThemeFollowsIt()
+    {
+        var (light, dark) = (new LightSkUiColorScheme(), Scheme());
+        var previous = SkUiColorScheme.SystemTheme;
+        var theme = new FollowSystemThemeTests.FakeTheme();
+        SkUiColorScheme.SystemTheme = theme;
+        try
+        {
+            var list = new SkUiAutoComplete { ItemsSource = Cities };
+            var sheet = new SkUiAutoComplete { ItemsSource = Cities, SuggestionsPresentation = SkUiAutoCompletePresentation.Sheet };
+            var (card, picker) = Page(static picker => picker.PopupPresenter = new SkUiSheetPopupPresenter());
+            card.Children.Add(list);
+            card.Children.Add(sheet);
+            card.ColorScheme = new SkUiThemeColorScheme(light, dark);
+            var root = new SkUiVerticalStackLayout { Children = { card } };
+            using var surface = new SkUiTestSurface(root, 400, 800);
+            surface.Frame();
+
+            list.Focus();
+            Type(root, "b");
+            surface.Frame(16);
+            Follows(list.Dropdown.Popup!);
+            list.IsOpen = false;
+
+            sheet.IsOpen = true;
+            Follows(sheet.Sheet.View!);
+            sheet.HighlightsMatch = false; // a new list
+            Follows(sheet.Sheet.List!);
+            sheet.IsOpen = false;
+
+            picker.IsOpen = true;
+            Follows(root.SurfaceOverlay.SkiaChildren.OfType<SkUiSheet>().Last());
+            picker.IsOpen = false;
+
+            var content = new SkUiContentView();
+            var showing = SkUiPopups.ShowContentAsync(card, content, new Size(50, 50));
+            Follows(content);
+            _presenter.Current!.Cancel();
+            Assert.True(Finished(showing));
+            Assert.True(await showing);
+            Assert.Null(content.ColorScheme);
+        }
+        finally
+        {
+            SkUiColorScheme.SystemTheme = previous;
+        }
+
+        void Follows(SkUiView view)
+        {
+            theme.Switch(isDark: false);
+            Assert.Same(light, view.EffectiveColorScheme);
+            theme.Switch(isDark: true);
+            Assert.Same(dark, view.EffectiveColorScheme);
+        }
+    }
+
+    /// <summary>The look's pair stays that of the tree that set it when the opener has another look, which the popup takes.</summary>
+    [Fact]
+    public void ThePopupsPairIsItsTreesLooks()
+    {
+        var previous = SkUiColorScheme.SystemTheme;
+        var theme = new FollowSystemThemeTests.FakeTheme();
+        SkUiColorScheme.SystemTheme = theme;
+        try
+        {
+            var (card, picker) = Page();
+            card.Look = new AndroidMaterial3SkUiLook();
+            var tree = new SkUiContentView { Look = new IosSkUiLook(), ColorScheme = SkUiThemeColorScheme.Instance, Content = card };
+            SkUiTestHelpers.Arrange(tree, 360, 800);
+            Assert.Same(IosSkUiColorScheme.Light, picker.EffectiveColorScheme);
+            picker.IsOpen = true;
+            var popup = (SkUiView)_presenter.Current!.Content!;
+            Assert.Same(card.Look, popup.EffectiveLook);
+            Assert.Same(IosSkUiColorScheme.Light, popup.EffectiveColorScheme);
+            theme.Switch(isDark: true);
+            Assert.Same(IosSkUiColorScheme.Dark, popup.EffectiveColorScheme);
+            Assert.Same(IosSkUiColorScheme.Dark, picker.EffectiveColorScheme);
+        }
+        finally
+        {
+            SkUiColorScheme.SystemTheme = previous;
+        }
+    }
+
+    public static TheoryData<Kind, bool> DrawnKinds()
+    {
+        var data = new TheoryData<Kind, bool>();
+        foreach (var kind in Enum.GetValues<Kind>().Where(static kind => kind != Kind.Custom))
+        {
+            data.Add(kind, false);
+            data.Add(kind, true);
+        }
+        return data;
+    }
+
     private (SkUiVerticalStackLayout Card, SkUiPicker Picker) Page(Action<SkUiPicker>? configure = null)
     {
         var picker = new SkUiPicker { ItemsSource = Items, SelectedIndex = 1, Title = "Title", FontFamily = SkUiTestHelpers.BundledFontFamily };
@@ -442,6 +620,46 @@ public sealed class PopupLookTests : IDisposable
         Open(card, picker);
         var (popup, _) = new SkUiToolkitPopupPresenter().Create(_presenter.Current!, new ContentView());
         Assert.Equal(scheme.DefaultBackground, popup.BackgroundColor);
+    }
+
+    /// <summary>The frame shows at the rounded corners: the old theme's color there would be a fringe.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TheToolkitsFrameFollowsTheThemeWithItsContent(bool hasBackground)
+    {
+        var previousApp = Application.Current;
+        var previousTheme = SkUiColorScheme.SystemTheme;
+        var app = new Application { UserAppTheme = AppTheme.Light };
+        var dark = Scheme();
+        var light = new LightSkUiColorScheme { DefaultBackground = Colors.Beige };
+        Application.Current = app;
+        SkUiColorScheme.SystemTheme = new SkUiMauiAppTheme();
+        try
+        {
+            var (card, picker) = Page();
+            card.ColorScheme = new SkUiThemeColorScheme(light, dark);
+            Open(card, picker);
+            var request = _presenter.Current!;
+            View content = hasBackground ? request.Content! : new SkUiBox { ColorScheme = new SkUiThemeColorScheme(light, dark) };
+            using var surface = new SkUiTestSurface((SkUiView)content, 200, 200);
+            var (popup, _) = new SkUiToolkitPopupPresenter().Create(request, content);
+            using (new SkUiToolkitPopupPresenter.FrameBackground(popup, request, content))
+            {
+                Assert.Equal(light.DefaultBackground, popup.BackgroundColor);
+                app.UserAppTheme = AppTheme.Dark;
+                MarkAsALiveSurface((SkUiView)content, inTree: true);
+                Assert.Equal(dark.DefaultBackground, popup.BackgroundColor);
+            }
+            app.UserAppTheme = AppTheme.Light;
+            MarkAsALiveSurface((SkUiView)content, inTree: true);
+            Assert.Equal(dark.DefaultBackground, popup.BackgroundColor); // closed: nothing listens
+        }
+        finally
+        {
+            SkUiColorScheme.SystemTheme = previousTheme;
+            Application.Current = previousApp;
+        }
     }
 
     private static readonly string[] Cities = ["Zug", "Bern", "Basel", "Lugano"];

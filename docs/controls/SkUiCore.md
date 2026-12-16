@@ -198,7 +198,7 @@ Core nodes have no MAUI `Style`, `BasedOn` or implicit styles: they are not bind
 
 | On the SkUi* layer | On Core |
 | --- | --- |
-| Theme colors (`AppThemeBinding`, color resources) | The color scheme (`SkUiColorScheme`) |
+| Theme colors (`AppThemeBinding`, color resources) | The color scheme (`SkUiColorScheme`); for a subtree that follows the theme, `SetColorScheme(new SkUiThemeColorScheme(light, dark))` |
 | How a kind of control is drawn, its default sizes and shape | The look (`SkUiLook`) |
 | A named `Style` with setters | A style method: an extension method that calls `Set*` |
 | `BasedOn` | A style method that calls another first |

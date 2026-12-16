@@ -10,7 +10,8 @@ namespace MauiSkiaUi;
 /// Explicit control property values (fluent <c>Set*</c>, XAML, or MAUI styles) win over scheme
 /// defaults. Controls read the defaults from <see cref="Current"/> when they draw, so replacing it, or
 /// changing a token of it in place, redraws live surfaces with the new colors.
-/// <see cref="FollowSystemTheme"/> picks the look's light or dark scheme from the app theme.
+/// <see cref="FollowSystemTheme"/> picks the look's light or dark scheme from the app theme; a subtree follows it with a
+/// <see cref="SkUiThemeColorScheme"/>.
 /// </remarks>
 public partial class SkUiColorScheme
 {
@@ -78,6 +79,11 @@ public partial class SkUiColorScheme
     {
         scheme._inTree = true;
         _anyTreeScheme = true;
+        if (!_treesFollowTheme && scheme is SkUiThemeColorScheme)
+        {
+            _treesFollowTheme = true;
+            ListenToTheme();
+        }
         SkUiLook.TreeChanged();
     }
 
@@ -97,12 +103,18 @@ public partial class SkUiColorScheme
     /// While a subtree with its own scheme (<see cref="SkUiView.ColorScheme"/>, <see cref="Core.SkUiCoreNode.ColorScheme"/>)
     /// measures and draws, the getter returns that scheme, so painters and custom drawing take the subtree's colors.
     /// </remarks>
+    /// <exception cref="ArgumentException">
+    /// Set to a <see cref="SkUiThemeColorScheme"/>, which is for subtrees: <see cref="FollowSystemTheme"/> follows the theme app-wide.
+    /// </exception>
     public static SkUiColorScheme Current
     {
         get => _scoped ?? (_current ??= LightSkUiColorScheme.Instance);
         set
         {
             ArgumentNullException.ThrowIfNull(value);
+            if (value is SkUiThemeColorScheme)
+                throw new ArgumentException($"A {nameof(SkUiThemeColorScheme)} is for a subtree ({nameof(SkUiView)}.{nameof(SkUiView.ColorScheme)}): "
+                    + $"turn on {nameof(SkUiColorScheme)}.{nameof(FollowSystemTheme)} for the app-wide scheme.", nameof(value));
             if (ReferenceEquals(_current, value)) return;
             _current = value;
             Version++;

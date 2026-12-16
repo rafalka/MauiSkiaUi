@@ -21,6 +21,7 @@ internal sealed class SkUiDateTimeCalendarPopup : SkUiContentView, ISkUiKeyHandl
     {
         base.ForgetLookDefaults();
         BackgroundColor = EffectiveColorScheme.DefaultBackground;
+        SkUiPopupParts.Restyle(this, _restyleButtons);
     }
 
     /// <summary>The rows the time wheels show (fewer than the wheel popup's, under a calendar).</summary>
@@ -36,6 +37,7 @@ internal sealed class SkUiDateTimeCalendarPopup : SkUiContentView, ISkUiKeyHandl
     private readonly SkUiContentView _timeHost;
     private readonly SkUiLabel? _title;
     private readonly SkUiView? _footer;
+    private readonly Action? _restyleButtons; // the footer's colors again
     private readonly SkUiView? _appHeader;
     private readonly SkUiView? _appFooter;
     private SkUiDateTimeWheels _time = null!;
@@ -87,7 +89,7 @@ internal sealed class SkUiDateTimeCalendarPopup : SkUiContentView, ISkUiKeyHandl
         body.Children.Add(_calendar);
         body.Children.Add(_timeHost);
         _title = setup.Title is null || setup.Chrome.IsToolbar ? null : SkUiPopupParts.Title(setup.Title, _style);
-        _footer = SkUiPopupParts.Buttons(setup.Chrome, _style, setup.Title, () => Request, () => Request?.Clear());
+        _footer = SkUiPopupParts.Buttons(setup.Chrome, _style, setup.Title, () => Request, () => Request?.Clear(), out _restyleButtons);
         _appHeader = setup.Extras.CreateHeader();
         _appFooter = setup.Extras.CreateFooter();
         Content = SkUiPopupParts.Compose(_title, _appHeader, body, _appFooter, _footer, setup.Chrome.IsToolbar);

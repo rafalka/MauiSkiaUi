@@ -101,11 +101,34 @@ card.SetColorScheme(new LightSkUiColorScheme { Accent = Colors.Purple }); // Cor
 - **Reading it:** `EffectiveColorScheme` (and `EffectiveLook`) on a view or Core node returns what it draws with, outside drawing too; override `OnEffectiveLookChanged` to rebuild child views or values made from it (Markdown rebuilds its blocks). It also runs when nothing changed for the node (a system text size change, a token change on another tree's scheme), so compare with what the work was done with first. Markdown also sizes formulas with the subtree look's `FontScale` (`SkUiFontScaling.ScaleFontSize(size, look)`).
 - **Popups follow their opener** (1.22): a picker's or an autocomplete's popup opens in the scheme (and look) of the tree the field is in, with every presenter ([Popups.md](Popups.md#the-openers-look-and-color-scheme)).
 - **Containers paint no scheme background:** a border or layout keeps the background the app gives it; take it from the scheme (`BackgroundColor = scheme.DefaultBackground`).
-- **What stays the app's:** property getters outside drawing (`button.FillColor` while it is not set returns the app scheme's color, as `FontSize` getters return the app look's), and hosted native content (`SkUiMauiContentView`) with MAUI's own colors. `FollowSystemTheme` changes `Current` only: a tree with its own scheme keeps it through a dark-mode switch; follow the theme in the app (`Application.RequestedThemeChanged`) to switch it.
+- **What stays the app's:** property getters outside drawing (`button.FillColor` while it is not set returns the app scheme's color, as `FontSize` getters return the app look's), and hosted native content (`SkUiMauiContentView`) with MAUI's own colors. `FollowSystemTheme` changes `Current` only: a tree with a fixed scheme of its own keeps it through a dark-mode switch ([next](#a-tree-that-follows-the-app-theme): one that follows it).
+
+### A tree that follows the app theme
+
+A tree's scheme can switch with MAUI's `Application.RequestedTheme` (the OS theme, or the app's `UserAppTheme`), with `FollowSystemTheme` on or off. Two ways:
+
+```xml
+<!-- A view, with two schemes you name: MAUI's binding -->
+<sk:SkUiBorder ColorScheme="{AppThemeBinding Light={StaticResource BrandLight}, Dark={StaticResource BrandDark}}" />
+<!-- The pair of the look the view draws with -->
+<sk:SkUiBorder ColorScheme="{x:Static sk:SkUiThemeColorScheme.Instance}" />
+```
+
+```csharp
+card.SetColorScheme(new SkUiThemeColorScheme(brandLight, brandDark)); // Core, or a view from code
+```
+
+`SkUiThemeColorScheme` (1.22) is for what the binding does not reach: Core nodes, the look's own pair, and open popups. MAUI updates an `AppThemeBinding` by setting the property, which needs a view in a window, and [an open popup keeps its scheme](Popups.md#the-openers-look-and-color-scheme) when the app replaces the opener's.
+
+- **A pair, resolved where the tree's scheme is** (`SkUiTreeLookCache`): nodes cache the light or dark scheme, so `EffectiveColorScheme`, and `SkUiColorScheme.Current` while drawing, are never the pair, and a tree without one pays nothing. `Instance` is the pair of the look of the view or node that *sets* it (`DefaultSkUiLook.GetColorScheme`); descendants with another look keep those colors.
+- **Redraws:** on a theme change only the trees that follow it re-record; the rest of the surface keeps its recordings. A token changed in place on the light or dark scheme redraws as on any tree's scheme. Nothing is kept per node: surfaces walk their trees for pairs, and a tree no surface showed meanwhile catches up when it comes back.
+- **Reading and setting tokens:** read directly (`pair.Accent`), a token is the current theme's. Setting one throws: set it on the light or dark scheme. `Changed` is not raised by a theme change.
+- **Backgrounds** of containers are the app's, as above. Take them again in an override of `OnEffectiveLookChanged` (`BackgroundColor = EffectiveColorScheme.DefaultBackground`), or with an `AppThemeBinding`.
+- **Not app-wide:** `SkUiColorScheme.Current = pair` throws; `FollowSystemTheme` is that. **No system accent:** `UseSystemAccent` changes the app-wide scheme only.
 
 ## Following the app theme
 
-`SkUiColorScheme.FollowSystemTheme = true` (or `UseSkiaUi(options => options.FollowSystemTheme = true)`, which applies it after `options.Look`) makes `Current` the app-wide look's `GetColorScheme(isDark)` for MAUI's `Application.RequestedTheme`: the OS theme, or the app's `UserAppTheme` when set. It applies the theme when turned on, again when the first surface connects if the `Application` did not exist yet (`UseSkiaUi` runs before the App is created), and whenever MAUI raises `RequestedThemeChanged` or `SkUiLook.Current` is replaced. Looks that do not derive from `DefaultSkUiLook` get `LightSkUiColorScheme` / `DarkSkUiColorScheme`. Default `false`: apps that decide the scheme themselves keep doing so.
+`SkUiColorScheme.FollowSystemTheme = true` (or `UseSkiaUi(options => options.FollowSystemTheme = true)`, which applies it after `options.Look`) makes `Current` the app-wide look's `GetColorScheme(isDark)` for MAUI's `Application.RequestedTheme`: the OS theme, or the app's `UserAppTheme` when set. It applies the theme when turned on, again when the first surface connects if the `Application` did not exist yet (`UseSkiaUi` runs before the App is created), and whenever MAUI raises `RequestedThemeChanged` or `SkUiLook.Current` is replaced. One subtree: [above](#a-tree-that-follows-the-app-theme). Looks that do not derive from `DefaultSkUiLook` get `LightSkUiColorScheme` / `DarkSkUiColorScheme`. Default `false`: apps that decide the scheme themselves keep doing so.
 
 - A scheme the app sets in `Current` while following stays until the next theme or look change (a change of the system accent or of the look's scheme leaves it); turn following off to keep one.
 - Controls read the scheme when they draw (above), so trees made before a switch follow it and keep the colors the app set. `AppThemeBinding` on the app's own colors keeps working as in MAUI.
@@ -125,7 +148,7 @@ card.SetColorScheme(new LightSkUiColorScheme { Accent = Colors.Purple }); // Cor
 
 Checked on devices (1 December 2026): Mac Catalyst on macOS 26 reads `#0088FF` / `#0091FF` (the default blue), an Android 37 emulator its wallpaper palette. Windows 11 (2 December 2026) reads the registry's `AccentDark1` / `AccentLight2`, and an accent change in Settings raises `Changed` on the UI thread; an OS light / dark switch moves the followed scheme both ways. Not yet checked: Android before 12, and the change notifications on Android and Mac Catalyst.
 
-The demo's color schemes page has a "Follow system theme" switch that turns on `FollowSystemTheme` and `UseSystemAccent` while the page shows (the demo otherwise pins a light theme), for checking both on a device without code changes.
+The demo's color schemes page switches the app theme under a card that follows it ("Dark app theme"), and has a "Follow system theme" switch that turns on `FollowSystemTheme` and `UseSystemAccent` while the page shows (the demo otherwise pins a light theme), for checking both on a device without code changes.
 
 ## Relationship to FR-12 and FR-18
 

@@ -77,6 +77,7 @@ public static class LeakScenarios
         new("GesturesMixed", Input, "Tap, double tap, long press, swipe, pan and pinch recognizers (drawn and Core); closed with a finger still down.", () => new GesturesRun()),
         new("AnimationsRunning", Rendering, "Render-thread animations (fade-in from 0, move, rotate, scale), a spinner; closed while they run; a node detached mid-animation.", () => new AnimationsRun()),
         new("ImageFadingIn", Rendering, "SkUiImage, SkUiImageButton and SkUiCoreImage with FadeAnimationEnabled (a long fade) over a long-lived loading placeholder: sources set once the page is drawn, so they fade in on the render thread; an image and a Core image removed mid-fade; closed while the others still fade.", () => new ImageFadeRun()),
+        new("TreesFollowingTheTheme", Rendering, "Cards on both layers that follow the app theme (SkUiThemeColorScheme: a long-lived pair of the app's own, and the look's): drawn, the theme switched and back (on a device), a token of a long-lived scheme changed in place, a card removed, one moved under another and one given a fixed scheme.", () => new ThemedTreesRun()),
         new("ShapedBordersReshaped", Rendering, "Equal ticket-shaped borders on both layers (each with its own stroke shape) sharing one outline and content clip; some resized, reshaped and given another stroke so they compute their own, some removed while the others keep the shared clip, a stroke shape edited while shown; shadowed so the silhouette is shared too.", () => new ShapedBordersRun()),
         new("SurfaceReplaced", Rendering, "A page replaces its GPU surface with a software one and back; the discarded surfaces are disconnected.", () => new SurfaceReplacedRun()),
         new("SurfaceRemovedFromLayout", Rendering, "GPU and software surfaces (a tapped button, a drawn entry, a native overlay, a running spinner) removed from a live MAUI Grid without disconnecting their handlers, as Grid.Clear or a native list's cell does, and new ones added in their place; the second time with a drawn entry focused (the platform's text input attached).", () => new SurfaceRemovedRun()),
@@ -5030,6 +5031,62 @@ public static class LeakScenarios
             if (states.ShownState is not null || states.ShownChild is not SkUiCoreVerticalStackLayout)
                 _problem ??= "the Core container did not end with its content after automatic changes";
             states.SetCurrentState(Loading);
+        }
+
+        public override string? CheckInteraction() => _problem;
+    }
+
+    private sealed class ThemedTreesRun : LeakScenarioRun
+    {
+        private static readonly LightSkUiColorScheme Light = new();
+        private static readonly DarkSkUiColorScheme Dark = new();
+        private static readonly SkUiThemeColorScheme Pair = new(Light, Dark);
+
+        private SkUiVerticalStackLayout? _stack;
+        private SkUiContentView? _card;
+        private SkUiContentView? _looks;
+        private SkUiCoreVerticalStackLayout? _coreCard;
+        private string? _problem;
+
+        public override View Build(LeakScenarioContext context)
+        {
+            _card = new SkUiContentView { Content = new SkUiButton { Text = "The app's pair", Command = LeakCommands.Shared }, ColorScheme = Pair };
+            _looks = new SkUiContentView { Content = new SkUiCheckBox { IsChecked = true }, ColorScheme = SkUiThemeColorScheme.Instance };
+            _coreCard = new SkUiCoreVerticalStackLayout().Add(new SkUiCoreSwitch().SetIsToggled(true)).Add(new SkUiCoreLabel().SetText("Core"));
+            _coreCard.SetColorScheme(Pair);
+            _stack = new SkUiVerticalStackLayout { Spacing = 8, Padding = new Thickness(12), Children = { _card, _looks, new SkUiCoreHost().SetContent(_coreCard) } };
+            return Root(_stack);
+        }
+
+        public override async Task InteractAsync(LeakScenarioContext context)
+        {
+            if (Application.Current is { } app) // a device: headless there is no application
+            {
+                var theme = app.UserAppTheme;
+                foreach (var (next, scheme) in new (AppTheme, SkUiColorScheme)[] { (AppTheme.Dark, Dark), (AppTheme.Light, Light) })
+                {
+                    app.UserAppTheme = next;
+                    await context.SettleAsync();
+                    if (!ReferenceEquals(scheme, _card!.EffectiveColorScheme) || !ReferenceEquals(scheme, _coreCard!.EffectiveColorScheme))
+                        _problem = $"a card did not follow the {next} theme";
+                }
+                app.UserAppTheme = theme;
+                await context.SettleAsync();
+            }
+            Light.Accent = Equals(Light.Accent, Colors.Teal) ? Colors.Navy : Colors.Teal;
+            await context.SettleAsync();
+            _stack!.Children.Remove(_card!);
+            context.TrackDetached(_card!, "removed card");
+            var moved = new SkUiContentView { ColorScheme = Pair };
+            _stack.Children.Remove(_looks!);
+            moved.Content = _looks!;
+            _stack.Children.Add(moved);
+            await context.SettleAsync();
+            _looks!.ColorScheme = Dark;
+            await context.SettleAsync();
+            if (!ReferenceEquals(Dark, _looks.EffectiveColorScheme))
+                _problem = "the card given a fixed scheme does not use it";
+            _card = null;
         }
 
         public override string? CheckInteraction() => _problem;
