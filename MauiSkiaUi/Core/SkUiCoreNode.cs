@@ -1289,7 +1289,10 @@ public partial class SkUiCoreNode : ISkUiCoreNode, INotifyPropertyChanged, ISkUi
         _paintOverlay?.Invoke(canvas);
         if (DrawsPressOverlay)
             SkUiLook.Current.DrawPressOverlay(canvas, new SkUiPressOverlayPaint(new SKRect(0, 0, (float)Frame.Width, (float)Frame.Height),
-                PressEffectCornerRadii, _pressEffect?.Visual ?? SkUiPressVisual.None, IsEnabled: true));
+                PressEffectCornerRadii, _pressEffect?.Visual ?? SkUiPressVisual.None, IsEnabled: true)
+            {
+                PressColor = PressColorOf(_pressEffect)
+            });
         if (_focusRingVisible)
             DrawFocusRing(canvas);
     }
@@ -1643,6 +1646,7 @@ public partial class SkUiCoreNode : ISkUiCoreNode, INotifyPropertyChanged, ISkUi
 
     private bool _showsPressEffect;
     private SkUiPressFeedback _pressFeedback;
+    private Color? _pressEffectColor;
     private SkUiPressAnimator? _pressEffect;
     private double _pressedScale = -1;
     private SkUiPressAnimator? _pressScaleEffect;
@@ -1818,6 +1822,34 @@ public partial class SkUiCoreNode : ISkUiCoreNode, INotifyPropertyChanged, ISkUi
         InvalidateRender(SkUiRenderDirty.Props);
         return this;
     }
+
+    /// <summary>
+    /// The color of the press feedback: a button's, an image button's or a chip's own, and that of <see cref="ShowsPressEffect"/>;
+    /// <c>null</c> (default): the look's. A rippling look draws the ripple in it; another one fades a tint of it in over the control with the press,
+    /// in place of fading or darkening a button's fill. Its own opacity is used as it is: a button draws it behind its text, an
+    /// image button or a card over the content, which an opaque color hides while pressed.
+    /// <see cref="SkUiPressFeedback.Fade"/> draws nothing over the content, so it does not use it.
+    /// </summary>
+    public Color? PressEffectColor
+    {
+        get => _pressEffectColor;
+        set => SetPressEffectColor(value);
+    }
+
+    /// <summary>Sets <see cref="PressEffectColor"/>.</summary>
+    public SkUiCoreNode SetPressEffectColor(Color? value)
+    {
+        if (SetProperty(ref _pressEffectColor, value, nameof(PressEffectColor)) && ShowsPressColor)
+            InvalidatePaint(); // a press that shows is drawn again
+        return this;
+    }
+
+    /// <summary>The color to draw <paramref name="press"/> in, for the look; <c>null</c>: the look's own, or nothing shows.</summary>
+    private protected SKColor? PressColorOf(SkUiPressAnimator? press) =>
+        _pressEffectColor is { } color && press is { IsShown: true } ? ToSkColor(color) : null;
+
+    /// <summary>Whether a press drawn in <see cref="PressEffectColor"/> shows now (also while it fades after the release).</summary>
+    internal virtual bool ShowsPressColor => DrawsPressOverlay && _pressEffect is { IsShown: true };
 
     /// <summary>Whether the look's press overlay is drawn over the node (<see cref="ShowsPressEffect"/> without the fade).</summary>
     private bool DrawsPressOverlay => _showsPressEffect && _pressFeedback == SkUiPressFeedback.Overlay;

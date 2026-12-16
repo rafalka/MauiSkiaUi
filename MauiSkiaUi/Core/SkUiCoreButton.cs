@@ -268,7 +268,8 @@ public class SkUiCoreButton : SkUiCoreLabel, SkUiButtonImageLayout.IText
             fill.Color, ToSkColor(BorderColor), (float)BorderWidth,
             _press?.Visual ?? SkUiPressVisual.None, enabled)
         {
-            FillPaint = fill.Gradient
+            FillPaint = fill.Gradient,
+            PressColor = PressColorOf(_press)
         });
     }
 
@@ -286,6 +287,12 @@ public class SkUiCoreButton : SkUiCoreLabel, SkUiButtonImageLayout.IText
 
     /// <summary>The press feedback now (for subclasses that draw their own chrome).</summary>
     private protected SkUiPressVisual PressVisual => _press?.Visual ?? SkUiPressVisual.None;
+
+    /// <summary>The press feedback's color now, as <see cref="PressVisual"/>; <c>null</c>: the look's.</summary>
+    private protected SKColor? PressColor => PressColorOf(_press);
+
+    /// <inheritdoc />
+    internal override bool ShowsPressColor => _press is { IsShown: true } || base.ShowsPressColor;
 
     /// <inheritdoc />
     internal override bool HasIntrinsicTap => true;

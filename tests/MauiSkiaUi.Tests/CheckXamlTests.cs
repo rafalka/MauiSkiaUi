@@ -543,6 +543,54 @@ public class CheckXamlTests
         }
     }
 
+    /// <summary>A swipe view's transition set for iOS and Android becomes one attribute; a ripple's color becomes the press color (1.22 B8).</summary>
+    [Fact]
+    public void FixConvertsSwipeTransitionsAndRippleColors()
+    {
+        const string page = """
+            <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+                         xmlns:sk="clr-namespace:MauiSkiaUi;assembly=MauiSkiaUi"
+                         xmlns:ios="clr-namespace:Microsoft.Maui.Controls.PlatformConfiguration.iOSSpecific;assembly=Microsoft.Maui.Controls"
+                         xmlns:android="clr-namespace:Microsoft.Maui.Controls.PlatformConfiguration.AndroidSpecific;assembly=Microsoft.Maui.Controls">
+              <sk:SkUiVerticalStackLayout>
+                <sk:SkUiSwipeView ios:SwipeView.SwipeTransitionMode="Drag" Threshold="80" android:SwipeView.SwipeTransitionMode="Reveal" />
+                <sk:SkUiSwipeView ios:SwipeView.SwipeTransitionMode="Reveal" android:SwipeView.SwipeTransitionMode="Reveal" />
+                <sk:SkUiSwipeView android:SwipeView.SwipeTransitionMode="Reveal" />
+                <sk:SkUiButton android:Button.RippleColor="Red" />
+                <sk:SkUiImageButton android:ImageButton.RippleColor="{StaticResource Ripple}" />
+              </sk:SkUiVerticalStackLayout>
+            </ContentPage>
+            """;
+        var project = Directory.CreateTempSubdirectory("skiaui-check-xaml");
+        try
+        {
+            var path = Path.Combine(project.FullName, "Page.xaml");
+            File.WriteAllText(path, page);
+            Assert.Equal(1, Run(project.FullName).ExitCode);
+            var (exitCode, output) = Run(project.FullName, "--fix");
+            Assert.Equal(0, exitCode);
+            Assert.Equal(7, output.Split('\n').Count(line => line.Contains("fixed:")));
+            Assert.Contains("drawn over the image", output);
+            var fixedXaml = File.ReadAllText(path);
+            Assert.Contains("""<sk:SkUiSwipeView SwipeTransitionMode="{OnPlatform iOS=Drag, MacCatalyst=Drag, Android=Reveal}" Threshold="80" />""", fixedXaml);
+            Assert.Contains("""<sk:SkUiSwipeView SwipeTransitionMode="{OnPlatform iOS=Reveal, MacCatalyst=Reveal, Android=Reveal}" />""", fixedXaml);
+            Assert.Contains("""<sk:SkUiSwipeView SwipeTransitionMode="{OnPlatform Android=Reveal}" />""", fixedXaml);
+            Assert.Contains("""<sk:SkUiButton PressEffectColor="{OnPlatform Android=Red}" />""", fixedXaml);
+            Assert.Contains("""<sk:SkUiImageButton PressEffectColor="{OnPlatform Android={StaticResource Ripple}}" />""", fixedXaml);
+
+            // The plain value where the platforms agree; what they disagree on stays per platform.
+            File.WriteAllText(path, page);
+            Run(project.FullName, "--fix", "--all-platforms");
+            fixedXaml = File.ReadAllText(path);
+            Assert.Contains("""<sk:SkUiSwipeView SwipeTransitionMode="{OnPlatform iOS=Drag, MacCatalyst=Drag, Android=Reveal}" Threshold="80" />""", fixedXaml);
+            Assert.Equal(2, fixedXaml.Split("""<sk:SkUiSwipeView SwipeTransitionMode="Reveal" />""").Length - 1);
+        }
+        finally
+        {
+            project.Delete(recursive: true);
+        }
+    }
+
     [Fact]
     public void FixAddsTheSelectionModeConverterToBindingsFromMauisSelectionMode()
     {

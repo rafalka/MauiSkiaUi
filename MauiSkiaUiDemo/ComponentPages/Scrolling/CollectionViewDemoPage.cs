@@ -72,6 +72,7 @@ public sealed class CollectionViewDemoPage : ComponentDemoPage
         Toggle(nameof(SkUiCollectionView.IsMousePullEnabled), false, value => _skia.IsMousePullEnabled = value, () => _skia.IsMousePullEnabled);
         Toggle(nameof(SkUiCollectionView.KeepSelectionVisible), false, value => _skia.KeepSelectionVisible = value, () => _skia.KeepSelectionVisible);
         Toggle(nameof(SkUiCollectionView.ShowsItemPressEffect), false, value => _skia.ShowsItemPressEffect = value, () => _skia.ShowsItemPressEffect);
+        PressColorChoice(value => _skia.ItemPressEffectColor = value, () => _skia.ItemPressEffectColor, nameof(SkUiCollectionView.ItemPressEffectColor));
         Number(nameof(SkUiCollectionView.ItemSpacing), 0, 16, 0,
             value => { _skia.ItemSpacing = value; ((LinearItemsLayout)_native.ItemsLayout).ItemSpacing = value; },
             () => _skia.ItemSpacing, () => ((LinearItemsLayout)_native.ItemsLayout).ItemSpacing);

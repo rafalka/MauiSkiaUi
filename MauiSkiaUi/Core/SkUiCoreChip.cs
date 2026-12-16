@@ -241,7 +241,7 @@ public class SkUiCoreChip : SkUiCoreButton, ISkUiKeyHandler
             ? new Color(fill.Color.Red / 255f, fill.Color.Green / 255f, fill.Color.Blue / 255f, fill.Color.Alpha / 255f)
             : null;
         ChipChrome.Draw(canvas, ChromeState, (float)Frame.Width, (float)Frame.Height, Padding, CornerRadii, background, _selectedColor, _strokeColor,
-            TextColor, _badgeColor, _badgeTextColor, PressVisual, PressPosition, IsPressed, IsInteractionEnabled);
+            TextColor, _badgeColor, _badgeTextColor, PressVisual, PressColor, PressPosition, IsPressed, IsInteractionEnabled);
     }
 
     /// <inheritdoc />

@@ -183,6 +183,44 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
         InvalidateRender(SkUiRenderDirty.Props);
     }
 
+    /// <summary>Bindable <see cref="PressEffectColor"/>.</summary>
+    public static readonly BindableProperty PressEffectColorProperty = BindableProperty.Create(nameof(PressEffectColor), typeof(Color), BindableDeclaringType, null,
+        propertyChanged: (view, _, _) => ((SkUiView)view).OnPressEffectColorChanged());
+
+    /// <summary>
+    /// The color of the press feedback: a button's, an image button's or a chip's own, and that of <see cref="ShowsPressEffect"/>;
+    /// <c>null</c> (default): the look's. A rippling look draws the ripple in it; another one fades a tint of it in over the control with the press,
+    /// in place of fading or darkening a button's fill. Its own opacity is used as it is: a button draws it behind its text, an
+    /// image button, a card or a list item over the content, which an opaque color hides while pressed.
+    /// <see cref="SkUiPressFeedback.Fade"/> draws nothing over the content, so it does not use it.
+    /// </summary>
+    // Read from the store, and only while a press shows: no field for it on every view.
+    public Color? PressEffectColor { get => (Color?)GetValue(PressEffectColorProperty); set => SetValue(PressEffectColorProperty, value); }
+
+    /// <summary>Sets <see cref="PressEffectColor"/> (same as the property setter; <c>null</c>: the look's).</summary>
+    public SkUiView SetPressEffectColor(Color? value)
+    {
+        PressEffectColor = value;
+        return this;
+    }
+
+    /// <summary>The press color drawn: <see cref="PressEffectColor"/>; a list's item containers take the list's.</summary>
+    internal virtual Color? DrawnPressEffectColor => PressEffectColor;
+
+    /// <summary>The color to draw <paramref name="press"/> in, for the look; <c>null</c>: the look's own, or nothing shows.</summary>
+    private protected SKColor? PressColorOf(SkUiPressAnimator? press) =>
+        press is { IsShown: true } && DrawnPressEffectColor is { } color ? ToSkColor(color) : null;
+
+    /// <summary>Whether a press drawn in <see cref="PressEffectColor"/> shows now (also while it fades after the release).</summary>
+    internal virtual bool ShowsPressColor => DrawsPressOverlay && _pressEffect is { IsShown: true };
+
+    /// <summary>The press color changed: a press that shows is drawn again.</summary>
+    internal void OnPressEffectColorChanged()
+    {
+        if (ShowsPressColor)
+            InvalidatePaint();
+    }
+
     /// <summary>Bindable <see cref="HitSlop"/>.</summary>
     public static readonly BindableProperty HitSlopProperty = BindableProperty.Create(nameof(HitSlop), typeof(Thickness), BindableDeclaringType, default(Thickness),
         validateValue: SkUiValidate.ThicknessValue, propertyChanged: (view, _, value) => ((SkUiView)view).OnHitSlopChanged((Thickness)value, ((SkUiView)view)._minimumTouchTargetSize));
@@ -1595,7 +1633,10 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
         _paintOverlay?.Invoke(canvas);
         if (DrawsPressOverlay)
             SkUiLook.Current.DrawPressOverlay(canvas, new SkUiPressOverlayPaint(new SKRect(0, 0, (float)Width, (float)Height),
-                PressEffectCornerRadii, _pressEffect?.Visual ?? SkUiPressVisual.None, IsEnabled: true)); // a disabled view is not pressed; no veil
+                PressEffectCornerRadii, _pressEffect?.Visual ?? SkUiPressVisual.None, IsEnabled: true) // a disabled view is not pressed; no veil
+            {
+                PressColor = PressColorOf(_pressEffect)
+            });
         if (_focusRingVisible)
             DrawFocusRing(canvas);
     }

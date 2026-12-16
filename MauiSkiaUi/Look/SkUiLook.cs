@@ -1039,7 +1039,7 @@ public partial class SkUiLook
     }
 
     /// <summary>
-    /// Default chip: the fill and outline in its rounded shape, a dim of the foreground while pressed, a check, a pill for the
+    /// Default chip: the fill and outline in its rounded shape, a dim of the foreground (or <see cref="SkUiChipPaint.PressColor"/>) while pressed, a check, a pill for the
     /// badge and an ×.
     /// </summary>
     protected virtual void DrawChipCore(SKCanvas canvas, SkUiChipPaint chip)
@@ -1052,7 +1052,9 @@ public partial class SkUiLook
         paint.IsAntialias = true;
         if (chip.Press.Pressed > 0)
         {
-            paint.Color = chip.Foreground.WithAlpha((byte)(chip.Foreground.Alpha * 0.12f * Math.Clamp(chip.Press.Pressed, 0, 1)));
+            var pressed = Math.Clamp(chip.Press.Pressed, 0, 1);
+            paint.Color = chip.PressColor is { } press ? press.WithAlpha((byte)(press.Alpha * pressed))
+                : chip.Foreground.WithAlpha((byte)(chip.Foreground.Alpha * 0.12f * pressed));
             DrawRoundedBox(canvas, bounds, chip.CornerRadii, paint.Color, SKColors.Transparent, 0);
         }
         paint.Style = SKPaintStyle.Stroke;

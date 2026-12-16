@@ -468,12 +468,13 @@ public partial class DefaultSkUiLook : SkUiLook
     /// <remarks>
     /// The <see cref="SkUiPressEffect.Dim"/> press fades a dark or colored fill by a quarter. A light or see-through fill would
     /// barely change that way (white fades to the white page under it), so it darkens instead, under the tint
-    /// <see cref="DrawPressOverlayCore"/> gives pressed content.
+    /// <see cref="DrawPressOverlayCore"/> gives pressed content. With a <see cref="SkUiButtonPaint.PressColor"/> the fill stays and a
+    /// tint of that color goes over it.
     /// </remarks>
     protected override void DrawButtonCore(SKCanvas canvas, SkUiButtonPaint button)
     {
         var pressed = EffectivePressEffect == SkUiPressEffect.Dim ? button.Press.Pressed : 0;
-        var darkens = pressed > 0 && FadesUnseen(button.Fill);
+        var darkens = pressed > 0 && (button.PressColor is not null || FadesUnseen(button.Fill));
         var dim = pressed > 0 && !darkens ? 1 - 0.25f * pressed : 1;
         if (button.FillPaint is { } gradient)
         {
@@ -500,21 +501,26 @@ public partial class DefaultSkUiLook : SkUiLook
             canvas.Restore();
         }
         if (darkens)
-            DrawPressTint(canvas, button.Bounds, button.CornerRadii, (byte)(PressTintAlpha * pressed));
+            DrawPressTint(canvas, button.Bounds, button.CornerRadii, button.PressColor ?? PressTint, pressed);
         if (EffectivePressEffect == SkUiPressEffect.Ripple && button.IsEnabled)
-            DrawRipple(canvas, button.Bounds, button.CornerRadii, button.Press, RippleColor(button.Fill));
+            DrawRipple(canvas, button.Bounds, button.CornerRadii, button.Press, button.PressColor ?? RippleColor(button.Fill));
     }
 
-    /// <summary>The opacity of the dark tint over pressed content and light buttons (of 255).</summary>
-    private const int PressTintAlpha = 48;
+    /// <summary>The dark tint over pressed content and light buttons, and the ripple over content.</summary>
+    private static readonly SKColor PressTint = new(0, 0, 0, 48), ContentRipple = new(0, 0, 0, 56);
+
+    /// <summary>The veil over a disabled image button.</summary>
+    private static readonly SKColor DisabledVeil = new(0, 0, 0, 96);
 
     /// <summary>Whether fading <paramref name="fill"/> would hardly show: a light color, or one mostly see-through.</summary>
     private static bool FadesUnseen(SKColor fill) =>
         fill.Alpha < 128 || 0.299f * fill.Red + 0.587f * fill.Green + 0.114f * fill.Blue > 160;
 
-    private void DrawPressTint(SKCanvas canvas, SKRect bounds, CornerRadius radii, byte alpha)
+    /// <summary>Fills the rounded shape with <paramref name="color"/>, as far as it is pressed (0–1).</summary>
+    private void DrawPressTint(SKCanvas canvas, SKRect bounds, CornerRadius radii, SKColor color, float pressed)
     {
-        var paint = Paint(new SKColor(0, 0, 0, alpha));
+        // A press easing may overshoot 1: an opaque color stays opaque.
+        var paint = Paint(color.WithAlpha((byte)Math.Min(byte.MaxValue, color.Alpha * pressed)));
         if (IsUniformCornerRadius(radii) && radii.TopLeft <= 0)
         {
             canvas.DrawRect(bounds, paint);
@@ -1444,11 +1450,12 @@ public partial class DefaultSkUiLook : SkUiLook
     protected override void DrawPressOverlayCore(SKCanvas canvas, SkUiPressOverlayPaint overlay)
     {
         // Over arbitrary content (images, cards): a dark tint or a dark ripple shows on light and mid-tone content alike.
-        var alpha = !overlay.IsEnabled ? 96 : EffectivePressEffect == SkUiPressEffect.Dim ? PressTintAlpha * overlay.Press.Pressed : 0;
-        if (alpha > 0)
-            DrawPressTint(canvas, overlay.Bounds, overlay.CornerRadii, (byte)alpha);
-        if (EffectivePressEffect == SkUiPressEffect.Ripple && overlay.IsEnabled)
-            DrawRipple(canvas, overlay.Bounds, overlay.CornerRadii, overlay.Press, new SKColor(0, 0, 0, 56));
+        if (!overlay.IsEnabled)
+            DrawPressTint(canvas, overlay.Bounds, overlay.CornerRadii, DisabledVeil, 1);
+        else if (EffectivePressEffect == SkUiPressEffect.Ripple)
+            DrawRipple(canvas, overlay.Bounds, overlay.CornerRadii, overlay.Press, overlay.PressColor ?? ContentRipple);
+        else if (EffectivePressEffect == SkUiPressEffect.Dim && overlay.Press.Pressed > 0)
+            DrawPressTint(canvas, overlay.Bounds, overlay.CornerRadii, overlay.PressColor ?? PressTint, overlay.Press.Pressed);
     }
 
     /// <inheritdoc />
@@ -1792,7 +1799,7 @@ public partial class DefaultSkUiLook : SkUiLook
                 Math.Max(SKPoint.Distance(origin, new SKPoint(bounds.Left, bounds.Top)), SKPoint.Distance(origin, new SKPoint(bounds.Right, bounds.Top))),
                 Math.Max(SKPoint.Distance(origin, new SKPoint(bounds.Left, bounds.Bottom)), SKPoint.Distance(origin, new SKPoint(bounds.Right, bounds.Bottom))));
             var radius = reach * (0.1f + 0.9f * press.Ripple);
-            canvas.DrawCircle(origin, radius, Paint(color.WithAlpha((byte)(color.Alpha * (1 - press.RippleFade)))));
+            canvas.DrawCircle(origin, radius, Paint(color.WithAlpha((byte)Math.Min(byte.MaxValue, color.Alpha * (1 - press.RippleFade)))));
         }
         canvas.RestoreToCount(save);
     }

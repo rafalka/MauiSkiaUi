@@ -268,6 +268,12 @@ public class SkUiButton : SkUiLabel, SkUiButtonImageLayout.IText
     /// <summary>The press feedback now (for subclasses that draw their own chrome).</summary>
     private protected SkUiPressVisual PressVisual => _press?.Visual ?? SkUiPressVisual.None;
 
+    /// <summary>The press feedback's color now, as <see cref="PressVisual"/>; <c>null</c>: the look's.</summary>
+    private protected SKColor? PressColor => PressColorOf(_press);
+
+    /// <inheritdoc />
+    internal override bool ShowsPressColor => _press is { IsShown: true } || base.ShowsPressColor;
+
     /// <inheritdoc />
     protected override bool HandlesTap => true;
     /// <inheritdoc />
@@ -331,7 +337,8 @@ public class SkUiButton : SkUiLabel, SkUiButtonImageLayout.IText
         SkUiLook.Current.DrawButton(canvas, new SkUiButtonPaint(new SKRect(0, 0, (float)Width, (float)Height), CornerRadii,
             fill.Color, ToSkColor(BorderColor), (float)BorderWidth, _press?.Visual ?? SkUiPressVisual.None, enabled)
         {
-            FillPaint = fill.Gradient
+            FillPaint = fill.Gradient,
+            PressColor = PressColorOf(_press)
         });
     }
 

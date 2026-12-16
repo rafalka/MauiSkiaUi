@@ -808,7 +808,7 @@ internal sealed class SkUiPickerModel
             // The token takes no press of its own (a tap on it opens the list, as on the field); only its × shows one.
             var pressAt = new Point(_pressOrigin.X - bounds.Left, _pressOrigin.Y - bounds.Top);
             var chip = chrome.Paint(TokenState(box.IsRemovable), bounds.Width, bounds.Height, padding, radii, null, null, null, textColor, null,
-                SkUiPressVisual.None, pressAt, fieldPressed, IsEnabled, out _);
+                SkUiPressVisual.None, pressColor: null, pressAt, fieldPressed, IsEnabled, out _);
             chip = chip with
             {
                 Bounds = Offset(chip.Bounds, bounds.Left, bounds.Top), RemoveBounds = Offset(chip.RemoveBounds, bounds.Left, bounds.Top)

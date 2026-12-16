@@ -1,4 +1,5 @@
 using MauiSkiaUi;
+using AndroidButton = Microsoft.Maui.Controls.PlatformConfiguration.AndroidSpecific.Button;
 
 namespace MauiSkiaUiDemo;
 
@@ -117,6 +118,12 @@ public sealed class ButtonDemoPage : ComponentDemoPage
             name => skia.DisabledFillColor = DisabledFill(name), () => DisabledFillName(skia.DisabledFillColor));
         // SkiaUi only: the pressed button shrinks (-1: the look's, set on the Look & colors page; MAUI's Button has none).
         PressedScaleChoice(value => skia.PressedScale = value, () => skia.PressedScale);
+        // The ripple's or the tint's color (Look & colors page: Press effect); MAUI's, on Android only, is a platform-specific.
+        PressColorChoice(value =>
+        {
+            skia.PressEffectColor = value;
+            AndroidButton.SetRippleColor(native, value);
+        }, () => skia.PressEffectColor);
         Toggle(nameof(Command.CanExecute), true, value => { canExecute = value; skiaCommand.ChangeCanExecute(); nativeCommand.ChangeCanExecute(); }, () => skia.Command.CanExecute(null), () => native.Command.CanExecute(null));
         OnReset(() => { skiaClicks = nativeClicks = 0; skiaPress = nativePress = ""; Counts(); });
     }

@@ -290,6 +290,8 @@ public partial class SkUiCollectionView
         // spill over the neighbors, which are drawn after it.
         private protected override bool DefaultClipToBounds => owner._clipItems;
 
+        internal override Color? DrawnPressEffectColor => owner.ItemPressEffectColor;
+
         public bool IsSelected
         {
             get => _selected;
