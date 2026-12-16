@@ -43,6 +43,8 @@ A label measured at one width and drawn at a wider one reuses its lines when not
 
 **Direction:** effective `FlowDirection` RTL (explicit on the label or inherited from any ancestor) makes paragraphs RTL. `FlowDirection="LeftToRight"` forces LTR. The default (`MatchParent` under an LTR parent) lets the first strong character decide, like Android's `firstStrong`. `HorizontalTextAlignment` `Start` / `End` follow the resolved paragraph direction, so `Start` is the right edge for RTL text.
 
+`Padding` swaps sides in an RTL layout: `Padding.Left` is then on the right, as on MAUI's Android and iOS labels since .NET 10 SR6, on both layers. Only the effective `FlowDirection` decides this, not the text: Hebrew text in an LTR layout, or a Core label's `TextDirection`, leaves the padding where it is. [Buttons](SkUiButton.md) and chips keep `Padding.Left` on the left, as MAUI's buttons do.
+
 
 ## Shrink to fit
 
