@@ -190,6 +190,8 @@ public abstract class SkUiCoreStepperBase : SkUiCoreNode, ISkUiFontElement, ISkU
     {
         base.OnIsEnabledChanged();
         Model.IsEnabled = IsEnabled;
+        if (!IsEnabled)
+            Model.Release();
     }
 
     /// <inheritdoc />

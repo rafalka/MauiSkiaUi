@@ -239,6 +239,8 @@ public abstract class SkUiStepperBase : SkUiView, ISkUiFontElement, ISkUiStepper
         {
             case nameof(IsEnabled):
                 Model.IsEnabled = IsEnabled;
+                if (!IsEnabled)
+                    Model.Release();
                 InvalidatePaint();
                 break;
             case nameof(IsPointerOver):

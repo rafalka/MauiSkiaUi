@@ -179,4 +179,68 @@ public class StepRepeatTests
         Assert.False(entry.IsEnabled);
         Assert.False(timer.IsRunning);
     }
+
+    [Theory]
+    [InlineData(false, 0)]
+    [InlineData(false, 1)]
+    [InlineData(true, 0)]
+    [InlineData(true, 1)]
+    public void AStepperDisabledByItsValueHandlerEndsTheRepeat(bool core, int repeats)
+    {
+        using var timer = new RepeatTimer();
+        var (root, plus, value) = Stepper(core);
+        var child = ((SkUiVerticalStackLayout)root).Children[0];
+        Action<bool> enable;
+        if (core)
+        {
+            var stepper = (SkUiCoreStepper)((SkUiCoreHost)child).Content!;
+            stepper.ValueChanged += (_, _) => stepper.SetIsEnabled(stepper.Value <= repeats);
+            enable = enabled => stepper.SetIsEnabled(enabled);
+        }
+        else
+        {
+            var stepper = (SkUiStepper)child;
+            stepper.ValueChanged += (_, _) => stepper.IsEnabled = stepper.Value <= repeats;
+            enable = enabled => stepper.IsEnabled = enabled;
+        }
+        Press(root, plus);
+        timer.Fire(repeats);
+        Assert.Equal(repeats + 1, value());
+        Assert.False(timer.IsRunning);
+        // The hold is over: enabled again with the button still down, it does not go on.
+        enable(true);
+        timer.Fire(3);
+        Assert.Equal(repeats + 1, value());
+    }
+
+    [Fact]
+    public void AStepperDisabledDuringAHoldLosesItsPressedLook()
+    {
+        SkUiStepperPaint? drawn = null;
+        WithLook(new PacedLook(100, 25) { StepperPainter = (_, paint) => drawn = paint }, () =>
+        {
+            using var timer = new RepeatTimer();
+            var stepper = new SkUiStepper { Maximum = 1000 };
+            stepper.ValueChanged += (_, _) => stepper.IsEnabled = stepper.Value < 2;
+            // In a layout, as on a page: disabling a surface's root would cancel its pointers anyway.
+            var root = new SkUiVerticalStackLayout { Children = { stepper } };
+            using var surface = new SkUiTestSurface(root, 300, 60);
+            surface.Frame(0);
+            Press(root, new Point(225, 10));
+            Finish(0);
+            Assert.Equal(1f, drawn!.Value.IncrementPressed);
+            // The repeat disables it, the button still down.
+            timer.Fire();
+            Finish(2000);
+            Assert.Equal((2d, 0f), (stepper.Value, drawn!.Value.IncrementPressed));
+
+            // Runs the press or release transition to its end and draws.
+            void Finish(double fromMs)
+            {
+                root.AnimationClock.Tick(TimeSpan.FromMilliseconds(fromMs));
+                root.AnimationClock.Tick(TimeSpan.FromMilliseconds(fromMs + 1000));
+                surface.Frame(fromMs + 1000);
+            }
+        });
+    }
 }
