@@ -48,7 +48,7 @@ internal sealed class SkUiAutoCompleteSheet(ISkUiAutoCompleteOwner owner, Action
             return false;
         _root = root;
         SkUiSheet sheet;
-        using (SkUiLookScope.Enter(owner.Node))
+        using (SkUiPopupParts.EnterOpener(owner.Node))
             sheet = _sheet = Build(text, style);
         sheet.Closed += OnClosed;
         root.SurfaceOverlay.Add(sheet);
@@ -133,7 +133,7 @@ internal sealed class SkUiAutoCompleteSheet(ISkUiAutoCompleteOwner owner, Action
         if (_list is not { } old || old.Parent is not SkUiGrid content)
             return;
         SkUiAutoCompletePopup list;
-        using (SkUiLookScope.Enter(content)) // what the sheet opened with
+        using (SkUiPopupParts.EnterOpener(content)) // what the sheet opened with
             list = _list = NewList();
         content.Remove(old);
         old.Release();

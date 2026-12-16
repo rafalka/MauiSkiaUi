@@ -740,7 +740,8 @@ public sealed class SkUiViewHandler : ViewHandler<SkUiView, PlatformView>
     protected override void ConnectHandler(PlatformView platformView)
     {
         base.ConnectHandler(platformView);
-        SkUiColorScheme.EnsureFollowingSystemTheme(); // the Application may not have existed when FollowSystemTheme was set
+        SkUiColorScheme.EnsureFollowingSystemTheme(); // the Application may not have existed when FollowSystemTheme or a tree's pair was set
+        VirtualView.CatchUpWithTheme();
         var focus = VirtualView.FocusManager;
         focus.RequestNativeFocus = RequestNativeFocus;
         focus.ReleaseNativeFocus = ReleaseNativeFocus;
@@ -791,6 +792,7 @@ public sealed class SkUiViewHandler : ViewHandler<SkUiView, PlatformView>
         SkUiLook.CurrentChanged += OnLookChanged;
         SkUiColorScheme.CurrentChanged += OnLookChanged;
         SkUiColorScheme.CurrentTokenChanged += OnLookChanged;
+        SkUiColorScheme.TreeThemeChanged += OnTreeThemeChanged;
         SkUiFontScaling.Changed += OnLookChanged;
         SkUiTextOptions.Changed += OnLookChanged;
         SkUiStrings.CurrentChanged += OnStringsChanged;
@@ -850,6 +852,7 @@ public sealed class SkUiViewHandler : ViewHandler<SkUiView, PlatformView>
         SkUiLook.CurrentChanged -= OnLookChanged;
         SkUiColorScheme.CurrentChanged -= OnLookChanged;
         SkUiColorScheme.CurrentTokenChanged -= OnLookChanged;
+        SkUiColorScheme.TreeThemeChanged -= OnTreeThemeChanged;
         SkUiFontScaling.Changed -= OnLookChanged;
         SkUiTextOptions.Changed -= OnLookChanged;
         SkUiStrings.CurrentChanged -= OnStringsChanged;
@@ -1110,6 +1113,19 @@ public sealed class SkUiViewHandler : ViewHandler<SkUiView, PlatformView>
         }
         Rendering.SkUiRenderInvalidation.MarkLookChanged(root);
         ((IView)root).InvalidateMeasure();
+    }
+
+    /// <summary>The theme changed: the trees that follow it (<see cref="SkUiThemeColorScheme"/>) are laid out and drawn again.</summary>
+    private void OnTreeThemeChanged(object? sender, EventArgs args)
+    {
+        if (ConnectedView is not { } root)
+            return;
+        if (root.Dispatcher.IsDispatchRequired)
+        {
+            root.Dispatcher.Dispatch(() => OnTreeThemeChanged(sender, args));
+            return;
+        }
+        Rendering.SkUiRenderInvalidation.MarkThemeChanged(root);
     }
 
     /// <summary>SkiaUi's texts changed (<see cref="SkUiStrings"/>): what screen readers read is built again.</summary>

@@ -83,7 +83,7 @@ internal sealed class SkUiAutoCompleteDropdown(ISkUiAutoCompleteOwner owner)
             return false;
         _root = root;
         SkUiAutoCompletePopup popup;
-        using (SkUiLookScope.Enter(owner.Node))
+        using (SkUiPopupParts.EnterOpener(owner.Node))
             popup = _popup = new SkUiAutoCompletePopup(owner.RowStyle, owner.ItemTemplate, owner.HighlightsMatch, owner.IsRightToLeft, owner.Choose);
         popup.Show(suggestions);
         var presenter = owner.PopupPresenter;
@@ -102,7 +102,7 @@ internal sealed class SkUiAutoCompleteDropdown(ISkUiAutoCompleteOwner owner)
         else
         {
             SkUiPopupRequest request;
-            using (SkUiLookScope.Enter(popup))
+            using (SkUiPopupParts.EnterOpener(popup))
             {
                 request = _request = new SkUiPopupRequest(anchor, root, popup, Layout(root, popup, inWindow: true)) { IsAnimated = !SkUiMotion.IsMotionReduced };
                 request.CornerRadius = request.Look.GetPopupCornerRadius(SkUiPopupPlacement.Anchored);

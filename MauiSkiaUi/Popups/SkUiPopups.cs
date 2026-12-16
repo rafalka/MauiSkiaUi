@@ -42,7 +42,7 @@ public static class SkUiPopups
             return false;
         SkUiPopupRequest request;
         SkUiPopupLayout layout;
-        using (SkUiLookScope.Enter(anchor))
+        using (SkUiPopupParts.EnterOpener(anchor))
             (request, layout) = CreateContentRequest(anchor, surfaceRoot, content, preferredSize);
         var look = request.Look;
         request.AvailableAreaChanged = () =>

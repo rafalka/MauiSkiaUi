@@ -5,8 +5,9 @@ namespace MauiSkiaUiDemo;
 
 /// <summary>
 /// Color schemes per tree (<see cref="SkUiView.ColorScheme"/>, <see cref="SkUiCoreNode.ColorScheme"/>): a dark page holding a
-/// light card and a Core card, each control taking its colors from the nearest scheme. The editors pick each part's scheme
-/// (the app's clears it) and change the light scheme's accent in place, which redraws the page with it. Each part's pickers (and the
+/// card that follows the app theme (<see cref="SkUiThemeColorScheme"/>) and a Core card, each control taking its colors from the
+/// nearest scheme. The editors pick each part's scheme (the app's clears it), switch the app theme ("Dark app theme", while the page
+/// shows) and change the light scheme's accent in place, which redraws the page with it. Each part's pickers (and the
 /// autocomplete) open their popup in its scheme, with the app's presenter or in a sheet. The page scrolls in
 /// the preview area, which the splitter sizes. "Follow system theme" turns on <see cref="SkUiColorScheme.FollowSystemTheme"/>
 /// and <see cref="SkUiColorScheme.UseSystemAccent"/> while the page shows, for checking both on devices.
@@ -16,39 +17,44 @@ public sealed class ColorSchemesDemoPage : ComponentDemoPage
     private const string Dark = "Dark";
     private const string Light = "Light";
     private const string Brand = "Brand";
+    private const string ThemeScheme = "Follows theme";
     private const string AppScheme = "App's";
     private const string PageScheme = "Page scheme";
     private const string CardScheme = "Card scheme";
     private const string CoreCardScheme = "Core card scheme";
     private const string CardAccent = "Card accent";
+    private const string DarkTheme = "Dark app theme";
     private const string FollowSystem = "Follow system theme";
     private const string Popups = "Popups";
     private const string AppPresenter = "App's presenter";
     private const string SheetPresenter = "Sheet";
 
-    private static readonly string[] Schemes = [Dark, Light, Brand, AppScheme];
+    private static readonly string[] Schemes = [Dark, Light, ThemeScheme, Brand, AppScheme];
     private static readonly string[] Cities = ["Amsterdam", "Athens", "Berlin", "Bern", "Brussels", "Copenhagen", "Dublin", "Helsinki", "Lisbon", "Ljubljana", "London", "Madrid",
         "Oslo", "Paris", "Prague", "Riga", "Rome", "Sofia", "Stockholm", "Tallinn", "Vienna", "Vilnius", "Warsaw", "Zagreb"];
 
     private readonly SkUiColorScheme _light = Scheme(isDark: false);
     private readonly SkUiColorScheme _dark = Scheme(isDark: true);
     private readonly SkUiColorScheme _brand = new LightSkUiColorScheme { Accent = Color.FromArgb("#6750A4"), DefaultBackground = Color.FromArgb("#F3EDF7") };
+    private readonly SkUiThemeColorScheme _themed;
     private readonly SkUiBorder _card;
     private readonly SkUiCoreBorder _coreCard;
     private readonly List<SkUiPickerBase> _pickers = [];
     private readonly List<SkUiCorePickerBase> _corePickers = [];
     private bool _popupsInSheet;
     private string _pageScheme = Dark;
-    private string _cardScheme = Light;
+    private string _cardScheme = ThemeScheme;
     private string _coreCardScheme = Brand;
     private bool _followSystem; // the toggle
+    private bool _darkTheme; // the toggle
     private SkUiColorScheme? _beforeFollowing; // the app's scheme while following is on, put back when it goes off
 
     public ColorSchemesDemoPage() : base("Color schemes per tree", new SkUiScrollView(), native: null, widthRange: (280, 480, 360), heightRange: (300, 1200, 600), height: PreviewHeight.Fill)
     {
+        _themed = new SkUiThemeColorScheme(_light, _dark);
         var page = new SkUiBorder { Padding = new Thickness(16), StrokeThickness = 0 };
         ((SkUiScrollView)SkiaControl).Content = page;
-        _card = new SkUiBorder { Padding = new Thickness(12), StrokeThickness = 1, CornerRadius = 12, Content = Controls("A light card") };
+        _card = new SkUiBorder { Padding = new Thickness(12), StrokeThickness = 1, CornerRadius = 12, Content = Controls("A card that follows the theme") };
         _coreCard = new SkUiCoreBorder().SetCornerRadius(12).SetStrokeThickness(1).SetContent(CoreControls());
         _coreCard.SetPadding(new Thickness(12));
         page.Content = new SkUiVerticalStackLayout
@@ -59,17 +65,24 @@ public sealed class ColorSchemesDemoPage : ComponentDemoPage
 
         DocumentTypes(typeof(SkUiColorScheme), typeof(SkUiCoreNode));
         Choice(PageScheme, Schemes, Dark, value => { _pageScheme = value; Apply(); }, () => _pageScheme);
-        Choice(CardScheme, Schemes, Light, value => { _cardScheme = value; Apply(); }, () => _cardScheme);
+        Choice(CardScheme, Schemes, ThemeScheme, value => { _cardScheme = value; Apply(); }, () => _cardScheme);
         Choice(CoreCardScheme, Schemes, Brand, value => { _coreCardScheme = value; Apply(); }, () => _coreCardScheme);
         Choice(Popups, [AppPresenter, SheetPresenter], AppPresenter, value => ShowPopupsInSheet(value == SheetPresenter), () => _popupsInSheet ? SheetPresenter : AppPresenter);
         ColorEditor(CardAccent, _light.Accent, value => _light.Accent = value, () => _light.Accent);
         OnReset(() => _light.Accent = Scheme(isDark: false).Accent);
+        Toggle(DarkTheme, false, value =>
+        {
+            _darkTheme = value;
+            ApplyAppTheme();
+        }, () => _darkTheme);
         Toggle(FollowSystem, false, value =>
         {
             _followSystem = value;
             SetFollowing(value);
         }, () => _followSystem);
         SkUiColorScheme.CurrentChanged += OnCurrentSchemeChanged; // weak: the page needs no unsubscribe
+        if (Application.Current is { } app)
+            app.RequestedThemeChanged += (_, _) => Apply(); // weak too: the parts' own backgrounds
         Apply();
     }
 
@@ -84,7 +97,7 @@ public sealed class ColorSchemesDemoPage : ComponentDemoPage
         if (on)
         {
             _beforeFollowing = SkUiColorScheme.Current;
-            SetAppTheme(AppTheme.Unspecified);
+            ApplyAppTheme(following: true);
             // The accent first, so following applies the system accent with its first scheme (one switch, not two).
             SkUiColorScheme.UseSystemAccent = true;
             SkUiColorScheme.FollowSystemTheme = true;
@@ -94,7 +107,7 @@ public sealed class ColorSchemesDemoPage : ComponentDemoPage
             // Following off first, so dropping the accent does not apply the followed scheme once more.
             SkUiColorScheme.FollowSystemTheme = false;
             SkUiColorScheme.UseSystemAccent = false;
-            SetAppTheme(AppTheme.Light);
+            ApplyAppTheme(following: false);
             if (_beforeFollowing is not null)
                 SkUiColorScheme.Current = _beforeFollowing;
             _beforeFollowing = null;
@@ -102,10 +115,13 @@ public sealed class ColorSchemesDemoPage : ComponentDemoPage
         ReportSchemes();
     }
 
-    private static void SetAppTheme(AppTheme theme)
+    private void ApplyAppTheme() => ApplyAppTheme(SkUiColorScheme.FollowSystemTheme);
+
+    /// <summary>Dark by the toggle, else the OS theme while following it, else the light one the demo pins.</summary>
+    private void ApplyAppTheme(bool following)
     {
         if (Application.Current is { } app)
-            app.UserAppTheme = theme;
+            app.UserAppTheme = _darkTheme ? AppTheme.Dark : following ? AppTheme.Unspecified : AppTheme.Light;
     }
 
     /// <summary>A theme or accent change replaced the app's scheme: the parts on <c>App's</c> take its backgrounds.</summary>
@@ -131,7 +147,11 @@ public sealed class ColorSchemesDemoPage : ComponentDemoPage
     protected override void OnNavigatedFrom(NavigatedFromEventArgs args)
     {
         if (args.NavigationType != NavigationType.Push || args.DestinationPage is ComponentDemoPage)
+        {
             SetFollowing(false);
+            if (_darkTheme && Application.Current is { } app)
+                app.UserAppTheme = AppTheme.Light;
+        }
         base.OnNavigatedFrom(args);
     }
 
@@ -140,6 +160,8 @@ public sealed class ColorSchemesDemoPage : ComponentDemoPage
         base.OnNavigatedTo(args);
         if (_followSystem)
             SetFollowing(true);
+        if (_darkTheme)
+            ApplyAppTheme();
     }
 
     /// <summary>The app look's light or dark scheme (a copy: the editors change it in place).</summary>
@@ -156,10 +178,11 @@ public sealed class ColorSchemesDemoPage : ComponentDemoPage
         Dark => _dark,
         Light => _light,
         Brand => _brand,
+        ThemeScheme => _themed,
         _ => null
     };
 
-    /// <summary>Gives each part its scheme; containers paint their own backgrounds, so they take the scheme's here.</summary>
+    /// <summary>Gives each part its scheme; containers paint their own backgrounds, so they take the scheme's here (read from the pair: the theme's).</summary>
     private void Apply()
     {
         var page = Resolve(_pageScheme);

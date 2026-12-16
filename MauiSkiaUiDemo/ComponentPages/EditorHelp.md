@@ -858,7 +858,8 @@ from the scheme here: containers paint no scheme background by themselves.
 ## ColorSchemesDemoPage.Card scheme
 
 The `ColorScheme` of the card inside the page. The nearest scheme wins, so a light card shows in a dark page. `App's`
-clears it, and the card follows the page's scheme.
+clears it, and the card follows the page's scheme. `Follows theme` is an `SkUiThemeColorScheme` with the light and the
+dark scheme: the card switches with the app theme (`Dark app theme`, or the OS with `Follow system theme`).
 
 ## ColorSchemesDemoPage.Core card scheme
 
@@ -869,6 +870,11 @@ Core subtree can have its own scheme or follow the page's (`App's`).
 
 Changes the `Accent` of the light scheme in place (`scheme.Accent = …`). Every part using that scheme redraws with the
 new accent; colors set on a control stay.
+
+## ColorSchemesDemoPage.Dark app theme
+
+Sets the app's `UserAppTheme` to dark while this page shows. The parts on `Follows theme` switch with it, also an open
+popup of theirs; the others keep their scheme.
 
 ## ColorSchemesDemoPage.Popups
 

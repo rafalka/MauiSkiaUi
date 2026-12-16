@@ -27,7 +27,7 @@ internal interface ISkUiRenderable
     /// The color scheme this node draws with when it or an ancestor sets one, else <c>null</c> (the app's). Cached with
     /// <see cref="TreeLook"/> (<see cref="SkUiTreeLookCache"/>).
     /// </summary>
-    SkUiColorScheme? TreeScheme => SchemeOverride ?? RenderParent?.TreeScheme;
+    SkUiColorScheme? TreeScheme => SchemeOverride is { } scheme ? SkUiColorScheme.ForTree(scheme, TreeLook) : RenderParent?.TreeScheme;
 
     /// <summary>Drawn parent in the unified render tree, or <c>null</c> for a surface root / detached node.</summary>
     ISkUiRenderable? RenderParent { get; }
@@ -226,14 +226,44 @@ internal static class SkUiRenderInvalidation
         }
         scratch ??= [];
         var start = scratch.Count;
-        if (node is SkUiView parent)
-            parent.GetLookChildren(scratch);
-        else
-            node.GetRenderChildren(scratch);
+        AddLookChildren(node, scratch);
         var end = scratch.Count;
         for (var index = start; index < end; index++)
             MarkLookChanged(scratch[index], scratch);
         scratch.RemoveRange(start, end - start);
+    }
+
+    /// <summary>
+    /// The theme changed: the trees under <paramref name="node"/> that follow it (<see cref="SkUiThemeColorScheme"/>) re-record as
+    /// in <see cref="MarkLookChanged"/> and are laid out again with the nodes above them; the rest keeps its recordings.
+    /// </summary>
+    public static void MarkThemeChanged(ISkUiRenderable node, List<ISkUiRenderable>? scratch = null)
+    {
+        var follows = node.SchemeOverride is SkUiThemeColorScheme;
+        if (follows)
+            MarkLookChanged(node, scratch);
+        switch (node)
+        {
+            case SkUiView view: view.ThemeChanged(follows); break;
+            case Core.SkUiCoreNode core: core.ThemeChanged(follows); break;
+        }
+        if (follows)
+            return;
+        scratch ??= [];
+        var start = scratch.Count;
+        AddLookChildren(node, scratch);
+        var end = scratch.Count;
+        for (var index = start; index < end; index++)
+            MarkThemeChanged(scratch[index], scratch);
+        scratch.RemoveRange(start, end - start);
+    }
+
+    private static void AddLookChildren(ISkUiRenderable node, List<ISkUiRenderable> children)
+    {
+        if (node is SkUiView parent)
+            parent.GetLookChildren(children);
+        else
+            node.GetRenderChildren(children);
     }
 
     /// <summary>

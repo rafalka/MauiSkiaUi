@@ -1161,7 +1161,7 @@ internal sealed class SkUiPickerModel
         {
             SkUiPopupRequest request;
             // Built in the picker's look and color scheme, which the content keeps (SkUiPopupParts.TakeOpenersLook); the presenter runs outside.
-            using (SkUiLookScope.Enter(model._owner.Node))
+            using (SkUiPopupParts.EnterOpener(model._owner.Node))
                 request = Build();
             if (request.Placement == SkUiPopupPlacement.Anchored)
                 WatchAnchor();

@@ -343,6 +343,7 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
     /// <summary>The look or color scheme changed: forget the cached measure and re-record (no per-node propagation).</summary>
     internal void MarkLookChanged()
     {
+        _treeLook.ThemeTold();
         ForgetLookDefaults();
         _badge?.Invalidate();
         _measureDirty = true;
@@ -1263,6 +1264,20 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
 
     SkUiColorScheme? ISkUiRenderable.TreeScheme => _treeLook.GetScheme(this);
 
+    /// <summary>This surface root connects: trees in it that follow the theme take a change made while no surface showed them.</summary>
+    internal void CatchUpWithTheme() => _treeLook.CatchUpWithTheme(this);
+
+    /// <summary>
+    /// The theme changed (<see cref="SkUiRenderInvalidation.MarkThemeChanged"/>). When this view <paramref name="follows"/> it, its
+    /// size may change: the views above it are laid out again too, as when its <see cref="ColorScheme"/> is set.
+    /// </summary>
+    internal void ThemeChanged(bool follows)
+    {
+        _treeLook.ThemeTold();
+        if (follows)
+            ((IView)this).InvalidateMeasure();
+    }
+
     /// <summary>Bindable <see cref="Look"/>.</summary>
     public static readonly BindableProperty LookProperty = BindableProperty.Create(nameof(Look), typeof(SkUiLook), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiView)view).OnLookChanged((SkUiLook?)value));
@@ -1310,7 +1325,8 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
     /// A color scheme for this view and its drawn descendants, instead of <see cref="SkUiColorScheme.Current"/> (the nearest
     /// view or Core node that sets one wins): a light card in a dark page. Colors the app set win over it, as over the app's
     /// scheme. Controls read it when they draw, so a token changed on it in place redraws; property getters and hosted native
-    /// content use the app's scheme.
+    /// content use the app's scheme. A <see cref="SkUiThemeColorScheme"/> switches between a light and a dark scheme with the app
+    /// theme.
     /// </summary>
     public SkUiColorScheme? ColorScheme { get => (SkUiColorScheme?)GetValue(ColorSchemeProperty); set => SetValue(ColorSchemeProperty, value); }
 
@@ -1324,14 +1340,15 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
 
     /// <summary>
     /// The color scheme this view draws with: its own <see cref="ColorScheme"/>, else its nearest drawn ancestor's, else
-    /// <see cref="SkUiColorScheme.Current"/> (read on the UI thread). <see cref="OnEffectiveLookChanged"/> says when it may have changed.
+    /// <see cref="SkUiColorScheme.Current"/> (read on the UI thread); the light or dark one of a <see cref="SkUiThemeColorScheme"/>.
+    /// <see cref="OnEffectiveLookChanged"/> says when it may have changed.
     /// </summary>
     public SkUiColorScheme EffectiveColorScheme => SkUiLookScope.ResolveScheme(this);
 
     /// <summary>
     /// Called when the look or color scheme this view draws with may have changed: the app's was replaced or changed in place,
-    /// the view's or an ancestor's <see cref="Look"/> or <see cref="ColorScheme"/> was set, or the view moved under another
-    /// parent. The view re-measures and redraws by itself; override it to rebuild what was made from the look's or the scheme's
+    /// the view's or an ancestor's <see cref="Look"/> or <see cref="ColorScheme"/> was set or followed the theme, or the view moved
+    /// under another parent. The view re-measures and redraws by itself; override it to rebuild what was made from the look's or the scheme's
     /// values outside drawing (child views colored from <see cref="EffectiveColorScheme"/>). Runs on the UI thread; not for an
     /// app style that sets <see cref="Look"/> or <see cref="ColorScheme"/> while the view is constructed: a constructor that
     /// builds from them reads <see cref="EffectiveLook"/> and <see cref="EffectiveColorScheme"/>, which already return them.

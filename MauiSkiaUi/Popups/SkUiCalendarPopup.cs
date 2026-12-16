@@ -16,6 +16,7 @@ internal sealed class SkUiCalendarPopup : SkUiContentView, ISkUiKeyHandler, ISkU
     {
         base.ForgetLookDefaults();
         BackgroundColor = EffectiveColorScheme.DefaultBackground;
+        SkUiPopupParts.Restyle(this, _restyleButtons);
     }
 
     private readonly SkUiDateTimeWheels _wheels;
@@ -24,6 +25,7 @@ internal sealed class SkUiCalendarPopup : SkUiContentView, ISkUiKeyHandler, ISkU
     private readonly SkUiCalendar _calendar;
     private readonly SkUiLabel? _title;
     private readonly SkUiView? _footer;
+    private readonly Action? _restyleButtons; // the footer's colors again
     private readonly SkUiView? _appHeader;
     private readonly SkUiView? _appFooter;
     private bool _showing;
@@ -63,7 +65,7 @@ internal sealed class SkUiCalendarPopup : SkUiContentView, ISkUiKeyHandler, ISkU
         _calendar.SelectionChanged += OnSelectionChanged;
         // A bottom pane's title is in its toolbar.
         _title = setup.Title is null || setup.Chrome.IsToolbar ? null : SkUiPopupParts.Title(setup.Title, style);
-        _footer = SkUiPopupParts.Buttons(setup.Chrome, style, setup.Title, () => Request, () => Request?.Clear());
+        _footer = SkUiPopupParts.Buttons(setup.Chrome, style, setup.Title, () => Request, () => Request?.Clear(), out _restyleButtons);
         _appHeader = setup.Extras.CreateHeader();
         _appFooter = setup.Extras.CreateFooter();
         Content = SkUiPopupParts.Compose(_title, _appHeader, _calendar, _appFooter, _footer, setup.Chrome.IsToolbar);

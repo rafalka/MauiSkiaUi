@@ -48,6 +48,7 @@ internal sealed class SkUiPickerPopup : SkUiContentView, ISkUiKeyHandler, ISkUiP
             _list.SelectionBackground = new SolidColorBrush(SkUiLook.Current.PopupHighlightColor);
         if (_noResults is not null)
             _noResults.TextColor = SkUiColors.Muted;
+        SkUiPopupParts.Restyle(this, _restyleButtons);
     }
 
     /// <summary>Items whose texts are measured for the popup's width (more would cost too much on a long list).</summary>
@@ -59,6 +60,7 @@ internal sealed class SkUiPickerPopup : SkUiContentView, ISkUiKeyHandler, ISkUiP
     private readonly SkUiCollectionView _list;
     private readonly SkUiLabel? _title;
     private readonly SkUiView? _footer;
+    private readonly Action? _restyleButtons; // the footer's colors again
     private readonly SkUiView? _appHeader;
     private readonly SkUiView? _appFooter;
     private readonly SelectAllRow? _selectAll;
@@ -172,7 +174,7 @@ internal sealed class SkUiPickerPopup : SkUiContentView, ISkUiKeyHandler, ISkUiP
         _list.SelectionChanging += OnListSelectionChanging;
         // A bottom pane's title is in its toolbar.
         _title = title is null || chrome.IsToolbar ? null : SkUiPopupParts.Title(title, style);
-        _footer = SkUiPopupParts.Buttons(chrome, style, title, () => Request, ClearChoice);
+        _footer = SkUiPopupParts.Buttons(chrome, style, title, () => Request, ClearChoice, out _restyleButtons);
         _appHeader = extras.CreateHeader();
         _appFooter = extras.CreateFooter();
         // Several choices: a "Select all" row above the rows (with the app's header, under it).

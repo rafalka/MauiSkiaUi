@@ -73,7 +73,11 @@ public partial class SkUiLook
     /// <see cref="DefaultSkUiLook.PressEffect"/>): raises <see cref="CurrentChanged"/> so live surfaces re-measure and
     /// redraw with it. Replacing <see cref="Current"/> does this by itself.
     /// </summary>
-    public static void NotifyChanged() => _currentChanged.Raise(null, EventArgs.Empty);
+    public static void NotifyChanged()
+    {
+        TreeChanged(); // trees may draw with the look's own pair of schemes (SkUiThemeColorScheme.Instance)
+        _currentChanged.Raise(null, EventArgs.Empty);
+    }
 
     /// <summary>
     /// Active app-wide look. Defaults to <see cref="DefaultSkUiLook.Instance"/>.
@@ -86,7 +90,7 @@ public partial class SkUiLook
             ArgumentNullException.ThrowIfNull(value);
             if (ReferenceEquals(_current, value)) return;
             _current = value;
-            _currentChanged.Raise(null, EventArgs.Empty);
+            NotifyChanged();
         }
     }
 
@@ -1637,6 +1641,8 @@ public partial class SkUiLook
     /// <summary>
     /// Styles a button of a popup's footer or a bottom pane's toolbar after SkiaUi created it with its text and the picker's font: by
     /// default OK is a filled button in the accent color, Cancel and Clear are text in the accent color. Override it for the look's buttons.
+    /// It runs again on the same button when the open popup's look or color scheme changes (the theme, a token): set properties here,
+    /// do not subscribe to events.
     /// </summary>
     public virtual void StylePopupButton(SkUiButton button, SkUiPopupButton kind)
     {

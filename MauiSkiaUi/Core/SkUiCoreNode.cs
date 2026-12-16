@@ -1051,6 +1051,14 @@ public partial class SkUiCoreNode : ISkUiCoreNode, INotifyPropertyChanged, ISkUi
 
     SkUiColorScheme? ISkUiRenderable.TreeScheme => _treeLook.GetScheme(this);
 
+    /// <summary>The theme changed; see <see cref="SkUiView.ThemeChanged"/>.</summary>
+    internal void ThemeChanged(bool follows)
+    {
+        _treeLook.ThemeTold();
+        if (follows)
+            InvalidateMeasure();
+    }
+
     private SkUiLook? _look;
 
     /// <summary>
@@ -1825,6 +1833,7 @@ public partial class SkUiCoreNode : ISkUiCoreNode, INotifyPropertyChanged, ISkUi
     /// <summary>The look or color scheme changed: forget the cached measure and re-record (no per-node propagation).</summary>
     internal void MarkLookChanged()
     {
+        _treeLook.ThemeTold();
         ForgetLookDefaults();
         _badge?.State.Invalidate();
         _measureDirty = true;

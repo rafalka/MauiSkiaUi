@@ -1,3 +1,4 @@
+using MauiSkiaUi.Rendering;
 using Microsoft.Maui.Controls.Shapes;
 using SkiaSharp;
 
@@ -19,17 +20,59 @@ internal static class SkUiPopupParts
     /// <summary>The thickness of the line under a bottom pane's toolbar.</summary>
     private const double ToolbarDividerThickness = 0.5;
 
+    [ThreadStatic] private static SkUiThemeColorScheme? _openersPair;
+
+    /// <summary>
+    /// The opener's tree's color scheme, in its scope (<see cref="EnterOpener"/>): the pair of a tree that follows the theme, so that
+    /// the popup follows it too; <c>null</c> when it draws with the app's.
+    /// </summary>
+    public static SkUiColorScheme? OpenersScheme => _openersPair ?? SkUiColorScheme.Scoped;
+
+    /// <summary>The <see cref="SkUiLookScope"/> of <paramref name="opener"/> to build its popup and the popup's request in.</summary>
+    public static OpenerScope EnterOpener(ISkUiRenderable opener) => new(opener);
+
+    /// <summary>The scope of <see cref="EnterOpener"/>; disposing it restores the one before.</summary>
+    internal readonly struct OpenerScope : IDisposable
+    {
+        private readonly SkUiLookScope _scope;
+        private readonly SkUiThemeColorScheme? _previous;
+
+        public OpenerScope(ISkUiRenderable opener)
+        {
+            _scope = SkUiLookScope.Enter(opener);
+            _previous = _openersPair;
+            _openersPair = SkUiColorScheme.TreesFollowTheme ? PairOf(opener) : null;
+        }
+
+        public void Dispose()
+        {
+            _openersPair = _previous;
+            _scope.Dispose();
+        }
+
+        /// <summary>The pair <paramref name="opener"/>'s tree follows the theme with, or <c>null</c> when its scheme is a fixed one or the app's.</summary>
+        private static SkUiThemeColorScheme? PairOf(ISkUiRenderable opener)
+        {
+            for (var node = opener; node is not null; node = SkUiTreeLookCache.ParentOf(node))
+                if (node.SchemeOverride is { } scheme)
+                    return scheme is not SkUiThemeColorScheme pair ? null
+                        : ReferenceEquals(node.TreeLook, opener.TreeLook) ? pair
+                        : pair.Of(node.TreeLook ?? SkUiLook.App); // the popup takes the opener's look, the pair stays its tree's
+            return null;
+        }
+    }
+
     /// <summary>
     /// Gives <paramref name="surface"/> the look and color scheme of the tree it is opened from, as its own: a popup is a surface of
     /// its own (or sits on its surface's overlay layer), so it has no drawn parent to take them from. Called first while it is built, in the
-    /// opener's <see cref="SkUiLookScope"/>; without a tree look or scheme nothing is set, and the popup uses the app's. It keeps them
-    /// while it shows, whatever the opener's tree sets meanwhile.
+    /// opener's scope (<see cref="EnterOpener"/>); without a tree look or scheme nothing is set, and the popup uses the app's. It keeps
+    /// them while it shows, whatever the opener's tree sets meanwhile (a pair goes on following the theme).
     /// </summary>
     public static void TakeOpenersLook(SkUiView surface)
     {
         if (SkUiLook.Scoped is { } look)
             surface.Look = look;
-        if (SkUiColorScheme.Scoped is { } scheme)
+        if (OpenersScheme is { } scheme)
             surface.ColorScheme = scheme;
     }
 
@@ -58,10 +101,11 @@ internal static class SkUiPopupParts
     /// <paramref name="clear"/>), and Cancel and OK at the end side (<see cref="SkUiPickerPopupChrome.RequiresAccept"/>; ordered by the
     /// look's <see cref="SkUiLook.PopupAcceptButtonFirst"/>, mirrored right to left), in the picker's font, styled by the look's
     /// <see cref="SkUiLook.StylePopupButton"/>; they cancel or accept the request <paramref name="request"/> returns (the content's, once it
-    /// has one).
+    /// has one). <paramref name="restyle"/> takes their colors again (<see cref="Restyle"/>).
     /// </summary>
-    public static SkUiGrid Buttons(in SkUiPickerPopupChrome chrome, in SkUiPickerRowStyle style, Func<SkUiPopupRequest?> request, Action clear)
+    public static SkUiGrid Buttons(in SkUiPickerPopupChrome chrome, in SkUiPickerRowStyle style, Func<SkUiPopupRequest?> request, Action clear, out Action? restyle)
     {
+        restyle = null;
         var padding = SkUiLook.Current.PopupItemPadding;
         var footer = new SkUiGrid
         {
@@ -70,14 +114,14 @@ internal static class SkUiPopupParts
         };
         if (chrome.ShowsClear)
         {
-            var clearButton = Button(chrome.ClearText ?? SkUiStrings.Current.ClearText, style, SkUiPopupButton.Clear);
+            var clearButton = Button(chrome.ClearText ?? SkUiStrings.Current.ClearText, style, SkUiPopupButton.Clear, ref restyle);
             clearButton.Clicked += (_, _) => clear();
             footer.Children.Add(clearButton);
         }
         if (chrome.RequiresAccept)
         {
-            var cancel = Button(chrome.CancelText, style, SkUiPopupButton.Cancel);
-            var accept = Button(chrome.AcceptText, style, SkUiPopupButton.Accept);
+            var cancel = Button(chrome.CancelText, style, SkUiPopupButton.Cancel, ref restyle);
+            var accept = Button(chrome.AcceptText, style, SkUiPopupButton.Accept, ref restyle);
             cancel.Clicked += (_, _) => request()?.Cancel();
             accept.Clicked += (_, _) => request()?.Accept();
             var end = new SkUiHorizontalStackLayout { Spacing = ButtonSpacing };
@@ -100,12 +144,28 @@ internal static class SkUiPopupParts
 
     /// <summary>
     /// The buttons of a popup's content: the toolbar of a bottom pane (<see cref="SkUiPickerPopupChrome.IsToolbar"/>, with
-    /// <paramref name="title"/>), the footer when it has buttons, else <c>null</c>.
+    /// <paramref name="title"/>), the footer when it has buttons, else <c>null</c>. The content calls <paramref name="restyle"/>
+    /// through <see cref="Restyle"/> when its look or color scheme changes.
     /// </summary>
-    public static SkUiView? Buttons(in SkUiPickerPopupChrome chrome, in SkUiPickerRowStyle style, string? title, Func<SkUiPopupRequest?> request, Action clear) =>
-        chrome.IsToolbar ? Toolbar(chrome, style, title, request, clear)
-        : chrome.HasButtons ? Buttons(chrome, style, request, clear)
-        : null;
+    public static SkUiView? Buttons(in SkUiPickerPopupChrome chrome, in SkUiPickerRowStyle style, string? title, Func<SkUiPopupRequest?> request, Action clear,
+        out Action? restyle)
+    {
+        if (chrome.IsToolbar)
+            return Toolbar(chrome, style, title, request, clear, out restyle);
+        if (chrome.HasButtons)
+            return Buttons(chrome, style, request, clear, out restyle);
+        restyle = null;
+        return null;
+    }
+
+    /// <summary>The look or color scheme of <paramref name="surface"/> changed: its buttons take their colors again, in its scope.</summary>
+    public static void Restyle(SkUiView surface, Action? restyle)
+    {
+        if (restyle is null)
+            return;
+        using var scope = SkUiLookScope.Enter(surface);
+        restyle();
+    }
 
     /// <summary>
     /// A bottom pane's toolbar: Cancel (<see cref="SkUiPickerPopupChrome.RequiresAccept"/>) and Clear
@@ -113,8 +173,10 @@ internal static class SkUiPopupParts
     /// (moved aside only when it would overlap them), a close button (×, read as the accept text; it accepts what the popup shows)
     /// at the end side, over a hairline; mirrored right to left.
     /// </summary>
-    public static SkUiGrid Toolbar(in SkUiPickerPopupChrome chrome, in SkUiPickerRowStyle style, string? title, Func<SkUiPopupRequest?> request, Action clear)
+    public static SkUiGrid Toolbar(in SkUiPickerPopupChrome chrome, in SkUiPickerRowStyle style, string? title, Func<SkUiPopupRequest?> request, Action clear,
+        out Action? restyle)
     {
+        restyle = null;
         var padding = SkUiLook.Current.PopupItemPadding;
         var bar = new SkUiGrid
         {
@@ -124,7 +186,7 @@ internal static class SkUiPopupParts
         var row = new SkUiHorizontalAlignStackLayout { Spacing = ButtonSpacing };
         if (chrome.RequiresAccept)
         {
-            var cancel = Button(chrome.CancelText, style, SkUiPopupButton.Cancel);
+            var cancel = Button(chrome.CancelText, style, SkUiPopupButton.Cancel, ref restyle);
             cancel.HorizontalOptions = LayoutOptions.Start;
             cancel.VerticalOptions = LayoutOptions.Center;
             cancel.Clicked += (_, _) => request()?.Cancel();
@@ -132,7 +194,7 @@ internal static class SkUiPopupParts
         }
         if (chrome.ShowsClear)
         {
-            var clearButton = Button(chrome.ClearText ?? SkUiStrings.Current.ClearText, style, SkUiPopupButton.Clear);
+            var clearButton = Button(chrome.ClearText ?? SkUiStrings.Current.ClearText, style, SkUiPopupButton.Clear, ref restyle);
             clearButton.HorizontalOptions = LayoutOptions.Start;
             clearButton.VerticalOptions = LayoutOptions.Center;
             clearButton.Clicked += (_, _) => clear();
@@ -153,7 +215,7 @@ internal static class SkUiPopupParts
         bar.Children.Add(row);
         var divider = new SkUiBox
         {
-            Color = SkUiColors.Muted.WithAlpha(0.3f),
+            Color = DividerColor,
             HeightRequest = ToolbarDividerThickness,
             VerticalOptions = LayoutOptions.End,
             Margin = new Thickness(-padding.Left / 2, 0, -padding.Right / 2, 0),
@@ -161,14 +223,19 @@ internal static class SkUiPopupParts
         };
         AutomationProperties.SetIsInAccessibleTree(divider, false);
         bar.Children.Add(divider);
+        restyle += () => divider.Color = DividerColor;
         return bar;
     }
 
-    /// <summary>A footer button with its text in the picker's font, styled by the look.</summary>
-    private static SkUiButton Button(string text, in SkUiPickerRowStyle style, SkUiPopupButton kind)
+    /// <summary>The line under a bottom pane's toolbar.</summary>
+    private static Color DividerColor => SkUiColors.Muted.WithAlpha(0.3f);
+
+    /// <summary>A footer button with its text in the picker's font, styled by the look (again in <paramref name="restyle"/>).</summary>
+    private static SkUiButton Button(string text, in SkUiPickerRowStyle style, SkUiPopupButton kind, ref Action? restyle)
     {
         var button = new SkUiButton { Text = text, FontFamily = style.FontFamily, FontAutoScalingEnabled = style.FontAutoScalingEnabled };
         SkUiLook.Current.StylePopupButton(button, kind);
+        restyle += () => SkUiLook.Current.StylePopupButton(button, kind);
         return button;
     }
 

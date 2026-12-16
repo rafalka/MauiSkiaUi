@@ -17,6 +17,7 @@ internal sealed class SkUiColumnsPopup : SkUiContentView, ISkUiKeyHandler, ISkUi
     {
         base.ForgetLookDefaults();
         BackgroundColor = EffectiveColorScheme.DefaultBackground;
+        SkUiPopupParts.Restyle(this, _restyleButtons);
     }
 
     private readonly string[][] _texts;
@@ -26,6 +27,7 @@ internal sealed class SkUiColumnsPopup : SkUiContentView, ISkUiKeyHandler, ISkUi
     private readonly Func<IReadOnlyList<int>> _current;
     private readonly SkUiLabel? _title;
     private readonly SkUiView? _footer;
+    private readonly Action? _restyleButtons; // the footer's colors again
     private readonly SkUiView? _appHeader;
     private readonly SkUiView? _appFooter;
     private readonly SkUiWheelsView.ColumnParts[] _parts;
@@ -55,7 +57,7 @@ internal sealed class SkUiColumnsPopup : SkUiContentView, ISkUiKeyHandler, ISkUi
             (column, columnStates) => (Request as SkUiColumnsPopupRequest)?.SetItemStates(column, columnStates));
         // A bottom pane's title is in its toolbar.
         _title = title is null || chrome.IsToolbar ? null : SkUiPopupParts.Title(title, style);
-        _footer = SkUiPopupParts.Buttons(chrome, style, title, () => Request, ClearChoice);
+        _footer = SkUiPopupParts.Buttons(chrome, style, title, () => Request, ClearChoice, out _restyleButtons);
         _appHeader = extras.CreateHeader();
         _appFooter = extras.CreateFooter();
         Content = SkUiPopupParts.Compose(_title, _appHeader, _wheels, _appFooter, _footer, chrome.IsToolbar);

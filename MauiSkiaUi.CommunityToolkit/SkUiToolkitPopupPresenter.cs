@@ -65,6 +65,7 @@ public sealed class SkUiToolkitPopupPresenter : ISkUiPopupPresenter
         if (request.Page is not { } page || request.Content is not { } content || cancellationToken.IsCancellationRequested)
             return;
         var (popup, options) = Create(request, content);
+        using var frame = new FrameBackground(popup, request, content);
         var bounds = request.Bounds;
         // A search resizes an anchored popup, and every popup fits into the room the keyboard leaves: the height follows the content's;
         // a popup at its bounds moves by as much as they moved, one aligned in the page (window popups, the bottom pane) by its
@@ -198,7 +199,7 @@ public sealed class SkUiToolkitPopupPresenter : ISkUiPopupPresenter
             Content = content,
             Padding = 0,
             // Opaque, as the drawn content: Android casts a view's shadow from its background's outline (a clear one casts none).
-            BackgroundColor = content.BackgroundColor ?? request.ColorScheme.DefaultBackground,
+            BackgroundColor = FrameBackground.Of(request, content),
             CanBeDismissedByTappingOutsideOfPopup = request.IsDismissible,
             // A pane is aligned to the popup page's bottom, so its whole height fits there even when the page is inset (iOS: by the
             // safe area); once shown it moves down to the window's edge.
@@ -219,6 +220,50 @@ public sealed class SkUiToolkitPopupPresenter : ISkUiPopupPresenter
             Shadow = _hasShadow ? Shadow : request.Shadow
         };
         return (popup, options);
+    }
+
+    /// <summary>
+    /// Keeps the background of the popup's frame the content's while the popup shows: the content of a tree that follows the app
+    /// theme changes its colors, and the frame's old ones would show at the rounded corners.
+    /// </summary>
+    internal sealed class FrameBackground : IDisposable
+    {
+        private readonly Popup _popup;
+        private readonly SkUiPopupRequest _request;
+        private readonly View _content;
+        private readonly Application? _app = Application.Current;
+
+        public FrameBackground(Popup popup, SkUiPopupRequest request, View content)
+        {
+            _popup = popup;
+            _request = request;
+            _content = content;
+            content.PropertyChanged += OnContentPropertyChanged;
+            // Content without a background says nothing when its scheme changes; the theme is what changes it while a popup shows.
+            if (_app is not null)
+                _app.RequestedThemeChanged += OnThemeChanged;
+        }
+
+        /// <summary>The content's background, else the one of the scheme it draws with (MAUI's own content has none: the request's).</summary>
+        public static Color Of(SkUiPopupRequest request, View content) =>
+            content.BackgroundColor ?? ((content as SkUiView)?.EffectiveColorScheme ?? request.ColorScheme).DefaultBackground;
+
+        public void Dispose()
+        {
+            _content.PropertyChanged -= OnContentPropertyChanged;
+            if (_app is not null)
+                _app.RequestedThemeChanged -= OnThemeChanged;
+        }
+
+        private void OnContentPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
+        {
+            if (args.PropertyName == VisualElement.BackgroundColorProperty.PropertyName)
+                Update();
+        }
+
+        private void OnThemeChanged(object? sender, AppThemeChangedEventArgs args) => Update();
+
+        private void Update() => _popup.BackgroundColor = Of(_request, _content);
     }
 
     /// <summary>A margin too small to see, which stands for none.</summary>
