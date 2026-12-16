@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Diagnostics.CodeAnalysis;
+using System.Windows.Input;
 
 namespace MauiSkiaUi;
 
@@ -119,6 +120,18 @@ public abstract class SkUiNumericEntryBase : SkUiEntry, ISkUiNumericEntryHost
             entry.Numeric.RangeChanged();
         });
 
+    /// <summary>Bindable property for <see cref="IncrementCommand"/>.</summary>
+    public static readonly BindableProperty IncrementCommandProperty = BindableProperty.Create(nameof(IncrementCommand), typeof(ICommand), BindableDeclaringType);
+
+    /// <summary>Bindable property for <see cref="IncrementCommandParameter"/>.</summary>
+    public static readonly BindableProperty IncrementCommandParameterProperty = BindableProperty.Create(nameof(IncrementCommandParameter), typeof(object), BindableDeclaringType);
+
+    /// <summary>Bindable property for <see cref="DecrementCommand"/>.</summary>
+    public static readonly BindableProperty DecrementCommandProperty = BindableProperty.Create(nameof(DecrementCommand), typeof(ICommand), BindableDeclaringType);
+
+    /// <summary>Bindable property for <see cref="DecrementCommandParameter"/>.</summary>
+    public static readonly BindableProperty DecrementCommandParameterProperty = BindableProperty.Create(nameof(DecrementCommandParameter), typeof(object), BindableDeclaringType);
+
     /// <summary>The most <see cref="MaximumDecimalDigits"/> can be (<see cref="decimal"/>'s 28).</summary>
     internal const int MaxDecimalDigits = 28;
 
@@ -187,6 +200,22 @@ public abstract class SkUiNumericEntryBase : SkUiEntry, ISkUiNumericEntryHost
     /// <summary>Whether a step past <c>Maximum</c> goes on from <c>Minimum</c>, and below <c>Minimum</c> from <c>Maximum</c> (default <c>false</c>).</summary>
     public bool AutoReverse { get => (bool)GetValue(AutoReverseProperty); set => SetValue(AutoReverseProperty, value); }
 
+    /// <summary>
+    /// Runs after the user's step up changed the value (after <c>ValueChanged</c>) when it can execute: the + button and each repeat
+    /// while it is held, Up, Page Up, the wheel, a screen reader, an <see cref="AutoReverse"/> step from the maximum to the minimum.
+    /// Not for a value the app sets or typed text. It follows the step: a command that cannot execute does not stop it.
+    /// </summary>
+    public ICommand? IncrementCommand { get => (ICommand?)GetValue(IncrementCommandProperty); set => SetValue(IncrementCommandProperty, value); }
+
+    /// <summary>The parameter of <see cref="IncrementCommand"/>.</summary>
+    public object? IncrementCommandParameter { get => GetValue(IncrementCommandParameterProperty); set => SetValue(IncrementCommandParameterProperty, value); }
+
+    /// <summary>Runs after the user's step down changed the value, as <see cref="IncrementCommand"/> does after a step up.</summary>
+    public ICommand? DecrementCommand { get => (ICommand?)GetValue(DecrementCommandProperty); set => SetValue(DecrementCommandProperty, value); }
+
+    /// <summary>The parameter of <see cref="DecrementCommand"/>.</summary>
+    public object? DecrementCommandParameter { get => GetValue(DecrementCommandParameterProperty); set => SetValue(DecrementCommandParameterProperty, value); }
+
     /// <summary>The shown text (formatted, or the plain number while edited). Set the value instead; text set here is committed as typed text.</summary>
     public new string? Text => base.Text;
 
@@ -238,6 +267,18 @@ public abstract class SkUiNumericEntryBase : SkUiEntry, ISkUiNumericEntryHost
 
     /// <summary>Sets <see cref="AutoReverse"/>.</summary>
     public SkUiNumericEntryBase SetAutoReverse(bool value) { AutoReverse = value; return this; }
+
+    /// <summary>Sets <see cref="IncrementCommand"/>.</summary>
+    public SkUiNumericEntryBase SetIncrementCommand(ICommand? value) { IncrementCommand = value; return this; }
+
+    /// <summary>Sets <see cref="IncrementCommandParameter"/>.</summary>
+    public SkUiNumericEntryBase SetIncrementCommandParameter(object? value) { IncrementCommandParameter = value; return this; }
+
+    /// <summary>Sets <see cref="DecrementCommand"/>.</summary>
+    public SkUiNumericEntryBase SetDecrementCommand(ICommand? value) { DecrementCommand = value; return this; }
+
+    /// <summary>Sets <see cref="DecrementCommandParameter"/>.</summary>
+    public SkUiNumericEntryBase SetDecrementCommandParameter(object? value) { DecrementCommandParameter = value; return this; }
 
     #endregion
 
@@ -320,6 +361,13 @@ public abstract class SkUiNumericEntryBase : SkUiEntry, ISkUiNumericEntryHost
     bool ISkUiNumericEntryHost.CanChange => IsEnabled && !IsReadOnly;
 
     void ISkUiNumericEntryHost.ShowText(string text) => WriteBack(TextProperty, text);
+
+    void ISkUiNumericEntryHost.OnStepped(int direction)
+    {
+        var (command, parameter) = direction > 0 ? (IncrementCommand, IncrementCommandParameter) : (DecrementCommand, DecrementCommandParameter);
+        if (command?.CanExecute(parameter) == true)
+            command.Execute(parameter);
+    }
 
     #endregion
 }

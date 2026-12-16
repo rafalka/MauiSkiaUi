@@ -207,6 +207,18 @@ public class SkUiNumericEntry<[DynamicallyAccessedMembers(DynamicallyAccessedMem
     /// <inheritdoc cref="SkUiNumericEntryBase.SetAutoReverse" />
     public new SkUiNumericEntry<T> SetAutoReverse(bool value) { base.SetAutoReverse(value); return this; }
 
+    /// <inheritdoc cref="SkUiNumericEntryBase.SetIncrementCommand" />
+    public new SkUiNumericEntry<T> SetIncrementCommand(ICommand? value) { base.SetIncrementCommand(value); return this; }
+
+    /// <inheritdoc cref="SkUiNumericEntryBase.SetIncrementCommandParameter" />
+    public new SkUiNumericEntry<T> SetIncrementCommandParameter(object? value) { base.SetIncrementCommandParameter(value); return this; }
+
+    /// <inheritdoc cref="SkUiNumericEntryBase.SetDecrementCommand" />
+    public new SkUiNumericEntry<T> SetDecrementCommand(ICommand? value) { base.SetDecrementCommand(value); return this; }
+
+    /// <inheritdoc cref="SkUiNumericEntryBase.SetDecrementCommandParameter" />
+    public new SkUiNumericEntry<T> SetDecrementCommandParameter(object? value) { base.SetDecrementCommandParameter(value); return this; }
+
     /// <inheritdoc cref="SkUiInputView.SetPlaceholder" />
     public new SkUiNumericEntry<T> SetPlaceholder(string? value) { base.SetPlaceholder(value); return this; }
 

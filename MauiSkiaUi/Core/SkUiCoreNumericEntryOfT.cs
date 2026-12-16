@@ -150,6 +150,18 @@ public class SkUiCoreNumericEntry<T> : SkUiCoreNumericEntryBase, ISkUiNumericVal
     /// <inheritdoc cref="SkUiCoreNumericEntryBase.SetAutoReverse" />
     public new SkUiCoreNumericEntry<T> SetAutoReverse(bool value) { base.SetAutoReverse(value); return this; }
 
+    /// <inheritdoc cref="SkUiCoreNumericEntryBase.SetIncrementCommand" />
+    public new SkUiCoreNumericEntry<T> SetIncrementCommand(ICommand? value) { base.SetIncrementCommand(value); return this; }
+
+    /// <inheritdoc cref="SkUiCoreNumericEntryBase.SetIncrementCommandParameter" />
+    public new SkUiCoreNumericEntry<T> SetIncrementCommandParameter(object? value) { base.SetIncrementCommandParameter(value); return this; }
+
+    /// <inheritdoc cref="SkUiCoreNumericEntryBase.SetDecrementCommand" />
+    public new SkUiCoreNumericEntry<T> SetDecrementCommand(ICommand? value) { base.SetDecrementCommand(value); return this; }
+
+    /// <inheritdoc cref="SkUiCoreNumericEntryBase.SetDecrementCommandParameter" />
+    public new SkUiCoreNumericEntry<T> SetDecrementCommandParameter(object? value) { base.SetDecrementCommandParameter(value); return this; }
+
     /// <inheritdoc cref="SkUiCoreInputView.SetPlaceholder" />
     public new SkUiCoreNumericEntry<T> SetPlaceholder(string? value) { base.SetPlaceholder(value); return this; }
 

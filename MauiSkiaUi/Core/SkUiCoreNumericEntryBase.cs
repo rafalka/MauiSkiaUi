@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Windows.Input;
 
 namespace MauiSkiaUi.Core;
 
@@ -12,6 +13,11 @@ namespace MauiSkiaUi.Core;
 /// <remarks>Only SkiaUi's numeric entries derive from it; derive from <see cref="SkUiCoreNumericEntry"/> or <see cref="SkUiCoreNumericEntry{T}"/>.</remarks>
 public abstract class SkUiCoreNumericEntryBase : SkUiCoreEntry, ISkUiNumericEntryHost
 {
+    private ICommand? _incrementCommand;
+    private object? _incrementCommandParameter;
+    private ICommand? _decrementCommand;
+    private object? _decrementCommandParameter;
+
     private protected SkUiCoreNumericEntryBase(SkUiNumericEntryModel numeric)
     {
         Numeric = numeric;
@@ -66,6 +72,18 @@ public abstract class SkUiCoreNumericEntryBase : SkUiCoreEntry, ISkUiNumericEntr
 
     /// <summary>Whether a step past an end of the range goes on from the other end (default <c>false</c>).</summary>
     public bool AutoReverse { get => Numeric.AutoReverse; set => SetAutoReverse(value); }
+
+    /// <summary>Runs after the user's step up changed the value when it can execute (see <see cref="SkUiNumericEntryBase.IncrementCommand"/>).</summary>
+    public ICommand? IncrementCommand { get => _incrementCommand; set => SetIncrementCommand(value); }
+
+    /// <summary>The parameter of <see cref="IncrementCommand"/>.</summary>
+    public object? IncrementCommandParameter { get => _incrementCommandParameter; set => SetIncrementCommandParameter(value); }
+
+    /// <summary>Runs after the user's step down changed the value when it can execute (see <see cref="SkUiNumericEntryBase.DecrementCommand"/>).</summary>
+    public ICommand? DecrementCommand { get => _decrementCommand; set => SetDecrementCommand(value); }
+
+    /// <summary>The parameter of <see cref="DecrementCommand"/>.</summary>
+    public object? DecrementCommandParameter { get => _decrementCommandParameter; set => SetDecrementCommandParameter(value); }
 
     /// <summary>The shown text (formatted, or the plain number while edited). Set the value instead; text set here is committed as typed text.</summary>
     public new string? Text => base.Text;
@@ -167,6 +185,34 @@ public abstract class SkUiCoreNumericEntryBase : SkUiCoreEntry, ISkUiNumericEntr
         return this;
     }
 
+    /// <summary>Sets <see cref="IncrementCommand"/>.</summary>
+    public SkUiCoreNumericEntryBase SetIncrementCommand(ICommand? value)
+    {
+        SetProperty(ref _incrementCommand, value, nameof(IncrementCommand));
+        return this;
+    }
+
+    /// <summary>Sets <see cref="IncrementCommandParameter"/>.</summary>
+    public SkUiCoreNumericEntryBase SetIncrementCommandParameter(object? value)
+    {
+        SetParameterProperty(ref _incrementCommandParameter, value, nameof(IncrementCommandParameter));
+        return this;
+    }
+
+    /// <summary>Sets <see cref="DecrementCommand"/>.</summary>
+    public SkUiCoreNumericEntryBase SetDecrementCommand(ICommand? value)
+    {
+        SetProperty(ref _decrementCommand, value, nameof(DecrementCommand));
+        return this;
+    }
+
+    /// <summary>Sets <see cref="DecrementCommandParameter"/>.</summary>
+    public SkUiCoreNumericEntryBase SetDecrementCommandParameter(object? value)
+    {
+        SetParameterProperty(ref _decrementCommandParameter, value, nameof(DecrementCommandParameter));
+        return this;
+    }
+
     private SkUiCoreNumericEntryBase UpdateSteps<T>(ref T field, T value, string name)
     {
         if (!SetProperty(ref field, value, name))
@@ -220,6 +266,13 @@ public abstract class SkUiCoreNumericEntryBase : SkUiCoreEntry, ISkUiNumericEntr
     bool ISkUiNumericEntryHost.CanChange => IsEnabled && !IsReadOnly;
 
     void ISkUiNumericEntryHost.ShowText(string text) => SetText(text);
+
+    void ISkUiNumericEntryHost.OnStepped(int direction)
+    {
+        var (command, parameter) = direction > 0 ? (_incrementCommand, _incrementCommandParameter) : (_decrementCommand, _decrementCommandParameter);
+        if (command?.CanExecute(parameter) == true)
+            command.Execute(parameter);
+    }
 
     #endregion
 }

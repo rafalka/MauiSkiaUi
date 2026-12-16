@@ -17,6 +17,9 @@ internal interface ISkUiNumericEntryHost : ISkUiTransitionHost
 
     /// <summary>The entry shows <paramref name="text"/>: the control's <c>Text</c> takes it (not as the user's edit).</summary>
     void ShowText(string text);
+
+    /// <summary>The user's step moved the value down (-1) or up (+1), and <c>ValueChanged</c> was raised: the control runs its step command.</summary>
+    void OnStepped(int direction);
 }
 
 /// <summary>The control's value, of the entry's number type.</summary>
@@ -273,10 +276,12 @@ internal abstract class SkUiNumericEntryModel : ISkUiTextFieldStepOwner
             Commit();
         if (!CanStepValue(direction))
             return false;
-        var moved = StepValue(direction, large);
-        if (moved && IsEditing)
+        if (!StepValue(direction, large))
+            return false;
+        if (IsEditing)
             Field.Editor.SelectAll();
-        return moved;
+        Host.OnStepped(direction);
+        return true;
     }
 
     /// <summary>Escape: typed text goes back to the value (everything selected); nothing to revert hands the key on.</summary>
