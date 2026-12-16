@@ -6,7 +6,8 @@ namespace MauiSkiaUiDemo;
 /// <summary>
 /// Color schemes per tree (<see cref="SkUiView.ColorScheme"/>, <see cref="SkUiCoreNode.ColorScheme"/>): a dark page holding a
 /// light card and a Core card, each control taking its colors from the nearest scheme. The editors pick each part's scheme
-/// (the app's clears it) and change the light scheme's accent in place, which redraws the page with it. The page scrolls in
+/// (the app's clears it) and change the light scheme's accent in place, which redraws the page with it. Each part's pickers (and the
+/// autocomplete) open their popup in its scheme, with the app's presenter or in a sheet. The page scrolls in
 /// the preview area, which the splitter sizes. "Follow system theme" turns on <see cref="SkUiColorScheme.FollowSystemTheme"/>
 /// and <see cref="SkUiColorScheme.UseSystemAccent"/> while the page shows, for checking both on devices.
 /// </summary>
@@ -21,14 +22,22 @@ public sealed class ColorSchemesDemoPage : ComponentDemoPage
     private const string CoreCardScheme = "Core card scheme";
     private const string CardAccent = "Card accent";
     private const string FollowSystem = "Follow system theme";
+    private const string Popups = "Popups";
+    private const string AppPresenter = "App's presenter";
+    private const string SheetPresenter = "Sheet";
 
     private static readonly string[] Schemes = [Dark, Light, Brand, AppScheme];
+    private static readonly string[] Cities = ["Amsterdam", "Athens", "Berlin", "Bern", "Brussels", "Copenhagen", "Dublin", "Helsinki", "Lisbon", "Ljubljana", "London", "Madrid",
+        "Oslo", "Paris", "Prague", "Riga", "Rome", "Sofia", "Stockholm", "Tallinn", "Vienna", "Vilnius", "Warsaw", "Zagreb"];
 
     private readonly SkUiColorScheme _light = Scheme(isDark: false);
     private readonly SkUiColorScheme _dark = Scheme(isDark: true);
     private readonly SkUiColorScheme _brand = new LightSkUiColorScheme { Accent = Color.FromArgb("#6750A4"), DefaultBackground = Color.FromArgb("#F3EDF7") };
     private readonly SkUiBorder _card;
     private readonly SkUiCoreBorder _coreCard;
+    private readonly List<SkUiPickerBase> _pickers = [];
+    private readonly List<SkUiCorePickerBase> _corePickers = [];
+    private bool _popupsInSheet;
     private string _pageScheme = Dark;
     private string _cardScheme = Light;
     private string _coreCardScheme = Brand;
@@ -52,6 +61,7 @@ public sealed class ColorSchemesDemoPage : ComponentDemoPage
         Choice(PageScheme, Schemes, Dark, value => { _pageScheme = value; Apply(); }, () => _pageScheme);
         Choice(CardScheme, Schemes, Light, value => { _cardScheme = value; Apply(); }, () => _cardScheme);
         Choice(CoreCardScheme, Schemes, Brand, value => { _coreCardScheme = value; Apply(); }, () => _coreCardScheme);
+        Choice(Popups, [AppPresenter, SheetPresenter], AppPresenter, value => ShowPopupsInSheet(value == SheetPresenter), () => _popupsInSheet ? SheetPresenter : AppPresenter);
         ColorEditor(CardAccent, _light.Accent, value => _light.Accent = value, () => _light.Accent);
         OnReset(() => _light.Accent = Scheme(isDark: false).Accent);
         Toggle(FollowSystem, false, value =>
@@ -166,6 +176,29 @@ public sealed class ColorSchemesDemoPage : ComponentDemoPage
         _coreCard.SetBackgroundColor((coreCard ?? pageColors).DefaultBackground).SetStroke((coreCard ?? pageColors).Muted);
     }
 
+    /// <summary>The pickers' popups open in a sheet of SkiaUi's, or with the app's presenter (the toolkit's popup).</summary>
+    private void ShowPopupsInSheet(bool value)
+    {
+        _popupsInSheet = value;
+        var presenter = value ? new SkUiSheetPopupPresenter() : null;
+        foreach (var picker in _pickers)
+            picker.PopupPresenter = presenter;
+        foreach (var picker in _corePickers)
+            picker.PopupPresenter = presenter;
+    }
+
+    /// <summary>Two pickers side by side, a searchable list and a calendar: their popups take the part's scheme.</summary>
+    private SkUiGrid Pickers()
+    {
+        var city = new SkUiPicker { Title = "City", ItemsSource = Cities, IsSearchEnabled = true };
+        var date = new SkUiDatePicker { Title = "Date", Date = DateTime.Today, PopupStyle = SkUiDatePickerPopupStyle.Calendar };
+        _pickers.AddRange([city, date]);
+        var grid = new SkUiGrid { ColumnSpacing = 8, ColumnDefinitions = [new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Star)] };
+        grid.Add(city, 0, 0);
+        grid.Add(date, 1, 0);
+        return grid;
+    }
+
     private SkUiVerticalStackLayout Controls(string title) => new()
     {
         Spacing = 8,
@@ -187,6 +220,8 @@ public sealed class ColorSchemesDemoPage : ComponentDemoPage
             new SkUiSlider { Value = 0.4 },
             new SkUiProgressBar { Progress = 0.6 },
             new SkUiEntry { Placeholder = "An entry" },
+            Pickers(),
+            new SkUiAutoComplete { Placeholder = "A city, with suggestions", ItemsSource = Cities },
             new SkUiSegmentedControl { SelectedIndex = 1 }.SetSegments("Day", "Week", "Month"),
         }
     };
@@ -210,10 +245,15 @@ public sealed class ColorSchemesDemoPage : ComponentDemoPage
         var radio = new SkUiCoreRadioButton().SetIsChecked(true);
         radio.SetVerticalAlignment(LayoutAlignment.Center);
         row.Add(button).Add(new SkUiCoreSwitch().SetIsToggled(true)).Add(radio);
+        var city = new SkUiCorePicker { Title = "City", IsSearchEnabled = true }.SetItemsSource(Cities);
+        var time = new SkUiCoreTimePicker { Title = "Time", UpdateMode = SkUiPickerUpdateMode.WhenFinished };
+        _corePickers.AddRange([city, time]);
         return new SkUiCoreVerticalStackLayout().SetSpacing(8)
             .Add(new SkUiCoreLabel().SetText("A Core card").SetFontAttributes(FontAttributes.Bold))
             .Add(row)
             .Add(new SkUiCoreSlider().SetValue(0.7))
-            .Add(new SkUiCoreProgressRing().SetProgress(0.6));
+            .Add(new SkUiCoreProgressRing().SetProgress(0.6))
+            .Add(city)
+            .Add(time);
     }
 }

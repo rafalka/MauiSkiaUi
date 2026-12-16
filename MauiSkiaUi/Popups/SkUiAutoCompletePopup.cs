@@ -82,7 +82,9 @@ internal sealed class SkUiAutoCompleteDropdown(ISkUiAutoCompleteOwner owner)
         if (SkUiDiagnostics.GetSurfaceRoot(owner.Node) is not { } root || AnchorOf(owner.Node) is not { } anchor)
             return false;
         _root = root;
-        var popup = _popup = new SkUiAutoCompletePopup(owner.RowStyle, owner.ItemTemplate, owner.HighlightsMatch, owner.IsRightToLeft, owner.Choose);
+        SkUiAutoCompletePopup popup;
+        using (SkUiLookScope.Enter(owner.Node))
+            popup = _popup = new SkUiAutoCompletePopup(owner.RowStyle, owner.ItemTemplate, owner.HighlightsMatch, owner.IsRightToLeft, owner.Choose);
         popup.Show(suggestions);
         var presenter = owner.PopupPresenter;
         Watch(root, anchor, follows: presenter is null);
@@ -93,15 +95,19 @@ internal sealed class SkUiAutoCompleteDropdown(ISkUiAutoCompleteOwner owner)
             root.SurfaceOverlay.Add(_layer);
             _overlay!.Arranged += Place;
             popup.IsShownChanged += OnPopupShownChanged;
-            popup.Shadow = SkUiLook.Current.GetPopupShadow(SkUiPopupPlacement.Anchored)!; // none: no shadow
+            using (SkUiLookScope.Enter(popup))
+                popup.Shadow = SkUiLook.Current.GetPopupShadow(SkUiPopupPlacement.Anchored)!; // none: no shadow
             Place();
         }
         else
         {
-            var request = _request = new SkUiPopupRequest(anchor, root, popup, Layout(root, popup, inWindow: true)) { IsAnimated = !SkUiMotion.IsMotionReduced };
-            var look = SkUiLook.Current;
-            request.CornerRadius = look.GetPopupCornerRadius(SkUiPopupPlacement.Anchored);
-            request.Shadow = look.GetPopupShadow(SkUiPopupPlacement.Anchored);
+            SkUiPopupRequest request;
+            using (SkUiLookScope.Enter(popup))
+            {
+                request = _request = new SkUiPopupRequest(anchor, root, popup, Layout(root, popup, inWindow: true)) { IsAnimated = !SkUiMotion.IsMotionReduced };
+                request.CornerRadius = request.Look.GetPopupCornerRadius(SkUiPopupPlacement.Anchored);
+                request.Shadow = request.Look.GetPopupShadow(SkUiPopupPlacement.Anchored);
+            }
             SkUiPopupParts.Fit(popup, request.Bounds, request.CornerRadius);
             _ = RunAsync(presenter, request);
         }
@@ -121,7 +127,7 @@ internal sealed class SkUiAutoCompleteDropdown(ISkUiAutoCompleteOwner owner)
     }
 
     /// <summary>How many rows Page Up / Page Down move: the rows that show (at the height the list was placed at), less one.</summary>
-    public int PageRows => _popup is { HeightRequest: > 0 } popup ? Math.Max(1, (int)(popup.HeightRequest / SkUiLook.Current.PopupItemHeight) - 1) : 1;
+    public int PageRows => _popup is { HeightRequest: > 0 } popup ? Math.Max(1, (int)(popup.HeightRequest / popup.EffectiveLook.PopupItemHeight) - 1) : 1;
 
     /// <summary>Closes the list (the control's call: it updates <c>IsOpen</c> itself).</summary>
     public void Close()
@@ -184,8 +190,7 @@ internal sealed class SkUiAutoCompleteDropdown(ISkUiAutoCompleteOwner owner)
     {
         if (_popup is not { } popup || _root is not { } root)
             return;
-        var look = SkUiLook.Current;
-        var radius = look.GetPopupCornerRadius(SkUiPopupPlacement.Anchored);
+        var radius = popup.EffectiveLook.GetPopupCornerRadius(SkUiPopupPlacement.Anchored);
         if (_request is { } request)
         {
             var moved = Layout(root, popup, inWindow: true).Bounds;
@@ -209,7 +214,7 @@ internal sealed class SkUiAutoCompleteDropdown(ISkUiAutoCompleteOwner owner)
     /// </summary>
     private SkUiPopupLayout Layout(SkUiView root, SkUiAutoCompletePopup popup, bool inWindow)
     {
-        var look = SkUiLook.Current;
+        var look = popup.EffectiveLook;
         var rootBounds = SkUiDiagnostics.GetRootBounds(owner.Node) ?? Rect.Zero;
         var width = rootBounds.Width;
         var preferred = new Size(width, popup.PreferredHeight(width));
@@ -350,23 +355,27 @@ internal sealed class SkUiAutoCompletePopup : SkUiContentView
     private readonly SkUiPickerRowStyle _style;
     private readonly DataTemplate? _template;
     private readonly bool _highlightsMatch;
+    private readonly bool _inSheet; // the sheet's panel is its background
     private Action<SkUiAutoCompleteSuggestion>? _choose;
     private Row[] _rows = [];
     private RowView? _probe;
 
-    public SkUiAutoCompletePopup(SkUiPickerRowStyle style, DataTemplate? template, bool highlightsMatch, bool rightToLeft, Action<SkUiAutoCompleteSuggestion> choose)
+    public SkUiAutoCompletePopup(SkUiPickerRowStyle style, DataTemplate? template, bool highlightsMatch, bool rightToLeft, Action<SkUiAutoCompleteSuggestion> choose,
+        bool inSheet = false)
     {
+        _inSheet = inSheet;
         _style = style;
         _template = template;
         _highlightsMatch = highlightsMatch;
         _choose = choose;
+        SkUiPopupParts.TakeOpenersLook(this);
         var look = SkUiLook.Current;
         FlowDirection = rightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
-        BackgroundColor = SkUiColors.DefaultBackground;
+        BackgroundColor = inSheet ? Colors.Transparent : SkUiColors.DefaultBackground;
         _list = new SkUiCollectionView
         {
             SelectionBackground = style.SelectionBackground ?? new SolidColorBrush(look.PopupHighlightColor),
-            ItemTemplate = new DataTemplate(() => new RowView(template, style, highlightsMatch)),
+            ItemTemplate = new DataTemplate(NewRow),
             SelectionMode = SkUiSelectionMode.Single,
             // The field keeps keyboard focus (a press on a row would focus the list on Windows).
             IsTabStop = false
@@ -377,11 +386,15 @@ internal sealed class SkUiAutoCompletePopup : SkUiContentView
         Content = _list;
     }
 
-    /// <summary>The popup's surface is the color scheme's background: its color again when the scheme changes.</summary>
+    /// <summary>What the list took from the color scheme and the look as it was built (background, highlight): again when they change.</summary>
     private protected override void ForgetLookDefaults()
     {
         base.ForgetLookDefaults();
-        BackgroundColor = SkUiColors.DefaultBackground;
+        using var scope = SkUiLookScope.Enter(this);
+        BackgroundColor = _inSheet ? Colors.Transparent : SkUiColors.DefaultBackground;
+        // Not made yet while the constructor takes the opener's look.
+        if (_list is not null && _style.SelectionBackground is null)
+            _list.SelectionBackground = new SolidColorBrush(SkUiLook.Current.PopupHighlightColor);
     }
 
     /// <summary>The list (tests).</summary>
@@ -422,12 +435,25 @@ internal sealed class SkUiAutoCompletePopup : SkUiContentView
             _ = _list.ScrollToIndex(Highlighted, ScrollToPosition.MakeVisible, animated: false);
     }
 
+    /// <summary>A row, built from the list's look (the list makes rows as it scrolls, not only in a measure).</summary>
+    private RowView NewRow()
+    {
+        using var scope = SkUiLookScope.Enter(this);
+        return new RowView(_template, _style, _highlightsMatch);
+    }
+
     /// <summary>The height of the rows at <paramref name="width"/>: plain rows the look's item height, templated rows measured one by one.</summary>
     public double PreferredHeight(double width)
     {
         if (_template is null)
-            return _rows.Length * SkUiLook.Current.PopupItemHeight;
-        var probe = _probe ??= new RowView(_template, _style, _highlightsMatch);
+            return _rows.Length * EffectiveLook.PopupItemHeight;
+        if (_probe is not { } probe)
+        {
+            probe = _probe = NewRow();
+            // In no tree: the list's look and scheme, as its rows.
+            probe.Look = Look;
+            probe.ColorScheme = ColorScheme;
+        }
         var height = 0d;
         foreach (var row in _rows)
         {
@@ -482,7 +508,7 @@ internal sealed class SkUiAutoCompletePopup : SkUiContentView
                 FontAttributes = style.FontAttributes,
                 FontAutoScalingEnabled = style.FontAutoScalingEnabled,
                 CharacterSpacing = style.CharacterSpacing,
-                TextColor = style.TextColor ?? SkUiColors.DefaultForeground,
+                TextColor = style.TextColor!, // none: the scheme's foreground as it draws
                 Padding = SkUiLook.Current.PopupItemPadding,
                 VerticalTextAlignment = TextAlignment.Center,
                 LineBreakMode = LineBreakMode.TailTruncation,

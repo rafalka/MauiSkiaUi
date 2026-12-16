@@ -188,6 +188,7 @@ What the request carries:
 | `WindowSize`, `SafeAreaInsets`, `Margin`, `HorizontalOptions` / `VerticalOptions` | For presenters that place popups themselves |
 | `Title`, `IsDismissible`, `OverlayColor`, `IsAnimated` | A title (dialogs, action sheets); whether a tap outside may close it; what to dim the page with (none for anchored popups); whether to animate (off with reduced motion) |
 | `CornerRadius`, `Shadow` | The popup's frame, from the look: `Content` is already clipped to the corners; give your container (its shape, a `Border`) the same corners and the shadow, which falls outside the content (`null`: none) |
+| `Look`, `ColorScheme` | What the picker draws with (its tree's, else the app's; never `null`), for a frame or a UI of your own: `Content` already draws with them (1.22) |
 | `CloseRequested` | The token `ShowAsync` gets |
 | `HasResult`, `IsCompleted` | Whether a choice was made; whether the presenter's task finished |
 

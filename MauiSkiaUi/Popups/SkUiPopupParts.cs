@@ -19,6 +19,20 @@ internal static class SkUiPopupParts
     /// <summary>The thickness of the line under a bottom pane's toolbar.</summary>
     private const double ToolbarDividerThickness = 0.5;
 
+    /// <summary>
+    /// Gives <paramref name="surface"/> the look and color scheme of the tree it is opened from, as its own: a popup is a surface of
+    /// its own (or sits on its surface's overlay layer), so it has no drawn parent to take them from. Called first while it is built, in the
+    /// opener's <see cref="SkUiLookScope"/>; without a tree look or scheme nothing is set, and the popup uses the app's. It keeps them
+    /// while it shows, whatever the opener's tree sets meanwhile.
+    /// </summary>
+    public static void TakeOpenersLook(SkUiView surface)
+    {
+        if (SkUiLook.Scoped is { } look)
+            surface.Look = look;
+        if (SkUiColorScheme.Scoped is { } scheme)
+            surface.ColorScheme = scheme;
+    }
+
     /// <summary>The title above the content (a heading for screen readers), in the picker's font, bold.</summary>
     public static SkUiLabel Title(string title, in SkUiPickerRowStyle style)
     {
@@ -30,7 +44,7 @@ internal static class SkUiPopupParts
             FontFamily = style.FontFamily,
             FontSize = style.FontSize,
             FontAutoScalingEnabled = style.FontAutoScalingEnabled,
-            TextColor = style.TextColor ?? SkUiColors.DefaultForeground,
+            TextColor = style.TextColor!, // none: the scheme's foreground as it draws
             Padding = new Thickness(padding.Left, 16, padding.Right, 8),
             LineBreakMode = LineBreakMode.TailTruncation,
             MaxLines = 2

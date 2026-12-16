@@ -24,6 +24,9 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
   - Badges grow in, shrink away and bump when their text changes, on the render thread and without recording a frame; not before their view was first drawn, nor with reduced motion. `AnimatesChanges="False"` turns it off for a badge, `SkUiTransitionKind.BadgeAppear` / `BadgeDisappear` / `BadgeChange` in a look for all.
   - For looks: `BadgeIconSize`, `BadgeIconSpacing`, `BadgeChangeScale`. On Core, `node.SetBadgeCount(3)`.
 - **Step commands on numeric entries:** `IncrementCommand` / `DecrementCommand` with `IncrementCommandParameter` / `DecrementCommandParameter`, on both layers, run after a step of the user's that changed the value (buttons and their repeats, keys, the wheel, screen readers), after `ValueChanged`. Typed text and values the app sets do not run them; a command that cannot execute does not stop the step.
+- **Popups in their opener's look and color scheme:** a picker or an autocomplete in a tree with its own `Look` or `ColorScheme` (a dark card in a light page, an iOS-look panel in an Android app) opens its popup in them, on both layers and with every presenter; popups used the app's. Nothing changes in apps that set neither on a tree.
+  - For presenters: `SkUiPopupRequest.Look` and `ColorScheme`, what the opener draws with. `SkUiSheetPopupPresenter` and the toolkit's presenter use them.
+  - `SkUiPopups.ShowContentAsync` takes the place, corners, shadow and scrim from the anchor's look, and drawn content without a look or scheme of its own draws with the anchor's while it shows.
 
 ### Breaking changes
 
@@ -35,6 +38,8 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 - **Toolkit popups when the app cancels their closing:** a popup of `SkUiToolkitPopupPresenter` whose close the app cancels (`Window.ModalPopping`, `Shell.Navigating`) stays open, as the toolkit reports it since 16.0.0, without an unobserved exception.
 - **Text fields with a look of their own (`Look` on the field or a parent):** presses, the caret and the input method now use that look's font size and padding instead of the app's, so a tap finds the character under it. An autocomplete's suggestions have that font size too.
 - **Steppers disabled while a button is held:** a `ValueChanged` handler that disables the stepper ends the hold and the button's pressed look. The button stayed pressed, and a stepper enabled again before its next repeat went on stepping.
+- **Popup rows and titles when a color scheme's token changes in place:** their text follows the new color, as the popup's background did. The title of an `SkUiSheet` in a tree with its own scheme takes that scheme's text color instead of the app's.
+- **Calendars in a tree with its own look:** presses, swipes and screen readers find the days where that look draws them; they used the app look's header and row heights.
 
 ### Other
 

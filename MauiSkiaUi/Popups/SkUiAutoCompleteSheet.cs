@@ -47,6 +47,19 @@ internal sealed class SkUiAutoCompleteSheet(ISkUiAutoCompleteOwner owner, Action
         if (SkUiDiagnostics.GetSurfaceRoot(owner.Node) is not { } root)
             return false;
         _root = root;
+        SkUiSheet sheet;
+        using (SkUiLookScope.Enter(owner.Node))
+            sheet = _sheet = Build(text, style);
+        sheet.Closed += OnClosed;
+        root.SurfaceOverlay.Add(sheet);
+        sheet.IsOpen = true;
+        _field!.Focus();
+        return true;
+    }
+
+    /// <summary>The sheet with its field and list, in the look and color scheme of the field it opens for (the scope it runs in).</summary>
+    private SkUiSheet Build(string? text, SkUiTextFieldModel style)
+    {
         var field = _field = new SkUiEntry
         {
             Text = text ?? string.Empty,
@@ -98,21 +111,18 @@ internal sealed class SkUiAutoCompleteSheet(ISkUiAutoCompleteOwner owner, Action
         };
         content.Add(field, 0, 0);
         content.Add(list, 0, 1);
-        var sheet = _sheet = new SkUiSheet
+        var sheet = new SkUiSheet
         {
             Content = content,
             Detents = [SkUiSheetDetent.Fraction(1)],
             AutomationId = "SkUiAutoCompleteSheet"
         };
-        sheet.Closed += OnClosed;
-        root.SurfaceOverlay.Add(sheet);
-        sheet.IsOpen = true;
-        field.Focus();
-        return true;
+        SkUiPopupParts.TakeOpenersLook(sheet);
+        return sheet;
     }
 
     private SkUiAutoCompletePopup NewList() =>
-        new(owner.RowStyle, owner.ItemTemplate, owner.HighlightsMatch, owner.IsRightToLeft, owner.Choose) { BackgroundColor = Colors.Transparent };
+        new(owner.RowStyle, owner.ItemTemplate, owner.HighlightsMatch, owner.IsRightToLeft, owner.Choose, inSheet: true);
 
     /// <summary>Shows <paramref name="suggestions"/> in the list (none: an empty list; the sheet stays).</summary>
     public void Show(IReadOnlyList<SkUiAutoCompleteSuggestion> suggestions) => _list?.Show(suggestions);
@@ -122,7 +132,9 @@ internal sealed class SkUiAutoCompleteSheet(ISkUiAutoCompleteOwner owner, Action
     {
         if (_list is not { } old || old.Parent is not SkUiGrid content)
             return;
-        var list = _list = NewList();
+        SkUiAutoCompletePopup list;
+        using (SkUiLookScope.Enter(content)) // what the sheet opened with
+            list = _list = NewList();
         content.Remove(old);
         old.Release();
         content.Add(list, 0, 1);
@@ -218,5 +230,5 @@ internal sealed class SkUiAutoCompleteSheet(ISkUiAutoCompleteOwner owner, Action
     }
 
     private static int PageRows(SkUiAutoCompletePopup list) =>
-        list.Height > 0 ? Math.Max(1, (int)(list.Height / SkUiLook.Current.PopupItemHeight) - 1) : 1;
+        list.Height > 0 ? Math.Max(1, (int)(list.Height / list.EffectiveLook.PopupItemHeight) - 1) : 1;
 }

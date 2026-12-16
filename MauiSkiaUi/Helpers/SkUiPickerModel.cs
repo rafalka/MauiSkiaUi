@@ -1141,6 +1141,18 @@ internal sealed class SkUiPickerModel
 
         public void Start()
         {
+            SkUiPopupRequest request;
+            // Built in the picker's look and color scheme, which the content keeps (SkUiPopupParts.TakeOpenersLook); the presenter runs outside.
+            using (SkUiLookScope.Enter(model._owner.Node))
+                request = Build();
+            if (request.Placement == SkUiPopupPlacement.Anchored)
+                WatchAnchor();
+            _ = RunAsync(request);
+        }
+
+        /// <summary>The content and the request that carries it, placed and framed by the look in scope.</summary>
+        private SkUiPopupRequest Build()
+        {
             var look = SkUiLook.Current;
             var placement = model.PopupPlacement == SkUiPopupPlacement.Default ? look.DefaultPopupPlacement : model.PopupPlacement;
             if (placement == SkUiPopupPlacement.Default)
@@ -1189,9 +1201,7 @@ internal sealed class SkUiPickerModel
             if (layout.Placement == SkUiPopupPlacement.BottomPane)
                 content.Surface.Padding = SkUiPopupGeometry.PaneContentPadding(safeArea);
             Request = request;
-            if (layout.Placement == SkUiPopupPlacement.Anchored)
-                WatchAnchor();
-            _ = RunAsync(request);
+            return request;
         }
 
         /// <summary>The default content: the items to choose one from (in a bottom pane, as a wheel when the look shows one and there is no search).</summary>

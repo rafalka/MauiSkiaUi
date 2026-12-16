@@ -35,6 +35,11 @@ public sealed class SkUiSheetPopupPresenter : ISkUiPopupPresenter
             DismissOnScrimTap = request.IsDismissible,
             IsDragEnabled = request.IsDismissible
         };
+        // On the surface's overlay layer, not in the opener's tree: the sheet's panel, corners and motion are its look's (none set: the app's).
+        if (request.TreeLook is { } look)
+            sheet.Look = look;
+        if (request.TreeScheme is { } scheme)
+            sheet.ColorScheme = scheme;
         if (request.OverlayColor is { } overlay)
             sheet.ScrimColor = overlay;
         var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);

@@ -11,7 +11,9 @@ namespace MauiSkiaUi;
 /// <list type="number">
 /// <item><b>Show</b> the request's <see cref="SkUiPopupRequest.Content"/>, a ready MAUI view (a drawn surface), placed by
 /// <see cref="SkUiPopupRequest.Bounds"/> (window coordinates, computed by SkiaUi for the placement) or by the anchor and
-/// placement details, on <see cref="SkUiPopupRequest.Page"/> or <see cref="SkUiPopupRequest.Window"/>. A presenter that shows
+/// placement details, on <see cref="SkUiPopupRequest.Page"/> or <see cref="SkUiPopupRequest.Window"/>. The content draws with the
+/// look and color scheme of the control that opened it; <see cref="SkUiPopupRequest.Look"/> and
+/// <see cref="SkUiPopupRequest.ColorScheme"/> are the same for a frame of the presenter's. A presenter that shows
 /// its own UI instead (a platform list, a vendor picker) reads a typed request it knows (<see cref="SkUiListPopupRequest"/>:
 /// item texts, the selected index) and completes it with the choice (<see cref="SkUiPopupRequest{TResult}.Complete"/>).</item>
 /// <item><b>Close</b> the popup when the token <see cref="ShowAsync"/> is given is cancelled: the content completed the request (an
