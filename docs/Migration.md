@@ -234,7 +234,7 @@ Attached properties stay MAUI's (`Grid.Row`, `AbsoluteLayout.LayoutBounds`, `Fle
 | `CarouselView`, `IndicatorView` | `SkUiCarouselView`, `SkUiIndicatorView` | Prefix swap, with the items layout as properties of the carousel: see [Carousels](#carousels-carouselview-indicatorview) |
 | `Border` | `SkUiBorder` | `StrokeShape`, brush strokes, dashes |
 | `Frame` (obsolete) | `SkUiBorder` | `CornerRadius` → `StrokeShape="RoundRectangle N"`, `HasShadow` → `Shadow`, `BorderColor` → `Stroke` |
-| `Label` | `SkUiLabel` | Spans, span taps (a pressed tappable span is highlighted, unlike MAUI's; `skui:SkUiSpan.ShowsPressEffect="False"` turns it off), `TextType="Html"`. Plus `ShrinkToFit` / `MinimumFontScale` and `AllowsTightening` (text that does not fit gets tighter and smaller), `GrowToFill` / `MaximumFontScale` (text that fills its label) and a custom `LineBreaker` |
+| `Label` | `SkUiLabel` | Spans, span taps (a pressed tappable span is highlighted, unlike MAUI's; `skui:SkUiSpan.ShowsPressEffect="False"` turns it off), `TextType="Html"`. Plus `ShrinkToFit` / `MinimumFontScale` and `AllowsTightening` (text that does not fit gets tighter and smaller), `GrowToFill` / `MaximumFontScale` (text that fills its label) and a custom `LineBreaker`. In right-to-left layouts `Padding.Left` is on the right, as on MAUI's labels since .NET 10 SR6 (a button's stays on the left, as MAUI's): remove code that swapped the sides for drawn labels |
 | `Button` | `SkUiButton` | `ImageSource`, `ContentLayout` |
 | `Image` | `SkUiImage` | Shared memory and disk cache, transformations, placeholders |
 | `ImageButton` | `SkUiImageButton` | |
