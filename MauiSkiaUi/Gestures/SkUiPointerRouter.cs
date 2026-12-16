@@ -43,6 +43,12 @@ internal interface ISkUiInputNode : ISkUiRenderable
     bool HitsSelfAt(Point local) => true;
 
     /// <summary>
+    /// The part of the node (its coordinates) pointers and screen readers reach, its subtree included: what a later sibling drawn
+    /// over it, which lets pointers through, leaves uncovered (the items under a swipe view's content). <c>null</c>: all of it.
+    /// </summary>
+    SKRect? UncoveredRect => null;
+
+    /// <summary>
     /// How far past its arranged rectangle the node is pressed, at its current size (<c>HitSlop</c>,
     /// <c>MinimumTouchTargetSize</c>; tracked by <see cref="SkUiHitSlop"/> while not zero). Found only where the ordinary search
     /// finds no node or an ancestor of this one.
@@ -703,7 +709,7 @@ internal sealed class SkUiPointerRouter(ISkUiInputNode root)
 
     /// <summary>
     /// <paramref name="rootPoint"/> in <paramref name="node"/>'s local coordinates (as <see cref="MapToNode"/>), or <c>null</c> when an
-    /// ancestor clips it away: outside a children clip (a scroller's viewport) or the bounds of an ancestor that clips to them.
+    /// ancestor clips it away: outside a children clip (a scroller's viewport) or the bounds of an ancestor that clips to them, or under what covers an ancestor.
     /// </summary>
     private Point? MapInsideClips(ISkUiRenderable node, Point rootPoint)
     {
@@ -729,6 +735,8 @@ internal sealed class SkUiPointerRouter(ISkUiInputNode root)
                     point = inverse.MapPoint(point);
                 // The node itself draws its handles past its bounds; its ancestors' clips hold.
                 if (index > 0 && props.ClipToBounds && !props.Bounds.Contains(point.X, point.Y))
+                    return null;
+                if (_chain[index] is ISkUiInputNode { UncoveredRect: { } uncovered } && !uncovered.Contains(point.X, point.Y))
                     return null;
                 parentProps = props;
             }
@@ -920,6 +928,8 @@ internal sealed class SkUiPointerRouter(ISkUiInputNode root)
             return null;
         // Faded out or clipped by a scroll link: neither it nor its children are there for pointers.
         if (!isRoot && !props.LinksAllowHit(local))
+            return null;
+        if (node.UncoveredRect is { } uncovered && !uncovered.Contains(local.X, local.Y))
             return null;
         var hitTestsSelf = node.HitTestsSelf;
         if (!node.IsInputEnabled && hitTestsSelf && node.HitsSelfAt(new Point(local.X, local.Y)))

@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Windows.Input;
+using SkiaSharp;
 using Xunit;
 
 namespace MauiSkiaUi.Tests;
@@ -77,6 +78,7 @@ public class SwipeViewTests
         var swipe = new SkUiSwipeView();
         var other = new SkUiSwipeView();
         Assert.Equal(0, swipe.Threshold);
+        Assert.Equal(SwipeTransitionMode.Drag, swipe.SwipeTransitionMode); // MAUI's is Reveal: held for 2.0
         Assert.False(swipe.IsOpen);
         Assert.Null(swipe.Content);
         Assert.Empty(swipe.LeftItems);
@@ -592,6 +594,242 @@ public class SwipeViewTests
 
     #endregion
 
+    #region Transition modes
+
+    /// <summary>Half the 60 DIPs an item of <paramref name="side"/> takes is shown: 30 of a 60 DIP wide or high item.</summary>
+    private static SkUiSwipeView Half(OpenSwipeItem side, SwipeTransitionMode mode, Thickness padding = default, FlowDirection flow = FlowDirection.LeftToRight)
+    {
+        var item = new SkUiSwipeItemView
+        {
+            // The half at the item's left or top edge is red, the other one blue.
+            Content = side is OpenSwipeItem.LeftItems or OpenSwipeItem.RightItems
+                ? new SkUiHorizontalStackLayout
+                {
+                    FlowDirection = FlowDirection.LeftToRight,
+                    Children = { new SkUiBox { Color = Colors.Red, WidthRequest = 30 }, new SkUiBox { Color = Colors.Blue, WidthRequest = 30 } }
+                }
+                : new SkUiVerticalStackLayout
+                {
+                    Children = { new SkUiBox { Color = Colors.Red, HeightRequest = 30 }, new SkUiBox { Color = Colors.Blue, HeightRequest = 30 } }
+                }
+        };
+        var swipe = new SkUiSwipeView
+        {
+            Content = new SkUiBox { Color = Colors.Green }, Padding = padding, FlowDirection = flow, SwipeTransitionMode = mode, Threshold = 60
+        };
+        SwipeItems items = [item];
+        switch (side)
+        {
+            case OpenSwipeItem.LeftItems: swipe.LeftItems = items; break;
+            case OpenSwipeItem.RightItems: swipe.RightItems = items; break;
+            case OpenSwipeItem.TopItems: swipe.TopItems = items; break;
+            default: swipe.BottomItems = items; break;
+        }
+        return swipe;
+    }
+
+    private static Point HalfDrag(OpenSwipeItem side) => side switch
+    {
+        OpenSwipeItem.LeftItems => new Point(130, 100),
+        OpenSwipeItem.RightItems => new Point(70, 100),
+        OpenSwipeItem.TopItems => new Point(100, 130),
+        _ => new Point(100, 70)
+    };
+
+    /// <summary>
+    /// Half an item shown on each side: dragged in, its inner half (next to the content) shows; revealed, its outer half, as it
+    /// stays in place. The content is at the same place in both.
+    /// </summary>
+    [Theory]
+    [InlineData(OpenSwipeItem.LeftItems, 0, FlowDirection.LeftToRight)]
+    [InlineData(OpenSwipeItem.RightItems, 0, FlowDirection.LeftToRight)]
+    [InlineData(OpenSwipeItem.TopItems, 0, FlowDirection.LeftToRight)]
+    [InlineData(OpenSwipeItem.BottomItems, 0, FlowDirection.LeftToRight)]
+    [InlineData(OpenSwipeItem.LeftItems, 10, FlowDirection.RightToLeft)]
+    [InlineData(OpenSwipeItem.RightItems, 10, FlowDirection.RightToLeft)]
+    [InlineData(OpenSwipeItem.TopItems, 10, FlowDirection.LeftToRight)]
+    [InlineData(OpenSwipeItem.BottomItems, 10, FlowDirection.RightToLeft)]
+    public void HalfASwipeShowsTheItemsInnerPartWhenDraggedAndItsOuterPartWhenRevealed(OpenSwipeItem side, double padding, FlowDirection flow)
+    {
+        foreach (var mode in new[] { SwipeTransitionMode.Drag, SwipeTransitionMode.Reveal })
+        {
+            var swipe = Half(side, mode, new Thickness(padding), flow);
+            using var surface = new SkUiTestSurface(swipe, 200, 200);
+            surface.Frame();
+            Drag(swipe, new Point(100, 100), HalfDrag(side), release: false);
+            var pixels = surface.Frame(10);
+
+            // The middle of the 30 DIPs uncovered, and just inside the content.
+            var shown = (float)padding + 15;
+            var inside = (float)padding + 35;
+            var (at, content) = side switch
+            {
+                OpenSwipeItem.LeftItems => ((shown, 100f), (inside, 100f)),
+                OpenSwipeItem.RightItems => ((200 - shown, 100f), (200 - inside, 100f)),
+                OpenSwipeItem.TopItems => ((100f, shown), (100f, inside)),
+                _ => ((100f, 200 - shown), (100f, 200 - inside))
+            };
+            var startSide = side is OpenSwipeItem.LeftItems or OpenSwipeItem.TopItems;
+            // The outer half is the red one (left, top) on the left and top sides.
+            var expected = (mode == SwipeTransitionMode.Reveal) == startSide ? SKColors.Red : SKColors.Blue;
+            Assert.Equal(expected, pixels.GetPixel((int)at.Item1, (int)at.Item2));
+            Assert.Equal(new SKColor(0, 128, 0), pixels.GetPixel((int)content.Item1, (int)content.Item2));
+            Assert.Equal(30, Math.Abs(swipe.Offset), 6);
+            var host = swipe.GetItemsHost(side)!;
+            if (mode == SwipeTransitionMode.Reveal)
+                Assert.Equal((0, 0), (host.TranslationX, host.TranslationY));
+        }
+    }
+
+    /// <summary>Left and right are physical sides in right-to-left layouts too: the items' places, their order and the padding beside them.</summary>
+    [Fact]
+    public void RightToLeftLayoutsKeepTheItemsOnTheirPhysicalSide()
+    {
+        var swipe = Swipe(out _);
+        (swipe.LeftItems, swipe.RightItems) = (TwoItems(), TwoItems());
+        swipe.Padding = new Thickness(10, 0, 30, 0); // swaps its sides in right-to-left layouts
+        SkUiTestHelpers.Arrange(swipe, 300, 60);
+        foreach (var flow in new[] { FlowDirection.LeftToRight, FlowDirection.RightToLeft })
+        {
+            swipe.FlowDirection = flow; // also while items show
+            SkUiTestHelpers.Arrange(swipe, 300, 60);
+            var rightToLeft = flow == FlowDirection.RightToLeft;
+            swipe.Open(OpenSwipeItem.LeftItems, animated: false);
+            Assert.Equal(new Rect(rightToLeft ? 30 : 10, 0, 200, 60), swipe.GetItemsHost(OpenSwipeItem.LeftItems)!.Frame);
+            Assert.Equal(0, ItemButton(swipe, OpenSwipeItem.LeftItems, 0).Frame.X); // the first at the outer edge
+            swipe.Open(OpenSwipeItem.RightItems, animated: false);
+            Assert.Equal(new Rect(rightToLeft ? 90 : 70, 0, 200, 60), swipe.GetItemsHost(OpenSwipeItem.RightItems)!.Frame);
+            Assert.Equal(100, ItemButton(swipe, OpenSwipeItem.RightItems, 0).Frame.X);
+        }
+    }
+
+    [Fact]
+    public void ChangingTheModeWhileItemsShowMovesThemAndRecordsNothing()
+    {
+        var swipe = Half(OpenSwipeItem.RightItems, SwipeTransitionMode.Drag);
+        using var surface = new SkUiTestSurface(swipe, 200, 200);
+        surface.Frame();
+        Drag(swipe, new Point(100, 100), new Point(70, 100), release: false);
+        surface.Frame(10);
+        var recorded = surface.RecordedPictures;
+        Assert.Equal(SKColors.Red, surface.Bitmap.GetPixel(185, 100));
+
+        swipe.SwipeTransitionMode = SwipeTransitionMode.Reveal;
+        surface.Frame(20);
+        Assert.Equal(SKColors.Blue, surface.Bitmap.GetPixel(185, 100));
+        Assert.Equal(-30, swipe.Offset, 6);
+        swipe.SetSwipeTransitionMode(SwipeTransitionMode.Drag);
+        surface.Frame(30);
+        Assert.Equal(SKColors.Red, surface.Bitmap.GetPixel(185, 100));
+        Assert.Equal(recorded, surface.RecordedPictures);
+
+        // Open, the items are at the same place in both modes.
+        swipe.Open(OpenSwipeItem.RightItems, animated: false);
+        var host = swipe.GetItemsHost(OpenSwipeItem.RightItems)!;
+        Assert.Equal(0, host.TranslationX);
+        swipe.SwipeTransitionMode = SwipeTransitionMode.Reveal;
+        Assert.Equal(0, host.TranslationX);
+        Assert.True(swipe.IsOpen);
+        Assert.Throws<ArgumentOutOfRangeException>(() => swipe.SetSwipeTransitionMode((SwipeTransitionMode)7));
+    }
+
+    [Fact]
+    public void BothModesOpenCloseAndReportTheSame()
+    {
+        List<string> Run(SwipeTransitionMode mode)
+        {
+            var log = new List<string>();
+            var swipe = Swipe(out _);
+            swipe.SwipeTransitionMode = mode;
+            swipe.RightItems = TwoItems(log);
+            swipe.SwipeStarted += (_, args) => log.Add($"started {args.SwipeDirection}");
+            swipe.SwipeChanging += (_, args) => log.Add($"changing {args.Offset}");
+            swipe.SwipeEnded += (_, args) => log.Add($"ended {args.IsOpen} {swipe.IsOpen}");
+            using var surface = new SkUiTestSurface(swipe, 300, 60);
+            surface.Frame();
+            Drag(swipe, new Point(250, 30), new Point(100, 30)); // opens
+            surface.Root.AnimationClock.Tick(TimeSpan.FromSeconds(5));
+            surface.Frame(5000);
+            var recorded = surface.RecordedPictures;
+            Drag(swipe, new Point(50, 30), new Point(230, 30), release: false); // and back
+            surface.Frame(5010);
+            Assert.Equal(recorded, surface.RecordedPictures);
+            swipe.Touch(new(_pointer, SkUiTouchAction.Released, new Point(230, 30), TimeSpan.FromSeconds(1)));
+            surface.Root.AnimationClock.Tick(TimeSpan.FromSeconds(9));
+            surface.Frame(9000);
+            Assert.Null(swipe.ShownSide);
+            swipe.Open(OpenSwipeItem.RightItems, animated: false);
+            Tap(swipe, new Point(250, 30)); // the first item
+            return log;
+        }
+
+        var dragged = Run(SwipeTransitionMode.Drag);
+        Assert.Contains("ended True True", dragged);
+        Assert.Contains("ended False False", dragged);
+        Assert.Contains(Archive, dragged);
+        Assert.Equal(dragged, Run(SwipeTransitionMode.Reveal));
+    }
+
+    /// <summary>The content lies over part of an executing item that stays open: a tap there closes the view, it does not reach the item.</summary>
+    [Fact]
+    public void RevealedItemsTakeTapsAndScreenReadersOnlyWhereTheContentUncoversThem()
+    {
+        var log = new List<string>();
+        var swipe = Swipe(out _);
+        swipe.SwipeTransitionMode = SwipeTransitionMode.Reveal;
+        var delete = new SwipeItem { Text = Delete };
+        delete.Invoked += (_, _) => log.Add(Delete);
+        swipe.RightItems = [delete];
+        swipe.RightItems.Mode = SwipeMode.Execute;
+        swipe.RightItems.SwipeBehaviorOnInvoked = SwipeBehaviorOnInvoked.RemainOpen;
+        SkUiTestHelpers.Arrange(swipe, 300, 60);
+        swipe.Open(OpenSwipeItem.RightItems, animated: false);
+        Assert.Equal(-240, swipe.Offset); // the item is 300 wide: 60 are under the content
+
+        var item = SkUiSemanticsTree.Build(swipe).Flatten().Single(node => node.Label == Delete && node.Role == SkUiSemanticsRole.Button);
+        Assert.Equal(new Rect(60, 0, 240, 60), item.Bounds);
+        Tap(swipe, new Point(150, 30));
+        Assert.Equal([Delete], log);
+        Assert.True(swipe.IsOpen);
+
+        Tap(swipe, new Point(30, 30));
+        Assert.Equal([Delete], log);
+        Assert.False(swipe.IsOpen);
+    }
+
+    [Fact]
+    public void ExecuteItemsShowTheirTextAtTheOuterEdgeWhenRevealed()
+    {
+        var swipe = Swipe(out _);
+        swipe.LeftItems = [new SwipeItem { Text = Archive }];
+        swipe.RightItems = [new SwipeItem { Text = Delete }];
+        swipe.TopItems = [new SwipeItem { Text = Archive }];
+        swipe.BottomItems = [new SwipeItem { Text = Delete }];
+        foreach (var items in new[] { swipe.LeftItems, swipe.RightItems, swipe.TopItems, swipe.BottomItems })
+            items.Mode = SwipeMode.Execute;
+        SkUiTestHelpers.Arrange(swipe, 300, 60);
+        foreach (var side in Enum.GetValues<OpenSwipeItem>())
+            swipe.Open(side, animated: false);
+        var (left, right, top, bottom) = (ItemButton(swipe, OpenSwipeItem.LeftItems, 0), ItemButton(swipe, OpenSwipeItem.RightItems, 0),
+            ItemButton(swipe, OpenSwipeItem.TopItems, 0), ItemButton(swipe, OpenSwipeItem.BottomItems, 0));
+        Assert.Equal(TextAlignment.End, left.HorizontalTextAlignment);
+
+        swipe.SwipeTransitionMode = SwipeTransitionMode.Reveal;
+        Assert.Equal((TextAlignment.Start, 20), (left.HorizontalTextAlignment, left.Padding.Left));
+        Assert.Equal((TextAlignment.End, 20), (right.HorizontalTextAlignment, right.Padding.Right));
+        Assert.Equal((TextAlignment.Start, 20), (top.VerticalTextAlignment, top.Padding.Top));
+        Assert.Equal((TextAlignment.End, 20), (bottom.VerticalTextAlignment, bottom.Padding.Bottom));
+        swipe.FlowDirection = FlowDirection.RightToLeft; // physical edges: start and end swap
+        Assert.Equal(TextAlignment.End, left.HorizontalTextAlignment);
+        Assert.Equal(TextAlignment.Start, right.HorizontalTextAlignment);
+
+        // Items of the Reveal swipe mode show whole once open: centered in both transitions.
+        swipe.RightItems.Mode = SwipeMode.Reveal;
+        Assert.Equal(TextAlignment.Center, right.HorizontalTextAlignment);
+    }
+
+    #endregion
+
     #region Open and close
 
     [Fact]
@@ -958,6 +1196,47 @@ public class SwipeViewTests
 }
 
 /// <summary><see cref="SkUiSwipeView"/> XAML: MAUI's docs samples with the prefix changed.</summary>
+/// <summary>Swipe items with icons (they load through the shared image cache).</summary>
+[Collection(GlobalStateCollection.Name)]
+public class SwipeViewIconTests
+{
+    /// <summary>
+    /// An execute item's icon sits 20 DIPs from the physical edge the transition uncovers first, also in right-to-left layouts,
+    /// where a button with an icon mirrors its padding.
+    /// </summary>
+    [Theory]
+    [InlineData(SwipeTransitionMode.Drag, FlowDirection.LeftToRight, 80)]
+    [InlineData(SwipeTransitionMode.Drag, FlowDirection.RightToLeft, 80)]
+    [InlineData(SwipeTransitionMode.Reveal, FlowDirection.LeftToRight, 270)]
+    [InlineData(SwipeTransitionMode.Reveal, FlowDirection.RightToLeft, 270)]
+    public async Task ExecuteIconsAreInsetFromTheEdgeThatShowsFirst(SwipeTransitionMode mode, FlowDirection flow, int left)
+    {
+        var swipe = new SkUiSwipeView
+        {
+            Content = new SkUiBox { Color = Colors.Green }, FlowDirection = flow, SwipeTransitionMode = mode,
+            RightItems =
+            [
+                new SwipeItem
+                {
+                    BackgroundColor = Colors.Blue,
+                    IconImageSource = ImageSource.FromStream(() => new MemoryStream(ImageLoadingTests.Png(SKColors.Red, 10, 10)))
+                }
+            ]
+        };
+        swipe.RightItems.Mode = SwipeMode.Execute;
+        using var surface = new SkUiTestSurface(swipe, 300, 60);
+        surface.Frame();
+        swipe.Open(OpenSwipeItem.RightItems, animated: false); // 80 % of the width: a dragged item starts at 60
+        var button = Assert.IsAssignableFrom<SkUiButton>(Assert.Single(swipe.GetItemsHost(OpenSwipeItem.RightItems)!.SkiaChildren));
+        await button.ImageLoadingTask;
+        surface.Frame(10);
+        var pixels = surface.Frame(10);
+
+        var icon = Enumerable.Range(0, 300).Where(x => pixels.GetPixel(x, 30) is { Red: > 200, Blue: < 50 }).ToArray();
+        Assert.Equal((left, left + 9), (icon.First(), icon.Last()));
+    }
+}
+
 [Collection(RuntimeXamlCollection.Name)]
 public class SwipeViewXamlTests
 {
@@ -978,7 +1257,7 @@ public class SwipeViewXamlTests
                          xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
                          xmlns:sk="clr-namespace:MauiSkiaUi;assembly=MauiSkiaUi">
               <sk:SkUiVerticalStackLayout>
-                <sk:SkUiSwipeView Threshold="200">
+                <sk:SkUiSwipeView Threshold="200" SwipeTransitionMode="Reveal">
                   <sk:SkUiSwipeView.LeftItems>
                     <SwipeItems>
                       <SwipeItem Text="Favorite" BackgroundColor="LightGreen" Command="{Binding FavoriteCommand}" />
@@ -1014,6 +1293,7 @@ public class SwipeViewXamlTests
         SkUiTestHelpers.Arrange(stack, 300, 400);
 
         Assert.Equal(200, favorites.Threshold);
+        Assert.Equal(SwipeTransitionMode.Reveal, favorites.SwipeTransitionMode);
         Assert.Equal(2, favorites.LeftItems.Count);
         Assert.Equal(60, favorites.Frame.Height);
         favorites.Open(OpenSwipeItem.LeftItems, animated: false);

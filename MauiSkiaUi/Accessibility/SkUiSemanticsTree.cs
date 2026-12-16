@@ -371,6 +371,8 @@ internal sealed class SkUiSemanticsTree
             }
             var clipsChildren = props.ClipToBounds || linkClipped;
             var toRoot = parentToRoot.PreConcat(props.Matrix);
+            if (node is ISkUiInputNode { UncoveredRect: { } uncovered })
+                clip = Intersect(clip, toRoot.MapRect(uncovered)); // what is drawn over the rest of it is read there
             var ownRect = toRoot.MapRect(linkClipped ? Intersect(linkClip.Rect, props.Bounds) : props.Bounds);
             var visible = Intersect(ownRect, clip);
             // Outside the visible area (scrolled away in a long list) and clipping its children to itself: nothing of the

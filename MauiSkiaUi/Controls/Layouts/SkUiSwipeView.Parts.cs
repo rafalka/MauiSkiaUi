@@ -1,3 +1,4 @@
+using SkiaSharp;
 using ISwipeItem = Microsoft.Maui.Controls.ISwipeItem;
 
 namespace MauiSkiaUi;
@@ -81,11 +82,20 @@ public partial class SkUiSwipeView
         /// <summary>The items changed (size, visibility, mode): measured again with the next layout, buttons aligned for the mode.</summary>
         public void InvalidateItems()
         {
-            var execute = Items?.Mode == SwipeMode.Execute;
-            foreach (var entry in _entries)
-                (entry.View as MenuItemButton)?.AlignForMode(execute);
+            AlignItems();
             InvalidateMeasureOverride();
         }
+
+        /// <summary>Aligns the buttons for the items' mode and the view's transition.</summary>
+        public void AlignItems()
+        {
+            var execute = Items?.Mode == SwipeMode.Execute;
+            var outer = _owner._transitionMode == SwipeTransitionMode.Reveal;
+            foreach (var entry in _entries)
+                (entry.View as MenuItemButton)?.AlignForMode(execute, outer);
+        }
+
+        internal override SKRect? UncoveredRect => _owner.UncoveredItems(this);
 
         internal override IEnumerable<ISkUiView> SkiaChildren
         {
@@ -158,6 +168,8 @@ public partial class SkUiSwipeView
         {
             var horizontal = IsHorizontal(Side);
             var fromRight = Side == OpenSwipeItem.RightItems;
+            if (horizontal)
+                fromRight ^= IsRightToLeft; // what it arranges is mirrored, the sides are physical
             var visible = horizontal ? _widths.Count : _entries.Count(entry => IsItemVisible(entry.Item));
             var position = 0d;
             var index = 0;
@@ -177,19 +189,21 @@ public partial class SkUiSwipeView
     /// <summary>
     /// A <see cref="SwipeItem"/> drawn as MAUI's handlers show it: its background color, its icon above its text, the text
     /// white or black by the background's luminosity. It follows the item's changes without the item keeping it alive (an
-    /// item may be shared through resources). In <see cref="SwipeMode.Execute"/> the icon and text sit at the item's inner
-    /// edge (next to the content) instead of its center: the item is as wide as the content, and is revealed from that edge.
+    /// item may be shared through resources). In <see cref="SwipeMode.Execute"/> the icon and text sit at the edge a swipe shows
+    /// first instead of the item's center, as the item is as wide as the content: the inner edge (next to the content) of an item
+    /// dragged in with it, the outer edge of one it slides off (<see cref="SkUiSwipeView.SwipeTransitionMode"/>).
     /// </summary>
     private sealed class MenuItemButton : SkUiButton
     {
-        /// <summary>Space between an execute item's icon and text and the content's edge.</summary>
-        private const double InnerEdgeInset = 20;
+        /// <summary>Space between an execute item's icon and text and the edge they sit at.</summary>
+        private const double EdgeInset = 20;
 
         private readonly SkUiSwipeView _owner;
         private readonly OpenSwipeItem _side;
         private readonly SwipeItem _item;
         private readonly SkUiWeakListener<MenuItemButton> _listener;
         private bool _execute;
+        private bool _outer;
 
         public MenuItemButton(SkUiSwipeView owner, OpenSwipeItem side, SwipeItem item)
         {
@@ -197,7 +211,7 @@ public partial class SkUiSwipeView
             _side = side;
             _item = item;
             CornerRadius = 0;
-            AlignForMode(execute: false);
+            AlignForMode(execute: false, outer: false);
             MinimumHeightRequest = 0;
             LineBreakMode = LineBreakMode.TailTruncation;
             ContentLayout = new Button.ButtonContentLayout(Button.ButtonContentLayout.ImagePosition.Top, 4);
@@ -212,34 +226,38 @@ public partial class SkUiSwipeView
 
         /// <summary>
         /// Centers the icon and text (<see cref="SwipeMode.Reveal"/>: the item shows whole once open), or puts them at the
-        /// inner edge (<see cref="SwipeMode.Execute"/>), on the physical side also in right-to-left layouts.
+        /// inner or <paramref name="outer"/> edge (<see cref="SwipeMode.Execute"/>), on the physical side also in right-to-left
+        /// layouts.
         /// </summary>
-        public void AlignForMode(bool execute)
+        public void AlignForMode(bool execute, bool outer)
         {
-            _execute = execute;
+            (_execute, _outer) = (execute, outer);
             var horizontal = TextAlignment.Center;
             var vertical = TextAlignment.Center;
             var padding = new Thickness(4);
             if (execute)
-                switch (_side)
+                switch (outer ? Opposite(_side) : _side) // left items' outer edge is where right items' inner one is
                 {
                     case OpenSwipeItem.LeftItems:
                         horizontal = IsRightToLeft ? TextAlignment.Start : TextAlignment.End; // the right edge
-                        padding = new Thickness(4, 4, InnerEdgeInset, 4);
+                        padding = new Thickness(4, 4, EdgeInset, 4);
                         break;
                     case OpenSwipeItem.RightItems:
                         horizontal = IsRightToLeft ? TextAlignment.End : TextAlignment.Start; // the left edge
-                        padding = new Thickness(InnerEdgeInset, 4, 4, 4);
+                        padding = new Thickness(EdgeInset, 4, 4, 4);
                         break;
                     case OpenSwipeItem.TopItems:
                         vertical = TextAlignment.End;
-                        padding = new Thickness(4, 4, 4, InnerEdgeInset);
+                        padding = new Thickness(4, 4, 4, EdgeInset);
                         break;
                     default:
                         vertical = TextAlignment.Start;
-                        padding = new Thickness(4, InnerEdgeInset, 4, 4);
+                        padding = new Thickness(4, EdgeInset, 4, 4);
                         break;
                 }
+            // A button with an icon mirrors its padding in right-to-left layouts, one with text only does not: the same on both sides fits both.
+            if (IsRightToLeft)
+                padding.Left = padding.Right = Math.Max(padding.Left, padding.Right);
             HorizontalTextAlignment = horizontal;
             VerticalTextAlignment = vertical;
             Padding = padding;
@@ -248,7 +266,7 @@ public partial class SkUiSwipeView
         internal override void OnEffectiveFlowDirectionChanged()
         {
             base.OnEffectiveFlowDirectionChanged();
-            AlignForMode(_execute); // start and end swap sides
+            AlignForMode(_execute, _outer); // start and end swap sides
         }
 
         private protected override void ForgetLookDefaults()

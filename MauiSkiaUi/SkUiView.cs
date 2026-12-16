@@ -2142,6 +2142,11 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
 
     bool ISkUiInputNode.HitsOutsideBounds(Point local) => HitsOutsideBounds(local);
 
+    SKRect? ISkUiInputNode.UncoveredRect => UncoveredRect;
+
+    /// <inheritdoc cref="ISkUiInputNode.UncoveredRect" />
+    internal virtual SKRect? UncoveredRect => null;
+
     bool ISkUiInputNode.HitsSelfAt(Point local) => HitsSelfAt(local);
 
     /// <inheritdoc cref="ISkUiInputNode.HitsSelfAt" />
