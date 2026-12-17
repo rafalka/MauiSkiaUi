@@ -928,7 +928,9 @@ public partial class SkUiSwipeView : SkUiView, ISkUiPadded
             _velocity.Add(pointer.Timestamp, pointer.Position);
             if (!_active && WaitsForFingers(pointer.Id))
             {
-                _start = pointer.Position; // what moves while it waits does not count
+                // What moves while it waits does not count.
+                _start = pointer.Position;
+                _velocity.Reset(pointer.Timestamp, pointer.Position);
                 return;
             }
             var dx = pointer.Position.X - _start.X;

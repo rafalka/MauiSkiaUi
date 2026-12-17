@@ -239,10 +239,12 @@ public enum SkUiPanAxis
 /// <summary>
 /// Tells when every finger of a gesture had its turn to move. Platforms deliver a frame's samples one finger at a time, and
 /// after the first one, fingers moving together look as if they moved apart. A round ends when all fingers reported, or
-/// when one reports again (the others rest, and some platforms send nothing for them).
+/// when one reports again (the others rest, and some platforms send nothing for them). Of more than <see cref="MaxFingers"/>
+/// fingers it keeps no rounds: each sample ends one.
 /// </summary>
 internal struct SkUiFingerRounds
 {
+    private const int MaxFingers = 31;
     private uint _reported;
 
     public void Reset() => _reported = 0;
@@ -259,6 +261,8 @@ internal struct SkUiFingerRounds
     /// <summary>After a finger's sample was applied: whether it was the last of the <paramref name="count"/> fingers to report.</summary>
     public bool EndsWith(int finger, int count)
     {
+        if (count > MaxFingers)
+            return true;
         _reported |= 1u << finger;
         if (_reported != (1u << count) - 1)
             return false;

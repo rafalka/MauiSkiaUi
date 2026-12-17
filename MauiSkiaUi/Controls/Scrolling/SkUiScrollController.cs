@@ -1949,6 +1949,7 @@ internal sealed class SkUiScrollGestureRecognizer(SkUiScrollController scroller)
             {
                 // Once it need not wait (a finger lifted), the drag starts anew: the content does not jump by what was moved meanwhile.
                 _start = _last = pointer.Position;
+                _velocity.Reset(pointer.Timestamp, pointer.Position);
                 return;
             }
             Claim();

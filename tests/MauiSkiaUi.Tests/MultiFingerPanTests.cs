@@ -498,6 +498,121 @@ public class MultiFingerPanTests
         Assert.Empty(events);
     }
 
+    /// <summary>
+    /// Two fingers rest, or move fast in opposite directions (their middle stays, so drags wait), then the second lifts and the
+    /// first moves on slowly by 12 and lifts.
+    /// </summary>
+    private static void HoldThenDrag(Hand hand, bool fast, double x, double y)
+    {
+        var start = new Point(150 - 90 * x, 150 - 90 * y);
+        hand.Press(1, start.X, start.Y).Press(2, 150 + 60 * x + 40 * y, 150 + 60 * y + 40 * x);
+        for (var step = 0; step < 3; step++)
+            hand.Move(fast ? 45 * x : 0, fast ? 45 * y : 0, 1, 1).Move(fast ? -45 * x : 0, fast ? -45 * y : 0, 1, 2);
+        hand.Release(2).Move(12 * x, 12 * y, 3, 1).Release(1);
+    }
+
+    [Fact]
+    public void TheVelocityOfADragThatWaitedIsThatOfTheDragAlone()
+    {
+        double PanVelocity(bool fast)
+        {
+            var (hand, box) = Tree();
+            var updates = new List<SkUiPanUpdatedEventArgs>();
+            box.Gestures.Add(Pan(2, []));
+            box.Gestures.Add(Pan(1, updates));
+            HoldThenDrag(hand, fast, 0, -1);
+            Assert.Equal(GestureStatus.Completed, updates[^1].Status);
+            return updates[^1].VelocityY;
+        }
+
+        double Scrolled(bool fast)
+        {
+            var box = new SkUiBox { HeightRequest = 300 };
+            var scroll = new SkUiScrollView { Content = new SkUiVerticalStackLayout { Children = { box, new SkUiBox { HeightRequest = 3000 } } } };
+            box.Gestures.Add(Pan(2, []));
+            using var surface = new SkUiTestSurface(scroll, (int)Size, (int)Size);
+            surface.Frame(0);
+            HoldThenDrag(new Hand(scroll), fast, 0, -1);
+            surface.Frame(1000);
+            surface.Frame(9000);
+            Assert.False(scroll.IsMotionRunning);
+            return scroll.ScrollY;
+        }
+
+        int Swipes(bool fast)
+        {
+            var (hand, box) = Tree();
+            var swipes = 0;
+            box.Gestures.Add(Pan(2, []));
+            box.Swiped += (_, _) => swipes++;
+            HoldThenDrag(hand, fast, 1, 0);
+            return swipes;
+        }
+
+        // The resting hold's samples are in the window too: they only slow the drag down.
+        Assert.InRange(PanVelocity(fast: true), -300, PanVelocity(fast: false));
+        Assert.InRange(Scrolled(fast: true), 12, Scrolled(fast: false) * 2.5);
+        Assert.Equal((0, 0), (Swipes(fast: false), Swipes(fast: true)));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AShortSlowDragOfASwipeViewThatWaitedDoesNotOpenIt(bool fast)
+    {
+        var box = new SkUiBox();
+        var swipe = new SkUiSwipeView { Content = box, LeftItems = new SwipeItems { new SwipeItem { Text = "Pin" } } };
+        var ended = new List<bool>();
+        swipe.SwipeEnded += (_, args) => ended.Add(args.IsOpen);
+        box.Gestures.Add(Pan(2, []));
+        SkUiTestHelpers.Arrange(swipe, Size, Size);
+        HoldThenDrag(new Hand(swipe), fast, 1, 0);
+        Assert.Equal([false], ended);
+    }
+
+    [Fact]
+    public void DragsAroundWaitWhileAFurtherFingerIsDown()
+    {
+        var (hand, scroll, box) = Scroller();
+        var updates = new List<SkUiPanUpdatedEventArgs>();
+        box.Gestures.Add(Pan(2, updates));
+
+        hand.Press(1, 50, 180).Press(2, 100, 180).Press(3, 150, 180).Move(0, -40, 4, 1, 2, 3);
+        Assert.Empty(updates);
+        Assert.Equal(0, scroll.ScrollY);
+        hand.Release(3).Move(0, -50, 5, 1, 2).Release(1, 2);
+        AssertOnePan(updates, 0, -50);
+        Assert.Equal(0, scroll.ScrollY);
+    }
+
+    [Theory]
+    [InlineData(31)]
+    [InlineData(32)]
+    [InlineData(33)]
+    public void APanTakesAnyNumberOfFingers(int count)
+    {
+        var (hand, box) = Tree();
+        var updates = new List<SkUiPanUpdatedEventArgs>();
+        box.Gestures.Add(Pan(count, updates));
+        var fingers = Enumerable.Range(1, count).Select(finger => (long)finger).ToArray();
+        foreach (var finger in fingers)
+            hand.Press(finger, 5 * finger, 100);
+        hand.Move(50, 0, 1, fingers); // starts within the first round
+        Assert.Equal(GestureStatus.Started, updates.FirstOrDefault()?.Status);
+        hand.Release(fingers);
+        Assert.Equal((GestureStatus.Completed, 50d), (updates[^1].Status, Math.Round(updates[^1].TotalX, 3)));
+    }
+
+    [Fact]
+    public void AHugeNumberOfTouchPointsReservesNothing()
+    {
+        var (hand, box) = Tree();
+        var updates = new List<SkUiPanUpdatedEventArgs>();
+        box.Gestures.Add(Pan(int.MaxValue, updates));
+        hand.Press(1, 50, 100).Press(2, 150, 100).Move(50, 0, 5, 1, 2).Release(1, 2);
+        Assert.Empty(updates);
+    }
+
     [Fact]
     public void ACalendarsPageLeavesTwoFingersToThePan()
     {

@@ -122,7 +122,7 @@ internal static class SkUiMauiTaps
                 reported |= Warn(view, recognizer, recognizer switch
                 {
                     TapGestureRecognizer => "is not run: it requires no taps, or no primary or secondary button",
-                    PanGestureRecognizer => "is not run: it requires no touch points (TouchPoints below 1)",
+                    PanGestureRecognizer => "is not run: its TouchPoints is below 1, and a pan needs at least one finger",
 #if NET11_0_OR_GREATER
                     LongPressGestureRecognizer => "is not run: drawn long presses follow one touch (NumberOfTouchesRequired 1)",
 #endif

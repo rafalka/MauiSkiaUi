@@ -385,11 +385,12 @@ public class SkUiPanGestureRecognizer : SkUiGestureRecognizer
     protected internal override bool IsExclusive => true;
 
     /// <inheritdoc />
+    /// <remarks>Also with more fingers down than it takes: it starts once they lift, if no other drag has claimed the fingers.</remarks>
     internal override bool HoldsDrags
     {
         get
         {
-            if (_active || !HasItsFingers)
+            if (_active || !HasEnoughFingers)
                 return false;
             var (dx, dy) = MiddleMoved();
             // Not once the fingers drag along the other axis: that is for a scroller around.
@@ -398,7 +399,10 @@ public class SkUiPanGestureRecognizer : SkUiGestureRecognizer
     }
 
     /// <summary>Whether it pans with several fingers and exactly that many are down.</summary>
-    private bool HasItsFingers => _pointers is { } pointers && _fingers > 1 && pointers.Count == _fingers;
+    private bool HasItsFingers => HasEnoughFingers && _pointers!.Count == _fingers;
+
+    /// <summary>Whether it pans with several fingers and at least that many are down.</summary>
+    private bool HasEnoughFingers => _pointers is { } pointers && _fingers > 1 && pointers.Count >= _fingers;
 
     /// <inheritdoc />
     protected internal override bool OnPointerPressed(SkUiPointer pointer)
@@ -435,7 +439,9 @@ public class SkUiPanGestureRecognizer : SkUiGestureRecognizer
                 return;
             if (WaitsForFingers(pointer.Id))
             {
-                _start = pointer.Position; // what moves while it waits does not count
+                // What moves while it waits does not count.
+                _start = pointer.Position;
+                _velocity.Reset(pointer.Timestamp, pointer.Position);
                 return;
             }
             Claim();
@@ -494,7 +500,7 @@ public class SkUiPanGestureRecognizer : SkUiGestureRecognizer
             return false;
         _time = pointer.Timestamp;
         // One more than the pan takes is tracked too: it does not start until that one lifts.
-        (_pointers ??= new(_fingers)).Add((pointer.Id, pointer.Position, pointer.Position));
+        (_pointers ??= []).Add((pointer.Id, pointer.Position, pointer.Position));
         FingersChanged();
         return true;
     }
@@ -503,7 +509,7 @@ public class SkUiPanGestureRecognizer : SkUiGestureRecognizer
     private void FingersChanged()
     {
         _rounds.Reset();
-        if (!HasItsFingers)
+        if (!HasEnoughFingers)
             return;
         for (var index = 0; index < _pointers!.Count; index++)
             _pointers[index] = _pointers[index] with { Start = _pointers[index].Position };
@@ -710,7 +716,9 @@ public class SkUiSwipeGestureRecognizer : SkUiGestureRecognizer
             return;
         if (WaitsForFingers(pointer.Id))
         {
-            _start = pointer.Position; // what moves while it waits does not count
+            // What moves while it waits does not count.
+            _start = pointer.Position;
+            _velocity.Reset(pointer.Timestamp, pointer.Position);
             return;
         }
         var direction = Math.Abs(dx) >= Math.Abs(dy)
