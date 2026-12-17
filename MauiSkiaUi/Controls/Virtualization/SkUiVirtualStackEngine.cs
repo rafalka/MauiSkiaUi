@@ -233,6 +233,8 @@ internal sealed class SkUiVirtualStackEngine<TView>(ISkUiVirtualStackHost<TView>
     private int _direction = 1;
     private int _pinnedAnchor = -1;
     private Task? _pinTask;
+    /// <summary>The scroller a request waits in until this layout is laid out (see <see cref="ScrollToIndex"/>).</summary>
+    private ISkUiScrollAncestor? _waitsIn;
     private bool _sizesFromFirstItem;
 
     /// <summary>
@@ -2344,6 +2346,26 @@ internal sealed class SkUiVirtualStackEngine<TView>(ISkUiVirtualStackHost<TView>
     {
         StopPrefetchTick();
         RegisterWithScrollers(detached);
+        CancelScrollLeftBehind();
+    }
+
+    /// <summary>
+    /// Moved out of the scroller a request waits in: it has nothing left to scroll to there, and must not keep its item in
+    /// place in another one. A surface released around both leaves it waiting.
+    /// </summary>
+    private void CancelScrollLeftBehind()
+    {
+        if (_waitsIn is not { } scroller)
+            return;
+        for (var ancestor = Parent(host.Node); ancestor is not null; ancestor = Parent(ancestor))
+            if (ReferenceEquals(ancestor, scroller))
+                return;
+        _waitsIn = null;
+        if (_pinTask is not { } task)
+            return;
+        _pinTask = null;
+        _pinnedAnchor = -1;
+        scroller.Scroller.CancelWaiting(task);
     }
 
     /// <summary>Follows every ancestor scroller (registered there, so nothing is walked on each offset change).</summary>
@@ -2385,18 +2407,35 @@ internal sealed class SkUiVirtualStackEngine<TView>(ISkUiVirtualStackHost<TView>
         if (target is null)
             return Task.CompletedTask;
         var controller = target.Scroller;
+        // One that waits in another scroller (of the other axis, before the orientation changed back) would outlive this one.
+        if (_pinTask is { } earlier)
+            _waitsIn?.Scroller.CancelWaiting(earlier);
         // The item keeps its place on screen while items before it are measured, also on the way there.
         _pinnedAnchor = index;
         _pinTask = null;
         var request = _scrollTarget = new ScrollTarget(index);
+        // A changed orientation forgot the sizes, and the scroller's extent is still the old axis': until the stack is laid out
+        // along the new one the item's place is a guess that nothing corrects later, so the request waits for that layout, as
+        // before the scroller's first. Arranges of the scroller around a stack still hidden do not count.
+        Func<bool>? waits = null;
+        _waitsIn = null;
+        if (double.IsNaN(_cross) && controller.IsArranged)
+        {
+            waits = () => double.IsNaN(_cross);
+            afterLayout = true;
+            _waitsIn = target;
+        }
+        // Not shown, that layout comes only once the stack is, which what awaits the scroll may be about to do: the request
+        // still waits, its caller does not, and nothing animates as the stack appears.
+        var deferred = waits is not null && !host.IsShown;
         // The layout measuring the item asked for may wait for the end of an update batch (StartUpdating): it is still pending.
-        var task = controller.ScrollToTargetAsync(() => OffsetOfItem(target, controller, request.Index, position), animated, afterLayout,
-            () => !host.HasValidMeasure);
+        var task = controller.ScrollToTargetAsync(() => OffsetOfItem(target, controller, request.Index, position), animated && !deferred, afterLayout,
+            () => !host.HasValidMeasure, waits, waiting => _pinTask = waiting);
         if (task.IsCompleted)
             _pinnedAnchor = -1;
         else
             _pinTask = task;
-        return task;
+        return deferred ? Task.CompletedTask : task;
     }
 
     private Point OffsetOfItem(ISkUiScrollAncestor scroller, SkUiScrollController controller, int index, ScrollToPosition position)
@@ -2404,7 +2443,9 @@ internal sealed class SkUiVirtualStackEngine<TView>(ISkUiVirtualStackHost<TView>
         if (index < 0 || index >= _sizes.Count)
             return new Point(controller.X, controller.Y);
         EnsureMeasured(index);
-        return OffsetOfItem(SkUiScrollController.GetContentBounds(scroller, host.Node) ?? Rect.Zero, controller, index, position);
+        return SkUiScrollController.GetContentBounds(scroller, host.Node) is { } origin
+            ? OffsetOfItem(origin, controller, index, position)
+            : new Point(controller.X, controller.Y); // no longer in the scroller
     }
 
     /// <summary>The most snap points listed at once (a fling across a long list of small rows).</summary>

@@ -711,8 +711,10 @@ public abstract partial class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISk
     /// are known from <see cref="ItemExtent"/> or <see cref="QueryItemSize"/> (then the jump is exact); the item keeps its
     /// place on screen while estimated items are measured on the way, so it ends where asked. An unanimated scroll to an item
     /// near the end, whose measuring makes the items longer than the scroller's extent so far, reaches it with the next layout
-    /// (before the next frame), when the extent follows. Before the first layout the
-    /// request waits for it; a newer scroll or a touch cancels the task. Without such a scroller nothing happens.
+    /// (before the next frame), when the extent follows. Before the first layout, and after a change of the orientation until
+    /// the layout that follows it, the request waits for that layout; while the stack is not shown, where the latter comes
+    /// only once it is, the task completes at once and the offset follows with that layout. A newer scroll or a drag cancels
+    /// the task. Without such a scroller nothing happens.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="index"/> is not an item, or <paramref name="position"/> is not defined.</exception>
     public Task ScrollToIndex(int index, ScrollToPosition position = ScrollToPosition.MakeVisible, bool animated = true) =>

@@ -253,9 +253,7 @@ public class SkUiCoreScrollView : SkUiCoreContentView, ISkUiScrollAncestor, ISkU
     /// <summary>Clamps and sets the offset (no remeasure / rearrange).</summary>
     public SkUiCoreScrollView ScrollTo(double horizontalOffset, double verticalOffset)
     {
-        _scroller.StopMotion();
-        _scroller.ClearOverscroll();
-        _scroller.SetOffset(horizontalOffset, verticalOffset);
+        _ = _scroller.ScrollToAsync(horizontalOffset, verticalOffset, animated: false); // also cancels a request that waits for the layout
         return this;
     }
 
