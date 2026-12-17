@@ -153,7 +153,21 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
         _ => false
     };
 
-    public ScrollOrientation Orientation { get; set; } = ScrollOrientation.Vertical;
+    public ScrollOrientation Orientation
+    {
+        get;
+        set
+        {
+            if (field == value)
+                return;
+            field = value;
+            // The owner cleared the overscroll, and with it what an edge holds.
+            _restoresRest = EdgeRest > 0;
+        }
+    } = ScrollOrientation.Vertical;
+
+    /// <summary>The orientation changed while <see cref="EdgeRest"/> held the content: a layout along its edge holds it again.</summary>
+    private bool _restoresRest;
 
     /// <summary>
     /// The measure constraint of an axis this scroller does not scroll: at least the content's explicit size. As MAUI's
@@ -548,9 +562,19 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
             TakeGrowth(listeners);
         _clampedWidth = ContentWidth;
         var (x, y) = ((float)X, (float)Y);
-        if (!UpdateState(Math.Clamp(X, 0, MaxX), Math.Clamp(Y, 0, MaxY), showScrollBars: false))
+        var moved = UpdateState(Math.Clamp(X, 0, MaxX), Math.Clamp(Y, 0, MaxY), showScrollBars: false);
+        if (moved)
+            invalidate(SkUiRenderDirty.Props);
+        if (_restoresRest && RestEdge.IsAlong(this))
+        {
+            _restoresRest = false;
+            // A scroll the app started since then (one that waits for this layout too) wins, as over any hold.
+            if (!_dragging && _settleTarget is null && (_motion is null or SkUiRenderOverscrollSettle) && IsAtEdge(RestEdge))
+                SettleOverscroll(fromAnySide: true);
             return;
-        invalidate(SkUiRenderDirty.Props);
+        }
+        if (!moved)
+            return;
         // The content shrank under a spring-back at its end: an offset set here ends it on the render thread, so it goes on from
         // the new end. Exact, as the render thread compares: reports are floats, and clamping one to the double end changes nothing there.
         if (_motion is SkUiRenderOverscrollSettle && IsOverscrolled && !_dragging && ((float)X != x || (float)Y != y))

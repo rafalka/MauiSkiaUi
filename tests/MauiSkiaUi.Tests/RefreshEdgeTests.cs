@@ -634,6 +634,44 @@ public class RefreshEdgeTests
         Assert.Equal(0, Gap(SkUiRefreshEdge.Bottom, scroller));
     }
 
+    [Theory]
+    [MemberData(nameof(Edges))]
+    public void AScrollerThatChangesItsOrientationAndBackIsHeldAgain(SkUiRefreshEdge edge)
+    {
+        var (surface, refresh, scroller, _) = Held(edge, 100);
+        using var _1 = surface;
+        var along = scroller.Orientation;
+        foreach (var other in new[] { IsSide(edge) ? ScrollOrientation.Vertical : ScrollOrientation.Horizontal, ScrollOrientation.Both })
+        {
+            scroller.Orientation = other;
+            SkUiTestHelpers.Arrange(refresh, Width, Height);
+            Settle(surface);
+            Assert.Equal(other == ScrollOrientation.Both ? Rest : 0, Gap(edge, scroller), 1);
+            scroller.Orientation = along;
+            SkUiTestHelpers.Arrange(refresh, Width, Height);
+            Settle(surface);
+            Assert.Equal(Rest, Gap(edge, scroller), 1);
+        }
+        refresh.IsRefreshing = false;
+        Settle(surface);
+        Assert.Equal(0, Gap(edge, scroller));
+    }
+
+    [Fact]
+    public async Task AScrollStartedWithAChangeOfOrientationWinsOverTheHold()
+    {
+        var (surface, refresh, scroller, _) = Held(SkUiRefreshEdge.Top, 1000);
+        using var _1 = surface;
+        scroller.Orientation = ScrollOrientation.Both;
+        var scroll = scroller.ScrollToAsync(0, 300, true);
+        SkUiTestHelpers.Arrange(refresh, Width, Height);
+        Settle(surface);
+        Assert.True(scroll.IsCompletedSuccessfully);
+        await scroll;
+        Assert.Equal(300, scroller.ScrollY, 1);
+        Assert.Equal(0, Gap(SkUiRefreshEdge.Top, scroller), 1);
+    }
+
     [Fact]
     public void ContentThatShrinksDuringAPlainBounceAtItsEndComesToRestToo()
     {
@@ -1210,6 +1248,65 @@ public class RefreshEdgeListTests
         Assert.Equal(0, Gap(SkUiRefreshEdge.Left, list));
         Pull(list, SkUiRefreshEdge.Left, 280);
         Assert.True(list.IsRefreshing);
+    }
+
+    [Theory]
+    [InlineData(SkUiRefreshEdge.Top, false)]
+    [InlineData(SkUiRefreshEdge.Bottom, false)]
+    [InlineData(SkUiRefreshEdge.Left, false)]
+    [InlineData(SkUiRefreshEdge.Right, false)]
+    [InlineData(SkUiRefreshEdge.Left, true)]
+    [InlineData(SkUiRefreshEdge.Right, true)]
+    public void ChangingTheOrientationAndBackWhileRefreshingHoldsAgain(SkUiRefreshEdge edge, bool rightToLeft)
+    {
+        foreach (var count in new[] { 3, 40 }) // fits, overflows
+        foreach (var startedAcross in new[] { false, true }) // pulled, or started by the app while the edge lies across the list
+        {
+            var list = List(edge, count, rightToLeft: rightToLeft);
+            using var surface = Show(list);
+            var along = list.Orientation;
+            var across = IsSide(edge) ? ItemsLayoutOrientation.Vertical : ItemsLayoutOrientation.Horizontal;
+            GoTo(surface, edge);
+            if (!startedAcross)
+                Pull(list, edge, 280);
+            Settle(surface);
+            list.Orientation = across;
+            Settle(surface);
+            list.IsRefreshing = true;
+            Settle(surface);
+            Assert.Equal((0d, 0d), (ControllerOf(list).OverscrollX, ControllerOf(list).OverscrollY));
+
+            list.Orientation = along;
+            SkUiTestHelpers.Arrange(list, Width, Height);
+            Settle(surface);
+            // Held where the content is at the edge; scrolled away from it nothing shows.
+            var held = new SkUiPullEdge(edge) is var pulled && ControllerOf(list).IsAtEdge(pulled) ? Rest : 0;
+            Assert.True(count == 40 || held > 0);
+            Assert.Equal(held, Gap(edge, list), 1);
+
+            list.IsRefreshing = false;
+            Settle(surface);
+            Assert.Equal((0d, 0d), (ControllerOf(list).OverscrollX, ControllerOf(list).OverscrollY));
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AScrollToAnItemStartedWithAChangeOfOrientationWinsOverTheHold(bool animate)
+    {
+        var list = List(SkUiRefreshEdge.Top, 40);
+        using var surface = Show(list);
+        list.IsRefreshing = true;
+        list.Orientation = ItemsLayoutOrientation.Horizontal;
+        Settle(surface);
+
+        list.Orientation = ItemsLayoutOrientation.Vertical;
+        list.ScrollTo(20, position: ScrollToPosition.Start, animate: animate);
+        SkUiTestHelpers.Arrange(list, Width, Height);
+        Settle(surface);
+        Assert.Equal(20 * ItemLength, ControllerOf(list).Y, 1);
+        Assert.Equal(0, Gap(SkUiRefreshEdge.Top, list), 1);
     }
 
     [Fact]
