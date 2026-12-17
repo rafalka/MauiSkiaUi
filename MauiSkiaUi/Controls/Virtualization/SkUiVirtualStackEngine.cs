@@ -1727,6 +1727,8 @@ internal sealed class SkUiVirtualStackEngine<TView>(ISkUiVirtualStackHost<TView>
             : new Rect(_padding.Left, position, _arrangedWidth, _loadMoreLength));
     }
 
+    bool ISkUiScrollListener.CorrectsOffset(bool horizontal) => horizontal == _horizontal;
+
     void ISkUiScrollListener.OnAncestorScrollChanged()
     {
         host.OnAncestorScrolling();

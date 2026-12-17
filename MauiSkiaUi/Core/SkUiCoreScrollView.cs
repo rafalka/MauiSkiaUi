@@ -332,7 +332,7 @@ public class SkUiCoreScrollView : SkUiCoreContentView, ISkUiScrollAncestor, ISkU
         // Content keeps its layout origin; the offset is a composite-time children translation.
         base.ArrangeContent(new Size(Math.Max(extent.Width, viewport.Width), Math.Max(extent.Height, viewport.Height)));
         InvalidateRender(SkUiRenderDirty.Props);
-        _scroller.Clamp();
+        _scroller.Clamp(_scrollListeners);
         _scroller.ArrangeScrollBars(IsRightToLeft);
         _scroller.OnArranged();
         NotifyScrollListeners();

@@ -1024,6 +1024,13 @@ public abstract class ComponentDemoPage : ContentPage
 
     private readonly Dictionary<string, (SkUiPicker Picker, object[] Values)> _choices = [];
 
+    /// <summary>Whether the pulled edge is the end of <paramref name="view"/>'s content (the left side right to left), where a refresh then adds.</summary>
+    protected static bool IsEnd(SkUiRefreshEdge edge, VisualElement view)
+    {
+        var rightToLeft = ((IVisualElementController)view).EffectiveFlowDirection.HasFlag(EffectiveFlowDirection.RightToLeft);
+        return edge == SkUiRefreshEdge.Bottom || edge == (rightToLeft ? SkUiRefreshEdge.Left : SkUiRefreshEdge.Right);
+    }
+
     protected void Toggle(string name, bool initial, Action<bool> apply, Func<bool> skia, Func<bool>? native = null)
     {
         var toggle = new SkUiSwitch { IsToggled = initial, OnColor = Accent, HorizontalOptions = LayoutOptions.Start, AutomationId = "Edit" + name };

@@ -54,7 +54,7 @@ Checked against .NET MAUI 10.0.130 (`MauiApiParityTests` compares every drawn co
 | Every view: `GestureRecognizers` | Arena gestures (`Tapped`, …) | Done: tap (any count, primary or secondary button), swipe, pan (one pointer), pinch and pointer recognizers run on drawn views; drag and drop is reported, not run |
 | CollectionView | `SkUiCollectionView`; `SkUiVirtualScrollView` for plain lists | Done: MAUI's `ItemsLayout` (snap points included), `ItemSizingStrategy`, `ScrollTo`, `ItemsUpdatingScrollMode`, reordering (`CanReorderItems`, `CanMixGroups`, `ReorderCompleted`), templates and selectors, variable sizes, single and multiple selection, `Selected` state, item taps, header / footer (also sticky), empty view, groups (also collapsible, sticky headers), grids, horizontal, load more, `RemainingItemsThreshold`, scroll to index / item / group, pull-to-refresh |
 | SwipeView | `SkUiSwipeView`, MAUI's `SwipeItems` / `SwipeItem`; `SkUiSwipeItemView` for `SwipeItemView` | Done; custom accessibility actions open |
-| RefreshView | `SkUiRefreshView`; pull-to-refresh also built into `SkUiCollectionView` | Done; screen-reader refresh action open |
+| RefreshView | `SkUiRefreshView`; pull-to-refresh also built into `SkUiCollectionView` | Done, from any edge (`RefreshEdge`); screen-reader refresh action open |
 | CarouselView, IndicatorView | `SkUiCarouselView`; `SkUiIndicatorView` + Core | Done: `ItemsLayout` (or the items layout as carousel properties), `ItemsUpdatingScrollMode`, scroll bars, `IndicatorTemplate` (SkUi* only); `VisibleViews` (1.17); plus several items in view or per swipe, autoplay, item effects and `SkUiCoreCarouselView` (1.17) |
 | — (third-party segmented controls) | `SkUiSegmentedControl` + Core | Done in 1.17: text and icon segments or items, a sliding selection drawn by the look |
 | — (tabs inside a page: third-party tab views, buttons over a `CarouselView`) | `SkUiTabView` + Core | Done in 1.17: a tab strip over swiped panes; `TabbedPage` and Shell tabs stay MAUI's |
@@ -652,6 +652,7 @@ Platform-specifics (`ios:`, `android:`, `windows:` attached properties) compile 
 | iOS `Entry.AdjustsFontSizeToFitWidth` | `ShrinkToFit` (`SkUiEntry`, every platform; the smallest size is `MinimumFontScale`) |
 | iOS and Android `SwipeView.SwipeTransitionMode` | `SwipeTransitionMode` (every platform). MAUI's default is `Reveal`, the drawn view's `Drag`: set `Reveal` where MAUI's had none and its look matters |
 | Android `Button.RippleColor`, `ImageButton.RippleColor` | `PressEffectColor` (every view and platform; a tint in looks that do not ripple). On an image button it is drawn over the image: give an opaque color some transparency |
+| Windows `RefreshView.RefreshPullDirection` | `RefreshEdge` (every platform; also on `SkUiCollectionView`). MAUI names the finger's direction, SkiaUi the edge: `TopToBottom` → `Top`, `BottomToTop` → `Bottom`, `LeftToRight` → `Left`, `RightToLeft` → `Right`. Mouse drags pull only with `IsMousePullEnabled` |
 
 The checker reports the others as ignored. A tap on a drawn slider's track always moves the thumb (iOS `Slider.UpdateOnTap`). Drawn meanings of some of the others (search bar chrome) are in the [roadmap's backlog](design/Roadmap.md#backlog-1x).
 

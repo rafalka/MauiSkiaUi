@@ -58,6 +58,7 @@ public static class LeakScenarios
         new("CollectionViewSelectedTemplate", Scrolling, "SkUiCollectionView over a long-lived collection with a SelectedItemTemplate (taller rows with a button running a long-lived command), as a list (multiple, extended selection) and as a grid of two columns (single selection): items tapped and added to the selection (as a Ctrl+click does) so rows swap to the selected template and back, everything selected and cleared, flung so both kinds recycle, the selected template replaced; closed with rows selected.", () => new CollectionViewSelectedTemplateRun()),
         new("CollectionViewItemsAnimated", Scrolling, "SkUiCollectionView over a long-lived collection with AnimatesItemChanges, as a list and as a grid of two columns with sticky collapsible group headers over long-lived groups: items inserted, removed (fading out over the items), moved and replaced, several changes while rows still glide, a group collapsed and expanded, the template replaced while removed rows fade; closed while rows glide and fade.", () => new CollectionViewItemsAnimatedRun()),
         new("RefreshPulled", Scrolling, "SkUiRefreshView (inline style, automatic completion) with a long-lived command around a header and a drawn scroller: pulled through the scroller and by the header (content held down while refreshing), each refresh ended by a deferral taken in Refreshing, a short pull released before the trigger (the indicator going back), the scroller replaced while still linked and the old one detached; closed mid-pull.", () => new RefreshRun()),
+        new("RefreshPulledFromOtherEdges", Scrolling, "SkUiRefreshView pulled at the bottom around a drawn scroller, and horizontal SkUiCollectionViews over a long-lived collection that pull their own left and right edges (inline style), with a long-lived command: each pulled and held, items added at the held end, refreshes ended; an edge changed while refreshing; closed mid-pull.", () => new RefreshEdgesRun()),
         new("CarouselSwiped", Scrolling, "SkUiCarouselView over a long-lived collection with a long-lived shared cover flow effect, a long-lived position command and a linked indicator view: swiped and flung forward past the middle of its looping strip (moved back by corrections), an indicator tapped, the position set by code, items added and removed, the effect switched, looping turned off and the end reached (load-more command); closed mid-fling.", () => new CarouselRun()),
         new("CarouselAutoPlay", Scrolling, "SkUiCarouselView with autoplay (a short interval) over a long-lived collection, a linked indicator view and a long-lived position command: steps on its own a few times; closed while a step animates (its timer pending).", () => new CarouselAutoPlayRun()),
         new("CoreCarouselSwiped", Scrolling, "SkUiCoreCarouselView over a long-lived collection with a long-lived shared cover flow effect, an item factory and a linked SkUiCoreIndicatorView: swiped forward past the middle of its looping strip, the indicator set (a tap), the position set, items added and removed, pages of two, the effect switched, looping turned off and the end reached; closed mid-fling.", () => new CoreCarouselRun()),
@@ -2934,6 +2935,82 @@ public static class LeakScenarios
 
         public override string? CheckInteraction() =>
             _refreshes == 2 && !_refresh!.IsRefreshing ? null : $"Refreshed {_refreshes} times (expected 2), still refreshing: {_refresh!.IsRefreshing}.";
+    }
+
+    private sealed class RefreshEdgesRun : LeakScenarioRun
+    {
+        private SkUiRefreshView? _refresh;
+        private SkUiScrollView? _scroller;
+        private SkUiCollectionView? _left;
+        private SkUiCollectionView? _right;
+        private int _refreshes;
+
+        public override View Build(LeakScenarioContext context)
+        {
+            LeakItems.Shared.Clear();
+            for (var index = 0; index < 20; index++)
+                LeakItems.Shared.Add($"Card {index}");
+            var stack = new SkUiVerticalStackLayout { Spacing = 4, Padding = new Thickness(12) };
+            for (var index = 0; index < 4; index++)
+                stack.Children.Add(context.Track(Text($"Row {index}", 13), "refreshed row"));
+            _scroller = context.Track(new SkUiScrollView { Content = stack }, "refreshed scroller");
+            _refresh = context.Track(new SkUiRefreshView
+            {
+                Content = _scroller,
+                Command = LeakCommands.Shared,
+                RefreshEdge = SkUiRefreshEdge.Bottom,
+                RefreshStyle = SkUiRefreshStyle.Inline
+            }, "refresh view");
+            _refresh.Refreshing += (_, _) => _refreshes++;
+            _left = List(context, SkUiRefreshEdge.Left);
+            _right = List(context, SkUiRefreshEdge.Right);
+
+            var grid = new SkUiGrid { RowDefinitions = [new RowDefinition(80), new RowDefinition(80), new RowDefinition(GridLength.Star)] };
+            grid.Children.Add(_left);
+            Grid.SetRow(_right, 1);
+            grid.Children.Add(_right);
+            Grid.SetRow(_refresh, 2);
+            grid.Children.Add(_refresh);
+            return Root(grid);
+        }
+
+        private SkUiCollectionView List(LeakScenarioContext context, SkUiRefreshEdge edge)
+        {
+            var list = context.Track(new SkUiCollectionView
+            {
+                Orientation = ItemsLayoutOrientation.Horizontal,
+                ItemsSource = LeakItems.Shared,
+                ItemTemplate = new DataTemplate(() => context.Track(new SkUiBox { WidthRequest = 90 }, "card")),
+                RefreshCommand = LeakCommands.Shared,
+                IsPullToRefreshEnabled = true,
+                RefreshEdge = edge,
+                RefreshStyle = SkUiRefreshStyle.Inline
+            }, "collection view");
+            list.Refreshing += (_, _) => _refreshes++;
+            return list;
+        }
+
+        public override async Task InteractAsync(LeakScenarioContext context)
+        {
+            await context.SettleAsync();
+            await context.DragAsync(_scroller!, 0, -300, durationMs: 400); // the content is short: its end is at rest
+            await context.DragAsync(_left!, 300, 0, durationMs: 400);
+            _right!.ScrollView.ScrollTo(double.MaxValue, 0);
+            await context.SettleAsync();
+            await context.DragAsync(_right, -300, 0, durationMs: 400);
+            await context.SettleAsync();
+            for (var index = 0; index < 3; index++)
+                LeakItems.Shared.Add($"New card {index}"); // fills the room at the held end
+            await context.SettleAsync();
+            _left!.RefreshEdge = SkUiRefreshEdge.Right; // let go, held at the other side
+            await context.SettleAsync();
+            _refresh!.IsRefreshing = _left.IsRefreshing = _right.IsRefreshing = false;
+            await context.SettleAsync();
+            await context.DragAsync(_scroller!, 0, -200, durationMs: 400, release: false); // closes mid-pull
+        }
+
+        public override string? CheckInteraction() =>
+            _refreshes == 3 ? null : $"Refreshed {_refreshes} times (expected 3).";
     }
 
     private sealed class PickerRun : LeakScenarioRun

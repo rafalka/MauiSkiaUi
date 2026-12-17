@@ -5,7 +5,8 @@ namespace MauiSkiaUiDemo;
 
 /// <summary>
 /// <see cref="SkUiCollectionView"/> (B3) next to MAUI's <see cref="CollectionView"/> on the same contacts: groups by letter
-/// (sticky, collapsible headers on the drawn list only), a grid, a horizontal list, multiple selection, and loading more.
+/// (sticky, collapsible headers on the drawn list only), a grid, a horizontal list, multiple selection, loading more, and
+/// on the drawn list pull-to-refresh at each edge (a side pulls the horizontal layout only).
 /// </summary>
 public sealed class CollectionViewLayoutsDemoPage : ComponentDemoPage
 {
@@ -34,6 +35,7 @@ public sealed class CollectionViewLayoutsDemoPage : ComponentDemoPage
         _skia.AllowGroupExpandCollapse = true;
         _skia.SelectionChanged += (_, _) => Status();
         _skia.LoadMoreCommand = new Command(LoadMore);
+        _skia.Refreshing += (_, _) => Refresh();
         _native.ItemTemplate = new DataTemplate(() => new NativeContact());
         _native.GroupHeaderTemplate = new DataTemplate(() => new NativeGroupHeader());
         _native.SelectionChanged += (_, _) => Status();
@@ -54,6 +56,12 @@ public sealed class CollectionViewLayoutsDemoPage : ComponentDemoPage
         Toggle(nameof(SkUiCollectionView.KeepSelectionVisible), false, value => _skia.KeepSelectionVisible = value, () => _skia.KeepSelectionVisible);
         Choice(nameof(SkUiCollectionView.LoadMoreMode), Enum.GetValues<SkUiLoadMoreMode>(), SkUiLoadMoreMode.None, value => _skia.LoadMoreMode = value, () => _skia.LoadMoreMode);
         Choice(nameof(SkUiCollectionView.LoadMorePosition), Enum.GetValues<SkUiLoadMorePosition>(), SkUiLoadMorePosition.End, value => _skia.LoadMorePosition = value, () => _skia.LoadMorePosition);
+        Toggle(nameof(SkUiCollectionView.IsPullToRefreshEnabled), false, value => _skia.IsPullToRefreshEnabled = value, () => _skia.IsPullToRefreshEnabled);
+        Choice(nameof(SkUiCollectionView.RefreshEdge), Enum.GetValues<SkUiRefreshEdge>(), SkUiRefreshEdge.Top,
+            value => _skia.RefreshEdge = value, () => _skia.RefreshEdge);
+        Choice(nameof(SkUiCollectionView.RefreshStyle), Enum.GetValues<SkUiRefreshStyle>(), SkUiRefreshStyle.Default,
+            value => _skia.RefreshStyle = value, () => _skia.RefreshStyle);
+        Toggle(nameof(SkUiCollectionView.IsMousePullEnabled), false, value => _skia.IsMousePullEnabled = value, () => _skia.IsMousePullEnabled);
         ActionButton("Select all", () => _skia.SelectAll());
         ActionButton("Clear selection", () => { _skia.ClearSelection(); _native.SelectedItems?.Clear(); });
         ActionButton("Collapse all", () => _skia.CollapseAll());
@@ -102,6 +110,19 @@ public sealed class CollectionViewLayoutsDemoPage : ComponentDemoPage
         _native.ItemsSource = _grouped ? _groups : _flat;
         Status();
     }
+
+    /// <summary>A simulated refresh: after a moment a new group, at the end that was pulled.</summary>
+    private void Refresh() => Dispatcher.DispatchDelayed(TimeSpan.FromSeconds(1.5), () =>
+    {
+        var letter = (char)('A' + _groups.Count % 26);
+        var group = new ContactGroup(letter, Enumerable.Range(0, 3).Select(_ => NewContact(letter)));
+        var atEnd = IsEnd(_skia.RefreshEdge, _skia);
+        _groups.Insert(atEnd ? _groups.Count : 0, group);
+        for (var index = 0; index < group.Count; index++)
+            _flat.Insert(atEnd ? _flat.Count : index, group[index]);
+        _skia.IsRefreshing = false;
+        Status();
+    });
 
     /// <summary>Loads two more groups after a moment.</summary>
     private void LoadMore() => Dispatcher.DispatchDelayed(TimeSpan.FromSeconds(1), () =>

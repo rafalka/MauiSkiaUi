@@ -67,6 +67,8 @@ public partial class SkUiCollectionView : SkUiView, ISkUiItemsView, ISkUiRefresh
     private SkUiContentSlot? _emptySlot;
     private DataTemplate? _itemTemplate;
     private bool _horizontal;
+    private SkUiPullEdge _pullEdge; // RefreshEdge, as the shared pull reads it
+    private bool _refreshEdgeReported;
     private double _spanSpacing;
     private bool _isEmpty;
     private int _firstVisible = -1;
@@ -541,7 +543,7 @@ public partial class SkUiCollectionView : SkUiView, ISkUiItemsView, ISkUiRefresh
             _horizontal = horizontal;
             ItemsHost.IsHorizontal = _horizontal;
             Scroller.Orientation = _horizontal ? ScrollOrientation.Horizontal : ScrollOrientation.Vertical;
-            Refresh.PullEnabled = IsPullToRefreshEnabled && !_horizontal;
+            UpdatePull();
             Body.InvalidateBody();
             InvalidateMeasure();
         }
@@ -1079,11 +1081,7 @@ public partial class SkUiCollectionView : SkUiView, ISkUiItemsView, ISkUiRefresh
 
     /// <summary>Bindable property for <see cref="IsPullToRefreshEnabled"/>.</summary>
     public static readonly BindableProperty IsPullToRefreshEnabledProperty = BindableProperty.Create(nameof(IsPullToRefreshEnabled), typeof(bool), BindableDeclaringType, false,
-        propertyChanged: (bindable, _, value) =>
-        {
-            var view = (SkUiCollectionView)bindable;
-            view.Refresh.PullEnabled = (bool)value && !view._horizontal;
-        });
+        propertyChanged: (bindable, _, _) => ((SkUiCollectionView)bindable).UpdatePull());
 
     /// <summary>Bindable property for <see cref="IsRefreshing"/> (two-way by default: a pull sets it).</summary>
     public static readonly BindableProperty IsRefreshingProperty = BindableProperty.Create(nameof(IsRefreshing), typeof(bool), BindableDeclaringType, false,
@@ -1105,6 +1103,11 @@ public partial class SkUiCollectionView : SkUiView, ISkUiItemsView, ISkUiRefresh
         SkUiRefreshStyle.Default, validateValue: (_, value) => Enum.IsDefined((SkUiRefreshStyle)value),
         propertyChanged: (bindable, _, _) => ((SkUiCollectionView)bindable).Refresh.OnSettingsChanged());
 
+    /// <summary>Bindable property for <see cref="RefreshEdge"/>.</summary>
+    public static readonly BindableProperty RefreshEdgeProperty = BindableProperty.Create(nameof(RefreshEdge), typeof(SkUiRefreshEdge), BindableDeclaringType,
+        SkUiRefreshEdge.Top, validateValue: SkUiValidate.Defined<SkUiRefreshEdge>,
+        propertyChanged: (bindable, _, value) => ((SkUiCollectionView)bindable).OnRefreshEdgeChanged((SkUiRefreshEdge)value));
+
     /// <summary>Bindable property for <see cref="RefreshTriggerDistance"/>.</summary>
     public static readonly BindableProperty RefreshTriggerDistanceProperty = BindableProperty.Create(nameof(RefreshTriggerDistance), typeof(double), BindableDeclaringType,
         0d, validateValue: SkUiValidate.NonNegative,
@@ -1119,15 +1122,15 @@ public partial class SkUiCollectionView : SkUiView, ISkUiItemsView, ISkUiRefresh
         SkUiRefreshCompletion.Manual, validateValue: (_, value) => Enum.IsDefined((SkUiRefreshCompletion)value));
 
     /// <summary>
-    /// Whether pulling the top of a vertical list down and releasing it starts a refresh (default <c>false</c>). The pull works
+    /// Whether pulling the <see cref="RefreshEdge"/> (the top) and releasing it starts a refresh (default <c>false</c>). The pull works
     /// also when the items do not fill the list and when overscroll is off: the refresh indicator (<see cref="RefreshIndicator"/>)
-    /// comes down with the pull, and a release past <see cref="RefreshTriggerDistance"/> sets <see cref="IsRefreshing"/>. Touch
-    /// and pen drags pull; mouse drags only with <see cref="IsMousePullEnabled"/>. Horizontal lists are not pulled.
+    /// comes in with the pull, and a release past <see cref="RefreshTriggerDistance"/> sets <see cref="IsRefreshing"/>. Touch
+    /// and pen drags pull; mouse drags only with <see cref="IsMousePullEnabled"/>. A horizontal list is pulled only with a side as its edge.
     /// </summary>
     public bool IsPullToRefreshEnabled { get => (bool)GetValue(IsPullToRefreshEnabledProperty); set => SetValue(IsPullToRefreshEnabledProperty, value); }
 
     /// <summary>
-    /// Whether a refresh runs: the indicator spins at the top. Set to <c>true</c> (by a pull or by the app, as MAUI's
+    /// Whether a refresh runs: the indicator spins at the <see cref="RefreshEdge"/>. Set to <c>true</c> (by a pull or by the app, as MAUI's
     /// <c>RefreshView</c>) it raises <see cref="Refreshing"/> and runs <see cref="RefreshCommand"/>; it goes back to
     /// <c>false</c> when the app sets it, or by itself with <see cref="SkUiRefreshCompletion.Automatic"/> completion.
     /// </summary>
@@ -1144,7 +1147,7 @@ public partial class SkUiCollectionView : SkUiView, ISkUiItemsView, ISkUiRefresh
 
     /// <summary>
     /// How the refresh indicator shows: <see cref="SkUiRefreshStyle.Overlay"/> (a badge over the items),
-    /// <see cref="SkUiRefreshStyle.Inline"/> (above the items, which move down: with bounce overscroll), or the look's
+    /// <see cref="SkUiRefreshStyle.Inline"/> (beside the items, which move: with bounce overscroll), or the look's
     /// (<see cref="SkUiRefreshStyle.Default"/>, default; the default look follows the platform).
     /// </summary>
     public SkUiRefreshStyle RefreshStyle { get => (SkUiRefreshStyle)GetValue(RefreshStyleProperty); set => SetValue(RefreshStyleProperty, value); }
@@ -1158,7 +1161,51 @@ public partial class SkUiCollectionView : SkUiView, ISkUiItemsView, ISkUiRefresh
         return this;
     }
 
-    /// <summary>How far the top must be pulled (shown past the edge, DIPs) for a release to refresh; 0 (default): the look's (<see cref="SkUiLook.RefreshTriggerDistance"/>, 64).</summary>
+    /// <summary>
+    /// The edge that is pulled (default <see cref="SkUiRefreshEdge.Top"/>): the end of a list whose new items come there
+    /// (<see cref="SkUiRefreshEdge.Bottom"/>), or, for a horizontal list, <see cref="SkUiRefreshEdge.Left"/> or
+    /// <see cref="SkUiRefreshEdge.Right"/> (the physical sides, also right to left). It must lie on the axis the list scrolls
+    /// along: an edge across it, such as the default on a horizontal list, pulls nothing (reported once; a
+    /// <see cref="SkUiRefreshView"/> around the list can pull it). Items added at the pulled end while it refreshes
+    /// (<see cref="SkUiRefreshStyle.Inline"/>) fill the space the indicator held, and what shows stays in place.
+    /// </summary>
+    public SkUiRefreshEdge RefreshEdge { get => (SkUiRefreshEdge)GetValue(RefreshEdgeProperty); set => SetValue(RefreshEdgeProperty, value); }
+
+    /// <summary>Sets <see cref="RefreshEdge"/> (same as the property setter).</summary>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="value"/> is not a defined <see cref="SkUiRefreshEdge"/>.</exception>
+    public SkUiCollectionView SetRefreshEdge(SkUiRefreshEdge value)
+    {
+        SkUiValidate.ThrowIfNotDefined(value, nameof(value));
+        RefreshEdge = value;
+        return this;
+    }
+
+    private void OnRefreshEdgeChanged(SkUiRefreshEdge value)
+    {
+        _pullEdge = new SkUiPullEdge(value);
+        _refreshEdgeReported = false;
+        UpdatePull();
+        // The keyboard moves the indicator's layer only for the bottom.
+        InvalidateMeasure();
+    }
+
+    /// <summary>Whether <see cref="RefreshEdge"/> lies on the axis the list scrolls along.</summary>
+    private bool IsRefreshEdgeOnAxis => _pullEdge.IsHorizontal == _horizontal;
+
+    /// <summary>The pull's setting, the edge or the orientation changed.</summary>
+    private void UpdatePull() => Refresh.PullEnabled = IsPullToRefreshEnabled && IsRefreshEdgeOnAxis;
+
+    /// <summary>Says once that the pull is on but its edge lies across the list (asked on layout: the properties can be set in any order).</summary>
+    private void ReportRefreshEdge()
+    {
+        if (_refreshEdgeReported || IsRefreshEdgeOnAxis || !IsPullToRefreshEnabled)
+            return;
+        _refreshEdgeReported = true;
+        System.Diagnostics.Trace.TraceWarning(
+            $"SkiaUi: SkUiCollectionView.IsPullToRefreshEnabled has no effect: RefreshEdge is {RefreshEdge}, which a {(_horizontal ? "horizontal" : "vertical")} list does not scroll to. Set it to {(_horizontal ? "Left or Right" : "Top or Bottom")}, or put the list in a SkUiRefreshView.");
+    }
+
+    /// <summary>How far the edge must be pulled (shown past the edge, DIPs) for a release to refresh; 0 (default): the look's (<see cref="SkUiLook.RefreshTriggerDistance"/>, 64).</summary>
     public double RefreshTriggerDistance { get => (double)GetValue(RefreshTriggerDistanceProperty); set => SetValue(RefreshTriggerDistanceProperty, value); }
 
     /// <summary>Whether mouse drags pull too (default <c>false</c>: touch and pen only, as desktop apps expect; touch screens of laptops pull).</summary>
@@ -1190,6 +1237,8 @@ public partial class SkUiCollectionView : SkUiView, ISkUiItemsView, ISkUiRefresh
     public event EventHandler<SkUiRefreshingEventArgs>? Refreshing;
 
     bool ISkUiRefreshOwner.CanStartRefresh => IsEnabled && (RefreshCommand?.CanExecute(RefreshCommandParameter) ?? true);
+
+    SkUiPullEdge ISkUiRefreshOwner.PullEdge => _pullEdge;
 
     void ISkUiRefreshOwner.RaiseRefreshing(SkUiRefreshingEventArgs args) => Refreshing?.Invoke(this, args);
 
@@ -1289,8 +1338,11 @@ public partial class SkUiCollectionView : SkUiView, ISkUiItemsView, ISkUiRefresh
         ((IView?)_stickyFooterHost)?.Arrange(Slot(start + Math.Max(header, length - footer), footer, inside));
         // The current group's header, below the sticky header (moved by a translation while the next group pushes it).
         ((IView?)_stickyGroupHost)?.Arrange(Slot(start + header, AlongOf(_stickyGroupHost), inside));
-        // Between the sticky parts: the indicator comes down from below the header, clipped there.
-        ((IView)Refresh.Layer).Arrange(Slot(start + header, Math.Max(0, length - header - footer), inside));
+        // Between the sticky parts: the indicator comes in from inside the header (or the footer), clipped there. A bottom pull's
+        // comes in from above the keyboard, where the items end then.
+        var keyboard = _pullEdge.Edge == SkUiRefreshEdge.Bottom && !_horizontal ? Controller.Cover.Bottom - Controller.DrawnCover.Bottom : 0;
+        ((IView)Refresh.Layer).Arrange(Slot(start + header, Math.Max(0, length - header - footer - keyboard), inside));
+        ReportRefreshEdge();
         // Over the whole list: the proxy of a dragged item is placed by its translation.
         ((IView?)_dragHost)?.Arrange(new Rect(0, 0, size.Width, size.Height));
         UpdateStickyGroupHeader();

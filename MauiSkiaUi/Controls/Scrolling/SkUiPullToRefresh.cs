@@ -33,6 +33,9 @@ internal interface ISkUiRefreshOwner
     /// <summary>The owner's style; <see cref="SkUiRefreshStyle.Default"/>: the look's.</summary>
     SkUiRefreshStyle RefreshStyle { get; }
 
+    /// <summary>The edge that is pulled.</summary>
+    SkUiPullEdge PullEdge { get; }
+
     /// <summary>Whether mouse drags pull too.</summary>
     bool IsMousePullEnabled { get; }
 
@@ -49,8 +52,8 @@ internal interface ISkUiRefreshOwner
 /// a refresh (mouse pulls only when the owner allows them), and <c>IsRefreshing</c> becoming <c>true</c> raising
 /// <c>Refreshing</c> and running the command, as MAUI's <c>RefreshView</c>, then (with automatic completion) setting it back
 /// when the command and every deferral are done. A list that refreshes by itself (<see cref="SkUiCollectionView"/>) is
-/// pulled at its scroller's vertical start through <see cref="PullThrough"/>, which also holds the content down while an
-/// inline refresh runs; the refresh view reports the pulls of the scrollers in its content and of itself
+/// pulled at its scroller's edge (<see cref="ISkUiRefreshOwner.PullEdge"/>) through <see cref="PullThrough"/>, which also holds
+/// the content past it while an inline refresh runs; the refresh view reports the pulls of the scrollers in its content and of itself
 /// (<see cref="ShowPull"/>, <see cref="Release"/>) and holds what it pulled.
 /// </summary>
 internal sealed class SkUiPullToRefresh(ISkUiRefreshOwner owner)
@@ -58,7 +61,7 @@ internal sealed class SkUiPullToRefresh(ISkUiRefreshOwner owner)
     private SkUiScrollController? _scroller;
     private bool _pullEnabled;
     private RefreshRun? _run;
-    private double _gap, _top;
+    private double _gap, _start;
     private SkUiPointerDevice _device;
 
     /// <summary>The indicator's layer; the owner attaches it over the pulled area.</summary>
@@ -70,7 +73,7 @@ internal sealed class SkUiPullToRefresh(ISkUiRefreshOwner owner)
     /// <summary>The trigger distance in force: the owner's, or the look's.</summary>
     public double TriggerDistance => owner.RefreshTriggerDistance > 0 ? owner.RefreshTriggerDistance : Math.Max(1, SkUiLook.Current.RefreshTriggerDistance);
 
-    /// <summary>How far below the top the indicator's area ends while refreshing (the look's).</summary>
+    /// <summary>How far inside the pulled edge the indicator's area ends while refreshing (the look's).</summary>
     public static double RestDistance => Math.Max(0, SkUiLook.Current.RefreshRestDistance);
 
     /// <summary>The style in force: the owner's, or the look's.</summary>
@@ -82,7 +85,7 @@ internal sealed class SkUiPullToRefresh(ISkUiRefreshOwner owner)
     /// <summary>Whether a pull by <paramref name="device"/> counts (mouse pulls only when the owner allows them).</summary>
     public bool Counts(SkUiPointerDevice device) => device != SkUiPointerDevice.Mouse || owner.IsMousePullEnabled;
 
-    /// <summary>Pulls the owner's own scroller at its vertical start while <see cref="PullEnabled"/>.</summary>
+    /// <summary>Pulls the owner's own scroller at the owner's edge while <see cref="PullEnabled"/>.</summary>
     public void PullThrough(SkUiScrollController scroller)
     {
         _scroller = scroller;
@@ -90,7 +93,7 @@ internal sealed class SkUiPullToRefresh(ISkUiRefreshOwner owner)
         scroller.OverscrollChanged += ShowScrollerPull;
     }
 
-    /// <summary>Whether the scroller of <see cref="PullThrough"/> is pulled (the owner's pull-to-refresh is on, and it scrolls vertically).</summary>
+    /// <summary>Whether the scroller of <see cref="PullThrough"/> is pulled (the owner's pull-to-refresh is on, and its edge lies on the scroller's axis).</summary>
     public bool PullEnabled
     {
         get => _pullEnabled;
@@ -101,23 +104,23 @@ internal sealed class SkUiPullToRefresh(ISkUiRefreshOwner owner)
         }
     }
 
-    /// <summary>The owner's style, trigger distance or mouse setting changed (or the look's): the scroller and the indicator follow.</summary>
+    /// <summary>The owner's edge, style, trigger distance or mouse setting changed (or the look's): the scroller and the indicator follow.</summary>
     public void OnSettingsChanged()
     {
         if (_scroller is { } scroller)
         {
-            scroller.PullsAtVerticalStart = _pullEnabled ? PullInput : SkUiPullInput.None;
+            scroller.RefreshPull = new SkUiRefreshPull(_pullEnabled ? PullInput : SkUiPullInput.None, owner.PullEdge);
             if (owner.IsRefreshing)
-                scroller.SetTopRest(Style == SkUiRefreshStyle.Inline ? RestDistance : 0);
+                scroller.SetEdgeRest(owner.PullEdge, Style == SkUiRefreshStyle.Inline ? RestDistance : 0);
             ShowScrollerPull();
         }
         else
         {
-            ShowPull(_gap, _top, _device);
+            ShowPull(_gap, _start, _device);
         }
     }
 
-    /// <summary>A pull by <paramref name="device"/> released <paramref name="distance"/> DIPs past the top: past the trigger it starts a refresh, when the owner can.</summary>
+    /// <summary>A pull by <paramref name="device"/> released <paramref name="distance"/> DIPs past the edge: past the trigger it starts a refresh, when the owner can.</summary>
     public void Release(double distance, SkUiPointerDevice device)
     {
         if (Counts(device) && distance >= TriggerDistance && !owner.IsRefreshing && owner.CanStartRefresh)
@@ -125,23 +128,23 @@ internal sealed class SkUiPullToRefresh(ISkUiRefreshOwner owner)
     }
 
     /// <summary>
-    /// Shows a pull of <paramref name="gap"/> DIPs past the top by <paramref name="device"/> (nothing for a mouse pull the
-    /// owner does not allow), from <paramref name="top"/> in the layer (inline). While refreshing, an overlay badge stays at
+    /// Shows a pull of <paramref name="gap"/> DIPs past the edge by <paramref name="device"/> (nothing for a mouse pull the
+    /// owner does not allow), from <paramref name="start"/> inside the layer's edge (inline). While refreshing, an overlay badge stays at
     /// its place and an inline indicator follows the content.
     /// </summary>
-    public void ShowPull(double gap, double top, SkUiPointerDevice device)
+    public void ShowPull(double gap, double start, SkUiPointerDevice device)
     {
         _gap = gap;
-        _top = top;
+        _start = start;
         _device = device;
         var refreshing = owner.IsRefreshing;
-        Layer.Show(refreshing || Counts(device) ? gap : 0, top, Style, TriggerDistance, RestDistance, refreshing);
+        Layer.Show(owner.PullEdge, refreshing || Counts(device) ? gap : 0, start, Style, TriggerDistance, RestDistance, refreshing);
     }
 
     /// <summary>
     /// The owner's <c>IsRefreshing</c> changed: <c>true</c> spins the indicator (an inline one holds the own scroller's content
-    /// down), raises <c>Refreshing</c> and runs the command, and with automatic completion ends the refresh when its work is
-    /// done; <c>false</c> stops it, lets the content back up and the indicator follow the pull again.
+    /// past the edge), raises <c>Refreshing</c> and runs the command, and with automatic completion ends the refresh when its work is
+    /// done; <c>false</c> stops it, lets the content back and the indicator follow the pull again.
     /// </summary>
     public void OnIsRefreshingChanged(bool value)
     {
@@ -151,18 +154,18 @@ internal sealed class SkUiPullToRefresh(ISkUiRefreshOwner owner)
             _run = null;
             if (_scroller is { } scroller)
             {
-                scroller.SetTopRest(0);
+                scroller.SetEdgeRest(owner.PullEdge, 0);
                 ShowScrollerPull();
             }
             else
             {
-                ShowPull(_gap, _top, _device);
+                ShowPull(_gap, _start, _device);
             }
             return;
         }
         if (_scroller is { } held && Style == SkUiRefreshStyle.Inline)
-            held.SetTopRest(RestDistance);
-        ShowPull(_gap, _top, _device);
+            held.SetEdgeRest(owner.PullEdge, RestDistance);
+        ShowPull(_gap, _start, _device);
         var run = owner.RefreshCompletion == SkUiRefreshCompletion.Automatic ? new RefreshRun(this) : null;
         _run = run;
         try
@@ -196,11 +199,9 @@ internal sealed class SkUiPullToRefresh(ISkUiRefreshOwner owner)
         owner.WriteIsRefreshing(false);
     }
 
-
-
     private void OnScrollerPullReleased(SkUiScrollEdges edge, double distance)
     {
-        if (_pullEnabled && edge == SkUiScrollEdges.Top && _scroller is { } scroller)
+        if (_pullEnabled && edge == owner.PullEdge.ScrollEdge && _scroller is { } scroller)
             Release(distance, scroller.DragDevice);
     }
 
@@ -208,7 +209,7 @@ internal sealed class SkUiPullToRefresh(ISkUiRefreshOwner owner)
     {
         if (_scroller is not { } scroller)
             return;
-        var gap = _pullEnabled || owner.IsRefreshing ? -scroller.OverscrollY : 0;
+        var gap = _pullEnabled || owner.IsRefreshing ? owner.PullEdge.GapOf(scroller) : 0;
         ShowPull(gap, 0, scroller.DragDevice);
     }
 

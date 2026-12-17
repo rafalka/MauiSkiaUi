@@ -6,8 +6,8 @@ using System.Diagnostics.CodeAnalysis;
 namespace MauiSkiaUi;
 
 /// <summary>
-/// Pull-to-refresh around drawn content (MAUI's <c>RefreshView</c>): pulling the top of the <see cref="Content"/> down and
-/// releasing it sets <see cref="IsRefreshing"/>, which raises <see cref="Refreshing"/> and runs <see cref="Command"/>; the
+/// Pull-to-refresh around drawn content (MAUI's <c>RefreshView</c>): pulling the top of the <see cref="Content"/> down (or
+/// another edge inwards: <see cref="RefreshEdge"/>) and releasing it sets <see cref="IsRefreshing"/>, which raises <see cref="Refreshing"/> and runs <see cref="Command"/>; the
 /// app sets <see cref="IsRefreshing"/> back to <c>false</c> when the refresh is done (or the view does, with
 /// <see cref="SkUiRefreshCompletion.Automatic"/> completion). XAML ports by prefix.
 /// </summary>
@@ -18,12 +18,14 @@ namespace MauiSkiaUi;
 /// once it is at its top, also when its content does not overflow or overscroll is off, and also when the same drag first
 /// scrolled it up to the top; with nested vertical scrollers, the outermost one under the finger is pulled. A downward
 /// drag elsewhere in the content (a header above a list, content that does not scroll) pulls the view itself, while the
-/// content's first vertical scroller is at its top. Horizontal scrollers keep their drags.
+/// content's first vertical scroller is at its top. Horizontal scrollers keep their drags. With another
+/// <see cref="RefreshEdge"/> all of this holds for that edge: the bottom is pulled up while the scroller is at its end, the left
+/// and right sides are pulled through horizontal scrollers, and vertical ones keep their drags.
 /// </para>
 /// <para>
 /// <b>Indicator.</b> <see cref="RefreshIndicator"/>, drawn by the look, as on <see cref="SkUiCollectionView"/>: as an
-/// overlay badge it comes down over the content; inline (iOS) the pulled content moves down and the indicator shows above
-/// it, and while refreshing the content stays down (<see cref="RefreshStyle"/>; the default look follows the platform). A
+/// overlay badge it comes in over the content from the pulled edge; inline (iOS) the pulled content moves and the indicator
+/// shows in the space it leaves, and while refreshing the content stays there (<see cref="RefreshStyle"/>; the default look follows the platform). A
 /// release past <see cref="RefreshTriggerDistance"/> starts a refresh; the indicator spins on the render thread while
 /// <see cref="IsRefreshing"/> is <c>true</c>. Nothing is re-recorded while dragging. Touch and pen drags pull, mouse drags
 /// only with <see cref="IsMousePullEnabled"/>.
@@ -48,9 +50,9 @@ public class SkUiRefreshView : SkUiView, ISkUiRefreshOwner, ISkUiScrollEffectSou
     [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
     private static Type BindableDeclaringType => typeof(SkUiRefreshView);
 
-    /// <summary>Scroll effects follow the scroller it pulls (its content's first vertical scroller).</summary>
-    ISkUiScrollHost? ISkUiScrollEffectSource.ScrollEffectHost => PulledScroller ?? FirstContentScrollHost();
-
+    /// <summary>Scroll effects follow the scroller it pulls (its content's first one along the pulled axis, else the first vertical one).</summary>
+    ISkUiScrollHost? ISkUiScrollEffectSource.ScrollEffectHost =>
+        PulledScroller ?? FirstContentScrollHost(_edge) ?? (_edge.IsHorizontal ? FirstContentScrollHost(default) : null);
 
     /// <summary>Bindable property for <see cref="CascadeInputTransparent"/>.</summary>
     public static readonly BindableProperty CascadeInputTransparentProperty = CascadeInputTransparentShared;
@@ -97,10 +99,11 @@ public class SkUiRefreshView : SkUiView, ISkUiRefreshOwner, ISkUiScrollEffectSou
     private PullGesture? _gesture;
     private SkUiWeakListener<SkUiRefreshView>? _commandListener;
     private ScrollerLink? _link; // to the content's scroller this view pulls through (set on a press in it)
+    private SkUiPullEdge _edge; // RefreshEdge
     private double _ownPull; // distance shown by a pull of the view itself (or held while refreshing inline), DIPs
     private SkUiPointerDevice _ownDevice; // what pulls the view itself
     private PullSource _releasedBy; // what released the pull that is starting a refresh
-    private SkUiScrollController? _heldScroller; // the scroller holding its content down while an inline refresh runs
+    private SkUiScrollController? _heldScroller; // the scroller holding its content past the edge while an inline refresh runs
     private bool _commandCanExecute = true; // read again when the command, its parameter or its CanExecute change
 
     /// <summary>Bindable <see cref="Content"/>.</summary>
@@ -158,6 +161,12 @@ public class SkUiRefreshView : SkUiView, ISkUiRefreshOwner, ISkUiScrollEffectSou
         validateValue: (_, value) => Enum.IsDefined((SkUiRefreshStyle)value),
         propertyChanged: (bindable, _, _) => ((SkUiRefreshView)bindable).OnPullSettingsChanged());
 
+    /// <summary>Bindable <see cref="RefreshEdge"/>.</summary>
+    public static readonly BindableProperty RefreshEdgeProperty = BindableProperty.Create(
+        nameof(RefreshEdge), typeof(SkUiRefreshEdge), BindableDeclaringType, SkUiRefreshEdge.Top,
+        validateValue: SkUiValidate.Defined<SkUiRefreshEdge>,
+        propertyChanged: (bindable, _, newValue) => ((SkUiRefreshView)bindable).OnRefreshEdgeChanged((SkUiRefreshEdge)newValue));
+
     /// <summary>Bindable <see cref="RefreshTriggerDistance"/>.</summary>
     public static readonly BindableProperty RefreshTriggerDistanceProperty = BindableProperty.Create(
         nameof(RefreshTriggerDistance), typeof(double), BindableDeclaringType, 0d, validateValue: SkUiValidate.NonNegative,
@@ -184,7 +193,7 @@ public class SkUiRefreshView : SkUiView, ISkUiRefreshOwner, ISkUiScrollEffectSou
     // As MAUI's RefreshView (IsClippedToBounds).
     private protected override bool DefaultClipToBounds => true;
 
-    /// <summary>The refreshed content; drags in its vertical drawn scrollers pull at their top.</summary>
+    /// <summary>The refreshed content; drags in its drawn scrollers pull at their <see cref="RefreshEdge"/>.</summary>
     public ISkUiView? Content
     {
         get => (ISkUiView?)GetValue(ContentProperty);
@@ -203,7 +212,7 @@ public class SkUiRefreshView : SkUiView, ISkUiRefreshOwner, ISkUiScrollEffectSou
     }
 
     /// <summary>
-    /// Whether a refresh runs: the indicator spins at the top. Set to <c>true</c> (by a pull, or by the app) it raises
+    /// Whether a refresh runs: the indicator spins at the <see cref="RefreshEdge"/>. Set to <c>true</c> (by a pull, or by the app) it raises
     /// <see cref="Refreshing"/> and runs <see cref="Command"/>; set it back to <c>false</c> when the refresh is done (with
     /// <see cref="SkUiRefreshCompletion.Automatic"/> completion the view does).
     /// </summary>
@@ -243,7 +252,7 @@ public class SkUiRefreshView : SkUiView, ISkUiRefreshOwner, ISkUiScrollEffectSou
 
     /// <summary>
     /// How the refresh indicator shows: <see cref="SkUiRefreshStyle.Overlay"/> (a badge over the content),
-    /// <see cref="SkUiRefreshStyle.Inline"/> (above the pulled content, which moves down), or the look's
+    /// <see cref="SkUiRefreshStyle.Inline"/> (beside the pulled content, which moves), or the look's
     /// (<see cref="SkUiRefreshStyle.Default"/>, default; the default look follows the platform). SkiaUi extension.
     /// </summary>
     public SkUiRefreshStyle RefreshStyle
@@ -262,7 +271,28 @@ public class SkUiRefreshView : SkUiView, ISkUiRefreshOwner, ISkUiScrollEffectSou
     }
 
     /// <summary>
-    /// How far the top must be pulled (shown past the edge, DIPs) for a release to refresh; 0 (default): the look's
+    /// The edge that is pulled (default <see cref="SkUiRefreshEdge.Top"/>, as MAUI's): the bottom of a chat, the side of a
+    /// horizontal strip. Left and right are the physical sides, also in right-to-left layouts. The style and the distances are
+    /// the same for every edge. Changed while it refreshes, the indicator and the held content move to the new edge. MAUI's
+    /// Windows <c>RefreshPullDirection</c>, on every platform.
+    /// </summary>
+    public SkUiRefreshEdge RefreshEdge
+    {
+        get => (SkUiRefreshEdge)GetValue(RefreshEdgeProperty);
+        set => SetValue(RefreshEdgeProperty, value);
+    }
+
+    /// <summary>Sets <see cref="RefreshEdge"/> (same as the property setter).</summary>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="value"/> is not a defined <see cref="SkUiRefreshEdge"/>.</exception>
+    public SkUiRefreshView SetRefreshEdge(SkUiRefreshEdge value)
+    {
+        SkUiValidate.ThrowIfNotDefined(value, nameof(value));
+        RefreshEdge = value;
+        return this;
+    }
+
+    /// <summary>
+    /// How far the edge must be pulled (shown past the edge, DIPs) for a release to refresh; 0 (default): the look's
     /// (<see cref="SkUiLook.RefreshTriggerDistance"/>, 64). SkiaUi extension.
     /// </summary>
     public double RefreshTriggerDistance
@@ -335,8 +365,8 @@ public class SkUiRefreshView : SkUiView, ISkUiRefreshOwner, ISkUiScrollEffectSou
 
     private void OnContentChanged(ISkUiView? value)
     {
-        // Replaced during an inline refresh: the old scroller lets its content back up, and the view holds the new content
-        // down itself (no scroller of it was pulled) until the refresh ends.
+        // Replaced during an inline refresh: the old scroller lets its content back, and the view holds the new content
+        // itself (no scroller of it was pulled) until the refresh ends.
         if (IsRefreshing)
             ReleaseHold();
         DetachScroller();
@@ -389,7 +419,7 @@ public class SkUiRefreshView : SkUiView, ISkUiRefreshOwner, ISkUiScrollEffectSou
     {
         if (!value)
         {
-            // Done: the content comes back up, the indicator goes (or follows a pull still in progress), and a pull turned off
+            // Done: the content comes back, the indicator goes (or follows a pull still in progress), and a pull turned off
             // meanwhile lets go now.
             ReleaseHold();
             Refresh.OnIsRefreshingChanged(false);
@@ -403,7 +433,7 @@ public class SkUiRefreshView : SkUiView, ISkUiRefreshOwner, ISkUiScrollEffectSou
 
     /// <summary>
     /// A refresh starts: what was pulled (the scroller, or the view itself; the scroller pulled last when the app starts it)
-    /// holds its content down while an inline refresh runs; an overlay badge needs no room.
+    /// holds its content past the edge while an inline refresh runs; an overlay badge needs no room.
     /// </summary>
     private void Hold()
     {
@@ -416,7 +446,7 @@ public class SkUiRefreshView : SkUiView, ISkUiRefreshOwner, ISkUiScrollEffectSou
             if (inline)
             {
                 _heldScroller = host.Scroller;
-                _heldScroller.SetTopRest(SkUiPullToRefresh.RestDistance);
+                _heldScroller.SetEdgeRest(_edge, SkUiPullToRefresh.RestDistance);
             }
         }
         else if (inline)
@@ -430,13 +460,13 @@ public class SkUiRefreshView : SkUiView, ISkUiRefreshOwner, ISkUiScrollEffectSou
         }
     }
 
-    /// <summary>The refresh ended (or its style changed): held content goes back up.</summary>
+    /// <summary>The refresh ended (or its style changed): held content goes back.</summary>
     private void ReleaseHold()
     {
         if (_heldScroller is { } scroller)
         {
             _heldScroller = null;
-            scroller.SetTopRest(0);
+            scroller.SetEdgeRest(_edge, 0);
         }
         if (_gesture?.IsPulling != true)
             AnimateOwnPull(0);
@@ -446,7 +476,7 @@ public class SkUiRefreshView : SkUiView, ISkUiRefreshOwner, ISkUiScrollEffectSou
     private void OnPullSettingsChanged()
     {
         if (_link?.Host is { } host)
-            host.Scroller.PullsForRefreshView = Refresh.PullInput;
+            host.Scroller.RefreshViewPull = new SkUiRefreshPull(Refresh.PullInput, _edge);
         if (IsRefreshing)
         {
             ReleaseHold();
@@ -455,7 +485,35 @@ public class SkUiRefreshView : SkUiView, ISkUiRefreshOwner, ISkUiScrollEffectSou
         UpdateIndicator();
     }
 
+    /// <summary>
+    /// Another edge: what was held there is let go and a pull of the view itself ends; a running refresh holds at the new edge.
+    /// A scroller of the other axis is pulled no more (the next press finds one).
+    /// </summary>
+    private void OnRefreshEdgeChanged(SkUiRefreshEdge value)
+    {
+        if (IsRefreshing)
+            ReleaseHold();
+        _gesture?.Cancel();
+        PullBack.Jump(0);
+        _ownPull = 0;
+        _edge = new SkUiPullEdge(value);
+        if (_link?.Host is { } host)
+        {
+            if (_edge.IsAlong(host.Scroller))
+                host.Scroller.RefreshViewPull = new SkUiRefreshPull(Refresh.PullInput, _edge);
+            else
+                DetachScroller();
+        }
+        if (IsRefreshing)
+            Hold();
+        UpdateIndicator();
+        // What covers the content at the edge decides where the indicator's layer lies.
+        InvalidateMeasure();
+    }
+
     bool ISkUiRefreshOwner.CanStartRefresh => CanRefresh;
+
+    SkUiPullEdge ISkUiRefreshOwner.PullEdge => _edge;
 
     ICommand? ISkUiRefreshOwner.RefreshCommand => Command;
 
@@ -467,32 +525,30 @@ public class SkUiRefreshView : SkUiView, ISkUiRefreshOwner, ISkUiScrollEffectSou
 
     /// <summary>
     /// Shows the pull (the view's own or its scroller's, whichever shows more) or the running refresh; inline, the view's own
-    /// pull moves the content and the indicator starts at the pulled scroller's top.
+    /// pull moves the content and the indicator starts at the pulled scroller's edge.
     /// </summary>
     private void UpdateIndicator()
     {
         var inline = Refresh.Style == SkUiRefreshStyle.Inline;
-        _contentPart.TranslationY = inline ? _ownPull : 0;
+        var own = _edge.Translation(inline ? _ownPull : 0);
+        _contentPart.TranslationX = own.X;
+        _contentPart.TranslationY = own.Y;
         var gap = _ownPull;
-        var top = 0d;
+        var start = 0d;
         var device = _ownDevice;
-        if (_link?.Host is { } host && -host.Scroller.OverscrollY > gap)
+        if (_link?.Host is { } host && _edge.GapOf(host.Scroller) > gap)
         {
-            gap = -host.Scroller.OverscrollY;
+            gap = _edge.GapOf(host.Scroller);
             device = host.Scroller.DragDevice;
             if (inline)
-                top = TopOf(host) + host.Scroller.Cover.Top - _layerTop;
+                start = DistanceTo(_edge, host) + _edge.CoverOf(host.Scroller.Cover) - _layerStart;
         }
-        Refresh.ShowPull(IsRefreshing || CanRefresh ? gap : 0, top, device);
+        Refresh.ShowPull(IsRefreshing || CanRefresh ? gap : 0, start, device);
     }
 
-    /// <summary>Where <paramref name="host"/> starts below this view's top, in DIPs (0 when not on a surface).</summary>
-    private double TopOf(ISkUiScrollHost host) =>
-        SkUiDiagnostics.GetRootBounds(host) is { } bounds && SkUiDiagnostics.GetRootBounds(this) is { } own ? bounds.Top - own.Top : 0;
-
-    /// <summary>How far <paramref name="host"/> ends above this view's bottom, in DIPs (0 when not on a surface).</summary>
-    private double BelowOf(ISkUiScrollHost host) =>
-        SkUiDiagnostics.GetRootBounds(host) is { } bounds && SkUiDiagnostics.GetRootBounds(this) is { } own ? own.Bottom - bounds.Bottom : 0;
+    /// <summary>How far inside this view's <paramref name="edge"/> the same edge of <paramref name="host"/> lies, in DIPs (0 when not on a surface).</summary>
+    private double DistanceTo(SkUiPullEdge edge, ISkUiScrollHost host) =>
+        SkUiDiagnostics.GetRootBounds(host) is { } bounds && SkUiDiagnostics.GetRootBounds(this) is { } own ? edge.Between(own, bounds) : 0;
 
     /// <summary>What a pull pulled: a scroller of the content, or the view itself.</summary>
     private enum PullSource
@@ -510,7 +566,7 @@ public class SkUiRefreshView : SkUiView, ISkUiRefreshOwner, ISkUiScrollEffectSou
         if (_link is { } link && ReferenceEquals(link.Host, host))
             return;
         DetachScroller();
-        _link = new ScrollerLink(this, host, Refresh.PullInput);
+        _link = new ScrollerLink(this, host, new SkUiRefreshPull(Refresh.PullInput, _edge));
     }
 
     private void DetachScroller()
@@ -557,12 +613,12 @@ public class SkUiRefreshView : SkUiView, ISkUiRefreshOwner, ISkUiScrollEffectSou
         private readonly WeakReference<SkUiRefreshView> _view;
         private readonly WeakReference<ISkUiScrollHost> _host;
 
-        public ScrollerLink(SkUiRefreshView view, ISkUiScrollHost host, SkUiPullInput input)
+        public ScrollerLink(SkUiRefreshView view, ISkUiScrollHost host, SkUiRefreshPull pull)
         {
             _view = new WeakReference<SkUiRefreshView>(view);
             _host = new WeakReference<ISkUiScrollHost>(host);
             var controller = host.Scroller;
-            controller.PullsForRefreshView = input;
+            controller.RefreshViewPull = pull;
             controller.PullReleased += OnPullReleased;
             controller.OverscrollChanged += OnOverscrollChanged;
         }
@@ -574,7 +630,7 @@ public class SkUiRefreshView : SkUiView, ISkUiRefreshOwner, ISkUiScrollEffectSou
             if (Host is not { } host)
                 return;
             var controller = host.Scroller;
-            controller.PullsForRefreshView = SkUiPullInput.None;
+            controller.RefreshViewPull = default;
             controller.PullReleased -= OnPullReleased;
             controller.OverscrollChanged -= OnOverscrollChanged;
         }
@@ -583,7 +639,7 @@ public class SkUiRefreshView : SkUiView, ISkUiRefreshOwner, ISkUiScrollEffectSou
         {
             if (!_view.TryGetTarget(out var view))
                 Detach();
-            else if (edge == SkUiScrollEdges.Top && Host is { } host)
+            else if (edge == view._edge.ScrollEdge && Host is { } host)
                 view.OnPullReleased(this, host, distance);
         }
 
@@ -610,7 +666,7 @@ public class SkUiRefreshView : SkUiView, ISkUiRefreshOwner, ISkUiScrollEffectSou
     }
 
     /// <summary>
-    /// The outermost vertical scroller of the content among the scrollers competing for a press (they are under the
+    /// The outermost scroller of the content along the pulled axis among the scrollers competing for a press (they are under the
     /// pointer); <c>null</c> when the press is outside every one. <paramref name="nested"/>: it lies in a nested refresh
     /// view, which pulls instead.
     /// </summary>
@@ -621,17 +677,15 @@ public class SkUiRefreshView : SkUiView, ISkUiRefreshOwner, ISkUiScrollEffectSou
         {
             if (ReferenceEquals(member, _gesture))
                 break; // later members belong to ancestors
-            if (member is SkUiScrollGestureRecognizer && member.Node is ISkUiScrollHost host && host.Scroller.Vertical)
+            if (member is SkUiScrollGestureRecognizer && member.Node is ISkUiScrollHost host && _edge.IsAlong(host.Scroller))
                 found = host;
         }
         nested = found is not null && !Contains(found);
         return found;
     }
 
-    /// <summary>The first vertical drawn scroller of the content, breadth first (not inside a nested refresh view).</summary>
-    private SkUiScrollController? FirstContentScroller() => FirstContentScrollHost()?.Scroller;
-
-    private ISkUiScrollHost? FirstContentScrollHost()
+    /// <summary>The first drawn scroller of the content along the axis of <paramref name="edge"/>, breadth first (not inside a nested refresh view).</summary>
+    private ISkUiScrollHost? FirstContentScrollHost(SkUiPullEdge edge)
     {
         // Never re-entered: the search lists are reused per thread and emptied afterwards (they keep no node alive).
         var queue = _searchQueue ??= new Queue<ISkUiRenderable>();
@@ -642,7 +696,7 @@ public class SkUiRefreshView : SkUiView, ISkUiRefreshOwner, ISkUiScrollEffectSou
             while (queue.Count > 0)
             {
                 var node = queue.Dequeue();
-                if (node is ISkUiScrollHost host && host.Scroller.Vertical)
+                if (node is ISkUiScrollHost host && edge.IsAlong(host.Scroller))
                     return host;
                 if (node is SkUiRefreshView)
                     continue;
@@ -686,7 +740,7 @@ public class SkUiRefreshView : SkUiView, ISkUiRefreshOwner, ISkUiScrollEffectSou
     {
         PullBack.Jump(0);
         _ownDevice = device;
-        _ownPull = SkUiOverscroll.RubberBand(Math.Max(0, distance), Height);
+        _ownPull = SkUiOverscroll.RubberBand(Math.Max(0, distance), _edge.Along(Width, Height));
         UpdateIndicator();
     }
 
@@ -731,7 +785,7 @@ public class SkUiRefreshView : SkUiView, ISkUiRefreshOwner, ISkUiScrollEffectSou
         if (_heldScroller is { } held)
         {
             _heldScroller = null;
-            held.SetTopRest(0);
+            held.SetEdgeRest(_edge, 0);
         }
         DetachScroller();
         PullBack.Jump(0);
@@ -740,9 +794,10 @@ public class SkUiRefreshView : SkUiView, ISkUiRefreshOwner, ISkUiScrollEffectSou
     }
 
     /// <summary>
-    /// On a press, chooses what is pulled: a vertical scroller of the content under the pointer pulls by itself (this
-    /// recognizer leaves the arena); elsewhere this recognizer claims a downward drag while the content's first vertical
-    /// scroller is at its top, and moves the indicator with it.
+    /// On a press, chooses what is pulled: a scroller of the content along the pulled axis under the pointer pulls by itself
+    /// (this recognizer leaves the arena); elsewhere this recognizer claims a drag inwards from the edge (downwards, at the top)
+    /// while the content's first scroller along that axis is at the edge, and moves the indicator with it. A drag along the other
+    /// axis is left to others.
     /// </summary>
     private sealed class PullGesture(SkUiRefreshView owner) : SkUiGestureRecognizer
     {
@@ -771,7 +826,7 @@ public class SkUiRefreshView : SkUiView, ISkUiRefreshOwner, ISkUiScrollEffectSou
             }
             if (pointer.Device == SkUiPointerDevice.Mouse && !owner.IsMousePullEnabled)
                 return false;
-            _contentScroller = owner.FirstContentScroller();
+            _contentScroller = owner.FirstContentScrollHost(owner._edge)?.Scroller;
             _pointer = pointer.Id;
             _device = pointer.Device;
             _active = false;
@@ -782,12 +837,13 @@ public class SkUiRefreshView : SkUiView, ISkUiRefreshOwner, ISkUiScrollEffectSou
         {
             if (_pointer != pointer.Id)
                 return;
-            var dy = pointer.TotalY;
+            var edge = owner._edge;
+            var inwards = edge.Inwards(pointer.TotalX, pointer.TotalY);
             if (!_active)
             {
-                if (ExceedsSlop(pointer.TotalX, dy, SkUiPanAxis.Vertical))
+                if (ExceedsSlop(pointer.TotalX, pointer.TotalY, edge.Axis))
                 {
-                    if (dy < 0 || _contentScroller?.CanScroll(0, -1) == true)
+                    if (inwards < 0 || _contentScroller?.IsAtEdge(edge) == false)
                     {
                         Resign();
                         return;
@@ -799,12 +855,12 @@ public class SkUiRefreshView : SkUiView, ISkUiRefreshOwner, ISkUiScrollEffectSou
                 }
                 else
                 {
-                    if (ExceedsSlop(pointer.TotalX, dy, SkUiPanAxis.Horizontal))
+                    if (ExceedsSlop(pointer.TotalX, pointer.TotalY, edge.IsHorizontal ? SkUiPanAxis.Vertical : SkUiPanAxis.Horizontal))
                         Resign();
                     return;
                 }
             }
-            owner.PullTo(dy - SkUiGestureSettings.TouchSlop, _device);
+            owner.PullTo(inwards - SkUiGestureSettings.TouchSlop, _device);
         }
 
         protected internal override void OnPointerReleased(SkUiPointer pointer)
@@ -878,28 +934,41 @@ public class SkUiRefreshView : SkUiView, ISkUiRefreshOwner, ISkUiScrollEffectSou
     }
 
     /// <summary>
-    /// Where the indicator shows: all of the view, or, when views drawn over the content's first vertical scroller cover it
-    /// (<see cref="SkUiScrollView.ViewportInsets"/>), what they leave, so the indicator comes down from under the top bar and
-    /// stays above the bottom one. The keyboard does not count: it is no view of this surface, and moves no layer.
+    /// Where the indicator shows: all of the view, or, when views drawn over the content's first scroller along the pulled axis
+    /// cover it (<see cref="SkUiScrollView.ViewportInsets"/>), what they leave, so the indicator comes down from under the top
+    /// bar and stays above the bottom one. The keyboard does not count, as it is no view of this surface, unless the bottom is
+    /// pulled: the indicator would come in behind it.
     /// </summary>
     private Rect IndicatorArea(Rect bounds)
     {
-        _layerTop = 0;
-        if (FirstContentScrollHost() is not { } host)
+        _layerStart = 0;
+        if (FirstContentScrollHost(_edge) is not { } host)
             return bounds;
-        // Before mirroring, as the layer is arranged.
-        var cover = host.Scroller.FlowCover;
-        var coverBottom = host.Scroller.DrawnCover.Bottom;
+        var cover = _edge.Edge == SkUiRefreshEdge.Bottom ? host.Scroller.Cover : host.Scroller.DrawnCover;
         // Exact: nothing covers the scroller.
-        if (cover.Top == 0 && cover.Left == 0 && cover.Right == 0 && coverBottom == 0)
+        if (cover == default)
             return bounds;
-        _layerTop = cover.Top == 0 ? 0 : Math.Min(bounds.Height, TopOf(host) + cover.Top);
-        var layerBottom = coverBottom == 0 ? bounds.Height : bounds.Height - BelowOf(host) - coverBottom;
-        return new Rect(cover.Left, _layerTop, Math.Max(0, bounds.Width - cover.HorizontalThickness), Math.Max(0, layerBottom - _layerTop));
+        // What is left out at each side of this view; the sides across a vertical pull are the scroller's own.
+        var top = Outside(SkUiRefreshEdge.Top, bounds.Height);
+        var bottom = Outside(SkUiRefreshEdge.Bottom, bounds.Height);
+        var (left, right) = _edge.IsHorizontal
+            ? (Outside(SkUiRefreshEdge.Left, bounds.Width), Outside(SkUiRefreshEdge.Right, bounds.Width))
+            : (cover.Left, cover.Right);
+        _layerStart = _edge.CoverOf(new Thickness(left, top, right, bottom));
+        // Before mirroring, as the layer is arranged.
+        return new Rect(IsRightToLeft ? right : left, top, Math.Max(0, bounds.Width - left - right), Math.Max(0, bounds.Height - top - bottom));
+
+        double Outside(SkUiRefreshEdge side, double length)
+        {
+            var edge = new SkUiPullEdge(side);
+            var covered = edge.CoverOf(cover);
+            // Exact: a side with nothing over the scroller is not left out (a header above a list is pulled too).
+            return covered == 0 ? 0 : Math.Min(length, DistanceTo(edge, host) + covered);
+        }
     }
 
-    // Where the indicator's layer starts below this view's top.
-    private double _layerTop;
+    // How far inside this view's pulled edge the indicator's layer starts.
+    private double _layerStart;
 
     /// <summary>Hosts the content.</summary>
     private sealed class ContentPart : SkUiContentView;
