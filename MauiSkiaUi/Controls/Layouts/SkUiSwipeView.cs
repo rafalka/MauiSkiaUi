@@ -903,6 +903,7 @@ public partial class SkUiSwipeView : SkUiView, ISkUiPadded
         internal override bool ResignsOnStillRelease => true;
 
         private long? _pointer;
+        private Point _start;
         private bool _active;
         private OpenSwipeItem _side;
         private SkUiVelocityTracker _velocity;
@@ -914,6 +915,7 @@ public partial class SkUiSwipeView : SkUiView, ISkUiPadded
             if (_pointer is not null || !owner.CanSwipe)
                 return false;
             _pointer = pointer.Id;
+            _start = pointer.Position;
             _active = false;
             _velocity.Reset(pointer.Timestamp, pointer.Position);
             return true;
@@ -924,8 +926,15 @@ public partial class SkUiSwipeView : SkUiView, ISkUiPadded
             if (_pointer != pointer.Id)
                 return;
             _velocity.Add(pointer.Timestamp, pointer.Position);
-            var dx = pointer.TotalX;
-            var dy = pointer.TotalY;
+            if (!_active && WaitsForFingers(pointer.Id))
+            {
+                // What moves while it waits does not count.
+                _start = pointer.Position;
+                _velocity.Reset(pointer.Timestamp, pointer.Position);
+                return;
+            }
+            var dx = pointer.Position.X - _start.X;
+            var dy = pointer.Position.Y - _start.Y;
             if (!_active)
             {
                 if (Decide(dx, dy) is not { } side)

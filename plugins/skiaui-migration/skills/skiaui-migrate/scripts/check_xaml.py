@@ -27,7 +27,7 @@ A drawn tree is everything inside a SkiaUi view (an element from the MauiSkiaUi 
 - (outside drawn trees) a drawn surface root inside a native ScrollView: one surface as tall as its content, drawn at a
   lower resolution past the GPU's texture limit;
 - custom controls that do not derive from a SkiaUi view;
-- gesture recognizers drawn views do not run (drag and drop, pans with TouchPoints other than 1, taps without a count or a
+- gesture recognizers drawn views do not run (drag and drop, pans with TouchPoints below 1, taps without a count or a
   primary or secondary button);
 - behaviors (platform behaviors such as TouchBehavior do not run) and effects (never run);
 - BindableLayout content that is not drawn (item and empty view templates are checked like other drawn content; a string
@@ -910,8 +910,8 @@ class Checker:
             return
         if name == "PanGestureRecognizer":
             points = node.attr("TouchPoints") or "1"
-            if points != "1" and not points.startswith("{"):
-                self.report(path, node, "error", f"PanGestureRecognizer TouchPoints={points}: drawn pans follow one pointer; use PinchUpdated or SkUiPointerGestureRecognizer in Gestures")
+            if points.lstrip("-").isdigit() and int(points) < 1:
+                self.report(path, node, "error", f"PanGestureRecognizer TouchPoints={points}: it never pans")
             return
         if name in ("SwipeGestureRecognizer", "PinchGestureRecognizer", "PointerGestureRecognizer"):
             return

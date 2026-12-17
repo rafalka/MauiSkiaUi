@@ -36,6 +36,8 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
   - Items added at the pulled end while the content is held there fill the room the indicator took: what is on screen stays in place.
   - A horizontal collection view has a pull of its own for the first time, once a side is set; an edge across the list pulls nothing and is reported in the debug output.
   - `check_xaml.py --fix` converts Windows' `RefreshView.RefreshPullDirection`.
+- **Pans with several fingers:** MAUI's `PanGestureRecognizer` runs on drawn views with any `TouchPoints`, and `SkUiPanGestureRecognizer` has `TouchPoints` for `Gestures` and Core nodes. The pan follows the middle of its fingers and completes when the first of them lifts, on every platform.
+  - It shares its view with a one-finger pan and a pinch, and a scroller, a pull to refresh or a swipe view around it leaves those fingers to it. See [EventMechanism.md](docs/design/EventMechanism.md#pans-with-several-fingers-122-b10).
 
 ### Breaking changes
 

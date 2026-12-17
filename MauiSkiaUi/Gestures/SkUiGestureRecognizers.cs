@@ -322,7 +322,15 @@ public class SkUiLongPressGestureRecognizer : SkUiGestureRecognizer
     }
 }
 
-/// <summary>Pan (drag) along <see cref="Axis"/>; claims once the movement passes the touch slop in that axis.</summary>
+/// <summary>
+/// Pan (drag) along <see cref="Axis"/> with <see cref="TouchPoints"/> fingers; claims once the movement passes the touch slop in
+/// that axis.
+/// </summary>
+/// <remarks>
+/// With several fingers it starts while exactly that many are down on the owner, and its totals and velocity are those of their
+/// middle. It completes when one of them lifts; another finger pressed while it runs is ignored. Until it starts, the drags of
+/// the same element and of those around it (a one-finger pan, a scroller) wait while its fingers are down.
+/// </remarks>
 public class SkUiPanGestureRecognizer : SkUiGestureRecognizer
 {
     /// <inheritdoc />
@@ -332,6 +340,13 @@ public class SkUiPanGestureRecognizer : SkUiGestureRecognizer
     private Point _start;
     private bool _active;
     private SkUiVelocityTracker _velocity;
+
+    /// <summary><see cref="TouchPoints"/> as the current fingers were pressed.</summary>
+    private int _fingers = 1;
+    /// <summary>The fingers down on the owner; only a pan of several fingers has the list (and no <see cref="_pointer"/>).</summary>
+    private List<(long Id, Point Position, Point Start)>? _pointers;
+    private SkUiFingerRounds _rounds;
+    private TimeSpan _time;
 
     /// <summary>Raised with Started, Running, Completed or Canceled.</summary>
     public event EventHandler<SkUiPanUpdatedEventArgs>? PanUpdated;
@@ -347,6 +362,20 @@ public class SkUiPanGestureRecognizer : SkUiGestureRecognizer
         }
     }
 
+    /// <summary>
+    /// The number of fingers that pan (default 1); throws below 1. A change applies to the next gesture (once the fingers
+    /// tracked now are up).
+    /// </summary>
+    public int TouchPoints
+    {
+        get;
+        set
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(value, 1);
+            field = value;
+        }
+    } = 1;
+
     internal Action<SkUiPanUpdatedEventArgs>? Handler { get; init; }
 
     /// <summary>Whether a drag not started yet waits: a pinch on the same element with two fingers down, which one finger moving first must not lose to.</summary>
@@ -356,10 +385,34 @@ public class SkUiPanGestureRecognizer : SkUiGestureRecognizer
     protected internal override bool IsExclusive => true;
 
     /// <inheritdoc />
+    /// <remarks>Also with more fingers down than it takes: it starts once they lift, if no other drag has claimed the fingers.</remarks>
+    internal override bool HoldsDrags
+    {
+        get
+        {
+            if (_active || !HasEnoughFingers)
+                return false;
+            var (dx, dy) = MiddleMoved();
+            // Not once the fingers drag along the other axis: that is for a scroller around.
+            return ExceedsSlop(dx, dy, Axis) || !ExceedsSlop(dx, dy, SkUiPanAxis.Both);
+        }
+    }
+
+    /// <summary>Whether it pans with several fingers and exactly that many are down.</summary>
+    private bool HasItsFingers => HasEnoughFingers && _pointers!.Count == _fingers;
+
+    /// <summary>Whether it pans with several fingers and at least that many are down.</summary>
+    private bool HasEnoughFingers => _pointers is { } pointers && _fingers > 1 && pointers.Count >= _fingers;
+
+    /// <inheritdoc />
     protected internal override bool OnPointerPressed(SkUiPointer pointer)
     {
         if (_pointer is not null)
             return false;
+        if (_pointers is not { Count: > 0 })
+            _fingers = TouchPoints;
+        if (_fingers > 1)
+            return AddFinger(pointer);
         _pointer = pointer.Id;
         _start = pointer.Position;
         _active = false;
@@ -370,6 +423,11 @@ public class SkUiPanGestureRecognizer : SkUiGestureRecognizer
     /// <inheritdoc />
     protected internal override void OnPointerMoved(SkUiPointer pointer)
     {
+        if (_fingers > 1)
+        {
+            MoveFinger(pointer);
+            return;
+        }
         if (_pointer != pointer.Id)
             return;
         _velocity.Add(pointer.Timestamp, pointer.Position);
@@ -379,6 +437,13 @@ public class SkUiPanGestureRecognizer : SkUiGestureRecognizer
         {
             if (!ExceedsSlop(dx, dy, Axis) || WaitsForPinch?.Invoke() == true)
                 return;
+            if (WaitsForFingers(pointer.Id))
+            {
+                // What moves while it waits does not count.
+                _start = pointer.Position;
+                _velocity.Reset(pointer.Timestamp, pointer.Position);
+                return;
+            }
             Claim();
             if (_pointer != pointer.Id)
                 return;
@@ -391,6 +456,11 @@ public class SkUiPanGestureRecognizer : SkUiGestureRecognizer
     /// <inheritdoc />
     protected internal override void OnPointerReleased(SkUiPointer pointer)
     {
+        if (_fingers > 1)
+        {
+            ReleaseFinger(pointer);
+            return;
+        }
         if (_pointer != pointer.Id)
             return;
         _velocity.Add(pointer.Timestamp, pointer.Position);
@@ -411,12 +481,167 @@ public class SkUiPanGestureRecognizer : SkUiGestureRecognizer
     /// <inheritdoc />
     protected internal override void OnRejected(long pointerId)
     {
+        if (_fingers > 1)
+        {
+            RejectFinger(pointerId);
+            return;
+        }
         if (_pointer != pointerId)
             return;
         if (_active)
             Raise(new(GestureStatus.Canceled, 0, 0));
         _active = false;
         _pointer = null;
+    }
+
+    private bool AddFinger(SkUiPointer pointer)
+    {
+        if (_active)
+            return false;
+        _time = pointer.Timestamp;
+        // One more than the pan takes is tracked too: it does not start until that one lifts.
+        (_pointers ??= []).Add((pointer.Id, pointer.Position, pointer.Position));
+        FingersChanged();
+        return true;
+    }
+
+    /// <summary>A finger came or went before the pan started: it starts from the middle of the fingers down now.</summary>
+    private void FingersChanged()
+    {
+        _rounds.Reset();
+        if (!HasEnoughFingers)
+            return;
+        for (var index = 0; index < _pointers!.Count; index++)
+            _pointers[index] = _pointers[index] with { Start = _pointers[index].Position };
+        _start = Middle();
+        _velocity.Reset(_time, _start);
+    }
+
+    private void MoveFinger(SkUiPointer pointer)
+    {
+        var index = IndexOf(pointer.Id);
+        if (index < 0)
+            return;
+        var starts = !_active && HasItsFingers && _rounds.EndsBefore(index) && Pans(pointer.Id);
+        _time = pointer.Timestamp;
+        _pointers![index] = _pointers[index] with { Position = pointer.Position };
+        if (!HasItsFingers)
+            return;
+        _velocity.Add(_time, Middle());
+        if (!_active)
+        {
+            if (!starts && !(_rounds.EndsWith(index, _fingers) && Pans(pointer.Id)))
+                return;
+            Claim();
+            if (!HasItsFingers)
+                return;
+            _active = true;
+            RaiseMiddle(GestureStatus.Started);
+            if (!_active)
+                return; // its handler cancelled the pan
+        }
+        RaiseMiddle(GestureStatus.Running);
+    }
+
+    private void ReleaseFinger(SkUiPointer pointer)
+    {
+        var index = IndexOf(pointer.Id);
+        if (index < 0)
+            return;
+        _time = pointer.Timestamp;
+        _pointers![index] = _pointers[index] with { Position = pointer.Position };
+        if (_active)
+        {
+            var (dx, dy) = MiddleMoved();
+            _velocity.Add(_time, Middle());
+            var velocity = _velocity.Velocity;
+            _active = false;
+            // The fingers still down stay tracked: putting the lifted one back pans again.
+            _pointers.RemoveAt(index);
+            Raise(new(GestureStatus.Completed, Mask(dx, true), Mask(dy, false), Mask(velocity.X, true), Mask(velocity.Y, false)));
+            return;
+        }
+        _pointers.RemoveAt(index);
+        FingersChanged();
+        Resign(pointer.Id); // never panned: let the arena pick another recognizer (e.g. a tap)
+    }
+
+    private void RejectFinger(long pointerId)
+    {
+        var index = IndexOf(pointerId);
+        if (index < 0)
+            return;
+        _pointers!.RemoveAt(index);
+        if (_active)
+        {
+            _active = false;
+            Raise(new(GestureStatus.Canceled, 0, 0));
+        }
+        else
+        {
+            FingersChanged();
+        }
+    }
+
+    private int IndexOf(long pointerId)
+    {
+        if (_pointers is { } pointers)
+            for (var index = 0; index < pointers.Count; index++)
+                if (pointers[index].Id == pointerId)
+                    return index;
+        return -1;
+    }
+
+    private Point Middle()
+    {
+        var (x, y) = (0d, 0d);
+        foreach (var (_, position, _) in _pointers!)
+        {
+            x += position.X;
+            y += position.Y;
+        }
+        return new Point(x / _pointers.Count, y / _pointers.Count);
+    }
+
+    private (double X, double Y) MiddleMoved()
+    {
+        var middle = Middle();
+        return (middle.X - _start.X, middle.Y - _start.Y);
+    }
+
+    /// <summary>
+    /// Whether the fingers pan: their middle is past the slop, and of two fingers with a pinch on the same element (which may be
+    /// past its own threshold after the same round), the line between them did not change by more than the middle moved. A pan of
+    /// more fingers does not compare: the pinch sees only two of them.
+    /// </summary>
+    private bool Pans(long pointerId)
+    {
+        var (dx, dy) = MiddleMoved();
+        return ExceedsSlop(dx, dy, Axis) && !(_fingers == 2 && CompetesWithPinch(pointerId) && LineChange() > Math.Sqrt(dx * dx + dy * dy));
+    }
+
+    private bool CompetesWithPinch(long pointerId)
+    {
+        if (ArenaOf(pointerId) is { } arena)
+            foreach (var member in arena.Members)
+                if (member is SkUiPinchGestureRecognizer { HasTwoPointers: true } && ReferenceEquals(member.Node, Node))
+                    return true;
+        return false;
+    }
+
+    /// <summary>How much the line between two fingers changed, in length or direction (<see cref="SkUiPinchGestureRecognizer"/> takes the same measure).</summary>
+    private double LineChange()
+    {
+        var (first, second) = (_pointers![0], _pointers[1]);
+        var x = second.Position.X - second.Start.X - (first.Position.X - first.Start.X);
+        var y = second.Position.Y - second.Start.Y - (first.Position.Y - first.Start.Y);
+        return Math.Sqrt(x * x + y * y);
+    }
+
+    private void RaiseMiddle(GestureStatus status)
+    {
+        var (dx, dy) = MiddleMoved();
+        Raise(new(status, Mask(dx, true), Mask(dy, false)));
     }
 
     private double Mask(double value, bool horizontal) =>
@@ -489,6 +714,13 @@ public class SkUiSwipeGestureRecognizer : SkUiGestureRecognizer
         var dy = pointer.Position.Y - _start.Y;
         if (!ExceedsSlop(dx, dy, SkUiPanAxis.Both))
             return;
+        if (WaitsForFingers(pointer.Id))
+        {
+            // What moves while it waits does not count.
+            _start = pointer.Position;
+            _velocity.Reset(pointer.Timestamp, pointer.Position);
+            return;
+        }
         var direction = Math.Abs(dx) >= Math.Abs(dy)
             ? dx > 0 ? SwipeDirection.Right : SwipeDirection.Left
             : dy > 0 ? SwipeDirection.Down : SwipeDirection.Up;
@@ -559,7 +791,8 @@ public class SkUiPinchGestureRecognizer : SkUiGestureRecognizer
     private readonly List<(long Id, Point Position)> _pointers = new(2);
     private bool _active;
     private double _startDistance, _startAngle, _lastDistance, _lastAngle;
-    private Point _startMiddle;
+    private Point _startMiddle, _startLine;
+    private SkUiFingerRounds _rounds;
 
     /// <summary>Raised with Started, Running, Completed or Canceled.</summary>
     public event EventHandler<SkUiPinchUpdatedEventArgs>? PinchUpdated;
@@ -586,6 +819,8 @@ public class SkUiPinchGestureRecognizer : SkUiGestureRecognizer
             _startDistance = _lastDistance = Distance();
             _startAngle = _lastAngle = Angle();
             _startMiddle = Middle();
+            _startLine = Line();
+            _rounds.Reset();
         }
         return true;
     }
@@ -596,6 +831,9 @@ public class SkUiPinchGestureRecognizer : SkUiGestureRecognizer
         var index = _pointers.FindIndex(entry => entry.Id == pointer.Id);
         if (index < 0)
             return;
+        // Against a pan of both fingers, only whole rounds tell whether they move together (the pan's) or apart.
+        var rounds = !_active && _pointers.Count == 2 && WaitsForFingers(pointer.Id);
+        var starts = rounds && _rounds.EndsBefore(index) && PinchesNotPans();
         _pointers[index] = (pointer.Id, pointer.Position);
         if (_pointers.Count < 2)
             return;
@@ -603,7 +841,7 @@ public class SkUiPinchGestureRecognizer : SkUiGestureRecognizer
         var angle = Angle();
         if (!_active)
         {
-            if (Math.Abs(distance - _startDistance) <= SkUiGestureSettings.TouchSlop && Math.Abs(NormalizeAngle(angle - _startAngle)) < 5 && !IsDragging())
+            if (!starts && !(rounds ? _rounds.EndsWith(index, 2) && PinchesNotPans() : IsPinching() || IsDragging()))
                 return;
             Claim();
             if (_pointers.Count < 2)
@@ -656,6 +894,24 @@ public class SkUiPinchGestureRecognizer : SkUiGestureRecognizer
     }
 
     private Point Middle() => new((_pointers[0].Position.X + _pointers[1].Position.X) / 2, (_pointers[0].Position.Y + _pointers[1].Position.Y) / 2);
+
+    /// <summary>Against a pan of both fingers: past the pinch's threshold, and not past the pan's with the fingers moving more together than apart.</summary>
+    private bool PinchesNotPans()
+    {
+        if (!IsPinching())
+            return false;
+        var (middle, line) = (Middle(), Line());
+        var together = Length(middle.X - _startMiddle.X, middle.Y - _startMiddle.Y);
+        return together <= SkUiGestureSettings.TouchSlop || Length(line.X - _startLine.X, line.Y - _startLine.Y) > together;
+    }
+
+    /// <summary>The line from the first finger to the second.</summary>
+    private Point Line() => new(_pointers[1].Position.X - _pointers[0].Position.X, _pointers[1].Position.Y - _pointers[0].Position.Y);
+
+    private static double Length(double x, double y) => Math.Sqrt(x * x + y * y);
+
+    private bool IsPinching() =>
+        Math.Abs(Distance() - _startDistance) > SkUiGestureSettings.TouchSlop || Math.Abs(NormalizeAngle(Angle() - _startAngle)) >= 5;
 
     private bool IsDragging()
     {

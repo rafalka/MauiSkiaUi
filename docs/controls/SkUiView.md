@@ -43,7 +43,7 @@ node.Tapped += (_, _) => { /* opt-in tap */ };
 | `HwAccelerated` | CLR property (not bindable). GPU vs software surface for standalone nodes. Set **before** handler creation. |
 | `Tapped` / `TappedCommand` | Opt-in single tap |
 | `DoubleTapped` / `LongPressed` / `Swiped` (+ commands), `PanUpdated`, `PinchUpdated` | Opt-in gestures (gesture arena) |
-| `Gestures` | Custom recognizers (`SkUiPointerGestureRecognizer`, `SkUiPanGestureRecognizer`, …) |
+| `Gestures` | Custom recognizers (`SkUiPointerGestureRecognizer`, `SkUiPanGestureRecognizer` (`TouchPoints="2"`: a two-finger pan, beside the view's one-finger `PanUpdated`), …) |
 | `IsPressed` | Shared press state for intrinsic controls |
 | `Look` | A look for the view and its drawn descendants instead of `SkUiLook.Current` ([ControlLook.md](../design/ControlLook.md#resolution)) |
 | `ColorScheme` | A color scheme for the view and its drawn descendants instead of `SkUiColorScheme.Current`: a light card in a dark page ([ColorScheme.md](../design/ColorScheme.md#per-tree-schemes)); Core nodes: `SetColorScheme`. An `SkUiThemeColorScheme` follows the app's light / dark theme ([how](../design/ColorScheme.md#a-tree-that-follows-the-app-theme)) |
