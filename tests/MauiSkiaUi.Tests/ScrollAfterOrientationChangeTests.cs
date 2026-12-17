@@ -260,16 +260,171 @@ public class ScrollAfterOrientationChangeTests
         Assert.True(waiting.IsCanceled);
     }
 
-    [Fact]
-    public void AHiddenStackWithNoLayoutComingDoesNotWait()
+    /// <summary>When a stack hidden in a shown scroller changes its orientation and is asked to scroll.</summary>
+    public enum HiddenStack
     {
-        // The request must not wait for some later layout, which would move the offset out of nowhere.
-        var stack = new SkUiVirtualVerticalStackLayout { ItemsSource = Items, ItemTemplate = Squares(Even) };
-        var hidden = new SkUiContentView { Content = stack, IsVisible = false };
-        var scroller = new SkUiScrollView { Content = new SkUiVerticalStackLayout { new SkUiBox { HeightRequest = 2000 }, hidden } };
+        /// <summary>The scroller's own layout is due: it comes while the stack is still hidden.</summary>
+        LayoutDue,
+        /// <summary>The change was laid out (around the hidden stack) before the scroll: no layout is due.</summary>
+        NoLayoutDue,
+        /// <summary>The stack was hidden from the start, so it was never laid out.</summary>
+        NeverShown
+    }
+
+    [Theory]
+    [InlineData(HiddenStack.LayoutDue, false)]
+    [InlineData(HiddenStack.LayoutDue, true)]
+    [InlineData(HiddenStack.NoLayoutDue, false)]
+    [InlineData(HiddenStack.NoLayoutDue, true)]
+    [InlineData(HiddenStack.NeverShown, false)]
+    [InlineData(HiddenStack.NeverShown, true)]
+    public void AStackHiddenInAShownScrollerShowsTheItemOnceShown(HiddenStack state, bool animated)
+    {
+        var stack = new SkUiVirtualVerticalStackLayout { ItemsSource = Items, ItemTemplate = Squares(Uneven) };
+        var holder = new SkUiContentView { Content = stack, IsVisible = state != HiddenStack.NeverShown };
+        var sibling = new SkUiBox { HeightRequest = 2000 };
+        var scroller = new SkUiScrollView { Orientation = ScrollOrientation.Both, Content = new SkUiVerticalStackLayout { sibling, holder } };
+        using var surface = new SkUiTestSurface(scroller, (int)Width, (int)Height);
+        surface.Frame();
+        scroller.ScrollTo(0, 100);
+        holder.IsVisible = false;
+        Settle(surface);
+        if (state != HiddenStack.NeverShown)
+        {
+            stack.IsHorizontal = true;
+            stack.IsHorizontal = false;
+        }
+        if (state == HiddenStack.NoLayoutDue)
+            Settle(surface);
+
+        Assert.True(stack.ScrollToIndex(20, ScrollToPosition.Start, animated).IsCompletedSuccessfully);
+        // The scroller lays out (also for a change of a sibling) while the stack is hidden: nothing to show, so nothing moves.
+        Assert.Equal(100, scroller.ScrollY, 3);
+        sibling.HeightRequest = 1500;
+        Settle(surface);
+        Assert.Equal(100, scroller.ScrollY, 3);
+
+        holder.IsVisible = true;
+        Settle(surface);
+        var top = holder.Frame.Y + stack.Frame.Y + ((View)stack.GetRealizedView(20)!).Frame.Y;
+        Assert.Equal(0, top - scroller.ScrollY, 1);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void HidingTheStackAfterTheScrollDoesNotKeepTheCallerWaiting(bool animated)
+    {
+        var stack = new SkUiVirtualVerticalStackLayout { ItemsSource = Items, ItemTemplate = Squares(Uneven) };
+        var holder = new SkUiContentView { Content = stack };
+        var scroller = new SkUiScrollView { Orientation = ScrollOrientation.Both, Content = new SkUiVerticalStackLayout { holder, new SkUiBox { HeightRequest = 2000 } } };
         using var surface = new SkUiTestSurface(scroller, (int)Width, (int)Height);
         surface.Frame();
 
-        Assert.True(stack.ScrollToIndex(20, ScrollToPosition.Start, animated: false).IsCompleted);
+        stack.IsHorizontal = true;
+        stack.IsHorizontal = false;
+        var task = stack.ScrollToIndex(20, ScrollToPosition.Start, animated);
+        Assert.False(task.IsCompleted);
+        holder.IsVisible = false;
+        Settle(surface);
+        Assert.True(task.IsCompletedSuccessfully);
+        Assert.Equal(0, scroller.ScrollY, 3);
+
+        holder.IsVisible = true;
+        Settle(surface);
+        Assert.Equal(0, ((View)stack.GetRealizedView(20)!).Frame.Y - scroller.ScrollY, 1);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AStackMovedToAnotherScrollerTakesNoScrollWithIt(bool hidden)
+    {
+        var stack = new SkUiVirtualVerticalStackLayout { ItemsSource = Items, ItemTemplate = Squares(Uneven), IsVisible = !hidden };
+        var sibling = new SkUiBox { HeightRequest = 3000 };
+        var content = new SkUiVerticalStackLayout { sibling, stack };
+        var from = new SkUiScrollView { Content = content };
+        var to = new SkUiScrollView();
+        var root = new SkUiGrid { RowDefinitions = { new RowDefinition(), new RowDefinition() } };
+        root.Add(from);
+        root.Add(to, 0, 1);
+        using var surface = new SkUiTestSurface(root, (int)Width, (int)Height);
+        surface.Frame();
+        from.ScrollTo(0, 100);
+
+        stack.IsHorizontal = true;
+        stack.IsHorizontal = false;
+        var task = stack.ScrollToIndex(20, ScrollToPosition.Start, animated: false);
+        content.Remove(stack);
+        to.Content = stack;
+        stack.IsVisible = true;
+        Assert.True(task.IsCompleted);
+        Settle(surface);
+        Assert.Equal((100, 0), (from.ScrollY, to.ScrollY));
+
+        // Nor does a later layout of the old scroller, and the new one scrolls as if nothing had been asked.
+        sibling.HeightRequest = 2500;
+        Settle(surface);
+        Assert.Equal(100, from.ScrollY, 3);
+        to.ScrollTo(0, 400);
+        var first = stack.FirstVisibleIndex;
+        var shownAt = ((View)stack.GetRealizedView(first)!).Frame.Y - to.ScrollY;
+        Settle(surface);
+        Assert.Equal(shownAt, ((View)stack.GetRealizedView(first)!).Frame.Y - to.ScrollY, 1);
+    }
+
+    [Fact]
+    public void ACoreStackTakenOutOfItsScrollerCancelsTheScrollThatWaits()
+    {
+        var stack = CoreStack();
+        var content = new SkUiCoreContentView().SetContent(stack);
+        var scroller = new SkUiCoreScrollView();
+        scroller.SetContent(content);
+        using var surface = new SkUiTestSurface(new SkUiCoreHost().SetContent(scroller), (int)Width, (int)Height);
+        AssertTakingOutCancels(surface, stack, () => content.SetContent(null));
+    }
+
+    [Fact]
+    public void ACoreStackTakenOutOfItsHostCancelsTheScrollThatWaits()
+    {
+        // The scroller is a SkUi one around the host.
+        var stack = CoreStack();
+        var host = new SkUiCoreHost().SetContent(stack);
+        using var surface = new SkUiTestSurface(new SkUiScrollView { Content = host }, (int)Width, (int)Height);
+        AssertTakingOutCancels(surface, stack, () => host.SetContent(null));
+    }
+
+    private static SkUiCoreVirtualStackLayout CoreStack() => new SkUiCoreVirtualStackLayout().SetItemsSource(Items)
+        .SetItemFactory(_ => new SkUiCoreBox(), (node, item) => node.SetHeight(Uneven((int)item!)));
+
+    private static void AssertTakingOutCancels(SkUiTestSurface surface, SkUiCoreVirtualStackLayout stack, Action takeOut)
+    {
+        surface.Frame();
+        stack.SetOrientation(StackOrientation.Horizontal).SetOrientation(StackOrientation.Vertical);
+        var task = stack.ScrollToIndex(20, ScrollToPosition.Start, animated: false);
+        Assert.False(task.IsCompleted);
+        takeOut();
+        Assert.True(task.IsCanceled);
+    }
+
+    [Fact]
+    public void ANewerScrollCancelsTheOneThatWaitsInTheScrollerOfTheOtherAxis()
+    {
+        var stack = new SkUiVirtualVerticalStackLayout { ItemsSource = Items, ItemTemplate = Squares(Uneven) };
+        var inner = new SkUiScrollView { Content = stack };
+        var outer = new SkUiScrollView { Orientation = ScrollOrientation.Horizontal, Content = inner };
+        using var surface = new SkUiTestSurface(outer, (int)Width, (int)Height);
+        surface.Frame();
+
+        stack.IsHorizontal = true;
+        var across = stack.ScrollToIndex(20, ScrollToPosition.Start, animated: false);
+        Assert.False(across.IsCompleted);
+        stack.IsHorizontal = false;
+        var along = stack.ScrollToIndex(10, ScrollToPosition.Start, animated: false);
+        Assert.True(across.IsCanceled);
+        Settle(surface);
+
+        Assert.True(along.IsCompletedSuccessfully);
+        Assert.Equal(0, ((View)stack.GetRealizedView(10)!).Frame.Y - inner.ScrollY, 1);
     }
 }

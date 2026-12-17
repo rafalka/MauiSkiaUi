@@ -132,7 +132,8 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
     private Size _extent;
     private Size _viewport;
     private double _pullX, _pullY;
-    private (Func<Point> Resolve, bool Animated, TaskCompletionSource Completion, Func<bool>? LayoutPending)? _pendingTarget;
+    private (Func<Point> Resolve, bool Animated, TaskCompletionSource Completion, Func<bool>? LayoutPending, Func<bool>? Waits,
+        Action<Task>? LeftOut)? _pendingTarget;
     /// <summary>
     /// An unanimated scroll to a target past the end of a scroll range that a pending layout extends: resolved again on the next arrange (see
     /// <see cref="OnArranged"/>). Any other scroll, drag or offset change drops it.
@@ -149,7 +150,7 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
     private const double SettleTolerance = 0.5;
 
     /// <summary>Whether the owner's measure is invalid: a layout, and with it <see cref="OnArranged"/>, comes before the next frame.</summary>
-    public bool IsLayoutPending => owner switch
+    private bool IsLayoutPending => owner switch
     {
         SkUiView view => !view.HasValidMeasure,
         Core.SkUiCoreNode node => !node.HasValidMeasure,
@@ -781,7 +782,7 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
     /// </param>
     /// <param name="layoutPending">
     /// Whether the content asked for a layout that has not reached the owner yet (see
-    /// <see cref="ScrollToTargetAsync(Func{Point}, bool, bool, Func{bool})"/>): with an unanimated target past the end, it is resolved again then.
+    /// <see cref="ScrollToTargetAsync(Func{Point}, bool, bool, Func{bool}, Func{bool}, Action{Task})"/>): with an unanimated target past the end, it is resolved again then.
     /// </param>
     private Task ScrollToAsync(double x, double y, bool animated, Func<Point>? retarget, TaskCompletionSource? waiting = null,
         Func<bool>? layoutPending = null)
@@ -842,8 +843,13 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
     /// its size only then. <paramref name="layoutPending"/> tells, after <paramref name="resolve"/> ran, whether the content
     /// asked for a layout that has not reached the owner yet (a list inside its own update batch): an unanimated target past
     /// the end of the range is then resolved again on the next arrange, as when the owner's measure is invalid.
+    /// A waiting request stays over the arranges after which <paramref name="waits"/> is still <c>true</c>: what it scrolls to
+    /// was not laid out in them (a hidden list in a shown scroller). The first such arrange completes the returned task, as what
+    /// awaits it may be about to show the target, and the scroll will not animate; <paramref name="leftOut"/> gets the task the
+    /// request goes on with.
     /// </summary>
-    public Task ScrollToTargetAsync(Func<Point> resolve, bool animated, bool afterLayout, Func<bool>? layoutPending = null)
+    public Task ScrollToTargetAsync(Func<Point> resolve, bool animated, bool afterLayout, Func<bool>? layoutPending = null, Func<bool>? waits = null,
+        Action<Task>? leftOut = null)
     {
         // Exact: a cover not arranged yet also waits, as neither the target's frame nor the extent follow it before the arrange.
         if (_arranged && !afterLayout && ArrangedCover == Cover)
@@ -854,7 +860,7 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
         StopMotion();
         DropPendingTarget();
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        _pendingTarget = (resolve, animated, completion, layoutPending);
+        _pendingTarget = (resolve, animated, completion, layoutPending, waits, leftOut);
         return completion.Task;
     }
 
@@ -872,9 +878,27 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
         }
         if (_pendingTarget is not { } pending)
             return;
+        if (pending.Waits?.Invoke() == true)
+        {
+            if (pending.LeftOut is { } leftOut)
+            {
+                var request = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                _pendingTarget = pending with { Animated = false, Completion = request, LeftOut = null };
+                leftOut(request.Task);
+                pending.Completion.TrySetResult();
+            }
+            return;
+        }
         _pendingTarget = null;
         var target = pending.Resolve();
         _ = ScrollToAsync(target.X, target.Y, pending.Animated, pending.Resolve, pending.Completion, pending.LayoutPending);
+    }
+
+    /// <summary>Cancels the request of <paramref name="task"/> if it still waits for the layout (what it scrolls to left the owner).</summary>
+    public void CancelWaiting(Task task)
+    {
+        if (ReferenceEquals(_pendingTarget?.Completion.Task, task))
+            DropPendingTarget();
     }
 
     private void DropPendingTarget()

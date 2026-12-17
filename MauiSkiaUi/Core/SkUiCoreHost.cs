@@ -33,8 +33,8 @@ public class SkUiCoreHost : SkUiView, IVisualTreeElement
         if (_content is not null)
         {
             _content.MeasureInvalidated -= OnContentMeasureInvalidated;
+            _content.HostOwner = null; // first: what hears of the detaching finds no host above it (as with a Core parent)
             _content.BindAnimationClock(null);
-            _content.HostOwner = null;
             SkUiRenderInvalidation.ResetSubtree(_content);
             SkUiGestureSet.CancelSubtree(_content);
             SkUiHover.ClearSubtree(_content);
