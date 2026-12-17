@@ -251,11 +251,11 @@ public class PullToRefreshTests
         surface.Frame(0);
         Drag(refresh, new Point(150, 20), new Point(150, 380));
         Assert.True(refresh.IsRefreshing);
-        Assert.Equal(Rest, ControllerOf(scroller).TopRest);
+        Assert.Equal(Rest, ControllerOf(scroller).EdgeRest);
 
         var box = new SkUiBox { HeightRequest = 100 };
         refresh.Content = box;
-        Assert.Equal(0, ControllerOf(scroller).TopRest); // the old scroller rests at its edge again
+        Assert.Equal(0, ControllerOf(scroller).EdgeRest); // the old scroller rests at its edge again
         void Tick(int from)
         {
             // The view's own hold animates on the UI clock.

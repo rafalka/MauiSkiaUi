@@ -376,10 +376,10 @@ internal sealed class SkUiRenderFling : SkUiRenderAnimation
 /// <summary>
 /// Spring-back from overscroll after a drag released past an edge: a critically damped spring, <c>o·(1 + ωt)·e^(−ωt)</c>,
 /// drawn through the children transform (<see cref="SkUiOverscroll.Apply"/>), towards the edge or a resting distance past
-/// the top (<paramref name="restY"/>, negative). Reports the overscroll to the UI thread every frame.
+/// an edge (<paramref name="restX"/>, <paramref name="restY"/>: negative past the start of the axis). Reports the overscroll to the UI thread every frame.
 /// </summary>
 internal sealed class SkUiRenderOverscrollSettle(float x, float y, float overscrollX, float overscrollY, SkUiOverscrollMode mode,
-    float width, float height, Action<float, float> reportOverscroll, float restY = 0) : SkUiRenderAnimation
+    float width, float height, Action<float, float> reportOverscroll, float restX = 0, float restY = 0) : SkUiRenderAnimation
 {
     private float _offsetX = x, _offsetY = y;
 
@@ -396,12 +396,12 @@ internal sealed class SkUiRenderOverscrollSettle(float x, float y, float overscr
     {
         var t = elapsed.TotalSeconds;
         var factor = (1 + SkUiRenderFling.SpringOmega * t) * Math.Exp(-SkUiRenderFling.SpringOmega * t);
-        _x = (float)(overscrollX * factor);
+        _x = (float)(restX + (overscrollX - restX) * factor);
         _y = (float)(restY + (overscrollY - restY) * factor);
-        var done = Math.Abs(_x) < 0.25 && Math.Abs(_y - restY) < 0.25;
+        var done = Math.Abs(_x - restX) < 0.25 && Math.Abs(_y - restY) < 0.25;
         if (done)
         {
-            _x = 0;
+            _x = restX;
             _y = restY;
         }
         SkUiOverscroll.Apply(ref props, _offsetX, _offsetY, _x, _y, mode, width, height);

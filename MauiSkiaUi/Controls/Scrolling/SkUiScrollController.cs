@@ -4,7 +4,7 @@ using SkiaSharp;
 
 namespace MauiSkiaUi;
 
-/// <summary>Which drags may pull a scroller's start for pull-to-refresh (<see cref="SkUiScrollController.PullsAtVerticalStart"/>).</summary>
+/// <summary>Which drags may pull a scroller's edge for pull-to-refresh (<see cref="SkUiRefreshPull"/>).</summary>
 internal enum SkUiPullInput
 {
     /// <summary>No pull.</summary>
@@ -16,6 +16,9 @@ internal enum SkUiPullInput
     /// <summary>Every drag, also by mouse.</summary>
     TouchAndMouse
 }
+
+/// <summary>A pull-to-refresh that pulls a scroller: by which drags, and at which edge (<see cref="SkUiScrollController.RefreshPull"/>).</summary>
+internal readonly record struct SkUiRefreshPull(SkUiPullInput Input, SkUiPullEdge Edge);
 
 /// <summary>A drawn scroller (<see cref="SkUiScrollView"/>, <see cref="Core.SkUiCoreScrollView"/>) driven by the shared scroll gesture.</summary>
 internal interface ISkUiScrollHost : ISkUiInputNode
@@ -538,11 +541,30 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
     }
 
     /// <summary>Re-clamps after a layout change (extent / viewport); fading scroll bars stay as they are.</summary>
-    public void Clamp()
+    /// <param name="listeners">The descendants that follow the scroller: content that corrects the offset itself is left to it.</param>
+    public void Clamp(List<ISkUiScrollListener>? listeners = null)
     {
-        if (UpdateState(Math.Clamp(X, 0, MaxX), Math.Clamp(Y, 0, MaxY), showScrollBars: false))
-            invalidate(SkUiRenderDirty.Props);
+        if (IsOverscrolled)
+            TakeGrowth(listeners);
+        _clampedWidth = ContentWidth;
+        var (x, y) = ((float)X, (float)Y);
+        if (!UpdateState(Math.Clamp(X, 0, MaxX), Math.Clamp(Y, 0, MaxY), showScrollBars: false))
+            return;
+        invalidate(SkUiRenderDirty.Props);
+        // The content shrank under a spring-back at its end: an offset set here ends it on the render thread, so it goes on from
+        // the new end. Exact, as the render thread compares: reports are floats, and clamping one to the double end changes nothing there.
+        if (_motion is SkUiRenderOverscrollSettle && IsOverscrolled && !_dragging && ((float)X != x || (float)Y != y))
+            SettleOverscroll();
     }
+
+    /// <summary>
+    /// The width the content is arranged in (at least the viewport's), without what covers the right side: right to left that
+    /// is before its start, and a change of it moves nothing (<see cref="SetViewportInsets"/>).
+    /// </summary>
+    private double ContentWidth => Math.Max(Extent.Width, Viewport.Width) - Cover.Right;
+
+    /// <summary><see cref="ContentWidth"/> at the last <see cref="Clamp"/>: how much the content grew since (<see cref="TakeGrowth"/>).</summary>
+    private double _clampedWidth;
 
     /// <summary>Scrolls by an offset delta; returns the part that could not be applied (for chaining to an outer scroller).</summary>
     public Point ScrollBy(double dx, double dy)
@@ -583,17 +605,21 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
     public bool IsCatching { get; private set; }
 
     /// <summary>
-    /// The start of the vertical axis can be pulled past also when the content does not overflow or overscroll is off
-    /// (pull-to-refresh): the pull is tracked in <see cref="OverscrollY"/> and reported (<see cref="PullReleased"/>); the
-    /// content moves only as <see cref="EffectiveOverscroll"/> draws it. By touch (and pen) drags, or by mouse drags too.
+    /// The edge that can be pulled past also when the content does not overflow or overscroll is off (the owner's own
+    /// pull-to-refresh): the pull is tracked in <see cref="OverscrollX"/> / <see cref="OverscrollY"/> and reported
+    /// (<see cref="PullReleased"/>); the content moves only as <see cref="EffectiveOverscroll"/> draws it. By touch (and pen)
+    /// drags, or by mouse drags too.
     /// </summary>
-    public SkUiPullInput PullsAtVerticalStart { get; set; }
+    public SkUiRefreshPull RefreshPull { get; set; }
 
     /// <summary>
-    /// As <see cref="PullsAtVerticalStart"/>, set by an enclosing <see cref="SkUiRefreshView"/> that pulls through this
-    /// scroller; kept apart from the owner's own setting (a collection view's pull-to-refresh).
+    /// As <see cref="RefreshPull"/>, set by an enclosing <see cref="SkUiRefreshView"/> that pulls through this scroller; kept
+    /// apart from the owner's own setting (a collection view's pull-to-refresh).
     /// </summary>
-    public SkUiPullInput PullsForRefreshView { get; set; }
+    public SkUiRefreshPull RefreshViewPull { get; set; }
+
+    /// <summary>Which drags pull this scroller for an enclosing <see cref="SkUiRefreshView"/> (<see cref="RefreshViewPull"/>).</summary>
+    public SkUiPullInput PullsForRefreshView => RefreshViewPull.Input;
 
     /// <summary>What drags this scroller now (or did last): set by the scroll gesture on each press.</summary>
     public SkUiPointerDevice DragDevice { get; set; }
@@ -604,7 +630,7 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
 
     /// <summary>
     /// Edges the app lets drags pull past also when the content does not overflow or overscroll is off
-    /// (<see cref="SkUiScrollView.PullEdges"/>), as <see cref="PullsAtVerticalStart"/> does for the top.
+    /// (<see cref="SkUiScrollView.PullEdges"/>), as <see cref="RefreshPull"/> does for its edge.
     /// </summary>
     public SkUiScrollEdges PullEdges { get; set; }
 
@@ -614,12 +640,14 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
             && ((dx != 0 && Horizontal && MaxX > 0) || (dy != 0 && Vertical && MaxY > 0)))
         || PullsAt(dx, dy);
 
-    /// <summary>Whether the edge a drag in this direction leaves past pulls (<see cref="PullEdges"/> or a pull-to-refresh start), with the content at it.</summary>
+    /// <summary>Whether the edge a drag in this direction leaves past pulls (<see cref="PullEdges"/> or a pull-to-refresh's edge), with the content at it.</summary>
     private bool PullsAt(double dx, double dy)
     {
         var edges = PullEdges;
-        if (Allows(PullsAtVerticalStart) || Allows(PullsForRefreshView))
-            edges |= SkUiScrollEdges.Top;
+        if (Allows(RefreshPull.Input))
+            edges |= RefreshPull.Edge.ScrollEdge;
+        if (Allows(RefreshViewPull.Input))
+            edges |= RefreshViewPull.Edge.ScrollEdge;
         if (edges == SkUiScrollEdges.None)
             return false;
         return (Vertical && ((dy < 0 && Y <= 0 && edges.HasFlag(SkUiScrollEdges.Top)) || (dy > 0 && Y >= MaxY && edges.HasFlag(SkUiScrollEdges.Bottom))))
@@ -1323,49 +1351,134 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
     }
 
     /// <summary>
-    /// How far past the top the content rests while it is not dragged (an inline pull-to-refresh while refreshing, DIPs):
-    /// spring-backs at the top settle there instead of at the edge, and a drag takes the rest back first. 0: none.
+    /// How far past <see cref="RestEdge"/> the content rests while it is not dragged (an inline pull-to-refresh while
+    /// refreshing, DIPs): spring-backs at that edge settle there instead of at the edge, and a drag takes the rest back first.
+    /// 0: none.
     /// </summary>
-    public double TopRest { get; private set; }
+    public double EdgeRest { get; private set; }
 
-    /// <summary>Where the vertical overscroll settles now: -<see cref="TopRest"/> at the top, else the edge.</summary>
-    private double RestY => TopRest > 0 && Vertical && Y <= 0 && OverscrollY <= 0 ? -TopRest : 0;
+    /// <summary>The edge of <see cref="EdgeRest"/>.</summary>
+    public SkUiPullEdge RestEdge { get; private set; }
 
     /// <summary>
-    /// Sets <see cref="TopRest"/>; with the content at the top and not dragged it springs to the new rest on the render thread.
+    /// How far from the far end of an axis (bottom, right) the offset still counts as at it, in DIPs: render-thread floats
+    /// report the end a little off. The near end is exactly 0.
     /// </summary>
-    public void SetTopRest(double rest)
+    private const double FarEdgeTolerance = 0.5;
+
+    /// <summary>Whether the content is scrolled all the way to <paramref name="edge"/>, so a drag there pulls it.</summary>
+    public bool IsAtEdge(SkUiPullEdge edge) => edge.Edge switch
     {
-        rest = Math.Max(0, rest);
-        if (TopRest == rest)
-            return;
-        TopRest = rest;
-        // Dragged: the release settles. Scrolled into the content: nothing shows at the top until it comes back.
-        if (_dragging || !Vertical || (Y > 0 && OverscrollY >= 0))
-            return;
-        SettleOverscroll();
+        SkUiRefreshEdge.Bottom => Y >= MaxY - FarEdgeTolerance,
+        SkUiRefreshEdge.Left => X <= 0,
+        SkUiRefreshEdge.Right => X >= MaxX - FarEdgeTolerance,
+        _ => Y <= 0
+    };
+
+    /// <summary>Where the overscroll settles now: <see cref="EdgeRest"/> past its edge while the content is there, else the edges.</summary>
+    /// <param name="fromAnySide">Also while the content shows past the opposite edge (content that fits, when the edge changes).</param>
+    private Point Rest(bool fromAnySide)
+    {
+        if (EdgeRest <= 0 || !RestEdge.IsAlong(this) || !IsAtEdge(RestEdge) || (!fromAnySide && RestEdge.GapOf(this) < 0))
+            return Point.Zero;
+        var rest = RestEdge.Sign * EdgeRest;
+        return RestEdge.IsHorizontal ? new Point(rest, 0) : new Point(0, rest);
     }
 
     /// <summary>
-    /// Springs back from overscroll on the render thread (a drag released past an edge), to the edge or to
-    /// <see cref="TopRest"/>; returns <c>false</c> when the content is not past an edge (and does not rest past the top).
+    /// Sets <see cref="EdgeRest"/> past <paramref name="edge"/> (0: none); with the content at that edge and not dragged it
+    /// springs to the new rest on the render thread.
     /// </summary>
-    public bool SettleOverscroll()
+    public void SetEdgeRest(SkUiPullEdge edge, double rest)
+    {
+        rest = Math.Max(0, rest);
+        // Another edge: the content goes back from the old one first.
+        if (EdgeRest > 0 && rest > 0 && edge != RestEdge)
+            SetEdgeRest(RestEdge, 0);
+        // Exact: an unchanged rest keeps what runs.
+        if (EdgeRest == rest)
+            return;
+        EdgeRest = rest;
+        if (rest > 0)
+            RestEdge = edge;
+        // Dragged: the release settles. Scrolled into the content: nothing shows at the edge until it comes back.
+        if (_dragging || !RestEdge.IsAlong(this) || (!IsAtEdge(RestEdge) && RestEdge.GapOf(this) <= 0))
+            return;
+        SettleOverscroll(fromAnySide: true);
+    }
+
+    /// <summary>
+    /// The content grew (or the viewport shrank) while it shows past the end of the content for a pull-to-refresh: dragged,
+    /// resting there while it refreshes, or springing back. What shows stays where it is: the offset takes over the gap, as
+    /// far as the growth fills it. A refresh at the bottom of a chat that loads messages does not jump when it ends. The
+    /// start of the content is left alone (it springs back to the edge, as a feed pulled at its top). Only a bounce: the other
+    /// modes do not move the content past its edge.
+    /// </summary>
+    private void TakeGrowth(List<ISkUiScrollListener>? listeners)
+    {
+        // A fling follows the new limits itself.
+        if (_fling is not null || EffectiveOverscroll != SkUiOverscrollMode.Bounce)
+            return;
+        var bottom = new SkUiPullEdge(SkUiRefreshEdge.Bottom);
+        var end = new SkUiPullEdge(_rightToLeft ? SkUiRefreshEdge.Left : SkUiRefreshEdge.Right);
+        var dy = Vertical && PullsForRefresh(bottom) ? Math.Min(OverscrollY, MaxY - Y) : 0;
+        // Right to left the content grows at its left end, so the offset of what shows grows as much. A virtual list corrected
+        // it already (or did not, for items added at its start, where nothing moves). Other content is still at 0 here; where it
+        // grew is not known, so it counts as grown at its end, where a refresh at this edge adds.
+        var x = _rightToLeft && X <= 0 && !CorrectsOffset(listeners) ? Math.Clamp(ContentWidth - _clampedWidth, 0, MaxX) : X;
+        var dx = !Horizontal || !PullsForRefresh(end) ? 0 : _rightToLeft ? Math.Min(-OverscrollX, x) : Math.Min(OverscrollX, MaxX - X);
+        dx = dx > FarEdgeTolerance ? dx * end.Sign : 0;
+        dy = dy > FarEdgeTolerance ? dy : 0;
+        if (dx == 0 && dy == 0)
+            return;
+        if (_motion is not null)
+            StopMotion();
+        UpdateState((dx == 0 ? X : x) + dx, Y + dy, showScrollBars: false);
+        SetOverscroll(OverscrollX - dx, OverscrollY - dy);
+        _pullX = SkUiOverscroll.InverseRubberBand(OverscrollX, Viewport.Width);
+        _pullY = SkUiOverscroll.InverseRubberBand(OverscrollY, Viewport.Height);
+        if (!_dragging)
+            SettleOverscroll();
+    }
+
+    private static bool CorrectsOffset(List<ISkUiScrollListener>? listeners)
+    {
+        if (listeners is not null)
+            foreach (var listener in listeners)
+                if (listener.CorrectsOffset(horizontal: true))
+                    return true;
+        return false;
+    }
+
+    /// <summary>Whether a pull-to-refresh pulls <paramref name="edge"/>, or holds the content past it.</summary>
+    private bool PullsForRefresh(SkUiPullEdge edge) =>
+        (EdgeRest > 0 && RestEdge == edge)
+        || (RefreshPull.Input != SkUiPullInput.None && RefreshPull.Edge == edge)
+        || (RefreshViewPull.Input != SkUiPullInput.None && RefreshViewPull.Edge == edge);
+
+    /// <summary>
+    /// Springs back from overscroll on the render thread (a drag released past an edge), to the edge or to
+    /// <see cref="EdgeRest"/>; returns <c>false</c> when the content is not past an edge (and does not rest past one).
+    /// </summary>
+    public bool SettleOverscroll() => SettleOverscroll(fromAnySide: false);
+
+    private bool SettleOverscroll(bool fromAnySide)
     {
         _pullX = _pullY = 0;
-        var restY = RestY;
-        if (OverscrollX == 0 && OverscrollY == restY)
+        var rest = Rest(fromAnySide);
+        if (OverscrollX == rest.X && OverscrollY == rest.Y)
         {
             // Resting already (or nothing past an edge): a later drag takes the rest back first.
+            _pullX = SkUiOverscroll.InverseRubberBand(OverscrollX, Viewport.Width);
             _pullY = SkUiOverscroll.InverseRubberBand(OverscrollY, Viewport.Height);
-            return restY != 0;
+            return rest != Point.Zero;
         }
         StopMotion();
         SkUiRenderOverscrollSettle? settle = null;
         settle = new SkUiRenderOverscrollSettle((float)X, (float)Y, (float)OverscrollX, (float)OverscrollY, EffectiveOverscroll,
             (float)Viewport.Width, (float)Viewport.Height,
             (x, y) => { if (ReferenceEquals(_motion, settle)) ApplyRenderScroll((float)(X - _motionShiftX), (float)(Y - _motionShiftY), x, y); },
-            (float)restY)
+            (float)rest.X, (float)rest.Y)
         {
             Finished = (animation, _) =>
             {

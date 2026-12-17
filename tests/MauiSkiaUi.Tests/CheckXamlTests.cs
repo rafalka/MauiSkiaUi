@@ -591,6 +591,39 @@ public class CheckXamlTests
         }
     }
 
+    /// <summary>Windows' pull direction (the finger's) becomes the pulled edge (1.22 B9).</summary>
+    [Theory]
+    [InlineData("TopToBottom", "Top")]
+    [InlineData("BottomToTop", "Bottom")]
+    [InlineData("LeftToRight", "Left")]
+    [InlineData("RightToLeft", "Right")]
+    public void FixConvertsTheRefreshPullDirectionToTheEdge(string direction, string edge)
+    {
+        Assert.True(Enum.IsDefined(Enum.Parse<Microsoft.Maui.Controls.PlatformConfiguration.WindowsSpecific.RefreshView.RefreshPullDirection>(direction)));
+        Assert.True(Enum.IsDefined(Enum.Parse<SkUiRefreshEdge>(edge)));
+        var project = Directory.CreateTempSubdirectory("skiaui-check-xaml");
+        try
+        {
+            var path = Path.Combine(project.FullName, "Page.xaml");
+            File.WriteAllText(path, $"""
+                <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+                             xmlns:sk="clr-namespace:MauiSkiaUi;assembly=MauiSkiaUi"
+                             xmlns:windows="clr-namespace:Microsoft.Maui.Controls.PlatformConfiguration.WindowsSpecific;assembly=Microsoft.Maui.Controls">
+                  <sk:SkUiRefreshView windows:RefreshView.RefreshPullDirection="{direction}" />
+                </ContentPage>
+                """);
+            Assert.Equal(1, Run(project.FullName).ExitCode);
+            var (exitCode, output) = Run(project.FullName, "--fix");
+            Assert.Equal(0, exitCode);
+            Assert.Contains("IsMousePullEnabled", output);
+            Assert.Contains($$"""<sk:SkUiRefreshView RefreshEdge="{OnPlatform WinUI={{edge}}}" />""", File.ReadAllText(path));
+        }
+        finally
+        {
+            project.Delete(recursive: true);
+        }
+    }
+
     [Fact]
     public void FixAddsTheSelectionModeConverterToBindingsFromMauisSelectionMode()
     {

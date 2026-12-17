@@ -17,6 +17,9 @@ internal sealed class SkUiRefreshLayer : SkUiCoreHost
 
     private protected override bool DefaultClipToBounds => true;
 
+    private SkUiPullEdge _edge;
+    private Size _size;
+
     /// <summary>The indicator (the owners' public <c>RefreshIndicator</c>).</summary>
     public SkUiCoreRefreshIndicator Indicator { get; } = new();
 
@@ -30,27 +33,49 @@ internal sealed class SkUiRefreshLayer : SkUiCoreHost
     /// <inheritdoc />
     protected override void ArrangeContent(Size size)
     {
+        _size = size;
+        Place();
+    }
+
+    /// <summary>The indicator's frame: at the pulled edge, centered on the other axis (pulls move it from there by translation).</summary>
+    private void Place()
+    {
         var desired = Indicator.DesiredSize;
-        Indicator.Arrange(new Rect((size.Width - desired.Width) / 2, 0, desired.Width, desired.Height));
+        var x = (_size.Width - desired.Width) / 2;
+        var y = (_size.Height - desired.Height) / 2;
+        if (!_edge.IsHorizontal)
+            y = _edge.IsFar ? _size.Height - desired.Height : 0;
+        else
+            // The physical side: right to left, the frame is mirrored when it is arranged.
+            x = _edge.IsFar != IsRightToLeft ? _size.Width - desired.Width : 0;
+        Indicator.Arrange(new Rect(x, y, desired.Width, desired.Height));
     }
 
     /// <summary>
-    /// Places the indicator for a pull showing <paramref name="gap"/> DIPs past the top (composite-time: nothing is
-    /// re-recorded). An overlay badge comes down with the pull (up to 1.5 × the trigger distance) and rests with its bottom at
-    /// <paramref name="rest"/> while refreshing; an inline indicator slides down with the content from
-    /// <paramref name="top"/> (where the pulled scroller starts in this layer) and stays centered in the first
+    /// Places the indicator for a pull showing <paramref name="gap"/> DIPs past <paramref name="edge"/> (composite-time:
+    /// nothing is re-recorded). An overlay badge comes in with the pull (up to 1.5 × the trigger distance) and rests with its
+    /// inner side at <paramref name="rest"/> while refreshing; an inline indicator slides in with the content from
+    /// <paramref name="start"/> (where the pulled scroller starts in this layer, from the edge) and stays centered in the first
     /// <paramref name="rest"/> DIPs.
     /// </summary>
-    public void Show(double gap, double top, SkUiRefreshStyle style, double trigger, double rest, bool refreshing)
+    public void Show(SkUiPullEdge edge, double gap, double start, SkUiRefreshStyle style, double trigger, double rest, bool refreshing)
     {
+        if (_edge != edge)
+        {
+            _edge = edge;
+            Place();
+        }
         gap = Math.Max(0, gap);
-        var size = Indicator.DesiredSize.Height is > 0 and var measured ? measured : SkUiLook.Current.RefreshIndicatorSize;
+        var size = _edge.Along(Indicator.DesiredSize.Width, Indicator.DesiredSize.Height) is > 0 and var measured
+            ? measured : SkUiLook.Current.RefreshIndicatorSize;
         Indicator.SetStyle(style);
         Indicator.SetIsRefreshing(refreshing);
         if (!refreshing)
             Indicator.SetPullProgress(trigger > 0 ? gap / trigger : 0);
-        Indicator.SetTranslationY(style == SkUiRefreshStyle.Overlay
+        var shift = edge.Translation(style == SkUiRefreshStyle.Overlay
             ? (refreshing ? rest : Math.Min(gap, trigger * 1.5)) - size
-            : top + Math.Min(gap, rest) - (rest + size) / 2);
+            : start + Math.Min(gap, rest) - (rest + size) / 2);
+        Indicator.SetTranslationX(shift.X);
+        Indicator.SetTranslationY(shift.Y);
     }
 }

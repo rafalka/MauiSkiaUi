@@ -15,8 +15,8 @@ styles (default: the current folder). Prints `file:line: error|warning: message`
   {Binding Info.Title});
 - platform-specifics with a drawn member: iOS Entry.CursorColor -> CaretColor, Android Entry.ImeOptions -> ReturnType,
   iOS Picker / DatePicker / TimePicker UpdateMode -> UpdateMode, SwipeView.SwipeTransitionMode -> SwipeTransitionMode,
-  Android Button / ImageButton RippleColor -> PressEffectColor, as {OnPlatform iOS=..., MacCatalyst=...} (Android=...)
-  so they still apply on that platform only; --all-platforms writes the plain value instead;
+  Android Button / ImageButton RippleColor -> PressEffectColor, Windows RefreshView.RefreshPullDirection -> RefreshEdge,
+  as {OnPlatform iOS=..., MacCatalyst=...} (Android=..., WinUI=...) so they still apply on that platform only; --all-platforms writes the plain value instead;
 - SelectionMode="{Binding Mode}" on SkUiCollectionView / SkUiPicker whose source property is MAUI's SelectionMode (found
   in the project's C#: the class named by x:DataType, else the only type that property has in the project) gains
   Converter={x:Static sk:SkUiSelectionModeConverter.Instance}: the enums' values differ, so the binding fails without it.
@@ -145,10 +145,13 @@ PLATFORM_CONVERSIONS = {
     ("Android", "SwipeView.SwipeTransitionMode"): ("SwipeTransitionMode", None),
     ("Android", "Button.RippleColor"): ("PressEffectColor", None),
     ("Android", "ImageButton.RippleColor"): ("PressEffectColor", None),
+    # MAUI names the finger's direction, SkiaUi the edge it pulls.
+    ("Windows", "RefreshView.RefreshPullDirection"): ("RefreshEdge", {"TopToBottom": "Top", "BottomToTop": "Bottom", "LeftToRight": "Left", "RightToLeft": "Right"}),
 }
 # What to look at after a conversion, where the drawn member differs from the platform's.
 PLATFORM_CONVERSION_NOTES = {
     "ImageButton.RippleColor": "it is drawn over the image: give an opaque color some transparency",
+    "RefreshView.RefreshPullDirection": "the edge must lie on the axis the content scrolls along; mouse drags pull only with IsMousePullEnabled",
 }
 ON_PLATFORM_NAMES = {"iOS": ("iOS", "MacCatalyst"), "Android": ("Android",), "Windows": ("WinUI",)}
 # Drawn view -> the MAUI types it replaces (implicit styles of those no longer reach it).

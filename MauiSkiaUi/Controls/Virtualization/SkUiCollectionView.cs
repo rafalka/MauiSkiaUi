@@ -1191,6 +1191,8 @@ public partial class SkUiCollectionView : SkUiView, ISkUiItemsView, ISkUiRefresh
 
     bool ISkUiRefreshOwner.CanStartRefresh => IsEnabled && (RefreshCommand?.CanExecute(RefreshCommandParameter) ?? true);
 
+    SkUiPullEdge ISkUiRefreshOwner.PullEdge => default; // the top
+
     void ISkUiRefreshOwner.RaiseRefreshing(SkUiRefreshingEventArgs args) => Refreshing?.Invoke(this, args);
 
     void ISkUiRefreshOwner.WriteIsRefreshing(bool value) => WriteBack(IsRefreshingProperty, value);

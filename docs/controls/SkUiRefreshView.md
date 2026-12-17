@@ -1,6 +1,6 @@
 # SkUiRefreshView
 
-Pull-to-refresh around drawn content: a feed, an inbox, a dashboard pulled down to load what is new.
+Pull-to-refresh around drawn content: a feed, an inbox, a dashboard pulled down to load what is new, or pulled at another edge (`RefreshEdge`).
 
 **MAUI counterpart:** `RefreshView`. Its XAML ports by changing the prefix, with drawn content. A list can instead refresh by itself: [`SkUiCollectionView`](SkUiCollectionView.md)'s `IsPullToRefreshEnabled` has the same indicator and rules, and keeps the indicator below a sticky header. For a pull that does something other than refreshing (or a refresh with an indicator of your own), use the scroll views' overscroll events ([SkUiScrollView.md](SkUiScrollView.md#how-it-works): `Overscrolled`, `PullReleased`, `PullEdges`).
 
@@ -12,7 +12,12 @@ Pull-to-refresh around drawn content: a feed, an inbox, a dashboard pulled down 
   - a command that can still execute right after it ran (a plain `Command`) counts as done then. A MAUI `Command` with an `async` lambda returns at its first `await`, so give it a `canExecute` that is `false` while it runs, or use a deferral;
   - each deferral taken in `Refreshing` (`e.GetDeferral()`, completed with `Complete()` or `Dispose()`, from any thread) keeps the refresh running until it completes.
   Setting `IsRefreshing` to `false` still ends a refresh at once; a deferral completed later changes nothing.
-- **Under a top bar.** When the content's first vertical scroller has `ViewportInsets` (or a collection view's sticky header), the indicator comes down from the start of the band they leave, and is clipped there, instead of under the bar; its layer ends above a bottom bar too (not above the keyboard). A pull starts as before: the scroller at its top, wherever the finger is.
+- **Other edges** (`RefreshEdge`: `Top` by default, `Bottom`, `Left`, `Right`; a SkiaUi extension, Windows only in MAUI). One edge is pulled at a time, with the same distances, styles, indicator and rules; what this page says about the top and a downward drag applies to the chosen edge and a drag away from it.
+  - `Left` and `Right` are the physical sides, also right to left. They pull the content's horizontal scrollers, `Bottom` its vertical ones; a scroller of the other axis keeps its own drags, and a drag on it away from the pulled edge pulls the view.
+  - `Overlay`: the badge comes in from the pulled edge. `Inline`: the content moves away from it and the indicator shows in the room left there.
+  - Content added at the pulled end while it is held there (older messages, the next page) fills the room the indicator took: what is on screen stays in place and nothing springs back when the refresh ends. New content past the room shows by scrolling on.
+  - Changing the edge during a refresh lets the content go and holds it at the new edge; a pull in progress ends.
+- **Under a bar.** When the content's first scroller along the pull has `ViewportInsets` (or a collection view's sticky header or footer), the indicator comes in from the edge of the band they leave, and is clipped there, instead of under the bar. Pulled at the bottom, it also comes in from above the keyboard. A pull starts as before: the scroller at its edge, wherever the finger is.
 - **Pulling through a scroller.** A drag that starts in a vertical drawn scroller of the content (`SkUiScrollView`, `SkUiVirtualScrollView`, `SkUiCollectionView`, a Core `SkUiCoreScrollView`) pulls once the scroller is at its top: also when its content does not overflow, when overscroll is off, and when the same drag first scrolled it up to the top. With nested vertical scrollers, the outermost one under the finger is pulled (inner ones chain to it at their top). A scroller with bounce overscroll bounces as well. Horizontal scrollers keep their sideways drags; a downward drag on them pulls.
 - **Pulling the view itself.** A downward drag elsewhere in the content pulls the view: content that does not scroll, or a header above a list. It pulls only while the content's first vertical scroller is at its top (a header does not refresh a list scrolled down). As an overlay the content does not move and the indicator follows the finger with a rubber band; inline the content itself moves down. Released early, it goes back up.
 - **Indicator.** `RefreshIndicator`, a public [`SkUiCoreRefreshIndicator`](SkUiCore.md#refresh-indicator) drawn by the look (`SkUiLook.DrawRefreshIndicator`; by default the look's activity indicator), the same one `SkUiCollectionView` shows. Its color is `RefreshColor` (the accent by default). It fades in (and as a badge turns) with the pull, and spins on the render thread while refreshing; moving it re-records nothing. A custom look draws a custom indicator (see below).
@@ -26,7 +31,7 @@ Pull-to-refresh around drawn content: a feed, an inbox, a dashboard pulled down 
 - **Clipping.** The view clips its content (`ClipToBounds` is `true`, as MAUI's `IsClippedToBounds`).
 - **Lifetime.** The view keeps no scroller alive that left its content, and a scroller kept by the app keeps no view alive.
 
-Not available: a screen-reader action that starts a refresh (set `IsRefreshing` from a button for those users), pulling from other edges.
+Not available: a screen-reader action that starts a refresh (set `IsRefreshing` from a button for those users), pulling from several edges at once.
 
 ## Custom indicator
 
@@ -92,6 +97,12 @@ private async Task RefreshAsync()
 }
 ```
 
+A chat whose newer messages come at the end is pulled up there:
+
+```xml
+<sk:SkUiRefreshView RefreshEdge="Bottom" Command="{Binding LoadNewerCommand}" RefreshCompletion="Automatic">
+```
+
 With `RefreshCompletion="Automatic"` the view ends the refresh when `RefreshAsync` completes (the generated `AsyncRelayCommand` cannot execute while it runs), and the view model's `IsRefreshing` follows through the binding. From code-behind, a deferral does the same:
 
 ```csharp
@@ -114,6 +125,7 @@ From MAUI, change `RefreshView` to `sk:SkUiRefreshView` and its content to drawn
 | `Command` / `CommandParameter` | — | Runs when a refresh starts; while it cannot execute, the pull is off |
 | `RefreshColor` | `null` | The indicator's arc; `null`: the accent color |
 | `IsRefreshEnabled` | `true` | `false`: no pull, the content stays interactive; ends a refresh |
+| `RefreshEdge` | `Top` | The edge that is pulled: `Top`, `Bottom`, `Left`, `Right` (physical sides) |
 | `RefreshStyle` | `Default` | `Overlay` (badge over the content), `Inline` (content moves down, iOS), `Default`: the look's (the platform's) |
 | `RefreshTriggerDistance` | `0` | DIPs a release must pass; 0: the look's (64) |
 | `IsMousePullEnabled` | `false` | Mouse drags pull too |
@@ -123,4 +135,4 @@ From MAUI, change `RefreshView` to `sk:SkUiRefreshView` and its content to drawn
 
 ## Related
 
-[SkUiCollectionView](SkUiCollectionView.md) (built-in pull-to-refresh) · [SkUiScrollView](SkUiScrollView.md) (overscroll events) · Gallery: `RefreshViewDemoPage` (next to MAUI's `RefreshView`: a scroll view, a header above a scroll view, short content without a scroller) · Tests: `RefreshViewTests`, `RefreshViewXamlTests`; leak scenario `RefreshPulled`
+[SkUiCollectionView](SkUiCollectionView.md) (built-in pull-to-refresh) · [SkUiScrollView](SkUiScrollView.md) (overscroll events) · Gallery: `RefreshViewDemoPage` (next to MAUI's `RefreshView`: a scroll view, a header above a scroll view, short content without a scroller) · Tests: `RefreshViewTests`, `RefreshViewXamlTests`, `RefreshEdgeTests`; leak scenarios `RefreshPulled`, `RefreshPulledFromOtherEdges`

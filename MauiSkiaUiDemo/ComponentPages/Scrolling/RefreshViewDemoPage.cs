@@ -5,8 +5,9 @@ namespace MauiSkiaUiDemo;
 
 /// <summary>
 /// <see cref="SkUiRefreshView"/> (C2) next to MAUI's <see cref="RefreshView"/>, on the same messages: pull the top down to
-/// refresh (a new message arrives after a delay). The content is a scroll view, a header above a scroll view (the header
-/// pulls too while the list is at its top), or a short stack without a scroller. SkiaUi-only editors: the indicator's
+/// refresh (a new message arrives after a delay; at the bottom or the right it arrives at the end). The content is a scroll view, a header above a scroll view (the header
+/// pulls too while the list is at its top), a short stack without a scroller, or a horizontal scroll view. SkiaUi-only
+/// editors: the pulled edge, the indicator's
 /// style (overlay badge or inline, iOS), the trigger distance, mouse pulls, and automatic completion (the drawn view ends
 /// the refresh when a deferral taken in <c>Refreshing</c> completes; MAUI's is ended by the page).
 /// </summary>
@@ -15,6 +16,7 @@ public sealed class RefreshViewDemoPage : ComponentDemoPage
     private const string ScrollContent = "Scroll view";
     private const string HeaderContent = "Header and scroll view";
     private const string ShortContent = "Short content (no scroller)";
+    private const string SideContent = "Horizontal scroll view";
     private const string HeaderText = "Inbox";
 
     private readonly SkUiRefreshView _skia;
@@ -22,6 +24,7 @@ public sealed class RefreshViewDemoPage : ComponentDemoPage
     private readonly ObservableCollection<string> _messages = [];
     private readonly ObservableCollection<string> _few = [];
     private int _next;
+    private string _newest = "";
     private int _skiaRefreshes;
     private int _nativeRefreshes;
     private double _delay = 1.5;
@@ -33,6 +36,7 @@ public sealed class RefreshViewDemoPage : ComponentDemoPage
         _native = (RefreshView)NativeControl!;
         for (var index = 0; index < 30; index++)
             _messages.Add(Message());
+        _newest = _messages[0];
         for (var index = 0; index < 3; index++)
             _few.Add(Message());
         ShowContent(ScrollContent);
@@ -53,7 +57,7 @@ public sealed class RefreshViewDemoPage : ComponentDemoPage
         _native.Refreshing += (_, _) => { _nativeRefreshes++; Fetch(() => _native.IsRefreshing = false); };
         Status();
 
-        Choice("Content", [ScrollContent, HeaderContent, ShortContent], ScrollContent, ShowContent, () => ContentName(_skia.Content));
+        Choice("Content", [ScrollContent, HeaderContent, ShortContent, SideContent], ScrollContent, ShowContent, () => ContentName(_skia.Content));
         Toggle(nameof(SkUiRefreshView.IsRefreshEnabled), true,
             value => { _skia.IsRefreshEnabled = value; _native.IsRefreshEnabled = value; },
             () => _skia.IsRefreshEnabled, () => _native.IsRefreshEnabled);
@@ -62,6 +66,8 @@ public sealed class RefreshViewDemoPage : ComponentDemoPage
             () => _skia.RefreshColor ?? Accent, () => _native.RefreshColor ?? Accent);
         Number("Refresh takes (s)", 0.5, 5, _delay, value => _delay = value, () => _delay);
         // SkiaUi only.
+        Choice(nameof(SkUiRefreshView.RefreshEdge), Enum.GetValues<SkUiRefreshEdge>(), SkUiRefreshEdge.Top,
+            value => _skia.RefreshEdge = value, () => _skia.RefreshEdge);
         Choice(nameof(SkUiRefreshView.RefreshStyle), Enum.GetValues<SkUiRefreshStyle>(), SkUiRefreshStyle.Default,
             value => _skia.RefreshStyle = value, () => _skia.RefreshStyle);
         Number(nameof(SkUiRefreshView.RefreshTriggerDistance), 0, 200, 0, value => _skia.RefreshTriggerDistance = value,
@@ -86,12 +92,14 @@ public sealed class RefreshViewDemoPage : ComponentDemoPage
         {
             HeaderContent => SkiaWithHeader(SkiaScroller(_messages)),
             ShortContent => SkiaStack(_few),
+            SideContent => SkiaSideScroller(_messages),
             _ => SkiaScroller(_messages)
         };
         _native.Content = name switch
         {
             HeaderContent => NativeWithHeader(NativeScroller(_messages)),
             ShortContent => NativeStack(_few),
+            SideContent => NativeSideScroller(_messages),
             _ => NativeScroller(_messages)
         };
     }
@@ -99,22 +107,25 @@ public sealed class RefreshViewDemoPage : ComponentDemoPage
     private static string ContentName(ISkUiView? content) => content switch
     {
         SkUiGrid => HeaderContent,
+        SkUiScrollView { Orientation: ScrollOrientation.Horizontal } => SideContent,
         SkUiScrollView => ScrollContent,
         _ => ShortContent
     };
 
-    /// <summary>A simulated fetch: a new message on top after the delay.</summary>
+    /// <summary>A simulated fetch: a new message after the delay, on top, or at the end for the edges there.</summary>
     private void Fetch(Action done) => Dispatcher.DispatchDelayed(TimeSpan.FromSeconds(_delay), () =>
     {
-        _messages.Insert(0, Message());
-        _few.Insert(0, _messages[0]);
-        _few.RemoveAt(_few.Count - 1);
+        _newest = Message();
+        var atEnd = IsEnd(_skia.RefreshEdge, _skia);
+        _messages.Insert(atEnd ? _messages.Count : 0, _newest);
+        _few.RemoveAt(atEnd ? 0 : _few.Count - 1);
+        _few.Insert(atEnd ? _few.Count : 0, _newest);
         done();
         Status();
     });
 
     private void Status() =>
-        Feedback($"refreshed {_skiaRefreshes} times · newest: {_messages[0]}", $"refreshed {_nativeRefreshes} times");
+        Feedback($"refreshed {_skiaRefreshes} times · newest: {_newest}", $"refreshed {_nativeRefreshes} times");
 
     private static SkUiScrollView SkiaScroller(ObservableCollection<string> messages) => new() { Content = SkiaStack(messages) };
 
@@ -129,6 +140,19 @@ public sealed class RefreshViewDemoPage : ComponentDemoPage
         }));
         BindableLayout.SetItemsSource(stack, messages);
         return stack;
+    }
+
+    private static SkUiScrollView SkiaSideScroller(ObservableCollection<string> messages)
+    {
+        var row = new SkUiHorizontalStackLayout { Padding = 12, Spacing = 8 };
+        BindableLayout.SetItemTemplate(row, new DataTemplate(() =>
+        {
+            var card = new SkUiLabel { FontSize = 15, TextColor = Ink, Padding = new Thickness(16, 40), Background = DemoColors.SoftSurface };
+            card.SetBinding(SkUiLabel.TextProperty, Binding.SelfPath);
+            return card;
+        }));
+        BindableLayout.SetItemsSource(row, messages);
+        return new SkUiScrollView { Orientation = ScrollOrientation.Horizontal, Content = row };
     }
 
     private static SkUiGrid SkiaWithHeader(SkUiScrollView scroller)
@@ -157,6 +181,19 @@ public sealed class RefreshViewDemoPage : ComponentDemoPage
         }));
         BindableLayout.SetItemsSource(stack, messages);
         return stack;
+    }
+
+    private static ScrollView NativeSideScroller(ObservableCollection<string> messages)
+    {
+        var row = new HorizontalStackLayout { Padding = 12, Spacing = 8 };
+        BindableLayout.SetItemTemplate(row, new DataTemplate(() =>
+        {
+            var card = new Label { FontSize = 15, TextColor = Ink, Padding = new Thickness(16, 40), Background = DemoColors.SoftSurface };
+            card.SetBinding(Label.TextProperty, Binding.SelfPath);
+            return card;
+        }));
+        BindableLayout.SetItemsSource(row, messages);
+        return new ScrollView { Orientation = ScrollOrientation.Horizontal, Content = row };
     }
 
     private static Grid NativeWithHeader(ScrollView scroller)

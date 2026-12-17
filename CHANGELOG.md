@@ -32,6 +32,9 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 - **Swipe views that reveal their items in place:** `SkUiSwipeView.SwipeTransitionMode` (MAUI's `SwipeTransitionMode`, on iOS and Android a platform-specific there): `Drag` (default) slides the items in with the content's edge, as before; `Reveal` keeps them in place and the content slides off them. MAUI's default is `Reveal`: set it for MAUI's look. Executing items show their icon and text at the edge each one uncovers first.
 - **Press feedback in your own color:** `PressEffectColor` on every view and Core node colors the ripple or the press tint of buttons, image buttons, chips and whatever has `ShowsPressEffect`, with the color's own opacity (MAUI's Android `RippleColor` on buttons); unset, the look's, drawn as before. `SkUiCollectionView.ItemPressEffectColor` does it for a list's items.
   - For looks: `PressColor` on `SkUiButtonPaint`, `SkUiPressOverlayPaint` and `SkUiChipPaint`. A painter or look that draws these itself uses it.
+- **Pull to refresh from any edge:** `RefreshEdge` (`Top` by default, `Bottom`, `Left`, `Right`) on `SkUiRefreshView`: a chat pulled up at its end, a horizontal list pulled at a side. Same distances, styles and indicator as at the top, which works as before. `Left` and `Right` are physical sides, also right to left.
+  - Items added at the pulled end while the content is held there fill the room the indicator took: what is on screen stays in place.
+  - `check_xaml.py --fix` converts Windows' `RefreshView.RefreshPullDirection`.
 
 ### Breaking changes
 
@@ -41,6 +44,7 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 
 ### Fixes
 
+- **Scroll views whose content gets shorter during a bounce at its end** come to rest at the new end. They stopped part way, with a gap past the content, until the next drag.
 - **Toolkit popups when the app cancels their closing:** a popup of `SkUiToolkitPopupPresenter` whose close the app cancels (`Window.ModalPopping`, `Shell.Navigating`) stays open, as the toolkit reports it since 16.0.0, without an unobserved exception.
 - **Text fields with a look of their own (`Look` on the field or a parent):** presses, the caret and the input method now use that look's font size and padding instead of the app's, so a tap finds the character under it. An autocomplete's suggestions have that font size too.
 - **Pickers with a look of their own (`Look` on the picker or a parent):** taps on the clear button and on a token's × are tested where that look draws them, not where the app's look would, so a tap on the drawn button clears or removes instead of opening the popup. Screen readers find the clear button there too, and the leading view, the selected item's view and the token views sit in that look's padding. Tokens are also laid out again when the look changes and the field keeps its width.

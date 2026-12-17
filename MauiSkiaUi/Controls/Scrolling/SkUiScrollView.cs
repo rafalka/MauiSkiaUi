@@ -9,6 +9,12 @@ internal interface ISkUiScrollListener
 {
     /// <summary>The scroller's offset or viewport changed (also during its layout).</summary>
     void OnAncestorScrollChanged();
+
+    /// <summary>
+    /// Whether it corrects the scroller's offset along the axis itself when its size changes
+    /// (<see cref="SkUiScrollController.CorrectOffset"/>): it knows where the change is, and what shows stays in place.
+    /// </summary>
+    bool CorrectsOffset(bool horizontal) => true;
 }
 
 /// <summary>
@@ -477,7 +483,7 @@ public class SkUiScrollView : SkUiContentView, ISkUiScrollAncestor, ISkUiViewpor
             Math.Max(0, Math.Max(extent.Width, viewport.Width) - inset.HorizontalThickness - cover.HorizontalThickness),
             Math.Max(0, Math.Max(extent.Height, viewport.Height) - inset.VerticalThickness - cover.VerticalThickness)));
         InvalidateRender(SkUiRenderDirty.Props);
-        Scroller.Clamp();
+        Scroller.Clamp(_scrollListeners);
         Scroller.ArrangeScrollBars(IsRightToLeft);
         // Hosted native views are clipped to the scrollport left uncovered: also when a change of it moved no content (a smaller
         // viewport with the content still taller than it, an inset at the bottom), so no offset change or arrange reaches them.
