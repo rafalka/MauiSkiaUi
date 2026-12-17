@@ -652,7 +652,7 @@ Platform-specifics (`ios:`, `android:`, `windows:` attached properties) compile 
 | iOS `Entry.AdjustsFontSizeToFitWidth` | `ShrinkToFit` (`SkUiEntry`, every platform; the smallest size is `MinimumFontScale`) |
 | iOS and Android `SwipeView.SwipeTransitionMode` | `SwipeTransitionMode` (every platform). MAUI's default is `Reveal`, the drawn view's `Drag`: set `Reveal` where MAUI's had none and its look matters |
 | Android `Button.RippleColor`, `ImageButton.RippleColor` | `PressEffectColor` (every view and platform; a tint in looks that do not ripple). On an image button it is drawn over the image: give an opaque color some transparency |
-| Windows `RefreshView.RefreshPullDirection` | `RefreshEdge` (every platform). MAUI names the finger's direction, SkiaUi the edge: `TopToBottom` → `Top`, `BottomToTop` → `Bottom`, `LeftToRight` → `Left`, `RightToLeft` → `Right`. Mouse drags pull only with `IsMousePullEnabled` |
+| Windows `RefreshView.RefreshPullDirection` | `RefreshEdge` (every platform; also on `SkUiCollectionView`). MAUI names the finger's direction, SkiaUi the edge: `TopToBottom` → `Top`, `BottomToTop` → `Bottom`, `LeftToRight` → `Left`, `RightToLeft` → `Right`. Mouse drags pull only with `IsMousePullEnabled` |
 
 The checker reports the others as ignored. A tap on a drawn slider's track always moves the thumb (iOS `Slider.UpdateOnTap`). Drawn meanings of some of the others (search bar chrome) are in the [roadmap's backlog](design/Roadmap.md#backlog-1x).
 

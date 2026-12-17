@@ -839,3 +839,412 @@ public class RefreshEdgeTests
 
     #endregion
 }
+
+/// <summary>
+/// 1.22 B9b: <see cref="SkUiCollectionView.RefreshEdge"/>. The list's own pull at the end of a vertical list and the sides of a
+/// horizontal one (both directions), short lists, items added where the content is held, loading more, sticky parts, the
+/// keyboard, the orientation changed while refreshing, and an edge across the list.
+/// </summary>
+public class RefreshEdgeListTests
+{
+    private const int ItemLength = 50;
+
+    private static SkUiCollectionView List(SkUiRefreshEdge edge, int count, SkUiRefreshStyle style = SkUiRefreshStyle.Inline,
+        SkUiOverscrollMode overscroll = SkUiOverscrollMode.Bounce, bool rightToLeft = false)
+    {
+        var side = IsSide(edge);
+        return new SkUiCollectionView
+        {
+            FlowDirection = rightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight,
+            Orientation = side ? ItemsLayoutOrientation.Horizontal : ItemsLayoutOrientation.Vertical,
+            ItemsSource = new ObservableCollection<int>(Enumerable.Range(0, count)),
+            ItemTemplate = new DataTemplate(() => side ? new SkUiBox { WidthRequest = ItemLength } : new SkUiBox { HeightRequest = ItemLength }),
+            VerticalScrollBarVisibility = ScrollBarVisibility.Never,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Never,
+            Overscroll = overscroll,
+            RefreshStyle = style,
+            RefreshEdge = edge,
+            IsPullToRefreshEnabled = true
+        };
+    }
+
+    private static ObservableCollection<int> Items(SkUiCollectionView list) => (ObservableCollection<int>)list.ItemsSource!;
+
+    private static SkUiScrollController ControllerOf(SkUiCollectionView list) => ((ISkUiScrollHost)list.ScrollView).Scroller;
+
+    private static double Gap(SkUiRefreshEdge edge, SkUiCollectionView list) => RefreshEdgeTests.Gap(edge, list.ScrollView);
+
+    private static SkUiTestSurface Show(SkUiCollectionView list)
+    {
+        var surface = new SkUiTestSurface(list, (int)Width, (int)Height);
+        Settle(surface);
+        return surface;
+    }
+
+    private static void GoTo(SkUiTestSurface surface, SkUiRefreshEdge edge)
+    {
+        var list = (SkUiCollectionView)surface.Root;
+        var controller = ControllerOf(list);
+        var far = edge is SkUiRefreshEdge.Bottom or SkUiRefreshEdge.Right;
+        list.ScrollView.ScrollTo(IsSide(edge) && far ? controller.MaxX : 0, !IsSide(edge) && far ? controller.MaxY : 0);
+        Settle(surface);
+    }
+
+    /// <summary>The row of <paramref name="item"/>.</summary>
+    private static SkUiBox Row(SkUiCollectionView list, int item)
+    {
+        var found = Find(list.ScrollView);
+        Assert.NotNull(found);
+        return found;
+
+        SkUiBox? Find(ISkUiRenderable node)
+        {
+            if (node is SkUiBox { BindingContext: int value } box && value == item)
+                return box;
+            var children = new List<ISkUiRenderable>();
+            node.GetRenderChildren(children);
+            return children.Select(Find).FirstOrDefault(child => child is not null);
+        }
+    }
+
+    [Fact]
+    public void UndefinedEdgesAreRefused()
+    {
+        var list = new SkUiCollectionView();
+        Assert.Equal(SkUiRefreshEdge.Top, list.RefreshEdge);
+        Assert.Equal(SkUiRefreshEdge.Bottom, list.SetRefreshEdge(SkUiRefreshEdge.Bottom).RefreshEdge);
+        Assert.Throws<ArgumentOutOfRangeException>(() => list.SetRefreshEdge((SkUiRefreshEdge)9));
+    }
+
+    [Theory]
+    [MemberData(nameof(RefreshEdgeTests.EdgesInBothDirections), MemberType = typeof(RefreshEdgeTests))]
+    public void AListIsPulledAtItsEdge(SkUiRefreshEdge edge, bool rightToLeft)
+    {
+        foreach (var count in new[] { 2, 40 }) // shorter than the viewport, longer
+        foreach (var style in new[] { SkUiRefreshStyle.Inline, SkUiRefreshStyle.Overlay })
+        foreach (var overscroll in new[] { SkUiOverscrollMode.Bounce, SkUiOverscrollMode.None })
+        {
+            var list = List(edge, count, style, overscroll, rightToLeft);
+            using var surface = Show(list);
+            GoTo(surface, edge);
+            Pull(list, edge, 60);
+            Settle(surface);
+            Assert.False(list.IsRefreshing);
+            Pull(list, edge, 280);
+            Assert.True(list.IsRefreshing);
+            Settle(surface);
+            var indicator = Shown(list.RefreshIndicator);
+            AssertCenteredAcross(edge, indicator);
+            if (style == SkUiRefreshStyle.Inline)
+            {
+                Assert.Equal(Rest, Gap(edge, list), 1);
+                Assert.Equal((Rest - IndicatorSize) / 2, From(edge, indicator).Near, 1);
+            }
+            else
+            {
+                Assert.Equal(Rest, From(edge, indicator).Far, 1);
+            }
+            Assert.Equal(1, list.RefreshIndicator.ShownOpacity);
+            list.IsRefreshing = false;
+            Settle(surface);
+            Assert.Equal(0, Gap(edge, list));
+            Assert.Equal(0, list.RefreshIndicator.ShownOpacity);
+        }
+    }
+
+    [Theory]
+    [InlineData(SkUiRefreshEdge.Bottom, false)]
+    [InlineData(SkUiRefreshEdge.Right, false)]
+    [InlineData(SkUiRefreshEdge.Left, true)]
+    public void ItemsAddedAtTheEndWhileHeldThereDoNotMoveWhatShows(SkUiRefreshEdge edge, bool rightToLeft)
+    {
+        foreach (var endsAtOnce in new[] { true, false })
+        foreach (var added in new[] { 1, 30 }) // less than the gap, more than the viewport
+        {
+            var list = List(edge, 40, rightToLeft: rightToLeft);
+            using var surface = Show(list);
+            GoTo(surface, edge);
+            Pull(list, edge, 280);
+            Settle(surface);
+            Assert.True(list.IsRefreshing);
+            var last = Row(list, 39);
+            var near = From(edge, Shown(last)).Near;
+            Assert.Equal(Rest, near, 1);
+
+            for (var item = 0; item < added; item++)
+                Items(list).Add(40 + item);
+            if (endsAtOnce)
+                list.IsRefreshing = false;
+            SkUiTestHelpers.Arrange(list, Width, Height);
+            Assert.Equal(near, From(edge, Shown(last)).Near, 1); // no jump
+            list.IsRefreshing = false;
+            Settle(surface);
+            // One item is shorter than the gap: the list comes to rest at its new end. More: nothing moves at all.
+            Assert.Equal(added == 1 ? ItemLength : near, From(edge, Shown(last)).Near, 1);
+            Assert.Equal(0, Gap(edge, list));
+        }
+    }
+
+    [Fact]
+    public void WhatIsDrawnStaysWithTheOffsetWhenItemsArriveAtAnyMomentOfTheSpringBack()
+    {
+        // The last item is red: its drawn end is where the layout says it is, whenever the items come.
+        for (var frames = 0; frames < 12; frames++)
+        {
+            var list = List(SkUiRefreshEdge.Bottom, 40);
+            list.ItemTemplate = new DataTemplate(() =>
+            {
+                var box = new SkUiBox { HeightRequest = ItemLength };
+                box.BindingContextChanged += (_, _) => box.BackgroundColor = box.BindingContext is 39 ? Colors.Red : Colors.White;
+                return box;
+            });
+            using var surface = Show(list);
+            GoTo(surface, SkUiRefreshEdge.Bottom);
+            Pull(list, SkUiRefreshEdge.Bottom, 280);
+            Settle(surface);
+            list.IsRefreshing = false;
+            for (var frame = 0; frame < frames; frame++)
+                Settle(surface, 1);
+            var drawn = DrawnEnd(surface);
+            for (var item = 0; item < 30; item++)
+                Items(list).Add(40 + item);
+            SkUiTestHelpers.Arrange(list, Width, Height);
+            Settle(surface);
+            Assert.InRange(DrawnEnd(surface), drawn - 1, drawn + 1);
+            Assert.InRange(Shown(Row(list, 39)).Bottom, drawn - 1, drawn + 1);
+        }
+
+        static int DrawnEnd(SkUiTestSurface surface)
+        {
+            for (var y = (int)Height - 1; y >= 0; y--)
+                if (surface.Bitmap.GetPixel((int)Width / 2, y) is { Red: > 200, Green: < 100 })
+                    return y + 1;
+            return -1;
+        }
+    }
+
+    [Theory]
+    [InlineData(SkUiRefreshEdge.Bottom, false)]
+    [InlineData(SkUiRefreshEdge.Right, false)]
+    [InlineData(SkUiRefreshEdge.Left, true)]
+    public void ItemsInsertedAtTheStartWhileHeldAtTheEndMoveNothing(SkUiRefreshEdge edge, bool rightToLeft)
+    {
+        foreach (var inserted in new[] { 1, 10 }) // less than the gap, more
+        {
+            var list = List(edge, 40, rightToLeft: rightToLeft);
+            using var surface = Show(list);
+            GoTo(surface, edge);
+            Pull(list, edge, 280);
+            Settle(surface);
+            var last = Row(list, 39);
+            for (var item = 0; item < inserted; item++)
+                Items(list).Insert(0, 100 + item);
+            SkUiTestHelpers.Arrange(list, Width, Height);
+            Assert.Equal(Rest, From(edge, Shown(last)).Near, 1);
+            Settle(surface);
+            Assert.Equal(Rest, From(edge, Shown(last)).Near, 1);
+            Assert.Equal(Rest, Gap(edge, list), 1);
+        }
+    }
+
+    [Theory]
+    [InlineData(SkUiRefreshEdge.Bottom, false)]
+    [InlineData(SkUiRefreshEdge.Right, false)]
+    [InlineData(SkUiRefreshEdge.Left, true)]
+    public void ItemsRemovedAtAnyMomentOfTheSpringBackLeaveNoGap(SkUiRefreshEdge edge, bool rightToLeft)
+    {
+        foreach (var frames in new[] { 0, 1, 4, 8, 60 })
+        {
+            var list = List(edge, 40, rightToLeft: rightToLeft);
+            using var surface = Show(list);
+            GoTo(surface, edge);
+            Pull(list, edge, 280);
+            Settle(surface);
+            list.IsRefreshing = false;
+            Settle(surface, frames);
+            Items(list).RemoveAt(39);
+            Items(list).RemoveAt(38);
+            SkUiTestHelpers.Arrange(list, Width, Height);
+            Settle(surface);
+            Assert.Equal(0, Gap(edge, list));
+            Assert.Equal(0, From(edge, Shown(Row(list, 37))).Near, 1);
+        }
+    }
+
+    [Fact]
+    public void AChatThatKeepsItsLastItemInViewFollowsTheItemsARefreshAdds()
+    {
+        var list = List(SkUiRefreshEdge.Bottom, 40);
+        list.ItemsUpdatingScrollMode = ItemsUpdatingScrollMode.KeepLastItemInView;
+        using var surface = Show(list);
+        GoTo(surface, SkUiRefreshEdge.Bottom);
+        Pull(list, SkUiRefreshEdge.Bottom, 280);
+        Settle(surface);
+        for (var item = 0; item < 10; item++)
+            Items(list).Add(40 + item);
+        list.IsRefreshing = false;
+        SkUiTestHelpers.Arrange(list, Width, Height);
+        Settle(surface);
+        Assert.Equal(Height, Shown(Row(list, 49)).Bottom, 1);
+        Assert.Equal(0, Gap(SkUiRefreshEdge.Bottom, list));
+    }
+
+    [Fact]
+    public void LoadingMoreAndABottomPullWorkOnTheirOwn()
+    {
+        var list = List(SkUiRefreshEdge.Bottom, 40);
+        var loads = 0;
+        list.RemainingItemsThreshold = 3;
+        list.RemainingItemsThresholdReached += (_, _) => loads++;
+        using var surface = Show(list);
+        GoTo(surface, SkUiRefreshEdge.Bottom);
+        Assert.Equal(1, loads);
+
+        // The page arrives while the finger pulls: it fills the gap, so there is nothing to refresh and nothing springs back.
+        Pull(list, SkUiRefreshEdge.Bottom, 280, release: false);
+        var bottom = Shown(Row(list, 39)).Bottom;
+        for (var item = 0; item < 20; item++)
+            Items(list).Add(40 + item);
+        SkUiTestHelpers.Arrange(list, Width, Height);
+        Assert.Equal(bottom, Shown(Row(list, 39)).Bottom, 1);
+        Release(list);
+        Settle(surface);
+        Assert.False(list.IsRefreshing);
+        Assert.Equal(bottom, Shown(Row(list, 39)).Bottom, 1);
+
+        // At the new end: the next page is asked for, and a pull refreshes.
+        GoTo(surface, SkUiRefreshEdge.Bottom);
+        Assert.Equal(2, loads);
+        Pull(list, SkUiRefreshEdge.Bottom, 280);
+        Assert.True(list.IsRefreshing);
+        Assert.Equal(2, loads);
+    }
+
+    [Theory]
+    [MemberData(nameof(RefreshEdgeTests.EdgesInBothDirections), MemberType = typeof(RefreshEdgeTests))]
+    public void TheIndicatorComesInFromInsideTheStickyPartsAndTheInsets(SkUiRefreshEdge edge, bool rightToLeft)
+    {
+        SkUiBox Part() => IsSide(edge) ? new SkUiBox { WidthRequest = 40 } : new SkUiBox { HeightRequest = 40 };
+        foreach (var style in new[] { SkUiRefreshStyle.Inline, SkUiRefreshStyle.Overlay })
+        {
+            var list = List(edge, 40, style, rightToLeft: rightToLeft);
+            list.SetHeader(Part(), sticky: true);
+            list.SetFooter(Part(), sticky: true);
+            list.ViewportInsets = new Thickness(10);
+            using var surface = Show(list);
+            GoTo(surface, edge);
+            Pull(list, edge, 220, start: 60);
+            Settle(surface);
+            Assert.True(list.IsRefreshing);
+            var (near, far) = From(edge, Shown(list.RefreshIndicator));
+            if (style == SkUiRefreshStyle.Inline)
+                Assert.Equal(50 + (Rest - IndicatorSize) / 2, near, 1);
+            else
+                Assert.Equal(50 + Rest, far, 1);
+            // The sticky parts stay.
+            Assert.Equal(10, From(edge, Shown((ISkUiRenderable)(From(edge, Shown((ISkUiRenderable)list.Header!)).Near < 100 ? list.Header! : list.Footer!))).Near, 1);
+        }
+    }
+
+    [Fact]
+    public void TheKeyboardMovesABottomPullsIndicatorAboveIt()
+    {
+        var list = List(SkUiRefreshEdge.Bottom, 40);
+        using var surface = Show(list);
+        ((ISkUiScrollHost)list.ScrollView).KeyboardInset = 150;
+        Settle(surface);
+        GoTo(surface, SkUiRefreshEdge.Bottom);
+        Pull(list, SkUiRefreshEdge.Bottom, 220, start: 160);
+        Settle(surface);
+        Assert.Equal(150 + (Rest - IndicatorSize) / 2, From(SkUiRefreshEdge.Bottom, Shown(list.RefreshIndicator)).Near, 1);
+    }
+
+    [Fact]
+    public void TheEmptyViewIsPulledAtTheBottomToo()
+    {
+        var list = List(SkUiRefreshEdge.Bottom, 0);
+        list.EmptyView = new SkUiBox { HeightRequest = 50 };
+        using var surface = Show(list);
+        Pull(list, SkUiRefreshEdge.Bottom, 280);
+        Assert.True(list.IsRefreshing);
+    }
+
+    [Fact]
+    public void AListWithSnapPointsIsPulledAndSettlesOnTheRest()
+    {
+        var list = List(SkUiRefreshEdge.Right, 40);
+        list.ItemsLayout = new LinearItemsLayout(ItemsLayoutOrientation.Horizontal) { SnapPointsType = SnapPointsType.Mandatory };
+        using var surface = Show(list);
+        GoTo(surface, SkUiRefreshEdge.Right);
+        Pull(list, SkUiRefreshEdge.Right, 280);
+        Settle(surface);
+        Assert.Equal(Rest, Gap(SkUiRefreshEdge.Right, list), 1);
+        list.IsRefreshing = false;
+        Settle(surface);
+        Assert.Equal(ControllerOf(list).MaxX, ControllerOf(list).X, 1);
+    }
+
+    [Fact]
+    public void ChangingTheOrientationOrTheEdgeWhileRefreshingLetsGoAndHoldsAgain()
+    {
+        var list = List(SkUiRefreshEdge.Top, 40);
+        using var surface = Show(list);
+        Pull(list, SkUiRefreshEdge.Top, 280);
+        Settle(surface);
+        Assert.Equal(Rest, Gap(SkUiRefreshEdge.Top, list), 1);
+
+        // Across the list now: nothing is held or pulled, and the refresh goes on.
+        list.Orientation = ItemsLayoutOrientation.Horizontal;
+        Settle(surface);
+        Assert.True(list.IsRefreshing);
+        Assert.Equal((0d, 0d), (ControllerOf(list).OverscrollX, ControllerOf(list).OverscrollY));
+        Assert.Equal(SkUiPullInput.None, ControllerOf(list).RefreshPull.Input);
+
+        // On its axis again.
+        list.RefreshEdge = SkUiRefreshEdge.Left;
+        Settle(surface);
+        Assert.Equal(SkUiPullInput.Touch, ControllerOf(list).RefreshPull.Input);
+        Assert.Equal(Rest, Gap(SkUiRefreshEdge.Left, list), 1);
+        list.IsRefreshing = false;
+        Settle(surface);
+        Assert.Equal(0, Gap(SkUiRefreshEdge.Left, list));
+        Pull(list, SkUiRefreshEdge.Left, 280);
+        Assert.True(list.IsRefreshing);
+    }
+
+    [Fact]
+    public void AnEdgeAcrossTheListPullsNothingAndIsReportedOnce()
+    {
+        var listener = new RecordingListener();
+        Trace.Listeners.Add(listener);
+        try
+        {
+            // The default on a horizontal list, as before 1.22.
+            var list = List(SkUiRefreshEdge.Left, 2, overscroll: SkUiOverscrollMode.None);
+            list.RefreshEdge = SkUiRefreshEdge.Top;
+            using var surface = Show(list);
+            Pull(list, SkUiRefreshEdge.Top, 280);
+            Pull(list, SkUiRefreshEdge.Left, 280);
+            SkUiTestHelpers.Arrange(list, Width, Height - 1);
+            Assert.False(list.IsRefreshing);
+            Assert.Single(listener.Messages, message => message.Contains("RefreshEdge is Top, which a horizontal list"));
+
+            // Set in an order that passes through a mismatch: nothing is reported.
+            var fine = new SkUiCollectionView { IsPullToRefreshEnabled = true, RefreshEdge = SkUiRefreshEdge.Right };
+            fine.Orientation = ItemsLayoutOrientation.Horizontal;
+            SkUiTestHelpers.Arrange(fine, Width, Height);
+            Assert.DoesNotContain(listener.Messages, message => message.Contains("RefreshEdge is Right"));
+        }
+        finally
+        {
+            Trace.Listeners.Remove(listener);
+        }
+    }
+
+    private sealed class RecordingListener : TraceListener
+    {
+        public System.Collections.Concurrent.ConcurrentBag<string> Messages { get; } = [];
+        public override void Write(string? message) { }
+        public override void WriteLine(string? message) => Messages.Add(message ?? "");
+    }
+}

@@ -6,7 +6,7 @@ namespace MauiSkiaUiDemo;
 /// <summary>
 /// <see cref="SkUiCollectionView"/> (B2) next to MAUI's <see cref="CollectionView"/> in a <see cref="RefreshView"/>, on the
 /// same items: selection, item taps, a header and footer (sticky on the drawn list only), the empty view, loading more
-/// near the end, and pull-to-refresh.
+/// near the end, and pull-to-refresh (on the drawn list also at the bottom, where the new orders then arrive).
 /// </summary>
 public sealed class CollectionViewDemoPage : ComponentDemoPage
 {
@@ -31,7 +31,7 @@ public sealed class CollectionViewDemoPage : ComponentDemoPage
         _skia.ItemTemplate = new DataTemplate(() => new SkiaRow());
         // Floating cards narrower than the list, translucent: when sticky, the rows scroll behind them and show around them.
         _skia.Header = Card(new SkUiLabel { Text = "Orders", FontSize = 18, FontAttributes = FontAttributes.Bold, TextColor = Ink }, new Thickness(16, 8, 16, 4));
-        _skia.Footer = Card(new SkUiLabel { Text = "Pull down to refresh · scroll to load more", FontSize = 12, TextColor = DemoColors.Caption }, new Thickness(16, 4, 16, 8));
+        _skia.Footer = Card(new SkUiLabel { Text = "Pull to refresh · scroll to load more", FontSize = 12, TextColor = DemoColors.Caption }, new Thickness(16, 4, 16, 8));
         _skia.IsStickyHeader = true;
         _skia.IsStickyFooter = true;
         _skia.EmptyView = new SkUiLabel { Text = "No orders", FontSize = 16, TextColor = DemoColors.Caption, HorizontalTextAlignment = TextAlignment.Center, VerticalTextAlignment = TextAlignment.Center };
@@ -66,7 +66,11 @@ public sealed class CollectionViewDemoPage : ComponentDemoPage
         Toggle(nameof(SkUiCollectionView.IsPullToRefreshEnabled), true,
             value => { _skia.IsPullToRefreshEnabled = value; _refresh.IsRefreshEnabled = value; },
             () => _skia.IsPullToRefreshEnabled, () => _refresh.IsRefreshEnabled);
-        // SkiaUi only: the pull-to-refresh indicator's style, and pulls by mouse.
+        // SkiaUi only: the pulled edge, the pull-to-refresh indicator's style, and pulls by mouse.
+        Choice(nameof(SkUiCollectionView.RefreshEdge), [SkUiRefreshEdge.Top, SkUiRefreshEdge.Bottom], SkUiRefreshEdge.Top,
+            value => _skia.RefreshEdge = value, () => _skia.RefreshEdge);
+        Choice(nameof(SkUiCollectionView.ItemsUpdatingScrollMode), Enum.GetValues<ItemsUpdatingScrollMode>(), ItemsUpdatingScrollMode.KeepItemsInView,
+            value => _skia.ItemsUpdatingScrollMode = value, () => _skia.ItemsUpdatingScrollMode);
         Choice(nameof(SkUiCollectionView.RefreshStyle), Enum.GetValues<SkUiRefreshStyle>(), SkUiRefreshStyle.Default,
             value => _skia.RefreshStyle = value, () => _skia.RefreshStyle);
         Toggle(nameof(SkUiCollectionView.IsMousePullEnabled), false, value => _skia.IsMousePullEnabled = value, () => _skia.IsMousePullEnabled);
@@ -127,10 +131,12 @@ public sealed class CollectionViewDemoPage : ComponentDemoPage
         Dispatcher.Dispatch(() => { Append(40); Status(); });
     }
 
-    /// <summary>A simulated fetch: a new order on top after a second.</summary>
+    /// <summary>A simulated fetch: after a second a new order on top, or three at the end when the bottom is pulled.</summary>
     private void Refresh(Action done) => Dispatcher.DispatchDelayed(TimeSpan.FromSeconds(1), () =>
     {
-        if (!_empty)
+        if (!_empty && _skia.RefreshEdge == SkUiRefreshEdge.Bottom)
+            Append(3);
+        else if (!_empty)
             _orders.Insert(0, new Order(1000 + _next++, 1, DemoColors.SampleB));
         done();
         Status();

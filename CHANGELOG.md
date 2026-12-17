@@ -32,8 +32,9 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 - **Swipe views that reveal their items in place:** `SkUiSwipeView.SwipeTransitionMode` (MAUI's `SwipeTransitionMode`, on iOS and Android a platform-specific there): `Drag` (default) slides the items in with the content's edge, as before; `Reveal` keeps them in place and the content slides off them. MAUI's default is `Reveal`: set it for MAUI's look. Executing items show their icon and text at the edge each one uncovers first.
 - **Press feedback in your own color:** `PressEffectColor` on every view and Core node colors the ripple or the press tint of buttons, image buttons, chips and whatever has `ShowsPressEffect`, with the color's own opacity (MAUI's Android `RippleColor` on buttons); unset, the look's, drawn as before. `SkUiCollectionView.ItemPressEffectColor` does it for a list's items.
   - For looks: `PressColor` on `SkUiButtonPaint`, `SkUiPressOverlayPaint` and `SkUiChipPaint`. A painter or look that draws these itself uses it.
-- **Pull to refresh from any edge:** `RefreshEdge` (`Top` by default, `Bottom`, `Left`, `Right`) on `SkUiRefreshView`: a chat pulled up at its end, a horizontal list pulled at a side. Same distances, styles and indicator as at the top, which works as before. `Left` and `Right` are physical sides, also right to left.
+- **Pull to refresh from any edge:** `RefreshEdge` (`Top` by default, `Bottom`, `Left`, `Right`) on `SkUiRefreshView` and `SkUiCollectionView`: a chat pulled up at its end, a horizontal list pulled at a side. Same distances, styles and indicator as at the top, which works as before. `Left` and `Right` are physical sides, also right to left.
   - Items added at the pulled end while the content is held there fill the room the indicator took: what is on screen stays in place.
+  - A horizontal collection view has a pull of its own for the first time, once a side is set; an edge across the list pulls nothing and is reported in the debug output.
   - `check_xaml.py --fix` converts Windows' `RefreshView.RefreshPullDirection`.
 
 ### Breaking changes

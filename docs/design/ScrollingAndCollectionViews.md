@@ -243,7 +243,7 @@ SkUiCollectionView
 
 Two owners share one helper, `SkUiPullToRefresh`: the indicator (the public Core node `SkUiCoreRefreshIndicator` in an input-transparent, clipping layer, `SkUiRefreshLayer`), placed for the owner's style; a pull released past the trigger distance (the owner's `RefreshTriggerDistance`, or the look's) starting a refresh; and `IsRefreshing` becoming `true` raising `Refreshing` and running the command, then, with automatic completion, setting it back. Owners implement `ISkUiRefreshOwner` (their `IsRefreshing`, whether a refresh can start, the command, style, trigger distance, mouse setting, completion, the event).
 
-- **A list that refreshes by itself** (`IsPullToRefreshEnabled`): `SkUiCollectionView` lets the helper pull its scroller at its vertical start (`SkUiScrollController.RefreshPull`, `PullReleased`, `OverscrollChanged`) and places the layer between its sticky parts.
+- **A list that refreshes by itself** (`IsPullToRefreshEnabled`): `SkUiCollectionView` lets the helper pull its scroller at `RefreshEdge` (`SkUiScrollController.RefreshPull`, `PullReleased`, `OverscrollChanged`) while the edge lies on the axis the list scrolls along (else nothing is pulled, with a warning once), and places the layer between its sticky parts.
 - **`SkUiRefreshView`** ([SkUiRefreshView.md](../controls/SkUiRefreshView.md)), MAUI's `RefreshView` around any drawn content, reports the pulls of the scrollers in its content and of itself to the same helper:
 
 | Concern | Behavior |
