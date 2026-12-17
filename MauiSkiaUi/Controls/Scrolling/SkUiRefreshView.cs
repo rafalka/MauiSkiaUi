@@ -805,6 +805,7 @@ public class SkUiRefreshView : SkUiView, ISkUiRefreshOwner, ISkUiScrollEffectSou
         internal override bool ResignsOnStillRelease => true;
 
         private long? _pointer;
+        private Point _start;
         private bool _active;
         private SkUiScrollController? _contentScroller;
         private SkUiPointerDevice _device;
@@ -828,6 +829,7 @@ public class SkUiRefreshView : SkUiView, ISkUiRefreshOwner, ISkUiScrollEffectSou
                 return false;
             _contentScroller = owner.FirstContentScrollHost(owner._edge)?.Scroller;
             _pointer = pointer.Id;
+            _start = pointer.Position;
             _device = pointer.Device;
             _active = false;
             return true;
@@ -838,10 +840,16 @@ public class SkUiRefreshView : SkUiView, ISkUiRefreshOwner, ISkUiScrollEffectSou
             if (_pointer != pointer.Id)
                 return;
             var edge = owner._edge;
-            var inwards = edge.Inwards(pointer.TotalX, pointer.TotalY);
+            if (!_active && WaitsForFingers(pointer.Id))
+            {
+                _start = pointer.Position; // what moves while it waits does not count
+                return;
+            }
+            var (dx, dy) = (pointer.Position.X - _start.X, pointer.Position.Y - _start.Y);
+            var inwards = edge.Inwards(dx, dy);
             if (!_active)
             {
-                if (ExceedsSlop(pointer.TotalX, pointer.TotalY, edge.Axis))
+                if (ExceedsSlop(dx, dy, edge.Axis))
                 {
                     if (inwards < 0 || _contentScroller?.IsAtEdge(edge) == false)
                     {
@@ -855,7 +863,7 @@ public class SkUiRefreshView : SkUiView, ISkUiRefreshOwner, ISkUiScrollEffectSou
                 }
                 else
                 {
-                    if (ExceedsSlop(pointer.TotalX, pointer.TotalY, edge.IsHorizontal ? SkUiPanAxis.Vertical : SkUiPanAxis.Horizontal))
+                    if (ExceedsSlop(dx, dy, edge.IsHorizontal ? SkUiPanAxis.Vertical : SkUiPanAxis.Horizontal))
                         Resign();
                     return;
                 }

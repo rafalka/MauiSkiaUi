@@ -20,9 +20,9 @@ internal sealed class SkUiMauiGestures(View view)
     private SkUiPointerRouter? _hoverRouter;
     private Point _hoverPosition;
 
-    /// <summary>Whether the bridge runs <paramref name="recognizer"/>: a swipe, a pinch, a pointer, a one-pointer pan or a one-touch long press.</summary>
+    /// <summary>Whether the bridge runs <paramref name="recognizer"/>: a swipe, a pinch, a pointer, a pan (of any number of fingers) or a one-touch long press.</summary>
     internal static bool Runs(IGestureRecognizer recognizer) =>
-        recognizer is SwipeGestureRecognizer or PinchGestureRecognizer or PointerGestureRecognizer or PanGestureRecognizer { TouchPoints: 1 }
+        recognizer is SwipeGestureRecognizer or PinchGestureRecognizer or PointerGestureRecognizer or PanGestureRecognizer { TouchPoints: >= 1 }
 #if NET11_0_OR_GREATER
             or LongPressGestureRecognizer { NumberOfTouchesRequired: 1 }
 #endif
@@ -61,6 +61,8 @@ internal sealed class SkUiMauiGestures(View view)
             var drawn = Find(maui) ?? Bridge(maui);
             if (maui is SwipeGestureRecognizer swipe && drawn is SkUiSwipeGestureRecognizer drawnSwipe)
                 drawnSwipe.Threshold = swipe.Threshold;
+            else if (maui is PanGestureRecognizer pan && drawn is SkUiPanGestureRecognizer drawnPan)
+                drawnPan.TouchPoints = pan.TouchPoints;
 #if NET11_0_OR_GREATER
             else if (maui is LongPressGestureRecognizer longPress && drawn is SkUiLongPressGestureRecognizer drawnLongPress)
             {

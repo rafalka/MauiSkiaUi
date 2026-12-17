@@ -106,6 +106,12 @@ public abstract class SkUiGestureRecognizer
     /// </summary>
     internal virtual bool ResignsOnStillRelease => false;
 
+    /// <summary>
+    /// Whether the drags this recognizer competes with wait for it (<see cref="WaitsForFingers"/>): a pan of several fingers that
+    /// has them all down and may still start. The middle of its fingers passes the touch slop after the first of them does.
+    /// </summary>
+    internal virtual bool HoldsDrags => false;
+
     /// <summary>A pointer pressed on the owner (or a descendant). Return <c>false</c> to stay out of this pointer's arena.</summary>
     protected internal virtual bool OnPointerPressed(SkUiPointer pointer) => true;
 
@@ -186,6 +192,25 @@ public abstract class SkUiGestureRecognizer
         };
     }
 
+    /// <summary>
+    /// Whether a drag about to start with this pointer waits for a pan of several fingers (<see cref="HoldsDrags"/>) on the same
+    /// element or on one inside it.
+    /// </summary>
+    private protected bool WaitsForFingers(long pointerId)
+    {
+        if (ArenaOf(pointerId) is not { } arena)
+            return false;
+        var inner = true; // the members come innermost first
+        foreach (var member in arena.Members)
+        {
+            if (ReferenceEquals(member, this))
+                inner = false;
+            else if (member.HoldsDrags && (inner || ReferenceEquals(member.Node, Node)))
+                return true;
+        }
+        return false;
+    }
+
     /// <summary>The arena of a pointer this recognizer competes for; <c>null</c> when it does not.</summary>
     internal SkUiGestureArena? ArenaOf(long pointerId)
     {
@@ -209,6 +234,37 @@ public enum SkUiPanAxis
     Horizontal,
     /// <summary>Vertical movement only.</summary>
     Vertical
+}
+
+/// <summary>
+/// Tells when every finger of a gesture had its turn to move. Platforms deliver a frame's samples one finger at a time, and
+/// after the first one, fingers moving together look as if they moved apart. A round ends when all fingers reported, or
+/// when one reports again (the others rest, and some platforms send nothing for them).
+/// </summary>
+internal struct SkUiFingerRounds
+{
+    private uint _reported;
+
+    public void Reset() => _reported = 0;
+
+    /// <summary>Before a finger's sample is applied: whether the round before it ended because the finger had reported in it.</summary>
+    public bool EndsBefore(int finger)
+    {
+        if ((_reported & (1u << finger)) == 0)
+            return false;
+        _reported = 0;
+        return true;
+    }
+
+    /// <summary>After a finger's sample was applied: whether it was the last of the <paramref name="count"/> fingers to report.</summary>
+    public bool EndsWith(int finger, int count)
+    {
+        _reported |= 1u << finger;
+        if (_reported != (1u << count) - 1)
+            return false;
+        _reported = 0;
+        return true;
+    }
 }
 
 /// <summary>Estimates pointer velocity from the samples of the last 100 ms.</summary>

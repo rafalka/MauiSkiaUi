@@ -1939,10 +1939,16 @@ internal sealed class SkUiScrollGestureRecognizer(SkUiScrollController scroller)
                 _ => SkUiPanAxis.Both
             };
             // Compare against the full movement so a mostly-vertical drag is not taken by a horizontal scroller.
-            if (!ExceedsSlop(axis == SkUiPanAxis.Vertical ? pointer.TotalX : dx, axis == SkUiPanAxis.Horizontal ? pointer.TotalY : dy, axis)
+            if (!ExceedsSlop(axis == SkUiPanAxis.Vertical ? pointer.Position.X - _start.X : dx, axis == SkUiPanAxis.Horizontal ? pointer.Position.Y - _start.Y : dy, axis)
                 || !CanTake(-dx, -dy, pointer))
             {
                 _last = pointer.Position;
+                return;
+            }
+            if (WaitsForFingers(pointer.Id))
+            {
+                // Once it need not wait (a finger lifted), the drag starts anew: the content does not jump by what was moved meanwhile.
+                _start = _last = pointer.Position;
                 return;
             }
             Claim();

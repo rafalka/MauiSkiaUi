@@ -19,6 +19,7 @@ public sealed class GestureRecognizersDemoPage : ComponentDemoPage
         SecondaryTap,
         Swipe,
         Pan,
+        TwoFingerPan,
         Pinch,
         Pointer,
 #if NET11_0_OR_GREATER
@@ -29,7 +30,9 @@ public sealed class GestureRecognizersDemoPage : ComponentDemoPage
     private string _skiaEvent = Waiting;
     private string _nativeEvent = Waiting;
 
-    public GestureRecognizersDemoPage() : base(nameof(SkUiBox), new SkUiBox { Color = Accent, CornerRadius = 12 }, new BoxView { Color = Accent, CornerRadius = 12 })
+    // Big enough for two fingers.
+    public GestureRecognizersDemoPage() : base(nameof(SkUiBox), new SkUiBox { Color = Accent, CornerRadius = 12 }, new BoxView { Color = Accent, CornerRadius = 12 },
+        widthRange: (60, 400, 320), heightRange: (40, 240, 140), height: PreviewHeight.Fixed)
     {
         var skia = (SkUiBox)SkiaControl;
         var native = (BoxView)NativeControl!;
@@ -48,6 +51,7 @@ public sealed class GestureRecognizersDemoPage : ComponentDemoPage
         TapGestureRecognizer { NumberOfTapsRequired: 3 } => Recognizer.TripleTap,
         TapGestureRecognizer { NumberOfTapsRequired: 2 } => Recognizer.DoubleTap,
         SwipeGestureRecognizer => Recognizer.Swipe,
+        PanGestureRecognizer { TouchPoints: 2 } => Recognizer.TwoFingerPan,
         PanGestureRecognizer => Recognizer.Pan,
         PinchGestureRecognizer => Recognizer.Pinch,
         PointerGestureRecognizer => Recognizer.Pointer,
@@ -71,7 +75,8 @@ public sealed class GestureRecognizersDemoPage : ComponentDemoPage
         switch (kind)
         {
             case Recognizer.Pan:
-                var pan = new PanGestureRecognizer();
+            case Recognizer.TwoFingerPan:
+                var pan = new PanGestureRecognizer { TouchPoints = kind == Recognizer.TwoFingerPan ? 2 : 1 };
                 pan.PanUpdated += (_, args) => Raise($"Pan {args.StatusType} {args.TotalX:F0}, {args.TotalY:F0}");
                 recognizer = pan;
                 break;

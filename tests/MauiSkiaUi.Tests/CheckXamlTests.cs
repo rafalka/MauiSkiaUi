@@ -52,6 +52,8 @@ public class CheckXamlTests
                       <PinchGestureRecognizer />
                       <PointerGestureRecognizer />
                       <PanGestureRecognizer TouchPoints="2" />
+                      <PanGestureRecognizer TouchPoints="{Binding Fingers}" />
+                      <PanGestureRecognizer TouchPoints="0" />
                       <DragGestureRecognizer />
                     </sk:SkUiGrid.GestureRecognizers>
                   </sk:SkUiGrid>
@@ -61,8 +63,8 @@ public class CheckXamlTests
             Assert.Equal(1, exitCode);
             var errors = output.Split('\n').Where(line => line.Contains("error:")).ToArray();
             Assert.Equal(2, errors.Length);
-            Assert.Contains(errors, error => error.Contains("Page.xaml:10:") && error.Contains("TouchPoints=2"));
-            Assert.Contains(errors, error => error.Contains("Page.xaml:11:") && error.Contains("DragGestureRecognizer"));
+            Assert.Contains(errors, error => error.Contains("Page.xaml:12:") && error.Contains("TouchPoints=0"));
+            Assert.Contains(errors, error => error.Contains("Page.xaml:13:") && error.Contains("DragGestureRecognizer"));
         }
         finally
         {
