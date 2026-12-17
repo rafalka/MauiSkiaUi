@@ -2389,14 +2389,24 @@ internal sealed class SkUiVirtualStackEngine<TView>(ISkUiVirtualStackHost<TView>
         _pinnedAnchor = index;
         _pinTask = null;
         var request = _scrollTarget = new ScrollTarget(index);
+        // A changed orientation forgot the sizes, and the scroller's extent is still the old axis': until the layout along the
+        // new one the item's place is a guess that nothing corrects later, so the request waits for it, as before the first.
+        var deferred = false;
+        if (double.IsNaN(_cross) && controller.IsArranged && !afterLayout)
+        {
+            // Not shown, that layout comes only once the stack is, which what awaits the scroll may be about to do: the request
+            // still waits, its caller does not. With none due (the stack alone is hidden), a later, unrelated one must not scroll.
+            deferred = !host.IsShown && controller.IsLayoutPending;
+            afterLayout = deferred || (host.IsShown && !host.HasValidMeasure);
+        }
         // The layout measuring the item asked for may wait for the end of an update batch (StartUpdating): it is still pending.
-        var task = controller.ScrollToTargetAsync(() => OffsetOfItem(target, controller, request.Index, position), animated, afterLayout,
+        var task = controller.ScrollToTargetAsync(() => OffsetOfItem(target, controller, request.Index, position), animated && !deferred, afterLayout,
             () => !host.HasValidMeasure);
         if (task.IsCompleted)
             _pinnedAnchor = -1;
         else
             _pinTask = task;
-        return task;
+        return deferred ? Task.CompletedTask : task;
     }
 
     private Point OffsetOfItem(ISkUiScrollAncestor scroller, SkUiScrollController controller, int index, ScrollToPosition position)

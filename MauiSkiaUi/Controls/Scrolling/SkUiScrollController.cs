@@ -142,11 +142,14 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
     private int _settleRequests;
     private bool _arranged;
 
+    /// <summary>Whether the owner has arranged its content: before that, every scroll to a target waits.</summary>
+    public bool IsArranged => _arranged;
+
     /// <summary>How far (DIPs) a scroll's target may lie past the end of the scroll range before it is resolved again after the next layout.</summary>
     private const double SettleTolerance = 0.5;
 
     /// <summary>Whether the owner's measure is invalid: a layout, and with it <see cref="OnArranged"/>, comes before the next frame.</summary>
-    private bool IsLayoutPending => owner switch
+    public bool IsLayoutPending => owner switch
     {
         SkUiView view => !view.HasValidMeasure,
         Core.SkUiCoreNode node => !node.HasValidMeasure,
@@ -457,7 +460,10 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
         set
         {
             if (value && !_dragging)
+            {
+                DropPendingTarget(); // the user scrolls now: a request waiting for the layout no longer applies
                 _dragOrigin = new Point(X, Y);
+            }
             var changed = value != _dragging;
             _dragging = value;
             UpdateMoving();
@@ -689,6 +695,7 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
         if (!useX && !useY)
             return new Point(deltaX, deltaY);
         StopMotion();
+        DropPendingTarget();
         ClearOverscroll();
         SetOffset(useX ? X + dx : X, useY ? Y + dy : Y);
         if (SnapPointsType != SnapPointsType.None || HasEndSnapRanges || CameToRest is not null)
@@ -752,6 +759,7 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
     public IDisposable AnimateTo(double x, double y, TimeSpan duration)
     {
         StopMotion();
+        DropPendingTarget();
         EnsureFinite(x, y);
         ClearOverscroll();
         var motion = StartTween(x, y, duration, completion: null);

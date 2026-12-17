@@ -638,9 +638,7 @@ public class SkUiScrollView : SkUiContentView, ISkUiScrollAncestor, ISkUiViewpor
     /// <summary>Clamps and sets an offset without remeasuring or rearranging content.</summary>
     public SkUiScrollView ScrollTo(double horizontalOffset, double verticalOffset)
     {
-        Scroller.StopMotion();
-        Scroller.ClearOverscroll();
-        Scroller.SetOffset(horizontalOffset, verticalOffset);
+        _ = Scroller.ScrollToAsync(horizontalOffset, verticalOffset, animated: false); // also cancels a request that waits for the layout
         return this;
     }
 
