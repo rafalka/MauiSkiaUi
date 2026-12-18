@@ -307,7 +307,7 @@ public class ChipTests
         Assert.Equal(SkUiSemanticsRole.CheckBox, nodes[0].Role);
         Assert.Equal(SkUiCheckState.Checked, nodes[0].CheckState);
         Assert.Equal([SkUiStrings.Current.RemoveText], nodes[1].CustomActions!);
-        Assert.True(owner.PerformCustom(nodes[1].Id, 0));
+        Assert.True(owner.PerformCustom(nodes[1].Id, SkUiCustomActionKey.Of(nodes[1].CustomActions, 0)));
         Assert.Equal(1, removed);
 
         Assert.True(input.Focus());

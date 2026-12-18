@@ -195,7 +195,8 @@ public sealed class SkUiSemanticsInfo
     internal string? AutomationId;
     /// <summary>
     /// A descendant whose <c>AutomationId</c> the element takes when it absorbs that descendant and has none of its own (a
-    /// collection item container: its item's root), so UI tests find the item by the id the app gave it.
+    /// collection item container: its item's root), so UI tests find the item by the id the app gave it. Its named actions
+    /// (<see cref="CustomActions"/>) are offered by the element too, so the item stays one element.
     /// </summary>
     internal ISkUiRenderable? AutomationIdRoot;
     /// <summary>A hosted native view (<see cref="SkUiMauiContentView"/>): the platform reads it itself.</summary>
@@ -212,8 +213,19 @@ public sealed class SkUiSemanticsInfo
     /// </summary>
     internal List<string>? CustomActions;
 
-    /// <summary>Offers a named action (<see cref="CustomActions"/>).</summary>
-    internal void AddCustomAction(string label) => (CustomActions ??= []).Add(label);
+    /// <summary>
+    /// Offers a named action besides <see cref="Actions"/>, in TalkBack's actions menu and VoiceOver's actions rotor (none on
+    /// Windows, where UI Automation has no such actions), in the order added. Returns its index, with which
+    /// <c>OnSemanticsCustomAction</c> is called when the user chooses it; a control that derives from one with actions of its own
+    /// calls the base first, so its indexes follow the base's.
+    /// </summary>
+    /// <param name="label">What the action is read as.</param>
+    public int AddCustomAction(string label)
+    {
+        ArgumentNullException.ThrowIfNull(label);
+        (CustomActions ??= []).Add(label);
+        return CustomActions.Count - 1;
+    }
 
     internal bool HasCustomActions => CustomActions is { Count: > 0 };
 

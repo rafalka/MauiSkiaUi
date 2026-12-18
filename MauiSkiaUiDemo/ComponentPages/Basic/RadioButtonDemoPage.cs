@@ -5,7 +5,8 @@ namespace MauiSkiaUiDemo;
 /// <summary>
 /// Side-by-side group of <see cref="SkUiRadioButton"/>s: three radio buttons with their <c>Content</c> (text, or a drawn view
 /// of a swatch and a label) in a vertical stack, grouped with MAUI's <see cref="RadioButtonGroup"/> on the stack, and the
-/// group's <c>SelectedValue</c> shown below them. Editors for the content's text properties and the border chrome (P9).
+/// group's <c>SelectedValue</c> shown below them. With a keyboard the arrow keys move inside the group.
+/// Editors for the content's text properties and the border chrome (P9).
 /// </summary>
 /// <remarks>
 /// The MAUI side uses <see cref="RadioButton.DefaultTemplate"/> on every platform (iOS and Mac Catalyst always do; Android
@@ -73,6 +74,8 @@ public sealed class RadioButtonDemoPage : ComponentDemoPage
             RadioButtonGroup.SetSelectedValue(skia, null);
             RadioButtonGroup.SetSelectedValue(native, null);
         });
+        // A click moves no keyboard focus on Apple and Android, and Tab may stop at text fields only (a macOS setting).
+        ActionButton("Focus the group (arrow keys)", () => (Array.Find(skiaRadios, radio => radio.IsChecked) ?? skiaRadios[0]).Focus());
         OnReset(() =>
         {
             RadioButtonGroup.SetSelectedValue(skia, Initial);

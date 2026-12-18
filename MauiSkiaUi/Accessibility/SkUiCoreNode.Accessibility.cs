@@ -22,6 +22,7 @@ public partial class SkUiCoreNode : ISkUiAccessibleNode
         public bool ExcludedWithChildren;
         public SkUiLiveRegion LiveRegion;
         public bool UpdatesFrequently;
+        public SkUiAccessibilityActionSet<SkUiCoreAccessibilityAction>? Actions;
     }
 
     /// <summary>
@@ -65,6 +66,24 @@ public partial class SkUiCoreNode : ISkUiAccessibleNode
     /// <summary>Sets <see cref="UpdatesFrequently"/>.</summary>
     public SkUiCoreNode SetUpdatesFrequently(bool value) =>
         SetSemantic(UpdatesFrequently, value, static (semantics, frequent) => semantics.UpdatesFrequently = frequent, nameof(UpdatesFrequently));
+
+    /// <summary>
+    /// Named actions a screen reader offers on the node, after those the control offers itself; <c>null</c>: none. The Core twin
+    /// of <see cref="SkUiAccessibility.CustomActionsProperty"/>, which says more. Changes of a list that reports them
+    /// (an <c>ObservableCollection</c>) and of its actions are followed.
+    /// </summary>
+    public IList<SkUiCoreAccessibilityAction>? AccessibilityActions { get => _semantics?.Actions?.Actions; set => SetAccessibilityActions(value); }
+
+    /// <summary>Sets <see cref="AccessibilityActions"/>: <c>node.SetAccessibilityActions([new("Archive", Archive)])</c>.</summary>
+    public SkUiCoreNode SetAccessibilityActions(IList<SkUiCoreAccessibilityAction>? value)
+    {
+        if (ReferenceEquals(AccessibilityActions, value))
+            return this;
+        var semantics = _semantics ??= new CoreSemantics();
+        (semantics.Actions ??= new SkUiAccessibilityActionSet<SkUiCoreAccessibilityAction>(this)).SetActions(value);
+        OnPropertyChanged(nameof(AccessibilityActions));
+        return this;
+    }
 
     /// <summary>Sets <see cref="SemanticDescription"/>.</summary>
     public SkUiCoreNode SetSemanticDescription(string? value) =>
@@ -179,6 +198,14 @@ public partial class SkUiCoreNode : ISkUiAccessibleNode
     /// <summary>Sets the value of a range element (TalkBack's and Narrator's set-value); returns whether it was done.</summary>
     protected virtual bool OnSemanticsSetValue(double value) => false;
 
+    /// <summary>
+    /// A screen reader's user chose a named action (<see cref="SkUiSemanticsInfo.AddCustomAction"/>): <paramref name="index"/> is its
+    /// index among those the last <see cref="OnPopulateSemantics"/> offered. Check that it can still run, and call
+    /// <see cref="InvalidateSemantics"/> whenever the actions offered change without a redraw. Returns whether it was done. Not
+    /// called for the app's own actions (<see cref="AccessibilityActions"/>).
+    /// </summary>
+    protected virtual bool OnSemanticsCustomAction(int index) => false;
+
     /// <summary>Performs an action on a part the control reported (<see cref="SkUiSemanticsInfo.AddPart"/>): a clear button.</summary>
     internal virtual bool OnSemanticsPartAction(int part, SkUiSemanticsActions action) => false;
 
@@ -218,6 +245,7 @@ public partial class SkUiCoreNode : ISkUiAccessibleNode
         info.AutomationId = AutomationId;
         if (_badge is not null && DrawsBadge)
             info.Badge = _badge.State.SemanticText;
+        _semantics?.Actions?.Populate(info);
     }
 
     bool ISkUiAccessibleNode.PerformSemanticsAction(SkUiSemanticsActions action) => IsInteractionEnabled && OnSemanticsAction(action);
@@ -228,10 +256,8 @@ public partial class SkUiCoreNode : ISkUiAccessibleNode
 
     bool ISkUiAccessibleNode.SetSemanticsPartValue(int part, double value) => IsInteractionEnabled && OnSemanticsPartSetValue(part, value);
 
-    bool ISkUiAccessibleNode.PerformSemanticsCustomAction(int index) => IsInteractionEnabled && OnSemanticsCustomAction(index);
-
-    /// <summary>A screen reader performs the named action at <paramref name="index"/> that <see cref="OnPopulateSemantics"/> offered (<see cref="SkUiSemanticsInfo.CustomActions"/>).</summary>
-    internal virtual bool OnSemanticsCustomAction(int index) => false;
+    bool ISkUiAccessibleNode.PerformSemanticsCustomAction(int index) => IsInteractionEnabled
+        && (_semantics?.Actions is { } actions && actions.Contains(index) ? actions.Perform(index) : OnSemanticsCustomAction(index));
 
     bool ISkUiAccessibleNode.IsKeyboardFocusable => _isVisible && _isTabStop && IsInteractionEnabled && TakesKeyboardFocus;
 

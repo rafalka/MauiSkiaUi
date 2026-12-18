@@ -60,6 +60,69 @@ public class AccessibilityTests
         Assert.Equal(SkUiSemanticsActions.Activate, nodes[1].Actions);
     }
 
+    /// <summary>
+    /// TalkBack takes an element that cannot be clicked or focused as part of the surface, so the bridge marks the ones to stop at:
+    /// plain text on both layers, described images, progress and disabled controls; not the scroller around them, nor an image it
+    /// has nothing to say about.
+    /// </summary>
+    [Fact]
+    public void PlainElementsAreReadingStops()
+    {
+        var image = new SkUiImage { HeightRequest = 20 };
+        SemanticProperties.SetDescription(image, "Company logo");
+        var silent = new SkUiImage { HeightRequest = 20 };
+        AutomationProperties.SetIsInAccessibleTree(silent, true);
+        var scrolled = new SkUiScrollView { HeightRequest = 40, Content = new SkUiLabel { Text = "Scrolled", WidthRequest = 80, HeightRequest = 20 } };
+        var tree = Tree(Stack(
+            new SkUiLabel { Text = "Title", WidthRequest = 80, HeightRequest = 20 },
+            new SkUiCoreHost().SetContent(new SkUiCoreLabel().SetText("Core title").SetWidth(80).SetHeight(20)),
+            image,
+            silent,
+            new SkUiProgressBar { Progress = 0.25 },
+            new SkUiProgressBar { IsIndeterminate = true },
+            new SkUiButton { Text = "Save", IsEnabled = false },
+            new SkUiSwitch { IsEnabled = false },
+            scrolled));
+
+        Assert.Equal(
+            "Text:Title:True | Text:Core title:True | Image:Company logo:True | Image::False | ProgressBar::True | ProgressBar::False | Button:Save:True | Switch::True"
+            + " | ScrollView::False | Text:Scrolled:True",
+            string.Join(" | ", tree.Flatten().Select(node => $"{node.Role}:{node.Label}:{node.IsReadingStop}")));
+    }
+
+    /// <summary>
+    /// A scroller's description is read instead of the texts inside, so the scroller is the stop; a tab's pane, named by its header
+    /// only, is not: its texts are.
+    /// </summary>
+    [Fact]
+    public void ADescribedScrollerIsAReadingStop()
+    {
+        var scroller = new SkUiScrollView { HeightRequest = 40, Content = new SkUiLabel { Text = "Long text", WidthRequest = 80, HeightRequest = 20 } };
+        SemanticProperties.SetDescription(scroller, "Terms");
+        var element = Assert.Single(Tree(Stack(scroller)).Flatten());
+        Assert.Equal((SkUiSemanticsRole.ScrollView, "Terms", true), (element.Role, element.Label, element.IsReadingStop));
+
+        var tabs = new SkUiTabView { HeightRequest = 200 };
+        tabs.Tabs.Add(new SkUiTabItem { Header = "First", Content = new SkUiLabel { Text = "Inside", WidthRequest = 80, HeightRequest = 20 } });
+        var tree = Tree(Stack(tabs));
+        Assert.False(Assert.Single(tree.Flatten(), node => node.Role == SkUiSemanticsRole.ScrollView && node.Label == "First").IsReadingStop);
+        Assert.True(Assert.Single(tree.Flatten(), node => node.Label == "Inside").IsReadingStop);
+    }
+
+    /// <summary>A card's texts are read as the card, whose label a screen reader stops at once; exposed ids are no stops.</summary>
+    [Fact]
+    public void ATappableCardIsOneReadingStop()
+    {
+        var status = new SkUiLabel { Text = "Shipped", AutomationId = "Status", WidthRequest = 80, HeightRequest = 20 };
+        var card = Stack(new SkUiLabel { Text = "Order 42", WidthRequest = 80, HeightRequest = 20 }, status);
+        card.GestureRecognizers.Add(new TapGestureRecognizer { Command = new Command(() => { }) });
+        var root = Stack(card);
+        SkUiTestHelpers.Arrange(root, 300, 400);
+
+        var stop = Assert.Single(SkUiSemanticsTree.Build(root, exposeAutomationIds: true).Flatten(), node => node.IsReadingStop);
+        Assert.Equal("Order 42, Shipped", stop.Label);
+    }
+
     [Fact]
     public void SemanticPropertiesApply()
     {
