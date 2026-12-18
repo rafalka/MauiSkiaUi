@@ -585,12 +585,27 @@ internal sealed class SkUiFocusManager(SkUiView root)
         }
     }
 
+    /// <summary><see cref="Focus"/> while the screen reader is sent to an element of its own (<see cref="IsQuiet"/>), as a sheet closes.</summary>
+    public bool FocusQuietly(ISkUiAccessibleNode node)
+    {
+        _focusesQuietly = true;
+        try
+        {
+            return Focus(node);
+        }
+        finally
+        {
+            _focusesQuietly = false;
+        }
+    }
+
     private bool _focusesQuietly;
 
     /// <summary>
-    /// Whether a focus change made now is one the screen reader is not to follow: in <see cref="FocusFirstQuietly"/>, and while a modal
-    /// sheet with a title opens (the reader goes to the title as it is open). Android's bridge sends no focus event then: TalkBack acts
-    /// on one up to some 200 ms later, after it was sent elsewhere, and moves to the focused node.
+    /// Whether a focus change made now is one the screen reader is not to follow: in <see cref="FocusFirstQuietly"/> and
+    /// <see cref="FocusQuietly"/>, and while a modal sheet with a title opens (the reader goes to the title as it is open). Android's
+    /// bridge sends no focus event then: TalkBack acts on one up to some 200 ms later, after it was sent elsewhere, and moves to the
+    /// focused node.
     /// </summary>
     public bool IsQuiet => _focusesQuietly || root.ModalPane is ISkUiSheetPane { SheetController.IsOpeningToTitle: true };
 
