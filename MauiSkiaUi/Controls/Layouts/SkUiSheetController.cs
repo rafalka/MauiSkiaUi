@@ -871,11 +871,17 @@ internal sealed class SkUiSheetController : ISkUiBackTarget
         if (_modalRoot is not { } root)
             return;
         var manager = root.FocusManagerIfCreated;
+        var title = _owner.TitleNode is { } node && SkUiSemantics.CanTakeSemanticFocus(node) ? node : null;
         // Focus moves in when something had it before the sheet opened (the page's focus left when the sheet became the modal pane) or
         // a screen reader runs; a touch user's sheet takes none, so no keyboard shows for a field in it.
         if (manager is not null && (manager.Focused is not null || _focusBefore is not null || SkUiScreenReader.IsRunning))
-            manager.FocusFirst();
-        if (_owner.TitleNode is { } title)
+        {
+            if (title is null)
+                manager.FocusFirst();
+            else
+                manager.FocusFirstQuietly(); // else TalkBack leaves the title for that node
+        }
+        if (title is not null)
             SkUiSemantics.SetSemanticFocus(title);
     }
 

@@ -377,11 +377,14 @@ internal static class SkUiSemantics
     /// </summary>
     public static void SetSemanticFocus(ISkUiAccessibleNode node)
     {
-        if (RootOf(node) is not { SemanticsOwner: { } owner } root)
-            return;
-        if (owner.Tree.Find(node) is { } element)
+        if (RootOf(node) is { SemanticsOwner: { } owner } root && owner.Tree.Find(node) is { } element)
             root.SemanticFocusRequested?.Invoke(element.Id);
     }
+
+    /// <summary>Whether <see cref="SetSemanticFocus"/> has an element with something to read to go to (and a screen reader reads the surface).</summary>
+    public static bool CanTakeSemanticFocus(ISkUiAccessibleNode node) =>
+        RootOf(node) is { SemanticsOwner: { } owner } && owner.Tree.Find(node) is { IsIdOnly: false } element
+        && !string.IsNullOrWhiteSpace(element.SpokenText);
 
     /// <summary>
     /// Scrolls every drawn scroller around <paramref name="node"/> so it shows (keyboard focus, screen reader focus),

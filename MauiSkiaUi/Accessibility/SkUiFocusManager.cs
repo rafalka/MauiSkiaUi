@@ -552,6 +552,35 @@ internal sealed class SkUiFocusManager(SkUiView root)
         return first is not null && Focus(first);
     }
 
+    /// <summary>
+    /// <see cref="FocusFirst"/> while the screen reader is sent to another element (an opened sheet's title): a reader that follows
+    /// keyboard focus must not come after it (<see cref="IsQuiet"/>).
+    /// </summary>
+    public bool FocusFirstQuietly()
+    {
+        IsQuiet = true;
+        try
+        {
+            return FocusFirst();
+        }
+        finally
+        {
+            IsQuiet = false;
+        }
+    }
+
+    /// <summary>
+    /// Whether the focus change being reported (<see cref="FocusChanged"/>) is one the screen reader is not to follow. Android's bridge
+    /// sends no focus event for it: TalkBack would act on one after it was sent elsewhere, and move to the focused node.
+    /// </summary>
+    public bool IsQuiet { get; private set; }
+
+    /// <summary>
+    /// Whether the focused node took focus quietly and the reader was not told since: focusing it again (the app's <c>Focus()</c>, Tab
+    /// coming round to it) reports it then.
+    /// </summary>
+    public bool IsFocusQuiet { get; private set; }
+
     /// <summary>The focusable nodes in tab order (tests, diagnostics).</summary>
     internal IReadOnlyList<ISkUiAccessibleNode> GetTabOrder()
     {
@@ -595,9 +624,15 @@ internal sealed class SkUiFocusManager(SkUiView root)
         if (ReferenceEquals(previous, node))
         {
             SetRingVisible(ring && node is not null);
+            if (IsFocusQuiet && !IsQuiet)
+            {
+                IsFocusQuiet = false;
+                FocusChanged?.Invoke(node);
+            }
             return;
         }
         _focused = node;
+        IsFocusQuiet = IsQuiet && node is not null;
         _ringVisible = ring && node is not null;
         if (node is not null && previous is null)
             Holders.Add(new WeakReference<SkUiFocusManager>(this));
