@@ -425,6 +425,7 @@ internal sealed class SkUiMarkdownBuilder
         if (look.Link is { } link)
         {
             var owner = _owner;
+            span.SetLinkTarget(link); // a link in several styles is one for screen readers
             span.Tapped += (_, args) => owner.OnLinkTapped(link, args.Position);
         }
         return span;

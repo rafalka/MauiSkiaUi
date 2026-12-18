@@ -407,7 +407,7 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
             if (element.IsEnabled)
                 node.AddAction(AccessibilityNodeInfoCompat.ActionSetSelection);
         }
-        else if (element.Role is SkUiSemanticsRole.Text or SkUiSemanticsRole.Button)
+        else if (element.Role is SkUiSemanticsRole.Text or SkUiSemanticsRole.Button or SkUiSemanticsRole.Link)
         {
             // The text stays the caption (UI tests find the element by it); what is read with it goes to the description.
             var text = element.Label ?? string.Empty;
@@ -421,6 +421,9 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
             node.HintText = hint;
         if (element.HeadingLevel != SemanticHeadingLevel.None)
             node.Heading = true;
+        // No framework class is a link (TextView has them as spans of its text), so the role is said.
+        if (element.Role == SkUiSemanticsRole.Link)
+            node.RoleDescription = SkUiStrings.Current.LinkRoleText;
         // A pane (an open sheet): its title, read when it appears (OnPaneChanged), as a View with a pane title.
         if (element.Pane is { } pane)
             node.PaneTitle = pane.Title;

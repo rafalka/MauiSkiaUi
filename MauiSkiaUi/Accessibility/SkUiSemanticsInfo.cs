@@ -37,7 +37,9 @@ public enum SkUiSemanticsRole
     /// An editable text field (an entry, an editor): <see cref="SkUiSemanticsInfo.Value"/> is its text (bullets for a password),
     /// <see cref="SkUiSemanticsInfo.Text"/> its placeholder; activating it focuses it for typing.
     /// </summary>
-    TextField
+    TextField,
+    /// <summary>A link: activating it follows it. Links in a label's text are elements of their own with this role.</summary>
+    Link
 }
 
 /// <summary>Actions assistive technologies (and the keyboard) can perform on a drawn element.</summary>
@@ -94,7 +96,7 @@ internal readonly record struct SkUiSemanticsTextField(int SelectionStart, int S
 
 /// <summary>
 /// A part drawn inside a control that is an element of its own: a button child of the control's element (a text field's or a
-/// picker's clear button, a calendar's day), activated through the control (<see cref="ISkUiAccessibleNode.PerformSemanticsPartAction"/>).
+/// picker's clear button, a calendar's day, a link in a label's text), activated through the control (<see cref="ISkUiAccessibleNode.PerformSemanticsPartAction"/>).
 /// </summary>
 /// <param name="Id">Stable element id (<see cref="SkUiSemanticsTree.NewId"/>), kept by the control while it lives.</param>
 /// <param name="Index">Which part, for the control's <c>PerformSemanticsPartAction</c>.</param>
@@ -106,10 +108,15 @@ internal readonly record struct SkUiSemanticsTextField(int SelectionStart, int S
 /// <param name="Range">
 /// An adjustable part (a range slider's thumb): a slider element with this range, stepped by increment / decrement
 /// (<see cref="ISkUiAccessibleNode.PerformSemanticsPartAction"/>) and set by value (<see cref="ISkUiAccessibleNode.SetSemanticsPartValue"/>);
-/// <c>null</c>: a button.
+/// <c>null</c>: <paramref name="Role"/>.
+/// </param>
+/// <param name="Role">What a part without a range is: a button or a link.</param>
+/// <param name="Lines">
+/// The boxes a part over several lines is drawn in (a wrapped link), in the control's coordinates: only they are hit, not the text beside
+/// them inside <paramref name="Bounds"/>; <c>null</c>: all of the bounds.
 /// </param>
 internal readonly record struct SkUiSemanticsPart(int Id, int Index, Rect Bounds, string Label, string AutomationIdSuffix, bool IsEnabled = true,
-    string? Value = null, SkUiSemanticsRange? Range = null);
+    string? Value = null, SkUiSemanticsRange? Range = null, SkUiSemanticsRole Role = SkUiSemanticsRole.Button, IReadOnlyList<Rect>? Lines = null);
 
 /// <summary>
 /// A pane: a part of the surface that comes and goes as a whole (an open sheet, a dialog), read by its title when it appears, as

@@ -624,23 +624,58 @@ internal sealed class SkUiRichTextLayout : ISkUiTextSpanFonts, ISkUiTextFitLayou
         TextAlignment horizontal, TextAlignment vertical, double available)
     {
         var boxes = new List<SKRect>();
+        AddSpanBoxes(boxes, span, 1, SKMatrix.Identity, padding, height, horizontal, vertical, available); // the canvas has the scale
+        if (boxes.Count > 0)
+            SkUiLook.Current.DrawSpanPressHighlight(canvas, new SkUiSpanPressPaint(boxes, textColor));
+    }
+
+    /// <summary>One box per placed line that shows a piece of the <paramref name="count"/> spans from <paramref name="first"/>.</summary>
+    private void AddSpanBoxes(List<SKRect> boxes, int first, int count, SKMatrix placement, Thickness padding, double height,
+        TextAlignment horizontal, TextAlignment vertical, double available)
+    {
         foreach (var (line, left, top) in Placed(padding, height, horizontal, vertical, available))
         {
             var baseline = top + line.Ascent;
             var box = SKRect.Empty;
             foreach (var piece in line.Pieces)
             {
-                if (piece.Span != span || piece.Width <= 0)
+                if (piece.Span < first || piece.Span >= first + count || piece.Width <= 0)
                     continue;
                 var pieceTop = baseline - piece.BaselineShift - piece.Ascent;
                 var pieceBox = new SKRect(left + piece.X, pieceTop, left + piece.X + piece.Width, pieceTop + piece.Ascent + piece.Descent);
                 box = box.IsEmpty ? pieceBox : SKRect.Union(box, pieceBox);
             }
             if (!box.IsEmpty)
-                boxes.Add(box);
+                boxes.Add(placement.MapRect(box));
         }
-        if (boxes.Count > 0)
-            SkUiLook.Current.DrawSpanPressHighlight(canvas, new SkUiSpanPressPaint(boxes, textColor));
+    }
+
+    /// <summary>
+    /// Adds the boxes of the <paramref name="count"/> spans from <paramref name="first"/> to <paramref name="boxes"/>, one per line they
+    /// show on (as the pressed span's highlight), in the slot's coordinates (see <see cref="AddLineBoxes"/>). None for spans cut off by
+    /// the truncation.
+    /// </summary>
+    internal void AddSpanBoxes(List<SKRect> boxes, int first, int count, SkUiRichText text, in SkUiTextStyle style, Thickness padding,
+        double width, double height, TextAlignment horizontal, TextAlignment vertical, float groupScale = 1)
+    {
+        if (text.Text.Length == 0)
+            return;
+        var placement = Place(text, style, ref padding, ref width, ref height, groupScale);
+        AddSpanBoxes(boxes, first, count, placement, padding, height, horizontal, vertical, Math.Max(0, width - padding.HorizontalThickness));
+    }
+
+    /// <summary>
+    /// Breaks the lines <see cref="Draw"/> draws into the slot. Returns the matrix from the coordinates they are placed in to the slot's,
+    /// and leaves the slot they are placed in (a fitted scale's, unscaled) in <paramref name="padding"/>, <paramref name="width"/> and
+    /// <paramref name="height"/>.
+    /// </summary>
+    private SKMatrix Place(SkUiRichText text, in SkUiTextStyle style, ref Thickness padding, ref double width, ref double height, float groupScale)
+    {
+        var content = Math.Max(0, width - padding.HorizontalThickness);
+        var fitted = Fitted(text, style, content, SkUiTextFit.ContentHeight(height, padding));
+        var placement = SkUiTextFit.LinePlacement(SkUiTextFit.DrawScale(fitted, groupScale), ref padding, ref width, ref height);
+        EnsureLines(text, SkUiTextFit.UnscaledWidth(content, fitted), SkUiTextFit.Unscaled(fitted));
+        return placement;
     }
 
     /// <summary>
@@ -683,12 +718,8 @@ internal sealed class SkUiRichTextLayout : ISkUiTextSpanFonts, ISkUiTextFitLayou
     {
         if (text.Text.Length == 0)
             return;
-        var content = Math.Max(0, width - padding.HorizontalThickness);
-        var fitted = Fitted(text, style, content, SkUiTextFit.ContentHeight(height, padding));
-        var placement = SkUiTextFit.LinePlacement(SkUiTextFit.DrawScale(fitted, groupScale), ref padding, ref width, ref height);
-        var available = Math.Max(0, width - padding.HorizontalThickness);
-        EnsureLines(text, SkUiTextFit.UnscaledWidth(content, fitted), SkUiTextFit.Unscaled(fitted));
-        foreach (var (line, left, top) in Placed(padding, height, horizontal, vertical, available))
+        var placement = Place(text, style, ref padding, ref width, ref height, groupScale);
+        foreach (var (line, left, top) in Placed(padding, height, horizontal, vertical, Math.Max(0, width - padding.HorizontalThickness)))
             if (line.Width > 0)
                 boxes.Add(placement.MapRect(new SKRect(left, top, left + line.Width, top + line.Height)));
     }

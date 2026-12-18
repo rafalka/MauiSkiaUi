@@ -244,6 +244,9 @@ internal sealed class SkUiAccessibilityBridge
             case SkUiSemanticsRole.Button:
                 traits |= UIAccessibilityTrait.Button;
                 break;
+            case SkUiSemanticsRole.Link:
+                traits |= UIAccessibilityTrait.Link;
+                break;
             case SkUiSemanticsRole.CheckBox or SkUiSemanticsRole.Switch:
                 // As MAUI's check box: UISwitch's traits (VoiceOver reads "switch button, on / off") and its 1 / 0 value.
                 traits |= SwitchTraits | UIAccessibilityTrait.Button;

@@ -53,6 +53,8 @@ internal sealed class SkUiSemanticsNode
     public readonly List<SkUiSemanticsNode> Children = [];
     /// <summary>The visible part of the element (clipped by ancestors and scroll viewports), surface DIPs.</summary>
     public Rect Bounds;
+    /// <summary>The visible boxes of an element over several lines (<see cref="SkUiSemanticsPart.Lines"/>), surface DIPs: only they are hit; <c>null</c>: all of <see cref="Bounds"/>.</summary>
+    public List<Rect>? Lines;
     public SkUiSemanticsRole Role;
     /// <summary>What is read as the name: the description, else the element's own text and merged child text.</summary>
     public string? Label;
@@ -114,6 +116,9 @@ internal sealed class SkUiSemanticsNode
     public bool IsReadingStop => !IsIdOnly && !IsNative
         && (EnabledCustomActions is not null
             || (((Role != SkUiSemanticsRole.ScrollView && Pane is null) || IsDescribed) && (SpokenText is not null || CheckState is not null)));
+
+    /// <summary>Whether the element is at <paramref name="point"/>: in its <see cref="Lines"/>, else in its <see cref="Bounds"/>.</summary>
+    public bool Contains(Point point) => Bounds.Contains(point) && (Lines is null || Lines.Exists(line => line.Contains(point)));
 
     /// <summary>Whether everything but the children equals <paramref name="other"/>'s.</summary>
     public bool ContentEquals(SkUiSemanticsNode other) =>
@@ -239,7 +244,7 @@ internal sealed class SkUiSemanticsTree
             // A child that does not clip may hold elements outside its own bounds.
             if (HitTest(child, point) is { } inner)
                 return inner;
-            if (child.Bounds.Contains(point) && !child.IsIdOnly)
+            if (child.Contains(point) && !child.IsIdOnly)
                 return child;
         }
         return null;
@@ -423,7 +428,7 @@ internal sealed class SkUiSemanticsTree
                 if (IsElement(_info, text))
                 {
                     var interactive = (_info.Actions & (SkUiSemanticsActions.Activate | SkUiSemanticsActions.LongPress)) != 0
-                        || _info.Role is SkUiSemanticsRole.Button or SkUiSemanticsRole.CheckBox or SkUiSemanticsRole.Switch
+                        || _info.Role is SkUiSemanticsRole.Button or SkUiSemanticsRole.Link or SkUiSemanticsRole.CheckBox or SkUiSemanticsRole.Switch
                             or SkUiSemanticsRole.RadioButton or SkUiSemanticsRole.Slider or SkUiSemanticsRole.ComboBox;
                     // An item's root with nothing but named actions stays part of its container's element, which offers them.
                     var givesActions = !interactive && _info.HasCustomActions && absorber is { Element.RootActionsSource: null }
@@ -526,8 +531,8 @@ internal sealed class SkUiSemanticsTree
         }
 
         /// <summary>
-        /// The control's drawn parts that show (<see cref="SkUiSemanticsInfo.Parts"/>) as button elements, or slider elements for
-        /// parts with a range, in surface DIPs.
+        /// The control's drawn parts that show (<see cref="SkUiSemanticsInfo.Parts"/>) as button or link elements, or slider elements
+        /// for parts with a range, in surface DIPs.
         /// </summary>
         private List<SkUiSemanticsNode>? NewPartNodes(ISkUiAccessibleNode source, SKMatrix toRoot, SKRect visible)
         {
@@ -536,8 +541,21 @@ internal sealed class SkUiSemanticsTree
             List<SkUiSemanticsNode>? nodes = null;
             foreach (var part in infoParts)
             {
-                var bounds = Intersect(toRoot.MapRect(new SKRect((float)part.Bounds.Left, (float)part.Bounds.Top, (float)part.Bounds.Right,
-                    (float)part.Bounds.Bottom)), visible);
+                List<Rect>? lines = null;
+                SKRect bounds;
+                if (part.Lines is { } partLines)
+                {
+                    bounds = SKRect.Empty;
+                    foreach (var partLine in partLines)
+                    {
+                        if (PartBounds(partLine) is not { IsEmpty: false } line)
+                            continue;
+                        (lines ??= []).Add(new Rect(line.Left, line.Top, line.Width, line.Height));
+                        bounds = bounds.IsEmpty ? line : SKRect.Union(bounds, line);
+                    }
+                }
+                else
+                    bounds = PartBounds(part.Bounds);
                 if (bounds.IsEmpty)
                     continue;
                 (nodes ??= []).Add(new SkUiSemanticsNode
@@ -546,7 +564,8 @@ internal sealed class SkUiSemanticsTree
                     Source = source,
                     PartIndex = part.Index,
                     Bounds = new Rect(bounds.Left, bounds.Top, bounds.Width, bounds.Height),
-                    Role = part.Range is null ? SkUiSemanticsRole.Button : SkUiSemanticsRole.Slider,
+                    Lines = lines,
+                    Role = part.Range is null ? part.Role : SkUiSemanticsRole.Slider,
                     Label = part.Label,
                     Value = Clean(part.Value),
                     Range = part.Range,
@@ -559,6 +578,9 @@ internal sealed class SkUiSemanticsTree
                 });
             }
             return nodes;
+
+            SKRect PartBounds(Rect part) =>
+                Intersect(toRoot.MapRect(new SKRect((float)part.Left, (float)part.Top, (float)part.Right, (float)part.Bottom)), visible);
         }
 
         /// <summary>
