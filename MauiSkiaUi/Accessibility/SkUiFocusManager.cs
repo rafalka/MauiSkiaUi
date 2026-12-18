@@ -574,26 +574,29 @@ internal sealed class SkUiFocusManager(SkUiView root)
     /// </summary>
     public bool FocusFirstQuietly()
     {
-        IsQuiet = true;
+        _focusesQuietly = true;
         try
         {
             return FocusFirst();
         }
         finally
         {
-            IsQuiet = false;
+            _focusesQuietly = false;
         }
     }
 
-    /// <summary>
-    /// Whether the focus change being reported (<see cref="FocusChanged"/>) is one the screen reader is not to follow. Android's bridge
-    /// sends no focus event for it: TalkBack would act on one after it was sent elsewhere, and move to the focused node.
-    /// </summary>
-    public bool IsQuiet { get; private set; }
+    private bool _focusesQuietly;
 
     /// <summary>
-    /// Whether the focused node took focus quietly and the reader was not told since: focusing it again (the app's <c>Focus()</c>, Tab
-    /// coming round to it) reports it then.
+    /// Whether a focus change made now is one the screen reader is not to follow: in <see cref="FocusFirstQuietly"/>, and while a modal
+    /// sheet with a title opens (the reader goes to the title as it is open). Android's bridge sends no focus event then: TalkBack acts
+    /// on one up to some 200 ms later, after it was sent elsewhere, and moves to the focused node.
+    /// </summary>
+    public bool IsQuiet => _focusesQuietly || root.ModalPane is ISkUiSheetPane { SheetController.IsOpeningToTitle: true };
+
+    /// <summary>
+    /// Whether the reader was sent elsewhere as the focused node took focus, or was focused again, quietly: focusing it once more (a Core
+    /// node's <c>Focus()</c>, Tab coming round to it) reports it then. MAUI's <c>Focus()</c> does nothing on a view that has focus.
     /// </summary>
     public bool IsFocusQuiet { get; private set; }
 
@@ -640,7 +643,11 @@ internal sealed class SkUiFocusManager(SkUiView root)
         if (ReferenceEquals(previous, node))
         {
             SetRingVisible(ring && node is not null);
-            if (IsFocusQuiet && !IsQuiet)
+            if (IsQuiet)
+            {
+                IsFocusQuiet = node is not null; // not reported: the event is what the reader would follow
+            }
+            else if (IsFocusQuiet)
             {
                 IsFocusQuiet = false;
                 FocusChanged?.Invoke(node);

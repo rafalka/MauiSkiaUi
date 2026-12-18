@@ -206,57 +206,65 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
     }
 
     /// <summary>
-    /// TalkBack was on an element of the pane that went away: its focus goes with it. The helper would keep the focus on the id and
-    /// refuse it when the pane is back, so TalkBack would read nothing as a sheet opens again. Now, not as the element is focused
-    /// again: TalkBack does not hear of a focus that is cleared and set at once.
+    /// TalkBack was on an element of the pane that went away: its focus goes with it, else TalkBack stays on an element that is gone.
     /// </summary>
     private void ClearLostReaderFocus()
     {
-#pragma warning disable CS0618 // the helper has no other way to ask
-        var id = AccessibilityFocusedVirtualViewId;
-#pragma warning restore CS0618
+        var id = ReaderFocusId;
         if (id != InvalidId && _owner?.Tree.Find(id) is null)
             GetAccessibilityNodeProvider(_host)?.PerformAction(id, AccessibilityNodeInfoCompat.ActionClearAccessibilityFocus, null);
     }
 
+    /// <summary>The element TalkBack is on, or <see cref="ExploreByTouchHelper.InvalidId"/>.</summary>
+#pragma warning disable CS0618 // the helper has no other way to ask
+    private int ReaderFocusId => AccessibilityFocusedVirtualViewId;
+#pragma warning restore CS0618
+
     private bool _syncingKeyboardFocus;
 
     /// <summary>
-    /// The drawn keyboard focus moved: the helper's own keyboard focus follows, so TalkBack's nodes report it (focused state,
-    /// focus actions) and get a focus event. Not for a quiet change (<see cref="SkUiFocusManager.IsQuiet"/>): the helper cannot move its
-    /// focus without that event, which TalkBack follows, so the provider reports the focused node instead (<see cref="QuietFocusId"/>).
+    /// The drawn keyboard focus moved: the helper's own keyboard focus follows, which sends TalkBack a focus event. Not for a quiet change
+    /// (<see cref="SkUiFocusManager.IsQuiet"/>): the helper sends one too as it lets a node go, so it keeps what it had. What has focus is
+    /// therefore read from the drawn tree, not from the helper (<see cref="FocusedId"/>).
     /// </summary>
     private void OnKeyboardFocusChanged(ISkUiAccessibleNode? node)
     {
-        if (_owner is not { } owner)
+        if (_owner is not { } owner || _root.FocusManager.IsQuiet)
             return;
+        // Focused by a service through the helper, which sends the event itself.
+        var byHelper = _syncingKeyboardFocus;
         _syncingKeyboardFocus = true;
         try
         {
-            if (node is not null && !_root.FocusManager.IsQuiet && owner.Tree.Find(node) is { } element)
-                RequestKeyboardFocusForVirtualView(element.Id);
+            if (node is not null && owner.Tree.Find(node) is { } element)
+            {
+                if (KeyboardFocusedVirtualViewId != element.Id)
+                    RequestKeyboardFocusForVirtualView(element.Id);
+                else if (!byHelper)
+                    SendEventForVirtualView(element.Id, (int)EventTypes.ViewFocused); // kept over a quiet change
+            }
             else if (KeyboardFocusedVirtualViewId != InvalidId)
                 ClearKeyboardFocusForVirtualView(KeyboardFocusedVirtualViewId);
         }
         finally
         {
-            _syncingKeyboardFocus = false;
+            _syncingKeyboardFocus = byHelper;
         }
     }
 
-    /// <summary>
-    /// The element with keyboard focus when the helper was not told of it (<see cref="SkUiFocusManager.IsFocusQuiet"/>), else
-    /// <see cref="ExploreByTouchHelper.InvalidId"/>.
-    /// </summary>
-    internal int QuietFocusId =>
-        _root.FocusManager is { IsFocusQuiet: true, Focused: { } node } && _owner?.Tree.Find(node) is { } element ? element.Id : InvalidId;
+    /// <summary>The element with keyboard focus, or <see cref="ExploreByTouchHelper.InvalidId"/>.</summary>
+    internal int FocusedId =>
+        _root.FocusManagerIfCreated?.Focused is { } node && _owner?.Tree.Find(node) is { } element ? element.Id : InvalidId;
 
-    /// <summary>An accessibility service cleared the focus of <see cref="QuietFocusId"/>.</summary>
-    internal bool ClearQuietFocus()
+    /// <summary>An accessibility service focused an element, or cleared its focus, that the helper has another idea of; returns whether it was done.</summary>
+    internal bool SetKeyboardFocus(int id, bool focused)
     {
-        if (_root.FocusManager.Focused is not { } node)
+        if (_owner?.Tree.Find(id)?.Source is not { } source)
             return false;
-        _root.FocusManager.Unfocus(node);
+        if (focused)
+            return _root.FocusManager.FocusOrOwner(source);
+        if (_root.FocusManager.Focused is { } node)
+            _root.FocusManager.Unfocus(node);
         return true;
     }
 
@@ -596,8 +604,17 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
     protected override void OnVirtualViewKeyboardFocusChanged(int virtualViewId, bool hasFocus)
     {
         // An accessibility service moved keyboard focus (ACTION_FOCUS): focus the drawn node.
-        if (!_syncingKeyboardFocus && hasFocus && _owner?.Tree.Find(virtualViewId)?.Source is { } source)
+        if (_syncingKeyboardFocus || !hasFocus || _owner?.Tree.Find(virtualViewId)?.Source is not { } source)
+            return;
+        _syncingKeyboardFocus = true;
+        try
+        {
             _root.FocusManager.FocusOrOwner(source);
+        }
+        finally
+        {
+            _syncingKeyboardFocus = false;
+        }
     }
 
     /// <summary>What TalkBack reads for a mixed (indeterminate) check box before Android 16 (English; a control's own value wins).</summary>
@@ -645,30 +662,45 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
 /// </summary>
 internal sealed class HostNodeProvider(SkUiAccessibilityHelper helper, AccessibilityNodeProviderCompat inner) : AccessibilityNodeProviderCompat
 {
+    private static AccessibilityNodeInfoCompat.AccessibilityActionCompat ActionFocus =>
+        AccessibilityNodeInfoCompat.AccessibilityActionCompat.ActionFocus!;
+
+    private static AccessibilityNodeInfoCompat.AccessibilityActionCompat ActionClearFocus =>
+        AccessibilityNodeInfoCompat.AccessibilityActionCompat.ActionClearFocus!;
+
     public override AccessibilityNodeInfoCompat? CreateAccessibilityNodeInfo(int virtualViewId)
     {
         if (virtualViewId == ExploreByTouchHelper.HostId)
             return helper.CreateHostNodeForProvider();
         var info = inner.CreateAccessibilityNodeInfo(virtualViewId);
-        if (info is not null && virtualViewId == helper.QuietFocusId)
+        // The helper's idea of the focus is an old one after a quiet change: as it reports it, but for the element that has focus.
+        if (info is not null && helper.FocusedId == virtualViewId != (helper.KeyboardFocusedVirtualViewId == virtualViewId))
         {
-            // As the helper reports a node it focused.
-            info.Focused = true;
-            info.RemoveAction(AccessibilityNodeInfoCompat.AccessibilityActionCompat.ActionFocus);
-            info.AddAction(AccessibilityNodeInfoCompat.AccessibilityActionCompat.ActionClearFocus);
+            var focused = helper.FocusedId == virtualViewId;
+            info.Focused = focused;
+            info.RemoveAction(focused ? ActionFocus : ActionClearFocus);
+            if (focused)
+                info.AddAction(ActionClearFocus);
+            else if (info.Focusable)
+                info.AddAction(ActionFocus);
         }
         return info;
     }
 
     public override bool PerformAction(int virtualViewId, int action, Bundle? arguments) =>
-        action == AccessibilityNodeInfoCompat.ActionClearFocus && virtualViewId == helper.QuietFocusId
-            ? helper.ClearQuietFocus()
-            : inner.PerformAction(virtualViewId, action, arguments);
+        action switch
+        {
+            AccessibilityNodeInfoCompat.ActionClearFocus when virtualViewId == helper.FocusedId => helper.SetKeyboardFocus(virtualViewId, focused: false),
+            // The helper has this one focused, the drawn tree not: it would refuse it.
+            AccessibilityNodeInfoCompat.ActionFocus when virtualViewId == helper.KeyboardFocusedVirtualViewId && virtualViewId != helper.FocusedId =>
+                helper.SetKeyboardFocus(virtualViewId, focused: true),
+            _ => inner.PerformAction(virtualViewId, action, arguments)
+        };
 
     public override AccessibilityNodeInfoCompat? FindFocus(int focus) =>
-        focus == AccessibilityNodeInfoCompat.FocusInput && helper.QuietFocusId is var id && id != ExploreByTouchHelper.InvalidId
-            ? CreateAccessibilityNodeInfo(id)
-            : inner.FindFocus(focus);
+        focus != AccessibilityNodeInfoCompat.FocusInput ? inner.FindFocus(focus)
+        : helper.FocusedId is var id && id != ExploreByTouchHelper.InvalidId ? CreateAccessibilityNodeInfo(id)
+        : null; // not the helper's: it may be on an element that lost focus quietly
 
     public override IList<AccessibilityNodeInfoCompat>? FindAccessibilityNodeInfosByText(string? text, int virtualViewId) =>
         inner.FindAccessibilityNodeInfosByText(text, virtualViewId);

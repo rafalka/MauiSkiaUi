@@ -395,12 +395,24 @@ internal static class SkUiSemantics
 
     /// <summary>
     /// Moves the screen reader's focus to <paramref name="node"/> (MAUI's <c>SetSemanticFocus</c>) through its surface's
-    /// bridge; nothing when no screen reader reads the surface.
+    /// bridge; nothing when no screen reader reads the surface. With <paramref name="afresh"/> it is read also when the reader is on it
+    /// already, or was a moment ago.
     /// </summary>
-    public static void SetSemanticFocus(ISkUiAccessibleNode node)
+    public static void SetSemanticFocus(ISkUiAccessibleNode node, bool afresh = false)
     {
-        if (RootOf(node) is { SemanticsOwner: { } owner } root && owner.Tree.Find(node) is { } element)
-            root.SemanticFocusRequested?.Invoke(element.Id);
+        if (RootOf(node) is not { SemanticsOwner: { } owner } root || owner.Tree.Find(node) is not { } element)
+            return;
+        if (afresh)
+        {
+            // Another element for the reader. Android refuses focus to the one that has it, and TalkBack ignores the focus of one that
+            // lost it a moment ago, so clearing it first does not help.
+            node.RenderState.SemanticsId = 0;
+            owner.Invalidate();
+            if (owner.Tree.Find(node) is not { } renewed)
+                return;
+            element = renewed;
+        }
+        root.SemanticFocusRequested?.Invoke(element.Id);
     }
 
     /// <summary>Whether <see cref="SetSemanticFocus"/> has an element with something to read to go to (and a screen reader reads the surface).</summary>

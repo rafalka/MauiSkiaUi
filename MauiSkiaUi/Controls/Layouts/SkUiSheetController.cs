@@ -154,6 +154,7 @@ internal sealed class SkUiSheetController : ISkUiBackTarget
     private TaskCompletionSource? _closed;
     private SkUiView? _modalRoot;
     private WeakReference<ISkUiAccessibleNode>? _focusBefore;
+    private bool _titleWasRead;
     private int _writingDetent;
     private IDisposable? _backHandler;
     private int _dialogVersion;
@@ -186,6 +187,9 @@ internal sealed class SkUiSheetController : ISkUiBackTarget
 
     /// <summary>Whether the sheet is the modal pane of a surface now.</summary>
     public bool IsModalPane => _modalRoot is not null;
+
+    /// <summary>Whether the sheet is opening and has a title, where the screen reader goes as it is open (<see cref="MoveFocusIn"/>).</summary>
+    public bool IsOpeningToTitle => _state == SheetState.Opening && _owner.TitleNode is not null;
 
     /// <summary>Whether the track scrolls sideways (a side sheet).</summary>
     public bool Horizontal => !_isDialog && _physical != SkUiSheetEdgePhysical.Bottom;
@@ -882,7 +886,11 @@ internal sealed class SkUiSheetController : ISkUiBackTarget
                 manager.FocusFirstQuietly(); // else TalkBack leaves the title for that node
         }
         if (title is not null)
-            SkUiSemantics.SetSemanticFocus(title);
+        {
+            // Opened again, while closing or at once, the reader may be on it still.
+            SkUiSemantics.SetSemanticFocus(title, afresh: _titleWasRead);
+            _titleWasRead = true;
+        }
     }
 
     /// <summary>The sheet's <c>IsModal</c> changed.</summary>
