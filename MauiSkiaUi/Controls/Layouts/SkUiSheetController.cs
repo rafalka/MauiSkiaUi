@@ -154,6 +154,14 @@ internal sealed class SkUiSheetController : ISkUiBackTarget
     private TaskCompletionSource? _closed;
     private SkUiView? _modalRoot;
     private WeakReference<ISkUiAccessibleNode>? _focusBefore;
+
+    /// <summary>
+    /// Where the screen reader goes back to, the first of these elements that is there: the one it was on as the sheet last became the
+    /// modal pane, then those of the times before (hidden with its page and shown again), then those of the sheets under this one that
+    /// closed before it. Ids: an element may be a part of a node, and none is kept alive.
+    /// </summary>
+    private List<int>? _readerBefore;
+
     private bool _titleWasRead;
     private int _writingDetent;
     private IDisposable? _backHandler;
@@ -181,6 +189,9 @@ internal sealed class SkUiSheetController : ISkUiBackTarget
 
     /// <summary>Whether the sheet is closed (its parts hidden).</summary>
     public bool IsClosed => _state == SheetState.Closed;
+
+    /// <summary>Whether the sheet is on its way out (caught by a drag, it may open again).</summary>
+    public bool IsClosing => _state == SheetState.Closing;
 
     /// <summary>Whether the sheet is opening or open (not closing or closed).</summary>
     public bool IsOpenOrOpening => _state is SheetState.Opening or SheetState.Open;
@@ -462,6 +473,7 @@ internal sealed class SkUiSheetController : ISkUiBackTarget
         _result = null;
         _hasResult = false;
         LeaveModal();
+        _readerBefore = null;
         if (_owner.IsOpen)
             _owner.WriteIsOpen(false);
         _opened?.TrySetResult();
@@ -850,6 +862,14 @@ internal sealed class SkUiSheetController : ISkUiBackTarget
         _modalRoot = root;
         if (root.FocusManagerIfCreated?.Focused is { } focused)
             _focusBefore = new WeakReference<ISkUiAccessibleNode>(focused);
+        // Before those it has: modal again (or back with its page), the reader may be in this sheet, or in one above it, which are gone by
+        // the time this one closes.
+        if (SkUiSemantics.GetSemanticFocus(root) is { } element && SkUiSemantics.CanTakeSemanticFocus(root, element))
+        {
+            _readerBefore ??= [];
+            _readerBefore.Remove(element);
+            _readerBefore.Insert(0, element);
+        }
         root.AddModalPane(node);
         _backHandler ??= SkUiSheetBackHandler.Register(this);
     }
@@ -862,11 +882,39 @@ internal sealed class SkUiSheetController : ISkUiBackTarget
         if (_modalRoot is not { } root)
             return;
         _modalRoot = null;
+        // The sheet opened from this one, if any, closes later, when its opener went with this sheet: back to this one's then.
+        if (_state == SheetState.Closed && _readerBefore is { } inherited && root.ModalPaneAbove(_owner.Node) is ISkUiSheetPane { SheetController: var above })
+            (above._readerBefore ??= []).AddRange(inherited);
         root.RemoveModalPane(_owner.Node);
-        // Focus goes back where it was before the sheet took it, when that is still there.
+        // Focus goes back where it was before the sheet took it, when that is still there; so does the screen reader, which would follow
+        // the keyboard focus.
+        var element = FindReaderBefore(root);
         if (_focusBefore is { } before && before.TryGetTarget(out var node) && root.FocusManagerIfCreated is { } manager && manager.Focused is null)
-            manager.Focus(node);
+        {
+            if (element is null)
+                manager.Focus(node);
+            else
+                manager.FocusQuietly(node);
+        }
         _focusBefore = null;
+        if (element is { } id)
+            SkUiSemantics.SetSemanticFocus(root, id);
+    }
+
+    /// <summary>
+    /// The element the screen reader goes back to as the sheet leaves <paramref name="root"/>, or <c>null</c>: only when the reader was in
+    /// the sheet (not when the user or the app moved it elsewhere meanwhile, nor when the sheet stays, no longer modal), and not when the
+    /// surface goes away with its page.
+    /// </summary>
+    private int? FindReaderBefore(SkUiView root)
+    {
+        if (_readerBefore is null || !root.IsShown || SkUiSemantics.GetSemanticFocus(root) is not { } current
+            || SkUiSemantics.CanTakeSemanticFocus(root, current))
+            return null;
+        foreach (var id in _readerBefore)
+            if (SkUiSemantics.CanTakeSemanticFocus(root, id))
+                return id;
+        return null;
     }
 
     /// <summary>A modal sheet that opened takes keyboard focus (its first focusable node) and the screen reader's (its title, else that node).</summary>

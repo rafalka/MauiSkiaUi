@@ -97,6 +97,10 @@ public partial class SkUiView
     /// </summary>
     internal ISkUiRenderable? ModalPane => ModalPaneList is { Count: > 0 } panes ? panes[^1] : null;
 
+    /// <summary>The modal pane right above <paramref name="pane"/> (a modal sheet opened after it), or <c>null</c> when it is the topmost, or none.</summary>
+    internal ISkUiRenderable? ModalPaneAbove(ISkUiRenderable pane) =>
+        ModalPaneList is { } panes && panes.IndexOf(pane) is >= 0 and var index && index + 1 < panes.Count ? panes[index + 1] : null;
+
     /// <summary>Makes <paramref name="pane"/> this surface root's topmost modal pane (again, when it was one below).</summary>
     internal void AddModalPane(ISkUiRenderable pane)
     {

@@ -29,6 +29,7 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
         _host = host;
         _root = root;
         root.SemanticFocusRequested = RequestAccessibilityFocus;
+        root.SemanticFocusAsked = AskReaderFocus;
         root.FocusManager.FocusChanged += OnKeyboardFocusChanged;
     }
 
@@ -61,6 +62,8 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
         _root.FocusManager.FocusChanged -= OnKeyboardFocusChanged;
         if (ReferenceEquals(_root.SemanticFocusRequested?.Target, this))
             _root.SemanticFocusRequested = null;
+        if (ReferenceEquals(_root.SemanticFocusAsked?.Target, this))
+            _root.SemanticFocusAsked = null;
         _owner?.Detach();
         _owner = null;
         _frequentReported.Clear();
@@ -219,6 +222,8 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
 #pragma warning disable CS0618 // the helper has no other way to ask
     private int ReaderFocusId => AccessibilityFocusedVirtualViewId;
 #pragma warning restore CS0618
+
+    private int? AskReaderFocus() => ReaderFocusId is var id && id != InvalidId ? id : null;
 
     private bool _syncingKeyboardFocus;
 

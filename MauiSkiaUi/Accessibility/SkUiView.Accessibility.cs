@@ -151,6 +151,12 @@ public partial class SkUiView : ISkUiAccessibleNode
     /// <summary>Set by the platform bridge (surface roots): moves the screen reader's focus to an element id.</summary>
     internal Action<int>? SemanticFocusRequested { get; set; }
 
+    /// <summary>
+    /// Set by the platform bridge (surface roots) where the platform can say it (not Windows): the id of the element the screen reader is
+    /// on, also one that has left the tree since; <c>null</c> when it is on none of the surface's drawn elements.
+    /// </summary>
+    internal Func<int?>? SemanticFocusAsked { get; set; }
+
     /// <summary>The surface's keyboard focus (meaningful on surface roots).</summary>
     internal SkUiFocusManager FocusManager => _focusManager ??= new SkUiFocusManager(this);
 

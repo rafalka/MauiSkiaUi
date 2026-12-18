@@ -164,6 +164,18 @@ internal sealed class SkUiSemanticsOwner
         _scheduled = false;
         if (_changed is not { } changed)
             return;
+        // A modal sheet is closing: its elements leave the tree as it fades or slides out (a dialog's at once), the page comes back when it
+        // is gone. Reported together then: the reader stays on its element until the sheet sends it back to the page
+        // (SkUiSheetController.LeaveModal), instead of looking for another one in a tree with nothing in it.
+        if (_root.ModalPane is ISkUiSheetPane { SheetController.IsClosing: true })
+        {
+            if (Microsoft.Maui.Dispatching.Dispatcher.GetForCurrentThread() is { } dispatcher)
+            {
+                _scheduled = true;
+                dispatcher.DispatchDelayed(ReportDelay, OnReportDue);
+            }
+            return;
+        }
         var current = Tree;
         if (ReferenceEquals(current, _reported))
             return;
@@ -415,7 +427,20 @@ internal static class SkUiSemantics
         root.SemanticFocusRequested?.Invoke(element.Id);
     }
 
-    /// <summary>Whether <see cref="SetSemanticFocus"/> has an element with something to read to go to (and a screen reader reads the surface).</summary>
+    /// <summary>Moves the screen reader's focus to element <paramref name="id"/> of <paramref name="root"/>'s surface.</summary>
+    public static void SetSemanticFocus(SkUiView root, int id) => root.SemanticFocusRequested?.Invoke(id);
+
+    /// <summary>
+    /// The id of the element the screen reader is on in <paramref name="root"/>'s surface, which may have left the tree since;
+    /// <c>null</c> when it is on none, no screen reader reads the surface, or the platform cannot say (Windows).
+    /// </summary>
+    public static int? GetSemanticFocus(SkUiView root) => root.SemanticsOwner is null ? null : root.SemanticFocusAsked?.Invoke();
+
+    /// <summary>Whether the screen reader can go to element <paramref name="id"/> of <paramref name="root"/>'s surface now: a drawn one, in the tree.</summary>
+    public static bool CanTakeSemanticFocus(SkUiView root, int id) =>
+        id != SkUiSemanticsNode.RootId && root.SemanticsOwner?.Tree.Find(id) is { IsNative: false, IsIdOnly: false };
+
+    /// <summary>Whether <see cref="SetSemanticFocus(ISkUiAccessibleNode, bool)"/> has an element with something to read to go to (and a screen reader reads the surface).</summary>
     public static bool CanTakeSemanticFocus(ISkUiAccessibleNode node) =>
         RootOf(node) is { SemanticsOwner: { } owner } && owner.Tree.Find(node) is { IsIdOnly: false } element
         && !string.IsNullOrWhiteSpace(element.SpokenText);

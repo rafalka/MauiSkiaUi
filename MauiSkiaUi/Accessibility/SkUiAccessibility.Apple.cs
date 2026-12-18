@@ -28,6 +28,7 @@ internal sealed class SkUiAccessibilityBridge
         _container = container;
         _root = root;
         root.SemanticFocusRequested = RequestAccessibilityFocus;
+        root.SemanticFocusAsked = AskReaderFocus;
     }
 
     private SkUiSemanticsTree Tree => Owner.Tree;
@@ -128,6 +129,8 @@ internal sealed class SkUiAccessibilityBridge
         _container.AccessibilityViewIsModal = false;
         if (ReferenceEquals(_root.SemanticFocusRequested?.Target, this))
             _root.SemanticFocusRequested = null;
+        if (ReferenceEquals(_root.SemanticFocusAsked?.Target, this))
+            _root.SemanticFocusAsked = null;
         Listen(false);
         WatchModal(false);
         _owner?.Detach();
@@ -448,6 +451,14 @@ internal sealed class SkUiAccessibilityBridge
         if (_elements.TryGetValue(id, out var element))
             UIAccessibility.PostNotification(UIAccessibilityPostNotification.LayoutChanged, element);
     }
+
+    /// <summary>The element VoiceOver is on, when it is one of this surface's.</summary>
+    private int? AskReaderFocus() =>
+        UIAccessibility.IsVoiceOverRunning
+        && UIAccessibility.FocusedElement(UIView.NotificationVoiceOverIdentifier) is SkUiAccessibilityElement element
+        && ReferenceEquals(element.AccessibilityContainer, _container)
+            ? element.Id
+            : null;
 }
 
 /// <summary>One drawn element as VoiceOver sees it.</summary>
