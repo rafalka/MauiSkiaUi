@@ -90,6 +90,8 @@ internal sealed class SkUiSemanticsNode
     /// passes through it.
     /// </summary>
     public bool IsIdOnly;
+    /// <summary>The name is a description, read instead of the texts inside: they are not elements.</summary>
+    public bool IsDescribed;
     /// <summary>How changes of the element are read (its own live region or the nearest ancestor's).</summary>
     public SkUiLiveRegion LiveRegion;
     /// <summary>The element's value changes often (<see cref="SkUiAccessibility.UpdatesFrequentlyProperty"/>).</summary>
@@ -103,6 +105,16 @@ internal sealed class SkUiSemanticsNode
     /// <summary>Named actions that do something now (none while disabled).</summary>
     public string[]? EnabledCustomActions => IsEnabled ? CustomActions : null;
 
+    /// <summary>
+    /// Whether a screen reader stops at the element itself: it has something to read, or named actions to offer. Not a scroller or
+    /// a pane, whose elements are the stops (a pane's title is read as it appears), unless its description stands for them; not an
+    /// id-only element or a hosted native view.
+    /// Android has to be told: TalkBack takes what cannot be clicked or focused as part of the focusable surface around it.
+    /// </summary>
+    public bool IsReadingStop => !IsIdOnly && !IsNative
+        && (EnabledCustomActions is not null
+            || (((Role != SkUiSemanticsRole.ScrollView && Pane is null) || IsDescribed) && (SpokenText is not null || CheckState is not null)));
+
     /// <summary>Whether everything but the children equals <paramref name="other"/>'s.</summary>
     public bool ContentEquals(SkUiSemanticsNode other) =>
         Id == other.Id && ReferenceEquals(Source, other.Source) && Bounds == other.Bounds && Role == other.Role && Label == other.Label
@@ -110,7 +122,7 @@ internal sealed class SkUiSemanticsNode
         && Actions == other.Actions && IsHorizontal == other.IsHorizontal && IsExpanded == other.IsExpanded && TextField == other.TextField
         && Pane == other.Pane && HeadingLevel == other.HeadingLevel
         && AutomationId == other.AutomationId && IsFocusable == other.IsFocusable && IsFocused == other.IsFocused && IsNative == other.IsNative
-        && IsIdOnly == other.IsIdOnly && PartIndex == other.PartIndex && LiveRegion == other.LiveRegion && UpdatesFrequently == other.UpdatesFrequently
+        && IsIdOnly == other.IsIdOnly && IsDescribed == other.IsDescribed && PartIndex == other.PartIndex && LiveRegion == other.LiveRegion && UpdatesFrequently == other.UpdatesFrequently
         && (ReferenceEquals(CustomActions, other.CustomActions)
             || (CustomActions is not null && other.CustomActions is not null && CustomActions.AsSpan().SequenceEqual(other.CustomActions)));
 
@@ -443,7 +455,7 @@ internal sealed class SkUiSemanticsTree
                             SetLive(element, live);
                         parts = NewPartNodes(accessible, toRoot, visible);
                         badge = ownBadge;
-                        var described = Clean(_info.Description) is not null;
+                        var described = element.IsDescribed = Clean(_info.Description) is not null;
                         childAbsorber = actionable || described ? new Absorber(element, collects: !described) { AutomationIdRoot = _info.AutomationIdRoot } : null;
                     }
                 }

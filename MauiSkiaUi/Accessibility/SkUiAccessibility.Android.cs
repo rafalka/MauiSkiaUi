@@ -362,7 +362,13 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
                 node.AddAction(AccessibilityNodeInfoCompat.ActionSetSelection);
         }
         else if (element.Role is SkUiSemanticsRole.Text or SkUiSemanticsRole.Button)
-            node.Text = element.Label ?? string.Empty;
+        {
+            // The text stays the caption (UI tests find the element by it); what is read with it goes to the description.
+            var text = element.Label ?? string.Empty;
+            node.Text = text;
+            if (SpokenName(element) is var spoken && spoken != text)
+                node.ContentDescription = spoken;
+        }
         else
             node.ContentDescription = SpokenName(element);
         if (element.TextField is null && Hint(element) is { } hint && OperatingSystem.IsAndroidVersionAtLeast(26))
@@ -380,6 +386,9 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
             node.ViewIdResourceName = resourceId;
         node.Enabled = element.IsEnabled;
         node.Focusable = element.IsFocusable;
+        // TalkBack stops by itself only at what can be clicked, long-pressed or focused. The surface is focusable (for the
+        // keyboard), so it would take everything else, plain text too, as part of the surface.
+        node.ScreenReaderFocusable = element.IsReadingStop;
         if (element.CheckState is { } state)
         {
             node.Checkable = true;
@@ -442,14 +451,9 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
             node.AddAction(AccessibilityNodeInfoCompat.AccessibilityActionCompat.ActionSetProgress);
         // Named actions (TalkBack's actions menu), with ids of their own past the standard ones.
         if (element.EnabledCustomActions is { } custom)
-        {
-            // TalkBack stops at what can be clicked, long-pressed or focused; named actions alone do not count, and it would
-            // take the element as part of the surface around it, without them.
-            node.ScreenReaderFocusable = true;
             for (var index = 0; index < custom.Length; index++)
                 node.AddAction(new AccessibilityNodeInfoCompat.AccessibilityActionCompat(
                     FirstCustomActionId + _customActionIds.IdOf(SkUiCustomActionKey.Of(custom, index)), custom[index]));
-        }
 
         // The tree: elements inside scrollers or tappable groups are children of those (TalkBack scrolls the scrollable
         // ancestor of the focused node when reading past the visible ones).
@@ -568,15 +572,15 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
 
     /// <summary>
     /// What TalkBack reads as the element's name: its label; for a combo box (a spinner) the selection, as native spinners,
-    /// else its label (the title); for a slider with a value text before Android 11, its label and that text.
+    /// else its label (the title); before Android 11, for all but text fields, its label and the value text.
     /// </summary>
     private static string SpokenName(SkUiSemanticsNode node) => node switch
     {
         { Role: SkUiSemanticsRole.ComboBox } => node.Value ?? node.Label ?? string.Empty,
-        // Before Android 11 there is no state description: a slider's value text (a picker wheel's item) is read with its name,
-        // else TalkBack reads the range as a percentage.
-        { Role: SkUiSemanticsRole.Slider, Value: { } value } when !OperatingSystem.IsAndroidVersionAtLeast(30) =>
-            node.Label is { } label ? $"{label}, {value}" : value,
+        // Before Android 11 there is no state description: the value text (a picker wheel's item, a segmented control's selection)
+        // is read with the name; without one TalkBack reads a range as a percentage.
+        { Role: not SkUiSemanticsRole.TextField, Value: { } value } when !OperatingSystem.IsAndroidVersionAtLeast(30) =>
+            node.Label is { Length: > 0 } label ? $"{label}, {value}" : value,
         _ => node.Label ?? string.Empty
     };
 
