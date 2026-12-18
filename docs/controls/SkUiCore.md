@@ -357,8 +357,9 @@ save.Focus();
 | `IsInAccessibleTree` (`bool?`) / `ExcludedWithChildren` | MAUI's `AutomationProperties`: force the node in or out (children still read), or hide the whole subtree |
 | `Focus()` / `Unfocus()` / `IsFocused` / `Focused` / `Unfocused` | Keyboard focus; interactive nodes (buttons, toggles, sliders, nodes with a `Tapped` handler or a `TappedCommand` that can execute) take it while enabled |
 | `IsTabStop` / `TabIndex` | Tab order within the surface, shared with the SkUi* views around the host |
+| `AccessibilityActions` / `SetAccessibilityActions` | Named screen reader actions, `SkUiCoreAccessibilityAction`s (`SkUiAccessibility.CustomActions` on SkUi* views, [SkUiView.md](SkUiView.md#accessibility-and-keyboard)): `card.SetAccessibilityActions([new("Archive", Archive)])` |
 | `SetSemanticFocus()` | Moves the screen reader to the node |
-| `OnPopulateSemantics` / `OnSemanticsAction` / `OnSemanticsSetValue` | What own nodes report and do (`SkUiSemanticsInfo`) |
+| `OnPopulateSemantics` / `OnSemanticsAction` / `OnSemanticsSetValue` / `OnSemanticsCustomAction` | What own nodes report and do (`SkUiSemanticsInfo`) |
 | `Tag` / `SetTag` | Any object the app keeps with the node; SkiaUi never reads it |
 
 Core labels and buttons follow the system text size like SkUi* ones (`FontAutoScalingEnabled` / `SetFontAutoScalingEnabled`; a `SkUiCoreSpan`'s own `FontAutoScalingEnabled`, `null` by default, overrides the label's for that span); `SkUiImageSource.FromFont(…, fontAutoScalingEnabled)` for glyph images.

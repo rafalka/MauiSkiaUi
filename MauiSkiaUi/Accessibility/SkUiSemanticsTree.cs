@@ -67,6 +67,11 @@ internal sealed class SkUiSemanticsNode
     public bool? IsExpanded;
     /// <summary>The element's named actions (<see cref="SkUiSemanticsInfo.CustomActions"/>), or <c>null</c>.</summary>
     public string[]? CustomActions;
+    /// <summary>
+    /// The node inside that the last of <see cref="CustomActions"/> belong to, an item's root,
+    /// absorbed by its container (<see cref="SkUiSemanticsInfo.AutomationIdRoot"/>); <c>null</c>: all are the source's.
+    /// </summary>
+    public ISkUiAccessibleNode? RootActionsSource;
     /// <summary>A part drawn inside <see cref="Source"/> (<see cref="SkUiSemanticsPart.Index"/>, a clear button); -1 for the source itself.</summary>
     public int PartIndex = -1;
     /// <summary>An editable text field's selection and flags; <c>null</c> for other elements.</summary>
@@ -138,7 +143,7 @@ internal sealed class SkUiSemanticsNode
 /// <item>Order is the drawn tree's (children in paint order). Bounds are the visible part: elements scrolled or clipped
 /// out of view are left out (scroll actions bring them in).</item>
 /// <item>Automation ids: an element absorbing a collection item's root takes the root's id
-/// (<see cref="SkUiSemanticsInfo.AutomationIdRoot"/>). With <see cref="SkUiAccessibility.ExposeAutomationIds"/>, other absorbed
+/// and offers its named actions (<see cref="SkUiSemanticsInfo.AutomationIdRoot"/>). With <see cref="SkUiAccessibility.ExposeAutomationIds"/>, other absorbed
 /// or hidden nodes with an id become id-only elements (<see cref="SkUiSemanticsNode.IsIdOnly"/>), so UI tests find them.</item>
 /// </list>
 /// </summary>
@@ -405,9 +410,13 @@ internal sealed class SkUiSemanticsTree
                 var ownBadge = Clean(_info.Badge);
                 if (IsElement(_info, text))
                 {
-                    var actionable = (_info.Actions & (SkUiSemanticsActions.Activate | SkUiSemanticsActions.LongPress)) != 0 || _info.HasCustomActions
+                    var interactive = (_info.Actions & (SkUiSemanticsActions.Activate | SkUiSemanticsActions.LongPress)) != 0
                         || _info.Role is SkUiSemanticsRole.Button or SkUiSemanticsRole.CheckBox or SkUiSemanticsRole.Switch
                             or SkUiSemanticsRole.RadioButton or SkUiSemanticsRole.Slider or SkUiSemanticsRole.ComboBox;
+                    // An item's root with nothing but named actions stays part of its container's element, which offers them.
+                    var givesActions = !interactive && _info.HasCustomActions && absorber is { Element.RootActionsSource: null }
+                        && ReferenceEquals(absorber.AutomationIdRoot, node) && _info.Role != SkUiSemanticsRole.ScrollView;
+                    var actionable = interactive || (_info.HasCustomActions && !givesActions);
                     if (absorber is not null && !actionable && _info.Role != SkUiSemanticsRole.ScrollView)
                     {
                         // Read as part of the actionable (or described) ancestor.
@@ -416,6 +425,13 @@ internal sealed class SkUiSemanticsTree
                         // A live text inside a group: the group reads its changes.
                         if (live > absorber.Element.LiveRegion)
                             SetLive(absorber.Element, live);
+                        if (givesActions)
+                        {
+                            TakeActions(absorber.Element, accessible);
+                            // Its description stands for the texts inside it, as on an element of its own.
+                            if (Clean(_info.Description) is not null)
+                                childAbsorber = new Absorber(absorber.Element, collects: false);
+                        }
                     }
                     else if (!visible.IsEmpty)
                     {
@@ -555,9 +571,9 @@ internal sealed class SkUiSemanticsTree
             {
                 // A group of drawn parts (a range slider's thumbs): the parts are elements under it.
                 SkUiSemanticsRole.None => info.Actions != SkUiSemanticsActions.None || info.HasCustomActions || info.Parts is { Count: > 0 },
-                SkUiSemanticsRole.Text => text is not null || info.Actions != SkUiSemanticsActions.None,
+                SkUiSemanticsRole.Text => text is not null || info.Actions != SkUiSemanticsActions.None || info.HasCustomActions,
                 // Decorative unless described: by semantic properties, or by its own text (an avatar's name).
-                SkUiSemanticsRole.Image => text is not null || info.Actions != SkUiSemanticsActions.None,
+                SkUiSemanticsRole.Image => text is not null || info.Actions != SkUiSemanticsActions.None || info.HasCustomActions,
                 _ => true
             };
         }
@@ -600,6 +616,16 @@ internal sealed class SkUiSemanticsTree
                 UpdatesFrequently = info.UpdatesFrequently,
                 IsNative = native
             };
+        }
+
+        /// <summary><paramref name="element"/> offers the named actions of <paramref name="root"/>, the absorbed root it stands for (the current info).</summary>
+        private void TakeActions(SkUiSemanticsNode element, ISkUiAccessibleNode root)
+        {
+            element.Hint ??= Clean(_info.Hint);
+            if (!_info.IsEnabled)
+                return;
+            element.RootActionsSource = root;
+            element.CustomActions = [.. element.CustomActions ?? [], .. _info.CustomActions!];
         }
 
         /// <summary>Gives <paramref name="node"/> a live region (the tree lists it once).</summary>

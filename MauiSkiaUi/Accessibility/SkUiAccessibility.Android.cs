@@ -442,8 +442,14 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
             node.AddAction(AccessibilityNodeInfoCompat.AccessibilityActionCompat.ActionSetProgress);
         // Named actions (TalkBack's actions menu), with ids of their own past the standard ones.
         if (element.EnabledCustomActions is { } custom)
+        {
+            // TalkBack stops at what can be clicked, long-pressed or focused; named actions alone do not count, and it would
+            // take the element as part of the surface around it, without them.
+            node.ScreenReaderFocusable = true;
             for (var index = 0; index < custom.Length; index++)
-                node.AddAction(new AccessibilityNodeInfoCompat.AccessibilityActionCompat(FirstCustomActionId + index, custom[index]));
+                node.AddAction(new AccessibilityNodeInfoCompat.AccessibilityActionCompat(
+                    FirstCustomActionId + _customActionIds.IdOf(SkUiCustomActionKey.Of(custom, index)), custom[index]));
+        }
 
         // The tree: elements inside scrollers or tappable groups are children of those (TalkBack scrolls the scrollable
         // ancestor of the focused node when reading past the visible ones).
@@ -484,12 +490,15 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
     }
 
     /// <summary>
-    /// The id of an element's first named action (<see cref="SkUiSemanticsNode.CustomActions"/>): outside the standard
-    /// actions' bits and the framework's resource ids, as other drawn UI toolkits number theirs.
+    /// The first id of the named actions (<see cref="SkUiSemanticsNode.CustomActions"/>): outside the standard actions' bits and
+    /// the framework's resource ids, as other drawn UI toolkits number theirs.
     /// </summary>
     private const int FirstCustomActionId = 0x0FF00001;
 
-    private const int MaxCustomActions = 64;
+    private const int LastCustomActionId = 0x0FFFFFFF;
+
+    // TalkBack hands back the id alone, maybe from a menu opened before the actions changed.
+    private readonly SkUiCustomActionIds _customActionIds = new();
 
     /// <inheritdoc />
     protected override bool OnPerformActionForVirtualView(int virtualViewId, int action, Bundle? arguments)
@@ -529,8 +538,8 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
                 var end = arguments?.GetInt(AccessibilityNodeInfoCompat.ActionArgumentSelectionEndInt, start) ?? start;
                 done = start >= 0 && owner.SetSelection(virtualViewId, start, Math.Max(start, end));
                 break;
-            case >= FirstCustomActionId and < FirstCustomActionId + MaxCustomActions:
-                done = owner.PerformCustom(virtualViewId, action - FirstCustomActionId);
+            case >= FirstCustomActionId and <= LastCustomActionId:
+                done = _customActionIds.KeyOf(action - FirstCustomActionId) is { } key && owner.PerformCustom(virtualViewId, key);
                 break;
             default:
                 if (OperatingSystem.IsAndroidVersionAtLeast(24) && action == Android.Resource.Id.AccessibilityActionSetProgress

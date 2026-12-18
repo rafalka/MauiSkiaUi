@@ -18,13 +18,13 @@ Built by `SkUiSemanticsTree.Build(root)` from the unified render tree (`ISkUiRen
 | `PerformSemanticsAction` / `SetSemanticsValue` | `OnSemanticsAction` (Activate runs `OnTapped`: `Tapped`, `TappedCommand`, a control's own action), `OnSemanticsSetValue` | `OnSemanticsAction` (Activate runs the `Tapped` handlers and the intrinsic tap) |
 | Focus | `IsTabStop` / `TabIndex` (SkiaUi's own bindables: MAUI 10 has none), MAUI's `IsFocused` | `IsTabStop` / `TabIndex` / `IsFocused`, `Focused` / `Unfocused` |
 
-`OnPopulateSemantics` / `OnSemanticsAction` / `OnSemanticsSetValue` are `protected virtual`, so app controls describe themselves the same way (`SkUiSemanticsInfo`: `Role`, `Text`, `Value`, `CheckState`, `Range`, `IsEnabled`, `Actions`, `IsHorizontal`).
+`OnPopulateSemantics` / `OnSemanticsAction` / `OnSemanticsSetValue` / `OnSemanticsCustomAction` are `protected virtual`, so app controls describe themselves the same way (`SkUiSemanticsInfo`: `Role`, `Text`, `Value`, `CheckState`, `Range`, `IsEnabled`, `Actions`, `IsHorizontal`).
 
 **Which nodes are elements** (`Builder.IsElement`), after native platforms:
 
 - Controls (any role but `None`, `Text`, `Image`) always; text with text; images and plain containers only with a description, a heading level or an action. `IsInAccessibleTree` forces either way (children are still walked); `ExcludedWithChildren` drops the subtree. A control that stands for its subtree hides its descendants (an active shimmer: one "Loading" progress element instead of its bones).
 - A **disabled** node (pointers and keys blocked) disables its subtree's elements too, and actions on them do nothing.
-- An **actionable** element (an Activate / LongPress action, or a button, toggle or slider role) reads the text of its non-actionable descendant elements as its name, joined with ", ", and they are not elements themselves (Android merges clickable groups the same way); actionable descendants stay separate elements, children of it. A **description** replaces the text; then descendant text is dropped (iOS: a labelled container is one element).
+- An **actionable** element (an Activate / LongPress action, [named actions](#custom-actions-122), or a button, toggle or slider role) reads the text of its non-actionable descendant elements as its name, joined with ", ", and they are not elements themselves (Android merges clickable groups the same way); actionable descendants stay separate elements, children of it. A **description** replaces the text; then descendant text is dropped (iOS: a labelled container is one element).
 - A hosted `SkUiMauiContentView` is a `IsNative` placeholder: platforms read the native view itself.
 - Scroll views are container elements (`ScrollView` role, page actions); their children are their elements.
 - **Drawn parts** a control reports (`SkUiSemanticsInfo.AddPart`, below) are button elements, children of the control's.
@@ -93,6 +93,20 @@ Tests: `PickerWheelSemanticsTests` (one element per wheel, names, hints, values,
 
 - **Invalidation:** every committed frame (`SkUiFrameRenderer.PresentFrame`), every scroll offset change (`SkUiScrollController.UpdateState`, also render-thread motion reported back), MAUI semantic property changes (`SkUiView.OnPropertyChanged`), Core semantic setters, focus changes, the end of a render-thread `AnimateAsync` (the tree built while it ran saw the start values, and its acknowledged end commits no frame). The tree is rebuilt lazily on the next read.
 - **Reports:** while the bridge listens, changes are coalesced over 100 ms (`ReportDelay`) and diffed against the last reported tree (`Diff`: structure changed, ids whose content changed). Headless, without a dispatcher, `Flush` reports on demand.
+
+## Custom actions (1.22)
+
+Named actions besides the tap: TalkBack's actions menu (`AccessibilityActionCompat`) and VoiceOver's actions rotor (`UIAccessibilityCustomAction`). UI Automation has none, so Windows offers nothing in their place.
+
+- **The app's:** `SkUiAccessibilityAction` (`Text`, `Command`, `CommandParameter`, `Invoked`) in `SkUiAccessibility.CustomActions` (attached), or its plain twin `SkUiCoreAccessibilityAction` in a Core node's `AccessibilityActions` (FR-C1). One without a text, or whose command cannot execute, is not offered; performing checks again, then runs the command and raises `Invoked`.
+- **A control's own:** `SkUiSemanticsInfo.AddCustomAction(label)` in `OnPopulateSemantics` returns the action's index, and `OnSemanticsCustomAction(index)` performs it. Labels and an index rather than objects, so a reorderable list's rows hold no action objects. A deriving control calls the base first and keeps the index it got. Users: swipe rows (their items), chips ("Remove"), reorderable items ("Move up" / "Move down").
+- **Order:** the control's, then the app's. `SkUiAccessibilityActionSet` (one per view or node that has a list, none otherwise) remembers how many the control added, so an index goes to the right one.
+- **Choosing one:** the list may have changed since the menu opened (a command that cannot execute any more takes its action out), so a platform names the action by what was read (`SkUiCustomActionKey`: the label, and which of how many that read the same), never by position. Android hands back a number only: `SkUiCustomActionIds` gives each key one that is not reused. `SkUiSemanticsOwner.PerformCustom` reads the element again, finds the key, and does nothing when it is gone.
+- **Android's stops:** TalkBack stops at what can be clicked, long-pressed or focused; an element with named actions only was taken as part of the surface around it, without its actions. Such a node is marked `ScreenReaderFocusable`.
+- **Shared lists:** a list in a style is one object for many views, listened to weakly. Its actions can have one binding context at a time, so the view acted on gives them its own just before the action runs: a `CommandParameter` bound to the row's item is that row's. What is read (`Text`, `CanExecute`) cannot follow a context per view; that needs a list per view, in the template. `Invoked`'s `Element` tells the view or node.
+- **List items:** an item's container stands for its root view, so it offers the root's actions too, after its own moves, as it takes the root's `AutomationId` (`SkUiSemanticsInfo.AutomationIdRoot`; `SkUiSemanticsNode.RootActionsSource`). Before, the actions made the root an element of its own inside an unnamed, tappable one; so it was for swipe rows in selectable lists. A root that is tappable itself stays an element of its own.
+
+Tests: `CustomActionTests`; leak scenario `CustomActionsPerformed`. Checked on 18 December 2026 with TalkBack 17 on an Android 17 emulator: the demo's order card and Core card and a swipe row in a selectable list are one element each, and their actions are listed and run. The Android node itself has no headless test.
 
 ## Live regions and announcements (1.18)
 
@@ -188,7 +202,7 @@ MAUI's `Semantics` mapping of the root view is replaced (`SkUiViewHandler` mappe
 ## Left open
 
 - Links inside HTML / span text as their own elements (they are read as part of the label).
-- Custom actions exist internally (`SkUiSemanticsInfo.CustomActions`: Android's custom `AccessibilityActionCompat`s, UIKit's `UIAccessibilityCustomAction`; none on Windows, where UI Automation has no custom actions) and are used by reorderable collection view items ("Move up" / "Move down"). Since 1.18 a swipe view offers its visible, enabled items as custom actions (named by their text). Not yet public, and not yet on refresh views.
+- Custom actions on refresh views ("Refresh"), and a visible menu of an element's actions for the keyboard.
 - Arrow-key navigation between radio buttons of a group, and XY (spatial) focus navigation.
 - A picker's popup takes keyboard focus when shown and gives it back to the field when it closes (as a native combo box); not yet checked with hardware keyboards on devices. Android has no expanded state on its nodes before API 36 (the expand / collapse actions stand for it).
 - iPad keyboard navigation (implemented through the same focus-system path as Mac Catalyst) is not verified yet.

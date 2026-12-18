@@ -306,10 +306,32 @@ internal sealed class SkUiSemanticsOwner
         return false;
     }
 
-    /// <summary>Performs the named action at <paramref name="index"/> of element <paramref name="id"/>; returns whether it was done.</summary>
-    public bool PerformCustom(int id, int index) =>
-        Tree.Find(id) is { Source: { } source, PartIndex: < 0, EnabledCustomActions: { } actions } && (uint)index < (uint)actions.Length
-        && IsInputLive(source) && source.PerformSemanticsCustomAction(index);
+    /// <summary>
+    /// Performs the named action <paramref name="key"/> of element <paramref name="id"/>; returns whether it was done. The
+    /// element's actions are read again first, not taken from the tree: a command may have changed without saying so, and the
+    /// index a node performs by is one of the list it gave last.
+    /// </summary>
+    public bool PerformCustom(int id, SkUiCustomActionKey key)
+    {
+        if (Tree.Find(id) is not { Source: { } source, PartIndex: < 0, EnabledCustomActions: not null } node)
+            return false;
+        var own = ReadCustomActions(source);
+        var root = node.RootActionsSource;
+        string[] labels = root is null ? own : [.. own, .. ReadCustomActions(root)];
+        var index = key.IndexIn(labels);
+        if (index < 0)
+            return false;
+        return index < own.Length
+            ? IsInputLive(source) && source.PerformSemanticsCustomAction(index)
+            : IsInputLive(root!) && root!.PerformSemanticsCustomAction(index - own.Length);
+    }
+
+    private static string[] ReadCustomActions(ISkUiAccessibleNode node)
+    {
+        var info = new SkUiSemanticsInfo();
+        node.GetSemantics(info);
+        return info is { IsEnabled: true, CustomActions: { } labels } ? [.. labels] : [];
+    }
 
     /// <summary>Sets the range value of element <paramref name="id"/>; returns whether it was done.</summary>
     public bool SetValue(int id, double value) =>

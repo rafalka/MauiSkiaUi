@@ -843,7 +843,7 @@ public partial class SkUiSwipeView : SkUiView, ISkUiPadded
     }
 
     /// <inheritdoc />
-    internal override bool OnSemanticsCustomAction(int index)
+    protected override bool OnSemanticsCustomAction(int index)
     {
         if (_semanticsItems is not { } items || index < 0 || index >= items.Count)
             return false;

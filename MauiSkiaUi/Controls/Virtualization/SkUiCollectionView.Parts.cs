@@ -312,7 +312,7 @@ public partial class SkUiCollectionView
         // The list is one tab stop; arrow keys move its current item (SkUiCollectionView.Keyboard).
         internal override bool TakesKeyboardFocus => false;
 
-        internal override bool OnSemanticsCustomAction(int index) => owner.PerformReorderAction(this, index);
+        protected override bool OnSemanticsCustomAction(int index) => owner.PerformReorderAction(this, index);
 
         /// <summary>What screen readers read for the item changed (its moves).</summary>
         public void RefreshSemantics() => InvalidateSemantics();

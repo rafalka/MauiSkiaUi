@@ -38,6 +38,9 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
   - `check_xaml.py --fix` converts Windows' `RefreshView.RefreshPullDirection`.
 - **Pans with several fingers:** MAUI's `PanGestureRecognizer` runs on drawn views with any `TouchPoints`, and `SkUiPanGestureRecognizer` has `TouchPoints` for `Gestures` and Core nodes. The pan follows the middle of its fingers and completes when the first of them lifts, on every platform.
   - It shares its view with a one-finger pan and a pinch, and a scroller, a pull to refresh or a swipe view around it leaves those fingers to it. See [EventMechanism.md](docs/design/EventMechanism.md#pans-with-several-fingers-122-b10).
+- **Screen reader actions of your own:** `SkUiAccessibility.CustomActions` on any drawn view (XAML, styles, bindings) and `SetAccessibilityActions` on Core nodes offer named actions ("Archive", "Add to cart") in TalkBack's actions menu and VoiceOver's actions rotor. Each `SkUiAccessibilityAction` (Core: `SkUiCoreAccessibilityAction`) has a `Text`, a `Command` with its parameter and `Invoked`; one whose command cannot execute is not offered. Windows has no such actions.
+  - In a list, set them on the item template's root: the item offers them and stays one element.
+  - For your own controls: `SkUiSemanticsInfo.AddCustomAction` and `OnSemanticsCustomAction`, as swipe rows, chips and reorderable items use.
 
 ### Breaking changes
 
@@ -58,6 +61,8 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 - **Buttons with an image, right-to-left:** `Padding` stays on the sides it is set for (`Padding.Left` on the left), as without an image and as on MAUI's Android and iOS buttons, on both layers; adding an icon to a button with uneven padding moved its inset to the other side. The same fixes two controls: a chip with an image and a badge or ×, whose text ran under them, and the icon of a `SkUiSwipeView` item in `Execute` mode, which sat 4 DIPs from the content's edge instead of 20.
 - **Scrolling to an item right after an orientation change:** `ScrollTo`, `ScrollToIndex` and `ScrollToItem` on `SkUiCollectionView`, `SkUiVirtualScrollView` and the virtual stacks (both layers), called before the list was laid out along its new axis, stopped short of the item (or past it with items of different sizes). The scroll now waits for that layout, as it does before the first one, and a newer `ScrollTo(x, y)` or `AnimateScrollTo` on the scroll view, the wheel or a drag cancels a scroll that waits.
 - **Picker lists with check boxes, right-to-left:** a row's text, and "Select all", sits 12 DIPs from its check box as in left-to-right. The row's end padding was added between them and missing at the other edge.
+- **Swipe rows in lists with selection or item taps** are one element for screen readers: the item, with its text, its tap and the swipe actions. They were two, a tappable one without a name around the named row.
+- **Screen reader actions that changed while their menu was open** (swipe items, "Move up" / "Move down"): the one chosen runs, or nothing when it is gone, never the one that took its place. Android no longer stops at 64 of them per element.
 
 ### Other
 

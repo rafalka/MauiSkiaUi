@@ -320,7 +320,7 @@ public class SkUiCoreChip : SkUiCoreButton, ISkUiKeyHandler
     }
 
     /// <inheritdoc />
-    internal override bool OnSemanticsCustomAction(int index)
+    protected override bool OnSemanticsCustomAction(int index)
     {
         if (index != 0 || !EffectiveShowsRemoveButton)
             return false;

@@ -5,7 +5,7 @@ namespace MauiSkiaUiDemo;
 
 /// <summary>
 /// Accessibility playground (P10): a drawn form read by TalkBack / VoiceOver / Narrator (MAUI <c>SemanticProperties</c>,
-/// tappable groups, a scroller, a hosted Entry, a drawn search bar whose clear button is an element, Core nodes), keyboard focus (Tab, Space / Enter, arrows, <c>Focus()</c>),
+/// tappable groups, cards with named actions, a scroller, a hosted Entry, a drawn search bar whose clear button is an element, Core nodes), keyboard focus (Tab, Space / Enter, arrows, <c>Focus()</c>),
 /// the app-wide text prescale (<see cref="SkUiLook.FontScale"/>, on top of the system text size) and the semantics tree the screen readers get, live.
 /// The card's labels and the decoration labels carry <c>AutomationId</c>s that screen readers do not read on their own: with
 /// <see cref="SkUiAccessibility.ExposeAutomationIds"/> on they become id-only elements a UI-test driver finds.
@@ -191,6 +191,11 @@ public sealed class AccessibilityPage : ContentPage
             }
         };
         card.Tapped += (_, _) => _action.Text = "Last action: card activated";
+        // Named actions (1.22): in TalkBack's actions menu and VoiceOver's rotor, besides the card's tap.
+        SkUiAccessibility.SetCustomActions(card, [
+            new("Archive", () => _action.Text = "Last action: card archived"),
+            new("Share", () => _action.Text = "Last action: card shared")
+        ]);
         Add(card);
 
         // Rows in a drawn scroller: screen readers scroll it (TalkBack past the last row, VoiceOver with three fingers).
@@ -244,6 +249,12 @@ public sealed class AccessibilityPage : ContentPage
         var coreButton = new SkUiCoreButton { Text = "Core button", Tag = "core button" };
         coreButton.Tapped += (sender, _) => _action.Text = $"Last action: clicked {((SkUiCoreNode)sender!).Tag}";
         core.Add(coreButton);
+        var coreCard = new SkUiCoreBorder { Padding = 12 }
+            .SetContent(new SkUiCoreLabel { Text = "Order 43, with actions", TextColor = DemoColors.Ink });
+        core.Add(coreCard.SetAccessibilityActions([
+            new("Archive", () => _action.Text = "Last action: Core card archived"),
+            new("Share", () => _action.Text = "Last action: Core card shared")
+        ]).SetAutomationId("CoreCard"));
         Add(new SkUiCoreHost().SetContent(core));
 
         var share = new SkUiImageButton
@@ -336,6 +347,7 @@ public sealed class AccessibilityPage : ContentPage
             if (node.DisplayValue is { } value) builder.Append(" = ").Append(value);
             if (node.Hint is { } hint) builder.Append(" (").Append(hint).Append(')');
             if (node.Actions != SkUiSemanticsActions.None) builder.Append(" [").Append(node.Actions).Append(']');
+            if (node.CustomActions is { } custom) builder.Append(" {").AppendJoin(", ", custom).Append('}');
             if (!node.IsEnabled) builder.Append(" disabled");
             if (node.IsFocused) builder.Append(" *focused*");
             if (node.AutomationId is { } automationId) builder.Append(" #").Append(automationId);
