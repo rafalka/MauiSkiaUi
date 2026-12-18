@@ -8,7 +8,8 @@ namespace MauiSkiaUi;
 /// rules: radio buttons without a <see cref="GroupName"/> are grouped with their siblings in the same parent; radio
 /// buttons with a <see cref="GroupName"/> are grouped with every radio button of that name on the page.
 /// MAUI's <see cref="RadioButtonGroup"/> <c>GroupName</c> / <c>SelectedValue</c> on an <see cref="SkUiLayout"/> name its radio
-/// buttons and bind the group's selected <see cref="Value"/>.
+/// buttons and bind the group's selected <see cref="Value"/>. For the keyboard a group is one tab stop, and the arrow keys
+/// move inside it and check the radio button reached.
 /// <para>
 /// <see cref="Content"/> is shown beside the circle: a string (or any object, as its <c>ToString()</c>) drawn with the
 /// text properties, or a drawn view. <see cref="BorderColor"/>, <see cref="BorderWidth"/> and <see cref="CornerRadius"/>
@@ -17,7 +18,7 @@ namespace MauiSkiaUi;
 /// </para>
 /// </summary>
 [ContentProperty(nameof(Content))]
-public class SkUiRadioButton : SkUiToggleControl, ISkUiFontElement, ISkUiTemplatedContent, ISkUiPadded
+public class SkUiRadioButton : SkUiToggleControl, ISkUiFontElement, ISkUiTemplatedContent, ISkUiPadded, ISkUiRadioButton, ISkUiKeyHandler
 {
     /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
     [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
@@ -438,6 +439,11 @@ public class SkUiRadioButton : SkUiToggleControl, ISkUiFontElement, ISkUiTemplat
 
     /// <summary>A change made by the group (exclusion, selected value): written back like a user change.</summary>
     internal void SetCheckedByGroup(bool value) => CommitState(SkUiCheckStates.FromIsChecked(value));
+
+    SkUiRadioGroupKey? ISkUiRadioButton.RadioGroup => SkUiRadioGroups.KeyOf(this);
+
+    /// <summary>The arrow keys move the focus inside the group and check the radio button reached.</summary>
+    bool ISkUiKeyHandler.OnKeyDown(in SkUiKeyEvent key) => SkUiSemantics.RootOf(this)?.FocusManager.MoveInRadioGroup(this, key, IsRightToLeft) == true;
 
     /// <inheritdoc />
     internal override IEnumerable<ISkUiView> SkiaChildren

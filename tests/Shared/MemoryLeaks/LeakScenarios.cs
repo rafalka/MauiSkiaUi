@@ -85,6 +85,7 @@ public static class LeakScenarios
         new("MovedBetweenSurfaces", Rendering, "A subtree with gestures, a scroller and a native Entry moves between two surfaces and back.", () => new MoveRun()),
         new("TextFieldsEdited", Input, "Drawn entries (a password, a search bar with a long-lived command; a leading label and a trailing image button with a long-lived command), an editor, steppers (on double, a typed decimal one with texts, a typed uint Core one) and numeric entries (a typed int one with split buttons, a Core decimal one with end buttons), with their Core twins: focused (the platform's text input attached), typed in, a word long-pressed (selection handles and the edit menu), tabbed through, the editor scrolled, the steppers and numeric entries stepped, text set by code; closed with a field focused.", () => new TextFieldsRun()),
         new("AccessibleFocused", Input, "Drawn and Core controls with semantic properties, read through a semantics tree that reports changes; focused by Focus() and Tab, activated by Space / Enter and screen-reader actions, a slider stepped; a focused row removed; a button given a long-lived Tag.", () => new AccessibilityRun()),
+        new("CustomActionsPerformed", Input, "Drawn and Core cards that share one long-lived list of screen reader actions with a long-lived command, and one with a list of its own: read through a semantics tree, performed, the shared list and an action's text changed, a card of each layer removed.", () => new CustomActionsRun()),
         new("CoreStatesSwitched", Core, "SkUiCoreStateContainer over a Core list: loading (a spinner running), error (a retry button with a long-lived command, built by a factory) and skeleton (a SkUiCoreShimmer) states switched directly and with the fade, a change rejected while one runs; the shown state replaced and removed, hidden states removed; automatic state change animations (one shared long-lived animation) retargeted while running; closed while one runs.", () => new CoreStatesRun()),
         new("CoreExpanderToggled", Core, "SkUiCoreExpander sections (explicit and lazy content, a button with a long-lived command in the content, a long-lived command on the expander, both directions): expanded and collapsed by header taps, animated and not, reversed mid-animation, content replaced while collapsed; closed mid-collapse.", () => new CoreExpanderRun()),
         new("CoreSheetOpenedAndClosed", Core, "SkUiCoreSheet shown by ShowAsync over its anchor's surface (a Core scrolled list of buttons with a long-lived command inside, a title, an action button with a long-lived command): opened, set to the full detent, the inner list dragged and handed over to the sheet, closed with a result; a sheet the app built shown twice; a dialog and a side sheet closed by Back and dismissed; an SkUiSheet opened over a Core sheet and closed; closed with a Core sheet open mid-motion.", () => new CoreSheetRun()),
@@ -2855,8 +2856,8 @@ public static class LeakScenarios
             if (SkUiSemantics.RootOf(list) is { } root && ((Element)list.GetRealizedView(list.FirstVisibleIndex)!).Parent is ISkUiAccessibleNode host)
             {
                 var owner = root.SemanticsOwner ?? new SkUiSemanticsOwner(root);
-                if (owner.Tree.Find(host) is { } element)
-                    owner.PerformCustom(element.Id, 0);
+                if (owner.Tree.Find(host) is { CustomActions: { } actions } element)
+                    owner.PerformCustom(element.Id, SkUiCustomActionKey.Of(actions, 0));
             }
             await context.SettleAsync();
             await context.HoldAndDragAsync(grid.GetRealizedView(1)!, 0, 60, release: false); // closes with an item lifted
@@ -4662,6 +4663,75 @@ public static class LeakScenarios
     }
 
     // ---- Core -------------------------------------------------------------------------------------------------
+
+    private sealed class CustomActionsRun : LeakScenarioRun
+    {
+        /// <summary>As from a style in the app's resources: must not keep the cards alive.</summary>
+        private static readonly SkUiAccessibilityActions Shared = [new SkUiAccessibilityAction { Text = "Archive", Command = LeakCommands.Shared }];
+        private static readonly System.Collections.ObjectModel.ObservableCollection<SkUiCoreAccessibilityAction> CoreShared =
+            [new SkUiCoreAccessibilityAction { Text = "Archive", Command = LeakCommands.Shared }];
+
+        private readonly List<SkUiBorder> _cards = [];
+        private readonly List<SkUiCoreBorder> _coreCards = [];
+        private SkUiVerticalStackLayout? _stack;
+        private SkUiCoreVerticalStackLayout? _coreStack;
+        private int _invoked;
+        private int _performed;
+
+        public override View Build(LeakScenarioContext context)
+        {
+            _stack = new SkUiVerticalStackLayout { Spacing = 8, Padding = new Thickness(12) };
+            for (var index = 0; index < 3; index++)
+            {
+                var card = new SkUiBorder { HeightRequest = 40, Content = Text($"Card {index}", 13), BindingContext = new object() };
+                SkUiAccessibility.SetCustomActions(card, Shared);
+                _cards.Add(card);
+                _stack.Children.Add(card);
+            }
+            SkUiAccessibility.SetCustomActions(_cards[2], [new SkUiAccessibilityAction("Share", () => _invoked++) { Command = LeakCommands.Shared }]);
+            _coreStack = new SkUiCoreVerticalStackLayout();
+            for (var index = 0; index < 2; index++)
+            {
+                var card = new SkUiCoreBorder();
+                card.SetAccessibilityActions(CoreShared).SetHeight(40);
+                _coreCards.Add(card);
+                _coreStack.Add(card);
+            }
+            _stack.Children.Add(new SkUiCoreHost().SetContent(_coreStack));
+            return Root(_stack);
+        }
+
+        public override async Task InteractAsync(LeakScenarioContext context)
+        {
+            if (SkUiSemantics.RootOf(_cards[0]) is not { } root)
+                return;
+            var owner = root.SemanticsOwner ?? new SkUiSemanticsOwner(root);
+            void PerformAll()
+            {
+                foreach (var node in owner.Tree.Flatten().Where(node => node.CustomActions is not null).ToArray())
+                    if (owner.PerformCustom(node.Id, SkUiCustomActionKey.Of(node.CustomActions, 0)))
+                        _performed++;
+            }
+            PerformAll();
+            Shared[0].Text = "Put away";
+            CoreShared[0].Text = "Put away";
+            Shared.Add(new SkUiAccessibilityAction { Text = "Pin" });
+            PerformAll();
+            await context.SettleAsync();
+            _stack!.Children.Remove(_cards[0]);
+            context.TrackDetached(_cards[0]);
+            _cards.RemoveAt(0);
+            _coreStack!.Remove(_coreCards[0]);
+            context.TrackDetached(_coreCards[0]);
+            _coreCards.RemoveAt(0);
+            Shared.RemoveAt(1);
+            Shared[0].Text = "Archive";
+            CoreShared[0].Text = "Archive";
+            await context.SettleAsync();
+        }
+
+        public override string? CheckInteraction() => (_performed, _invoked) == (10, 2) ? null : $"Expected 10 actions performed and 2 invoked, got {_performed} and {_invoked}.";
+    }
 
     private sealed class AccessibilityRun : LeakScenarioRun
     {

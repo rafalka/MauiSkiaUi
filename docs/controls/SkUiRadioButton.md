@@ -18,11 +18,14 @@ Unchecked radio buttons are written back to their bindable properties, so bindin
 - `SelectedValue` (two-way) is the `Value` of the group's checked radio button. Setting it checks the radio button with an equal `Value`; `null` unchecks the group. A radio button added with a matching `Value` is checked on arrival.
 - As in MAUI, the group goes on a layout: on `SkUiContentView`, `SkUiBorder` or `SkUiScrollView` MAUI throws `ArgumentNullException`; put it on the layout inside.
 
+**Keyboard (1.22).** Up / Left move the focus to the previous radio button of the group and Down / Right to the next (Left / Right swapped right to left), and check it as a tap does. At the ends the focus stays; with Ctrl, Alt or Command, or with one button only, the keys do what they do elsewhere (scroll). Disabled and hidden buttons and ones with `IsTabStop="False"` are passed over. A group is one tab stop: the checked button, else the first (Shift+Tab: the last), and Tab from any button leaves the group. A named group's buttons on another drawn surface of the page are still excluded, but the keys do not reach them.
+
 `SkUiCoreRadioButton` is simpler: it does not group itself (no `GroupName`, `Value` or group layout), so checking it leaves other radio buttons alone. Group them where your composition needs it with the `SkUiCoreRadioButtons` helpers:
 
 ```csharp
 // The radio buttons exclude each other wherever they sit (e.g. each in a row with its label); the callback gets the checked one.
 var group = SkUiCoreRadioButtons.Group([basic, pro, team], radio => viewModel.Plan = plans[radio]);
+// For the keyboard too they are a group: one tab stop, arrow keys inside.
 group.Dispose(); // only to stop grouping while the radio buttons stay; a closed screen is collected with its group
 
 SkUiCoreRadioButtons.Uncheck(basic, pro);                       // these radio buttons
@@ -131,6 +134,7 @@ This is the template of MAUI's docs with only the prefixes changed. The template
 | `BorderWidth` / `CornerRadius` defaults | 0 (MAUI: -1) |
 | `FontAutoScalingEnabled` | As MAUI's: text content follows the system text size unless `False` |
 | Screen readers | A radio button element named by its text content (view content and templates: the text inside them) |
+| Keyboard | Arrow keys move inside the group on every platform, which is one tab stop (MAUI: each platform's own) |
 | Visual states | As MAUI's RadioButton: `Checked` / `Unchecked` (also on the template root), then the common states |
 
 ## Related

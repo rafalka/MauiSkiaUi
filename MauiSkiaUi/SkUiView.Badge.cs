@@ -37,6 +37,7 @@ public partial class SkUiView
     {
         base.OnBindingContextChanged();
         InheritBindingContext(_badge?.Icon);
+        _accessibilityActions?.InheritBindingContext();
     }
 
     void ISkUiBadgeHost.OnBadgeUpdated(bool semantics) => UpdateBadge(semantics, adornment: true);

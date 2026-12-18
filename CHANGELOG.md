@@ -38,6 +38,10 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
   - `check_xaml.py --fix` converts Windows' `RefreshView.RefreshPullDirection`.
 - **Pans with several fingers:** MAUI's `PanGestureRecognizer` runs on drawn views with any `TouchPoints`, and `SkUiPanGestureRecognizer` has `TouchPoints` for `Gestures` and Core nodes. The pan follows the middle of its fingers and completes when the first of them lifts, on every platform.
   - It shares its view with a one-finger pan and a pinch, and a scroller, a pull to refresh or a swipe view around it leaves those fingers to it. See [EventMechanism.md](docs/design/EventMechanism.md#pans-with-several-fingers-122-b10).
+- **Screen reader actions of your own:** `SkUiAccessibility.CustomActions` on any drawn view (XAML, styles, bindings) and `SetAccessibilityActions` on Core nodes offer named actions ("Archive", "Add to cart") in TalkBack's actions menu and VoiceOver's actions rotor. Each `SkUiAccessibilityAction` (Core: `SkUiCoreAccessibilityAction`) has a `Text`, a `Command` with its parameter and `Invoked`; one whose command cannot execute is not offered. Windows has no such actions.
+  - In a list, set them on the item template's root: the item offers them and stays one element.
+  - For your own controls: `SkUiSemanticsInfo.AddCustomAction` and `OnSemanticsCustomAction`, as swipe rows, chips and reorderable items use.
+- **Arrow keys in radio groups:** with keyboard focus on a radio button, Up / Down and Left / Right move to the previous or next button of its group and check it, as on Windows and the web, on both layers (on Core, buttons grouped with `SkUiCoreRadioButtons.Group`). Before, they scrolled the page.
 
 ### Breaking changes
 
@@ -58,6 +62,10 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 - **Buttons with an image, right-to-left:** `Padding` stays on the sides it is set for (`Padding.Left` on the left), as without an image and as on MAUI's Android and iOS buttons, on both layers; adding an icon to a button with uneven padding moved its inset to the other side. The same fixes two controls: a chip with an image and a badge or ×, whose text ran under them, and the icon of a `SkUiSwipeView` item in `Execute` mode, which sat 4 DIPs from the content's edge instead of 20.
 - **Scrolling to an item right after an orientation change:** `ScrollTo`, `ScrollToIndex` and `ScrollToItem` on `SkUiCollectionView`, `SkUiVirtualScrollView` and the virtual stacks (both layers), called before the list was laid out along its new axis, stopped short of the item (or past it with items of different sizes). The scroll now waits for that layout, as it does before the first one, and a newer `ScrollTo(x, y)` or `AnimateScrollTo` on the scroll view, the wheel or a drag cancels a scroll that waits.
 - **Picker lists with check boxes, right-to-left:** a row's text, and "Select all", sits 12 DIPs from its check box as in left-to-right. The row's end padding was added between them and missing at the other edge.
+- **TalkBack stops at plain drawn text** (labels, headings, described images, progress with a value, disabled controls), by touch and by swiping. It took them as part of the surface: touching one focused the whole surface, and swiping went past them.
+- **Before Android 11, TalkBack reads the value of every control**, not only a slider's: which segment or tab is selected and its place, whether an expander is open.
+- **Swipe rows in lists with selection or item taps** are one element for screen readers: the item, with its text, its tap and the swipe actions. They were two, a tappable one without a name around the named row.
+- **Screen reader actions that changed while their menu was open** (swipe items, "Move up" / "Move down"): the one chosen runs, or nothing when it is gone, never the one that took its place. Android no longer stops at 64 of them per element.
 
 ### Other
 
@@ -66,6 +74,7 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 - **Tab view badges use the badge drawing:** they take the scheme's `BadgeBackground` / `BadgeForeground` and a look's `BadgePainter` and badge sizes, instead of white on the scheme's `Error`. With the built-in schemes only dark Material and Windows change: dark text on their pale red. A look's `BadgePainter` now shapes chips' badges as well.
 - **Numeric entries, mouse:** the click that focuses a numeric entry now selects the whole number, as a tap and Tab do, and the next click places the caret; a press and drag still selects digits. It used to place the caret at once; `SelectsAllOnFocus="False"` brings that back (and turns the selecting off for a tap and Tab too).
 - **Dependencies:** SkiaSharp 4.159.0 (was 4.158.0), HarfBuzzSharp 15.0.0.100 (was 15.0.0).
+- **Tab stops once per radio group**, at the checked button, and then leaves the group; each radio button was a stop. With none checked, Tab enters at the first button and Shift+Tab at the last.
 
 ## 1.21.0
 

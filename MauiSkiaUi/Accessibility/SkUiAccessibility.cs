@@ -106,6 +106,36 @@ public static class SkUiAccessibility
     /// <summary>Sets the view's <see cref="UpdatesFrequentlyProperty"/>.</summary>
     public static void SetUpdatesFrequently(BindableObject view, bool value) => view.SetValue(UpdatesFrequentlyProperty, value);
 
+    /// <summary>
+    /// Attached: named actions a screen reader offers on a drawn view besides its tap ("Archive", "Add to cart"), in TalkBack's
+    /// actions menu and VoiceOver's actions rotor, after those the control offers itself (a chip's "Remove"). For what sighted users
+    /// reach by a gesture, a menu or a small button. A view with actions is an element, read with the texts inside it; a list
+    /// item's root gives its actions to the item's element. Nothing on Windows: UI Automation has no such actions. Core nodes:
+    /// <see cref="SkUiCoreNode.AccessibilityActions"/>; controls of your own: <see cref="SkUiSemanticsInfo.AddCustomAction"/>.
+    /// </summary>
+    /// <remarks>
+    /// The list is created when first read, so XAML adds to it. A list shared by several views (a style) works, also with a
+    /// parameter bound to the view's item: the context of the view acted on counts, and
+    /// <see cref="SkUiAccessibilityActionInvokedEventArgs.Element"/> tells the view. A <c>Text</c> or a <c>CanExecute</c> that
+    /// differs per view needs a list per view (in the template).
+    /// </remarks>
+    public static readonly BindableProperty CustomActionsProperty = BindableProperty.CreateAttached("CustomActions", typeof(IList<SkUiAccessibilityAction>),
+        BindableDeclaringType, null,
+        propertyChanged: static (view, _, value) => (view as SkUiView)?.SetAccessibilityActions((IList<SkUiAccessibilityAction>?)value),
+        defaultValueCreator: static view =>
+        {
+            // Raises no change: observed here.
+            var actions = new SkUiAccessibilityActions();
+            (view as SkUiView)?.SetAccessibilityActions(actions);
+            return actions;
+        });
+
+    /// <summary>The view's <see cref="CustomActionsProperty"/> (an empty list to add to, unless <c>null</c> was set).</summary>
+    public static IList<SkUiAccessibilityAction>? GetCustomActions(BindableObject view) => (IList<SkUiAccessibilityAction>?)view.GetValue(CustomActionsProperty);
+
+    /// <summary>Sets the view's <see cref="CustomActionsProperty"/>; <c>null</c>: none.</summary>
+    public static void SetCustomActions(BindableObject view, IList<SkUiAccessibilityAction>? value) => view.SetValue(CustomActionsProperty, value);
+
     /// <summary>How long a live region's changes are gathered before the last text is read (300 ms).</summary>
     public static TimeSpan LiveRegionDelay => SkUiSemanticsOwner.LiveRegionDelay;
 

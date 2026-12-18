@@ -8,9 +8,17 @@ namespace MauiSkiaUi.Core;
 /// <see cref="SkUiCoreRadioButtons.Group"/>, or uncheck them with <see cref="SkUiCoreRadioButtons.Uncheck"/> /
 /// <see cref="SkUiCoreRadioButtons.UncheckRadioButtons"/>.
 /// </summary>
-public class SkUiCoreRadioButton : SkUiCoreToggleControl
+public class SkUiCoreRadioButton : SkUiCoreToggleControl, ISkUiRadioButton, ISkUiKeyHandler
 {
     private Color? _color;
+
+    /// <summary>The <see cref="SkUiCoreRadioButtons.Group"/> it is in, the latest one (its subscription sets and clears it); <c>null</c>: none.</summary>
+    internal object? Group { get; set; }
+
+    SkUiRadioGroupKey? ISkUiRadioButton.RadioGroup => Group is { } group ? new SkUiRadioGroupKey(group, null) : null;
+
+    /// <summary>The arrow keys move the focus inside the group and check the radio button reached.</summary>
+    bool ISkUiKeyHandler.OnKeyDown(in SkUiKeyEvent key) => SkUiSemantics.RootOf(this)?.FocusManager.MoveInRadioGroup(this, key, IsRightToLeft) == true;
 
     /// <summary>Ring/dot color while checked.</summary>
     public Color Color

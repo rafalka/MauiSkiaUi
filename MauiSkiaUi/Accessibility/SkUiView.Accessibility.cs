@@ -8,6 +8,7 @@ public partial class SkUiView : ISkUiAccessibleNode
 {
     private SkUiFocusManager? _focusManager;
     private bool _focusRingVisible;
+    private SkUiAccessibilityActionSet<SkUiAccessibilityAction>? _accessibilityActions; // most views have none
 
     /// <summary>Creates a drawn view.</summary>
     public SkUiView()
@@ -118,6 +119,14 @@ public partial class SkUiView : ISkUiAccessibleNode
     /// <summary>Sets the value of a range element (TalkBack's and Narrator's set-value); returns whether it was done.</summary>
     protected virtual bool OnSemanticsSetValue(double value) => false;
 
+    /// <summary>
+    /// A screen reader's user chose a named action (<see cref="SkUiSemanticsInfo.AddCustomAction"/>): <paramref name="index"/> is its
+    /// index among those the last <see cref="OnPopulateSemantics"/> offered. Check that it can still run, and call
+    /// <see cref="InvalidateSemantics"/> whenever the actions offered change without a redraw. Returns whether it was done. Not
+    /// called for the app's own actions (<see cref="SkUiAccessibility.CustomActionsProperty"/>).
+    /// </summary>
+    protected virtual bool OnSemanticsCustomAction(int index) => false;
+
     /// <summary>Performs an action on a part the control reported (<see cref="SkUiSemanticsInfo.AddPart"/>): a clear button.</summary>
     internal virtual bool OnSemanticsPartAction(int part, SkUiSemanticsActions action) => false;
 
@@ -192,16 +201,22 @@ public partial class SkUiView : ISkUiAccessibleNode
         info.AutomationId = AutomationId;
         if (_badge is not null && DrawsBadge)
             info.Badge = _badge.SemanticText;
+        _accessibilityActions?.Populate(info);
+    }
+
+    /// <summary>The view's <see cref="SkUiAccessibility.CustomActionsProperty"/> is <paramref name="actions"/> now.</summary>
+    internal void SetAccessibilityActions(IList<SkUiAccessibilityAction>? actions)
+    {
+        if (actions is not null || _accessibilityActions is not null)
+            (_accessibilityActions ??= new SkUiAccessibilityActionSet<SkUiAccessibilityAction>(this)).SetActions(actions);
     }
 
     bool ISkUiAccessibleNode.PerformSemanticsAction(SkUiSemanticsActions action) => IsVisualStateEnabled && OnSemanticsAction(action);
 
     bool ISkUiAccessibleNode.SetSemanticsValue(double value) => IsVisualStateEnabled && OnSemanticsSetValue(value);
 
-    bool ISkUiAccessibleNode.PerformSemanticsCustomAction(int index) => IsVisualStateEnabled && OnSemanticsCustomAction(index);
-
-    /// <summary>A screen reader performs the named action at <paramref name="index"/> that <see cref="OnPopulateSemantics"/> offered (<see cref="SkUiSemanticsInfo.CustomActions"/>).</summary>
-    internal virtual bool OnSemanticsCustomAction(int index) => false;
+    bool ISkUiAccessibleNode.PerformSemanticsCustomAction(int index) => IsVisualStateEnabled
+        && (_accessibilityActions is { } actions && actions.Contains(index) ? actions.Perform(index) : OnSemanticsCustomAction(index));
 
     bool ISkUiAccessibleNode.PerformSemanticsPartAction(int part, SkUiSemanticsActions action) => IsVisualStateEnabled && OnSemanticsPartAction(part, action);
 

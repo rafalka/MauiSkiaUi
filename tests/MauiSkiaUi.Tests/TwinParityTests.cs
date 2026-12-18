@@ -154,6 +154,7 @@ public partial class TwinParityTests
             "SkUiView.ExcludedWithChildren",
             "SkUiView.LiveRegion",
             "SkUiView.UpdatesFrequently",
+            "SkUiView.AccessibilityActions",
             "SkUiView.ToolTip",
             "SkUiSegment.SemanticDescription",
             "SkUiTabItem.SemanticDescription",

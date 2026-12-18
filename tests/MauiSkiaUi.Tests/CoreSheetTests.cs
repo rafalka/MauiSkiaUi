@@ -232,6 +232,7 @@ public class CoreSheetTests
         var pane = Assert.Single(tree.Panes);
         Assert.Equal(new SkUiSemanticsPane("Breaks", IsModal: true, SkUiStrings.Current.SheetPaneText, HasTitle: true), pane.Pane);
         Assert.True(tree.HasModalPane);
+        Assert.False(pane.IsReadingStop); // its title is read as it appears; its elements are the stops
         Assert.DoesNotContain(tree.Flatten(), node => node.Label == "Page");
         Assert.Contains(tree.Flatten(), node => node.Label == "Inside");
         Assert.True(root.FocusManager.KeyDown(SkUiKey.Tab));
