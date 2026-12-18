@@ -10,7 +10,7 @@ internal static class MarkdownDemoDocument
 
     internal const string Text = "# Heading 1\n\n## Heading 2\n\n### Heading 3\n\n#### Heading 4\n\n##### Heading 5\n\n###### Heading 6\n\n"
         + "Plain text with **bold**, *italic*, ***both***, ~~strikethrough~~, ==highlight==, ++inserted++, H~2~O, x^2^ and `inline code`. A soft\nbreak and a hard  \nbreak. Emoji: :smile: :rocket:. Raw <b>HTML</b> shows as text.\n\n"
-        + "Links: [a link](https://example.com), <https://example.com/autolink>, https://example.com/bare and <someone@example.com>.\n\n"
+        + "Links: [a link](https://example.com), [one in **two** styles](https://example.com/styles), <https://example.com/autolink>, https://example.com/bare and <someone@example.com>.\n\n"
         + "---\n\n"
         + "> A quote with a [link](https://example.com).\n>\n> > And one inside it.\n\n"
         + "> [!NOTE]\n> A note.\n\n> [!TIP]\n> A tip.\n\n> [!IMPORTANT]\n> Something important.\n\n> [!WARNING]\n> A warning.\n\n> [!CAUTION]\n> A caution.\n\n"

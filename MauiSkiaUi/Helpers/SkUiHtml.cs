@@ -109,6 +109,7 @@ public static class SkUiHtml
             if (style.FontSize is not null || style.SizeScale != 1) span.FontSize = style.Size(fontSize);
             if (style.FontFamily is { } family) span.FontFamily = family;
             if (style.BaselineShift != 0) SkUiSpan.SetBaselineShift(span, style.BaselineShift);
+            if (style.Href is not null) SkUiSpan.SetLinkTarget(span, style.Href);
             if (style.Href is { } href && linkTapped is not null)
                 span.GestureRecognizers.Add(new TapGestureRecognizer { Command = new Command(() => linkTapped(href)) });
             formatted.Spans.Add(span);
@@ -133,7 +134,8 @@ public static class SkUiHtml
                 .SetFontAttributes(style.SetsAttributes ? style.FontAttributes : null)
                 .SetTextDecorations(style.SetsDecorations ? style.Decorations : null)
                 .SetFontSize(style.FontSize is not null || style.SizeScale != 1 ? style.Size(fontSize) : null)
-                .SetBaselineShift(style.BaselineShift);
+                .SetBaselineShift(style.BaselineShift)
+                .SetLinkTarget(style.Href);
             if (style.Href is { } href && linkTapped is not null)
                 span.Tapped += (_, _) => linkTapped(href);
             spans.Add(span);
