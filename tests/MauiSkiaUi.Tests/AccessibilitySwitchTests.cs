@@ -45,6 +45,25 @@ public sealed class AccessibilitySwitchTests : IDisposable
     }
 
     [Fact]
+    public void AppWideSwitchStopsTheArrowKeysInARadioGroup()
+    {
+        var a = new SkUiRadioButton { Value = "a" };
+        var b = new SkUiRadioButton { Value = "b" };
+        var root = Stack(a, b);
+        a.Focus();
+
+        SkUiAccessibility.IsEnabled = false;
+        Assert.False(root.FocusManager.KeyDown(SkUiKey.Down));
+        Assert.False(a.IsChecked);
+        Assert.False(b.IsChecked);
+
+        SkUiAccessibility.IsEnabled = true;
+        a.Focus();
+        Assert.True(root.FocusManager.KeyDown(SkUiKey.Down));
+        Assert.True(b.IsChecked);
+    }
+
+    [Fact]
     public void ViewSwitchHidesItsSubtreeFromScreenReadersAndKeyboard()
     {
         var inside = new SkUiButton { Text = "Inside" };
