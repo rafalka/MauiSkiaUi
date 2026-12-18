@@ -568,6 +568,38 @@ internal sealed class SkUiFocusManager(SkUiView root)
         return first is not null && Focus(first);
     }
 
+    /// <summary>
+    /// <see cref="FocusFirst"/> while the screen reader is sent to another element (an opened sheet's title): a reader that follows
+    /// keyboard focus must not come after it (<see cref="IsQuiet"/>).
+    /// </summary>
+    public bool FocusFirstQuietly()
+    {
+        _focusesQuietly = true;
+        try
+        {
+            return FocusFirst();
+        }
+        finally
+        {
+            _focusesQuietly = false;
+        }
+    }
+
+    private bool _focusesQuietly;
+
+    /// <summary>
+    /// Whether a focus change made now is one the screen reader is not to follow: in <see cref="FocusFirstQuietly"/>, and while a modal
+    /// sheet with a title opens (the reader goes to the title as it is open). Android's bridge sends no focus event then: TalkBack acts
+    /// on one up to some 200 ms later, after it was sent elsewhere, and moves to the focused node.
+    /// </summary>
+    public bool IsQuiet => _focusesQuietly || root.ModalPane is ISkUiSheetPane { SheetController.IsOpeningToTitle: true };
+
+    /// <summary>
+    /// Whether the reader was sent elsewhere as the focused node took focus, or was focused again, quietly: focusing it once more (a Core
+    /// node's <c>Focus()</c>, Tab coming round to it) reports it then. MAUI's <c>Focus()</c> does nothing on a view that has focus.
+    /// </summary>
+    public bool IsFocusQuiet { get; private set; }
+
     /// <summary>The focusable nodes in tab order (tests, diagnostics).</summary>
     internal IReadOnlyList<ISkUiAccessibleNode> GetTabOrder()
     {
@@ -611,9 +643,19 @@ internal sealed class SkUiFocusManager(SkUiView root)
         if (ReferenceEquals(previous, node))
         {
             SetRingVisible(ring && node is not null);
+            if (IsQuiet)
+            {
+                IsFocusQuiet = node is not null; // not reported: the event is what the reader would follow
+            }
+            else if (IsFocusQuiet)
+            {
+                IsFocusQuiet = false;
+                FocusChanged?.Invoke(node);
+            }
             return;
         }
         _focused = node;
+        IsFocusQuiet = IsQuiet && node is not null;
         _ringVisible = ring && node is not null;
         if (node is not null && previous is null)
             Holders.Add(new WeakReference<SkUiFocusManager>(this));

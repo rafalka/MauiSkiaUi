@@ -195,7 +195,11 @@ public partial class SkUiCoreSheet
             if (ReferenceEquals(_content, content))
                 return;
             if (content is not null)
-                _column.Add(content, 1, 0); // throws when it has a parent: before the old content leaves
+            {
+                // Throws when it has a parent: before the old content leaves.
+                _column.Insert(ContentIndex, content);
+                _column.SetPlacement(content, 1, 0);
+            }
             if (_content is not null)
                 _column.Remove(_content);
             _content = content;
@@ -268,6 +272,12 @@ public partial class SkUiCoreSheet
             _owner.Sheet.OnGeometryChanged();
         }
 
+        /// <summary>
+        /// Where the content goes in the column. Its children stay in reading order (header, content, actions) whatever order the
+        /// properties are set in: screen readers and Tab follow it, and later ones are painted over earlier ones.
+        /// </summary>
+        private int ContentIndex => _header is null ? 0 : 1;
+
         private SkUiCoreVerticalStackLayout Header
         {
             get
@@ -275,7 +285,7 @@ public partial class SkUiCoreSheet
                 if (_header is not null)
                     return _header;
                 _header = new SkUiCoreVerticalStackLayout();
-                _column.Add(_header, 0, 0);
+                _column.Insert(0, _header); // row 0
                 return _header;
             }
         }

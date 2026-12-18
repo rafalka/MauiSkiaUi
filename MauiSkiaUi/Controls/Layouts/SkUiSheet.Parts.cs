@@ -188,7 +188,7 @@ public partial class SkUiSheet
             if (content is not null)
             {
                 Grid.SetRow(content, 1);
-                _column.Children.Add((ISkUiView)content);
+                _column.Children.Insert(ContentIndex, (ISkUiView)content);
             }
             _owner.OnGeometryChanged();
         }
@@ -251,6 +251,12 @@ public partial class SkUiSheet
             _owner.OnGeometryChanged();
         }
 
+        /// <summary>
+        /// Where the content goes in the column. Its children stay in reading order (header, content, actions) whatever order the
+        /// properties are set in: screen readers and Tab follow it, and later ones are painted over earlier ones.
+        /// </summary>
+        private int ContentIndex => _header is null ? 0 : 1;
+
         private SkUiVerticalStackLayout Header
         {
             get
@@ -259,7 +265,7 @@ public partial class SkUiSheet
                     return _header;
                 _header = new SkUiVerticalStackLayout();
                 Grid.SetRow(_header, 0);
-                _column.Children.Add(_header);
+                _column.Children.Insert(0, _header);
                 return _header;
             }
         }
