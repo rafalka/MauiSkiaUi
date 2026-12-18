@@ -36,6 +36,7 @@ public static class SkUiCoreRadioButtons
     /// Makes <paramref name="buttons"/> exclude each other, wherever they are in the tree: when one is checked (by a tap,
     /// code or a binding), the others are unchecked, then <paramref name="onChecked"/> runs with it. If several are checked
     /// already, the last of them in <paramref name="buttons"/> stays checked (without calling <paramref name="onChecked"/>).
+    /// For the keyboard the group is one tab stop, and the arrow keys move inside it and check the radio button reached.
     /// Dispose the result to stop (it removes the handlers; disposing twice does nothing).
     /// </summary>
     /// <remarks>
@@ -67,7 +68,10 @@ public static class SkUiCoreRadioButtons
             if (Array.FindLast(members, member => member.IsChecked) is { } selected)
                 UncheckOthers(selected);
             foreach (var member in members)
+            {
                 member.CheckedChanged += OnCheckedChanged;
+                member.Group = this;
+            }
         }
 
         private void OnCheckedChanged(object? sender, CheckedChangedEventArgs args)
@@ -91,7 +95,11 @@ public static class SkUiCoreRadioButtons
                 return;
             _disposed = true;
             foreach (var member in _members)
+            {
                 member.CheckedChanged -= OnCheckedChanged;
+                if (ReferenceEquals(member.Group, this)) // else grouped again since
+                    member.Group = null;
+            }
         }
     }
 }

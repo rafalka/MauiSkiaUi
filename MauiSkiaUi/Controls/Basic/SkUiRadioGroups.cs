@@ -70,8 +70,7 @@ internal static class SkUiRadioGroups
             }
             return;
         }
-        Element? root = PageOf(radio) ?? FindController(radio, groupName)?.Layout ?? radio.Parent;
-        if (root is null)
+        if (ScopeOf(radio, groupName) is not { } root)
             return;
         foreach (var other in RadioButtons(root))
         {
@@ -79,6 +78,18 @@ internal static class SkUiRadioGroups
                 other.SetCheckedByGroup(false);
         }
     }
+
+    /// <summary>The group <paramref name="radio"/> is in, by the scopes of <see cref="UncheckOthersInScope"/> (keyboard moves); <c>null</c>: none.</summary>
+    internal static SkUiRadioGroupKey? KeyOf(SkUiRadioButton radio)
+    {
+        var name = radio.GroupName;
+        if (string.IsNullOrEmpty(name))
+            return radio.Parent is { } parent ? new SkUiRadioGroupKey(parent, null) : null;
+        return ScopeOf(radio, name) is { } scope ? new SkUiRadioGroupKey(scope, name) : null;
+    }
+
+    /// <summary>What a named group spans: the page, else the grouping layout, else the parent.</summary>
+    private static Element? ScopeOf(SkUiRadioButton radio, string groupName) => PageOf(radio) ?? FindController(radio, groupName)?.Layout ?? radio.Parent;
 
     private static Page? PageOf(Element element)
     {

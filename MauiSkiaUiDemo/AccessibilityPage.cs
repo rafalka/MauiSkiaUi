@@ -249,6 +249,19 @@ public sealed class AccessibilityPage : ContentPage
         var coreButton = new SkUiCoreButton { Text = "Core button", Tag = "core button" };
         coreButton.Tapped += (sender, _) => _action.Text = $"Last action: clicked {((SkUiCoreNode)sender!).Tag}";
         core.Add(coreButton);
+        // Grouped Core radio buttons: one tab stop, the arrow keys move inside the group.
+        var times = new SkUiCoreHorizontalStackLayout { Spacing = 12 };
+        var timeButtons = new[] { "Morning", "Noon", "Evening" }.Select(time =>
+        {
+            var button = new SkUiCoreRadioButton();
+            button.SetSemanticDescription(time).SetAutomationId("Core" + time);
+            times.Add(button);
+            times.Add(new SkUiCoreLabel { Text = time, TextColor = DemoColors.Ink, VerticalAlignment = LayoutAlignment.Center }
+                .SetIsInAccessibleTree(false)); // the button says it
+            return button;
+        }).ToArray();
+        SkUiCoreRadioButtons.Group(timeButtons, button => _action.Text = $"Last action: {button.SemanticDescription} chosen");
+        core.Add(times);
         var coreCard = new SkUiCoreBorder { Padding = 12 }
             .SetContent(new SkUiCoreLabel { Text = "Order 43, with actions", TextColor = DemoColors.Ink });
         core.Add(coreCard.SetAccessibilityActions([

@@ -41,6 +41,7 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 - **Screen reader actions of your own:** `SkUiAccessibility.CustomActions` on any drawn view (XAML, styles, bindings) and `SetAccessibilityActions` on Core nodes offer named actions ("Archive", "Add to cart") in TalkBack's actions menu and VoiceOver's actions rotor. Each `SkUiAccessibilityAction` (Core: `SkUiCoreAccessibilityAction`) has a `Text`, a `Command` with its parameter and `Invoked`; one whose command cannot execute is not offered. Windows has no such actions.
   - In a list, set them on the item template's root: the item offers them and stays one element.
   - For your own controls: `SkUiSemanticsInfo.AddCustomAction` and `OnSemanticsCustomAction`, as swipe rows, chips and reorderable items use.
+- **Arrow keys in radio groups:** with keyboard focus on a radio button, Up / Down and Left / Right move to the previous or next button of its group and check it, as on Windows and the web, on both layers (on Core, buttons grouped with `SkUiCoreRadioButtons.Group`). Before, they scrolled the page.
 
 ### Breaking changes
 
@@ -71,6 +72,7 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 - **Tab view badges use the badge drawing:** they take the scheme's `BadgeBackground` / `BadgeForeground` and a look's `BadgePainter` and badge sizes, instead of white on the scheme's `Error`. With the built-in schemes only dark Material and Windows change: dark text on their pale red. A look's `BadgePainter` now shapes chips' badges as well.
 - **Numeric entries, mouse:** the click that focuses a numeric entry now selects the whole number, as a tap and Tab do, and the next click places the caret; a press and drag still selects digits. It used to place the caret at once; `SelectsAllOnFocus="False"` brings that back (and turns the selecting off for a tap and Tab too).
 - **Dependencies:** SkiaSharp 4.159.0 (was 4.158.0), HarfBuzzSharp 15.0.0.100 (was 15.0.0).
+- **Tab stops once per radio group**, at the checked button, and then leaves the group; each radio button was a stop. With none checked, Tab enters at the first button and Shift+Tab at the last.
 
 ## 1.21.0
 
