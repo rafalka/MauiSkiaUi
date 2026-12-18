@@ -67,6 +67,59 @@ public class CustomActionTests
     private static bool PerformShown(SkUiSemanticsOwner owner, SkUiSemanticsNode shown, int index) =>
         owner.PerformCustom(shown.Id, SkUiCustomActionKey.Of(shown.CustomActions, index));
 
+    /// <summary>The semantics belong to the UI thread; commands and view models may report from any (pull request 228).</summary>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void ChangesFromABackgroundThreadWaitForTheUiThread(bool core, bool builtWithoutDispatcher)
+    {
+        // Built on a background thread there is no dispatcher yet: the first read of the tree, on the UI thread, finds it.
+        using var early = builtWithoutDispatcher ? null : SkUiTestHelpers.UseUiThreadDispatcher();
+        var command = new TestCommand(static _ => { });
+        SkUiView root;
+        Action rename, add;
+        if (core)
+        {
+            var action = new SkUiCoreAccessibilityAction().SetText(Archive).SetCommand(command);
+            var list = new ObservableCollection<SkUiCoreAccessibilityAction> { action };
+            root = new SkUiCoreHost().SetContent(new SkUiCoreLabel().SetText("Order 42").SetWidth(80).SetHeight(20).SetAccessibilityActions(list));
+            rename = () => action.SetText(Share);
+            add = () => list.Add(new SkUiCoreAccessibilityAction().SetText(Delete));
+        }
+        else
+        {
+            var action = new SkUiAccessibilityAction().SetText(Archive).SetCommand(command);
+            var list = new ObservableCollection<SkUiAccessibilityAction> { action };
+            var label = Label("Order 42");
+            SkUiAccessibility.SetCustomActions(label, list);
+            root = label;
+            rename = () => action.SetText(Share);
+            add = () => list.Add(new SkUiAccessibilityAction().SetText(Delete));
+        }
+        using var late = builtWithoutDispatcher ? SkUiTestHelpers.UseUiThreadDispatcher() : null;
+        var owner = Owner(root);
+        Assert.Equal([Archive], Offered(owner));
+
+        Check(() => command.IsEnabled = false, []);
+        Check(() => command.IsEnabled = true, [Archive]);
+        Check(rename, [Share]);
+        Check(add, [Share, Delete]);
+
+        void Check(Action change, string[] expected)
+        {
+            var before = owner.Tree;
+            var thread = new Thread(() => change());
+            thread.Start();
+            thread.Join();
+            Assert.Same(before, owner.Tree); // nothing touched it off the UI thread
+            Assert.True(TestDispatcherProvider.HasDispatched);
+            TestDispatcherProvider.RunDispatched();
+            Assert.Equal(expected, Offered(owner));
+        }
+    }
+
     [Fact]
     public void APlainLayoutWithActionsIsOneElementReadWithItsTexts()
     {

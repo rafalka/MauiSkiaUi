@@ -2,6 +2,7 @@ using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Windows.Input;
 using MauiSkiaUi.Rendering;
+using Microsoft.Maui.Dispatching;
 
 namespace MauiSkiaUi;
 
@@ -40,6 +41,11 @@ internal sealed class SkUiAccessibilityActionSet<TAction>(ISkUiRenderable owner)
     private readonly List<TAction> _offered = [];
     /// <summary>How many actions of the control itself came before them.</summary>
     private int _ownCount;
+    /// <summary>
+    /// The owner's UI thread: lists, actions and commands may report changes from any thread. <c>null</c>: headless, or
+    /// the owner was built off the UI thread and has not been read yet.
+    /// </summary>
+    private IDispatcher? _dispatcher;
 
     /// <summary>The app's list; <c>null</c>: none.</summary>
     public IList<TAction>? Actions { get; private set; }
@@ -50,10 +56,11 @@ internal sealed class SkUiAccessibilityActionSet<TAction>(ISkUiRenderable owner)
         if (ReferenceEquals(Actions, actions))
             return;
         Actions = actions;
+        _dispatcher ??= Dispatcher.GetForCurrentThread();
         (_listListener ??= new(this, static (set, change) =>
         {
             if (change.Kind == SkUiChangeKind.Collection)
-                set.OnListChanged();
+                set.OnUiThread(set.OnListChanged);
         })).Listen(actions as INotifyCollectionChanged);
         OnListChanged();
     }
@@ -80,14 +87,24 @@ internal sealed class SkUiAccessibilityActionSet<TAction>(ISkUiRenderable owner)
             _actionListeners[index].Listen(null);
         }
         InheritBindingContext(); // after the releases: an action that only moved has it back
-        SkUiSemantics.Invalidate(owner);
+        InvalidateSemantics();
     }
 
     private void OnActionChanged(in SkUiChange change)
     {
         if (change.PropertyName is nameof(ISkUiAccessibilityAction.Text) or nameof(ISkUiAccessibilityAction.Command)
             or nameof(ISkUiAccessibilityAction.CommandParameter) or SkUiAccessibilityActionSet.CanExecuteName)
-            SkUiSemantics.Invalidate(owner);
+            OnUiThread(InvalidateSemantics);
+    }
+
+    private void InvalidateSemantics() => SkUiSemantics.Invalidate(owner);
+
+    private void OnUiThread(Action action)
+    {
+        if (_dispatcher is { IsDispatchRequired: true } dispatcher)
+            dispatcher.Dispatch(action);
+        else
+            action();
     }
 
     /// <summary>The actions bind against the view's context (Core nodes have none).</summary>
@@ -109,6 +126,7 @@ internal sealed class SkUiAccessibilityActionSet<TAction>(ISkUiRenderable owner)
     /// <summary>Offers the actions after those the control itself put into <paramref name="info"/>.</summary>
     public void Populate(SkUiSemanticsInfo info)
     {
+        _dispatcher ??= Dispatcher.GetForCurrentThread(); // the tree is read on the UI thread
         _offered.Clear();
         _ownCount = info.CustomActions?.Count ?? 0;
         if (Actions is not { } actions)
