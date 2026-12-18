@@ -3,7 +3,10 @@ using Xunit;
 
 namespace MauiSkiaUi.Tests;
 
-/// <summary>Radio groups by keyboard (1.22 C2): the arrow keys move inside a group and check, and a group is one tab stop, on both layers.</summary>
+/// <summary>
+/// Radio groups by keyboard (1.22 C2): the arrow keys move inside a group and check, and a group is one tab stop, on both layers.
+/// With accessibility off, which is process-wide: <see cref="AccessibilitySwitchTests"/>.
+/// </summary>
 [Collection(RuntimeXamlCollection.Name)]
 public class RadioGroupKeyboardTests
 {
@@ -325,23 +328,5 @@ public class RadioGroupKeyboardTests
         for (var count = focus.GetTabOrder().Count; count > 1; count--)
             focus.KeyDown(SkUiKey.Tab);
         Assert.True(a.IsFocused); // round, past whatever else the sheet has
-    }
-
-    [Fact]
-    public void NothingMovesWhileAccessibilityIsOff()
-    {
-        SkUiRadioButton a = Radio("a"), b = Radio("b");
-        var focus = Arrange(Stack(a, b));
-        a.Focus();
-        try
-        {
-            SkUiAccessibility.IsEnabled = false;
-            Assert.False(focus.KeyDown(SkUiKey.Down));
-            Assert.Null(Checked(a, b));
-        }
-        finally
-        {
-            SkUiAccessibility.IsEnabled = true;
-        }
     }
 }
