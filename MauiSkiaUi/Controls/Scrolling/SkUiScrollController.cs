@@ -790,6 +790,10 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
         StopMotion();
         DropPendingTarget();
         ClearOverscroll();
+        // Already there (a focused field kept above the keyboard each time its frame changes): no motion, which a press would
+        // stop and take, losing the tap on what is under the finger.
+        if (animated && IsAt(x, y))
+            animated = false;
         if (!animated)
         {
             // Before SetOffset: the offset change can lay items out, whose scroll anchoring moves the offset again.
@@ -1846,6 +1850,10 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
         SkUiSemantics.Invalidate(owner);
         return true;
     }
+
+    /// <summary>Whether the content rests at the offset (within the axes' ranges) already; never for a non-finite one.</summary>
+    private bool IsAt(double x, double y) =>
+        Math.Abs(Math.Clamp(x, 0, MaxX) - X) <= SettleTolerance && Math.Abs(Math.Clamp(y, 0, MaxY) - Y) <= SettleTolerance;
 
     /// <summary>Throws with the name of the first non-finite offset so call sites can see which argument failed.</summary>
     private static void EnsureFinite(double horizontalOffset, double verticalOffset)

@@ -51,6 +51,7 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 
 ### Fixes
 
+- **A tap right after an animated scroll to where the content already is** reaches what is under the finger. Such a scroll ran a 300 ms motion anyway, and a press during it only stopped the motion. `ScrollToAsync(..., animated: true)` to the current offset now completes at once. The focused field's reveal hit this each time the keyboard's frame changed, so on iPad a tap that made the keyboard swap its shortcut bar for the full keyboard was lost about half the time.
 - **Scroll views whose content gets shorter during a bounce at its end** come to rest at the new end. They stopped part way, with a gap past the content, until the next drag.
 - **Toolkit popups when the app cancels their closing:** a popup of `SkUiToolkitPopupPresenter` whose close the app cancels (`Window.ModalPopping`, `Shell.Navigating`) stays open, as the toolkit reports it since 16.0.0, without an unobserved exception.
 - **Text fields with a look of their own (`Look` on the field or a parent):** presses, the caret and the input method now use that look's font size and padding instead of the app's, so a tap finds the character under it. An autocomplete's suggestions have that font size too.
