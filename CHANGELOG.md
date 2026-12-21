@@ -13,6 +13,10 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 
 ## Unreleased
 
+### Fixes
+
+- **Android GPU surfaces free their GL objects:** a GPU surface gives its GL buffers, textures and programs back when it goes away (its page closes, or the app goes to the background), so page visits no longer leave memory behind in the native heap on drivers that keep client-side copies, such as the emulator's: about 700 KB per visit of a page with three GPU roots, up to a few MB on larger pages (#235). Skia releases them while the surface's GL context is still current, instead of only abandoning the context. The device tests check it (`GpuSurfaceRelease`).
+
 ## 1.22.0-Prerelease01
 
 ### New features

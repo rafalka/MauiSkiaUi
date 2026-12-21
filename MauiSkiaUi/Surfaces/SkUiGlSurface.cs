@@ -147,6 +147,29 @@ internal sealed class SkUiGlTextureView : GLTextureView
             OnSurfaceChanged(gl, width, height);
         }
 
+        /// <summary>
+        /// The surface goes away (the view left the window, or the app went to the background): Skia deletes its GL
+        /// objects while this thread's context is still current. The base disposes the <see cref="GRContext"/> with
+        /// <c>AbandonContext()</c>, which leaves every buffer, texture and program to <c>eglDestroyContext</c>; drivers
+        /// that keep client-side copies (the emulator's gfxstream) then hold them in the app's native heap for good,
+        /// up to a few MB per page visit (#235). A frame after a lost surface creates a new context, as before. When no context
+        /// is current (a surface recreate whose <c>eglMakeCurrent</c> failed), Skia's GL calls would go nowhere: the
+        /// context is only abandoned, as the base does.
+        /// </summary>
+        void GLTextureView.IRenderer.OnSurfaceDestroyed()
+        {
+            try
+            {
+                if (global::Android.Opengl.EGL14.EglGetCurrentContext() is { } current && current != global::Android.Opengl.EGL14.EglNoContext)
+                    GRContext?.AbandonContext(releaseResources: true);
+            }
+            catch (Exception exception)
+            {
+                System.Diagnostics.Debug.WriteLine($"SkiaUi GL resource release failed: {exception}");
+            }
+            OnSurfaceDestroyed();
+        }
+
         protected override void OnPaintSurface(SKPaintGLSurfaceEventArgs e)
         {
             if (FrameRenderer is not { } renderer)
