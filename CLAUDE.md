@@ -24,6 +24,7 @@ scripts/bench.sh --baseline HEAD -n 10 -r 3 -S core-labels,skui-labels   # more 
 scripts/bench.sh --baseline HEAD --quiet-gc  # no GC inside iterations: separates code-path changes from GC timing
 scripts/bench.sh --list                      # scenario catalog (benchmarks/Scenarios/Scenarios.cs)
 
+./run_demo.sh                                # build and run the demo on this Mac; ./run_demo.sh "iPhone 18 Pro", -p android, -l (scripts/run_demo.sh)
 scripts/device_verify.sh -l                  # pick a device/simulator, launch the demo, print a checklist
 scripts/device_tests.sh                      # memory-leak scenarios on a device (tests/MauiSkiaUi.DeviceTests)
 scripts/page_tour.sh                         # Windows: open every demo/samples page (SKUI_TOUR=1), report exceptions
