@@ -13,6 +13,8 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 
 ## Unreleased
 
+## 1.22.0-Prerelease02
+
 ### New features
 
 - **Links in text for screen readers:** each link of a label (an HTML `<a href>`, a tappable span, a Markdown link) is an element of its own after the label's text, on both layers: TalkBack, VoiceOver and Narrator find it as a link, and activating it is a tap on it. Before, links were only read as part of the text and could not be opened. `SkUiStrings.LinkRoleText` is TalkBack's word for them.
