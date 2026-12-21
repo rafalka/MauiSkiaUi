@@ -13,6 +13,10 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 
 ## Unreleased
 
+### New features
+
+- **Links in text for screen readers:** each link of a label (an HTML `<a href>`, a tappable span, a Markdown link) is an element of its own after the label's text, on both layers: TalkBack, VoiceOver and Narrator find it as a link, and activating it is a tap on it. Before, links were only read as part of the text and could not be opened. `SkUiStrings.LinkRoleText` is TalkBack's word for them.
+
 ## 1.22.0-Prerelease01
 
 ### New features
@@ -43,7 +47,6 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 - **Screen reader actions of your own:** `SkUiAccessibility.CustomActions` on any drawn view (XAML, styles, bindings) and `SetAccessibilityActions` on Core nodes offer named actions ("Archive", "Add to cart") in TalkBack's actions menu and VoiceOver's actions rotor. Each `SkUiAccessibilityAction` (Core: `SkUiCoreAccessibilityAction`) has a `Text`, a `Command` with its parameter and `Invoked`; one whose command cannot execute is not offered. Windows has no such actions.
   - In a list, set them on the item template's root: the item offers them and stays one element.
   - For your own controls: `SkUiSemanticsInfo.AddCustomAction` and `OnSemanticsCustomAction`, as swipe rows, chips and reorderable items use.
-- **Links in text for screen readers:** each link of a label (an HTML `<a href>`, a tappable span, a Markdown link) is an element of its own after the label's text, on both layers: TalkBack, VoiceOver and Narrator find it as a link, and activating it is a tap on it. Before, links were only read as part of the text and could not be opened. `SkUiStrings.LinkRoleText` is TalkBack's word for them.
   - `LinkTarget` on `SkUiCoreSpan` (`SkUiSpan.LinkTarget` on MAUI spans) makes neighboring spans with the same target one link, for links in several styles; `SkUiCoreSpan.SemanticDescription` (`SemanticProperties.Description` on MAUI spans) is read instead of the span's text.
   - A label inside a tappable card, a button or a selectable list item stays part of that one element: offer its links there with `SkUiAccessibility.CustomActions`. See [Accessibility.md](docs/design/Accessibility.md#links-in-text-122).
   - For your own controls: `SkUiSemanticsRole.Link`.
