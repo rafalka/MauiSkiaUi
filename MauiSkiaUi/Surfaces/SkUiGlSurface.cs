@@ -1,5 +1,6 @@
 #if ANDROID
 using Android.Content;
+using Android.Opengl;
 using Android.Views;
 using MauiSkiaUi.Rendering;
 using SkiaSharp;
@@ -145,6 +146,45 @@ internal sealed class SkUiGlTextureView : GLTextureView
             global::Android.Opengl.GLES20.GlBindFramebuffer(global::Android.Opengl.GLES20.GlFramebuffer, 0);
             GRContext?.ResetContext();
             OnSurfaceChanged(gl, width, height);
+        }
+
+        /// <summary>
+        /// The surface goes away (the view left the window, or its surface texture was destroyed, e.g. when the system
+        /// trims hardware resources): Skia deletes its GL objects while this thread's context is still current. The base
+        /// disposes the <see cref="GRContext"/> with <c>AbandonContext()</c>, which leaves every buffer, texture and
+        /// program to <c>eglDestroyContext</c>; drivers that keep client-side copies (the emulator's gfxstream) then hold
+        /// them in the app's native heap for good, up to a few MB per page visit (#235). A frame after a lost surface
+        /// creates a new context, as before. When the context cannot take GL calls (none is current after a surface
+        /// recreate whose <c>eglMakeCurrent</c> failed, or it was lost), it is only abandoned, as the base does: Skia's
+        /// guidance for a lost context.
+        /// </summary>
+        void GLTextureView.IRenderer.OnSurfaceDestroyed()
+        {
+            try
+            {
+                if (IsContextUsable())
+                    GRContext?.AbandonContext(releaseResources: true);
+            }
+            catch (Exception exception)
+            {
+                System.Diagnostics.Debug.WriteLine($"SkiaUi GL resource release failed: {exception}");
+            }
+            OnSurfaceDestroyed();
+        }
+
+        /// <summary>
+        /// Whether a context is current on this thread and still takes GL calls: binding the current display, surfaces and
+        /// context again is cheap, and fails (<c>EGL_CONTEXT_LOST</c>) when the context was lost.
+        /// </summary>
+        private static bool IsContextUsable()
+        {
+            var context = EGL14.EglGetCurrentContext();
+            if (context is null || context.Equals(EGL14.EglNoContext))
+                return false;
+            var display = EGL14.EglGetCurrentDisplay();
+            var draw = EGL14.EglGetCurrentSurface(EGL14.EglDraw);
+            var read = EGL14.EglGetCurrentSurface(EGL14.EglRead);
+            return display is not null && EGL14.EglMakeCurrent(display, draw, read, context);
         }
 
         protected override void OnPaintSurface(SKPaintGLSurfaceEventArgs e)
