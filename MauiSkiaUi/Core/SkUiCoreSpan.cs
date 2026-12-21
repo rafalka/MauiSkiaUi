@@ -108,7 +108,7 @@ public sealed class SkUiCoreSpan : INotifyPropertyChanged
         var wasTappable = IsTappable;
         _tapped = value;
         if (IsTappable != wasTappable)
-            Owner?.OnSpanTappableChanged();
+            Owner?.OnSpanSemanticsChanged();
     }
 
     /// <summary>
@@ -144,10 +144,10 @@ public sealed class SkUiCoreSpan : INotifyPropertyChanged
     public SkUiCoreSpan SetShowsPressEffect(bool value) => Set(ref _showsPressEffect, value, layout: false);
 
     /// <summary>Sets <see cref="LinkTarget"/>.</summary>
-    public SkUiCoreSpan SetLinkTarget(string? value) => Set(ref _linkTarget, value, layout: false);
+    public SkUiCoreSpan SetLinkTarget(string? value) => SetSemantic(ref _linkTarget, value);
 
     /// <summary>Sets <see cref="SemanticDescription"/>.</summary>
-    public SkUiCoreSpan SetSemanticDescription(string? value) => Set(ref _semanticDescription, value, layout: false);
+    public SkUiCoreSpan SetSemanticDescription(string? value) => SetSemantic(ref _semanticDescription, value);
 
     /// <summary>Sets <see cref="TextColor"/>.</summary>
     public SkUiCoreSpan SetTextColor(Color? value) => Set(ref _textColor, value, layout: false);
@@ -228,6 +228,16 @@ public sealed class SkUiCoreSpan : INotifyPropertyChanged
         field = value;
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(setter![3..])); // SetText → Text
         Owner?.OnSpanChanged(layout);
+        return this;
+    }
+
+    /// <summary>Sets what only screen readers get: nothing is drawn again.</summary>
+    private SkUiCoreSpan SetSemantic(ref string? field, string? value, [CallerMemberName] string? setter = null)
+    {
+        if (field == value) return this;
+        field = value;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(setter![3..]));
+        Owner?.OnSpanSemanticsChanged();
         return this;
     }
 }

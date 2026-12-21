@@ -424,6 +424,7 @@ public class SkUiLabel : SkUiView, ISkUiFontElement, ISkUiBorderElement, ISkUiPa
     private void OnFormattedTextPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
         if (e.PropertyName != nameof(FormattedString.Spans)) return;
+        InvalidateSemantics(); // a link's target or description: readers do not wait for a frame
         if (_richText is not { } previous) { InvalidateText(); return; }
         // A color, background or decoration change repaints the lines it already has.
         _richText = null;

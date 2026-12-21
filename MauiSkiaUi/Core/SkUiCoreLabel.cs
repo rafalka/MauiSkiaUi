@@ -653,8 +653,8 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement,
         return true;
     }
 
-    /// <summary>A span became a link or stopped being one: nothing is drawn differently, but screen readers have it as an element.</summary>
-    internal void OnSpanTappableChanged() => InvalidateSemantics();
+    /// <summary>A span became a link or stopped being one, or is another link now: nothing is drawn differently, but screen readers have it as an element.</summary>
+    internal void OnSpanSemanticsChanged() => InvalidateSemantics();
 
     /// <summary>A press on a tappable span started or ended: when that changes the highlight, only the label's content is recorded again.</summary>
     private void SetPressedSpan(int index)

@@ -573,6 +573,53 @@ public class LinkSemanticsTests
         Assert.Equal([Terms], tapped);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ASpansNewTargetOrDescriptionReachesReadersWithoutAFrame(bool core)
+    {
+        using var _ = SkUiTestHelpers.UseBundledFont();
+        var subject = Subject.Spans(core, new Piece("read ", () => { }, Terms), new("more", () => { }, Terms));
+        var owner = Owner(subject.View);
+        Assert.Equal(["read more"], Labels(owner));
+
+        subject.With(label => SkUiSpan.SetLinkTarget(label.FormattedText!.Spans[1], Privacy), label => label.Spans[1].SetLinkTarget(Privacy));
+        Assert.Equal(["read", "more"], Labels(owner));
+
+        subject.With(label => SemanticProperties.SetDescription(label.FormattedText!.Spans[1], "Privacy policy"),
+            label => label.Spans[1].SetSemanticDescription("Privacy policy"));
+        Assert.Equal(["read", "Privacy policy"], Labels(owner));
+    }
+
+    private sealed class WrappedPart : SkUiBorder
+    {
+        private readonly int _id = SkUiSemanticsTree.NewId();
+        public double Break = 40;
+
+        protected override void OnPopulateSemantics(SkUiSemanticsInfo info)
+        {
+            base.OnPopulateSemantics(info);
+            info.AddPart(new SkUiSemanticsPart(_id, _id, new Rect(0, 0, 100, 40), "terms", "_Link0", Role: SkUiSemanticsRole.Link,
+                Lines: [new Rect(0, 0, 100, 20), new Rect(0, 20, Break, 20)]));
+        }
+    }
+
+    [Fact]
+    public void ALinkThatWrapsElsewhereInTheSameBoundsIsReportedAsChanged()
+    {
+        var view = new WrappedPart { WidthRequest = 100, HeightRequest = 40 };
+        var owner = Owner(view);
+        var before = owner.Tree;
+        owner.Invalidate();
+        Assert.Empty(owner.Tree.Diff(before).Changed);
+
+        view.Break = 60;
+        owner.Invalidate();
+        var after = owner.Tree;
+        Assert.Equal(Assert.Single(before.Flatten(), node => node.Role == SkUiSemanticsRole.Link).Bounds, Assert.Single(Links(owner)).Bounds);
+        Assert.Equal([Links(owner)[0].Id], after.Diff(before).Changed);
+    }
+
     private sealed class LinkView : SkUiBorder
     {
         protected override void OnPopulateSemantics(SkUiSemanticsInfo info)

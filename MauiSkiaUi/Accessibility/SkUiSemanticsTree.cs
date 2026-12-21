@@ -128,6 +128,7 @@ internal sealed class SkUiSemanticsNode
         && Pane == other.Pane && HeadingLevel == other.HeadingLevel
         && AutomationId == other.AutomationId && IsFocusable == other.IsFocusable && IsFocused == other.IsFocused && IsNative == other.IsNative
         && IsIdOnly == other.IsIdOnly && IsDescribed == other.IsDescribed && PartIndex == other.PartIndex && LiveRegion == other.LiveRegion && UpdatesFrequently == other.UpdatesFrequently
+        && (ReferenceEquals(Lines, other.Lines) || (Lines is not null && other.Lines is not null && Lines.SequenceEqual(other.Lines)))
         && (ReferenceEquals(CustomActions, other.CustomActions)
             || (CustomActions is not null && other.CustomActions is not null && CustomActions.AsSpan().SequenceEqual(other.CustomActions)));
 
