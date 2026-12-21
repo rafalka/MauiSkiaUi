@@ -221,6 +221,12 @@ public partial class SkUiCoreNode : ISkUiAccessibleNode
     /// <summary>Corner radii of the focus ring (default: the press effect's).</summary>
     internal virtual CornerRadius FocusRingCornerRadii => PressEffectCornerRadii;
 
+    /// <summary>Whether a focus ring is drawn around a focused part instead of the whole (a label's focused link); see <see cref="DrawPartFocusRing"/>.</summary>
+    private protected virtual bool DrawsPartFocusRing => false;
+
+    /// <summary>Draws the focus ring around the focused part (overlay layer), while <see cref="DrawsPartFocusRing"/>.</summary>
+    private protected virtual void DrawPartFocusRing(SKCanvas canvas) { }
+
     /// <summary>Whether the look's focus ring is drawn while the node has keyboard focus from the keyboard (a text field shows its own highlight instead).</summary>
     internal virtual bool ShowsFocusRing => true;
 
@@ -279,10 +285,19 @@ public partial class SkUiCoreNode : ISkUiAccessibleNode
             OnPropertyChanged(nameof(IsFocused));
             (focused ? Focused : Unfocused)?.Invoke(this, EventArgs.Empty);
         }
-        var ring = focused && ringVisible && ShowsFocusRing;
-        if (_focusRingVisible == ring)
+        OnKeyboardFocusChanged(focused, focused && ringVisible);
+        SetFocusRingVisible(focused && ringVisible && ShowsFocusRing);
+    }
+
+    /// <summary>The node's keyboard focus, or whether it came from the keyboard (<paramref name="ringVisible"/>), changed; called before the ring is drawn or hidden.</summary>
+    private protected virtual void OnKeyboardFocusChanged(bool focused, bool ringVisible) { }
+
+    /// <summary>Draws or hides the look's focus ring over the node.</summary>
+    internal void SetFocusRingVisible(bool visible)
+    {
+        if (_focusRingVisible == visible)
             return;
-        _focusRingVisible = ring;
+        _focusRingVisible = visible;
         InvalidatePaint();
     }
 

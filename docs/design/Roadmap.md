@@ -231,7 +231,7 @@ Picked on 15 December 2026 from the backlog below; decisions are agreed before e
 - **Badges, phase 2:** counts with a maximum, icons, a painter per badge, motion, one drawing with tabs and chips (built 15 December 2026: [Badges.md](Badges.md#phase-2-more-content-and-motion)).
 - **Looks:** popups in their opener's look and color scheme (built 16 December 2026: [Popups.md](Popups.md#the-openers-look-and-color-scheme)); a tree's own color scheme following light and dark mode (`SkUiThemeColorScheme`, built 16 December 2026: [ColorScheme.md](ColorScheme.md#a-tree-that-follows-the-app-theme)).
 - **Gestures:** swipe view reveal and drag modes (`SwipeTransitionMode`, built 16 December 2026: [SkUiSwipeView.md](../controls/SkUiSwipeView.md#drag-and-reveal)); the press feedback's color (`PressEffectColor`, built 16 December 2026: [ControlLook.md](ControlLook.md#state-change-transitions-fr-26)); pull to refresh from other edges (`RefreshEdge` on the refresh view and the collection view, built 17 December 2026: [SkUiRefreshView.md](../controls/SkUiRefreshView.md#how-it-works)); pans with more than one finger (`TouchPoints` on `SkUiPanGestureRecognizer` and MAUI's recognizer, built 17 December 2026: [EventMechanism.md](EventMechanism.md#pans-with-several-fingers-122-b10)).
-- **Accessibility:** public custom screen reader actions (`SkUiAccessibility.CustomActions`, `AddCustomAction` for own controls, built 18 December 2026: [Accessibility.md](Accessibility.md#custom-actions-122)); arrow keys within a radio group, which is one tab stop (built 18 December 2026: [Accessibility.md](Accessibility.md#keyboard-focus)); links in a label's text as elements of their own (`SkUiSemanticsRole.Link`, `LinkTarget`, built 18 December 2026: [Accessibility.md](Accessibility.md#links-in-text-122)).
+- **Accessibility:** public custom screen reader actions (`SkUiAccessibility.CustomActions`, `AddCustomAction` for own controls, built 18 December 2026: [Accessibility.md](Accessibility.md#custom-actions-122)); arrow keys within a radio group, which is one tab stop (built 18 December 2026: [Accessibility.md](Accessibility.md#keyboard-focus)); links in a label's text as elements of their own (`SkUiSemanticsRole.Link`, `LinkTarget`, built 18 December 2026: [Accessibility.md](Accessibility.md#links-in-text-122)), and by keyboard: a Tab stop and a focus ring per link, Enter opens it (built 21 December 2026: [Accessibility.md](Accessibility.md#links-by-keyboard-122)).
 - **Device pass** of the [verification backlog](#verification-backlog).
 
 ## Backlog (1.x)
@@ -281,7 +281,7 @@ Taken up when a real app needs it, roughly in this order within each area. Items
 
 ### Accessibility
 
-- Links in text by keyboard (a focus ring and a tab stop per link), custom actions on refresh (swipe view items and live regions: [1.18](#1180-the-sheet-chips-tab-headers-and-the-time-clock-screen-set-shipped); reorderable items have theirs), a radio button's position in its group for screen readers, a platform expanded / collapsed state for the expander.
+- Custom actions on refresh (swipe view items and live regions: [1.18](#1180-the-sheet-chips-tab-headers-and-the-time-clock-screen-set-shipped); reorderable items have theirs), a radio button's position in its group for screen readers, a platform expanded / collapsed state for the expander.
 - iPad keyboard navigation, Windows' non-linear text scale, font images following a later text size change.
 
 ### Architecture and performance

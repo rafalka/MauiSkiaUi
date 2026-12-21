@@ -616,7 +616,7 @@ internal sealed class SkUiPointerRouter(ISkUiInputNode root)
         if (leaf is null)
             return false;
         if (root is SkUiView { FocusManagerIfCreated: { PointerPressFocuses: true } focus })
-            focus.OnPointerPressed(leaf);
+            focus.OnPointerPressed(leaf, touch.Position);
         var arena = new SkUiGestureArena(touch.Id, this, touch.Position, touch.Device) { Buttons = touch.Buttons };
         if (!leaf.IsInputEnabled)
         {

@@ -451,17 +451,21 @@ internal static class SkUiSemantics
     /// Returns where the node ends up in its surface (DIPs, once the scrollers have moved), for native scrollers around the
     /// surface to show; <c>null</c> when it is not in a surface.
     /// </summary>
-    public static Rect? BringIntoView(ISkUiRenderable node)
+    /// <param name="node">The node.</param>
+    /// <param name="part">The part of it to show, in its coordinates (a focused link's lines); <c>null</c>: all of it.</param>
+    public static Rect? BringIntoView(ISkUiRenderable node, Rect? part = null)
     {
-        if (RootOf(node) is not { } root || SkUiScrollController.GetContentBounds(root, node) is not { } inRoot)
+        if (RootOf(node) is not { } root || SkUiScrollController.GetContentBounds(root, node) is not { } nodeInRoot)
             return null;
+        var inRoot = PartOf(nodeInRoot, part);
         for (var current = node.RenderParent; current is not null; current = current.RenderParent)
         {
             if (current is not ISkUiScrollHost host)
                 continue;
             var scroller = host.Scroller;
-            if (SkUiScrollController.GetContentBounds(host, node) is not { } bounds)
+            if (SkUiScrollController.GetContentBounds(host, node) is not { } nodeBounds)
                 continue;
+            var bounds = PartOf(nodeBounds, part);
             var from = new Point(scroller.X, scroller.Y);
             if (scroller.Revealer?.Reveal(node, animated: !HasScrollHostAbove(current)) is { } revealed)
             {
@@ -479,6 +483,10 @@ internal static class SkUiSemantics
         }
         return inRoot;
     }
+
+    /// <summary><paramref name="part"/> (in the node's coordinates) where the node is at <paramref name="node"/>; the node without one.</summary>
+    private static Rect PartOf(Rect node, Rect? part) =>
+        part is { } local ? new Rect(node.X + local.X, node.Y + local.Y, local.Width, local.Height) : node;
 
     /// <summary>The focused node of the surface when it is <paramref name="node"/> or inside it; else <c>null</c>.</summary>
     public static ISkUiRenderable? FocusedInside(ISkUiRenderable node)
