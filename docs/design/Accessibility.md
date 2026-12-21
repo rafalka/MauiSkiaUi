@@ -27,7 +27,7 @@ Built by `SkUiSemanticsTree.Build(root)` from the unified render tree (`ISkUiRen
 - An **actionable** element (an Activate / LongPress action, [named actions](#custom-actions-122), or a button, toggle or slider role) reads the text of its non-actionable descendant elements as its name, joined with ", ", and they are not elements themselves (Android merges clickable groups the same way); actionable descendants stay separate elements, children of it. A **description** replaces the text; then descendant text is dropped (iOS: a labelled container is one element).
 - A hosted `SkUiMauiContentView` is a `IsNative` placeholder: platforms read the native view itself.
 - Scroll views are container elements (`ScrollView` role, page actions); their children are their elements.
-- **Drawn parts** a control reports (`SkUiSemanticsInfo.AddPart`, below) are button elements, children of the control's.
+- **Drawn parts** a control reports (`SkUiSemanticsInfo.AddPart`, below) are button elements, [links](#links-in-text-122) or sliders, children of the control's.
 
 **Order and bounds.** Reading order is the drawn tree's (children in paint order). Bounds are surface DIPs of the **visible part**: the node's rectangle through every transform (`SkUiRenderProps.Matrix`), scroll offsets and overscroll scale (`ChildrenMatrix`), intersected with ancestors' `ClipToBounds`, children clips and `Clip` geometry bounds; pinned children (scroll bars) skip the children space. Elements scrolled or clipped out of view are left out: screen readers scroll to reach them (TalkBack past the last visible element, VoiceOver three-finger swipes), as with recycled native lists. Hit-testing (explore by touch, UI Automation point queries) returns the front-most, innermost element; each node keeps the extent of its subtree (computed on the first hit-test of a tree), so subtrees away from the point are skipped while children overflowing an unclipped parent are still found.
 
@@ -57,6 +57,25 @@ Checked 2026-10-20 on the demo's **Accessibility** page (its "Expose automation 
 - Mac Catalyst through the macOS accessibility API (`AXIdentifier`): `OrderCard` before; with the switch on, the four id-only elements (`AXGenericElement`).
 - A UI-test driver: the Maestro flow `tests/Maestro/accessibility-automation-ids.yaml` (Maestro 2.5.0) on an Android emulator (API 36) and the iPhone 17 simulator (iOS 26.5). Maestro queries the same trees as Appium (UiAutomator on Android, XCTest on iOS), and a bare id matches Android's `package:id/…` form. Passed on both: the surface and `OrderCard` with its merged name with the switch off, the absorbed and decorative ids absent; a tap on `OrderCard` by id activates it; with the switch on, the four id-only elements, without text; with it off again, gone.
 - Not yet run: Appium itself (its C# client), real iOS devices and Windows, TalkBack and VoiceOver with the option on.
+
+## Links in text (1.22)
+
+A label's links, its tappable spans and the `<a href>` of HTML text, are elements of their own with the role `SkUiSemanticsRole.Link`, on both layers (Markdown draws its text in Core labels, so it has them too). The label stays one text element, read in full, and its links follow as its children, so a paragraph is not read in fragments. They are [drawn parts](#drawn-parts-clear-buttons-m7) of the label (`SkUiLabelLinks`), built only for labels with links and only while a semantics tree is built.
+
+| | Reads a link as |
+| --- | --- |
+| VoiceOver | The link trait (its rotor lists links) |
+| TalkBack | A clickable element with the role description `SkUiStrings.LinkRoleText` ("Link"): no framework class is a link |
+| Narrator | UI Automation's `Hyperlink` control type with the Invoke pattern |
+
+- **One link, several spans.** Neighboring HTML runs with one `href` are one link (`<a>read <b>more</b></a>`), and so are neighboring tappable spans with one `SkUiCoreSpan.LinkTarget` (`SkUiSpan.LinkTarget` on MAUI spans), which `SkUiHtml`'s conversions and Markdown set. Without a target each tappable span is a link.
+- **Name.** The text as drawn, or the span's `SemanticProperties.Description` (`SkUiCoreSpan.SemanticDescription`); an icon without either is read by its target, and is no element without one. A label with no text to read (a row of icon links) is read by its links' names.
+- **Where.** The frame is one rectangle around the link's box on each line; hit-testing (explore by touch) takes the line boxes only, so plain text beside a wrapped link is still read as the paragraph. The boxes are those of the press highlight, right for fitted, padded and right-to-left text. A link cut off by the truncation, or scrolled away, is no element.
+- **Activating** is a tap on it: `LinkTapped` and its command, or the span's own recognizers with the fewest taps (one that only takes double taps is activated once), never the label's own tap. The position given is the middle of its first line.
+- **Ids** stay while a link stays, also as the text around it changes. An activation finds the link by its id in the text as it is now, so a late one never opens the link that took its place.
+- **Inside an actionable element** (a tappable card, a selectable or reorderable list item, a row with named actions, a button) or a described group, the label is part of that element and its links are not separate. Offer them there as [custom actions](#custom-actions-122) of the card or of the item template's root (TalkBack and VoiceOver; Windows has none). A label with a tap or a description of its own keeps its links.
+
+Tests: `LinkSemanticsTests`. Checked on 18 December 2026 in the demo: on Mac Catalyst through the macOS accessibility API (roles, names, frames, hit-testing, activation; spans, HTML and Markdown) and with TalkBack 17 on an Android 17 emulator (the Markdown page: order and activation, by the focus box, not the speech). Not yet run: VoiceOver, Narrator, phones.
 
 ## Drawn parts: clear buttons (M7)
 
@@ -207,12 +226,12 @@ MAUI's `Semantics` mapping of the root view is replaced (`SkUiViewHandler` mappe
 - Headless: `AccessibilityTests` (tree rules, both layers, bounds through scrolling, actions, ids and change reports, hit-testing), `AutomationIdTests` (M3), `KeyboardFocusTests` (MAUI focus API, Core focus, tab order, keys, ring pixels, native focus hooks, scroll into view), `FontScalingTests`; leak scenario `AccessibleFocused`.
 - Mac Catalyst (2026-10-03): the demo's **Accessibility** page through the macOS accessibility API (what VoiceOver reads): every drawn element with its role, name, value and hint, the hosted Entry in place, Core nodes; press, increment and page-scroll actions; Tab / Shift+Tab / Space / Enter from a hardware keyboard with the ring.
 - Windows compiles on macOS against the real WinAppSDK references: `dotnet build MauiSkiaUi -f net10.0-windows10.0.19041.0 -p:TargetFrameworks=net10.0-windows10.0.19041.0 -p:EnableWindowsTargeting=true -p:AppxGeneratePriEnabled=false -p:EnableCoreMrtTooling=false -p:EnableMsixTooling=false`.
-- TalkBack on an Android 17 emulator (2026-12-18): [custom actions](#custom-actions-122), [reading stops](#reading-stops-on-android-122), keys in radio groups.
+- TalkBack on an Android 17 emulator (2026-12-18): [custom actions](#custom-actions-122), [reading stops](#reading-stops-on-android-122), [links in text](#links-in-text-122), keys in radio groups.
 - Not yet run: TalkBack on devices, VoiceOver on iOS, Narrator; keyboards on Android devices and Windows (checklist in [Testing.md](Testing.md#accessibility-and-keyboard-p10)).
 
 ## Left open
 
-- Links inside HTML / span text as their own elements (they are read as part of the label).
+- Links in text by keyboard (Tab to each link, Enter to open it): it needs a focus ring per link and changes the Tab order of every page with links.
 - Custom actions on refresh views ("Refresh"), and a visible menu of an element's actions for the keyboard.
 - XY (spatial) focus navigation, and a radio button's position in its group for screen readers ("2 of 5").
 - A picker's popup takes keyboard focus when shown and gives it back to the field when it closes (as a native combo box); not yet checked with hardware keyboards on devices. Android has no expanded state on its nodes before API 36 (the expand / collapse actions stand for it).

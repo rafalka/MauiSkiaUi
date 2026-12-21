@@ -27,6 +27,8 @@ public sealed class SkUiCoreSpan : INotifyPropertyChanged
     private SkUiInlineObject? _inlineObject;
     private EventHandler<SkUiTappedEventArgs>? _tapped;
     private bool _showsPressEffect = true;
+    private string? _linkTarget;
+    private string? _semanticDescription;
 
     /// <summary>Creates a span with <paramref name="text"/>.</summary>
     public SkUiCoreSpan(string? text = null) => _text = text ?? string.Empty;
@@ -95,7 +97,34 @@ public sealed class SkUiCoreSpan : INotifyPropertyChanged
     /// Tap on the span's glyphs (the sender is the span; the position is in the label's coordinates). Handlers make
     /// the span tappable: a press on it takes the tap from the label and its ancestors, a press beside it does not.
     /// </summary>
-    public event EventHandler<SkUiTappedEventArgs>? Tapped { add => _tapped += value; remove => _tapped -= value; }
+    public event EventHandler<SkUiTappedEventArgs>? Tapped
+    {
+        add => SetTapped(_tapped + value);
+        remove => SetTapped(_tapped - value);
+    }
+
+    private void SetTapped(EventHandler<SkUiTappedEventArgs>? value)
+    {
+        var wasTappable = IsTappable;
+        _tapped = value;
+        if (IsTappable != wasTappable)
+            Owner?.OnSpanSemanticsChanged();
+    }
+
+    /// <summary>
+    /// What the link this span is part of leads to (a URL). Screen readers get each tappable span as a link of its own; neighboring
+    /// tappable spans with the same target (a link whose words have different styles) are one link, activated as its first span.
+    /// Nothing opens by itself: <see cref="Tapped"/> handlers make the span tappable. <c>null</c> (default): a link of its own.
+    /// </summary>
+    public string? LinkTarget { get => _linkTarget; set => SetLinkTarget(value); }
+
+    /// <summary>
+    /// What screen readers read for the span as a link, instead of its <see cref="Text"/> (MAUI's
+    /// <c>SemanticProperties.Description</c> on a span): an icon's meaning, where "here" leads. Only spans with <see cref="Tapped"/>
+    /// handlers are links; the label's own text keeps <see cref="Text"/>. <c>null</c> (default): the text, or for an
+    /// icon without one <see cref="LinkTarget"/>; a link with neither is no element.
+    /// </summary>
+    public string? SemanticDescription { get => _semanticDescription; set => SetSemanticDescription(value); }
 
     /// <summary>
     /// Whether the span shows the look's highlight (<see cref="SkUiLook.DrawSpanPressHighlight"/>: a rounded fill in a faint text
@@ -113,6 +142,12 @@ public sealed class SkUiCoreSpan : INotifyPropertyChanged
 
     /// <summary>Sets <see cref="ShowsPressEffect"/>.</summary>
     public SkUiCoreSpan SetShowsPressEffect(bool value) => Set(ref _showsPressEffect, value, layout: false);
+
+    /// <summary>Sets <see cref="LinkTarget"/>.</summary>
+    public SkUiCoreSpan SetLinkTarget(string? value) => SetSemantic(ref _linkTarget, value);
+
+    /// <summary>Sets <see cref="SemanticDescription"/>.</summary>
+    public SkUiCoreSpan SetSemanticDescription(string? value) => SetSemantic(ref _semanticDescription, value);
 
     /// <summary>Sets <see cref="TextColor"/>.</summary>
     public SkUiCoreSpan SetTextColor(Color? value) => Set(ref _textColor, value, layout: false);
@@ -193,6 +228,16 @@ public sealed class SkUiCoreSpan : INotifyPropertyChanged
         field = value;
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(setter![3..])); // SetText → Text
         Owner?.OnSpanChanged(layout);
+        return this;
+    }
+
+    /// <summary>Sets what only screen readers get: nothing is drawn again.</summary>
+    private SkUiCoreSpan SetSemantic(ref string? field, string? value, [CallerMemberName] string? setter = null)
+    {
+        if (field == value) return this;
+        field = value;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(setter![3..]));
+        Owner?.OnSpanSemanticsChanged();
         return this;
     }
 }

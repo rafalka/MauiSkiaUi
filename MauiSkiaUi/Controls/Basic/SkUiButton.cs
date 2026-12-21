@@ -103,6 +103,8 @@ public class SkUiButton : SkUiLabel, SkUiButtonImageLayout.IText
     /// <inheritdoc />
     private protected override bool ClipsTextToInset => true;
 
+    private protected override bool ReportsLinks => false;
+
     /// <inheritdoc />
     private protected override bool HasSkeletonPlaceholder => false;
 

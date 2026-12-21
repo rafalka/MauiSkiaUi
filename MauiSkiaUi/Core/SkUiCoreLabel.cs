@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using SkiaSharp;
 
 namespace MauiSkiaUi.Core;
@@ -57,6 +58,7 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement,
     private SkUiRichTextLayout? _richLayout;
     private SkUiRichText? _richText; // _spans resolved against the label's defaults; null: rebuild
     private SkUiSpanTapGestureRecognizer? _spanTap;
+    private SkUiLabelLinks? _links; // the links screen readers were given, once a semantics tree was built
     private int _pressedSpan = -1; // the tappable span (or link run) a press holds; -1: none
     private SkUiCoreSpan? _pressedSpanObject; // that span: spans inserted or removed during the press move its index
     private TextType _textType;
@@ -571,12 +573,15 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement,
         {
             foreach (var span in _spans)
                 if (span.InlineObject is not null)
-                    return string.Concat(_spans.Select(part => part.InlineObject is not null
-                        ? part.Text
-                        : SkUiTextTransform.Apply(part.Text, part.TextTransform != TextTransform.Default ? part.TextTransform : _textTransform)));
+                    return string.Concat(_spans.Select(AccessibleText));
             return RichText.Text;
         }
     }
+
+    /// <summary>What <paramref name="span"/> is read as in the label's text: as drawn, an inline object as its text.</summary>
+    private string AccessibleText(SkUiCoreSpan span) => span.InlineObject is not null
+        ? span.Text
+        : SkUiTextTransform.Apply(span.Text, span.TextTransform != TextTransform.Default ? span.TextTransform : _textTransform);
 
     /// <summary>The span drawn at <paramref name="point"/> (label coordinates), or <c>null</c> (beside the text, or no spans).</summary>
     public SkUiCoreSpan? SpanAt(Point point) =>
@@ -599,17 +604,57 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement,
                 PressedHandler = (pressed, _) => SetPressedSpan(pressed ? _spanTap?.PressedSpan ?? -1 : -1),
                 TapHandler = args =>
                 {
-                    if (_spanTap?.TappedSpan(args) is not (>= 0 and var index)) return;
-                    if (_spans.Length > 0)
-                    {
-                        if (index < _spans.Length) _spans[index].RaiseTapped(args);
-                    }
-                    else if (index < HtmlRuns.Count && HtmlRuns[index].Style.Href is { } href)
-                        _linkTapped?.Invoke(this, new SkUiLinkTappedEventArgs(href, args.Position));
+                    if (_spanTap?.TappedSpan(args) is >= 0 and var index)
+                        RaiseSpanTap(index, args);
                 }
             });
         base.CollectGestureRecognizers(recognizers);
     }
+
+    /// <summary>The span or HTML link at <paramref name="index"/> was tapped, or activated by a screen reader. Returns whether it is one.</summary>
+    private bool RaiseSpanTap(int index, SkUiTappedEventArgs args)
+    {
+        if (_spans.Length > 0)
+        {
+            if (index >= _spans.Length || !_spans[index].IsTappable)
+                return false;
+            _spans[index].RaiseTapped(args);
+            return true;
+        }
+        if (index >= HtmlRuns.Count || HtmlRuns[index].Style.Href is not { } href)
+            return false;
+        _linkTapped?.Invoke(this, new SkUiLinkTappedEventArgs(href, args.Position));
+        return true;
+    }
+
+    private bool ActivateSpan(int index, Point position) => RaiseSpanTap(index, new SkUiTappedEventArgs(position));
+
+    /// <summary>Reads the links from the text as it is now, for screen readers. Returns whether there are any.</summary>
+    [MemberNotNullWhen(true, nameof(_links))]
+    private bool UpdateLinks()
+    {
+        if (!ReportsLinks || (_spans.Length > 0 ? !Array.Exists(_spans, static span => span.IsTappable) : !IsHtml || !SkUiHtml.HasLinks(HtmlRuns)))
+        {
+            _links = null;
+            return false;
+        }
+        _links ??= new SkUiLabelLinks(InvalidateSemantics);
+        _links.Begin();
+        if (_spans.Length > 0)
+        {
+            for (var index = 0; index < _spans.Length; index++)
+                if (_spans[index] is { IsTappable: true } span)
+                    _links.Add(index, span.LinkTarget, span, span.SemanticDescription ?? AccessibleText(span));
+        }
+        else
+            for (var index = 0; index < HtmlRuns.Count; index++)
+                if (HtmlRuns[index] is { Style.Href: { } href } run)
+                    _links.Add(index, href, null, run.Text);
+        return true;
+    }
+
+    /// <summary>A span became a link or stopped being one, or is another link now: nothing is drawn differently, but screen readers have it as an element.</summary>
+    internal void OnSpanSemanticsChanged() => InvalidateSemantics();
 
     /// <summary>A press on a tappable span started or ended: when that changes the highlight, only the label's content is recorded again.</summary>
     private void SetPressedSpan(int index)
@@ -1041,6 +1086,9 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement,
     /// <summary>Whether glyphs are clipped to the text's slot (<see cref="TextInset"/>), not only to the bounds: buttons keep text that does not fit out of their padding and image.</summary>
     private protected virtual bool ClipsTextToInset => false;
 
+    /// <summary>Whether the links in the text are elements of their own for screen readers; a button is one element with its text.</summary>
+    private protected virtual bool ReportsLinks => true;
+
     /// <summary>Whether <see cref="PaintIcon"/> draws something (a button's image).</summary>
     private protected virtual bool HasIcon => false;
 
@@ -1177,6 +1225,37 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement,
     {
         base.OnPopulateSemantics(info);
         info.Role = SkUiSemanticsRole.Text;
-        info.Text = UsesRichText ? AccessibleRichText : _displayText;
+        if (!UpdateLinks())
+        {
+            info.Text = UsesRichText ? AccessibleRichText : _displayText;
+            return;
+        }
+        // The text as drawn, under the subtree's look.
+        using var lookScope = SkUiLookScope.Enter(this);
+        info.Text = _links.LabelText(AccessibleRichText);
+        var boxes = new List<SKRect>();
+        for (var index = 0; index < _links.Links.Count; index++)
+        {
+            var link = _links.Links[index];
+            boxes.Clear();
+            AddLinkBoxes(boxes, link);
+            SkUiLabelLinks.AddPart(info, link, index, boxes);
+        }
+    }
+
+    /// <summary>Adds the box of each line <paramref name="link"/> runs on, in local coordinates. Under the subtree's look.</summary>
+    private void AddLinkBoxes(List<SKRect> boxes, in SkUiLabelLinks.Link link) =>
+        RichLayout.AddSpanBoxes(boxes, link.Start, link.Count, RichText, TextStyle, TextInset, Frame.Width, Frame.Height, _horizontal, _vertical, GroupScale);
+
+    /// <inheritdoc />
+    internal override bool OnSemanticsPartAction(int part, SkUiSemanticsActions action)
+    {
+        // The text may have changed since the element was read: its id finds the link in the text as it is now, or none.
+        if (action != SkUiSemanticsActions.Activate || !UpdateLinks() || _links.Find(part) is not { } link)
+            return false;
+        var boxes = new List<SKRect>();
+        using (SkUiLookScope.Enter(this))
+            AddLinkBoxes(boxes, link);
+        return boxes.Count > 0 && ActivateSpan(link.Start, new Point(boxes[0].MidX, boxes[0].MidY));
     }
 }

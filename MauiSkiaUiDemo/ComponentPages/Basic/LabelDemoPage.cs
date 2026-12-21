@@ -48,6 +48,7 @@ public sealed class LabelDemoPage : ComponentDemoPage
 
     private const string FitGroupEditor = "FitGroup (the buttons below)";
     private const string LinksSample = "Links";
+    private const string PrivacyLink = "privacy policy";
     private const string MixedRtlSample = "Mixed RTL";
     private static readonly string[] FormattedSamples = [NoFormattedText, "Styles", LinksSample, "Sizes", MixedRtlSample];
     // Only spans with a tap gesture show press feedback: the samples with links.
@@ -60,10 +61,13 @@ public sealed class LabelDemoPage : ComponentDemoPage
     /// </summary>
     private static FormattedString? Formatted(string sample, Action<string> tapped)
     {
-        Span Link(string text)
+        Span Link(string text) => LinkPart(text, text);
+        // One of the spans of a link: with the same target they are one link for screen readers.
+        Span LinkPart(string text, string link, FontAttributes attributes = FontAttributes.None)
         {
-            var span = new Span { Text = text, TextColor = DemoColors.Accent, TextDecorations = TextDecorations.Underline };
-            span.GestureRecognizers.Add(new TapGestureRecognizer { Command = new Command(() => tapped(text)) });
+            var span = new Span { Text = text, TextColor = DemoColors.Accent, TextDecorations = TextDecorations.Underline, FontAttributes = attributes };
+            span.GestureRecognizers.Add(new TapGestureRecognizer { Command = new Command(() => tapped(link)) });
+            SkUiSpan.SetLinkTarget(span, link);
             return span;
         }
         static Span WithFeatures(Span span, SkUiFontFeatures features)
@@ -89,7 +93,8 @@ public sealed class LabelDemoPage : ComponentDemoPage
             },
             LinksSample => new FormattedString
             {
-                Spans = { new Span { Text = "By continuing you accept the " }, Link("terms of use"), new Span { Text = " and the " }, Link("privacy policy"), new Span { Text = "." } }
+                Spans = { new Span { Text = "By continuing you accept the " }, Link("terms of use"), new Span { Text = " and the " },
+                    LinkPart("privacy ", PrivacyLink), LinkPart("policy", PrivacyLink, FontAttributes.Bold), new Span { Text = "." } }
             },
             "Sizes" => new FormattedString
             {
