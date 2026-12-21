@@ -34,10 +34,11 @@ if [[ "${1:-}" == "-h" || "${1:-}" == "--help" ]]; then
     exit 0
 fi
 
-# Options of device_verify.sh that take a value; the rest are flags. Anything else is the device.
+# Options of device_verify.sh that take a value (keep in step with its parse_args); the rest are flags.
+# Anything else is the device.
 takes_value() {
     case "$1" in
-        -p|-c|-r|-P|--net|--checklist) return 0 ;;
+        -p|-c|-r|-P|--property|--net|--checklist|--phase) return 0 ;;
         *) return 1 ;;
     esac
 }
@@ -47,6 +48,7 @@ args=("$@")
 i=0
 while [[ $i -lt ${#args[@]} ]]; do
     arg="${args[$i]}"
+    next="${args[$((i + 1))]:-}"
     case "$arg" in
         -p|-l|--list) pick_device=false ;;
         -*) ;;
@@ -54,13 +56,15 @@ while [[ $i -lt ${#args[@]} ]]; do
     esac
     if takes_value "$arg"; then
         i=$((i + 2))
+    elif [[ "$arg" == "--screenshot" && -n "$next" && "$next" != -* ]]; then
+        i=$((i + 2))   # --screenshot DIR: the folder is optional, as in device_verify.sh
     else
         i=$((i + 1))
     fi
 done
 
 if [[ "$pick_device" == true ]]; then
-    set -- "$@" mac
+    set -- mac "$@"   # first, so a trailing --screenshot does not take it as its folder
 fi
 
 exec "$SCRIPT_DIR/device_verify.sh" --no-checklist "$@"
