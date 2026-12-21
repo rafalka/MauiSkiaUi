@@ -44,7 +44,7 @@ The style groups body text, heading sizes (multiples of the body size), spacing,
 
 A document may come from the network or from a model, so nothing it says happens by itself.
 
-- **Links** raise an event. A document can link to anything, `javascript:` included: check the target's scheme before you open it.
+- **Links** raise an event. A document can link to anything, `javascript:` included: check the target's scheme before you open it. Screen readers find each link in a text and activate it (1.22), also one in several styles (`[read **more**](url)`).
 - **Remote images do not load** until you set `AllowRemoteImages`. An image URL reaches its server as soon as it draws, which can track a reader, or carry data out of a conversation when a model writes the URL. With it off, the alt text shows, and a tap still raises `ImageTapped`.
 - **Local files stay out of reach.** The default rule (`SkUiMarkdownImages.Resolve`): `data:` image URLs decode in place, up to 8 MB (a document has to fit `MaximumInputLength` too, 1,000,000 characters by default); a bare relative name (no scheme, no leading `/`, no `..`, no `\`, no `%`) is one of the app's own images or assets; `http` and `https` with `AllowRemoteImages`; anything else, absolute paths and `file:` included, shows the alt text.
 - **Raw HTML shows as text.** It is never interpreted.

@@ -348,7 +348,7 @@ internal sealed partial class SkUiElementAutomationPeer(SkUiAccessibilityBridge 
     protected override string GetAutomationIdCore() => Node?.AutomationId ?? string.Empty;
 
     /// <inheritdoc />
-    protected override string GetClassNameCore() => Node is { PartIndex: >= 0 } part ? (part.Role == SkUiSemanticsRole.Slider ? "Slider" : "Button") : Node?.Source?.GetType().Name ?? string.Empty;
+    protected override string GetClassNameCore() => Node is { PartIndex: >= 0 } part ? part.Role.ToString() : Node?.Source?.GetType().Name ?? string.Empty;
 
     /// <inheritdoc />
     protected override AutomationControlType GetAutomationControlTypeCore() => Node?.Role switch
@@ -356,6 +356,7 @@ internal sealed partial class SkUiElementAutomationPeer(SkUiAccessibilityBridge 
         SkUiSemanticsRole.Text => AutomationControlType.Text,
         SkUiSemanticsRole.Image => AutomationControlType.Image,
         SkUiSemanticsRole.Button => AutomationControlType.Button,
+        SkUiSemanticsRole.Link => AutomationControlType.Hyperlink,
         SkUiSemanticsRole.CheckBox => AutomationControlType.CheckBox,
         SkUiSemanticsRole.Switch => AutomationControlType.Button, // WinUI's ToggleSwitch: a button with the Toggle pattern
         SkUiSemanticsRole.RadioButton => AutomationControlType.RadioButton,
@@ -374,7 +375,8 @@ internal sealed partial class SkUiElementAutomationPeer(SkUiAccessibilityBridge 
     /// <inheritdoc />
     protected override WinPoint GetClickablePointCore()
     {
-        var bounds = GetBoundingRectangleCore();
+        // A wrapped link's middle may be the text beside it: its first line's is the link.
+        var bounds = Node is { Lines: [var line, ..] } ? bridge.ToWindow(line) : GetBoundingRectangleCore();
         return new WinPoint(bounds.X + bounds.Width / 2, bounds.Y + bounds.Height / 2);
     }
 

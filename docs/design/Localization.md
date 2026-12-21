@@ -25,6 +25,7 @@ SkiaUi shows or reads out only a few texts of its own; everything else (labels, 
 | `OneSuggestionText` / `SuggestionsCountFormat` | "1 suggestion" / "{0} suggestions" | What screen readers announce when an autocomplete's list opens or its count changes (1.20), the count as `{0}` |
 | `CharacterCountFormat` | "{0} / {1}" | A text field's character counter with a `MaxLength` (`ShowsCharacterCount`, 1.22): the count as `{0}`, the limit as `{1}`; without a limit the number alone |
 | `CharacterCountOfMaximumText` / `CharacterCountText` | "{0} of {1} characters" / "{0} characters" | What screen readers read for it, with and without a limit |
+| `LinkRoleText` | "Link" | What TalkBack calls a link in a label's text, after its text (1.22); VoiceOver and Narrator have their own word |
 | `SheetGrabberText` | "Drag handle" | What screen readers read for a sheet's grabber, the button that moves the sheet to its next detent (1.18) |
 | `SheetPaneText` | "Sheet" | What screen readers call an open sheet without a `Title` when it appears (its pane title, Narrator's landmark type) (1.20) |
 | `DialogPaneText` | "Dialog" | The same for a sheet shown as a dialog (1.20) |

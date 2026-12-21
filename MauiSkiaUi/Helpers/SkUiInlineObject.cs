@@ -120,6 +120,18 @@ public static class SkUiSpan
     public static void SetShowsPressEffect(Span span, bool value) => span.SetValue(ShowsPressEffectProperty, value);
 
     /// <summary>
+    /// What the link the span is part of leads to (a URL): neighboring tappable spans with the same target are one link for screen
+    /// readers; see <see cref="SkUiCoreSpan.LinkTarget"/>. <c>null</c> (default): a link of its own.
+    /// </summary>
+    public static readonly BindableProperty LinkTargetProperty = BindableProperty.CreateAttached("LinkTarget", typeof(string), BindableDeclaringType, null);
+
+    /// <summary>Gets <see cref="LinkTargetProperty"/>.</summary>
+    public static string? GetLinkTarget(Span span) => (string?)span.GetValue(LinkTargetProperty);
+
+    /// <summary>Sets <see cref="LinkTargetProperty"/>.</summary>
+    public static void SetLinkTarget(Span span, string? value) => span.SetValue(LinkTargetProperty, value);
+
+    /// <summary>
     /// The span's own OpenType features, as <see cref="SkUiLabel.FontFeatures"/> takes them (in XAML,
     /// <c>skui:SkUiSpan.FontFeatures="smcp"</c>); <c>null</c> (default): the label's. They replace the label's for the span; an
     /// empty list shapes it with the font's defaults.

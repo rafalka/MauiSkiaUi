@@ -265,6 +265,9 @@ public class SkUiStrings
     /// <summary>The screen-reader action that moves a reorderable collection view item one place right. Default "Move right".</summary>
     public virtual string MoveRightText { get; set => Set(ref field, value); } = "Move right";
 
+    /// <summary>What TalkBack calls a link in a label's text, after its text (VoiceOver and Narrator have their own word). Default "Link".</summary>
+    public virtual string LinkRoleText { get; set => Set(ref field, value); } = "Link";
+
     /// <summary>A sheet's grabber, read by screen readers (it moves the sheet to its next height).</summary>
     public virtual string SheetGrabberText { get; set => Set(ref field, value); } = "Drag handle";
 

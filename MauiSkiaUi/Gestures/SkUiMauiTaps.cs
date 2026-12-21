@@ -76,6 +76,28 @@ internal static class SkUiMauiTaps
         }
     }
 
+    /// <summary>
+    /// Runs the tap recognizers of <paramref name="recognizers"/> without taps (a screen reader activates a span): those with the fewest
+    /// taps required, of the primary button when one takes it. Returns whether there was one.
+    /// </summary>
+    internal static bool Activate(IList<IGestureRecognizer> recognizers, View sender, Point position)
+    {
+        var (taps, primary) = (0, false);
+        for (var index = 0; index < recognizers.Count; index++)
+        {
+            if (!IsBridged(recognizers[index]))
+                continue;
+            var tap = (TapGestureRecognizer)recognizers[index];
+            var takesPrimary = (tap.Buttons & ButtonsMask.Primary) != 0;
+            if (taps == 0 || (takesPrimary && !primary) || (takesPrimary == primary && tap.NumberOfTapsRequired < taps))
+                (taps, primary) = (tap.NumberOfTapsRequired, takesPrimary);
+        }
+        if (taps == 0)
+            return false;
+        Raise(recognizers, taps, sender, position, primary ? SkUiPointerButtons.None : SkUiPointerButtons.Secondary);
+        return true;
+    }
+
     private static bool? _canSendTapped;
 
     /// <summary>
