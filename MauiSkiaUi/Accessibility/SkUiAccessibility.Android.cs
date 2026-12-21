@@ -241,7 +241,7 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
         _syncingKeyboardFocus = true;
         try
         {
-            if (node is not null && owner.Tree.Find(node) is { } element)
+            if (node is not null && owner.Tree.FindFocused(node, _root.FocusManager.FocusedPart) is { } element)
             {
                 if (KeyboardFocusedVirtualViewId != element.Id)
                     RequestKeyboardFocusForVirtualView(element.Id);
@@ -259,15 +259,15 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
 
     /// <summary>The element with keyboard focus, or <see cref="ExploreByTouchHelper.InvalidId"/>.</summary>
     internal int FocusedId =>
-        _root.FocusManagerIfCreated?.Focused is { } node && _owner?.Tree.Find(node) is { } element ? element.Id : InvalidId;
+        _root.FocusManagerIfCreated is { Focused: { } node } focus && _owner?.Tree.FindFocused(node, focus.FocusedPart) is { } element ? element.Id : InvalidId;
 
     /// <summary>An accessibility service focused an element, or cleared its focus, that the helper has another idea of; returns whether it was done.</summary>
     internal bool SetKeyboardFocus(int id, bool focused)
     {
-        if (_owner?.Tree.Find(id)?.Source is not { } source)
+        if (_owner?.Tree.Find(id) is not { Source: { } source } element)
             return false;
         if (focused)
-            return _root.FocusManager.FocusOrOwner(source);
+            return _root.FocusManager.FocusElement(source, element.PartIndex);
         if (_root.FocusManager.Focused is { } node)
             _root.FocusManager.Unfocus(node);
         return true;
@@ -612,12 +612,12 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
     protected override void OnVirtualViewKeyboardFocusChanged(int virtualViewId, bool hasFocus)
     {
         // An accessibility service moved keyboard focus (ACTION_FOCUS): focus the drawn node.
-        if (_syncingKeyboardFocus || !hasFocus || _owner?.Tree.Find(virtualViewId)?.Source is not { } source)
+        if (_syncingKeyboardFocus || !hasFocus || _owner?.Tree.Find(virtualViewId) is not { Source: { } source } element)
             return;
         _syncingKeyboardFocus = true;
         try
         {
-            _root.FocusManager.FocusOrOwner(source);
+            _root.FocusManager.FocusElement(source, element.PartIndex);
         }
         finally
         {

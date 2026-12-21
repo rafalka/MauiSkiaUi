@@ -137,7 +137,7 @@ public class LinkSemanticsTests
         foreach (var (link, start, length, id) in new[] { (text.Children[0], 7, 5, "Consent_Link0"), (text.Children[1], 17, 7, "Consent_Link1") })
         {
             Assert.Equal((SkUiSemanticsRole.Link, SkUiSemanticsActions.Activate, true, id), (link.Role, link.Actions, link.IsEnabled, link.AutomationId));
-            Assert.False(link.IsFocusable);
+            Assert.True(link.IsFocusable); // a Tab stop (LinkKeyboardTests)
             Assert.Equal(Left + start * advance, link.Bounds.Left, Tolerance);
             Assert.Equal(length * advance, link.Bounds.Width, Tolerance);
             Assert.InRange(link.Bounds.Center.Y, text.Bounds.Top, text.Bounds.Bottom);

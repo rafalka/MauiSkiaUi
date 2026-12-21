@@ -145,6 +145,12 @@ public partial class SkUiView : ISkUiAccessibleNode
     /// <summary>Corner radii of the focus ring (default: the press effect's).</summary>
     internal virtual CornerRadius FocusRingCornerRadii => PressEffectCornerRadii;
 
+    /// <summary>Whether a focus ring is drawn around a focused part instead of the whole (a label's focused link); see <see cref="DrawPartFocusRing"/>.</summary>
+    private protected virtual bool DrawsPartFocusRing => false;
+
+    /// <summary>Draws the focus ring around the focused part (overlay layer), while <see cref="DrawsPartFocusRing"/>.</summary>
+    private protected virtual void DrawPartFocusRing(SKCanvas canvas) { }
+
     /// <summary>The surface's semantics, kept while a platform bridge reads them (surface roots only).</summary>
     internal SkUiSemanticsOwner? SemanticsOwner { get; set; }
 

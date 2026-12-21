@@ -210,6 +210,23 @@ internal sealed class SkUiSemanticsTree
         source.RenderState.SemanticsId is var id and > 0 && Find(id) is { IsIdOnly: false } node && ReferenceEquals(node.Source, source) ? node : null;
 
     /// <summary>
+    /// The element that has keyboard focus while <paramref name="node"/> has it with its <paramref name="part"/> focused
+    /// (<see cref="SkUiFocusManager.FocusedPart"/>): the part's element (a link), else the node's; a link that is no element of its own
+    /// (a label read as part of a tappable card) is reported as the element it is read in. <c>null</c>: none.
+    /// </summary>
+    public SkUiSemanticsNode? FindFocused(ISkUiAccessibleNode node, int part)
+    {
+        if (part == 0)
+            return Find(node);
+        if (Find(part) is { IsIdOnly: false } element && ReferenceEquals(element.Source, node))
+            return element;
+        for (ISkUiRenderable? current = node; current is not null; current = current.RenderParent)
+            if (current is ISkUiAccessibleNode accessible && Find(accessible) is { } around)
+                return around;
+        return null;
+    }
+
+    /// <summary>
     /// The front-most, innermost element at <paramref name="point"/> (surface DIPs), or <c>null</c> (the surface). Id-only
     /// elements are not hit: what is behind them is.
     /// </summary>
@@ -540,6 +557,9 @@ internal sealed class SkUiSemanticsTree
             if (_info.Parts is not { Count: > 0 } infoParts)
                 return null;
             List<SkUiSemanticsNode>? nodes = null;
+            // The parts of a node with stops of its own (a label's links) take keyboard focus with it.
+            var partsFocusable = source is ISkUiPartFocus && source.IsKeyboardFocusable;
+            var focusedPart = focus is not null && ReferenceEquals(focus.Focused, source) ? focus.FocusedPart : 0;
             foreach (var part in infoParts)
             {
                 List<Rect>? lines = null;
@@ -575,7 +595,9 @@ internal sealed class SkUiSemanticsTree
                     Actions = part.Range is null ? SkUiSemanticsActions.Activate
                         : part.Range.Value.Maximum > part.Range.Value.Minimum ? SkUiSemanticsActions.Increment | SkUiSemanticsActions.Decrement
                         : SkUiSemanticsActions.None,
-                    AutomationId = string.IsNullOrWhiteSpace(_info.AutomationId) ? null : _info.AutomationId + part.AutomationIdSuffix
+                    AutomationId = string.IsNullOrWhiteSpace(_info.AutomationId) ? null : _info.AutomationId + part.AutomationIdSuffix,
+                    IsFocusable = partsFocusable && part.Range is null,
+                    IsFocused = focusedPart != 0 && focusedPart == part.Id
                 });
             }
             return nodes;
@@ -646,8 +668,9 @@ internal sealed class SkUiSemanticsTree
                 Pane = info.Pane,
                 HeadingLevel = info.HeadingLevel,
                 AutomationId = info.AutomationId,
-                IsFocusable = !native && source.IsKeyboardFocusable,
-                IsFocused = !native && (focus?.Focused is { } focused ? ReferenceEquals(focused, source) : source.IsFocused),
+                // A label whose links are its only stops is not focusable itself, nor focused while one of them is.
+                IsFocusable = !native && source.IsKeyboardFocusable && source is not ISkUiPartFocus { TakesFocusItself: false },
+                IsFocused = !native && (focus?.Focused is { } focused ? ReferenceEquals(focused, source) && focus.FocusedPart == 0 : source.IsFocused),
                 UpdatesFrequently = info.UpdatesFrequently,
                 IsNative = native
             };

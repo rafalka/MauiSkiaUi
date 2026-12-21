@@ -13,6 +13,14 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 
 ## Unreleased
 
+### New features
+
+- **Links in text by keyboard:** Tab reaches each link of a label in turn (HTML links, tappable spans, Markdown links), on both layers. The look's focus ring is drawn around each line of the focused link, Enter opens it, and Space scrolls as on a web page. A link cut off by truncation is skipped, and a long label scrolls to the focused link. A label with a tap of its own is a stop before its links. Narrator and TalkBack, which follow keyboard focus, are told the link. A press on a link makes it the one Tab goes on from.
+
+### Breaking changes
+
+- **Tab order on pages with links:** a label with a link drawn is now a Tab stop, one per link, where before Tab skipped labels. Set `IsTabStop="False"` on the label (Core: `SetIsTabStop(false)`) to keep its links out of Tab; `TabIndex` places them. Links inside a tappable card or a list item come after the card, as buttons there do.
+
 ## 1.22.0-Prerelease02
 
 ### New features

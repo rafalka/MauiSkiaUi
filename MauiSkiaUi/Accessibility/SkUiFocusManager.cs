@@ -64,6 +64,45 @@ internal interface ISkUiTabEntry
 }
 
 /// <summary>
+/// A focusable node whose Tab stops are parts of it that are elements of their own for screen readers (a label's links): Tab and
+/// Shift+Tab walk them before focus leaves the node, Enter activates the focused part (its part action), and Space scrolls, as on a
+/// web page. The node is focused as a whole; <see cref="FocusedPart"/> says where in it. The platform bridges report the part's
+/// element as the focused one.
+/// </summary>
+internal interface ISkUiPartFocus : ISkUiTabEntry
+{
+    /// <summary>The element id of the focused part; 0: the node itself (a label with a tap of its own), or no focus.</summary>
+    int FocusedPart { get; }
+
+    /// <summary>Whether the node itself is a stop before its parts (a label with a tap of its own), so its own element takes focus.</summary>
+    bool TakesFocusItself { get; }
+
+    /// <summary>Moves to the next (<paramref name="forward"/>) or previous stop inside the node; <c>false</c> past either end.</summary>
+    bool MoveFocusedPart(bool forward);
+
+    /// <summary>Whether <see cref="MoveFocusedPart"/> would move rather than let focus leave the node.</summary>
+    bool CanMoveFocusedPart(bool forward);
+
+    /// <summary>Makes the part with element id <paramref name="part"/> the focused one (a screen reader focused it); <c>false</c>: no stop.</summary>
+    bool FocusPart(int part);
+
+    /// <summary>
+    /// A press at <paramref name="point"/> (surface DIPs) with <see cref="SkUiFocusManager.PointerPressFocuses"/>: when it is on a part that
+    /// is a stop (a link), that part becomes the focused one and <c>true</c> is returned, so the press focuses the node.
+    /// </summary>
+    bool FocusPartAt(Point point);
+
+    /// <summary>Where the focused part is drawn, in the node's coordinates (scrolled into view), or <c>null</c> for the node.</summary>
+    Rect? FocusedPartBounds { get; }
+
+    /// <summary>
+    /// After a frame, while focused: the focused part is found in the content as it is now (the text changed: a link that went keeps
+    /// focus at its place, on the link there now). Returns whether the focused part changed.
+    /// </summary>
+    bool SyncFocusedPart();
+}
+
+/// <summary>
 /// A focusable node whose parts are not focusable themselves (a collection view's items): focus asked for inside it (a press
 /// with <see cref="SkUiFocusManager.PointerPressFocuses"/>, a UI Automation client focusing an item) focuses the node with
 /// that part as its current one.
@@ -183,10 +222,12 @@ internal sealed class SkUiFocusManager(SkUiView root)
     /// A press hit <paramref name="leaf"/>: focuses its nearest focusable node when <see cref="PointerPressFocuses"/>, unless
     /// that is a text field or inside one (a button in a field's leading or trailing view keeps the field focused).
     /// </summary>
-    internal void OnPointerPressed(ISkUiRenderable leaf)
+    internal void OnPointerPressed(ISkUiRenderable leaf, Point point)
     {
         if (!PointerPressFocuses || !SkUiAccessibility.IsEnabled)
             return;
+        // The focused node and part before: a press on another link of the focused label moves only its part.
+        var (focused, part) = (_focused, FocusedPart);
         ISkUiAccessibleNode? target = null;
         for (ISkUiRenderable? current = leaf; current is not null; current = current.RenderParent)
         {
@@ -194,7 +235,10 @@ internal sealed class SkUiFocusManager(SkUiView root)
             // whether the field had focus before (a tap on the caret of a focused field opens the edit menu).
             if (current is ISkUiTextInputNode { WantsTextInput: true })
                 return;
-            if (target is null && current is ISkUiAccessibleNode { IsKeyboardFocusable: true } node)
+            // A label whose links are its only stops takes focus from a press on a link only, with that link focused: a press on its
+            // text goes on to the card around it, or focuses nothing.
+            if (target is null && current is ISkUiAccessibleNode { IsKeyboardFocusable: true } node
+                && (node is not ISkUiPartFocus { TakesFocusItself: false } parts || parts.FocusPartAt(point)))
                 target = node;
         }
         if (target is null)
@@ -202,7 +246,8 @@ internal sealed class SkUiFocusManager(SkUiView root)
         // A list focused by a press on one of its items makes that item its current one first.
         if (target is ISkUiItemFocusTarget pressed)
             pressed.MakeCurrent(leaf);
-        Focus(target, ring: false);
+        if (Focus(target, ring: false) && ReferenceEquals(focused, target) && ReferenceEquals(_focused, target) && FocusedPart != part)
+            PartFocusMoved(reveal: false);
     }
 
     /// <summary>
@@ -258,8 +303,8 @@ internal sealed class SkUiFocusManager(SkUiView root)
             BuildOrder();
             var first = _order.Count == 0 ? null : direction ? _order[0] : _order[^1];
             _order.Clear();
-            if (first is not null && Focus(first, ring: true))
-                (first as ISkUiTabEntry)?.OnTabEntered(direction);
+            if (first is not null)
+                FocusByTab(first, direction);
         }
         return _focused is not null;
     }
@@ -345,8 +390,89 @@ internal sealed class SkUiFocusManager(SkUiView root)
             return false;
         }
         SetFocused(node, ring ?? _lastInputWasKey);
-        if (SkUiSemantics.BringIntoView(node) is { } bounds)
+        Reveal(node);
+        return true;
+    }
+
+    /// <summary>Scrolls <paramref name="node"/> (its focused part) into view, in drawn scrollers and then in native ones.</summary>
+    private void Reveal(ISkUiAccessibleNode node)
+    {
+        if (SkUiSemantics.BringIntoView(node, (node as ISkUiPartFocus)?.FocusedPartBounds) is { } bounds)
             RequestNativeReveal?.Invoke(bounds);
+    }
+
+    /// <summary>
+    /// Focuses <paramref name="node"/> as Tab (<paramref name="forward"/>) or Shift+Tab reaches it. A node with stops of its own is told
+    /// first when its parts take focus (<see cref="ISkUiPartFocus"/>: the part is reported and scrolled to as focus arrives), else after.
+    /// </summary>
+    private bool FocusByTab(ISkUiAccessibleNode node, bool forward)
+    {
+        if (node is ISkUiPartFocus parts)
+        {
+            // Tab coming round to the focused node (a modal pane with one stop) focuses nothing new: the part is reported here.
+            var had = ReferenceEquals(_focused, node) ? parts.FocusedPart : -1;
+            parts.OnTabEntered(forward);
+            if (!Focus(node, ring: true))
+                return false;
+            if (had >= 0 && had != parts.FocusedPart)
+                PartFocusMoved(reveal: false);
+            return true;
+        }
+        if (!Focus(node, ring: true))
+            return false;
+        (node as ISkUiTabEntry)?.OnTabEntered(forward);
+        return true;
+    }
+
+    /// <summary>
+    /// The focused node's focused part changed while the node kept focus: it is scrolled into view (<paramref name="reveal"/>), the
+    /// semantics are built again and the platform bridges move the reader's focus to it.
+    /// </summary>
+    private void PartFocusMoved(bool reveal)
+    {
+        if (_focused is not { } node)
+            return;
+        if (reveal)
+            Reveal(node);
+        SkUiSemantics.Invalidate(root);
+        if (IsQuiet)
+            IsFocusQuiet = true;
+        else
+            FocusChanged?.Invoke(node);
+    }
+
+    /// <summary>
+    /// A press on a part of <paramref name="node"/> (a link) made it the focused part (<paramref name="moved"/>: another than before), the
+    /// one Tab goes on from. When the node has focus, the reader's focus follows; else, with <see cref="PointerPressFocuses"/>, the node
+    /// takes focus without the ring (it took the press on its link from what is around it).
+    /// </summary>
+    internal void OnPartPressed(ISkUiAccessibleNode node, bool moved)
+    {
+        if (ReferenceEquals(_focused, node))
+        {
+            if (moved)
+                PartFocusMoved(reveal: false);
+        }
+        else if (PointerPressFocuses && SkUiAccessibility.IsEnabled)
+            Focus(node, ring: false);
+    }
+
+    /// <summary>The element id of the focused node's focused part (<see cref="ISkUiPartFocus"/>), or 0.</summary>
+    public int FocusedPart => (_focused as ISkUiPartFocus)?.FocusedPart ?? 0;
+
+    /// <summary>
+    /// Focuses the drawn node of a screen reader's element (<paramref name="source"/>, with its <paramref name="part"/> index, -1 for
+    /// none): a link of a label focuses the label with that link focused, an item of a list the list (<see cref="FocusOrOwner"/>).
+    /// </summary>
+    public bool FocusElement(ISkUiAccessibleNode source, int part)
+    {
+        if (part <= 0 || source is not ISkUiPartFocus parts)
+            return FocusOrOwner(source);
+        if (!CanFocus(source) || !parts.FocusPart(part))
+            return false;
+        if (!ReferenceEquals(_focused, source))
+            return Focus(source);
+        PartFocusMoved(reveal: true);
         return true;
     }
 
@@ -454,6 +580,12 @@ internal sealed class SkUiFocusManager(SkUiView root)
     /// </summary>
     internal void OnFrameCommitted()
     {
+        // The text of a label whose link has focus changed: the link there now has it, or the label lost its last stop.
+        if (_focused is ISkUiPartFocus parts && parts.SyncFocusedPart())
+        {
+            Validate();
+            PartFocusMoved(reveal: false);
+        }
         if (_textInput is null || _focused is not ISkUiTextInputNode { WantsTextInput: true } field)
             return;
         var client = field.TextInputClient;
@@ -509,6 +641,11 @@ internal sealed class SkUiFocusManager(SkUiView root)
         {
             case SkUiKey.Tab when (modifiers & (SkUiKeyModifiers.Control | SkUiKeyModifiers.Alt | SkUiKeyModifiers.Command)) == 0:
                 return MoveFocus(forward: (modifiers & SkUiKeyModifiers.Shift) == 0);
+            // A focused part (a link) opens with Enter only, as links do on the web and macOS; Space scrolls by a page.
+            case SkUiKey.Enter when _focused is ISkUiPartFocus { FocusedPart: > 0 and var part }:
+                return isRepeat || _focused.PerformSemanticsPartAction(part, SkUiSemanticsActions.Activate);
+            case SkUiKey.Space when _focused is ISkUiPartFocus { FocusedPart: > 0 }:
+                return ScrollFocused(forward: (modifiers & SkUiKeyModifiers.Shift) == 0, page: true);
             case SkUiKey.Enter or SkUiKey.Space:
                 // A repeat of a key that activated is used (not handed to the platform), without activating again.
                 return _focused is not null && (isRepeat || Perform(_focused, SkUiSemanticsActions.Activate));
@@ -534,15 +671,20 @@ internal sealed class SkUiFocusManager(SkUiView root)
     /// <summary>Moves focus to the next / previous node in tab order; <c>false</c> at either end (focus leaves the surface).</summary>
     public bool MoveFocus(bool forward)
     {
+        // Stops inside the focused node (a label's links) come first.
+        if (_focused is ISkUiPartFocus parts && CanFocus(_focused) && parts.MoveFocusedPart(forward))
+        {
+            SetRingVisible(true);
+            PartFocusMoved(reveal: true);
+            return true;
+        }
         var target = NextInOrder(forward);
-        if (target is null || !Focus(target, ring: true))
-            return false;
-        (target as ISkUiTabEntry)?.OnTabEntered(forward);
-        return true;
+        return target is not null && FocusByTab(target, forward);
     }
 
     /// <summary>Whether Tab (<paramref name="forward"/>) or Shift+Tab would move the drawn focus rather than leave the surface.</summary>
-    public bool CanMoveFocus(bool forward) => NextInOrder(forward) is not null;
+    public bool CanMoveFocus(bool forward) =>
+        (_focused is ISkUiPartFocus parts && parts.CanMoveFocusedPart(forward)) || NextInOrder(forward) is not null;
 
     /// <summary>The node Tab / Shift+Tab moves to, or <c>null</c> past either end.</summary>
     private ISkUiAccessibleNode? NextInOrder(bool forward)

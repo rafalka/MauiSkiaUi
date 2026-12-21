@@ -196,14 +196,15 @@ internal sealed class SkUiAccessibilityBridge
 
     /// <summary>The peer of the drawn element with keyboard focus (the field the hidden text box types into), while a client listens.</summary>
     internal AutomationPeer? FocusedPeer() =>
-        AutomationPeer.ListenerExists(AutomationEvents.AutomationFocusChanged) && _root.FocusManagerIfCreated?.Focused is { } focused
-            && Tree.Find(focused) is { } element
+        AutomationPeer.ListenerExists(AutomationEvents.AutomationFocusChanged) && _root.FocusManagerIfCreated is { Focused: { } focused } focus
+            && Tree.FindFocused(focused, focus.FocusedPart) is { } element
             ? PeerOf(element.Id)
             : null;
 
     private void OnKeyboardFocusChanged(ISkUiAccessibleNode? node)
     {
-        if (node is not null && AutomationPeer.ListenerExists(AutomationEvents.AutomationFocusChanged) && Tree.Find(node) is { } element)
+        if (node is not null && AutomationPeer.ListenerExists(AutomationEvents.AutomationFocusChanged)
+            && Tree.FindFocused(node, _root.FocusManager.FocusedPart) is { } element)
             PeerOf(element.Id).RaiseAutomationEvent(AutomationEvents.AutomationFocusChanged);
     }
 
@@ -404,8 +405,9 @@ internal sealed partial class SkUiElementAutomationPeer(SkUiAccessibilityBridge 
     /// <inheritdoc />
     protected override void SetFocusCore()
     {
-        if (Node?.Source is { } source)
-            bridge.Root.FocusManager.FocusOrOwner(source); // an item of a list focuses the list, the item current
+        // An item of a list focuses the list, the item current; a link focuses its label, the link focused.
+        if (Node is { Source: { } source } node)
+            bridge.Root.FocusManager.FocusElement(source, node.PartIndex);
     }
 
     /// <inheritdoc />

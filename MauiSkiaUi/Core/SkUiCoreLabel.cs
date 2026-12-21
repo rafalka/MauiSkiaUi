@@ -17,7 +17,7 @@ namespace MauiSkiaUi.Core;
 /// painter replaces it. Text fits the label on request: <see cref="ShrinkToFit"/> (down to <see cref="MinimumFontScale"/>),
 /// <see cref="AllowsTightening"/> and <see cref="GrowToFill"/> (up to <see cref="MaximumFontScale"/>).
 /// </summary>
-public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement, ISkUiPadded, ISkUiTextFitMember
+public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement, ISkUiPadded, ISkUiTextFitMember, ISkUiPartFocus, ISkUiLinkFocusOwner
 {
     private string _text = string.Empty;
     private string _displayText = string.Empty; // _text after _textTransform
@@ -59,6 +59,7 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement,
     private SkUiRichText? _richText; // _spans resolved against the label's defaults; null: rebuild
     private SkUiSpanTapGestureRecognizer? _spanTap;
     private SkUiLabelLinks? _links; // the links screen readers were given, once a semantics tree was built
+    private SkUiLinkFocus? _linkFocus; // keyboard focus on the links, once asked whether they take it
     private int _pressedSpan = -1; // the tappable span (or link run) a press holds; -1: none
     private SkUiCoreSpan? _pressedSpanObject; // that span: spans inserted or removed during the press move its index
     private TextType _textType;
@@ -506,6 +507,7 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement,
     internal void OnSpanChanged(bool layout)
     {
         _richText = null;
+        _linkFocus?.MarkStale();
         if (layout) InvalidateText(); else InvalidatePaint();
     }
 
@@ -638,7 +640,7 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement,
             _links = null;
             return false;
         }
-        _links ??= new SkUiLabelLinks(InvalidateSemantics);
+        _links ??= new SkUiLabelLinks(OnSpanSemanticsChanged);
         _links.Begin();
         if (_spans.Length > 0)
         {
@@ -654,7 +656,11 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement,
     }
 
     /// <summary>A span became a link or stopped being one, or is another link now: nothing is drawn differently, but screen readers have it as an element.</summary>
-    internal void OnSpanSemanticsChanged() => InvalidateSemantics();
+    internal void OnSpanSemanticsChanged()
+    {
+        InvalidateSemantics();
+        _linkFocus?.MarkStale();
+    }
 
     /// <summary>A press on a tappable span started or ended: when that changes the highlight, only the label's content is recorded again.</summary>
     private void SetPressedSpan(int index)
@@ -664,6 +670,12 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement,
         _pressedSpanObject = index >= 0 && index < _spans.Length ? _spans[index] : null;
         if (PressedSpan != drawn)
             InvalidatePaint();
+        // The pressed link is where Tab goes on from.
+        if (index >= 0 && ReportsLinks && HasLinks)
+        {
+            var moved = LinkFocus.OnPressed(index);
+            SkUiSemantics.RootOf(this)?.FocusManagerIfCreated?.OnPartPressed(this, moved);
+        }
     }
 
     /// <summary>
@@ -1207,12 +1219,14 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement,
         InvalidateMeasure();
         // The group's scale is settled again before the next frame records (SkUiTextFitGroup.SettleStale).
         _fitGroup?.MarkStale();
+        _linkFocus?.MarkStale();
     }
 
     /// <inheritdoc />
     protected override void ArrangeContent(Size size)
     {
         base.ArrangeContent(size);
+        _linkFocus?.MarkStale(); // another width may cut a link off, or bring one back
         // A new size changes the member's own fit: the group is settled before this frame records.
         if (_fitGroup is null || size == _fitSize) // exact: a change of the arranged size
             return;
@@ -1257,5 +1271,89 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement,
         using (SkUiLookScope.Enter(this))
             AddLinkBoxes(boxes, link);
         return boxes.Count > 0 && ActivateSpan(link.Start, new Point(boxes[0].MidX, boxes[0].MidY));
+    }
+
+    // ── Keyboard focus on links ──
+
+    private SkUiLinkFocus LinkFocus => _linkFocus ??= new SkUiLinkFocus(this);
+
+    /// <summary>Whether the text has links (tappable spans, HTML links), drawn or not.</summary>
+    private bool HasLinks => _spans.Length > 0 ? Array.Exists(_spans, static span => span.IsTappable) : IsHtml && SkUiHtml.HasLinks(HtmlRuns);
+
+    /// <inheritdoc />
+    /// <remarks>Also a label whose text has a link drawn: each link is a Tab stop (<see cref="ISkUiPartFocus"/>).</remarks>
+    internal override bool TakesKeyboardFocus => base.TakesKeyboardFocus || (ReportsLinks && HasLinks && LinkFocus.HasLinkStops());
+
+    /// <inheritdoc />
+    /// <remarks>Not while a link has focus: its own ring is drawn around it.</remarks>
+    internal override bool ShowsFocusRing => _linkFocus is not { FocusedId: not 0 };
+
+    /// <inheritdoc />
+    private protected override void OnKeyboardFocusChanged(bool focused, bool ringVisible)
+    {
+        base.OnKeyboardFocusChanged(focused, ringVisible);
+        if (ReportsLinks && (focused || _linkFocus is not null))
+            LinkFocus.OnKeyboardFocusChanged(focused, ringVisible);
+    }
+
+    /// <inheritdoc />
+    private protected override bool DrawsPartFocusRing => _linkFocus?.DrawsRing == true;
+
+    /// <inheritdoc />
+    private protected override void DrawPartFocusRing(SKCanvas canvas)
+    {
+        using var lookScope = SkUiLookScope.Enter(this);
+        _linkFocus?.DrawRing(canvas, new SKRect(0, 0, (float)Frame.Width, (float)Frame.Height));
+    }
+
+    int ISkUiPartFocus.FocusedPart => _linkFocus?.FocusedId ?? 0;
+
+    bool ISkUiPartFocus.TakesFocusItself => base.TakesKeyboardFocus;
+
+    bool ISkUiPartFocus.MoveFocusedPart(bool forward) => ReportsLinks && LinkFocus.Move(forward);
+
+    bool ISkUiPartFocus.CanMoveFocusedPart(bool forward) => ReportsLinks && LinkFocus.CanMove(forward);
+
+    bool ISkUiPartFocus.FocusPart(int part) => ReportsLinks && LinkFocus.Focus(part);
+
+    bool ISkUiPartFocus.FocusPartAt(Point point)
+    {
+        if (!ReportsLinks || !HasLinks || SkUiSemantics.RootOf(this) is not { } root || SkUiScrollController.GetContentBounds(root, this) is not { } bounds)
+            return false;
+        var span = TappableSpanAt(new Point(point.X - bounds.X, point.Y - bounds.Y));
+        return span >= 0 && LinkFocus.LinkOf(span) is not 0 and var link && LinkFocus.Focus(link);
+    }
+
+    Rect? ISkUiPartFocus.FocusedPartBounds
+    {
+        get
+        {
+            using var lookScope = SkUiLookScope.Enter(this);
+            return _linkFocus?.FocusedBounds();
+        }
+    }
+
+    bool ISkUiPartFocus.SyncFocusedPart() => _linkFocus?.Sync() == true;
+
+    void ISkUiTabEntry.OnTabEntered(bool forward)
+    {
+        if (ReportsLinks)
+            LinkFocus.OnTabEntered(forward);
+    }
+
+    SkUiLabelLinks? ISkUiLinkFocusOwner.ReadLinks() => UpdateLinks() ? _links : null;
+
+    void ISkUiLinkFocusOwner.AddLinkBoxes(List<SKRect> boxes, in SkUiLabelLinks.Link link)
+    {
+        using var lookScope = SkUiLookScope.Enter(this);
+        AddLinkBoxes(boxes, link);
+    }
+
+    bool ISkUiLinkFocusOwner.TakesFocusItself => base.TakesKeyboardFocus;
+
+    void ISkUiLinkFocusOwner.OnLinkFocusChanged()
+    {
+        SetFocusRingVisible(_linkFocus?.ShowsLabelRing == true);
+        InvalidatePaint();
     }
 }
