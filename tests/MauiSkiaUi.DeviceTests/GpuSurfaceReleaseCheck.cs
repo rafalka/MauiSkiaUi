@@ -7,8 +7,9 @@ namespace MauiSkiaUi.DeviceTests;
 /// GPU surfaces give their GL objects back when they go away (#235): each GPU root has its own GL thread, context and
 /// <c>GRContext</c>, torn down when its page closes. Disposing the context only abandons it, which leaves every buffer and
 /// texture Skia made to the driver; the emulator's GL driver (gfxstream) keeps its client-side copies in the app's native
-/// heap for good, about 1.5 MB per page visit. The check pushes and pops a page of GPU roots with text and shapes, warms
-/// up (each root must composite at least one frame on its GL thread), then measures the native heap
+/// heap for good, about 700 KB per visit of this check's page (more on larger pages). The check pushes and pops a page
+/// of GPU roots with text and shapes, warms up (each root must composite at least one frame on its GL thread), then
+/// measures the native heap
 /// (<c>Debug.NativeHeapAllocatedSize</c>, after a .NET and a Java GC, so bitmaps and render nodes are released) over
 /// <see cref="Visits"/> more visits: it must not grow by more than <see cref="MaxGrowthPerVisit"/> per visit. Drivers that
 /// free abandoned objects with their context pass with or without the fix. Passes trivially off Android.
