@@ -157,6 +157,8 @@ internal sealed class SkUiGlTextureView : GLTextureView
         /// creates a new context, as before. When the context cannot take GL calls (none is current after a surface
         /// recreate whose <c>eglMakeCurrent</c> failed, or it was lost), it is only abandoned, as the base does: Skia's
         /// guidance for a lost context.
+        /// Works around SkiaSharp's renderer (https://github.com/dotnet/SkiaSharp/issues/6098): once
+        /// <c>SKGLTextureViewRenderer.OnSurfaceDestroyed</c> releases the resources itself, this re-implementation can go.
         /// </summary>
         void GLTextureView.IRenderer.OnSurfaceDestroyed()
         {
