@@ -220,6 +220,37 @@ public class ScrollViewTests
         Assert.InRange(surface.RecordedPictures - recorded, 1, 2);
     }
 
+    // An animated scroll to where the content already is (a focused field kept above the keyboard, which iPadOS reports again
+    // as it swaps its shortcut bar for the full keyboard) must not run a motion: a press during one stops it and is taken by the
+    // scroll, so the tap on the button under the finger was lost.
+    [Theory]
+    [InlineData(2000)] // the content overflows, at the start
+    [InlineData(40)] // nothing to scroll
+    public void AnimatedScrollToWhereTheContentIsLetsATapThrough(double contentHeight)
+    {
+        var button = new SkUiButton { Text = "Go", WidthRequest = 80, HeightRequest = 40 };
+        var clicks = 0;
+        button.Clicked += (_, _) => clicks++;
+        var scroll = new SkUiScrollView
+        {
+            Content = new SkUiVerticalStackLayout { Children = { button, new SkUiBox { HeightRequest = contentHeight - 40 } } }
+        };
+        using var surface = new SkUiTestSurface(scroll, 100, 80);
+        surface.Frame(0);
+
+        var reveal = scroll.ScrollToAsync(button, ScrollToPosition.MakeVisible, animated: true);
+        var offset = scroll.ScrollToAsync(0, 0, animated: true);
+
+        Assert.False(scroll.IsMotionRunning);
+        Assert.True(scroll.Touch(new(1, SkUiTouchAction.Pressed, new Point(20, 20), TimeSpan.FromMilliseconds(10))));
+        Assert.True(scroll.Touch(new(1, SkUiTouchAction.Released, new Point(20, 20), TimeSpan.FromMilliseconds(30))));
+        Assert.Equal(1, clicks);
+        // Done at once, not cancelled by the press
+        Assert.True(reveal.IsCompletedSuccessfully);
+        Assert.True(offset.IsCompletedSuccessfully);
+        Assert.Equal(0, scroll.ScrollY);
+    }
+
     [Fact]
     public void ScrollTapCommandMutationReRecordsContent()
     {
