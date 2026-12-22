@@ -844,7 +844,7 @@ internal sealed class SkUiPointerRouter(ISkUiInputNode root)
     /// Wheel and trackpad scrolling, from the innermost scroller under the pointer outwards: each scroller uses the axes it
     /// can move that way, and the rest goes on to the outer ones.
     /// </summary>
-    private bool DispatchWheel(SkUiTouchEvent touch) => Wheel(touch.Position, touch.WheelDeltaX, touch.WheelDelta, apply: true);
+    private bool DispatchWheel(SkUiTouchEvent touch) => Wheel(touch.Position, touch.WheelDeltaX, touch.WheelDelta, touch.IsTrackpadScroll, apply: true);
 
     /// <summary>
     /// Whether a wheel or trackpad delta at <paramref name="position"/> (root coordinates; positive towards the start of each
@@ -852,13 +852,14 @@ internal sealed class SkUiPointerRouter(ISkUiInputNode root)
     /// <c>true</c>. Apple surfaces ask it before taking a scroll gesture, so one the drawn tree cannot use goes to a native
     /// scroller around the surface (Windows forwards a wheel event the dispatch did not use).
     /// </summary>
-    internal bool TakesWheel(Point position, double deltaX, double deltaY) => Wheel(position, deltaX, deltaY, apply: false);
+    internal bool TakesWheel(Point position, double deltaX, double deltaY, bool isTrackpad = false) =>
+        Wheel(position, deltaX, deltaY, isTrackpad, apply: false);
 
     /// <summary>
     /// The wheel walk, from the node under the pointer outwards: each scroller (or wheel handler) uses what it can and hands on the rest.
     /// Not <paramref name="apply"/>: only asks whether a node would use any of it (the first that would answers).
     /// </summary>
-    private bool Wheel(Point position, double deltaX, double deltaY, bool apply)
+    private bool Wheel(Point position, double deltaX, double deltaY, bool isTrackpad, bool apply)
     {
         var rest = new Point(deltaX, deltaY);
         for (var node = FindTarget(root, ToSk(position), isRoot: true, requireParticipant: false);
@@ -876,12 +877,12 @@ internal sealed class SkUiPointerRouter(ISkUiInputNode root)
             {
                 if (!apply)
                 {
-                    if (scroller.TakesWheel(rest.X, rest.Y))
+                    if (scroller.TakesWheel(rest.X, rest.Y, isTrackpad))
                         return true;
                 }
                 else
                 {
-                    rest = scroller.Wheel(rest.X, rest.Y);
+                    rest = scroller.Wheel(rest.X, rest.Y, isTrackpad);
                     if (rest.X == 0 && rest.Y == 0)
                         return true;
                 }
@@ -915,6 +916,8 @@ internal sealed class SkUiPointerRouter(ISkUiInputNode root)
     internal void WheelFling(Point position, double velocityX, double velocityY)
     {
         var velocity = new Point(velocityX, velocityY);
+        var vertical = Math.Abs(velocityY) >= Math.Abs(velocityX);
+        var mainAxisTaken = Wheel(position, vertical ? 0 : velocityX, vertical ? velocityY : 0, isTrackpad: true, apply: false);
         var rest = velocity;
         for (var node = FindTarget(root, ToSk(position), isRoot: true, requireParticipant: false);
              node is not null; node = node.RenderParent as ISkUiInputNode)
@@ -923,7 +926,7 @@ internal sealed class SkUiPointerRouter(ISkUiInputNode root)
             {
                 if (((node as ISkUiScrollHost)?.Scroller ?? (node as ISkUiWheelProxy)?.WheelScroller) is { } scroller)
                 {
-                    rest = scroller.WheelFling(rest, velocity);
+                    rest = scroller.WheelFling(rest, velocity, mainAxisTaken);
                     if (rest.X == 0 && rest.Y == 0) // exact: a used axis is set to 0
                         return;
                 }

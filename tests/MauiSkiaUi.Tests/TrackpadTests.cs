@@ -100,6 +100,7 @@ public class TrackpadTests
     }
 
     [Theory]
+    [InlineData(0)]
     [InlineData(-8)]
     [InlineData(-200)] // fast enough to glide by itself
     public void AVerticalSwipeOverARowThatScrollsSidewaysGlidesThePage(double sideways)
@@ -123,6 +124,7 @@ public class TrackpadTests
 
     [Theory]
     [InlineData(-8, -1500)] // the page's
+    [InlineData(0, -1500)]
     [InlineData(-1500, -200)] // the row's
     public void ARowInACarouselLeavesTheCarouselWhereItIs(double velocityX, double velocityY)
     {
@@ -137,6 +139,76 @@ public class TrackpadTests
         page.Router.WheelFling(new Point(50, 50), velocityX, velocityY);
         var sideways = velocityX < velocityY;
         Assert.Equal((sideways, false, !sideways), (Scroller(row).IsMoving, Scroller(carousel).IsMoving, Scroller(page).IsMoving));
+    }
+
+    [Theory]
+    [InlineData(600, 1300, -1500, 1500)] // on past several items: the next one from what shows
+    [InlineData(600, 1300, -60, 1500)]
+    [InlineData(600, 1300, 60, 1200)] // a slight move back on lift
+    [InlineData(600, 880, 60, 600)]
+    [InlineData(600, 880, -1500, 900)] // within one item: one from the start
+    [InlineData(1800, 1100, 1500, 900)]
+    [InlineData(1800, 1100, 60, 900)]
+    [InlineData(1800, 1100, -60, 1200)]
+    [InlineData(1800, 1520, 1500, 1500)]
+    public void ASingleStepSnapAfterSeveralItemsCountsFromWhatShows(double from, double to, double velocity, double expected)
+    {
+        var stack = new SkUiHorizontalStackLayout();
+        for (var i = 0; i < 10; i++)
+            stack.Children.Add(Box(300, 100));
+        var list = new SkUiScrollView { Orientation = ScrollOrientation.Horizontal, SnapPointsType = SnapPointsType.MandatorySingle, Content = stack };
+        SkUiTestHelpers.Arrange(list, 300, 100);
+        list.ScrollToAsync(from, 0, false);
+        Point? target = null;
+        Scroller(list).SnapStarted += point => target = point;
+        for (var step = 0; step < 4; step++)
+            list.Touch(new SkUiTouchEvent(0, SkUiTouchAction.Wheel, new Point(50, 50), WheelDeltaX: (from - to) / 4) { IsTrackpadScroll = true });
+        Assert.Equal(to, list.ScrollX);
+        list.Router.WheelFling(new Point(50, 50), velocity, 0);
+        Assert.Equal(new Point(expected, 0), target);
+    }
+
+    [Fact]
+    public void AMostlySidewaysFlickGlidesAListWithNothingSidewaysAroundIt()
+    {
+        var list = new SkUiScrollView { Content = Box(300, 2000) };
+        SkUiTestHelpers.Arrange(list, 300, 200);
+        list.Router.WheelFling(new Point(50, 50), -1100, -1000);
+        Assert.True(Scroller(list).IsMoving);
+    }
+
+    [Fact]
+    public void AVerticalSwipeAtThePagesEndDoesNotTurnACarousel()
+    {
+        var carousel = new SkUiScrollView
+        {
+            Orientation = ScrollOrientation.Horizontal, HeightRequest = 100, SnapPointsType = SnapPointsType.MandatorySingle,
+            Content = new SkUiHorizontalStackLayout { Children = { Box(300, 100), Box(300, 100) } }
+        };
+        var page = new SkUiScrollView { Content = new SkUiVerticalStackLayout { Children = { carousel } } };
+        SkUiTestHelpers.Arrange(page, 300, 200);
+        page.Router.WheelFling(new Point(50, 50), -200, -1500);
+        Assert.False(Scroller(carousel).IsMoving);
+    }
+
+    [Fact]
+    public void AStraightTrackpadScrollOverARowThatScrollsSidewaysMovesThePage()
+    {
+        var row = new SkUiScrollView { Orientation = ScrollOrientation.Horizontal, HeightRequest = 100, Content = Box(900, 100) };
+        var page = new SkUiScrollView { Content = new SkUiVerticalStackLayout { Children = { row, Box(300, 600) } } };
+        SkUiTestHelpers.Arrange(page, 300, 200);
+        var point = new Point(50, 50);
+        page.Touch(new SkUiTouchEvent(0, SkUiTouchAction.Wheel, point, WheelDelta: -20) { IsTrackpadScroll = true });
+        Assert.Equal((0, 20), (row.ScrollX, page.ScrollY));
+        page.ScrollToAsync(0, 0, false);
+        // A mouse wheel has no sideways of its own: it moves the row.
+        Wheel(page, point, -20);
+        Assert.Equal((20, 0), (row.ScrollX, page.ScrollY));
+        // A row alone leaves the trackpad to what is around the surface.
+        var alone = new SkUiScrollView { Orientation = ScrollOrientation.Horizontal, Content = Box(900, 100) };
+        SkUiTestHelpers.Arrange(alone, 300, 100);
+        Assert.False(alone.Router.TakesWheel(point, 0, -20, isTrackpad: true));
+        Assert.True(alone.Router.TakesWheel(point, 0, -20));
     }
 
     /// <summary>Items 100 high in a page 100 high that snaps item by item, the first one with content of its own.</summary>

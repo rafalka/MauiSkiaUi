@@ -45,17 +45,16 @@ internal static class SkUiPointerDevices
         | (meta.HasFlag(Android.Views.MetaKeyStates.MetaOn) ? SkUiKeyModifiers.Command : 0);
 #elif IOS || MACCATALYST
     /// <summary>The modifier keys of a UIKit event (iOS 13.4+ and Mac Catalyst; none before).</summary>
-    public static SkUiKeyModifiers ModifiersFrom(UIKit.UIEvent? evt) =>
-        evt is not null && (OperatingSystem.IsIOSVersionAtLeast(13, 4) || OperatingSystem.IsMacCatalystVersionAtLeast(13, 4))
-            ? ModifiersFrom(evt.ModifierFlags)
-            : SkUiKeyModifiers.None;
-
-    /// <summary>UIKit's modifier flags.</summary>
-    public static SkUiKeyModifiers ModifiersFrom(UIKit.UIKeyModifierFlags flags) =>
-        (flags.HasFlag(UIKit.UIKeyModifierFlags.Shift) ? SkUiKeyModifiers.Shift : 0)
-        | (flags.HasFlag(UIKit.UIKeyModifierFlags.Control) ? SkUiKeyModifiers.Control : 0)
-        | (flags.HasFlag(UIKit.UIKeyModifierFlags.Alternate) ? SkUiKeyModifiers.Alt : 0)
-        | (flags.HasFlag(UIKit.UIKeyModifierFlags.Command) ? SkUiKeyModifiers.Command : 0);
+    public static SkUiKeyModifiers ModifiersFrom(UIKit.UIEvent? evt)
+    {
+        if (evt is null || !(OperatingSystem.IsIOSVersionAtLeast(13, 4) || OperatingSystem.IsMacCatalystVersionAtLeast(13, 4)))
+            return SkUiKeyModifiers.None;
+        var flags = evt.ModifierFlags;
+        return (flags.HasFlag(UIKit.UIKeyModifierFlags.Shift) ? SkUiKeyModifiers.Shift : 0)
+            | (flags.HasFlag(UIKit.UIKeyModifierFlags.Control) ? SkUiKeyModifiers.Control : 0)
+            | (flags.HasFlag(UIKit.UIKeyModifierFlags.Alternate) ? SkUiKeyModifiers.Alt : 0)
+            | (flags.HasFlag(UIKit.UIKeyModifierFlags.Command) ? SkUiKeyModifiers.Command : 0);
+    }
 #endif
 
 #if WINDOWS

@@ -38,6 +38,7 @@ internal static class SkUiMouseInput
     /// </summary>
     private static UIPanGestureRecognizer CreateScroll(UIScrollTypeMask types, Func<SkUiFrameRenderer?> renderer)
     {
+        var isTrackpad = types == UIScrollTypeMask.Continuous;
         var moved = CGPoint.Empty;
         return new UIPanGestureRecognizer(recognizer =>
         {
@@ -50,8 +51,8 @@ internal static class SkUiMouseInput
                 : new CGPoint(moved.X + translation.X, moved.Y + translation.Y);
             var pointer = PointerAt(recognizer.LocationInView(view), moved);
             if (translation.X != 0 || translation.Y != 0)
-                target.TouchDips(new SkUiTouchEvent(0, SkUiTouchAction.Wheel, pointer, null, translation.Y, translation.X));
-            if (types == UIScrollTypeMask.Continuous && recognizer.State == UIGestureRecognizerState.Ended)
+                target.TouchDips(new SkUiTouchEvent(0, SkUiTouchAction.Wheel, pointer, null, translation.Y, translation.X) { IsTrackpadScroll = isTrackpad });
+            if (isTrackpad && recognizer.State == UIGestureRecognizerState.Ended)
             {
                 var velocity = recognizer.VelocityInView(view);
                 target.WheelFlingDips(pointer, velocity.X, velocity.Y);
@@ -73,7 +74,7 @@ internal static class SkUiMouseInput
                     direction = pan.VelocityInView(view);
                 if (direction.X == 0 && direction.Y == 0)
                     return true;
-                return renderer()?.TakesWheelDips(PointerAt(pan.LocationInView(view), before), direction.X, direction.Y) == true;
+                return renderer()?.TakesWheelDips(PointerAt(pan.LocationInView(view), before), direction.X, direction.Y, isTrackpad) == true;
             })
         };
     }

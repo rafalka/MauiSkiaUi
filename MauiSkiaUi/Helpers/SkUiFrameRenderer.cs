@@ -238,8 +238,8 @@ internal sealed class SkUiFrameRenderer : IDisposable
     }
 
     /// <summary>UI thread: whether the drawn tree would use a wheel or trackpad delta at a surface point in DIPs (<see cref="SkUiPointerRouter.TakesWheel"/>).</summary>
-    internal bool TakesWheelDips(Point point, double deltaX, double deltaY) =>
-        MapDips(point, out var local) && _root.Router.TakesWheel(local, deltaX, deltaY);
+    internal bool TakesWheelDips(Point point, double deltaX, double deltaY, bool isTrackpad = false) =>
+        MapDips(point, out var local) && _root.Router.TakesWheel(local, deltaX, deltaY, isTrackpad);
 
     /// <summary>UI thread: a trackpad scroll at a surface point in DIPs ended with this velocity (<see cref="SkUiPointerRouter.WheelFling"/>).</summary>
     internal void WheelFlingDips(Point point, double velocityX, double velocityY)

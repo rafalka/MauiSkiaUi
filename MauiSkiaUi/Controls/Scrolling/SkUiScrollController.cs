@@ -690,12 +690,12 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
 
     /// <summary>
     /// A wheel or trackpad delta (positive towards the start of each axis). Each axis this scroller can move that way
-    /// is used up; the rest is returned for outer scrollers. A vertical-only delta (a mouse wheel) scrolls a
-    /// horizontal-only scroller horizontally.
+    /// is used up; the rest is returned for outer scrollers. A vertical-only delta of a mouse wheel scrolls a
+    /// horizontal-only scroller horizontally; one of a trackpad does not.
     /// </summary>
-    public Point Wheel(double deltaX, double deltaY)
+    public Point Wheel(double deltaX, double deltaY, bool isTrackpad = false)
     {
-        var (mapped, dx, dy, useX, useY) = WheelAxes(deltaX, deltaY);
+        var (mapped, dx, dy, useX, useY) = WheelAxes(deltaX, deltaY, isTrackpad);
         if (!useX && !useY)
             return new Point(deltaX, deltaY);
         var origin = _wheelOrigin ?? new Point(X, Y);
@@ -713,9 +713,9 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
     }
 
     /// <summary>Whether <see cref="Wheel"/> would use any of this delta now, without scrolling.</summary>
-    public bool TakesWheel(double deltaX, double deltaY)
+    public bool TakesWheel(double deltaX, double deltaY, bool isTrackpad = false)
     {
-        var (_, _, _, useX, useY) = WheelAxes(deltaX, deltaY);
+        var (_, _, _, useX, useY) = WheelAxes(deltaX, deltaY, isTrackpad);
         return useX || useY;
     }
 
@@ -727,32 +727,62 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
     /// <param name="rest">The velocity left by the inner scrollers.</param>
     /// <param name="velocity">
     /// The fingers' velocity. A scroller that can only move across its main direction does not glide: fingers never move quite straight,
-    /// and a vertical swipe over a carousel would turn its page. Only a vertical one drives a horizontal-only scroller, not a vertical
-    /// rest after an inner scroller took the horizontal part.
+    /// and a vertical swipe over a carousel would turn its page.
     /// </param>
-    public Point WheelFling(Point rest, Point velocity)
+    /// <param name="mainAxisTaken">
+    /// Whether something under the pointer can move in the main direction. If not, a scroller across it glides, unless it has snap points.
+    /// </param>
+    public Point WheelFling(Point rest, Point velocity, bool mainAxisTaken)
     {
-        var (mapped, vx, vy, useX, useY) = WheelAxes(rest.X, rest.Y, maps: velocity.X == 0);
+        var (_, vx, vy, useX, useY) = WheelAxes(rest.X, rest.Y, isTrackpad: true);
         if (!useX && !useY)
             return rest;
         // A single-step snap goes one snap point from where the fingers started, as it does for a drag; from here when the glide
         // comes from an inner scroller that reached its end.
-        _dragOrigin = _wheelOrigin ?? new Point(X, Y);
+        var origin = _wheelOrigin ?? new Point(X, Y);
+        _dragOrigin = new Point(useX ? WheelSnapOrigin(horizontal: true, origin.X, X, vx) : origin.X,
+            useY ? WheelSnapOrigin(horizontal: false, origin.Y, Y, vy) : origin.Y);
         _wheelOrigin = null;
-        if (mapped || (useX && useY) || useY == (Math.Abs(velocity.Y) >= Math.Abs(velocity.X)))
+        if ((useX && useY) || useY == (Math.Abs(velocity.Y) >= Math.Abs(velocity.X)) || (!mainAxisTaken && SnapPointsType == SnapPointsType.None))
             StartFling(new Point(useX ? vx : 0, useY ? vy : 0));
-        return mapped ? Point.Zero : new Point(useX ? 0 : rest.X, useY ? 0 : rest.Y);
+        return new Point(useX ? 0 : rest.X, useY ? 0 : rest.Y);
     }
 
     /// <summary>
-    /// How a wheel delta maps onto this scroller: whether a vertical-only delta drives a horizontal-only scroller, the offset
+    /// Where a single-step snap after a trackpad scroll counts from: where the scroll started, but the current offset once it passed a
+    /// snap point on the way to the nearest one (fingers on a trackpad can scroll through several items, a finger on the screen cannot),
+    /// or when the fingers left moving back.
+    /// </summary>
+    private double WheelSnapOrigin(bool horizontal, double origin, double current, double velocity)
+    {
+        if (SnapPointsType != SnapPointsType.MandatorySingle || SnapTargetResolver is not null)
+            return origin;
+        if ((current - origin) * velocity < 0)
+            return current;
+        var viewport = horizontal ? Viewport.Width : Viewport.Height;
+        var points = SnapOffsets(horizontal, Math.Min(origin, current) - viewport, Math.Max(origin, current) + viewport);
+        if (points.Count == 0)
+            return origin;
+        var nearest = points[0];
+        foreach (var point in points)
+            if (Math.Abs(point - current) < Math.Abs(nearest - current))
+                nearest = point;
+        var (low, high) = (Math.Min(origin, nearest), Math.Max(origin, nearest));
+        foreach (var point in points)
+            if (point > low + 0.5 && point < high - 0.5)
+                return current;
+        return origin;
+    }
+
+    /// <summary>
+    /// How a wheel delta maps onto this scroller: whether a vertical-only delta of a mouse wheel drives a horizontal-only scroller, the offset
     /// change per axis (positive towards the end), and the axes that can move that way.
     /// </summary>
-    private (bool Mapped, double Dx, double Dy, bool UseX, bool UseY) WheelAxes(double deltaX, double deltaY, bool maps = true)
+    private (bool Mapped, double Dx, double Dy, bool UseX, bool UseY) WheelAxes(double deltaX, double deltaY, bool isTrackpad)
     {
         if (Orientation == ScrollOrientation.Neither || !IsUserScrollEnabled || (deltaX == 0 && deltaY == 0))
             return default;
-        var mapped = maps && Horizontal && !Vertical && deltaX == 0;
+        var mapped = !isTrackpad && Horizontal && !Vertical && deltaX == 0;
         var dx = mapped ? -deltaY : Horizontal ? -deltaX : 0;
         var dy = Vertical ? -deltaY : 0;
         return (mapped, dx, dy, dx != 0 && CanScroll(dx, 0), dy != 0 && CanScroll(0, dy));
