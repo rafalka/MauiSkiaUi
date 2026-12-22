@@ -50,6 +50,22 @@ public sealed class CoreAutoCompleteTests : IDisposable
     private static Rect Bounds(object element) => SkUiDiagnostics.GetRootBounds(element) ?? Rect.Zero;
 
     [Fact]
+    public void ScreenReadersHearTheSuggestionTheKeysMoveTo()
+    {
+        var (root, field, surface) = Page();
+        using var _ = surface;
+        var owner = new SkUiSemanticsOwner(root);
+        var read = new List<(string Text, SkUiLiveRegion Politeness)>();
+        owner.Announcement += (_, text, politeness) => read.Add((text, politeness));
+        field.Focus();
+        Type(root, "l");
+        var shown = Shown(field);
+        read.Clear();
+        root.FocusManager.KeyDown(SkUiKey.Down);
+        Assert.Equal([(shown[0], SkUiLiveRegion.Assertive)], read);
+    }
+
+    [Fact]
     public void IsOpenIsTrueWhileTheProviderIsAsked()
     {
         var answer = new TaskCompletionSource<IReadOnlyList<object>>();

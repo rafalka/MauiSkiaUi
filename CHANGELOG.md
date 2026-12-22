@@ -27,6 +27,14 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 - **Picker tokens:** the tokens of `SkUiPicker` and `SkUiCorePicker` are laid out again when the font size, another font property or `FlowDirection` changes while they show. Before, the chips kept their old size and side, and cut their text.
 - **Native views under a sheet (Android):** the soft keyboard goes away when a sheet, dialog or panel covers the focused native text field of a `SkUiMauiContentView`. Before, the field lost focus and the keyboard stayed.
 - **`RotationX` and `RotationY` together:** a view with both set turns in space as MAUI's native views do. Before, it only got narrower and lower. A custom `SkUiCarouselEffect` that sets both is drawn the same way. A turn about one axis is unchanged.
+- **VoiceOver on the Mac (Mac Catalyst):**
+  - Opening a sheet or dialog moves VoiceOver to its title, and closing it moves VoiceOver back to the control that opened it. Before, both sent it to the first element of the window, often the back button.
+  - VoiceOver follows the keyboard focus to drawn controls and stays there. Before, it jumped to the first element of the window.
+  - After a press on a control that then goes away (a suggestion of `SkUiAutoComplete`, a field's clear button), VoiceOver goes on to the control with the keyboard focus. Before, it jumped to the first element of the window.
+  - Moving the caret in a drawn text field reads the letters, words or lines it passes, and a selection.
+- **Stepping a value with VoiceOver (iOS and Mac):** `SkUiSlider`, `SkUiRangeSlider`, `SkUiRating`, picker wheels and their Core twins have the new value at once, so VoiceOver reads it. Before, it still got the old one.
+- **Keys in a drawn text field reached with Tab (Mac):** the arrow keys move the caret in `SkUiEntry`, `SkUiEditor` and the other drawn fields, as after a press. Before, they did nothing.
+- **`SkUiAutoComplete` and `SkUiCoreAutoComplete`:** screen readers hear the suggestion the arrow and page keys move to, in the dropdown and in the sheet. Before, only the number of suggestions was announced.
 
 ## 1.22.0-Prerelease02
 

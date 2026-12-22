@@ -359,7 +359,7 @@ public class SkUiAutoComplete : SkUiEntry, ISkUiAutoCompleteControl
 
     void ISkUiAutoCompleteControl.RaiseSuggestionChosen(object item, string text) => SuggestionChosen?.Invoke(this, new SkUiSuggestionChosenEventArgs(item, text));
 
-    void ISkUiAutoCompleteControl.Announce(string text) => SkUiAccessibility.Announce(this, text);
+    void ISkUiAutoCompleteControl.Announce(string text, SkUiLiveRegion politeness) => SkUiAccessibility.Announce(this, text, politeness);
 
     void ISkUiAutoCompleteControl.InvalidateSemantics() => InvalidateSemantics();
 

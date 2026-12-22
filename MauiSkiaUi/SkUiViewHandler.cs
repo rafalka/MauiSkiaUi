@@ -2032,13 +2032,28 @@ internal sealed class SkUiOverlayContainer : MauiView
 
     /// <summary>The drawn elements in reading order, hosted native views in their place (UIAccessibilityContainer).</summary>
     [Foundation.Export("accessibilityElements")]
-    public Foundation.NSArray? DrawnAccessibilityElements() => Accessibility?.Elements();
+    public Foundation.NSArray? DrawnAccessibilityElements() =>
+#if MACCATALYST
+        Accessibility?.ElementsInFocusOrder();
+#else
+        Accessibility?.Elements();
+#endif
 
     /// <summary>
     /// VoiceOver's escape (two-finger scrub) reaching the surface (from a hosted native view, or an element that did not take it): the
     /// topmost modal pane closes (an open modal sheet).
     /// </summary>
     public override bool AccessibilityPerformEscape() => Accessibility?.Escape(null) == true || base.AccessibilityPerformEscape();
+
+#if MACCATALYST
+    /// <summary>
+    /// The element that is focused while the container is first responder: the drawn node's with keyboard focus. The container itself is no
+    /// element, and macOS would take the window for the focused one (VoiceOver then begins at its first element). A private UIKit method, as
+    /// the hit test below: its public ways give a container's first element only.
+    /// </summary>
+    [Foundation.Export("_accessibilityResponderElement")]
+    public Foundation.NSObject? DrawnResponderElement() => Accessibility?.FocusedElement;
+#endif
 
     private static readonly ObjCRuntime.Selector AccessibilityHitTestSelector = new("_accessibilityHitTest:withEvent:");
 
@@ -2076,7 +2091,12 @@ internal sealed class SkUiOverlayContainer : MauiView
         return ObjCRuntime.Runtime.GetNSObject(result);
     }
 
-    public override bool CanBecomeFirstResponder => KeyboardFocus is { } focus && (focus.Focused is not null || focus.HasFocusableNodes);
+    public override bool CanBecomeFirstResponder =>
+        KeyboardFocus is { } focus && (focus.Focused is not null || focus.HasFocusableNodes)
+#if MACCATALYST
+        || Accessibility is { HasReaderTarget: true }
+#endif
+        ;
 
     /// <summary>In UIKit's keyboard focus loop (Tab / Shift+Tab) while a drawn node can take focus.</summary>
     public override bool CanBecomeFocused => KeyboardFocus is { } focus && (focus.Focused is not null || focus.HasFocusableNodes);
@@ -2130,6 +2150,9 @@ internal sealed class SkUiOverlayContainer : MauiView
             return;
         if (ReferenceEquals(context.NextFocusedView, this))
         {
+#if MACCATALYST
+            Accessibility?.OnContainerFocused();
+#endif
             // First responder too, so Space / Enter and the other keys reach PressesBegan.
             if (!IsFirstResponder)
                 BecomeFirstResponder();
@@ -2168,7 +2191,11 @@ internal sealed class SkUiOverlayContainer : MauiView
 
     public override bool BecomeFirstResponder()
     {
+#if MACCATALYST
+        var became = Accessibility is { } accessibility ? accessibility.TakeFirstResponder(this, base.BecomeFirstResponder) : base.BecomeFirstResponder();
+#else
         var became = base.BecomeFirstResponder();
+#endif
         if (became)
             KeyboardFocus?.OnNativeFocusChanged(true);
         return became;
@@ -2200,6 +2227,13 @@ internal sealed class SkUiOverlayContainer : MauiView
         _handingTextInput = true;
         try
         {
+#if MACCATALYST
+            if (Accessibility is { } accessibility)
+            {
+                accessibility.TakeFirstResponder(view, view.BecomeFirstResponder);
+                return;
+            }
+#endif
             view.BecomeFirstResponder();
         }
         finally
@@ -2236,8 +2270,11 @@ internal sealed class SkUiOverlayContainer : MauiView
     /// <summary>Hardware keyboard keys go to the drawn tree; what it does not use goes on up the responder chain.</summary>
     public override void PressesBegan(Foundation.NSSet<UIKit.UIPress> presses, UIKit.UIPressesEvent evt)
     {
-        // Only while the container itself is first responder: presses a hosted native view does not use bubble up here.
-        if (!IsFirstResponder)
+        // After Tab the container is UIKit's focused item and gets the keys itself, also while the focused field's text input view is first
+        // responder: they are the field's. Not what that view already passed on.
+        var text = TextInput?.View is { IsFirstResponder: true, IsPassingPresses: false } view && Focused ? view : null;
+        // Else only while the container itself is first responder: presses a hosted native view does not use bubble up here.
+        if (!IsFirstResponder && text is null)
         {
             base.PressesBegan(presses, evt);
             return;
@@ -2245,6 +2282,14 @@ internal sealed class SkUiOverlayContainer : MauiView
         var unused = false;
         foreach (var press in presses)
         {
+            if (text is not null)
+            {
+                if (text.UsePress(press) && press.Key is { } used)
+                    _handledKeys.Add(used.KeyCode);
+                else
+                    unused = true;
+                continue;
+            }
             // Tab normally arrives through the key commands (ahead of UIKit's focus movement); a press that gets here anyway
             // is handled the same way.
             if (press.Key is { } key && KeyboardFocus is { } focus && SkUiAppleKeys.Map(key, out var character) is var mapped && mapped != SkUiKey.None

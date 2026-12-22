@@ -529,6 +529,30 @@ public sealed class AutoCompleteTests : IDisposable
     }
 
     [Fact]
+    public void ScreenReadersHearTheSuggestionTheKeysMoveTo()
+    {
+        var (root, field, surface) = Page();
+        using var _ = surface;
+        var owner = new SkUiSemanticsOwner(root);
+        var read = new List<(string Text, SkUiLiveRegion Politeness)>();
+        owner.Announcement += (_, text, politeness) => read.Add((text, politeness));
+        field.Focus();
+        Type(root, "lu");
+        read.Clear();
+        Key(root, SkUiKey.Down);
+        var first = field.Dropdown.HighlightedSuggestion!.Value.Text;
+        Key(root, SkUiKey.Down);
+        var second = field.Dropdown.HighlightedSuggestion!.Value.Text;
+        Assert.NotEqual(first, second);
+        // Two suggestions: the highlight stays on the last one, which is not read again.
+        Key(root, SkUiKey.Down);
+        Key(root, SkUiKey.Up);
+        Key(root, SkUiKey.Up);
+        Assert.Equal(-1, field.Dropdown.Highlighted);
+        Assert.Equal([(first, SkUiLiveRegion.Assertive), (second, SkUiLiveRegion.Assertive), (first, SkUiLiveRegion.Assertive)], read);
+    }
+
+    [Fact]
     public void APresenterOfTheAppsShowsTheListAnchored()
     {
         var presenter = new HoldingPresenter();

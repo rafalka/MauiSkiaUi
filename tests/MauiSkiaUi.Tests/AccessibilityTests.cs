@@ -254,6 +254,34 @@ public class AccessibilityTests
     }
 
     [Fact]
+    public void AStepsNewValueIsInTheTreeAtOnce()
+    {
+        // VoiceOver reads the value as the step returns: no frame was drawn since.
+        var slider = new SkUiSlider { Maximum = 100, Value = 50 };
+        var coreSlider = new SkUiCoreSlider().SetMaximum(100).SetValue(50);
+        var rating = new SkUiRating { Value = 2 };
+        var coreRating = new SkUiCoreRating().SetValue(2);
+        var range = new SkUiRangeSlider { Maximum = 100, RangeEnd = 80, RangeStart = 20 };
+        var root = Stack(slider, new SkUiCoreHost().SetContent(coreSlider), rating, new SkUiCoreHost().SetContent(coreRating), range);
+        using var surface = new SkUiTestSurface(root, 300, 400);
+        surface.Frame();
+        var owner = new SkUiSemanticsOwner(root);
+        var steps = owner.Tree.Flatten().Where(static node => (node.Actions & SkUiSemanticsActions.Increment) != 0).Select(static node => node.Id).ToList();
+        Assert.Equal(6, steps.Count); // the range slider has two
+
+        foreach (var id in steps)
+        {
+            var before = owner.Tree.Find(id)!;
+            Assert.True(owner.Perform(id, SkUiSemanticsActions.Increment));
+            var up = owner.Tree.Find(id)!;
+            Assert.True(up.Range!.Value.Value > before.Range!.Value.Value);
+            Assert.NotEqual(before.DisplayValue, up.DisplayValue);
+            Assert.True(owner.Perform(id, SkUiSemanticsActions.Decrement));
+            Assert.Equal(before.DisplayValue, owner.Tree.Find(id)!.DisplayValue);
+        }
+    }
+
+    [Fact]
     public void ActivateRunsTheTapOfEachControl()
     {
         var clicks = 0;
