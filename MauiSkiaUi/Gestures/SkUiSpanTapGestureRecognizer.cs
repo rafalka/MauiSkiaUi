@@ -17,6 +17,9 @@ internal sealed class SkUiSpanTapGestureRecognizer : SkUiTapGestureRecognizer
     /// <summary>The span the last press started on.</summary>
     internal int PressedSpan { get; private set; } = -1;
 
+    /// <inheritdoc />
+    internal override bool TakesSecondaryClick => SpanTakesPress is not null; // which looks at the button
+
     /// <summary>The span under <paramref name="args"/>' release when it is the pressed one, or -1.</summary>
     internal int TappedSpan(SkUiTappedEventArgs args) =>
         SpanAt(args.Position) is var span && span == PressedSpan ? span : -1;

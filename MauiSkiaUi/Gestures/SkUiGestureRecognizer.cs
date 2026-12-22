@@ -112,6 +112,12 @@ public abstract class SkUiGestureRecognizer
     /// </summary>
     internal virtual bool HoldsDrags => false;
 
+    /// <summary>
+    /// Whether this recognizer has a use for a right click, which <see cref="SkUiPointerRouter.SecondaryClick"/> asks before it joins:
+    /// a text field (its edit menu), MAUI recognizers whose <c>Buttons</c> have the secondary one. Others would take it for a tap.
+    /// </summary>
+    internal virtual bool TakesSecondaryClick => false;
+
     /// <summary>A pointer pressed on the owner (or a descendant). Return <c>false</c> to stay out of this pointer's arena.</summary>
     protected internal virtual bool OnPointerPressed(SkUiPointer pointer) => true;
 
