@@ -401,7 +401,7 @@ internal sealed partial class SkUiAccessibilityBridge
     public bool SetSelection(int id, int start, int end)
     {
 #if MACCATALYST
-        _lastReader = id;
+        OnReaderActs(id);
 #endif
         return _owner?.SetSelection(id, start, end) == true;
     }
@@ -415,7 +415,7 @@ internal sealed partial class SkUiAccessibilityBridge
         if (_owner is not { } owner)
             return false;
 #if MACCATALYST
-        _lastReader = id;
+        OnReaderActs(id);
 #endif
         if (!owner.Perform(id, action))
             return false;
@@ -429,7 +429,7 @@ internal sealed partial class SkUiAccessibilityBridge
     public bool PerformCustom(int id, SkUiCustomActionKey key)
     {
 #if MACCATALYST
-        _lastReader = id;
+        OnReaderActs(id);
 #endif
         return _owner?.PerformCustom(id, key) == true;
     }

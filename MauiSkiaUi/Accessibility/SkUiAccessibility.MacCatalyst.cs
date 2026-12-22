@@ -10,12 +10,12 @@ namespace MauiSkiaUi;
 /// <summary>
 /// What VoiceOver on the Mac needs beyond iOS. There it follows the app's focused element
 /// (<c>AXFocusedUIElement</c>), which UIKit answers from the first responder: the surface's container, or the focused field's hidden text
-/// input view. Neither is an element, so macOS was told the window, and VoiceOver began again at its first element (the back button). And
-/// of a UIKit layout change macOS gets no element to go to, so the reader is sent through the focused element as well.
+/// input view. Neither is an element, so macOS was told the window, and VoiceOver began again at its first element (the back button).
+/// A UIKit layout change reaches macOS without the element to go to, so the reader is sent through the focused element as well.
 /// </summary>
 internal sealed partial class SkUiAccessibilityBridge
 {
-    /// <summary>The element the reader was sent to, reported as the focused one until keyboard focus moves or the element goes.</summary>
+    /// <summary>The element the reader was sent to, reported as the focused one until keyboard focus moves, the reader acts on another one or the element goes.</summary>
     private int? _readerTarget;
 
     /// <summary>
@@ -73,6 +73,7 @@ internal sealed partial class SkUiAccessibilityBridge
     {
         if (!SkUiScreenReader.IsRunning)
             return become();
+        var hidden = view.AccessibilityElementsHidden;
         view.AccessibilityElementsHidden = true;
         try
         {
@@ -80,7 +81,7 @@ internal sealed partial class SkUiAccessibilityBridge
         }
         finally
         {
-            view.AccessibilityElementsHidden = false;
+            view.AccessibilityElementsHidden = hidden;
             if (!_root.FocusManager.IsQuiet)
                 SkUiMacAccessibility.PostFocusChanged();
         }
@@ -130,10 +131,21 @@ internal sealed partial class SkUiAccessibilityBridge
         SkUiMacAccessibility.PostFocusChanged();
     }
 
+    /// <summary>The reader acts on element <paramref name="id"/>: it is there, no longer where it was sent before (a sheet's title).</summary>
+    private void OnReaderActs(int id)
+    {
+        _lastReader = id;
+        // Without keyboard focus the surface may be first responder only for the target: some element has to stay the focused one.
+        if (_readerTarget is not null && _readerTarget != id)
+            _readerTarget = _root.FocusManagerIfCreated?.Focused is null ? id : null;
+    }
+
     /// <summary>Sends the reader to <paramref name="id"/>: it becomes the app's focused element, for which the surface has to be first responder.</summary>
     private void MoveReaderTo(int id)
     {
         _readerTarget = _lastReader = id;
+        if (_leavingReader is { } leaving && leaving != id)
+            LetReaderElementGo(leaving);
         if (!_container.IsFirstResponder && !_container.TextInputHasFocus)
             _container.BecomeFirstResponder();
         SkUiMacAccessibility.PostFocusChanged();
@@ -191,8 +203,8 @@ internal sealed partial class SkUiAccessibilityBridge
     /// The element the reader is on when it is no longer in the <paramref name="tree"/> (a chosen suggestion, a clear button) and another
     /// one has the keyboard focus: the reader goes there. VoiceOver loses its place with an element that is gone, passes over a focus
     /// change to the element it took for the focused one all along, and goes to the window's first element some 2 s later. So the element
-    /// stays for a moment, is reported as the focused one, and then the one with the keyboard focus is. Not for a node focused quietly (an
-    /// opening sheet's button): the reader is sent to another element then.
+    /// stays for a moment, is reported as the focused one, and then the one with the keyboard focus is. Not while a node is focused
+    /// quietly (as a sheet opens): the reader is sent to another element then.
     /// </summary>
     private SkUiAccessibilityElement? KeepReaderElement(SkUiSemanticsTree tree, HashSet<int> live)
     {
@@ -209,13 +221,15 @@ internal sealed partial class SkUiAccessibilityBridge
             }
             return null;
         }
-        // Sent elsewhere already (a closed sheet's opener): the reader goes there.
+        // Sent elsewhere already, or about to be (a sheet's title, a closed one's opener): the reader goes there.
+        if (_root.FocusManager.IsQuiet)
+            return null;
         if (_readerTarget is { } target && live.Contains(target))
             return null;
         if (!_container.IsFirstResponder && !_container.TextInputHasFocus)
             return null;
         if (AskReaderFocus() is not { } reader || live.Contains(reader) || !_elements.TryGetValue(reader, out var element)
-            || _root.FocusManagerIfCreated is not { Focused: { } node, IsFocusQuiet: false } focus || tree.FindFocused(node, focus.FocusedPart) is not { } focused
+            || _root.FocusManagerIfCreated is not { Focused: { } node } focus || tree.FindFocused(node, focus.FocusedPart) is not { } focused
             || !live.Contains(focused.Id))
             return null;
         _leavingReader = _readerTarget = reader;

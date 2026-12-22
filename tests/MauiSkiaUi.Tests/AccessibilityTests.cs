@@ -257,24 +257,31 @@ public class AccessibilityTests
     public void AStepsNewValueIsInTheTreeAtOnce()
     {
         // VoiceOver reads the value as the step returns: no frame was drawn since.
+        using var _ = SkUiTestHelpers.UseBundledFont();
         var slider = new SkUiSlider { Maximum = 100, Value = 50 };
         var coreSlider = new SkUiCoreSlider().SetMaximum(100).SetValue(50);
         var rating = new SkUiRating { Value = 2 };
         var coreRating = new SkUiCoreRating().SetValue(2);
         var range = new SkUiRangeSlider { Maximum = 100, RangeEnd = 80, RangeStart = 20 };
-        var root = Stack(slider, new SkUiCoreHost().SetContent(coreSlider), rating, new SkUiCoreHost().SetContent(coreRating), range);
-        using var surface = new SkUiTestSurface(root, 300, 400);
+        var coreRange = new SkUiCoreRangeSlider().SetMaximum(100).SetRangeEnd(80).SetRangeStart(20);
+        var wheels = new SkUiPickerWheels { FontFamily = SkUiTestHelpers.BundledFontFamily }
+            .AddColumn(new SkUiPickerColumn { ItemsSource = new[] { "Red", "Green", "Blue" }, SelectedIndex = 0 })
+            .AddColumn(new SkUiPickerColumn { ItemsSource = new[] { "S", "M", "L" }, SelectedIndex = 0 });
+        var root = Stack(slider, new SkUiCoreHost().SetContent(coreSlider), rating, new SkUiCoreHost().SetContent(coreRating), range,
+            new SkUiCoreHost().SetContent(coreRange), wheels);
+        using var surface = new SkUiTestSurface(root, 300, 600);
         surface.Frame();
         var owner = new SkUiSemanticsOwner(root);
         var steps = owner.Tree.Flatten().Where(static node => (node.Actions & SkUiSemanticsActions.Increment) != 0).Select(static node => node.Id).ToList();
-        Assert.Equal(6, steps.Count); // the range slider has two
+        Assert.Equal(10, steps.Count); // the range sliders have two each, and there are two wheels
 
         foreach (var id in steps)
         {
             var before = owner.Tree.Find(id)!;
             Assert.True(owner.Perform(id, SkUiSemanticsActions.Increment));
             var up = owner.Tree.Find(id)!;
-            Assert.True(up.Range!.Value.Value > before.Range!.Value.Value);
+            if (before.Range is { } old)
+                Assert.True(up.Range!.Value.Value > old.Value);
             Assert.NotEqual(before.DisplayValue, up.DisplayValue);
             Assert.True(owner.Perform(id, SkUiSemanticsActions.Decrement));
             Assert.Equal(before.DisplayValue, owner.Tree.Find(id)!.DisplayValue);
