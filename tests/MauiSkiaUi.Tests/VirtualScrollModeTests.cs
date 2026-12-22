@@ -451,7 +451,7 @@ public class VirtualScrollModeTests
 
         Assert.Equal((3, -10d), OnScreen(list)[0]);
         Assert.Contains(removed, released);
-        Assert.DoesNotContain(released, item => item != removed && before.Any(entry => ReferenceEquals(entry.Row, item)));
+        Assert.DoesNotContain(released, item => !ReferenceEquals(item, removed) && before.Any(entry => ReferenceEquals(entry.Row, item)));
         Assert.DoesNotContain(ShownViews(list), entry => ReferenceEquals(entry.Row, removed));
         AssertKeptViews(before, ShownViews(list));
         Assert.True(created() - createdBefore <= 2, $"{created() - createdBefore} views created"); // the row moving up into view
