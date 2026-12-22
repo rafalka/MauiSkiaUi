@@ -225,10 +225,18 @@ public sealed class OverlayMaskTests : IDisposable
         using var surface = new SkUiTestSurface(root, Width, Height);
         var time = 0d;
         surface.Frame(time);
+        // Android keeps the soft keyboard up when a view's focus is cleared: it is hidden after the focus went.
+        var keyboardHidden = 0;
+        top.KeyboardHiddenForTests = () =>
+        {
+            Assert.False(field.IsFocused);
+            keyboardHidden++;
+        };
         ((IView)field).IsFocused = true;
 
         sheet.IsOpen = true;
         Assert.Equal(1, unfocused);
+        Assert.Equal(1, keyboardHidden);
         Assert.False(field.IsFocused);
         Assert.True(top.IsShowingSnapshot);
         Settle(surface, ref time);

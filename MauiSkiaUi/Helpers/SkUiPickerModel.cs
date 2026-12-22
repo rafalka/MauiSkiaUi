@@ -615,6 +615,8 @@ internal sealed class SkUiPickerModel
     private readonly List<SkUiTextLayout> _tokenText = [];
     private readonly List<TokenBox> _tokenBoxes = [];
     private double _tokenLayoutWidth = double.NaN;
+    private SkUiTextStyle _tokenStyle;
+    private bool _tokenRightToLeft;
     private Size _tokenBlock;
     private SkUiChipChrome? _tokenChrome;
 
@@ -665,8 +667,10 @@ internal sealed class SkUiPickerModel
     /// </summary>
     private Size LayoutTokens(double available)
     {
-        // Exact: the same width needs no new layout (NaN: none yet).
-        if (available == _tokenLayoutWidth)
+        // Exact: the same width, text style and direction need no new layout (NaN: none yet).
+        var style = TextStyle;
+        var rightToLeft = _owner.IsRightToLeft;
+        if (available == _tokenLayoutWidth && rightToLeft == _tokenRightToLeft && style == _tokenStyle)
             return _tokenBlock;
         _tokenBoxes.Clear();
         var unbounded = double.IsInfinity(available);
@@ -707,7 +711,6 @@ internal sealed class SkUiPickerModel
         }
         FinishTokenLine(lineStart);
         // Every box is as tall as its line; the × at the end side (the chip's, mirrored right to left).
-        var rightToLeft = _owner.IsRightToLeft;
         var blockWidth = unbounded ? widest : available;
         var padding = SkUiLook.Current.DefaultChipPadding;
         for (var box = 0; box < _tokenBoxes.Count; box++)
@@ -727,6 +730,8 @@ internal sealed class SkUiPickerModel
         var lines = _tokenBoxes.Count == 0 ? 0 : _tokenBoxes.Max(box => box.Bounds.Bottom);
         _tokenBlock = new Size(Math.Max(widest, 0), lines);
         _tokenLayoutWidth = available;
+        _tokenStyle = style;
+        _tokenRightToLeft = rightToLeft;
         return _tokenBlock;
     }
 
