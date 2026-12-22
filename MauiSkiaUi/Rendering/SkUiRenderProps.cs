@@ -321,16 +321,19 @@ internal record struct SkUiRenderProps
     }
 
     /// <summary>
-    /// Turns about the vertical (<paramref name="rotationY"/>) and horizontal (<paramref name="rotationX"/>) axes through the
-    /// origin, seen from <paramref name="distance"/> DIPs in front: a projective 2D matrix (what a 3D rotation shows).
+    /// Turns about the vertical (<paramref name="rotationY"/>), then the horizontal (<paramref name="rotationX"/>) axis through
+    /// the origin (the order of MAUI's Android and iOS views), seen from <paramref name="distance"/> DIPs in front: a projective 2D matrix (what a 3D rotation shows).
     /// </summary>
     internal static SKMatrix Perspective(float rotationX, float rotationY, float distance)
     {
         var x = rotationX * MathF.PI / 180;
         var y = rotationY * MathF.PI / 180;
         var d = Math.Max(1, distance);
-        // x' = x·cos(y) / w, y' = y·cos(x) / w with w = 1 + (x·sin(y) + y·sin(x)) / d: the far edge shrinks towards the axis.
-        return new SKMatrix(MathF.Cos(y), 0, 0, 0, MathF.Cos(x), 0, MathF.Sin(y) / d, MathF.Sin(x) / d, 1);
+        var (sinX, cosX) = MathF.SinCos(x);
+        var (sinY, cosY) = MathF.SinCos(y);
+        // x' = x·cos(y) / w, y' = (y·cos(x) - x·sin(y)·sin(x)) / w with w = 1 + (x·sin(y)·cos(x) + y·sin(x)) / d: the far edge
+        // shrinks towards the axis, and turned about both, what the first turn moved away or near moves up or down in the second.
+        return new SKMatrix(cosY, 0, 0, -sinY * sinX, cosX, 0, sinY * cosX / d, sinX / d, 1);
     }
 
     /// <summary>Whether children are scaled (<see cref="ChildrenScaleX"/> / <see cref="ChildrenScaleY"/> other than 1).</summary>

@@ -172,4 +172,33 @@ public sealed class ViewTiltTests
         Assert.Equal(10, node.RotationX);
         Assert.Equal(20, node.RotationY);
     }
+
+    [Theory]
+    [InlineData(40, 0)]
+    [InlineData(0, 40)]
+    [InlineData(40, 40)]
+    [InlineData(-25, 35)]
+    public void BothTurnsAreOneTurnInSpace(double rotationX, double rotationY)
+    {
+        // As MAUI's Android and iOS views: about Y first, then about X, seen from in front (X to the right, Y down, Z away).
+        var props = SkUiRenderProps.Default;
+        props.Width = props.Height = BoxSize;
+        SkUiViewTransform.SetTilt(ref props, rotationX, rotationY);
+        var matrix = props.GetMatrix(0, 0, 1, 1);
+        var (sinX, cosX) = Math.SinCos(rotationX * Math.PI / 180);
+        var (sinY, cosY) = Math.SinCos(rotationY * Math.PI / 180);
+        const double eye = SkUiViewTransform.CameraDistance;
+        foreach (var corner in new[] { new SKPoint(0, 0), new SKPoint(BoxSize, 0), new SKPoint(BoxSize, BoxSize), new SKPoint(0, BoxSize) })
+        {
+            double x = corner.X - BoxSize / 2, y = corner.Y - BoxSize / 2;
+            // Positive Y: the right edge goes away.
+            var (turnedX, away) = (x * cosY, x * sinY);
+            // Positive X: the top edge goes away.
+            (var turnedY, away) = (y * cosX + away * sinX, away * cosX - y * sinX);
+            var scale = eye / (eye + away);
+            var drawn = matrix.MapPoint(corner);
+            Assert.Equal(BoxSize / 2 + turnedX * scale, drawn.X, 0.01);
+            Assert.Equal(BoxSize / 2 + turnedY * scale, drawn.Y, 0.01);
+        }
+    }
 }

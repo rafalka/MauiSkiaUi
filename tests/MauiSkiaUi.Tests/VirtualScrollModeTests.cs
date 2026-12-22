@@ -669,6 +669,71 @@ public class VirtualScrollModeTests
         Assert.Equal([(10, -30d), (11, 20d), (0, 70d)], OnScreenHorizontal(list, Height).Take(3));
     }
 
+    /// <summary>Lays a horizontal list out 500 × 300, twice (as <see cref="Shown"/>).</summary>
+    private static void ArrangeHorizontal(SkUiVirtualScrollView list)
+    {
+        SkUiTestHelpers.Arrange(list, Height, Width);
+        SkUiTestHelpers.Arrange(list, Height, Width);
+    }
+
+    /// <summary>The items of a loop of <paramref name="count"/> <see cref="Varied"/> ones follow each other from edge to edge.</summary>
+    private static void AssertWrapsAcross(SkUiVirtualScrollView list, int count)
+    {
+        var shown = OnScreenHorizontal(list, Height);
+        Assert.True(shown[0].Start <= 0.5, $"starts at {shown[0].Start}");
+        for (var position = 1; position < shown.Count; position++)
+        {
+            var before = shown[position - 1];
+            Assert.Equal((before.Item + 1) % count, shown[position].Item);
+            Assert.Equal(before.Start + Varied(before.Item), shown[position].Start, 0.01);
+        }
+        Assert.True(shown[^1].Start + Varied(shown[^1].Item) >= Height - 0.5, $"ends at {shown[^1]}");
+    }
+
+    [Theory]
+    [InlineData(12, 0)]
+    [InlineData(12, 1330)] // rounds away from the first item
+    [InlineData(1000, 0)]
+    public void ALoopCanChangeItsDirection(int count, double scrolled)
+    {
+        // The direction mirrors the window at once, many rounds away: moving back by rounds put the realized slots off the strip
+        // (an IndexOutOfRangeException in the next anchor).
+        var list = List(Rows(count, Varied), SkUiVirtualScrollMode.Loop, horizontal: true);
+        ArrangeHorizontal(list);
+        for (var left = scrolled; left > 0; left -= 70)
+        {
+            list.ScrollTo(list.ScrollX + 70, 0);
+            ArrangeHorizontal(list);
+        }
+
+        foreach (var direction in new[] { FlowDirection.RightToLeft, FlowDirection.LeftToRight, FlowDirection.RightToLeft })
+        {
+            list.FlowDirection = direction;
+            ArrangeHorizontal(list);
+            AssertWrapsAcross(list, count);
+            // Turned right to left, a scroller goes to its start: the first item, at the right edge.
+            if (direction == FlowDirection.RightToLeft)
+                Assert.Equal((0, 0d), OnScreenHorizontal(list, Height)[0]);
+        }
+    }
+
+    [Theory]
+    [InlineData(FlowDirection.LeftToRight)]
+    [InlineData(FlowDirection.RightToLeft)]
+    public void ALoopScrolledToEitherEndOfItsStripMovesBack(FlowDirection direction)
+    {
+        // A jump by more rounds than lie beside the realized slots.
+        var list = List(Rows(12, Varied), SkUiVirtualScrollMode.Loop, horizontal: true);
+        list.FlowDirection = direction;
+        ArrangeHorizontal(list);
+        foreach (var end in new[] { 1e9, 0, 1e9 })
+        {
+            list.ScrollTo(end, 0);
+            ArrangeHorizontal(list);
+            AssertWrapsAcross(list, 12);
+        }
+    }
+
     /// <summary>Items showing along a horizontal list <paramref name="viewport"/> wide, from the reading start (right to left, the right edge).</summary>
     private static List<(int Item, double Start)> OnScreenHorizontal(SkUiVirtualScrollView list, double viewport)
     {

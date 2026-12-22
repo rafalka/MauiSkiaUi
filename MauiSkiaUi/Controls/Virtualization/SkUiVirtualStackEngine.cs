@@ -733,6 +733,11 @@ internal sealed class SkUiVirtualStackEngine<TView>(ISkUiVirtualStackHost<TView>
     /// <summary>The realized slots, the scroll target and the motion's last place move by <paramref name="slots"/> (<paramref name="length"/> DIPs).</summary>
     private void ShiftSlots(int slots, double length)
     {
+        // The window can jump by more rounds than the realized slots have beside them (the direction changed, which mirrors it; a
+        // scroll to the strip's far end). Those that would fall off the strip are rounds away from what shows: they go.
+        for (var position = _realized.Count - 1; position >= 0; position--)
+            if (_realized[position].Index + slots < 0 || _realized[position].Index + slots >= _sizes.Count)
+                ReleaseAt(position);
         for (var position = 0; position < _realized.Count; position++)
             _realized[position] = _realized[position] with { Index = _realized[position].Index + slots };
         if (_scrollTarget is { Index: >= 0 } target)

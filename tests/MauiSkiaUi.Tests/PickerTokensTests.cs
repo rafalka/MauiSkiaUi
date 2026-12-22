@@ -419,4 +419,63 @@ public sealed class PickerTokensTests : IDisposable
         TapAt(root, picker, token.Remove.Center);
         Assert.Equal(["Blue Monkey"], picker.SelectedItems.Cast<string>());
     }
+
+    /// <summary>The tokens' texts and rectangles of a picker laid out new with <paramref name="setUp"/>: what a change has to end at.</summary>
+    private static List<(string, Rect, Rect)> NewBoxes(Action<SkUiPicker> setUp)
+    {
+        var picker = Picker("Baboon", "Blue Monkey", "Capuchin Monkey");
+        setUp(picker);
+        Root(picker);
+        return [.. picker.TokenBoxes];
+    }
+
+    [Fact]
+    public void ShownTokensFollowTheFont()
+    {
+        // The field is as wide as before, so a layout kept by width alone had the chips of the old font ("Ba…").
+        var picker = Picker("Baboon", "Blue Monkey", "Capuchin Monkey");
+        picker.FontSize = 10;
+        var root = Root(picker);
+        var small = picker.TokenBoxes[0].Bounds;
+
+        picker.FontSize = 24;
+        SkUiTestHelpers.Arrange(root, 360, 700);
+        Assert.True(picker.TokenBoxes[0].Bounds.Width > small.Width);
+        Assert.Equal(NewBoxes(other => other.FontSize = 24), picker.TokenBoxes);
+
+        picker.CharacterSpacing = 3;
+        SkUiTestHelpers.Arrange(root, 360, 700);
+        Assert.Equal(NewBoxes(other => { other.FontSize = 24; other.CharacterSpacing = 3; }), picker.TokenBoxes);
+    }
+
+    [Fact]
+    public void ShownTokensFollowTheDirection()
+    {
+        var picker = Picker("Baboon", "Blue Monkey", "Capuchin Monkey");
+        var root = Root(picker);
+        var leftToRight = picker.TokenBoxes.ToList();
+
+        picker.FlowDirection = FlowDirection.RightToLeft;
+        SkUiTestHelpers.Arrange(root, 360, 700);
+        Assert.Equal(NewBoxes(other => other.FlowDirection = FlowDirection.RightToLeft), picker.TokenBoxes);
+        Assert.True(picker.TokenBoxes[0].Bounds.Left > leftToRight[0].Bounds.Left); // from the right edge
+
+        picker.FlowDirection = FlowDirection.LeftToRight;
+        SkUiTestHelpers.Arrange(root, 360, 700);
+        Assert.Equal(leftToRight, picker.TokenBoxes);
+    }
+
+    [Fact]
+    public void ShownCoreTokensFollowTheFont()
+    {
+        var core = new SkUiCorePicker().SetItemsSource(Monkeys).SetSelectionMode(SkUiSelectionMode.Multiple)
+            .SetSelectedItemsDisplay(SkUiSelectedItemsDisplay.Tokens).SetFontFamily(SkUiTestHelpers.BundledFontFamily).SetFontSize(10)
+            .SetSelectedItems(["Baboon", "Howler Monkey"]);
+        var root = Root(new SkUiCoreHost().SetContent(core));
+        var small = core.TokenBoxes[0].Bounds;
+
+        core.SetFontSize(24);
+        SkUiTestHelpers.Arrange(root, 360, 700);
+        Assert.True(core.TokenBoxes[0].Bounds.Width > small.Width);
+    }
 }

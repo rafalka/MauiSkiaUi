@@ -213,6 +213,7 @@ public partial class SkUiMauiContentView : SkUiView
                     unfocus(content);
                 else
                     content.Unfocus();
+                HideNativeKeyboard();
             }
             BeginSnapshot();
             return;
@@ -711,11 +712,19 @@ public partial class SkUiMauiContentView : SkUiView
 
     partial void ReadNativePlacement(ref SkUiOverlayPlacement? placement);
 
+    /// <summary>Hides the soft keyboard of the native view, whose focus was taken away: on Android it does not go with the focus.</summary>
+    partial void HideNativeKeyboard();
+
 #if !(ANDROID || IOS || MACCATALYST || WINDOWS)
     /// <summary>Test hook (headless target, no platform overlay): runs where the native view would be placed.</summary>
     internal Action? PlacedForTests { get; set; }
 
     partial void SyncOverlayBounds() => PlacedForTests?.Invoke();
+
+    /// <summary>Test hook (headless target): runs where the native view's soft keyboard would be hidden.</summary>
+    internal Action? KeyboardHiddenForTests { get; set; }
+
+    partial void HideNativeKeyboard() => KeyboardHiddenForTests?.Invoke();
 #endif
 
     /// <summary>
