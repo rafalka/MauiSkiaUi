@@ -66,6 +66,7 @@ public partial class SkUiMauiContentView
 #if ANDROID
     partial void HideNativeKeyboard()
     {
+        // Looked up for each call and not kept, so its peer is a live one: SkUiAndroidServices is for services kept across calls.
         if (_nativeView is { WindowToken: { } token } view
             && view.Context?.GetSystemService(Android.Content.Context.InputMethodService) is Android.Views.InputMethods.InputMethodManager manager)
             manager.HideSoftInputFromWindow(token, Android.Views.InputMethods.HideSoftInputFlags.None);
