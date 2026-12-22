@@ -27,6 +27,10 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 - **Picker tokens:** the tokens of `SkUiPicker` and `SkUiCorePicker` are laid out again when the font size, another font property or `FlowDirection` changes while they show. Before, the chips kept their old size and side, and cut their text.
 - **Native views under a sheet (Android):** the soft keyboard goes away when a sheet, dialog or panel covers the focused native text field of a `SkUiMauiContentView`. Before, the field lost focus and the keyboard stayed.
 - **`RotationX` and `RotationY` together:** a view with both set turns in space as MAUI's native views do. Before, it only got narrower and lower. A custom `SkUiCarouselEffect` that sets both is drawn the same way. A turn about one axis is unchanged.
+- **Mouse wheel and trackpad scrolling (Mac Catalyst, iPad):** drawn lists scroll with fast wheel turns, which stopped early or did nothing before, and glide on when the fingers leave a trackpad, as native lists do.
+- **Trackpad pinch (Mac Catalyst, iPad):** reaches `PinchUpdated`, MAUI's `PinchGestureRecognizer`, `SkUiZoomView` and the calendar.
+- **Right click (Mac Catalyst):** opens the edit menu of drawn text fields, and reaches MAUI tap and pointer recognizers whose `Buttons` include `Secondary`. Before, drawn views never heard of it.
+- **Right click in a text field (all platforms):** no longer clears a selection it is outside of; it never changes the selection.
 
 ## 1.22.0-Prerelease02
 

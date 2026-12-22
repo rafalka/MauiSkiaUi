@@ -422,6 +422,7 @@ internal sealed class SkUiPointerRouter(ISkUiInputNode root)
     {
         foreach (var arena in _arenas.Values.ToArray())
             EndArena(arena, cancelled: true);
+        EndPinch();
         ClearHover();
     }
 
@@ -768,7 +769,7 @@ internal sealed class SkUiPointerRouter(ISkUiInputNode root)
                 node.CollectGestureRecognizers(_recognizers);
             foreach (var recognizer in _recognizers)
             {
-                if (continuousOnly && !recognizer.IsExclusive)
+                if ((continuousOnly && !recognizer.IsExclusive) || (_secondaryClick && !recognizer.TakesSecondaryClick))
                     continue;
                 recognizer.Node = node;
                 if (!arena.Members.Contains(recognizer))
@@ -904,6 +905,128 @@ internal sealed class SkUiPointerRouter(ISkUiInputNode root)
         }
         // Exact: the rest is the input itself unless a node used some of it.
         return rest.X != deltaX || rest.Y != deltaY;
+    }
+
+    /// <summary>
+    /// The end of a trackpad scroll at <paramref name="position"/> (root coordinates), with the velocity the fingers left with (DIPs per
+    /// second, positive towards the start of each axis): as for the wheel, each axis goes to the innermost scroller that can move that
+    /// way, which glides on. What takes the wheel without scrolling (a zoom view, an editor's text) ends it: nothing around it glides.
+    /// </summary>
+    internal void WheelFling(Point position, double velocityX, double velocityY)
+    {
+        var velocity = new Point(velocityX, velocityY);
+        var rest = velocity;
+        for (var node = FindTarget(root, ToSk(position), isRoot: true, requireParticipant: false);
+             node is not null; node = node.RenderParent as ISkUiInputNode)
+        {
+            if (node.IsInputEnabled && node.HitTestsSelf)
+            {
+                if (((node as ISkUiScrollHost)?.Scroller ?? (node as ISkUiWheelProxy)?.WheelScroller) is { } scroller)
+                {
+                    rest = scroller.WheelFling(rest, velocity);
+                    if (rest.X == 0 && rest.Y == 0) // exact: a used axis is set to 0
+                        return;
+                }
+                else if (node is ISkUiWheelHandler handler && handler.TakesWheel(rest.X, rest.Y))
+                    return;
+            }
+            if (ReferenceEquals(node, root))
+                return;
+        }
+    }
+
+    private bool _secondaryClick;
+
+    /// <summary>
+    /// A right click the platform reports as a whole, not as a press and a release (Mac Catalyst). Only recognizers with a use for it
+    /// join its arena (<see cref="SkUiGestureRecognizer.TakesSecondaryClick"/>): it does not press a button. Nothing while another
+    /// pointer is down: that one has the gesture.
+    /// </summary>
+    /// <returns>Whether something drawn took it.</returns>
+    internal bool SecondaryClick(Point position)
+    {
+        if (HasActiveArenas)
+            return false;
+        var press = new SkUiTouchEvent(SecondaryPointerId, SkUiTouchAction.Pressed, position, Device: SkUiPointerDevice.Mouse) { Buttons = SkUiPointerButtons.Secondary };
+        bool taken;
+        _secondaryClick = true;
+        try
+        {
+            // A disabled view keeps the press from what is underneath, but has no use for it.
+            taken = Dispatch(press) && _arenas.TryGetValue(SecondaryPointerId, out var arena) && (arena.Members.Count > 0 || arena.Winner is not null);
+        }
+        finally
+        {
+            _secondaryClick = false;
+        }
+        Dispatch(press with { Action = SkUiTouchAction.Released });
+        return taken;
+    }
+
+    /// <summary>The pointer id of a <see cref="SecondaryClick"/>, apart from those of touches (from 1).</summary>
+    internal const long SecondaryPointerId = -1;
+
+    private SkUiPinchGestureRecognizer? _pinched;
+
+    /// <summary>Whether a trackpad pinch at <paramref name="position"/> (root coordinates) would reach a drawn pinch gesture (<see cref="Pinch"/>).</summary>
+    internal bool TakesPinch(Point position) => FindPinch(position) is not null;
+
+    /// <summary>
+    /// A trackpad pinch: it has a scale and the pointer's position but no fingers, so it has no arena either. It goes to the innermost
+    /// pinch gesture under the pointer when it starts, and stays with it.
+    /// </summary>
+    /// <param name="status">The phase.</param>
+    /// <param name="position">The pointer in root coordinates.</param>
+    /// <param name="scale">Scale change since the previous update.</param>
+    /// <param name="totalScale">Scale since the pinch started.</param>
+    internal void Pinch(GestureStatus status, Point position, double scale, double totalScale)
+    {
+        if (status == GestureStatus.Started)
+        {
+            EndPinch();
+            _pinched = FindPinch(position);
+        }
+        if (_pinched is not { Node: { } node } pinched)
+            return;
+        if (!IsLive(node))
+        {
+            EndPinch();
+            return;
+        }
+        if (status is GestureStatus.Completed or GestureStatus.Canceled)
+            _pinched = null;
+        pinched.RaiseTrackpad(status, scale, totalScale, MapToNode(node, position));
+    }
+
+    private void EndPinch()
+    {
+        var pinched = _pinched;
+        _pinched = null;
+        pinched?.RaiseTrackpad(GestureStatus.Canceled, 1, 1, Point.Zero);
+    }
+
+    private SkUiPinchGestureRecognizer? FindPinch(Point position)
+    {
+        var node = FindTarget(root, ToSk(position), isRoot: true, requireParticipant: true);
+        // As a press: a disabled node keeps the pinch from what is underneath, not from its ancestors.
+        if (node is { IsInputEnabled: false })
+            node = ReferenceEquals(node, root) ? null : node.RenderParent as ISkUiInputNode;
+        for (; node is not null; node = node.RenderParent as ISkUiInputNode)
+        {
+            _recognizers.Clear();
+            if (node.HitTestsSelf)
+                node.CollectGestureRecognizers(_recognizers);
+            var pinch = _recognizers.Find(recognizer => recognizer is SkUiPinchGestureRecognizer) as SkUiPinchGestureRecognizer;
+            _recognizers.Clear();
+            if (pinch is not null)
+            {
+                pinch.Node = node;
+                return pinch;
+            }
+            if (ReferenceEquals(node, root))
+                break;
+        }
+        return null;
     }
 
     /// <summary>

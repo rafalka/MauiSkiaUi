@@ -235,7 +235,7 @@ public sealed class SkUiViewHandler : ViewHandler<SkUiView, PlatformView>
             _gpu = new SkUiMetalView
             {
                 TouchHandler = WeakTouchHandler(WeakSelf), NativeGestureState = WeakNativeGestureState(WeakSelf), NativeTapState = WeakNativeTapState(WeakSelf),
-                WheelTaken = WeakWheelTaken(WeakSelf)
+                InputRenderer = WeakRenderer(WeakSelf)
             };
             surfaceNative = _gpu;
         }
@@ -308,15 +308,8 @@ public sealed class SkUiViewHandler : ViewHandler<SkUiView, PlatformView>
         platformSurface.AddGestureRecognizer(_mauiGate);
         platformSurface.AddGestureRecognizer(_mauiTapGate);
         platformSurface.AddGestureRecognizer(_mauiDeliverer);
-        // Wheel and trackpad scrolling (the Metal view has its own). Weak: the view retains the recognizer natively.
-        var weak = WeakSelf;
-        platformSurface.AddGestureRecognizer(SkUiWheelRecognizer.Create(
-            recognizer =>
-            {
-                if (weak.TryGetTarget(out var handler))
-                    handler.OnAppleScroll(recognizer);
-            },
-            WeakWheelTaken(weak)));
+        // Wheel, trackpad and right-click input (the Metal view has its own). Weak: the view retains the recognizers natively.
+        SkUiMouseInput.AddTo(platformSurface, WeakRenderer(WeakSelf));
         platformSurface.UserInteractionEnabled = true;
 #endif
 #if WINDOWS
@@ -351,17 +344,6 @@ public sealed class SkUiViewHandler : ViewHandler<SkUiView, PlatformView>
     private SkUiNativeGestureGate? _mauiGate;
     private SkUiNativeGestureGate? _mauiTapGate;
     private SkUiTouchDeliverer? _mauiDeliverer;
-
-    private void OnAppleScroll(UIKit.UIPanGestureRecognizer recognizer)
-    {
-        if (recognizer.View is not { } view)
-            return;
-        var translation = recognizer.TranslationInView(view);
-        recognizer.SetTranslation(CoreGraphics.CGPoint.Empty, view);
-        var location = recognizer.LocationInView(view);
-        if (translation.X != 0 || translation.Y != 0)
-            OnSurfaceTouch(new SkUiTouchEvent(0, SkUiTouchAction.Wheel, new Point(location.X, location.Y), null, translation.Y, translation.X));
-    }
 #endif
 
 #if WINDOWS
@@ -877,7 +859,7 @@ public sealed class SkUiViewHandler : ViewHandler<SkUiView, PlatformView>
             _gpu.Surface.Renderer = null;
             _gpu.TouchHandler = null;
             _gpu.NativeGestureState = null;
-            _gpu.WheelTaken = null;
+            _gpu.InputRenderer = null;
             // The view retains its tap gate natively, which would keep this handler rooted through the callback.
             _gpu.NativeTapState = null;
             _gpu.RemoveFromSuperview();
@@ -1240,8 +1222,8 @@ public sealed class SkUiViewHandler : ViewHandler<SkUiView, PlatformView>
     private static Func<SkUiTouchEvent, bool> WeakTouchHandler(WeakReference<SkUiViewHandler> weak) =>
         touch => weak.TryGetTarget(out var handler) && handler.OnSurfaceTouch(touch);
 
-    private static Func<Point, double, double, bool> WeakWheelTaken(WeakReference<SkUiViewHandler> weak) =>
-        (location, deltaX, deltaY) => weak.TryGetTarget(out var handler) && handler._renderer?.TakesWheelDips(location, deltaX, deltaY) == true;
+    private static Func<SkUiFrameRenderer?> WeakRenderer(WeakReference<SkUiViewHandler> weak) =>
+        () => weak.TryGetTarget(out var handler) ? handler._renderer : null;
 
     private static Func<SkUiNativeGestureState> WeakNativeGestureState(WeakReference<SkUiViewHandler> weak) =>
         () => weak.TryGetTarget(out var handler) ? handler.GetNativeGestureState() : SkUiNativeGestureState.None;
@@ -2099,6 +2081,13 @@ internal sealed class SkUiOverlayContainer : MauiView
         command.WantsPriorityOverSystemBehavior = true;
         return command;
     }
+
+    /// <summary>
+    /// A drawn field's context menu opens over the surface, and UIKit looks for what runs its commands from there up: the field's text
+    /// input view is beside the surface, not above it.
+    /// </summary>
+    public override Foundation.NSObject? GetTargetForAction(ObjCRuntime.Selector action, Foundation.NSObject? sender) =>
+        TextInput?.View is { IsFirstResponder: true } view && view.CanPerform(action, sender) ? view : base.GetTargetForAction(action, sender);
 
     public override bool CanPerform(ObjCRuntime.Selector action, Foundation.NSObject? withSender)
     {

@@ -464,6 +464,7 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
             {
                 DropPendingTarget(); // the user scrolls now: a request waiting for the layout no longer applies
                 _dragOrigin = new Point(X, Y);
+                _wheelOrigin = null;
             }
             var changed = value != _dragging;
             _dragging = value;
@@ -534,6 +535,8 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
         Y += dy;
         // The drag's origin moves too: a single-step snap goes one snap point from where the drag started in the content.
         _dragOrigin = new Point(_dragOrigin.X + dx, _dragOrigin.Y + dy);
+        if (_wheelOrigin is { } wheelOrigin)
+            _wheelOrigin = new Point(wheelOrigin.X + dx, wheelOrigin.Y + dy);
         if (_motion is { Target: not null })
         {
             // The render thread runs the motion: it is moved there, not stopped by an offset the UI sets. The offset the next
@@ -695,9 +698,11 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
         var (mapped, dx, dy, useX, useY) = WheelAxes(deltaX, deltaY);
         if (!useX && !useY)
             return new Point(deltaX, deltaY);
+        var origin = _wheelOrigin ?? new Point(X, Y);
         StopMotion();
         DropPendingTarget();
         ClearOverscroll();
+        _wheelOrigin = origin;
         SetOffset(useX ? X + dx : X, useY ? Y + dy : Y);
         if (SnapPointsType != SnapPointsType.None || HasEndSnapRanges || CameToRest is not null)
             SnapAfterWheel();
@@ -715,14 +720,39 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
     }
 
     /// <summary>
+    /// The fingers left the trackpad while scrolling: glides on with their velocity (DIPs per second; as <see cref="Wheel"/>'s
+    /// deltas, positive towards the start), or settles on a snap point. Each axis this scroller can move that way is used up, also
+    /// when it is too slow to move anything; the rest is returned for the outer scrollers.
+    /// </summary>
+    /// <param name="rest">The velocity left by the inner scrollers.</param>
+    /// <param name="velocity">
+    /// The fingers' velocity. A scroller that can only move across its main direction does not glide: fingers never move quite straight,
+    /// and a vertical swipe over a carousel would turn its page. Only a vertical one drives a horizontal-only scroller, not a vertical
+    /// rest after an inner scroller took the horizontal part.
+    /// </param>
+    public Point WheelFling(Point rest, Point velocity)
+    {
+        var (mapped, vx, vy, useX, useY) = WheelAxes(rest.X, rest.Y, maps: velocity.X == 0);
+        if (!useX && !useY)
+            return rest;
+        // A single-step snap goes one snap point from where the fingers started, as it does for a drag; from here when the glide
+        // comes from an inner scroller that reached its end.
+        _dragOrigin = _wheelOrigin ?? new Point(X, Y);
+        _wheelOrigin = null;
+        if (mapped || (useX && useY) || useY == (Math.Abs(velocity.Y) >= Math.Abs(velocity.X)))
+            StartFling(new Point(useX ? vx : 0, useY ? vy : 0));
+        return mapped ? Point.Zero : new Point(useX ? 0 : rest.X, useY ? 0 : rest.Y);
+    }
+
+    /// <summary>
     /// How a wheel delta maps onto this scroller: whether a vertical-only delta drives a horizontal-only scroller, the offset
     /// change per axis (positive towards the end), and the axes that can move that way.
     /// </summary>
-    private (bool Mapped, double Dx, double Dy, bool UseX, bool UseY) WheelAxes(double deltaX, double deltaY)
+    private (bool Mapped, double Dx, double Dy, bool UseX, bool UseY) WheelAxes(double deltaX, double deltaY, bool maps = true)
     {
         if (Orientation == ScrollOrientation.Neither || !IsUserScrollEnabled || (deltaX == 0 && deltaY == 0))
             return default;
-        var mapped = Horizontal && !Vertical && deltaX == 0;
+        var mapped = maps && Horizontal && !Vertical && deltaX == 0;
         var dx = mapped ? -deltaY : Horizontal ? -deltaX : 0;
         var dy = Vertical ? -deltaY : 0;
         return (mapped, dx, dy, dx != 0 && CanScroll(dx, 0), dy != 0 && CanScroll(0, dy));
@@ -733,6 +763,9 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
 
     private int _wheelVersion;
 
+    /// <summary>The offset when the running wheel or trackpad scroll started, until it rests, glides or another motion or drag takes over.</summary>
+    private Point? _wheelOrigin;
+
     /// <summary>
     /// Raised when the scroller comes to rest: a drag or render-thread motion ended (<see cref="MovingChanged"/> false), or
     /// wheel / trackpad scrolling paused (<see cref="WheelSnapDelay"/>), which never sets <see cref="IsMoving"/>.
@@ -742,6 +775,7 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
     /// <summary>Wheel or trackpad scrolling paused: snap, and tell what follows the rest (scroll-direction reveals).</summary>
     internal void OnWheelRest()
     {
+        _wheelOrigin = null;
         Snap(Point.Zero);
         CameToRest?.Invoke();
     }
@@ -1074,6 +1108,7 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
     {
         DropSettleTarget();
         _scrollRequests++;
+        _wheelOrigin = null;
         var motion = _motion;
         _motion = null;
         _fling = null;
