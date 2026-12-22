@@ -21,7 +21,7 @@ An entry that suggests as you type: matches from a list, or from an async source
   - The control's field gives its focus to the sheet's and does not take it back when the sheet closes (it would open the sheet again), so the keyboard goes away with the sheet.
   - A `PopupPresenter` on the control wins: the list goes to it, as a dropdown.
 - **Keys.** Down opens the list (for the current text, whatever its length) and moves the highlight; Up moves it back (above the first row: none); Enter chooses the highlighted suggestion (without one, it is the entry's `Completed`); Escape closes the list. Page Up / Page Down move a page.
-- **Screen readers.** The field reads as expanded or collapsed while there are suggestions, and the count is announced when the list opens or changes ("5 suggestions", `SkUiStrings.SuggestionsCountFormat`). The rows are read as a list on the surface's overlay; a tap on one chooses it.
+- **Screen readers.** The field reads as expanded or collapsed while there are suggestions, and the count is announced when the list opens or changes ("5 suggestions", `SkUiStrings.SuggestionsCountFormat`). The suggestion the keys highlight is announced too (at once, interrupting what is read), as the field keeps the focus readers follow. The rows are read as a list on the surface's overlay; a tap on one chooses it.
 
 ## Shared conventions
 

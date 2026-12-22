@@ -11,7 +11,9 @@ namespace MauiSkiaUi;
 /// <param name="edited">The user edited the sheet's field (its text).</param>
 /// <param name="returned">The return key in the sheet's field.</param>
 /// <param name="dismissed">The user closed the sheet without a choice (the scrim, a drag, Back, Escape), with the field's text.</param>
-internal sealed class SkUiAutoCompleteSheet(ISkUiAutoCompleteOwner owner, Action<string> edited, Action returned, Action<string> dismissed)
+/// <param name="highlightMoved">The keys moved the highlight, to this suggestion (<c>null</c>: to none).</param>
+internal sealed class SkUiAutoCompleteSheet(
+    ISkUiAutoCompleteOwner owner, Action<string> edited, Action returned, Action<string> dismissed, Action<SkUiAutoCompleteSuggestion?> highlightMoved)
 {
     private SkUiSheet? _sheet;
     private SkUiEntry? _field;
@@ -226,6 +228,8 @@ internal sealed class SkUiAutoCompleteSheet(ISkUiAutoCompleteOwner owner, Action
             return false;
         var from = list.Highlighted;
         list.Highlight(Math.Clamp(from < 0 && rows > 0 ? rows - 1 : from + rows, -1, list.Count - 1));
+        if (list.Highlighted != from)
+            highlightMoved(list.HighlightedSuggestion);
         return true;
     }
 

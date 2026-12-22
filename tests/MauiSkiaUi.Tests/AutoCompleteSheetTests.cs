@@ -165,6 +165,25 @@ public sealed class AutoCompleteSheetTests : IDisposable
     }
 
     [Fact]
+    public void ScreenReadersHearTheSuggestionTheKeysMoveTo()
+    {
+        var (root, field, surface) = Page();
+        using var _ = surface;
+        var owner = new SkUiSemanticsOwner(root);
+        var read = new List<(string Text, SkUiLiveRegion Politeness)>();
+        owner.Announcement += (_, text, politeness) => read.Add((text, politeness));
+        field.Focus();
+        Settle(surface);
+        Type(root, "z");
+        surface.Frame(1000);
+        read.Clear();
+        root.FocusManager.KeyDown(SkUiKey.Down);
+        root.FocusManager.KeyDown(SkUiKey.Down);
+        root.FocusManager.KeyDown(SkUiKey.Up);
+        Assert.Equal([("Zürich", SkUiLiveRegion.Assertive), ("Zug", SkUiLiveRegion.Assertive), ("Zürich", SkUiLiveRegion.Assertive)], read);
+    }
+
+    [Fact]
     public void AChoiceWritesBackAndClosesTheSheet()
     {
         var (root, field, surface) = Page();

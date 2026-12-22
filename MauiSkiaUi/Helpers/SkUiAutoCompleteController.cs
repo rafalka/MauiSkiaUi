@@ -42,7 +42,7 @@ internal interface ISkUiAutoCompleteControl : ISkUiAutoCompleteOwner
     void RaiseSuggestionChosen(object item, string text);
 
     /// <summary>Asks screen readers to read <paramref name="text"/>.</summary>
-    void Announce(string text);
+    void Announce(string text, SkUiLiveRegion politeness);
 
     /// <summary>What screen readers read changed (expanded or collapsed).</summary>
     void InvalidateSemantics();
@@ -80,7 +80,7 @@ internal sealed class SkUiAutoCompleteController
         _control = control;
         Model = new SkUiAutoCompleteModel(OnSuggestions, delay);
         Dropdown = new SkUiAutoCompleteDropdown(control);
-        Sheet = new SkUiAutoCompleteSheet(control, SheetTextEdited, SheetReturn, SheetDismissed);
+        Sheet = new SkUiAutoCompleteSheet(control, SheetTextEdited, SheetReturn, SheetDismissed, AnnounceHighlighted);
     }
 
     /// <summary>How the list's plain rows draw their text: the field's font and text color.</summary>
@@ -399,19 +399,39 @@ internal sealed class SkUiAutoCompleteController
                 Open();
                 return true;
             case SkUiKey.Down:
-                return Dropdown.MoveHighlight(1);
+                return MoveHighlight(1);
             case SkUiKey.Up:
-                return Dropdown.MoveHighlight(-1);
+                return MoveHighlight(-1);
             case SkUiKey.PageDown:
-                return Dropdown.MoveHighlight(Dropdown.PageRows);
+                return MoveHighlight(Dropdown.PageRows);
             case SkUiKey.PageUp:
-                return Dropdown.MoveHighlight(-Dropdown.PageRows);
+                return MoveHighlight(-Dropdown.PageRows);
             case SkUiKey.Escape when _wantsOpen || Dropdown.IsShown:
                 Close();
                 return true;
             default:
                 return false;
         }
+    }
+
+    private bool MoveHighlight(int rows)
+    {
+        var from = Dropdown.Highlighted;
+        if (!Dropdown.MoveHighlight(rows))
+            return false;
+        if (Dropdown.Highlighted != from)
+            AnnounceHighlighted(Dropdown.HighlightedSuggestion);
+        return true;
+    }
+
+    /// <summary>
+    /// The keys moved the highlight to <paramref name="suggestion"/> (<c>null</c>: to none): screen readers hear it, as the field keeps the
+    /// focus they follow. At once, not after the one before it: the arrows can be faster than the reading.
+    /// </summary>
+    private void AnnounceHighlighted(SkUiAutoCompleteSuggestion? suggestion)
+    {
+        if (suggestion is { Text: { Length: > 0 } text })
+            _control.Announce(text, SkUiLiveRegion.Assertive);
     }
 
     private void OnSuggestions()
@@ -451,7 +471,7 @@ internal sealed class SkUiAutoCompleteController
         if (count == 0)
             return;
         var strings = SkUiStrings.Current;
-        _control.Announce(count == 1 ? strings.OneSuggestionText : string.Format(CultureInfo.CurrentCulture, strings.SuggestionsCountFormat, count));
+        _control.Announce(count == 1 ? strings.OneSuggestionText : string.Format(CultureInfo.CurrentCulture, strings.SuggestionsCountFormat, count), SkUiLiveRegion.Polite);
     }
 
     private void SetIsOpen(bool open)

@@ -295,10 +295,19 @@ internal sealed class SkUiSemanticsOwner
     /// <summary>Reads <paramref name="text"/> tied to no element (<see cref="SkUiAccessibility.Announce(SkUiView, string, SkUiLiveRegion)"/>).</summary>
     internal void Announce(string text, SkUiLiveRegion politeness) => Announcement?.Invoke(null, text, politeness);
 
-    /// <summary>Performs <paramref name="action"/> on element <paramref name="id"/>; returns whether it was done.</summary>
-    public bool Perform(int id, SkUiSemanticsActions action) =>
-        Tree.Find(id) is { Source: { } source } node && (node.EnabledActions & action) != 0 && IsInputLive(source)
-        && (node.PartIndex < 0 ? source.PerformSemanticsAction(action) : source.PerformSemanticsPartAction(node.PartIndex, action));
+    /// <summary>
+    /// Performs <paramref name="action"/> on element <paramref name="id"/>; returns whether it was done. After a step the tree has the new
+    /// value at once: a drawn control's change reaches it with the next frame, and VoiceOver reads the value as the step returns.
+    /// </summary>
+    public bool Perform(int id, SkUiSemanticsActions action)
+    {
+        if (Tree.Find(id) is not { Source: { } source } node || (node.EnabledActions & action) == 0 || !IsInputLive(source)
+            || !(node.PartIndex < 0 ? source.PerformSemanticsAction(action) : source.PerformSemanticsPartAction(node.PartIndex, action)))
+            return false;
+        if (action is SkUiSemanticsActions.Increment or SkUiSemanticsActions.Decrement)
+            Invalidate();
+        return true;
+    }
 
     /// <summary>
     /// The screen reader's escape (VoiceOver's two-finger scrub) from element <paramref name="id"/> (<c>null</c>: the surface or a

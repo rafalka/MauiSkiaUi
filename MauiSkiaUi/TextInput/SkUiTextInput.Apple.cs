@@ -122,8 +122,13 @@ internal sealed class SkUiAppleTextInput(SkUiOverlayContainer container) : ISkUi
 
     public void StateChanged(ISkUiTextInputClient client, bool textChanged)
     {
-        if (_view is { } view && ReferenceEquals(view.Client, client))
-            view.NotifyChanged(textChanged);
+        if (_view is not { } view || !ReferenceEquals(view.Client, client))
+            return;
+        view.NotifyChanged(textChanged);
+#if MACCATALYST
+        if (!textChanged && view.IsFirstResponder)
+            container.Accessibility?.OnFieldSelectionChanged();
+#endif
     }
 
     public void OptionsChanged(ISkUiTextInputClient client)
@@ -263,7 +268,11 @@ internal sealed class SkUiTextInputView : UIView, IUITextInput
         // Transparent but not hidden: UIKit places the candidate bar, dictation and autofill from its frame.
         Alpha = 0.02f;
         IsAccessibilityElement = false;
+#if !MACCATALYST
+        // Not on the Mac: macOS never hears that a hidden view became first responder, and VoiceOver follows it there (to the drawn
+        // field's element, DrawnResponderElement). The container lists its elements, so the view is in no reader's way.
         AccessibilityElementsHidden = true;
+#endif
     }
 
     /// <summary>The attached field.</summary>
@@ -272,6 +281,12 @@ internal sealed class SkUiTextInputView : UIView, IUITextInput
         get => _client is { } reference && reference.TryGetTarget(out var client) ? client : null;
         set => _client = value is null ? null : new WeakReference<ISkUiTextInputClient>(value);
     }
+
+#if MACCATALYST
+    /// <summary>The element that is focused while this view is first responder: the drawn field's (as the container's is the drawn node's).</summary>
+    [Export("_accessibilityResponderElement")]
+    public NSObject? DrawnResponderElement() => Client is null ? null : Container?.Accessibility?.FocusedElement;
+#endif
 
     private SkUiOverlayContainer? Container => _container.TryGetTarget(out var container) ? container : null;
 
@@ -387,24 +402,36 @@ internal sealed class SkUiTextInputView : UIView, IUITextInput
 
     public override void PressesBegan(NSSet<UIPress> presses, UIPressesEvent evt)
     {
-        // While an input method composes, every key is its own (candidate selection, commit with Return).
-        if (Client is not { } client || client.Editor.HasComposition || Container?.KeyboardFocus is not { } focus)
-        {
-            base.PressesBegan(presses, evt);
-            return;
-        }
         var unused = false;
         foreach (var press in presses)
         {
-            if (press.Key is { } key && Map(key, out var character) is var mapped && mapped != SkUiKey.None
-                && focus.KeyDown(mapped, SkUiAppleKeys.Modifiers(key), character: character))
+            if (UsePress(press) && press.Key is { } key)
                 _handledKeys.Add(key.KeyCode);
             else
                 unused = true;
         }
-        if (unused)
+        if (!unused)
+            return;
+        IsPassingPresses = true;
+        try
+        {
             base.PressesBegan(presses, evt);
+        }
+        finally
+        {
+            IsPassingPresses = false;
+        }
     }
+
+    /// <summary>Whether presses the field does not use are on their way up the responder chain (the container gets them next).</summary>
+    internal bool IsPassingPresses { get; private set; }
+
+    /// <summary>Gives a hardware key to the field; returns whether it was used.</summary>
+    internal bool UsePress(UIPress press) =>
+        // While an input method composes, every key is its own (candidate selection, commit with Return).
+        Client is { Editor.HasComposition: false } && Container?.KeyboardFocus is { } focus
+        && press.Key is { } key && Map(key, out var character) is var mapped && mapped != SkUiKey.None
+        && focus.KeyDown(mapped, SkUiAppleKeys.Modifiers(key), character: character);
 
     /// <summary>
     /// The keys the drawn field handles itself: navigation, deletion, Tab / Escape and shortcuts with Command or Control (as their
@@ -513,6 +540,9 @@ internal sealed class SkUiTextInputView : UIView, IUITextInput
         var editor = client.Editor;
         editor.InputAdjusted = false;
         edit(client, text);
+#if MACCATALYST
+        Container?.Accessibility?.OnFieldTyped();
+#endif
         if (!editor.InputAdjusted)
             return;
         editor.InputAdjusted = false;

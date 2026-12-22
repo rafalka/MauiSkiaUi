@@ -10,7 +10,7 @@ namespace MauiSkiaUi;
 /// surface container's accessibility elements are the semantics tree's elements in reading order, with hosted native
 /// views in their place. Built when a client first asks, then kept up to date (layout-changed notifications).
 /// </summary>
-internal sealed class SkUiAccessibilityBridge
+internal sealed partial class SkUiAccessibilityBridge
 {
     private static UIAccessibilityTrait? _switchTraits;
     private static ulong? _textFieldTraits;
@@ -29,6 +29,9 @@ internal sealed class SkUiAccessibilityBridge
         _root = root;
         root.SemanticFocusRequested = RequestAccessibilityFocus;
         root.SemanticFocusAsked = AskReaderFocus;
+#if MACCATALYST
+        AttachFocus();
+#endif
     }
 
     private SkUiSemanticsTree Tree => Owner.Tree;
@@ -127,6 +130,9 @@ internal sealed class SkUiAccessibilityBridge
     public void Detach()
     {
         _container.AccessibilityViewIsModal = false;
+#if MACCATALYST
+        DetachFocus();
+#endif
         if (ReferenceEquals(_root.SemanticFocusRequested?.Target, this))
             _root.SemanticFocusRequested = null;
         if (ReferenceEquals(_root.SemanticFocusAsked?.Target, this))
@@ -179,6 +185,13 @@ internal sealed class SkUiAccessibilityBridge
             items.Add(element);
             live.Add(node.Id);
         }
+#if MACCATALYST
+        if (KeepReaderElement(tree, live) is { } leaving)
+        {
+            items.Add(leaving);
+            live.Add(leaving.Id);
+        }
+#endif
         foreach (var id in _elements.Keys.Where(id => !live.Contains(id)).ToList())
             _elements.Remove(id);
         ApplyModal(tree);
@@ -214,6 +227,9 @@ internal sealed class SkUiAccessibilityBridge
         {
             _array = null;
             ReleaseIdleTextInput();
+#if MACCATALYST
+            _ = Elements(); // the element the reader is on may be gone: kept for now
+#endif
             UIAccessibility.PostNotification(UIAccessibilityPostNotification.LayoutChanged, null);
             return;
         }
@@ -382,12 +398,41 @@ internal sealed class SkUiAccessibilityBridge
     }
 
     /// <summary>VoiceOver moves the caret or selects in field <paramref name="id"/>.</summary>
-    public bool SetSelection(int id, int start, int end) => _owner?.SetSelection(id, start, end) == true;
+    public bool SetSelection(int id, int start, int end)
+    {
+#if MACCATALYST
+        OnReaderActs(id);
+#endif
+        return _owner?.SetSelection(id, start, end) == true;
+    }
 
-    public bool Perform(int id, SkUiSemanticsActions action) => _owner?.Perform(id, action) == true;
+    /// <summary>
+    /// VoiceOver performs <paramref name="action"/> on element <paramref name="id"/>. A step's new value is on the element when this
+    /// returns: VoiceOver reads it right then, as a native slider's (the tree's changes are reported a moment later).
+    /// </summary>
+    public bool Perform(int id, SkUiSemanticsActions action)
+    {
+        if (_owner is not { } owner)
+            return false;
+#if MACCATALYST
+        OnReaderActs(id);
+#endif
+        if (!owner.Perform(id, action))
+            return false;
+        if (action is SkUiSemanticsActions.Increment or SkUiSemanticsActions.Decrement
+            && _elements.TryGetValue(id, out var element) && owner.Tree.Find(id) is { } node)
+            Apply(element, node);
+        return true;
+    }
 
     /// <summary>VoiceOver performs element <paramref name="id"/>'s named action <paramref name="key"/> (its actions rotor).</summary>
-    public bool PerformCustom(int id, SkUiCustomActionKey key) => _owner?.PerformCustom(id, key) == true;
+    public bool PerformCustom(int id, SkUiCustomActionKey key)
+    {
+#if MACCATALYST
+        OnReaderActs(id);
+#endif
+        return _owner?.PerformCustom(id, key) == true;
+    }
 
     /// <summary>VoiceOver's three-finger scroll on an element: pages its innermost scrollable ancestor.</summary>
     public bool Scroll(int id, UIAccessibilityScrollDirection direction)
@@ -422,6 +467,11 @@ internal sealed class SkUiAccessibilityBridge
     /// <summary>VoiceOver moved to an element: a partly scrolled-out element scrolls into view, as in native lists.</summary>
     public void OnFocused(int id)
     {
+#if MACCATALYST
+        _lastReader = id;
+        if (_leavingReader is { } leaving && leaving != id)
+            LetReaderElementGo(leaving);
+#endif
         if (_owner?.Tree.Find(id)?.Source is { } source)
             SkUiSemantics.BringIntoView(source);
     }
@@ -451,17 +501,31 @@ internal sealed class SkUiAccessibilityBridge
     private void RequestAccessibilityFocus(int id)
     {
         _ = Elements();
-        if (_elements.TryGetValue(id, out var element))
-            UIAccessibility.PostNotification(UIAccessibilityPostNotification.LayoutChanged, element);
+        if (!_elements.TryGetValue(id, out var element))
+            return;
+#if MACCATALYST
+        if (SkUiScreenReader.IsRunning)
+        {
+            MoveReaderTo(id);
+            return;
+        }
+#endif
+        UIAccessibility.PostNotification(UIAccessibilityPostNotification.LayoutChanged, element);
     }
 
     /// <summary>The element VoiceOver is on, when it is one of this surface's.</summary>
-    private int? AskReaderFocus() =>
-        UIAccessibility.IsVoiceOverRunning
-        && UIAccessibility.FocusedElement(UIView.NotificationVoiceOverIdentifier) is SkUiAccessibilityElement element
-        && ReferenceEquals(element.AccessibilityContainer, _container)
-            ? element.Id
-            : null;
+    private int? AskReaderFocus()
+    {
+        if (!UIAccessibility.IsVoiceOverRunning)
+            return null;
+        var focused = UIAccessibility.FocusedElement(UIView.NotificationVoiceOverIdentifier);
+#if MACCATALYST
+        if (focused is null)
+            return _lastReader;
+#endif
+        // Not by its container: UIKit clears that of an element that left the list, and the reader may be on one still (a closed sheet's button).
+        return focused is SkUiAccessibilityElement element && ReferenceEquals(element.Bridge, this) ? element.Id : null;
+    }
 }
 
 /// <summary>One drawn element as VoiceOver sees it.</summary>
@@ -482,7 +546,7 @@ internal class SkUiAccessibilityElement : UIAccessibilityElement
     internal string? AnnouncedError { get; set; }
 
     /// <summary>The bridge, while the surface is there.</summary>
-    protected SkUiAccessibilityBridge? Bridge => _bridge.TryGetTarget(out var bridge) ? bridge : null;
+    internal SkUiAccessibilityBridge? Bridge => _bridge.TryGetTarget(out var bridge) ? bridge : null;
 
     private bool Perform(SkUiSemanticsActions action) => Bridge?.Perform(Id, action) == true;
 
