@@ -1805,6 +1805,7 @@ internal sealed class SkUiVirtualStackEngine<TView>(ISkUiVirtualStackHost<TView>
             _pinTask = null;
             _pinnedAnchor = -1;
         }
+        _childrenChanged = false; // before the slots move: that can release views
         var window = PrepareSlots(ComputeWindow());
         _top = window.Top - PadStart;
         _bottom = window.Bottom - PadStart;
@@ -1812,7 +1813,6 @@ internal sealed class SkUiVirtualStackEngine<TView>(ISkUiVirtualStackHost<TView>
         _bandBottom = window.BandBottom - PadStart;
         _shift = 0;
         _startAnchored = false;
-        _childrenChanged = false;
         _passStart = Stopwatch.GetTimestamp();
         _prefetched = 0;
         if (phase == Phase.Update)

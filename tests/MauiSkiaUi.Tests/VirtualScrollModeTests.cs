@@ -749,6 +749,55 @@ public class VirtualScrollModeTests
         return [.. shown.OrderBy(entry => entry.Start)];
     }
 
+    /// <summary>
+    /// With a large release factor the realized views reach the strip's ends: those pushed past one as the strip moves back
+    /// are released, and leave what is drawn in the same frame, also when the pass realizes nothing else.
+    /// </summary>
+    [Fact]
+    public void ViewsReleasedAsALoopMovesBackLeaveTheDrawnChildren()
+    {
+        var list = List(Rows(12, _ => 50), SkUiVirtualScrollMode.Loop);
+        list.ReleaseFactor = 1e6;
+        list.PrefetchFactor = 0;
+        Shown(list);
+        var frames = new Queue<Action>();
+        using var renderer = new SkUiFrameRenderer(list, frames.Enqueue, () => { }, () => { });
+        var releasedOnly = 0;
+        for (var step = 0; step < 400; step++)
+        {
+            var before = list.Items.RealizedViews.Count();
+            ScrollBy(list, step < 200 ? 90 : -90);
+            renderer.RequestFrame();
+            while (frames.TryDequeue(out var frame))
+                frame();
+            var realized = list.Items.RealizedViews.Count();
+            if (realized < before)
+                releasedOnly++;
+            Assert.Equal(realized, ((ISkUiRenderable)list.Items).RenderState.CommittedSources.Length);
+        }
+        Assert.True(releasedOnly > 0, "a step released views without realizing as many");
+    }
+
+    [Fact]
+    public void AShownCoreLoopTurnedRightToLeftStartsAtItsFirstItem()
+    {
+        var stack = new SkUiCoreVirtualStackLayout().SetOrientation(StackOrientation.Horizontal).SetItemsSource(Rows(200, _ => 50))
+            .SetPrefetchBudget(TimeSpan.FromSeconds(10))
+            .SetItemFactory(_ => new SkUiCoreBox(), static (node, item) => node.SetWidth(((Row)item!).Length))
+            .SetVirtualScrollMode(SkUiVirtualScrollMode.Loop);
+        var scroller = new SkUiCoreScrollView().SetOrientation(ScrollOrientation.Horizontal).SetOverscroll(SkUiOverscrollMode.None);
+        scroller.SetContent(stack);
+        var host = new SkUiCoreHost().SetContent(scroller);
+        SkUiTestHelpers.Arrange(host, Height, Width);
+        SkUiTestHelpers.Arrange(host, Height, Width);
+
+        scroller.SetFlowDirection(FlowDirection.RightToLeft);
+        SkUiTestHelpers.Arrange(host, Height, Width);
+        SkUiTestHelpers.Arrange(host, Height, Width);
+        Assert.Equal((0, 9), (stack.FirstVisibleIndex, stack.LastVisibleIndex));
+        Assert.Equal(Height, stack.GetRealizedNode(0)!.Frame.Right + stack.Frame.X - scroller.ScrollX, 3);
+    }
+
     [Fact]
     public void CoreStackLoopsToo()
     {

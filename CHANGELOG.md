@@ -23,7 +23,7 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 
 ### Fixes
 
-- **Virtual stacks:** a horizontal list with `VirtualScrollMode="Loop"` no longer crashes (`IndexOutOfRangeException`) when its `FlowDirection` changes while it shows, or when it is scrolled to the far end of its strip at once.
+- **Virtual stacks:** a list with `VirtualScrollMode="Loop"` no longer crashes (`IndexOutOfRangeException`) when the `FlowDirection` of a horizontal one changes while it shows, when it is scrolled to the far end of its strip at once, or while it scrolls with a large `ReleaseFactor`. Item views released as the strip moves back also leave what is drawn in the same frame.
 - **Picker tokens:** the tokens of `SkUiPicker` and `SkUiCorePicker` are laid out again when the font size, another font property or `FlowDirection` changes while they show. Before, the chips kept their old size and side, and cut their text.
 - **Native views under a sheet (Android):** the soft keyboard goes away when a sheet, dialog or panel covers the focused native text field of a `SkUiMauiContentView`. Before, the field lost focus and the keyboard stayed.
 - **`RotationX` and `RotationY` together:** a view with both set turns in space as MAUI's native views do. Before, it only got narrower and lower. A custom `SkUiCarouselEffect` that sets both is drawn the same way. A turn about one axis is unchanged.
