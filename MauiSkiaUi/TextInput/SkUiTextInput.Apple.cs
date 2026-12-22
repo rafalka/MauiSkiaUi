@@ -2,6 +2,7 @@
 using System.Runtime.InteropServices;
 using CoreGraphics;
 using Foundation;
+using MauiSkiaUi.Surfaces;
 using ObjCRuntime;
 using UIKit;
 
@@ -145,7 +146,12 @@ internal sealed class SkUiAppleTextInput(SkUiOverlayContainer container) : ISkUi
     public void ShowEditMenu(ISkUiTextInputClient client, Rect anchor, bool byTouch)
     {
         if (_view is { } view && ReferenceEquals(view.Client, client))
+#if MACCATALYST
+            // Only a right click opens it there (no touch screen), and that click's own interaction shows it.
+            SkUiMouseInput.ShowEditMenu();
+#else
             view.ShowEditMenu(anchor);
+#endif
     }
 
     public void HideEditMenu(ISkUiTextInputClient client)

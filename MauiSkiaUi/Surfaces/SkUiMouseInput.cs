@@ -1,0 +1,182 @@
+#if IOS || MACCATALYST
+using CoreGraphics;
+using UIKit;
+
+namespace MauiSkiaUi.Surfaces;
+
+/// <summary>
+/// The mouse and trackpad input UIKit reports through gesture recognizers rather than touches, over an Apple surface (the Metal view
+/// and the software surface): scrolling, a trackpad's pinch and the right click. None of them takes a finger's touch.
+/// </summary>
+/// <remarks>
+/// A scroll and a pinch begin only when the drawn tree would use them at the pointer (a scroller there can still move that way, a zoom
+/// view, a pinch gesture); otherwise they fail, so a native view around the surface (a MAUI <c>ScrollView</c>) takes the gesture, as
+/// it does over native views. Once begun they keep the gesture (as macOS latches a scroll gesture to one scroller): a drawn list
+/// scrolled to its end stops, and the next gesture scrolls the page.
+/// </remarks>
+internal static class SkUiMouseInput
+{
+    /// <summary>Adds the recognizers to a surface.</summary>
+    /// <param name="view">The surface; its points are the drawn tree's DIPs.</param>
+    /// <param name="renderer">
+    /// Gets the input; <c>null</c> once disconnected. The view retains the recognizers, and so this callback, natively: it holds its
+    /// owner weakly.
+    /// </param>
+    public static void AddTo(UIView view, Func<SkUiFrameRenderer?> renderer)
+    {
+        view.AddGestureRecognizer(CreateScroll(UIScrollTypeMask.Discrete, renderer));
+        view.AddGestureRecognizer(CreateScroll(UIScrollTypeMask.Continuous, renderer));
+        view.AddGestureRecognizer(CreatePinch(renderer));
+#if MACCATALYST
+        view.AddInteraction(new SecondaryClickInteraction(renderer));
+#endif
+    }
+
+    /// <summary>
+    /// Scrolling with a mouse wheel (discrete) or a trackpad or Magic Mouse (continuous). UIKit reports no momentum to a pan recognizer
+    /// (its scroll views make their own), so a drawn scroller glides on when the fingers leave a trackpad; a wheel just stops.
+    /// </summary>
+    private static UIPanGestureRecognizer CreateScroll(UIScrollTypeMask types, Func<SkUiFrameRenderer?> renderer)
+    {
+        var isTrackpad = types == UIScrollTypeMask.Continuous;
+        var moved = CGPoint.Empty;
+        return new UIPanGestureRecognizer(recognizer =>
+        {
+            if (recognizer.View is not { } view || renderer() is not { } target)
+                return;
+            var translation = recognizer.TranslationInView(view);
+            recognizer.SetTranslation(CGPoint.Empty, view);
+            moved = recognizer.State == UIGestureRecognizerState.Began
+                ? translation
+                : new CGPoint(moved.X + translation.X, moved.Y + translation.Y);
+            var pointer = PointerAt(recognizer.LocationInView(view), moved);
+            if (translation.X != 0 || translation.Y != 0)
+                target.TouchDips(new SkUiTouchEvent(0, SkUiTouchAction.Wheel, pointer, null, translation.Y, translation.X) { IsTrackpadScroll = isTrackpad });
+            if (isTrackpad && recognizer.State == UIGestureRecognizerState.Ended)
+            {
+                var velocity = recognizer.VelocityInView(view);
+                target.WheelFlingDips(pointer, velocity.X, velocity.Y);
+            }
+        })
+        {
+            AllowedScrollTypesMask = types,
+            AllowedTouchTypes = [],
+            CancelsTouchesInView = false,
+            Delegate = new BeginDelegate(recognizer =>
+            {
+                if (recognizer is not UIPanGestureRecognizer { View: { } view } pan)
+                    return true;
+                // What the gesture moved before beginning, else its velocity (exact zero: no movement yet). Positive moves the
+                // content right / down: towards the start, as wheel deltas.
+                var before = pan.TranslationInView(view);
+                var direction = before;
+                if (direction.X == 0 && direction.Y == 0)
+                    direction = pan.VelocityInView(view);
+                if (direction.X == 0 && direction.Y == 0)
+                    return true;
+                return renderer()?.TakesWheelDips(PointerAt(pan.LocationInView(view), before), direction.X, direction.Y, isTrackpad) == true;
+            })
+        };
+    }
+
+    /// <summary>
+    /// Where the pointer is during a scroll gesture: UIKit moves the gesture's location along with what it scrolled, as if a finger
+    /// dragged, so a fast wheel turn would be looked up far outside the scroller under the pointer.
+    /// </summary>
+    private static Point PointerAt(CGPoint location, CGPoint moved) => new(location.X - moved.X, location.Y - moved.Y);
+
+    private static UIPinchGestureRecognizer CreatePinch(Func<SkUiFrameRenderer?> renderer)
+    {
+        double total = 1;
+        return new UIPinchGestureRecognizer(recognizer =>
+        {
+            if (recognizer.View is not { } view || renderer() is not { } target)
+                return;
+            var location = recognizer.LocationInView(view);
+            var pointer = new Point(location.X, location.Y);
+            double scale = recognizer.Scale;
+            recognizer.Scale = 1;
+            switch (recognizer.State)
+            {
+                case UIGestureRecognizerState.Began:
+                    total = scale;
+                    target.PinchDips(GestureStatus.Started, pointer, 1, 1);
+                    // What it scaled before it began.
+                    target.PinchDips(GestureStatus.Running, pointer, scale, total);
+                    break;
+                case UIGestureRecognizerState.Changed:
+                    total *= scale;
+                    target.PinchDips(GestureStatus.Running, pointer, scale, total);
+                    break;
+                case UIGestureRecognizerState.Ended:
+                    target.PinchDips(GestureStatus.Completed, pointer, 1, total);
+                    break;
+                case UIGestureRecognizerState.Cancelled:
+                    target.PinchDips(GestureStatus.Canceled, pointer, 1, total);
+                    break;
+            }
+        })
+        {
+            // Fingers on a screen pinch through the drawn tree's own gesture arena.
+            AllowedTouchTypes = [],
+            CancelsTouchesInView = false,
+            Delegate = new BeginDelegate(recognizer =>
+            {
+                if (recognizer.View is not { } view)
+                    return false;
+                var location = recognizer.LocationInView(view);
+                return renderer()?.TakesPinchDips(new Point(location.X, location.Y)) == true;
+            })
+        };
+    }
+
+#if MACCATALYST
+    /// <summary>The menu a drawn text field answers the right click being delivered with (UI thread).</summary>
+    private static UIContextMenuConfiguration? _editMenu;
+
+    /// <summary>
+    /// Answers the right click with the edit menu for the focused drawn field: the context menu interaction shows it. Mac Catalyst has
+    /// no other way, UIKit presents no <c>UIEditMenuInteraction</c> there. The items are those UIKit suggests for a text input, in the
+    /// system's language; the container names the field's text input view as what runs them.
+    /// </summary>
+    internal static void ShowEditMenu() => _editMenu = UIContextMenuConfiguration.Create(null, null, UIMenu.Create);
+
+    /// <summary>
+    /// A right click (or a two-finger or Ctrl click) on Mac Catalyst. UIKit gives a view no press for it, and tap recognizers for the
+    /// button do not fire either: only a context menu interaction hears of it (as MAUI's right-click taps do). It opens no menu of its
+    /// own; the drawn tree gets a press and a release with the secondary button, and a drawn text field shows its edit menu. Not on
+    /// iOS, where a finger's long press opens context menus and a pointer's touches come with their button.
+    /// </summary>
+    private sealed class SecondaryClickInteraction : UIContextMenuInteraction
+    {
+        // UIKit holds an interaction's delegate weakly.
+        // ReSharper disable once NotAccessedField.Local
+        private readonly SecondaryClickDelegate _delegate;
+
+        public SecondaryClickInteraction(Func<SkUiFrameRenderer?> renderer) : this(new SecondaryClickDelegate(renderer))
+        {
+        }
+
+        private SecondaryClickInteraction(SecondaryClickDelegate clicks) : base(clicks) => _delegate = clicks;
+    }
+
+    private sealed class SecondaryClickDelegate(Func<SkUiFrameRenderer?> renderer) : UIContextMenuInteractionDelegate
+    {
+        public override UIContextMenuConfiguration? GetConfigurationForMenu(UIContextMenuInteraction interaction, CGPoint location)
+        {
+            _editMenu = null;
+            renderer()?.SecondaryClickDips(new Point(location.X, location.Y));
+            var menu = _editMenu;
+            _editMenu = null;
+            return menu;
+        }
+    }
+#endif
+
+    // Holds only the callback, which holds its owner weakly: the recognizer (natively retained by the view) keeps the delegate.
+    private sealed class BeginDelegate(Func<UIGestureRecognizer, bool> begins) : UIGestureRecognizerDelegate
+    {
+        public override bool ShouldBegin(UIGestureRecognizer recognizer) => begins(recognizer);
+    }
+}
+#endif

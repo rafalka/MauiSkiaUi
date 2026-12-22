@@ -35,6 +35,10 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 - **Stepping a value with VoiceOver (iOS and Mac):** `SkUiSlider`, `SkUiRangeSlider`, `SkUiRating`, picker wheels and their Core twins have the new value at once, so VoiceOver reads it. Before, it still got the old one.
 - **Keys in a drawn text field reached with Tab (Mac):** the arrow keys move the caret in `SkUiEntry`, `SkUiEditor` and the other drawn fields, as after a press. Before, they did nothing.
 - **`SkUiAutoComplete` and `SkUiCoreAutoComplete`:** screen readers hear the suggestion the arrow and page keys move to, in the dropdown and in the sheet. Before, only the number of suggestions was announced.
+- **Mouse wheel and trackpad scrolling (Mac Catalyst, iPad):** drawn lists scroll with fast wheel turns, which stopped early or did nothing before, and glide on when the fingers leave a trackpad, as native lists do. A vertical trackpad scroll over a row that scrolls sideways scrolls the page, not the row (a mouse wheel still scrolls the row).
+- **Trackpad pinch (Mac Catalyst, iPad):** reaches `PinchUpdated`, MAUI's `PinchGestureRecognizer`, `SkUiZoomView` and the calendar.
+- **Right click (Mac Catalyst):** opens the edit menu of drawn text fields, and reaches MAUI tap and pointer recognizers whose `Buttons` include `Secondary`. Before, drawn views never heard of it.
+- **Right click in a text field (all platforms):** no longer clears a selection it is outside of; it never changes the selection.
 
 ## 1.22.0-Prerelease02
 

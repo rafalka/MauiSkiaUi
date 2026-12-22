@@ -66,6 +66,12 @@ public readonly record struct SkUiTouchEvent(long Id, SkUiTouchAction Action, Po
     /// <see cref="SkUiKeyModifiers.None"/> when none are, or the platform does not tell.
     /// </summary>
     public SkUiKeyModifiers Modifiers { get; init; }
+
+    /// <summary>
+    /// A <see cref="SkUiTouchAction.Wheel"/> sample of fingers on a trackpad, which scroll sideways themselves: a vertical one does not
+    /// drive a horizontal-only scroller, as a plain mouse wheel does. Only Apple surfaces tell.
+    /// </summary>
+    internal bool IsTrackpadScroll { get; init; }
 }
 
 /// <summary>Mouse and pen buttons of a press (<see cref="SkUiTouchEvent.Buttons"/>, <see cref="SkUiPointer.Buttons"/>).</summary>

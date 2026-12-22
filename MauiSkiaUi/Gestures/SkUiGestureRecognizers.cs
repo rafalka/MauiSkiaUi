@@ -26,6 +26,9 @@ public class SkUiTapGestureRecognizer : SkUiGestureRecognizer
     private SkUiPointerDevice _pendingDevice;
     private TimeSpan _pendingTime;
     private Point _pendingPosition;
+    // The press, and the tap that waits for a next one, is a SkUiPointerRouter.SecondaryClick.
+    private bool _isSecondaryClick;
+    private bool _pendingIsSecondaryClick;
 
     /// <summary>Raised for a single tap (after the double-tap timeout when <see cref="DoubleTapped"/> is handled).</summary>
     public event EventHandler<SkUiTappedEventArgs>? Tapped;
@@ -42,6 +45,13 @@ public class SkUiTapGestureRecognizer : SkUiGestureRecognizer
     internal Func<bool>? CanTap { get; init; }
     /// <summary>Whether a press with these buttons can tap (MAUI's <c>Buttons</c>); <c>null</c>: every press.</summary>
     internal Func<SkUiPointerButtons, bool>? TakesPress { get; init; }
+    /// <summary>Whether a tap with the secondary button has a handler of its own (<see cref="TakesSecondaryClick"/>).</summary>
+    internal Func<bool>? WantsSecondaryTap { get; init; }
+    /// <summary>
+    /// Taps of a <see cref="SkUiPointerRouter.SecondaryClick"/>, in place of the other handlers and without showing a press: it is no
+    /// click of the control.
+    /// </summary>
+    internal Action<SkUiTappedEventArgs>? SecondaryTapHandler { get; init; }
     internal Func<bool>? WantsDoubleTap { get; init; }
     internal Action<SkUiTappedEventArgs>? TapHandler { get; init; }
     internal Action<SkUiTappedEventArgs>? DoubleTapHandler { get; init; }
@@ -51,6 +61,9 @@ public class SkUiTapGestureRecognizer : SkUiGestureRecognizer
     internal Action<SkUiTappedEventArgs>? MultiTapHandler { get; init; }
     /// <summary>Press state changes with the press point in the owner's coordinates.</summary>
     internal Action<bool, Point>? PressedHandler { get; init; }
+
+    /// <inheritdoc />
+    internal override bool TakesSecondaryClick => WantsSecondaryTap?.Invoke() == true;
 
     private int TapsWanted => Math.Max(DoubleTapped is not null || WantsDoubleTap?.Invoke() == true ? 2 : 1, MaxTaps?.Invoke() ?? 1);
 
@@ -66,6 +79,9 @@ public class SkUiTapGestureRecognizer : SkUiGestureRecognizer
         _start = pointer.Position;
         _pressPosition = Owner is { } owner ? pointer.GetPosition(owner) : pointer.Position;
         _won = _released = false;
+        _isSecondaryClick = TakesSecondaryClick && pointer.Id == SkUiPointerRouter.SecondaryPointerId;
+        if (_isSecondaryClick)
+            return true;
         var id = pointer.Id;
         _pressTimer = SkUiGestureSettings.Schedule(SkUiGestureSettings.PressDelay, () =>
         {
@@ -103,7 +119,8 @@ public class SkUiTapGestureRecognizer : SkUiGestureRecognizer
         if (_pointer != pointerId)
             return;
         _won = true;
-        SetPressed(true);
+        if (!_isSecondaryClick)
+            SetPressed(true);
         if (_released)
             Complete();
     }
@@ -123,10 +140,11 @@ public class SkUiTapGestureRecognizer : SkUiGestureRecognizer
         Reset();
         if (!IsInsideOwner(local))
             return;
-        var wanted = TapsWanted;
+        // The view's own double tap is not for a right click, which does not wait for one.
+        var wanted = _isSecondaryClick && SecondaryTapHandler is not null ? MaxTaps?.Invoke() ?? 1 : TapsWanted;
         if (wanted <= 1)
         {
-            RaiseTaps(local, 1, release.Buttons, release.Modifiers, release.Device);
+            RaiseTaps(local, 1, release.Buttons, release.Modifiers, release.Device, _isSecondaryClick);
             return;
         }
         var dx = release.Position.X - _pendingPosition.X;
@@ -143,12 +161,12 @@ public class SkUiTapGestureRecognizer : SkUiGestureRecognizer
         {
             // Another button, or too far from the last tap: that sequence ends with its own count and button.
             _pendingCount = 0;
-            RaiseTaps(_pendingLocal, unfinished, _pendingButtons, _pendingModifiers, _pendingDevice);
+            RaiseTaps(_pendingLocal, unfinished, _pendingButtons, _pendingModifiers, _pendingDevice, _pendingIsSecondaryClick);
         }
         if (count >= wanted)
         {
             _pendingCount = 0;
-            RaiseTaps(local, count, release.Buttons, release.Modifiers, release.Device);
+            RaiseTaps(local, count, release.Buttons, release.Modifiers, release.Device, _isSecondaryClick);
             return;
         }
         _pendingCount = count;
@@ -158,22 +176,29 @@ public class SkUiTapGestureRecognizer : SkUiGestureRecognizer
         _pendingDevice = release.Device;
         _pendingTime = release.Timestamp;
         _pendingPosition = release.Position;
+        _pendingIsSecondaryClick = _isSecondaryClick;
         _singleTimer = SkUiGestureSettings.Schedule(SkUiGestureSettings.DoubleTapTimeout, () =>
         {
             if (_pendingCount is var pending and > 0)
             {
                 _pendingCount = 0;
-                RaiseTaps(_pendingLocal, pending, _pendingButtons, _pendingModifiers, _pendingDevice);
+                RaiseTaps(_pendingLocal, pending, _pendingButtons, _pendingModifiers, _pendingDevice, _pendingIsSecondaryClick);
             }
         });
         // No timer source: the sequence cannot wait for a next tap; it is raised now and keeps counting.
         if (_singleTimer is null)
-            RaiseTaps(local, count, release.Buttons, release.Modifiers, release.Device);
+            RaiseTaps(local, count, release.Buttons, release.Modifiers, release.Device, _isSecondaryClick);
     }
 
-    private void RaiseTaps(Point local, int count, SkUiPointerButtons buttons, SkUiKeyModifiers modifiers, SkUiPointerDevice device)
+    private void RaiseTaps(Point local, int count, SkUiPointerButtons buttons, SkUiKeyModifiers modifiers, SkUiPointerDevice device,
+        bool isSecondaryClick)
     {
         var args = new SkUiTappedEventArgs(local, count) { Buttons = buttons, Modifiers = modifiers, Device = device };
+        if (isSecondaryClick && SecondaryTapHandler is { } secondary)
+        {
+            secondary(args);
+            return;
+        }
         switch (count)
         {
             case 1:
@@ -889,6 +914,14 @@ public class SkUiPinchGestureRecognizer : SkUiGestureRecognizer
         }
         var args = new SkUiPinchUpdatedEventArgs(status, scale, _startDistance > 0 ? _lastDistance * scale / _startDistance : 1,
             rotation, NormalizeAngle(_lastAngle + rotation - _startAngle), origin);
+        PinchUpdated?.Invoke(Owner, args);
+        Handler?.Invoke(args);
+    }
+
+    /// <summary>A trackpad pinch, which the platform recognized (<see cref="SkUiPointerRouter.Pinch"/>); <paramref name="origin"/> is the pointer in the owner's coordinates.</summary>
+    internal void RaiseTrackpad(GestureStatus status, double scale, double totalScale, Point origin)
+    {
+        var args = new SkUiPinchUpdatedEventArgs(status, scale, totalScale, 0, 0, origin);
         PinchUpdated?.Invoke(Owner, args);
         Handler?.Invoke(args);
     }

@@ -318,6 +318,9 @@ internal sealed class SkUiMauiGestures(View view)
         /// <inheritdoc />
         internal override bool ResignsOnStillRelease => true;
 
+        /// <inheritdoc />
+        internal override bool TakesSecondaryClick => (maui.Buttons & ButtonsMask.Secondary) != 0;
+
         private long? _pointer;
         private ButtonsMask _button;
         private SkUiPointer _last;

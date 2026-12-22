@@ -225,16 +225,60 @@ internal sealed class SkUiFrameRenderer : IDisposable
     }
 
     /// <summary>UI thread: dispatches a touch in surface DIPs (<see cref="DipsToRoot"/>).</summary>
-    internal bool TouchDips(SkUiTouchEvent touch) => TouchRoot(touch with { Position = DipsToRoot(touch.Position) });
+    internal bool TouchDips(SkUiTouchEvent touch)
+    {
+        if (_dropsControlPress && touch.Action is (SkUiTouchAction.Pressed or SkUiTouchAction.Released))
+        {
+            _dropsControlPress = false;
+            // The rest of the dropped pointer finds no gesture.
+            if (touch.Action == SkUiTouchAction.Pressed && touch.Modifiers.HasFlag(SkUiKeyModifiers.Control))
+                return true;
+        }
+        return TouchRoot(touch with { Position = DipsToRoot(touch.Position) });
+    }
 
     /// <summary>UI thread: whether the drawn tree would use a wheel or trackpad delta at a surface point in DIPs (<see cref="SkUiPointerRouter.TakesWheel"/>).</summary>
-    internal bool TakesWheelDips(Point point, double deltaX, double deltaY)
+    internal bool TakesWheelDips(Point point, double deltaX, double deltaY, bool isTrackpad = false) =>
+        MapDips(point, out var local) && _root.Router.TakesWheel(local, deltaX, deltaY, isTrackpad);
+
+    /// <summary>UI thread: a trackpad scroll at a surface point in DIPs ended with this velocity (<see cref="SkUiPointerRouter.WheelFling"/>).</summary>
+    internal void WheelFlingDips(Point point, double velocityX, double velocityY)
     {
+        if (MapDips(point, out var local))
+            _root.Router.WheelFling(local, velocityX, velocityY);
+    }
+
+    /// <summary>UI thread: whether a trackpad pinch at a surface point in DIPs would reach a drawn pinch gesture (<see cref="SkUiPointerRouter.TakesPinch"/>).</summary>
+    internal bool TakesPinchDips(Point point) => MapDips(point, out var local) && _root.Router.TakesPinch(local);
+
+    /// <summary>UI thread: a step of a trackpad pinch at a surface point in DIPs (<see cref="SkUiPointerRouter.Pinch"/>).</summary>
+    internal void PinchDips(GestureStatus status, Point point, double scale, double totalScale)
+    {
+        if (MapDips(point, out var local))
+            _root.Router.Pinch(status, local, scale, totalScale);
+    }
+
+    /// <summary>UI thread: a right click at a surface point in DIPs (<see cref="SkUiPointerRouter.SecondaryClick"/>).</summary>
+    internal void SecondaryClickDips(Point point)
+    {
+        if (MapDips(point, out var local))
+            _dropsControlPress = _root.Router.SecondaryClick(local);
+    }
+
+    /// <summary>
+    /// The last right click was taken. macOS makes one of a Ctrl+click and delivers its press as well, which would act a second time
+    /// (a text field would drop the selection its menu is for).
+    /// </summary>
+    private bool _dropsControlPress;
+
+    /// <summary>A surface point in DIPs in the root's own coordinates; <c>false</c> once disposed, or when the root cannot be hit.</summary>
+    private bool MapDips(Point point, out Point local)
+    {
+        local = default;
         if (_disposed)
             return false;
         var root = DipsToRoot(point);
-        var position = new Point(root.X + _root.Frame.X, root.Y + _root.Frame.Y);
-        return SkUiView.MapPoint(_root, position, out var local) && _root.Router.TakesWheel(local, deltaX, deltaY);
+        return SkUiView.MapPoint(_root, new Point(root.X + _root.Frame.X, root.Y + _root.Frame.Y), out local);
     }
 
     /// <summary>UI thread: dispatches a touch in root DIPs.</summary>

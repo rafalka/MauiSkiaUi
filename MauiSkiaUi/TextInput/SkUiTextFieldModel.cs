@@ -1487,17 +1487,19 @@ internal sealed partial class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTe
     internal bool IsEditMenuShown => _menuShown;
 
     /// <summary>
-    /// A secondary (right) click: the caret moves there unless it is in the selection, and the edit menu opens at the point. On the
-    /// reveal button it does nothing (the button does not move the focus).
+    /// A secondary (right) click: the edit menu opens at the point. It never changes a selection, wherever it is; without one the
+    /// caret moves there (where the menu pastes). On the reveal button it does nothing (the button does not move the focus).
     /// </summary>
     internal void SecondaryClick(Point local)
     {
         if (HitsRevealButton(local))
             return;
         Focus();
-        var (index, upstream) = CaretAt(local);
-        if (!Editor.HasSelection || index < Editor.SelectionStart || index > Editor.SelectionEnd)
+        if (!Editor.HasSelection)
+        {
+            var (index, upstream) = CaretAt(local);
             Editor.Select(index, index, upstream);
+        }
         var field = GetFieldBounds();
         ShowEditMenu(new Rect(field.X + local.X, field.Y + local.Y, 0, 0), byTouch: false);
     }
@@ -2716,6 +2718,9 @@ internal sealed class SkUiTextFieldGestures(SkUiTextFieldModel model) : SkUiGest
 
     /// <inheritdoc />
     protected internal override bool IsDiscrete => true;
+
+    /// <inheritdoc />
+    internal override bool TakesSecondaryClick => true;
 
     /// <inheritdoc />
     protected internal override bool OnPointerPressed(SkUiPointer pointer)

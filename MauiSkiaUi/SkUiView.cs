@@ -2219,7 +2219,9 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
                 MaxTaps = () => MauiTapCount,
                 // A press of a button only MAUI's recognizers could want, and none does, leaves the tap to ancestors.
                 TakesPress = buttons => HasOwnTaps || (GestureRecognizers.Count > 0 && RunsMauiTaps && SkUiMauiTaps.Takes(GestureRecognizers, buttons)),
+                WantsSecondaryTap = () => GestureRecognizers.Count > 0 && RunsMauiTaps && SkUiMauiTaps.Takes(GestureRecognizers, SkUiPointerButtons.Secondary),
                 MultiTapHandler = args => RaiseMauiTaps(args, args.NumberOfTaps),
+                SecondaryTapHandler = args => RaiseMauiTaps(args, args.NumberOfTaps),
                 PressedHandler = (pressed, position) =>
                 {
                     PressPosition = position;

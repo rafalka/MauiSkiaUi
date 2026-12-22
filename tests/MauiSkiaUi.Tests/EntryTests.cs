@@ -1110,6 +1110,55 @@ public class EntryTests
         Assert.True(entry.Model.IsEditMenuShown);
     }
 
+    [Fact]
+    public void ARightClickNeverChangesTheSelection()
+    {
+        using var _ = SkUiTestHelpers.UseBundledFont();
+        var (_, entry) = Field(new SkUiEntry { Text = "hello world" }, new TestProxy(receivesCharacters: true));
+        var editor = entry.Model.Editor;
+        var onWord = new Point(20, 20);
+        var pastText = new Point(280, 20);
+        // Nothing selected: only the caret moves, on a word and past the text.
+        entry.Model.SecondaryClick(onWord);
+        Assert.False(editor.HasSelection);
+        Assert.InRange(editor.SelectionStart, 0, 5);
+        Assert.True(entry.Model.IsEditMenuShown);
+        entry.Model.SecondaryClick(pastText);
+        Assert.Equal((11, 11), (editor.SelectionStart, editor.SelectionEnd));
+        // A selection stays, clicked on or beside.
+        editor.Select(0, 5);
+        entry.Model.SecondaryClick(onWord);
+        Assert.Equal((0, 5), (editor.SelectionStart, editor.SelectionEnd));
+        entry.Model.SecondaryClick(pastText);
+        Assert.Equal((0, 5), (editor.SelectionStart, editor.SelectionEnd));
+    }
+
+    [Fact]
+    public void AControlClickOnTheMacKeepsTheSelectionItsMenuIsFor()
+    {
+        using var _ = SkUiTestHelpers.UseBundledFont();
+        var (root, entry) = Field(new SkUiEntry { Text = "hello world" }, new TestProxy(receivesCharacters: true));
+        using var renderer = new SkUiFrameRenderer(root, _ => { }, () => { }, () => { });
+        entry.Focus();
+        var editor = entry.Model.Editor;
+        editor.Select(0, 11);
+        void Click(long id, SkUiKeyModifiers modifiers)
+        {
+            var press = new SkUiTouchEvent(id, SkUiTouchAction.Pressed, new Point(20, 20), SkUiGestureSettings.Now + TimeSpan.FromSeconds(id), Device: SkUiPointerDevice.Mouse) { Modifiers = modifiers };
+            renderer.TouchDips(press);
+            renderer.TouchDips(press with { Action = SkUiTouchAction.Released });
+        }
+        // macOS reports the right click it makes of a Ctrl+click, then the click itself.
+        renderer.SecondaryClickDips(new Point(20, 20));
+        Click(1, SkUiKeyModifiers.Control);
+        Assert.Equal((0, 11), (editor.SelectionStart, editor.SelectionEnd));
+        // A plain right click is followed by a release alone; the next click is an ordinary one.
+        renderer.SecondaryClickDips(new Point(20, 20));
+        renderer.TouchDips(new SkUiTouchEvent(2, SkUiTouchAction.Released, new Point(20, 20), Device: SkUiPointerDevice.Mouse));
+        Click(3, SkUiKeyModifiers.Control);
+        Assert.False(editor.HasSelection);
+    }
+
     private static void Mouse(SkUiView root, int id, SkUiTouchAction action, Point point, double ms) =>
         root.Touch(new SkUiTouchEvent(id, action, point, TimeSpan.FromMilliseconds(ms), Device: SkUiPointerDevice.Mouse));
 
