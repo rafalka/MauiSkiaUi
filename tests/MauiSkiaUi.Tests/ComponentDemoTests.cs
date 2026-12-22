@@ -571,7 +571,7 @@ public class ComponentDemoTests
     {
         var page = new VirtualHorizontalStackLayoutDemoPage();
         var scroller = (SkUiScrollView)page.SkiaControl;
-        var strip = (SkUiVirtualHorizontalStackLayout)scroller.Content;
+        var strip = (SkUiVirtualHorizontalStackLayout)scroller.Content!;
         strip.VirtualScrollMode = SkUiVirtualScrollMode.Loop;
         strip.PrefetchBudget = TimeSpan.FromSeconds(10);
         SkUiTestHelpers.Arrange(scroller, 340, 180);
