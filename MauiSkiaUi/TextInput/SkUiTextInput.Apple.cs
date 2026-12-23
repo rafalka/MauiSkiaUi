@@ -1,5 +1,6 @@
 #if IOS || MACCATALYST
 using System.Runtime.InteropServices;
+using System.Runtime.Versioning;
 using CoreGraphics;
 using Foundation;
 using MauiSkiaUi.Surfaces;
@@ -79,6 +80,17 @@ internal sealed class SkUiAppleTextInput(SkUiOverlayContainer container) : ISkUi
             });
         }
         var view = _view ??= new SkUiTextInputView(container);
+#if !MACCATALYST
+        // Focus moved from another field with the keyboard up: a second view takes over, as native fields are views of their own. UIKit
+        // keeps what a first responder holds (its content type) for as long as it stays one, whatever ReloadInputViews says: with one view
+        // for both, Passwords filled the user name into the password field, and the password into the user name's.
+        if (view.IsFirstResponder && !ReferenceEquals(view.Client, client))
+        {
+            view.Client = null;
+            (_view, _spareView) = (_spareView ?? new SkUiTextInputView(container), view);
+            view = _view;
+        }
+#endif
         if (view.Superview is null)
             container.AddSubview(view);
         view.Client = client;
@@ -86,7 +98,7 @@ internal sealed class SkUiAppleTextInput(SkUiOverlayContainer container) : ISkUi
         client.InputAttached(this);
         if (view.IsFirstResponder)
         {
-            // Focus moved from another field: the keyboard stays, with this field's options and text.
+            // The view stays (the same field again; any field on the Mac): the keyboard too, with this field's options and text.
             view.ReloadInputViews();
             view.NotifyChanged(textChanged: true);
         }
@@ -150,15 +162,38 @@ internal sealed class SkUiAppleTextInput(SkUiOverlayContainer container) : ISkUi
             // Only a right click opens it there (no touch screen), and that click's own interaction shows it.
             SkUiMouseInput.ShowEditMenu();
 #else
-            view.ShowEditMenu(anchor);
+        {
+            if (OperatingSystem.IsIOSVersionAtLeast(16))
+            {
+                _menu ??= new SkUiEditMenuView(container);
+                _menu.Show(anchor);
+            }
+            else
+            {
+                view.ShowMenuController(anchor);
+            }
+        }
 #endif
     }
 
     public void HideEditMenu(ISkUiTextInputClient client)
     {
-        if (_view is { } view && ReferenceEquals(view.Client, client))
-            view.HideEditMenu();
+#if !MACCATALYST
+        if (_view is not { } view || !ReferenceEquals(view.Client, client))
+            return;
+        if (OperatingSystem.IsIOSVersionAtLeast(16))
+            _menu?.Hide();
+        else
+            SkUiTextInputView.HideMenuController();
+#endif
     }
+
+#if !MACCATALYST
+    private SkUiEditMenuView? _menu;
+
+    // The view the focus left last, for the next move between fields.
+    private SkUiTextInputView? _spareView;
+#endif
 
     private NSObject? _loupe;
 
@@ -197,6 +232,12 @@ internal sealed class SkUiAppleTextInput(SkUiOverlayContainer container) : ISkUi
         _keyboardHide = null;
         _view?.RemoveFromSuperview();
         _view = null;
+#if !MACCATALYST
+        _spareView?.RemoveFromSuperview();
+        _spareView = null;
+        _menu?.RemoveFromSuperview();
+        _menu = null;
+#endif
     }
 }
 
@@ -236,6 +277,57 @@ internal sealed class SkUiTextSelectionRect(CGRect rect, bool rightToLeft, bool 
     public override bool ContainsEnd => containsEnd;
     public override bool IsVertical => false;
 }
+
+#if !MACCATALYST
+/// <summary>
+/// Shows UIKit's edit menu for the focused drawn field (iOS 16+): its items are the standard edit actions the field can run now
+/// (<see cref="SkUiTextInputView.CanPerform"/>, reached through the container's <c>targetForAction</c>), in the system's language.
+/// <para>
+/// A view of its own at the container's origin, not the text input view. The versions of iOS disagree on the target rect: iOS 16 reads it
+/// in the coordinates of the interaction's view, as documented, iOS 26 in those of its superview. Here both are the surface's; in a view
+/// placed over the text one of them put the menu off by that view's position, over the text.
+/// </para>
+/// </summary>
+[SupportedOSPlatform("ios16.0")]
+internal sealed class SkUiEditMenuView : UIView
+{
+    private readonly UIEditMenuInteraction _interaction;
+    // UIKit holds the interaction's delegate weakly: without this reference it is collected and the menu ignores the target rect.
+    private readonly MenuDelegate _delegate;
+    private CGRect _target;
+
+    public SkUiEditMenuView(SkUiOverlayContainer container) : base(new CGRect(0, 0, 1, 1))
+    {
+        BackgroundColor = UIColor.Clear;
+        UserInteractionEnabled = false;
+        AccessibilityElementsHidden = true;
+        _delegate = new MenuDelegate(new WeakReference<SkUiEditMenuView>(this));
+        _interaction = new UIEditMenuInteraction(_delegate);
+        AddInteraction(_interaction);
+        container.AddSubview(this);
+    }
+
+    /// <summary>Shows the menu at <paramref name="anchor"/> (surface DIPs).</summary>
+    internal void Show(Rect anchor)
+    {
+        _target = new CGRect(anchor.X, anchor.Y, anchor.Width, anchor.Height);
+        var configuration = UIEditMenuConfiguration.Create(null, new CGPoint(_target.GetMidX(), _target.Top));
+        // Above the text, as native fields show it (below when there is no room).
+        configuration.PreferredArrowDirection = UIEditMenuArrowDirection.Down;
+        _interaction.PresentEditMenu(configuration);
+    }
+
+    internal void Hide() => _interaction.DismissMenu();
+
+    /// <summary>Places the edit menu around the field's selection (rather than at the presenting point only).</summary>
+    /// <remarks>Weak: the view retains its interaction natively, which holds this delegate.</remarks>
+    private sealed class MenuDelegate(WeakReference<SkUiEditMenuView> view) : UIEditMenuInteractionDelegate
+    {
+        public override CGRect GetTargetRect(UIEditMenuInteraction interaction, UIEditMenuConfiguration configuration) =>
+            view.TryGetTarget(out var target) ? target._target : CGRect.Empty;
+    }
+}
+#endif
 
 /// <summary>
 /// The hidden first responder of a focused drawn field: a transparent view over the field's text box implementing
@@ -303,58 +395,22 @@ internal sealed class SkUiTextInputView : UIView, IUITextInput
         Frame = new CGRect(bounds.X, bounds.Y, Math.Max(1, bounds.Width), Math.Max(1, bounds.Height));
     }
 
-    private UIEditMenuInteraction? _menu;
-    // UIKit holds the interaction's delegate weakly: without this reference it is collected and the menu ignores the target rect.
-    private EditMenuDelegate? _menuDelegate;
-    private CGRect _menuTarget;
-
-    /// <summary>
-    /// UIKit's edit menu at <paramref name="anchor"/> (surface DIPs): its items are this view's standard edit actions the field can
-    /// run now (<see cref="CanPerform"/>), in the system's language.
-    /// </summary>
-    internal void ShowEditMenu(Rect anchor)
+#if !MACCATALYST
+    /// <summary>The edit menu before iOS 16 (then <see cref="SkUiEditMenuView"/>), at <paramref name="anchor"/> (surface DIPs).</summary>
+    internal void ShowMenuController(Rect anchor)
     {
-        // UIKit places the menu by the target rect in the container's coordinates (surface DIPs), not this view's as documented:
-        // in this view's own coordinates it landed off by this view's position, over the text (checked on iOS 26).
-        _menuTarget = new CGRect(anchor.X, anchor.Y, anchor.Width, anchor.Height);
-        if (OperatingSystem.IsIOSVersionAtLeast(16) || OperatingSystem.IsMacCatalystVersionAtLeast(16))
-        {
-            if (_menu is null)
-            {
-                _menuDelegate = new EditMenuDelegate(new WeakReference<SkUiTextInputView>(this));
-                _menu = new UIEditMenuInteraction(_menuDelegate);
-                AddInteraction(_menu);
-            }
-            var configuration = UIEditMenuConfiguration.Create(null, new CGPoint(_menuTarget.GetMidX(), _menuTarget.Top));
-            // Above the text, as native fields show it (below when there is no room).
-            configuration.PreferredArrowDirection = UIEditMenuArrowDirection.Down;
-            _menu.PresentEditMenu(configuration);
-            return;
-        }
 #pragma warning disable CA1422 // iOS 15: the menu controller
         UIMenuController.SharedMenuController.ShowMenu(this, ToView(anchor));
 #pragma warning restore CA1422
     }
 
-    internal void HideEditMenu()
+    internal static void HideMenuController()
     {
-        if (OperatingSystem.IsIOSVersionAtLeast(16) || OperatingSystem.IsMacCatalystVersionAtLeast(16))
-        {
-            _menu?.DismissMenu();
-            return;
-        }
 #pragma warning disable CA1422
         UIMenuController.SharedMenuController.HideMenu();
 #pragma warning restore CA1422
     }
-
-    /// <summary>Places the edit menu around the field's selection (rather than at the presenting point only).</summary>
-    /// <remarks>Weak: the view retains its interaction natively, which holds this delegate.</remarks>
-    private sealed class EditMenuDelegate(WeakReference<SkUiTextInputView> view) : UIEditMenuInteractionDelegate
-    {
-        public override CGRect GetTargetRect(UIEditMenuInteraction interaction, UIEditMenuConfiguration configuration) =>
-            view.TryGetTarget(out var target) ? target._menuTarget : CGRect.Empty;
-    }
+#endif
 
     /// <summary>The field changed by keys or the app: UIKit's input (marked text, suggestions) follows.</summary>
     internal void NotifyChanged(bool textChanged)

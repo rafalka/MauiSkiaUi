@@ -8,7 +8,8 @@ namespace MauiSkiaUi.DeviceTests;
 /// stays a password field for the platform (Android: the same input connection, so the keyboard was not restarted, and a
 /// password input type; iOS: the same first-responder input view, still <c>secureTextEntry</c>), keeps the keyboard and the
 /// focus, never allows copying, is read as text by screen readers only while revealed (iOS: VoiceOver's element), and is masked
-/// again when the focus leaves.
+/// again when the focus leaves. On iOS the check comes to the field from a user name field, with the keyboard up: each field must
+/// be a first responder of its own, else Passwords fills one field's value into the other.
 /// </summary>
 internal static class PasswordRevealCheck
 {
@@ -31,14 +32,17 @@ internal static class PasswordRevealCheck
             {
                 Text = Secret, Placeholder = Placeholder, IsPassword = true, ShowsPasswordRevealButton = true, AutomationId = FieldId
             };
-            var root = new SkUiContentView { Content = new SkUiVerticalStackLayout { Padding = new Thickness(20), Children = { entry } } };
+            var user = new SkUiEntry { Placeholder = "User name", AutofillHint = SkUiAutofillHints.Username };
+            entry.AutofillHint = SkUiAutofillHints.Password;
+            var root = new SkUiContentView { Content = new SkUiVerticalStackLayout { Padding = new Thickness(20), Spacing = 20, Children = { user, entry } } };
             page = new ContentPage { Title = "Password reveal", BackgroundColor = Colors.White, Content = root };
             await navigation.PushAsync(page, animated: false);
             await Task.Delay(500);
             if (root.Handler?.PlatformView is not SkUiOverlayContainer container)
                 return new LeakResult("PasswordReveal", LeakStatus.Fail, "The root has no overlay container.");
 
-            if (!entry.Focus())
+            await CheckMovingBetweenFields(container, user, entry, problems);
+            if (!entry.IsFocused && !entry.Focus())
                 problems.Add("the field did not take focus");
             await Task.Delay(1000); // the keyboard comes up
             var masked = Platform(container);
@@ -169,11 +173,42 @@ internal static class PasswordRevealCheck
         // TalkBack's nodes are built only while an accessibility service runs (checked with uiautomator, which is one).
     }
 
+    private static Task CheckMovingBetweenFields(SkUiOverlayContainer container, SkUiEntry user, SkUiEntry password, List<string> problems) =>
+        Task.CompletedTask; // Android fills each field by its virtual id
+
     private static void CheckHitTest(SkUiOverlayContainer container, SkUiView root, string step, List<string> problems, List<string> notes)
     {
         // TalkBack hit-tests the virtual view tree (SkUiSemanticsTree.HitTest), covered headless.
     }
 #elif IOS || MACCATALYST
+    /// <summary>User name, password, user name, password, as "next" on the keyboard moves: another first responder each time, and no keyboard going.</summary>
+    private static async Task CheckMovingBetweenFields(SkUiOverlayContainer container, SkUiEntry user, SkUiEntry password, List<string> problems)
+    {
+#if MACCATALYST
+        await Task.CompletedTask; // one view for all fields there (VoiceOver follows it)
+#else
+        var hides = 0;
+        using var observer = UIKit.UIKeyboard.Notifications.ObserveWillHide((_, _) => hides++);
+        SkUiTextInputView? last = null;
+        foreach (var field in new[] { user, password, user, password })
+        {
+            field.Focus();
+            await Task.Delay(last is null ? 1000 : 400);
+            var view = container.TextInput?.View;
+            var step = $"moving to \"{field.Placeholder}\"";
+            if (view is not { IsFirstResponder: true } || !field.IsFocused)
+                problems.Add($"{step}: the field has no first responder");
+            else if (ReferenceEquals(view, last))
+                problems.Add($"{step}: the first responder stayed the field's before (Passwords fills that one's value)");
+            else if (view.TextContentType != (ReferenceEquals(field, user) ? UIKit.UITextContentType.Username : UIKit.UITextContentType.Password))
+                problems.Add($"{step}: the content type is {view.TextContentType}");
+            last = view;
+        }
+        if (hides > 0)
+            problems.Add($"the keyboard went {hides} times while moving between fields");
+#endif
+    }
+
     private static PlatformInput Platform(SkUiOverlayContainer container)
     {
         if (container.TextInput?.View is not { } view)

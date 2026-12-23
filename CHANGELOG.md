@@ -53,6 +53,9 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 - **Chip groups by keyboard:** a `SkUiChipGroup` or `SkUiCoreChipGroup` is one Tab stop: Tab enters at the first selected chip (none: at the first chip, with Shift+Tab at the last) and leaves from any chip; Left and Right move inside. Before, every chip was a Tab stop.
 - **Selected days, months and years of the Windows look's calendars:** the number of today stays readable on its fill while today is selected, and so does the name of a selected month or year, in light and dark. Before, both had the color of the other days.
 - **Lists of a picker with several choices (Windows look):** the text is beside its check box. Before, the check box took 120 DIPs.
+- **Passwords in drawn fields (iOS):** a saved password goes into the field that has the focus. Before, after moving from one drawn field to another with the keyboard up (its Next key, a tap), Passwords could fill the user name into the password field, or the password into the user name field.
+- **Edit menu of drawn text fields (iOS 16):** shows above the selected text. Before, it was off by the field's position and could cover the text.
+- **Double tap beside a selected word (touch):** selects the word under the finger. Before, it did nothing when the word was close to a selection handle.
 
 ### Other
 

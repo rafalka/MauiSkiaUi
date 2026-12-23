@@ -785,6 +785,44 @@ public class EntryTests
         Assert.Equal(0, entry.Model.HandleAt(At(5)));
     }
 
+    [Theory]
+    [InlineData(8.6, "three")] // after the selected word, by its end handle
+    [InlineData(2.4, "one")] // before it, by its start handle
+    public void ADoubleTapOnAWordBesideASelectionHandleSelectsThatWord(double character, string expected)
+    {
+        using var _ = SkUiTestHelpers.UseBundledFont();
+        using var dispatcher = SkUiTestHelpers.UseTestDispatcher();
+        var proxy = new TestProxy(receivesCharacters: true);
+        var (root, entry) = Field(new SkUiEntry { Text = "one two three" }, proxy);
+        entry.Model.Measure(300, 200);
+        var padding = SkUiLook.Current.TextFieldPadding.Left;
+        var advance = entry.Model.Layout.Width / 13;
+        Point At(double at) => new(padding + advance * at, entry.Height / 2);
+        void Tap(int id, double from, double to)
+        {
+            root.Touch(new SkUiTouchEvent(id, SkUiTouchAction.Pressed, At(character), TimeSpan.FromSeconds(from)));
+            root.Touch(new SkUiTouchEvent(id, SkUiTouchAction.Released, At(character), TimeSpan.FromSeconds(to)));
+        }
+        root.Touch(new SkUiTouchEvent(1, SkUiTouchAction.Pressed, At(5), TimeSpan.Zero));
+        TestDispatcherProvider.RunDelayed();
+        root.Touch(new SkUiTouchEvent(1, SkUiTouchAction.Released, At(5), TimeSpan.FromSeconds(1)));
+        Assert.Equal("two", entry.Model.Editor.SelectedText);
+        Assert.NotEqual(0, entry.Model.HandleAt(At(character)));
+        // One tap by the handle is the handle's: the selection stays, and its menu comes back.
+        Tap(2, 5, 5.05);
+        Assert.Equal("two", entry.Model.Editor.SelectedText);
+        Assert.True(entry.Model.IsEditMenuShown);
+        // A finger resting on the handle is no first tap of a double tap.
+        Tap(3, 10, 11);
+        Tap(4, 11.1, 11.15);
+        Assert.Equal("two", entry.Model.Editor.SelectedText);
+        // The second of two quick taps selects the word under it, with the menu at it.
+        Tap(5, 20, 20.05);
+        Tap(6, 20.15, 20.2);
+        Assert.Equal(expected, entry.Model.Editor.SelectedText);
+        Assert.True(entry.Model.IsEditMenuShown);
+    }
+
     [Fact]
     public void FocusMovingOnHidesThePlatformsEditMenu()
     {
