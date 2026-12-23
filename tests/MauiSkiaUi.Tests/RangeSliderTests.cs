@@ -472,4 +472,93 @@ public sealed class RangeSliderTests : IDisposable
 
         public event PropertyChangedEventHandler? PropertyChanged;
     }
+
+    /// <summary>The default look, remembering where it drew focus rings.</summary>
+    private sealed class RingLook : DefaultSkUiLook
+    {
+        public List<SKRect> Rings { get; } = [];
+
+        protected override void DrawFocusRingCore(SKCanvas canvas, SkUiFocusRingPaint ring)
+        {
+            Rings.Add(ring.Bounds);
+            base.DrawFocusRingCore(canvas, ring);
+        }
+    }
+
+    [Theory]
+    [InlineData(false, false, false)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(false, false, true)]
+    [InlineData(true, false, true)]
+    public void TheFocusRingSurroundsTheThumbTheKeysMove(bool core, bool vertical, bool rightToLeft)
+    {
+        var look = new RingLook();
+        var orientation = vertical ? StackOrientation.Vertical : StackOrientation.Horizontal;
+        var skui = new SkUiRangeSlider { Maximum = 100, RangeStart = 25, RangeEnd = 75, Orientation = orientation, Look = look };
+        var node = new SkUiCoreRangeSlider().SetMaximum(100).SetRangeEnd(75).SetRangeStart(25).SetOrientation(orientation);
+        node.SetLook(look);
+        var root = new SkUiContentView
+        {
+            Content = core ? new SkUiCoreHost().SetContent(node) : skui,
+            FlowDirection = rightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight
+        };
+        using var surface = new SkUiTestSurface(root, vertical ? 40 : 220, vertical ? 220 : 40);
+        surface.Frame(0);
+        Assert.Empty(look.Rings);
+
+        // Where the thumb at a value is drawn: its center along the slider.
+        double Center(double value)
+        {
+            var at = look.SliderThumbTravelInset + (220 - 2 * look.SliderThumbTravelInset) * value / 100;
+            return vertical || rightToLeft ? 220 - at : at;
+        }
+
+        void RingAt(double value)
+        {
+            var ring = Assert.Single(look.Rings);
+            Assert.Equal(Center(value), vertical ? ring.MidY : ring.MidX, 1);
+            Assert.True(ring.Width < 60 && ring.Height < 60, $"{ring}"); // the thumb, not the slider
+            Assert.True(ring.Left >= 0 && ring.Top >= 0 && ring.Right <= root.Width && ring.Bottom <= root.Height, $"{ring}");
+            look.Rings.Clear();
+        }
+
+        Assert.True(root.FocusManager.KeyDown(SkUiKey.Tab));
+        surface.Frame(16);
+        RingAt(25);
+        Assert.True(root.FocusManager.KeyDown(SkUiKey.Tab));
+        surface.Frame(32);
+        RingAt(75);
+        Assert.True(root.FocusManager.KeyDown(SkUiKey.End));
+        for (var frame = 0; frame < 30; frame++)
+            surface.Frame(48 + frame * 16);
+        look.Rings.RemoveRange(0, look.Rings.Count - 1);
+        RingAt(100);
+
+        SkUiFocusManager.NotePointerInput(); // a pointer press hides it
+        surface.Frame(1000);
+        Assert.Empty(look.Rings);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheFocusRingHasTheShapeOfAHandleThatIsNotRound(bool vertical)
+    {
+        // Material 3's handle is a bar across the track, 4 × 44: the ring lies across it too, whichever way the track runs.
+        var rings = new List<SKRect>();
+        var look = new AndroidMaterial3SkUiLook { FocusRingPainter = (_, ring) => rings.Add(ring.Bounds) };
+        var slider = new SkUiRangeSlider
+        {
+            Maximum = 100, RangeStart = 25, RangeEnd = 75, Look = look, Orientation = vertical ? StackOrientation.Vertical : StackOrientation.Horizontal
+        };
+        var root = new SkUiContentView { Content = slider };
+        using var surface = new SkUiTestSurface(root, vertical ? 60 : 220, vertical ? 220 : 60);
+        surface.Frame(0);
+        Assert.True(root.FocusManager.KeyDown(SkUiKey.Tab));
+        surface.Frame(16);
+        var bounds = Assert.Single(rings);
+        Assert.Equal(vertical ? 50 : 10, bounds.Width, 1);
+        Assert.Equal(vertical ? 10 : 50, bounds.Height, 1);
+    }
 }

@@ -857,6 +857,12 @@ public class SkUiLabel : SkUiView, ISkUiFontElement, ISkUiBorderElement, ISkUiPa
         }
     }
 
+    /// <summary>The spans drawn highlighted: the pressed link's (two spans with one target are one link) up to one that shows no press, or the pressed span alone.</summary>
+    private (int First, int Count) PressedSpans => PressedSpan is >= 0 and var span
+        ? SkUiLabelLinks.PressedSpans(UpdateLinks() ? _links : null, span,
+            index => _formattedText is not { } formatted || (index < formatted.Spans.Count && SkUiSpan.GetShowsPressEffect(formatted.Spans[index])))
+        : default;
+
     private static bool HasSpanTaps(FormattedString formatted)
     {
         foreach (var span in formatted.Spans)
@@ -1095,7 +1101,7 @@ public class SkUiLabel : SkUiView, ISkUiFontElement, ISkUiBorderElement, ISkUiPa
         var inset = TextInset;
         if (UsesRichText)
         {
-            RichLayout.Draw(canvas, RichText, TextStyle, inset, Width, Height, _horizontalTextAlignment, _verticalTextAlignment, paint, PressedSpan, GroupScale);
+            RichLayout.Draw(canvas, RichText, TextStyle, inset, Width, Height, _horizontalTextAlignment, _verticalTextAlignment, paint, PressedSpans, GroupScale);
             return;
         }
         paint.Color = ToSkColor(EffectiveTextColor);

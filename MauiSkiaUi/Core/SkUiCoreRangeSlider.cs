@@ -181,7 +181,7 @@ public class SkUiCoreRangeSlider : SkUiCoreNode, ISkUiRangeSliderOwner, ISkUiKey
         SkUiRangeSliderMath.Draw(canvas, (float)Frame.Width, (float)Frame.Height, _orientation, IsRightToLeft, Engine.Paint(
             ToSkColor(SkUiColors.EnabledTint(_minimumTrackColor ?? SkUiColors.Accent, enabled)),
             ToSkColor(SkUiColors.EnabledTint(_maximumTrackColor ?? SkUiColors.TrackOff, enabled)),
-            ToSkColor(SkUiColors.EnabledTint(_thumbColor ?? SkUiLook.Current.DefaultSliderThumbColor, enabled)), enabled, IsFocusRingVisible));
+            ToSkColor(SkUiColors.EnabledTint(_thumbColor ?? SkUiLook.Current.DefaultSliderThumbColor, enabled)), enabled, _focusRing));
     }
 
     /// <inheritdoc />
@@ -206,6 +206,30 @@ public class SkUiCoreRangeSlider : SkUiCoreNode, ISkUiRangeSliderOwner, ISkUiKey
     bool ISkUiKeyHandler.OnKeyDown(in SkUiKeyEvent key) => Engine.OnKeyDown(key);
 
     void ISkUiTabEntry.OnTabEntered(bool forward) => Engine.OnTabEntered(forward);
+
+    private bool _focusRing;
+
+    /// <inheritdoc />
+    private protected override void OnKeyboardFocusChanged(bool focused, bool ringVisible)
+    {
+        if (_focusRing == ringVisible) return;
+        _focusRing = ringVisible;
+        InvalidatePaint();
+    }
+
+    /// <inheritdoc />
+    /// <remarks>The ring surrounds the thumb the keys move instead.</remarks>
+    internal override bool ShowsFocusRing => false;
+
+    /// <inheritdoc />
+    private protected override bool DrawsPartFocusRing => _focusRing;
+
+    /// <inheritdoc />
+    private protected override void DrawPartFocusRing(SKCanvas canvas)
+    {
+        using var lookScope = SkUiLookScope.Enter(this);
+        Engine.DrawFocusRing(canvas);
+    }
 
     /// <inheritdoc />
     protected override void OnPopulateSemantics(SkUiSemanticsInfo info)

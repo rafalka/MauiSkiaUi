@@ -1627,6 +1627,15 @@ internal sealed class SkUiCalendarModel(ISkUiCalendarHost host)
         host.CalendarInvalidate();
     }
 
+    /// <summary>The control lost the keyboard focus: the focused cell's ring goes with it, the cell stays where the keys go on from.</summary>
+    public void OnFocusLost()
+    {
+        if (!_keyboard)
+            return;
+        _keyboard = false;
+        host.CalendarInvalidate();
+    }
+
     /// <summary>Handles a key: arrows move the focus, Page Up / Down the page (with Shift a year), Home / End the week's ends, Enter / Space choose.</summary>
     public bool OnKey(in SkUiKeyEvent key)
     {

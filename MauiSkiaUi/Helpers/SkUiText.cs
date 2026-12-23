@@ -935,7 +935,7 @@ internal sealed class SkUiTextLayout : ISkUiTextFitLayout
                 else
                     canvas.DrawText(line.Text!, left, baseline, SKTextAlign.Left, primary, paint);
                 if (decorations != TextDecorations.None)
-                    DrawDecorations(canvas, decorations, left, baseline, line.Width, primary.Size, metrics, paint);
+                    DrawDecorations(canvas, decorations, left, baseline, line.Width, primary.Size, metrics, metrics.Descent, paint);
             }
             top += line.Height + gap;
         }
@@ -1053,15 +1053,17 @@ internal sealed class SkUiTextLayout : ISkUiTextFitLayout
 
     /// <summary>
     /// Underline / strikethrough across a line (all its bidi runs, in visual order) at the primary font's positions,
-    /// or at proportional ones for fonts that report none.
+    /// or at proportional ones for fonts that report none. The underline ends at <paramref name="bottom"/> below the baseline at the lowest.
     /// </summary>
-    internal static void DrawDecorations(SKCanvas canvas, TextDecorations decorations, float left, float baseline, float width, float size, in SKFontMetrics metrics, SKPaint paint)
+    internal static void DrawDecorations(SKCanvas canvas, TextDecorations decorations, float left, float baseline, float width, float size, in SKFontMetrics metrics, float bottom, SKPaint paint)
     {
         if ((decorations & TextDecorations.Underline) != 0)
         {
             var thickness = metrics.UnderlineThickness is { } underline && underline > 0 ? underline : size / 16;
             // Skia: distance from the baseline to the top of the stroke.
             var position = metrics.UnderlinePosition ?? size / 10;
+            // Inside the line box: a font can ask for a line below its descent (Geeza Pro), which the label's edge would cut off.
+            position = Math.Min(position, Math.Max(0, bottom - thickness));
             canvas.DrawRect(left, baseline + position, width, thickness, paint);
         }
         if ((decorations & TextDecorations.Strikethrough) != 0)

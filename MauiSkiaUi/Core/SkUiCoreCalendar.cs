@@ -1133,6 +1133,14 @@ public class SkUiCoreCalendar : SkUiCoreNode, ISkUiCalendarHost, ISkUiKeyHandler
     bool ISkUiKeyHandler.OnKeyDown(in SkUiKeyEvent key) => _model.OnKey(key);
 
     /// <inheritdoc />
+    private protected override void OnKeyboardFocusChanged(bool focused, bool ringVisible)
+    {
+        base.OnKeyboardFocusChanged(focused, ringVisible);
+        if (!focused)
+            _model.OnFocusLost();
+    }
+
+    /// <inheritdoc />
     internal override bool TakesKeyboardFocus => true;
 
     /// <inheritdoc />

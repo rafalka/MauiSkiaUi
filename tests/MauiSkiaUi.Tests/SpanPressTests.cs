@@ -287,4 +287,82 @@ public class SpanPressTests
         Assert.Equal(recorded, surface.RecordedPictures);
         Assert.Empty(look.Highlights);
     }
+
+    /// <summary>A label with "AAAA " and a link of two parts, "BBBB " and "CCCC", then " DD": both layers, or HTML.</summary>
+    private static SkUiView TwoPartLink(string kind, RecordingLook look, string secondTarget)
+    {
+        if (kind == "Core")
+        {
+            var link = new SkUiCoreSpan("BBBB ").SetLinkTarget("policy");
+            var rest = new SkUiCoreSpan("CCCC").SetLinkTarget(secondTarget);
+            link.Tapped += (_, _) => { };
+            rest.Tapped += (_, _) => { };
+            var label = new SkUiCoreLabel().SetFontFamily(SkUiTestHelpers.BundledFontFamily)
+                .SetSpans([new SkUiCoreSpan("AAAA "), link, rest, new SkUiCoreSpan(" DD")]);
+            label.SetLook(look);
+            return new SkUiCoreHost().SetContent(label);
+        }
+        if (kind == "Html")
+            return new SkUiLabel
+            {
+                FontFamily = SkUiTestHelpers.BundledFontFamily, TextType = TextType.Html, Look = look,
+                Text = secondTarget == "policy" ? "AAAA <a href=\"policy\">BBBB <i>CCCC</i></a> DD" : $"AAAA <a href=\"policy\">BBBB </a><a href=\"{secondTarget}\">CCCC</a> DD"
+            };
+        var (first, second) = (Tappable("BBBB ", []), Tappable("CCCC", []));
+        SkUiSpan.SetLinkTarget(first, "policy");
+        SkUiSpan.SetLinkTarget(second, secondTarget);
+        return Label(look, new Span { Text = "AAAA " }, first, second, new Span { Text = " DD" });
+    }
+
+    [Theory]
+    [InlineData("SkUi")]
+    [InlineData("Core")]
+    [InlineData("Html")]
+    public void ALinkOfTwoSpansIsHighlightedWhole(string kind)
+    {
+        using var _ = SkUiTestHelpers.UseBundledFont();
+        var advance = Advance();
+        foreach (var at in new[] { 7, 12 }) // on either part
+        {
+            var look = new RecordingLook();
+            var root = TwoPartLink(kind, look, "policy");
+            using var surface = new SkUiTestSurface(root, 300, 40);
+            surface.Frame(0);
+            root.Touch(new(1, SkUiTouchAction.Pressed, new Point(advance * at, 8)));
+            surface.Frame(16);
+            var box = Assert.Single(Assert.Single(look.Highlights).Boxes);
+            Assert.True(Math.Abs(box.Left - advance * 5) < Tolerance && Math.Abs(box.Right - advance * 14) < Tolerance, $"{at}: {box}");
+        }
+
+        // Two links side by side stay two.
+        var other = new RecordingLook();
+        var two = TwoPartLink(kind, other, "terms");
+        using var second = new SkUiTestSurface(two, 300, 40);
+        second.Frame(0);
+        two.Touch(new(1, SkUiTouchAction.Pressed, new Point(advance * 12, 8)));
+        second.Frame(16);
+        var alone = Assert.Single(Assert.Single(other.Highlights).Boxes);
+        Assert.True(Math.Abs(alone.Left - advance * 10) < Tolerance, $"{alone}");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void APartOfALinkWithoutThePressEffectIsLeftOutOfItsHighlight(bool core)
+    {
+        using var _ = SkUiTestHelpers.UseBundledFont();
+        var advance = Advance();
+        var look = new RecordingLook();
+        var root = TwoPartLink(core ? "Core" : "SkUi", look, "policy");
+        if (core)
+            ((SkUiCoreLabel)((SkUiCoreHost)root).Content!).Spans[2].SetShowsPressEffect(false);
+        else
+            SkUiSpan.SetShowsPressEffect(((SkUiLabel)root).FormattedText!.Spans[2], false);
+        using var surface = new SkUiTestSurface(root, 300, 40);
+        surface.Frame(0);
+        root.Touch(new(1, SkUiTouchAction.Pressed, new Point(advance * 7, 8)));
+        surface.Frame(16);
+        var box = Assert.Single(Assert.Single(look.Highlights).Boxes);
+        Assert.True(Math.Abs(box.Left - advance * 5) < Tolerance && Math.Abs(box.Right - advance * 10) < Tolerance, $"{box}");
+    }
 }

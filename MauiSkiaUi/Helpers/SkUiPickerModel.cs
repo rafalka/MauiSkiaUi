@@ -51,9 +51,6 @@ internal interface ISkUiPickerPopupContent
     /// <summary>The surface handed to the presenter.</summary>
     SkUiContentView Surface { get; }
 
-    /// <summary>Whether the content has keyboard focus.</summary>
-    bool IsFocused { get; }
-
     /// <summary>
     /// The size the content wants (at least <paramref name="minimumWidth"/>, at most <paramref name="maximumWidth"/> wide); taller
     /// than <paramref name="maximumHeight"/> it scrolls, so what is past it need not be measured exactly.
@@ -156,6 +153,7 @@ internal sealed class SkUiPickerModel
     private SkUiPressAnimator? _press;
     private IReadOnlyList<string> _items = [];
     private PopupSession? _session;
+    private int _itemsVersion; // counts the times the items were set
     private bool _reopen;
 
     public SkUiPickerModel(ISkUiPickerOwner owner)
@@ -178,6 +176,7 @@ internal sealed class SkUiPickerModel
         set
         {
             _items = value;
+            _itemsVersion++;
             if (_session is { } session)
             {
                 session.ItemsChanged = true;
@@ -1077,20 +1076,25 @@ internal sealed class SkUiPickerModel
     }
 
     /// <summary>The popup is gone: applies a choice, then <c>IsOpen</c> goes back to <c>false</c> (or the next popup opens).</summary>
-    private void Ended(PopupSession session, int choice, bool cleared, bool hadFocus)
+    private void Ended(PopupSession session, int choice, bool cleared)
     {
         if (!ReferenceEquals(_session, session))
             return;
         _session = null;
         UpdateHighlight();
         _owner.InvalidateSemantics();
+        // Before the choice is applied: the focus an app moves in its handlers (to a native field or another surface, too) stays where it put it.
+        if (session.ReturnsFocus)
+        {
+            var version = _itemsVersion;
+            _owner.FocusField();
+            session.ItemsChanged |= _itemsVersion != version; // by the app, as the field got the focus
+        }
         choice = session.ItemsChanged ? session.CurrentIndexOf(choice) : choice;
         if (cleared)
             _owner.ClearChoice();
         else if (choice >= 0 && choice < _items.Count)
             _owner.Choose(choice);
-        if (hadFocus)
-            _owner.FocusField();
         if (_reopen && _owner.CanOpen)
         {
             _reopen = false;
@@ -1128,6 +1132,7 @@ internal sealed class SkUiPickerModel
         private ISkUiPickerPopupContent? _content;
         private string[] _texts = [];
         private object?[]? _sourceItems;
+        private bool _popupHadFocus;
 
         public SkUiPopupRequest? Request { get; private set; }
 
@@ -1159,6 +1164,15 @@ internal sealed class SkUiPickerModel
 
         /// <summary>Which items can be chosen changed while open: the content follows.</summary>
         public void ItemStatesChanged(int column, IReadOnlyList<bool>? states) => _content?.ItemStatesChanged(column, states);
+
+        /// <summary>
+        /// Whether the field takes the keyboard focus now that the popup has gone: the popup had it as it was asked to close (one on a surface of
+        /// its own, a modal page, loses it on the way, before the presenter returns), the field had it before or the keyboard is in use, and
+        /// nothing on the field's surface has taken it since. Not seen: focus moved to a native control or another surface in the short time
+        /// between the two (the popup's closing animation); the field takes it back then. What the app focuses as the choice is made comes later,
+        /// and stays.
+        /// </summary>
+        public bool ReturnsFocus => _popupHadFocus && surfaceRoot.FocusManager.Focused is null;
 
         public bool IsClosing => Request?.CloseRequested.IsCancellationRequested ?? false;
 
@@ -1224,6 +1238,9 @@ internal sealed class SkUiPickerModel
             if (layout.Placement == SkUiPopupPlacement.BottomPane)
                 content.Surface.Padding = SkUiPopupGeometry.PaneContentPadding(safeArea);
             Request = request;
+            var fieldHadFocus = FocusedIn(surfaceRoot, model._owner.Node);
+            request.Closing = () => _popupHadFocus = (fieldHadFocus || SkUiFocusManager.LastInputWasKey)
+                && FocusedIn(SkUiDiagnostics.GetSurfaceRoot(content.Surface), content.Surface);
             return request;
         }
 
@@ -1248,6 +1265,15 @@ internal sealed class SkUiPickerModel
                 context.Chrome, itemEnabled: model._itemEnabled, extras: context.Extras, choose: model._owner.Choose, search: search);
         }
 
+        /// <summary>Whether <paramref name="node"/> or a node in it has the keyboard focus of the surface of <paramref name="root"/>.</summary>
+        private static bool FocusedIn(SkUiView? root, ISkUiRenderable node)
+        {
+            for (ISkUiRenderable? current = root?.FocusManager.Focused; current is not null; current = current.RenderParent)
+                if (ReferenceEquals(current, node))
+                    return true;
+            return false;
+        }
+
         private async Task RunAsync(SkUiPopupRequest request)
         {
             try
@@ -1268,11 +1294,10 @@ internal sealed class SkUiPickerModel
                 var choice = request is SkUiListPopupRequest { HasResult: true } list ? list.Result : -1;
                 // A list completed with -1: the popup's Clear.
                 var cleared = request is SkUiListPopupRequest { HasResult: true, Result: -1 };
-                var hadFocus = _content?.IsFocused == true;
                 request.MarkCompleted();
                 _content?.Release();
                 _content = null;
-                model.Ended(this, choice, cleared, hadFocus);
+                model.Ended(this, choice, cleared);
                 _sourceItems = null;
             }
         }

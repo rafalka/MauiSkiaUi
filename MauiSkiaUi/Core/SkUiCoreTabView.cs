@@ -447,7 +447,7 @@ public partial class SkUiCoreTabView : SkUiCoreNode, ISkUiFontElement, ISkUiKeyH
 
     bool ISkUiScrollStepper.StepToEdge(bool end) => false;
 
-    /// <summary>Ctrl+Tab / Ctrl+Shift+Tab from anywhere inside the tab view: the next / previous enabled tab, around the ends.</summary>
+    /// <summary>Ctrl+Tab / Ctrl+Shift+Tab from anywhere inside the tab view: the next / previous enabled tab, around the ends (macOS keeps the key from Mac Catalyst apps).</summary>
     bool ISkUiKeyHandler.OnKeyDown(in SkUiKeyEvent key) => _strip.Model.OnTabViewKeyDown(key);
 
     #endregion

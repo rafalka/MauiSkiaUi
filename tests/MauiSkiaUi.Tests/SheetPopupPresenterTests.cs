@@ -144,4 +144,52 @@ public sealed class SheetPopupPresenterTests : IDisposable
         Assert.True(form.IsOpen);
         Assert.Same(form, root.ModalPane);
     }
+
+    [Fact]
+    public void APopupOpenedWithAPointerTakesTheFirstKey()
+    {
+        var (root, picker) = Page();
+        picker.SelectedIndex = 1;
+        using var surface = new SkUiTestSurface(root, 400, 800);
+        var time = 0d;
+        surface.Frame(time);
+        SkUiFocusManager.NotePointerInput();
+
+        picker.IsOpen = true; // nothing on the page has focus
+        _ui.RunPending();
+        Settle(surface, ref time);
+        var content = Assert.IsType<SkUiPickerPopup>(Assert.IsType<SkUiSheet>(Assert.Single(root.SurfaceOverlay.Views)).Content);
+        Assert.Same(content, root.FocusManager.Focused);
+        Assert.True(root.FocusManager.KeyDown(SkUiKey.Down));
+        Assert.Equal(2, content.HighlightedIndex);
+
+        // Chosen with a key: the field takes the focus, for the next key.
+        Assert.True(root.FocusManager.KeyDown(SkUiKey.Enter));
+        _ui.RunPending();
+        Settle(surface, ref time);
+        _ui.RunPending();
+        Assert.Equal(2, picker.SelectedIndex);
+        Assert.Same(picker, root.FocusManager.Focused);
+    }
+
+    [Fact]
+    public void AChoiceWithAPointerFocusesNothing()
+    {
+        var (root, picker) = Page();
+        using var surface = new SkUiTestSurface(root, 400, 800);
+        var time = 0d;
+        surface.Frame(time);
+        SkUiFocusManager.NotePointerInput();
+        picker.IsOpen = true;
+        _ui.RunPending();
+        Settle(surface, ref time);
+
+        var row = Assert.Single(SkUiSemanticsTree.Build(root).Flatten(), node => node.Label == "Pear");
+        Tap(root, new Point(row.Bounds.Center.X, row.Bounds.Center.Y));
+        _ui.RunPending();
+        Settle(surface, ref time);
+        _ui.RunPending();
+        Assert.Equal(1, picker.SelectedIndex);
+        Assert.Null(root.FocusManager.Focused);
+    }
 }

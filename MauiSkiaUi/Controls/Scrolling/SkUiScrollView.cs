@@ -756,9 +756,13 @@ public class SkUiScrollView : SkUiContentView, ISkUiScrollAncestor, ISkUiViewpor
             overlay.NotifyAncestorScrollMotion(false);
     }
 
-    /// <summary>Pushes updated root-relative bounds to registered <see cref="SkUiMauiContentView"/> descendants.</summary>
+    /// <summary>
+    /// Pushes updated root-relative bounds to registered <see cref="SkUiMauiContentView"/> descendants, and moves the open sheets in the
+    /// content, which are drawn on the surface's overlay layer.
+    /// </summary>
     private void SyncRegisteredOverlays()
     {
+        SkUiSurfaceOverlay.ReplaceHoistedIn(this);
         if (_overlayDescendants is null || _overlayDescendants.Count == 0)
             return;
         foreach (var overlay in _overlayDescendants)

@@ -107,6 +107,28 @@ internal sealed class SkUiLabelLinks(Action changed)
     }
 
     /// <summary>
+    /// The spans drawn pressed while <paramref name="span"/> is: those of its link on either side of it, up to one that
+    /// <paramref name="showsPress"/> says shows no press; it alone when it is in no link (none for -1).
+    /// </summary>
+    internal static (int First, int Count) PressedSpans(SkUiLabelLinks? links, int span, Func<int, bool> showsPress)
+    {
+        if (span < 0)
+            return default;
+        foreach (var link in links?._links ?? [])
+        {
+            if (span < link.Start || span >= link.Start + link.Count)
+                continue;
+            var (first, end) = (span, span + 1);
+            while (first > link.Start && showsPress(first - 1))
+                first--;
+            while (end < link.Start + link.Count && showsPress(end))
+                end++;
+            return (first, end - first);
+        }
+        return (span, 1);
+    }
+
+    /// <summary>
     /// What a label with these links and <paramref name="text"/> is read as: the text, or the links' names when there is none to read
     /// (a row of icons), as a label without a name would be no element and its links with it.
     /// </summary>

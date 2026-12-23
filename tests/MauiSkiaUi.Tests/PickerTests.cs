@@ -584,6 +584,134 @@ public sealed class PickerTests : IDisposable
         Assert.Equal(420, Shown().PreferredSize.Width, 3);
     }
 
+    /// <summary>A presenter that shows the popup on a surface of its own (a modal page), which loses the keyboard focus as it goes, before it returns.</summary>
+    private sealed class PagePopupPresenter(SkUiFocusManager opener) : ISkUiPopupPresenter
+    {
+        public SkUiPickerPopup? Content { get; private set; }
+
+        public async Task ShowAsync(SkUiPopupRequest request, CancellationToken cancellationToken)
+        {
+            Content = (SkUiPickerPopup)request.Content!;
+            SkUiTestHelpers.Arrange(Content, 300, 200);
+            opener.OnNativeFocusChanged(false);
+            Assert.True(Content.FocusManager.Focus(Content));
+            var closing = new TaskCompletionSource();
+            await using var registration = cancellationToken.Register(() => closing.TrySetResult());
+            await closing.Task;
+            Content.FocusManager.Disconnect();
+        }
+    }
+
+    [Theory]
+    [InlineData(false, false, true)]
+    [InlineData(true, false, true)]
+    [InlineData(false, true, true)]
+    [InlineData(false, false, false)]
+    public void TheFieldTakesTheKeysAgainWhenAPopupOnItsOwnSurfaceCloses(bool core, bool cancels, bool stays)
+    {
+        ISkUiAccessibleNode field;
+        SkUiVerticalStackLayout root;
+        var next = new SkUiButton { Text = "Next" };
+        Action open;
+        if (core)
+        {
+            var picker = new SkUiCorePicker().SetItemsSource(Monkeys);
+            root = Root(new SkUiCoreHost().SetContent(picker), next);
+            picker.SetPopupPresenter(new PagePopupPresenter(root.FocusManager));
+            (field, open) = (picker, () => picker.SetIsOpen(true));
+        }
+        else
+        {
+            var picker = Picker(Monkeys);
+            root = Root(picker, next);
+            picker.PopupPresenter = new PagePopupPresenter(root.FocusManager);
+            if (!stays)
+                picker.SelectedIndexChanged += (_, _) => root.FocusManager.Focus(next); // the app moves on by itself
+            (field, open) = (picker, () => picker.IsOpen = true);
+        }
+        root.FocusManager.RequestNativeFocus = () => true; // the platform gives the surface its focus back when asked
+        Assert.True(root.FocusManager.Focus(field));
+        open();
+        Assert.Null(root.FocusManager.Focused);
+        var presenter = (PagePopupPresenter)(field is SkUiPicker skui ? skui.PopupPresenter! : ((SkUiCorePicker)field).PopupPresenter!);
+
+        Assert.True(presenter.Content!.FocusManager.KeyDown(SkUiKey.Down));
+        Assert.True(presenter.Content.FocusManager.KeyDown(cancels ? SkUiKey.Escape : SkUiKey.Enter));
+        _ui.RunPending();
+
+        Assert.Same(stays ? field : next, root.FocusManager.Focused);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void FocusTheAppMovesToAnotherSurfaceOnAChoiceStaysThere(bool core)
+    {
+        var next = new SkUiButton { Text = "Next" };
+        var other = Root(next);
+        SkUiVerticalStackLayout root;
+        ISkUiAccessibleNode field;
+        ISkUiPopupPresenter presenter;
+        Action open;
+        if (core)
+        {
+            var picker = new SkUiCorePicker().SetItemsSource(Monkeys);
+            root = Root(new SkUiCoreHost().SetContent(picker));
+            picker.SetPopupPresenter(presenter = new PagePopupPresenter(root.FocusManager));
+            picker.SelectedIndexChanged += (_, _) => Assert.True(other.FocusManager.Focus(next));
+            (field, open) = (picker, () => picker.SetIsOpen(true));
+        }
+        else
+        {
+            var picker = Picker(Monkeys);
+            root = Root(picker);
+            picker.PopupPresenter = presenter = new PagePopupPresenter(root.FocusManager);
+            picker.SelectedIndexChanged += (_, _) => Assert.True(other.FocusManager.Focus(next));
+            (field, open) = (picker, () => picker.IsOpen = true);
+        }
+        // One platform focus: a surface that gets it takes it from the other.
+        root.FocusManager.RequestNativeFocus = () =>
+        {
+            other.FocusManager.OnNativeFocusChanged(false);
+            return true;
+        };
+        other.FocusManager.RequestNativeFocus = () =>
+        {
+            root.FocusManager.OnNativeFocusChanged(false);
+            return true;
+        };
+        Assert.True(root.FocusManager.Focus(field));
+        open();
+        var content = ((PagePopupPresenter)presenter).Content!;
+        Assert.True(content.FocusManager.KeyDown(SkUiKey.Down));
+        Assert.True(content.FocusManager.KeyDown(SkUiKey.Enter));
+        _ui.RunPending();
+
+        Assert.Same(next, other.FocusManager.Focused);
+        Assert.Null(root.FocusManager.Focused);
+    }
+
+    [Fact]
+    public void ItemsTheAppReplacesAsTheFieldGetsItsFocusBackKeepTheChoiceOnItsItem()
+    {
+        var monkeys = new ObservableCollection<Monkey>(Monkeys.Select(name => new Monkey(name)));
+        var picker = new SkUiPicker { ItemsSource = monkeys, ItemDisplayBinding = new Binding(nameof(Monkey.Name)) };
+        var root = Root(picker);
+        var presenter = new PagePopupPresenter(root.FocusManager);
+        picker.PopupPresenter = presenter;
+        root.FocusManager.RequestNativeFocus = () => true;
+        Assert.True(root.FocusManager.Focus(picker));
+        picker.IsOpen = true;
+        picker.Focused += (_, _) => monkeys.Insert(0, new Monkey("Gorilla"));
+        Assert.True(presenter.Content!.FocusManager.KeyDown(SkUiKey.Down));
+        var chosen = monkeys[presenter.Content.HighlightedIndex];
+        Assert.True(presenter.Content.FocusManager.KeyDown(SkUiKey.Enter));
+        _ui.RunPending();
+
+        Assert.Equal("Gorilla", monkeys[0].Name);
+        Assert.Same(chosen, picker.SelectedItem);
+    }
+
     /// <summary>A presenter whose popup goes only when the test says so (a choice can be made before the items change).</summary>
     private sealed class ManualPopupPresenter : ISkUiPopupPresenter
     {

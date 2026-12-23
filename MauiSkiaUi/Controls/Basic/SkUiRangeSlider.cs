@@ -323,6 +323,20 @@ public class SkUiRangeSlider : SkUiView, ISkUiRangeSliderOwner, ISkUiKeyHandler,
     }
 
     /// <inheritdoc />
+    /// <remarks>The ring surrounds the thumb the keys move instead.</remarks>
+    internal override bool ShowsFocusRing => false;
+
+    /// <inheritdoc />
+    private protected override bool DrawsPartFocusRing => _focusRing;
+
+    /// <inheritdoc />
+    private protected override void DrawPartFocusRing(SKCanvas canvas)
+    {
+        using var lookScope = SkUiLookScope.Enter(this);
+        Engine.DrawFocusRing(canvas);
+    }
+
+    /// <inheritdoc />
     protected override void OnPopulateSemantics(SkUiSemanticsInfo info)
     {
         base.OnPopulateSemantics(info);

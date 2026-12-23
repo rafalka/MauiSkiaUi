@@ -372,6 +372,39 @@ internal sealed class SkUiSurfaceOverlay : SkUiView
                 view.InvalidateRender(SkUiRenderDirty.Props);
     }
 
+    /// <summary>
+    /// <paramref name="scroller"/> scrolled: sheets drawn on the overlay layer whose layouts it scrolls move with them (their native views
+    /// do as well), and so does what they cover.
+    /// </summary>
+    internal static void ReplaceHoistedIn(SkUiScrollView scroller)
+    {
+        if (HoistedCount == 0)
+            return;
+        SkUiView root = scroller;
+        while (root.SkiaParent is { } parent)
+            root = parent;
+        if (root.OverlayIfAny is not { } overlay)
+            return;
+        var moved = false;
+        foreach (var view in overlay._shown)
+        {
+            if (ReferenceEquals(view.SkiaParent, overlay) || !IsIn(view, scroller))
+                continue;
+            view.InvalidateRender(SkUiRenderDirty.Props);
+            moved = true;
+        }
+        if (moved)
+            overlay.UpdateCoverage();
+    }
+
+    private static bool IsIn(SkUiView view, SkUiView ancestor)
+    {
+        for (var node = view.SkiaParent; node is not null; node = node.SkiaParent)
+            if (ReferenceEquals(node, ancestor))
+                return true;
+        return false;
+    }
+
     /// <inheritdoc />
     /// <remarks>
     /// Pinned to the root's own space at its origin: over the whole surface root, outside its children clip and its scrolling (a root

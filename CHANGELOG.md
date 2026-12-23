@@ -39,6 +39,15 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 - **Trackpad pinch (Mac Catalyst, iPad):** reaches `PinchUpdated`, MAUI's `PinchGestureRecognizer`, `SkUiZoomView` and the calendar.
 - **Right click (Mac Catalyst):** opens the edit menu of drawn text fields, and reaches MAUI tap and pointer recognizers whose `Buttons` include `Secondary`. Before, drawn views never heard of it.
 - **Right click in a text field (all platforms):** no longer clears a selection it is outside of; it never changes the selection.
+- **Native views in a page whose root is a `SkUiScrollView`:** the views of `SkUiMauiContentView` scroll with the page and are clipped to it. Before, they stayed in place over the drawn content.
+- **An open `SkUiSheet` in a layout that scrolls:** moves with its layout, together with the native views in it. Before, it stayed in place until the next layout and then jumped.
+- **Tab from a drawn text field (Mac):** Tab and Shift+Tab leave a single-line field that is alone on its surface. Before, the focus stayed in it.
+- **The first key after the focus moves (Mac):** no longer lost when a drawn text field gets the focus from Tab or code.
+- **Picker popups by keyboard:** the first key works in a popup of `SkUiSheetPopupPresenter` opened with a click, and the field has the keys again after a choice, Cancel or Escape closes a popup shown on its own page (`SkUiToolkitPopupPresenter`). Before, the first key did nothing.
+- **Underlines in Arabic and other fallback fonts:** a span's or link's underline is drawn at the position of the span's own font and stays inside the line. Before, the label's edge could cut it off, so Arabic links had none on Apple platforms.
+- **Links made of several spans:** pressing one part highlights the whole link (spans side by side with the same `SkUiSpan.LinkTarget`, HTML links with mixed styles), on both layers. Before, only the pressed part was highlighted.
+- **`SkUiRangeSlider` and `SkUiCoreRangeSlider`:** the focus ring surrounds the thumb the keys move. Before, it framed the whole slider for either thumb.
+- **`SkUiCalendar` and `SkUiCoreCalendar`:** the focused day's ring goes when the keyboard focus leaves the calendar.
 
 ## 1.22.0-Prerelease02
 

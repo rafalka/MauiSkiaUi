@@ -692,6 +692,12 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement,
         }
     }
 
+    /// <summary>The spans drawn highlighted: the pressed link's (two spans with one target are one link) up to one that shows no press, or the pressed span alone.</summary>
+    private (int First, int Count) PressedSpans => PressedSpan is >= 0 and var span
+        ? SkUiLabelLinks.PressedSpans(UpdateLinks() ? _links : null, span,
+            index => _spans.Length == 0 || (index < _spans.Length && _spans[index].ShowsPressEffect))
+        : default;
+
     private int TappableSpanAt(Point point)
     {
         if (!UsesRichText || SpanIndexAt(point) is not (>= 0 and var index)) return -1;
@@ -1148,7 +1154,7 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement,
         var inset = TextInset;
         if (UsesRichText)
         {
-            RichLayout.Draw(canvas, RichText, TextStyle, inset, Frame.Width, Frame.Height, _horizontal, _vertical, paint, PressedSpan, GroupScale);
+            RichLayout.Draw(canvas, RichText, TextStyle, inset, Frame.Width, Frame.Height, _horizontal, _vertical, paint, PressedSpans, GroupScale);
             return;
         }
         paint.Color = ToSkColor(TextColor);
