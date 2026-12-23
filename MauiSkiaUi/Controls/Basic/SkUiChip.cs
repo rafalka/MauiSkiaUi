@@ -13,7 +13,7 @@ namespace MauiSkiaUi;
 /// <see cref="SkUiLook.DrawChip"/>; <see cref="SkUiChipGroup"/> lays chips out from items. Screen readers read a filter chip as a
 /// check box and offer "Remove" as an action.
 /// </summary>
-public class SkUiChip : SkUiButton, ISkUiKeyHandler
+public class SkUiChip : SkUiButton, ISkUiFocusGroupMember, ISkUiKeyHandler
 {
     /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
     [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
@@ -349,6 +349,11 @@ public class SkUiChip : SkUiButton, ISkUiKeyHandler
         if (inGroup)
             group!.RaiseChipRemoved(item, index);
     }
+
+    /// <summary>A chip group is one tab stop, entered at its first selected chip; Left / Right move inside it.</summary>
+    SkUiFocusGroupKey? ISkUiFocusGroupMember.FocusGroup => Group is { } group ? new SkUiFocusGroupKey(group, null) : null;
+
+    bool ISkUiFocusGroupMember.IsChosen => IsSelected;
 
     bool ISkUiKeyHandler.OnKeyDown(in SkUiKeyEvent key)
     {

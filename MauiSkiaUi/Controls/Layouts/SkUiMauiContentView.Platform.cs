@@ -63,6 +63,31 @@ public partial class SkUiMauiContentView
             _attachedRoot.SetOverlayHidden(_nativeView, hidden);
     }
 
+#if WINDOWS
+    /// <summary>
+    /// The overlay container places the native view by setting its Width and Height, and MAUI measures a native view within them: the
+    /// size of its first arrange (0 before it had a handler, or its minimum) would stay its measured size for good. So it is measured
+    /// with the sizes the hosted view asks for (as MAUI maps them; NaN: none) and gets the placed ones back.
+    /// </summary>
+    partial void MeasureNative(double widthConstraint, double heightConstraint, ref Size? measured)
+    {
+        if (_nativeView is not { } native || _content is not { } content)
+            return;
+        var (placedWidth, placedHeight) = (native.Width, native.Height);
+        native.Width = ((IView)content).Width;
+        native.Height = ((IView)content).Height;
+        try
+        {
+            measured = content.Measure(widthConstraint, heightConstraint);
+        }
+        finally
+        {
+            native.Width = placedWidth;
+            native.Height = placedHeight;
+        }
+    }
+#endif
+
 #if ANDROID
     partial void HideNativeKeyboard()
     {

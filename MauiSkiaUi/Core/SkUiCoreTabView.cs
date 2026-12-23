@@ -66,6 +66,7 @@ public partial class SkUiCoreTabView : SkUiCoreNode, ISkUiFontElement, ISkUiKeyH
             scroller.SetOrientation(ScrollOrientation.Horizontal);
             scroller.SetHorizontalScrollBarVisibility(ScrollBarVisibility.Never);
             scroller.SetVerticalScrollBarVisibility(ScrollBarVisibility.Never);
+            ((ISkUiScrollHost)scroller).Scroller.TakesWheelAcross = false; // a plain mouse wheel scrolls the page the tab view is on
             scroller.SetContent(content);
             scroller.AttachTo(this);
             return scroller;

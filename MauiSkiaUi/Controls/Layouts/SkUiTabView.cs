@@ -302,6 +302,9 @@ public partial class SkUiTabView : SkUiView, ISkUiFontElement, ISkUiKeyHandler, 
         ((ISkUiScrollHost)_paneScroller).Scroller.Stepper = this;
         ((ISkUiScrollHost)_paneScroller).Scroller.Revealer = this;
         ((ISkUiScrollHost)_stripScroller).Scroller.Revealer = this;
+        // A plain mouse wheel scrolls the page the tab view is on, not the tabs.
+        ((ISkUiScrollHost)_paneScroller).Scroller.TakesWheelAcross = false;
+        ((ISkUiScrollHost)_stripScroller).Scroller.TakesWheelAcross = false;
         ((ISkUiScrollHost)_paneScroller).Scroller.DraggingChanged += dragging =>
         {
             if (dragging)

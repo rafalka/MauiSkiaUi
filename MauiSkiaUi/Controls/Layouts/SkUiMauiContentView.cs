@@ -423,8 +423,14 @@ public partial class SkUiMauiContentView : SkUiView
     }
 
     /// <inheritdoc />
-    protected override Size MeasureContent(double widthConstraint, double heightConstraint) =>
-        _content?.Measure(widthConstraint, heightConstraint) ?? Size.Zero;
+    protected override Size MeasureContent(double widthConstraint, double heightConstraint)
+    {
+        if (_content is null)
+            return Size.Zero;
+        Size? measured = null;
+        MeasureNative(widthConstraint, heightConstraint, ref measured);
+        return measured ?? _content.Measure(widthConstraint, heightConstraint);
+    }
 
     /// <inheritdoc />
     protected override void ArrangeContent(Size size)
@@ -711,6 +717,9 @@ public partial class SkUiMauiContentView : SkUiView
     partial void SyncOverlayBounds();
     partial void StartCapture(Action<SKImage?> done, ref bool started);
     partial void SetNativeHidden(bool hidden);
+
+    /// <summary>Measures the hosted view where the platform needs more than MAUI's own measure (Windows); else leaves <paramref name="measured"/> <c>null</c>.</summary>
+    partial void MeasureNative(double widthConstraint, double heightConstraint, ref Size? measured);
 
     /// <summary>
     /// Where the platform placed the native view, read back from it (root-relative DIPs); null when it is not attached

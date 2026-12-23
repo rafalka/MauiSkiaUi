@@ -9,7 +9,7 @@ namespace MauiSkiaUi.Core;
 /// check; an input chip shows its ×, which raises <see cref="Removed"/> and runs <see cref="RemoveCommand"/>. A button underneath
 /// (text, font, image, <c>Command</c>, <c>Clicked</c>); drawn by <see cref="SkUiLook.DrawChip"/>, as the SkUi chip.
 /// </summary>
-public class SkUiCoreChip : SkUiCoreButton, ISkUiKeyHandler
+public class SkUiCoreChip : SkUiCoreButton, ISkUiFocusGroupMember, ISkUiKeyHandler
 {
     private SkUiChipChrome? _chipChrome;
     private SkUiChipKind _kind;
@@ -281,6 +281,11 @@ public class SkUiCoreChip : SkUiCoreButton, ISkUiKeyHandler
         if (inGroup)
             group!.RaiseChipRemoved(item, index);
     }
+
+    /// <summary>A chip group is one tab stop, entered at its first selected chip; Left / Right move inside it.</summary>
+    SkUiFocusGroupKey? ISkUiFocusGroupMember.FocusGroup => Group is { } group ? new SkUiFocusGroupKey(group, null) : null;
+
+    bool ISkUiFocusGroupMember.IsChosen => IsSelected;
 
     bool ISkUiKeyHandler.OnKeyDown(in SkUiKeyEvent key)
     {

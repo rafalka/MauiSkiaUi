@@ -113,19 +113,21 @@ internal interface ISkUiItemFocusTarget
     void MakeCurrent(ISkUiRenderable inside);
 }
 
-/// <summary>Which radio buttons exclude each other: the same scope and name.</summary>
-/// <param name="Scope">What the group is of: the parent of unnamed radio buttons, a named group's page, a Core group's subscription.</param>
+/// <summary>Which nodes are one tab stop together: the same scope and name.</summary>
+/// <param name="Scope">
+/// What the group is of: the parent of unnamed radio buttons, a named radio group's page, a Core radio group's subscription, a chip group.
+/// </param>
 /// <param name="Name">The group's name; <c>null</c>: unnamed.</param>
-internal readonly record struct SkUiRadioGroupKey(object Scope, string? Name);
+internal readonly record struct SkUiFocusGroupKey(object Scope, string? Name);
 
-/// <summary>A radio button of either layer: its group is one tab stop, and the arrow keys move inside it.</summary>
-internal interface ISkUiRadioButton : ISkUiAccessibleNode
+/// <summary>A radio button or chip of either layer: its group is one tab stop, and the arrow keys move inside it.</summary>
+internal interface ISkUiFocusGroupMember : ISkUiAccessibleNode
 {
-    /// <summary>Whether it is the checked one.</summary>
-    bool IsChecked { get; }
+    /// <summary>Whether Tab enters the group here (the checked radio button, the first selected chip).</summary>
+    bool IsChosen { get; }
 
     /// <summary>Its group; <c>null</c>: none.</summary>
-    SkUiRadioGroupKey? RadioGroup { get; }
+    SkUiFocusGroupKey? FocusGroup { get; }
 }
 
 /// <summary>Modifier keys held with a key press, or during a pointer sample (<see cref="SkUiTouchEvent.Modifiers"/>, <see cref="SkUiPointer.Modifiers"/>).</summary>
@@ -147,7 +149,7 @@ public enum SkUiKeyModifiers
 /// <summary>
 /// Keyboard focus of one surface (UI thread): at most one drawn node of either layer is focused, while the surface has
 /// the platform's keyboard focus. Tab / Shift+Tab walk the focusable nodes (visible, enabled, tab stops, interactive) by
-/// MAUI's <c>TabIndex</c>, then tree order (a radio group is one stop), and leave the surface at either end; Space / Enter
+/// MAUI's <c>TabIndex</c>, then tree order (a radio group or a chip group is one stop), and leave the surface at either end; Space / Enter
 /// activate the focused node, arrow keys adjust it (a slider), move inside its radio group or scroll its scroller,
 /// Page Up / Page Down scroll by page. The look's focus ring shows while focus came from the keyboard (after a key press, or programmatic focus while the keyboard was last used);
 /// a pointer press hides it.
@@ -167,7 +169,7 @@ internal sealed class SkUiFocusManager(SkUiView root)
     private readonly List<ISkUiAccessibleNode> _order = [];
     private readonly List<(int TabIndex, int Position, ISkUiAccessibleNode Node)> _sorted = [];
     private readonly List<ISkUiRenderable> _scratch = [];
-    private readonly List<(ISkUiRadioButton Button, SkUiRadioGroupKey Group)> _radios = [];
+    private readonly List<(ISkUiFocusGroupMember Node, SkUiFocusGroupKey Group)> _grouped = [];
     private readonly SkUiSemanticsInfo _info = new();
     private ISkUiAccessibleNode? _focused;
     private bool _ringVisible;
@@ -939,9 +941,9 @@ internal sealed class SkUiFocusManager(SkUiView root)
     /// this surface, Down / Right to the next (Left / Right swapped right to left), and check it as a tap does. At an end the focus
     /// stays. Returns whether the key was used: not by a group with nothing else to move to, so the page still scrolls.
     /// </summary>
-    internal bool MoveInRadioGroup(ISkUiRadioButton radio, in SkUiKeyEvent key, bool rightToLeft)
+    internal bool MoveInRadioGroup(ISkUiFocusGroupMember radio, in SkUiKeyEvent key, bool rightToLeft)
     {
-        if (!ReferenceEquals(_focused, radio) || key.HasCommandModifier || radio.RadioGroup is not { } group)
+        if (!ReferenceEquals(_focused, radio) || key.HasCommandModifier || radio.FocusGroup is not { } group)
             return false;
         var step = key.Key switch
         {
@@ -953,8 +955,8 @@ internal sealed class SkUiFocusManager(SkUiView root)
         };
         if (step == 0)
             return false;
-        BuildOrder(allRadioButtons: true);
-        _order.RemoveAll(node => node is not ISkUiRadioButton other || other.RadioGroup != group);
+        BuildOrder(wholeGroups: true);
+        _order.RemoveAll(node => node is not ISkUiFocusGroupMember other || other.FocusGroup != group);
         var count = _order.Count;
         var next = _order.IndexOf(radio) + step;
         var target = next >= 0 && next < count ? _order[next] : null;
@@ -968,41 +970,41 @@ internal sealed class SkUiFocusManager(SkUiView root)
     }
 
     /// <summary>
-    /// Leaves one tab stop per radio group in the order: the focused button, so Tab leaves the group from any of them, else the
-    /// checked one. Without either (none is checked, or the checked one takes no focus) all stay: Tab enters at the first,
-    /// Shift+Tab at the last.
+    /// Leaves one tab stop per group (radio buttons, a chip group's chips) in the order: the focused node, so Tab leaves the group from
+    /// any of them, else the first chosen one. Without either (none is chosen, or the chosen one takes no focus) all stay: Tab enters at
+    /// the first, Shift+Tab at the last.
     /// </summary>
-    private void KeepOneStopPerRadioGroup()
+    private void KeepOneStopPerGroup()
     {
         foreach (var node in _order)
-            if (node is ISkUiRadioButton { RadioGroup: { } group } radio)
-                _radios.Add((radio, group));
-        if (_radios.Count < 2)
+            if (node is ISkUiFocusGroupMember { FocusGroup: { } group } member)
+                _grouped.Add((member, group));
+        if (_grouped.Count < 2)
         {
-            _radios.Clear();
+            _grouped.Clear();
             return;
         }
-        var stops = new Dictionary<SkUiRadioGroupKey, ISkUiRadioButton>();
-        foreach (var (radio, group) in _radios)
-            if (ReferenceEquals(radio, _focused) || (radio.IsChecked && !stops.ContainsKey(group)))
-                stops[group] = radio;
+        var stops = new Dictionary<SkUiFocusGroupKey, ISkUiFocusGroupMember>();
+        foreach (var (member, group) in _grouped)
+            if (ReferenceEquals(member, _focused) || (member.IsChosen && !stops.ContainsKey(group)))
+                stops[group] = member;
         var at = 0;
         _order.RemoveAll(node =>
         {
-            if (at == _radios.Count || !ReferenceEquals(node, _radios[at].Button))
+            if (at == _grouped.Count || !ReferenceEquals(node, _grouped[at].Node))
                 return false;
-            return stops.TryGetValue(_radios[at++].Group, out var stop) && !ReferenceEquals(stop, node);
+            return stops.TryGetValue(_grouped[at++].Group, out var stop) && !ReferenceEquals(stop, node);
         });
-        _radios.Clear();
+        _grouped.Clear();
     }
 
-    /// <summary>Fills <see cref="_order"/> with the tab stops, or with <paramref name="allRadioButtons"/> every focusable node.</summary>
-    private void BuildOrder(bool allRadioButtons = false)
+    /// <summary>Fills <see cref="_order"/> with the tab stops, or with <paramref name="wholeGroups"/> every focusable node.</summary>
+    private void BuildOrder(bool wholeGroups = false)
     {
         _order.Clear();
         Collect(Scope);
-        if (!allRadioButtons)
-            KeepOneStopPerRadioGroup();
+        if (!wholeGroups)
+            KeepOneStopPerGroup();
         // Stable: equal tab indexes keep tree order (the position breaks ties; List.Sort itself is not stable).
         for (var index = 0; index < _order.Count; index++)
             _sorted.Add((_order[index].TabIndex, index, _order[index]));

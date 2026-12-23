@@ -22,7 +22,7 @@ Extends [`SkUiContentView`](SkUiContentView.md). Measures content unconstrained 
 **Nested scrollers:**
 - Orthogonal scrollers each take their own axis.
 - With the same axis, the inner scroller moves first and the rest of the drag chains to the outer one.
-- A fling goes to the innermost scroller that can move that way. The wheel and trackpad scroll both axes (`SkUiTouchEvent.WheelDelta` / `WheelDeltaX`; Shift + wheel and tilt wheels on Windows): each axis goes to the innermost scroller that can move that way, and a plain mouse wheel scrolls a horizontal-only scroller. On iOS and Mac Catalyst a trackpad scroll glides on when the fingers lift, as in native scroll views, and a vertical one over a horizontal-only scroller scrolls the page around it.
+- A fling goes to the innermost scroller that can move that way. The wheel and trackpad scroll both axes (`SkUiTouchEvent.WheelDelta` / `WheelDeltaX`; Shift + wheel and tilt wheels on Windows): each axis goes to the innermost scroller that can move that way, and a plain mouse wheel scrolls a horizontal-only scroller (not a [tab view](SkUiTabView.md), which leaves it to the page). On iOS and Mac Catalyst a trackpad scroll glides on when the fingers lift, as in native scroll views, and a vertical one over a horizontal-only scroller scrolls the page around it.
 - Inside a native MAUI `ScrollView`, the drawn scroller goes first and the native one takes over at the drawn edge.
 
 **Overscroll** (`Overscroll`, a SkiaUi extension; `Default` follows the look, and the default look follows the platform: `Bounce` on iOS and Mac Catalyst, `Stretch` on Android, `None` elsewhere):

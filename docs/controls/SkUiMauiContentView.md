@@ -61,6 +61,7 @@ All SkiaUi controls inherit [`SkUiView`](SkUiView.md) behavior:
 | Scroll | Clipped to scroll viewports; snapshot while scrolling on Android / Windows (configurable) |
 | Drawn content over overlays | Drawn overlays on the surface's overlay layer (sheets, dialogs, an autocomplete's list) freeze the native views they cover as snapshots (1.20); other drawn content in the page cannot cover a native overlay (no true masks) |
 | Platforms | Overlay hooks are no-ops on headless `net10.0` tests |
+| Native size | What the control asks for, without a size request too (on Windows the overlay's placed size is taken off while it is measured) |
 | Native size changes | Measured again when the control gets its platform view; later changes of its native size (an Editor that grows with its text) are not followed: give it a size request |
 
 ## Related

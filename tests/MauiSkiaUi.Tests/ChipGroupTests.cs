@@ -260,6 +260,63 @@ public class ChipGroupTests
     }
 
     [Fact]
+    public void AGroupIsOneTabStop()
+    {
+        using var _ = SkUiTestHelpers.UseBundledFont();
+        var group = new SkUiChipGroup { ItemsSource = new[] { "A", "B", "C" }, SelectionMode = SkUiChipSelectionMode.Single };
+        SkUiButton before = new() { Text = "Before" }, after = new() { Text = "After" };
+        var root = new SkUiVerticalStackLayout { Children = { before, group, after } };
+        SkUiTestHelpers.Arrange(root, 300, 300);
+        AssertOneTabStop(root.FocusManager, before, after, group.Chips, index => group.SelectedItem = index is { } at ? "ABC"[at].ToString() : null);
+    }
+
+    [Fact]
+    public void ACoreGroupIsOneTabStop()
+    {
+        using var _ = SkUiTestHelpers.UseBundledFont();
+        var group = new SkUiCoreChipGroup().SetItemsSource(new[] { "A", "B", "C" }).SetSelectionMode(SkUiChipSelectionMode.Single);
+        SkUiButton before = new() { Text = "Before" }, after = new() { Text = "After" };
+        var root = new SkUiVerticalStackLayout { Children = { before, new SkUiCoreHost().SetContent(group), after } };
+        SkUiTestHelpers.Arrange(root, 300, 300);
+        AssertOneTabStop(root.FocusManager, before, after, group.Chips, index => group.SetSelectedItem(index is { } at ? "ABC"[at].ToString() : null));
+    }
+
+    private static void AssertOneTabStop(SkUiFocusManager focus, SkUiButton before, SkUiButton after, IReadOnlyList<ISkUiAccessibleNode> chips, Action<int?> select)
+    {
+        void Tab(bool forward, ISkUiAccessibleNode expected)
+        {
+            Assert.True(focus.KeyDown(SkUiKey.Tab, forward ? SkUiKeyModifiers.None : SkUiKeyModifiers.Shift));
+            Assert.Same(expected, focus.Focused);
+        }
+
+        // Nothing selected: in at the first chip, or going back at the last; out from any of them.
+        Assert.True(before.Focus());
+        Tab(true, chips[0]);
+        Tab(true, after);
+        Tab(false, chips[2]);
+        Assert.True(focus.KeyDown(SkUiKey.Left));
+        Assert.Same(chips[1], focus.Focused);
+        Tab(false, before);
+
+        // The selected chip is where Tab goes in, from both sides.
+        select(1);
+        Tab(true, chips[1]);
+        Tab(true, after);
+        Tab(false, chips[1]);
+        Assert.True(focus.KeyDown(SkUiKey.Right));
+        Tab(true, after);
+    }
+
+    [Fact]
+    public void ChipsOutsideAGroupAreStopsOfTheirOwn()
+    {
+        using var _ = SkUiTestHelpers.UseBundledFont();
+        var root = new SkUiVerticalStackLayout { Children = { new SkUiChip { Text = "A" }, new SkUiChip { Text = "B", IsSelected = true } } };
+        SkUiTestHelpers.Arrange(root, 300, 300);
+        Assert.Equal(root.Children, root.FocusManager.GetTabOrder().Cast<IView>());
+    }
+
+    [Fact]
     public void CoreGroupsSelectAndWrap()
     {
         using var _ = SkUiTestHelpers.UseBundledFont();
