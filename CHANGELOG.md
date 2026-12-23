@@ -48,6 +48,7 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 - **Links made of several spans:** pressing one part highlights the whole link (spans side by side with the same `SkUiSpan.LinkTarget`, HTML links with mixed styles), on both layers. Before, only the pressed part was highlighted.
 - **`SkUiRangeSlider` and `SkUiCoreRangeSlider`:** the focus ring surrounds the thumb the keys move. Before, it framed the whole slider for either thumb.
 - **`SkUiCalendar` and `SkUiCoreCalendar`:** the focused day's ring goes when the keyboard focus leaves the calendar.
+- **Calendar day names (Windows):** `SkUiCalendar` and `SkUiCoreCalendar` show the language's short day names in the default `DayNameFormat="Shortest"` ("Mo", "Tu"), as on Android. Before, they showed one letter ("M", "T"), the same as `FirstLetter`: .NET's `ShortestDayNames` hold only that on Windows. Names set in `SkUiStrings` are kept, and so are a culture's own `ShortestDayNames`, unless they are .NET's one-letter names.
 
 ## 1.22.0-Prerelease02
 

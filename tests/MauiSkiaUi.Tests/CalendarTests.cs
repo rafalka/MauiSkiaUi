@@ -127,6 +127,31 @@ public class CalendarGridTests
         Assert.True(range.Contains(new DateTime(2026, 11, 13, 23, 0, 0)));
         Assert.False(range.Contains(new DateTime(2026, 11, 14)));
     }
+
+    [Theory]
+    [InlineData("en-US", new[] { "Su", "Mo", "Tu", "We", "Th", "Fr", "Sa" })]
+    [InlineData("fr-FR", new[] { "di", "lu", "ma", "me", "je", "ve", "sa" })]
+    [InlineData("tr-TR", new[] { "Pa", "Pt", "Sa", "Ça", "Pe", "Cu", "Ct" })]
+    public void ShortestDayNamesAreTheLanguagesShortNames(string culture, string[] expected)
+    {
+        // .NET's own are one letter on Windows ("M", as FirstLetter).
+        var names = Enum.GetValues<DayOfWeek>().Select(day =>
+            SkUiCalendarGrid.DayName(day, SkUiCalendarDayNameFormat.Shortest, CultureInfo.GetCultureInfo(culture)));
+        Assert.Equal(expected, names);
+    }
+
+    [Fact]
+    public void ShortestDayNamesSetOnACultureAreKept()
+    {
+        var culture = (CultureInfo)English.Clone();
+        Assert.Equal("Tu", SkUiCalendarGrid.DayName(DayOfWeek.Tuesday, SkUiCalendarDayNameFormat.Shortest, culture));
+        // One name changed, the others as .NET gives them on this platform.
+        var names = culture.DateTimeFormat.ShortestDayNames;
+        names[(int)DayOfWeek.Tuesday] = "2";
+        culture.DateTimeFormat.ShortestDayNames = names;
+        Assert.Equal("2", SkUiCalendarGrid.DayName(DayOfWeek.Tuesday, SkUiCalendarDayNameFormat.Shortest, culture));
+        Assert.Equal(names[(int)DayOfWeek.Monday], SkUiCalendarGrid.DayName(DayOfWeek.Monday, SkUiCalendarDayNameFormat.Shortest, culture));
+    }
 }
 
 /// <summary>
