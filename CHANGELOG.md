@@ -56,7 +56,7 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 
 ### Other
 
-- **Mouse wheel over `SkUiTabView` and `SkUiCoreTabView`:** a plain wheel scrolls the page the tab view is on, after a list in the pane that can still scroll. Before, it turned the tabs. Shift + wheel, a tilt wheel and a trackpad swipe still turn them. Other scrollers that only scroll sideways, such as a row of cards, take a plain wheel as before.
+- **Mouse wheel over `SkUiTabView` and `SkUiCoreTabView`:** a plain wheel scrolls the page the tab view is on, after a list in the pane that can still scroll. Before, it turned the tabs. Shift + wheel (new on Android), a tilt wheel and a trackpad swipe still turn them. Other scrollers that only scroll sideways, such as a row of cards, take a plain wheel as before.
 
 ## 1.22.0-Prerelease02
 

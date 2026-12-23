@@ -244,7 +244,7 @@ Automated: headless `HostedControlsTests`, `OverlayScrollTests`, `OverlayTransla
 
 Page: **Native overlays in ScrollView** in the demo (Entry ×3, Editor, Entry in a nested carousel, Entry in an expander, a WebView that scrolls inside, a last Entry at the end of the list). **Check native placement** compares every native view with the drawn tree and reports in the status line; use it after each step, also with the keyboard up.
 
-Windows, page **Looks side by side** (the device tests have no Windows head): both sections of native MAUI controls, hosted without a size request, show in full, scroll with the page and are clipped under its title.
+Windows, page **Looks side by side** (the device tests have no Windows head): both sections of native MAUI controls, hosted without a size request, show in full, scroll with the page and are clipped under its title. The activity indicator below them, hosted by itself, is 32 x 32: a size from the platform's style counts.
 
 1. **Focus and soft keyboard:** tap Entry 1, type; tap the last Entry (end of the list) with the list scrolled so it sits in the lower half: the keyboard must not cover it (the page or the list moves it into view) and the caret shows. Check native placement with the keyboard up, then after it closes. Rotate with the keyboard up.
 2. **IME composition:** type with a composing keyboard (Japanese / Chinese pinyin / Korean; Gboard or the iOS keyboard): the marked text and candidates show at the field; autocorrect and dictation insert into it. Select text: handles and the edit menu (copy, paste) work, and the loupe on iOS.

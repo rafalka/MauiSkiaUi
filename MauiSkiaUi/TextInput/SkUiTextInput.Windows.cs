@@ -472,7 +472,7 @@ internal sealed partial class SkUiWindowsTextInput : ISkUiTextInputProxy
             return;
         _container.IsTabStop = false;
         // Focus may have had nowhere else to go: the field needs the container then, also with accessibility off.
-        _container.DispatcherQueue.TryEnqueue(() => _container.IsTabStop = HasFocus || SkUiAccessibility.IsEnabled);
+        _container.DispatcherQueue.TryEnqueue(() => _container.IsTabStop = HasFocus || _container.Accessibility is not null);
     }
 
     private void OnBoxKeyUp(object sender, KeyRoutedEventArgs args)

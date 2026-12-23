@@ -117,10 +117,14 @@ internal sealed class SkUiGlTextureView : GLTextureView
 
     /// <summary>
     /// An <c>ACTION_SCROLL</c> event as SkiaUi wheel deltas in DIPs (positive towards the start): one wheel notch is about
-    /// 64 DIPs; positive AXIS_VSCROLL scrolls the content up, positive AXIS_HSCROLL scrolls it to the right.
+    /// 64 DIPs; positive AXIS_VSCROLL scrolls the content up, positive AXIS_HSCROLL scrolls it to the right. Shift turns a
+    /// vertical wheel horizontal, as on Windows.
     /// </summary>
-    internal static (double X, double Y) WheelDeltas(MotionEvent e) =>
-        (-e.GetAxisValue(Axis.Hscroll) * 64, e.GetAxisValue(Axis.Vscroll) * 64);
+    internal static (double X, double Y) WheelDeltas(MotionEvent e)
+    {
+        var (x, y) = (-e.GetAxisValue(Axis.Hscroll) * 64, e.GetAxisValue(Axis.Vscroll) * 64);
+        return x == 0 && e.MetaState.HasFlag(MetaKeyStates.ShiftOn) ? (y, 0) : (x, y);
+    }
 
     private SkUiTouchEvent Event(MotionEvent e, int index, SkUiTouchAction action, TimeSpan time) =>
         new(e.GetPointerId(index), action, new Point(e.GetX(index) / _density, e.GetY(index) / _density), time,

@@ -67,15 +67,16 @@ public partial class SkUiMauiContentView
     /// <summary>
     /// The overlay container places the native view by setting its Width and Height, and MAUI measures a native view within them: the
     /// size of its first arrange (0 before it had a handler, or its minimum) would stay its measured size for good. So it is measured
-    /// with the sizes the hosted view asks for (as MAUI maps them; NaN: none) and gets the placed ones back.
+    /// with the sizes the hosted view asks for and gets the placed ones back. Without a request the value is cleared, not NaN: a size
+    /// from the control's style counts then (a ProgressRing's 32), which NaN would override.
     /// </summary>
     partial void MeasureNative(double widthConstraint, double heightConstraint, ref Size? measured)
     {
         if (_nativeView is not { } native || _content is not { } content)
             return;
         var (placedWidth, placedHeight) = (native.Width, native.Height);
-        native.Width = ((IView)content).Width;
-        native.Height = ((IView)content).Height;
+        SetRequested(native, PlatformView.WidthProperty, ((IView)content).Width);
+        SetRequested(native, PlatformView.HeightProperty, ((IView)content).Height);
         try
         {
             measured = content.Measure(widthConstraint, heightConstraint);
@@ -85,6 +86,14 @@ public partial class SkUiMauiContentView
             native.Width = placedWidth;
             native.Height = placedHeight;
         }
+    }
+
+    private static void SetRequested(PlatformView view, Microsoft.UI.Xaml.DependencyProperty property, double value)
+    {
+        if (double.IsNaN(value))
+            view.ClearValue(property);
+        else
+            view.SetValue(property, value);
     }
 #endif
 
