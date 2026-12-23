@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
@@ -22,10 +23,11 @@ internal static class SkUiWindowsDayNames
     private const int StandaloneShorterWeekdays = 21;
     private const int BufferLength = 100;
 
-    private static Names? _names;
-
     /// <summary>One culture's names from Sunday, both <c>null</c> when ICU has none.</summary>
-    private sealed record Names(string Culture, string[]? Narrow, string[]? Short);
+    private sealed record Names(string[]? Narrow, string[]? Short);
+
+    // By culture name, each read from ICU once; an app shows few cultures.
+    private static readonly ConcurrentDictionary<string, Names> Cultures = new();
 
     /// <summary>
     /// The culture's short name of <paramref name="day"/> when it holds the narrow names .NET gives on Windows; else its own name
@@ -35,11 +37,7 @@ internal static class SkUiWindowsDayNames
     {
         var format = culture.DateTimeFormat;
         var name = format.GetShortestDayName(day);
-        // Read once per culture: a calendar asks for its seven names only when they change.
-        var names = _names;
-        if (names is null || names.Culture != culture.Name)
-            _names = names = Read(culture.Name);
-        if (names is not { Narrow: { } narrow, Short: { } shorter })
+        if (Cultures.GetOrAdd(culture.Name, Read) is not { Narrow: { } narrow, Short: { } shorter })
             return name;
         for (var index = 0; index < narrow.Length; index++)
             if (format.GetShortestDayName((DayOfWeek)index) != narrow[index])
@@ -54,12 +52,12 @@ internal static class SkUiWindowsDayNames
             var status = 0; // ICU does nothing when it is passed an error
             var formatter = Open(DefaultStyle, DefaultStyle, Encoding.ASCII.GetBytes(culture + "@calendar=gregorian\0"), 0, 0, 0, 0, ref status);
             if (formatter == 0)
-                return new Names(culture, null, null);
+                return new Names(null, null);
             try
             {
                 return status > 0
-                    ? new Names(culture, null, null)
-                    : new Names(culture, Symbols(formatter, StandaloneNarrowWeekdays), Symbols(formatter, StandaloneShorterWeekdays));
+                    ? new Names(null, null)
+                    : new Names(Symbols(formatter, StandaloneNarrowWeekdays), Symbols(formatter, StandaloneShorterWeekdays));
             }
             finally
             {
@@ -68,7 +66,7 @@ internal static class SkUiWindowsDayNames
         }
         catch (Exception exception) when (exception is DllNotFoundException or EntryPointNotFoundException)
         {
-            return new Names(culture, null, null);
+            return new Names(null, null);
         }
     }
 
