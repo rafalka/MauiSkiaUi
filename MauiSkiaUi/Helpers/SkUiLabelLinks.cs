@@ -106,6 +106,17 @@ internal sealed class SkUiLabelLinks(Action changed)
         return null;
     }
 
+    /// <summary>The spans drawn pressed while <paramref name="span"/> is: those of its link, or it alone (none for -1).</summary>
+    internal static (int First, int Count) PressedSpans(SkUiLabelLinks? links, int span)
+    {
+        if (span < 0)
+            return default;
+        foreach (var link in links?._links ?? [])
+            if (span >= link.Start && span < link.Start + link.Count)
+                return (link.Start, link.Count);
+        return (span, 1);
+    }
+
     /// <summary>
     /// What a label with these links and <paramref name="text"/> is read as: the text, or the links' names when there is none to read
     /// (a row of icons), as a label without a name would be no element and its links with it.

@@ -579,7 +579,7 @@ public partial class SkUiMauiContentView : SkUiView
     /// <summary>
     /// Root-relative arranged bounds: this node's <see cref="IView.Frame"/> plus every ancestor's Frame and
     /// translation offsets up to (excluding) the standalone root. Scroll offsets on ancestor
-    /// <see cref="SkUiScrollView"/> nodes are subtracted so overlays track painted content. See the type-level
+    /// <see cref="SkUiScrollView"/> nodes, the root included, are subtracted so overlays track painted content. See the type-level
     /// remarks for the rotation/scale/opacity limit.
     /// </summary>
     internal Rect ComputeRootRelativeFrame() => RootRelativeFrame(this);
@@ -593,16 +593,19 @@ public partial class SkUiMauiContentView : SkUiView
     {
         var clip = new Rect(double.NegativeInfinity / 2, double.NegativeInfinity / 2, double.PositiveInfinity, double.PositiveInfinity);
         var clipped = false;
-        for (var ancestor = Parent as SkUiView; ancestor is not null && ancestor.Handler is null; ancestor = ancestor.Parent as SkUiView)
+        SkUiView child = this;
+        for (var ancestor = DrawnParent(this); ancestor is not null; child = ancestor, ancestor = IsSurfaceRoot(ancestor) ? null : DrawnParent(ancestor))
         {
-            if (ancestor is not SkUiScrollView && !ancestor.ClipsHostedViews)
+            // The overlay layer is over the root's viewport, not in it.
+            var scrolls = ancestor is SkUiScrollView && child is not SkUiSurfaceOverlay;
+            if (!scrolls && !ancestor.ClipsHostedViews)
                 continue;
             var rect = RootRelativeFrame(ancestor);
             // A scroller shows its content in its scrollport only (not in a reserved scroll bar gutter), and a native view not
             // under the bars and sticky parts drawn over it.
-            if (ancestor is SkUiScrollView scroller)
+            if (scrolls)
             {
-                var port = scroller.UncoveredScrollport;
+                var port = ((SkUiScrollView)ancestor).UncoveredScrollport;
                 rect = new Rect(rect.X + port.X, rect.Y + port.Y, port.Width, port.Height);
             }
             clip = clipped ? clip.Intersect(rect) : rect;
@@ -620,20 +623,31 @@ public partial class SkUiMauiContentView : SkUiView
     /// </summary>
     internal static Rect RootRelativeFrame(SkUiView node)
     {
-        double x = node.Frame.X + node.TranslationX, y = node.Frame.Y + node.TranslationY;
-        for (var ancestor = node.Parent as SkUiView; ancestor is not null && ancestor.Handler is null; ancestor = ancestor.Parent as SkUiView)
+        double x = 0, y = 0;
+        for (var current = node; !IsSurfaceRoot(current);)
         {
-            x += ancestor.Frame.X + ancestor.TranslationX;
-            y += ancestor.Frame.Y + ancestor.TranslationY;
-            if (ancestor is SkUiScrollView scroll)
+            x += current.Frame.X + current.TranslationX;
+            y += current.Frame.Y + current.TranslationY;
+            var parent = current.SkiaParent!;
+            // The surface root can be the scroller itself; its overlay layer is not part of what it scrolls.
+            if (parent is SkUiScrollView scroll && current is not SkUiSurfaceOverlay)
             {
                 var offset = scroll.VisualScrollOffset;
                 x -= offset.X;
                 y -= offset.Y;
             }
+            current = parent;
         }
         return new Rect(x, y, Math.Max(0, node.Frame.Width), Math.Max(0, node.Frame.Height));
     }
+
+    /// <summary>
+    /// Whether <paramref name="node"/> owns the surface: root-relative coordinates start at its top left, and the platform places it.
+    /// </summary>
+    private static bool IsSurfaceRoot(SkUiView node) => node.Handler is not null || node.SkiaParent is null;
+
+    /// <summary>What <paramref name="node"/> is drawn in: its parent, or the overlay layer for an open sheet that shows there.</summary>
+    private static SkUiView? DrawnParent(SkUiView node) => ((ISkUiRenderable)node).RenderParent as SkUiView;
 
     /// <summary>Repositions the native overlay after an ancestor scroll offset change (no local rearrange).</summary>
     internal void NotifyAncestorScrollOffsetChanged()

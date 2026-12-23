@@ -683,6 +683,11 @@ public partial class DefaultSkUiLook : SkUiLook
     /// <summary>The size of a <see cref="SkUiSliderStyle.Handle"/> slider's bar handle, DIPs.</summary>
     public virtual Size SliderHandleSize => new(4, 44);
 
+    /// <inheritdoc />
+    internal override Size SliderThumbSize => SliderStyle == SkUiSliderStyle.Handle
+        ? SliderHandleSize
+        : new Size(Math.Max(2 * SliderThumbRadius, SliderThumbWidth), 2 * SliderThumbRadius);
+
     /// <summary>The gap on each side of a <see cref="SkUiSliderStyle.Handle"/> slider's handle, DIPs.</summary>
     public virtual float SliderHandleGap => 6;
 

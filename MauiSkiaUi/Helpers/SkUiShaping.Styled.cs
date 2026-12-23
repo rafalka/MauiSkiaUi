@@ -43,11 +43,15 @@ internal static partial class SkUiShaping
     /// <param name="Ascent">The font's ascent (positive, above the baseline).</param>
     /// <param name="Descent">The font's descent (positive, below the baseline).</param>
     /// <param name="Size">The font size (decoration fallbacks).</param>
-    /// <param name="Metrics">The font's metrics (decoration positions).</param>
+    /// <param name="Metrics">The font's metrics.</param>
+    /// <param name="DecorationMetrics">
+    /// The metrics decorations are drawn at: those of the span's own font, also under text in a fallback font, as plain text has it: one line
+    /// runs under a whole span.
+    /// </param>
     /// <param name="BaselineShift">DIPs the piece sits above the line's baseline.</param>
     /// <param name="InlineObject">What the piece draws instead of glyphs.</param>
     internal readonly record struct StyledPiece(SKTextBlob? Blob, float X, float Width, int Span, float Ascent, float Descent, float Size, SKFontMetrics Metrics,
-        float BaselineShift = 0, SkUiInlineObject? InlineObject = null);
+        SKFontMetrics DecorationMetrics, float BaselineShift = 0, SkUiInlineObject? InlineObject = null);
 
     /// <summary>A laid-out visual line of styled text: one piece per run, in visual order.</summary>
     internal sealed class StyledLine
@@ -212,7 +216,7 @@ internal static partial class SkUiShaping
                 var below = (float)(inlineObject.Height - inlineObject.Baseline);
                 lineAscent = Math.Max(lineAscent, above + baselineShift);
                 lineDescent = Math.Max(lineDescent, below - baselineShift);
-                result[slot] = new StyledPiece(null, pen, piece.Width, piece.Span, above, below, font.Size, metrics, baselineShift, inlineObject);
+                result[slot] = new StyledPiece(null, pen, piece.Width, piece.Span, above, below, font.Size, metrics, metrics, baselineShift, inlineObject);
                 pen += piece.Width;
                 continue;
             }
@@ -223,7 +227,8 @@ internal static partial class SkUiShaping
             var gap = primary ? HalfLineGap(font) : 0; // the line gap's upper half: the spacing holds both halves
             lineAscent = Math.Max(lineAscent, ascent + gap + extra + baselineShift);
             lineDescent = Math.Max(lineDescent, spacing - ascent - gap + extra - baselineShift);
-            result[slot] = new StyledPiece(blob, pen, piece.Width + shift, piece.Span, ascent, metrics.Descent, font.Size, metrics, baselineShift);
+            result[slot] = new StyledPiece(blob, pen, piece.Width + shift, piece.Span, ascent, metrics.Descent, font.Size, metrics,
+                primary ? metrics : fonts.Font(piece.Span, fonts.Typeface(piece.Span)).Metrics, baselineShift);
             pen += piece.Width + shift;
         }
         line.Pieces = result;

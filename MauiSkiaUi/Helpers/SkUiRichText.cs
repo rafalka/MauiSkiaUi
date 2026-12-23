@@ -558,7 +558,7 @@ internal sealed class SkUiRichTextLayout : ISkUiTextSpanFonts, ISkUiTextFitLayou
     /// glyphs and decorations in its own color. <paramref name="paint"/> is reused for every span.
     /// </summary>
     internal void Draw(SKCanvas canvas, SkUiRichText text, in SkUiTextStyle style, Thickness padding,
-        double width, double height, TextAlignment horizontal, TextAlignment vertical, SKPaint paint, int pressedSpan = -1,
+        double width, double height, TextAlignment horizontal, TextAlignment vertical, SKPaint paint, (int First, int Count) pressedSpans = default,
         float groupScale = 1)
     {
         if (text.Text.Length == 0)
@@ -587,8 +587,8 @@ internal sealed class SkUiRichTextLayout : ISkUiTextSpanFonts, ISkUiTextFitLayou
                 }
             }
         }
-        if (pressedSpan >= 0 && pressedSpan < paints.Length)
-            DrawSpanPress(canvas, pressedSpan, paints[pressedSpan].TextColor, padding, height, horizontal, vertical, available);
+        if (pressedSpans is { First: >= 0, Count: > 0 } && pressedSpans.First < paints.Length)
+            DrawSpanPress(canvas, pressedSpans, paints[pressedSpans.First].TextColor, padding, height, horizontal, vertical, available);
         foreach (var (line, left, top) in Placed(padding, height, horizontal, vertical, available))
         {
             var baseline = top + line.Ascent;
@@ -608,7 +608,16 @@ internal sealed class SkUiRichTextLayout : ISkUiTextSpanFonts, ISkUiTextFitLayou
                     paint.Color = span.TextColor; // what it drew may share the paint, and the decorations are the span's
                 }
                 if (span.Decorations != TextDecorations.None)
-                    SkUiTextLayout.DrawDecorations(canvas, span.Decorations, left + piece.X, pieceBaseline, piece.Width, piece.Size, piece.Metrics, paint);
+                {
+                    // A line of fallback text only can end above the descent of the span's own font (Japanese text on Apple platforms).
+                    // One bottom for all of the span's text on the line, so its underline is straight.
+                    var bottom = line.Height - line.Ascent + piece.BaselineShift;
+                    foreach (var other in line.Pieces)
+                        if (other.Span == piece.Span && other.InlineObject is null)
+                            bottom = Math.Max(bottom, other.Descent);
+                    bottom = Math.Min(piece.DecorationMetrics.Descent, bottom);
+                    SkUiTextLayout.DrawDecorations(canvas, span.Decorations, left + piece.X, pieceBaseline, piece.Width, piece.Size, piece.DecorationMetrics, bottom, paint);
+                }
             }
         }
         if (restore >= 0)
@@ -616,15 +625,15 @@ internal sealed class SkUiRichTextLayout : ISkUiTextSpanFonts, ISkUiTextFitLayou
     }
 
     /// <summary>
-    /// The pressed span's highlight, drawn by the look: one box per line, from the first of its pieces on the line to the
-    /// last (pieces between them of other spans, as bidi reordering can put there, are covered too), as tall as its tallest
+    /// The highlight of the pressed span, or of all spans of a pressed link, drawn by the look: one box per line, from the first of their
+    /// pieces on the line to the last (pieces between them of other spans, as bidi reordering can put there, are covered too), as tall as its tallest
     /// piece. Only while a span is pressed: the list is made then.
     /// </summary>
-    private void DrawSpanPress(SKCanvas canvas, int span, SKColor textColor, Thickness padding, double height,
+    private void DrawSpanPress(SKCanvas canvas, (int First, int Count) spans, SKColor textColor, Thickness padding, double height,
         TextAlignment horizontal, TextAlignment vertical, double available)
     {
         var boxes = new List<SKRect>();
-        AddSpanBoxes(boxes, span, 1, SKMatrix.Identity, padding, height, horizontal, vertical, available); // the canvas has the scale
+        AddSpanBoxes(boxes, spans.First, spans.Count, SKMatrix.Identity, padding, height, horizontal, vertical, available); // the canvas has the scale
         if (boxes.Count > 0)
             SkUiLook.Current.DrawSpanPressHighlight(canvas, new SkUiSpanPressPaint(boxes, textColor));
     }

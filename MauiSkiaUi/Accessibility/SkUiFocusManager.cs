@@ -273,6 +273,9 @@ internal sealed class SkUiFocusManager(SkUiView root)
     /// <summary>The surfaces of the calling UI thread with a focused node (weakly).</summary>
     private static List<WeakReference<SkUiFocusManager>> Holders => _threadHolders ??= [];
 
+    /// <summary>Whether the last input of this UI thread was a key (focus given then shows its ring).</summary>
+    internal static bool LastInputWasKey => _lastInputWasKey;
+
     /// <summary>A pointer pressed somewhere: focus rings (of this UI thread's surfaces) hide until the next key press (focus-visible).</summary>
     internal static void NotePointerInput()
     {

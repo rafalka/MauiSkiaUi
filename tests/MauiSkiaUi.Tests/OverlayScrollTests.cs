@@ -370,4 +370,64 @@ public class OverlayScrollTests
         router.DispatchFromOverlay(new(902, SkUiTouchAction.Released, new Point(160, 152), TimeSpan.FromSeconds(3.5)), overlay);
         Assert.Equal(70, scroll.ScrollY);
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)] // as on a device, where the surface root has a handler
+    public void AScrollerThatIsTheSurfaceRootMovesAndClipsHostedViews(bool withHandler)
+    {
+        var overlay = new SkUiMauiContentView { Content = new BoxView(), HeightRequest = 40, ScrollMode = SkUiOverlayScrollMode.Live };
+        var stack = new SkUiVerticalStackLayout { Children = { new SkUiBox { HeightRequest = 100 }, overlay, new SkUiBox { HeightRequest = 1000 } } };
+        var root = new SkUiScrollView { Content = stack };
+        if (withHandler)
+            root.Handler = new StubHandler();
+        SkUiTestHelpers.Arrange(root, 200, 250);
+        Assert.Equal(new Rect(0, 100, 200, 40), overlay.ComputeRootRelativeFrame());
+        Assert.Equal(new Rect(0, 0, 200, 250), overlay.ComputeRootRelativeClip());
+
+        var placed = new List<Rect>();
+        overlay.PlacedForTests = () => placed.Add(overlay.ComputeRootRelativeFrame());
+        root.ScrollTo(0, 120);
+        Assert.Equal(new Rect(0, -20, 200, 40), placed[^1]);
+        Assert.Equal(SkUiDiagnostics.GetRootBounds(overlay), placed[^1]); // where the drawn tree has it
+
+        // Bars drawn over the root's edges cover native views too.
+        root.ViewportInsets = new Thickness(0, 30, 0, 0);
+        SkUiTestHelpers.Arrange(root, 200, 250);
+        Assert.Equal(new Rect(0, 30, 200, 220), overlay.ComputeRootRelativeClip());
+    }
+
+    [Fact]
+    public void ASheetOverAScrollerThatIsTheSurfaceRootIsPlacedWhereItShows()
+    {
+        // The overlay layer is over the root, not in what it scrolls: a native view in a sheet stays with the sheet.
+        var overlay = new SkUiMauiContentView { Content = new BoxView(), HeightRequest = 40, ScrollMode = SkUiOverlayScrollMode.Live };
+        var root = new SkUiScrollView { Content = new SkUiBox { HeightRequest = 1000 }, Handler = new StubHandler() };
+        root.SurfaceOverlay.Add(new SkUiContentView { Content = overlay, VerticalOptions = LayoutOptions.Start });
+        root.ViewportInsets = new Thickness(0, 30, 0, 0);
+        SkUiTestHelpers.Arrange(root, 200, 250);
+        root.ScrollTo(0, 120);
+
+        Assert.Equal(new Rect(0, 0, 200, 40), overlay.ComputeRootRelativeFrame());
+        Assert.Equal(SkUiDiagnostics.GetRootBounds(overlay), overlay.ComputeRootRelativeFrame());
+        Assert.Equal(overlay.ComputeRootRelativeFrame(), overlay.ComputeRootRelativeFrame().Intersect(overlay.ComputeRootRelativeClip()));
+    }
+
+    /// <summary>What a surface root has on a device: a handler (it places and draws nothing here).</summary>
+    private sealed class StubHandler : IViewHandler
+    {
+        public bool HasContainer { get; set; }
+        public object? ContainerView => null;
+        public object? PlatformView => null;
+        public IView? VirtualView { get; private set; }
+        IElement? IElementHandler.VirtualView => VirtualView;
+        public IMauiContext? MauiContext => null;
+        public Size GetDesiredSize(double widthConstraint, double heightConstraint) => Size.Zero;
+        public void PlatformArrange(Rect frame) { }
+        public void SetMauiContext(IMauiContext mauiContext) { }
+        public void SetVirtualView(IElement view) => VirtualView = (IView)view;
+        public void UpdateValue(string property) { }
+        public void Invoke(string command, object? args = null) { }
+        public void DisconnectHandler() { }
+    }
 }

@@ -134,14 +134,40 @@ internal static class SkUiRangeSliderMath
         canvas.RestoreToCount(save);
     }
 
+    /// <summary>How far the focus ring is outside the thumb it surrounds, DIPs (less where the control ends).</summary>
+    private const double RingOutset = 3;
+
+    /// <summary>Draws the look's focus ring around the thumb at <paramref name="fraction"/>, inside the control.</summary>
+    public static void DrawFocusRing(SKCanvas canvas, double fraction, Size size, StackOrientation orientation, bool rightToLeft)
+    {
+        var look = SkUiLook.Current;
+        var thumb = look.SliderThumbSize;
+        var vertical = orientation == StackOrientation.Vertical;
+        var (length, thickness) = vertical ? (size.Height, size.Width) : (size.Width, size.Height);
+        var along = Along(fraction, length);
+        var halfAlong = Math.Min(thumb.Width / 2 + RingOutset, Math.Min(along, length - along));
+        var halfAcross = Math.Min(thumb.Height / 2 + RingOutset, thickness / 2);
+        var ring = vertical
+            ? new SKRect((float)(thickness / 2 - halfAcross), (float)(length - along - halfAlong), (float)(thickness / 2 + halfAcross), (float)(length - along + halfAlong))
+            : new SKRect((float)((rightToLeft ? length - along : along) - halfAlong), (float)(thickness / 2 - halfAcross),
+                (float)((rightToLeft ? length - along : along) + halfAlong), (float)(thickness / 2 + halfAcross));
+        look.DrawFocusRing(canvas, SkUiFocusRingPaint.For(ring, new CornerRadius(Math.Min(halfAlong, halfAcross))));
+    }
+
+    /// <summary>Where a thumb's center is along a slider of <paramref name="length"/>, from its minimum end.</summary>
+    private static double Along(double fraction, double length)
+    {
+        var inset = SkUiLook.Current.SliderThumbTravelInset;
+        return inset + Math.Max(0, length - 2 * inset) * Math.Clamp(fraction, 0, 1);
+    }
+
     /// <summary>A thumb's rectangle in the control's coordinates (for screen readers), as the look's thumb travels.</summary>
     public static Rect ThumbBounds(double fraction, Size size, StackOrientation orientation, bool rightToLeft)
     {
         var look = SkUiLook.Current;
         var vertical = orientation == StackOrientation.Vertical;
         var length = vertical ? size.Height : size.Width;
-        var inset = look.SliderThumbTravelInset;
-        var along = inset + Math.Max(0, length - 2 * inset) * Math.Clamp(fraction, 0, 1);
+        var along = Along(fraction, length);
         var half = Math.Max(look.SliderThumbRadius, 12); // at least a 24-DIP target
         return vertical
             ? new Rect(0, size.Height - along - half, size.Width, 2 * half)
@@ -488,6 +514,10 @@ internal sealed class SkUiRangeSliderEngine(ISkUiRangeSliderOwner owner)
         }
         return false;
     }
+
+    /// <summary>Draws the focus ring around the thumb the keys move.</summary>
+    public void DrawFocusRing(SKCanvas canvas) => SkUiRangeSliderMath.DrawFocusRing(canvas, ActiveThumb == SkUiRangeSliderPart.End ? EndFraction : StartFraction,
+        owner.RangeSliderSize, Orientation, owner.IsRangeSliderRightToLeft);
 
     // ── Screen readers ──
 

@@ -49,6 +49,13 @@ public sealed class SkUiSheetPopupPresenter : ISkUiPopupPresenter
             sheet.Content = null; // the request drops its content once it completes
             closed.TrySetResult();
         };
+        // As on a surface of its own, the content takes the keys once shown, also when a pointer opened it (a sheet's own content only takes
+        // focus that was there before): else the first arrow key is spent on moving focus in.
+        sheet.Opened += (_, _) =>
+        {
+            if (content.TakesKeyboardFocus && root.FocusManager.Focused is null)
+                content.Focus();
+        };
         root.SurfaceOverlay.Add(sheet);
         sheet.IsOpen = true;
         // A token can be cancelled on any thread; the sheet closes on the UI thread. Registered once open: a token cancelled meanwhile

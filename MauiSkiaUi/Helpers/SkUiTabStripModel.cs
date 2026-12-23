@@ -626,7 +626,7 @@ internal sealed class SkUiTabStripModel(ISkUiTabStripOwner owner, ISkUiTransitio
         return true;
     }
 
-    /// <summary>Ctrl+Tab / Ctrl+Shift+Tab, from anywhere inside the tab view: the next / previous enabled tab, around the ends.</summary>
+    /// <summary>Ctrl+Tab / Ctrl+Shift+Tab, from anywhere inside the tab view: the next / previous enabled tab, around the ends (macOS keeps the key from Mac Catalyst apps).</summary>
     public bool OnTabViewKeyDown(in SkUiKeyEvent key)
     {
         if (key.Key != SkUiKey.Tab || (key.Modifiers & SkUiKeyModifiers.Control) == 0 || !owner.IsEnabled || owner.TabCount == 0)

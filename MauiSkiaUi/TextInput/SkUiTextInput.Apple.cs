@@ -387,6 +387,20 @@ internal sealed class SkUiTextInputView : UIView, IUITextInput
 
     public override bool CanBecomeFirstResponder => Client is not null;
 
+    /// <summary>
+    /// UIKit moves its focus into a new first responder's part of the view tree. This view holds nothing to focus, so without pointing to the
+    /// surface the focus ended nowhere a moment after a field took it: the drawn focus was lost, and with it the next Tab.
+    /// </summary>
+    public override IUIFocusEnvironment[] PreferredFocusEnvironments => Container is { } container ? [container] : base.PreferredFocusEnvironments;
+
+    /// <summary>
+    /// UIKit types Tab into a text input, except into a single-line one, where Tab moves the focus on. It learns which from this trait,
+    /// which its own fields and WebKit's have and <c>UITextInputTraits</c> does not list. Without it Tab past the surface's last drawn
+    /// control stayed in the field.
+    /// </summary>
+    [Export("isSingleLineDocument")]
+    public bool IsSingleLineDocument => Client is { Options.IsMultiline: false };
+
     /// <summary>Set while the container hands first responder to this view (its own resignation is not a focus loss).</summary>
     internal bool Becoming { get; set; }
 
@@ -516,8 +530,7 @@ internal sealed class SkUiTextInputView : UIView, IUITextInput
             client.PerformReturn();
             return;
         }
-        // Tab past the surface's last drawn control (the focus manager did not use it): UIKit types it into a text input view, which a
-        // single-line field never takes (as a native one).
+        // UIKit moves the focus on with Tab from a single-line field (IsSingleLineDocument); one that gets here all the same is not typed.
         if (text == "\t" && !client.Options.IsMultiline)
             return;
         Edit(client, text, static (client, text) => client.InsertText(text));

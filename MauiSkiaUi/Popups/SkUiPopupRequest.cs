@@ -324,9 +324,15 @@ public class SkUiPopupRequest
     {
         if (_close.IsCancellationRequested)
             return;
+        var closing = Closing;
+        Closing = null;
+        closing?.Invoke();
         _close.Cancel();
         OnClosing();
     }
+
+    /// <summary>Set by the control: called once as the popup is asked to close, while it still shows (it has its keyboard focus).</summary>
+    internal Action? Closing { get; set; }
 
     /// <summary>The popup closes: what only a live popup uses can go (a presenter may keep the request after it closed).</summary>
     private protected virtual void OnClosing() { }

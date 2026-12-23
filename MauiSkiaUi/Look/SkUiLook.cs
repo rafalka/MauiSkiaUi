@@ -687,6 +687,9 @@ public partial class SkUiLook
     /// </summary>
     public virtual float SliderThumbTravelInset => SliderThumbRadius;
 
+    /// <summary>How large a slider's thumb is drawn, along and across the track, DIPs: what a focus ring around it surrounds.</summary>
+    internal virtual Size SliderThumbSize => new(2 * SliderThumbRadius, 2 * SliderThumbRadius);
+
     /// <summary>Optional Slider intrinsic measure override (width constraint, height constraint, orientation).</summary>
     public Func<double, double, StackOrientation, Size>? SliderMeasure { get; set; }
 

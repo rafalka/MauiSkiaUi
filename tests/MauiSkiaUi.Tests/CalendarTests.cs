@@ -1190,4 +1190,45 @@ public sealed class CalendarTests : IDisposable
         Assert.Equal(twelfth.Id, again.Single(part => part.PartIndex == twelfth.PartIndex).Id);
         Assert.Contains(again, part => part.Label == "Thursday, December 10, 2026");
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheDayRingGoesWithTheKeyboardFocus(bool core)
+    {
+        var focused = new List<bool>();
+        var look = new DefaultSkUiLook { CalendarCellPainter = (_, cell) => focused.Add(cell.IsFocused) };
+        SkUiView calendar;
+        if (core)
+        {
+            var node = new SkUiCoreCalendar();
+            node.SetLook(look);
+            calendar = new SkUiCoreHost().SetContent(node);
+        }
+        else
+        {
+            calendar = new SkUiCalendar { Look = look };
+        }
+        var root = new SkUiVerticalStackLayout { Children = { calendar, new SkUiButton { Text = "Next" } } };
+        using var surface = new SkUiTestSurface(root, 300, 400);
+        surface.Frame(0);
+
+        Assert.True(root.FocusManager.KeyDown(SkUiKey.Tab));
+        Assert.True(root.FocusManager.KeyDown(SkUiKey.Enter)); // stays on the page, whatever today is
+        focused.Clear();
+        surface.Frame(16);
+        Assert.Single(focused, isFocused => isFocused);
+
+        Assert.True(root.FocusManager.KeyDown(SkUiKey.Tab)); // to the button
+        focused.Clear();
+        surface.Frame(32);
+        Assert.NotEmpty(focused);
+        Assert.DoesNotContain(true, focused);
+
+        Assert.True(root.FocusManager.KeyDown(SkUiKey.Tab, SkUiKeyModifiers.Shift)); // back: the next key goes on from the day
+        Assert.True(root.FocusManager.KeyDown(SkUiKey.Enter));
+        focused.Clear();
+        surface.Frame(48);
+        Assert.Single(focused, isFocused => isFocused);
+    }
 }

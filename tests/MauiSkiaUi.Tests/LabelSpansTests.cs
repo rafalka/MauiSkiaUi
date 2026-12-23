@@ -488,4 +488,50 @@ public class LabelSpansTests
 
         public string Name { get => _name; set { _name = value; PropertyChanged?.Invoke(this, new(nameof(Name))); } }
     }
+
+    [Theory]
+    [InlineData(false, "مدفوع")]
+    [InlineData(true, "مدفوع")]
+    [InlineData(false, "日本語")]
+    [InlineData(true, "日本語")]
+    public void TextInAFallbackFontIsUnderlinedInsideTheLabel(bool core, string text)
+    {
+        // The Mac's Arabic font puts its underline below its descent, and its Japanese one makes a line that ends above the underline of
+        // the span's own font: the label's edge cut either off. Linux CI has no such fonts.
+        if (SKFontManager.Default.MatchCharacter(text[0]) is null)
+            return;
+        const string font = ".AppleSystemUIFont"; // the default on iOS and Mac Catalyst
+        SkUiView root = core
+            ? new SkUiCoreHost().SetContent(new SkUiCoreLabel().SetFontFamily(font).SetFontSize(18).SetTextColor(Colors.Black)
+                .SetSpans([new SkUiCoreSpan(text).SetTextDecorations(TextDecorations.Underline)]))
+            : new SkUiLabel { FontFamily = font, FontSize = 18, TextColor = Colors.Black, FormattedText = new FormattedString { Spans = { new Span { Text = text, TextDecorations = TextDecorations.Underline } } } };
+        // In a stack: the label is as high as its line, not a pixel more.
+        var size = ((IView)root).Measure(double.PositiveInfinity, double.PositiveInfinity);
+        using var surface = new SkUiTestSurface(new SkUiVerticalStackLayout { Children = { root } }, (int)Math.Ceiling(size.Width), 60, density: 2);
+        var bitmap = surface.Frame(0);
+
+        // One row is painted from edge to edge: the line.
+        var most = Enumerable.Range(0, bitmap.Height).Max(y => Enumerable.Range(0, bitmap.Width).Count(x => bitmap.GetPixel(x, y).Alpha > 100));
+        Assert.True(most > bitmap.Width * 0.9, $"{most} of {bitmap.Width}");
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(0.8)]
+    public void ASpanPartlyInAFallbackFontHasOneStraightUnderline(double lineHeight)
+    {
+        if (SKFontManager.Default.MatchCharacter('日') is null)
+            return; // Linux CI
+        var label = new SkUiLabel
+        {
+            FontFamily = ".AppleSystemUIFont", FontSize = 18, TextColor = Colors.Black, HeightRequest = 50, // room below the line
+            FormattedText = new FormattedString { Spans = { new Span { Text = "nnnn日本語", LineHeight = lineHeight, TextDecorations = TextDecorations.Underline } } }
+        };
+        var size = ((IView)label).Measure(double.PositiveInfinity, double.PositiveInfinity);
+        using var surface = new SkUiTestSurface(new SkUiVerticalStackLayout { Children = { label } }, (int)Math.Ceiling(size.Width), 60, density: 4);
+        var bitmap = surface.Frame(0);
+
+        int Lowest(int x) => Enumerable.Range(0, bitmap.Height).Last(y => bitmap.GetPixel(x, y).Alpha > 100);
+        Assert.Equal(Lowest(bitmap.Width / 10), Lowest(bitmap.Width * 9 / 10));
+    }
 }
