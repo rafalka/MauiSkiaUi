@@ -158,6 +158,91 @@ public sealed class CalendarLookDefaultsTests : IDisposable
         Assert.Equal(44 + 32 + 6 * (40 + 14), ((IView)calendar).Measure(Width, double.PositiveInfinity).Height, 3); // with the painter's marker area
     }
 
+    /// <summary>The Windows look's selected day is outlined over today's fill, so today's number keeps the color that reads on that fill.</summary>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void OnWindowsTodaysNumberReadsOnItsFillWhileSelected(bool core, bool isDark)
+    {
+        var look = new WindowsSkUiLook();
+        SkUiLook.Current = look;
+        SkUiColorScheme.Current = look.GetColorScheme(isDark);
+        SKColor? today = null;
+        SkUiCalendarDayPainter painter = (SKCanvas _, in SkUiCalendarDayContext context) =>
+        {
+            if (context is { IsToday: true })
+                today = context.TextColor;
+            return false;
+        };
+        var drawn = new SkUiCalendar { DayPainter = painter };
+        var twin = new SkUiCoreCalendar().SetDayPainter(painter);
+        SkUiView root = core ? new SkUiCoreHost().SetContent(twin) : drawn;
+
+        SKColor Today(Action<SkUiCalendar> set, Action<SkUiCoreCalendar> setTwin)
+        {
+            if (core)
+                setTwin(twin);
+            else
+                set(drawn);
+            today = null;
+            using var surface = new SkUiTestSurface(root, Width, 420);
+            surface.Frame(0);
+            return Assert.NotNull(today);
+        }
+
+        var unselected = Today(_ => { }, _ => { });
+        Assert.Equal(isDark ? new SKColor(0x1C, 0x1C, 0x1E) : SKColors.White, unselected);
+        Assert.Equal(unselected, Today(calendar => calendar.SelectedDate = DateTime.Today, calendar => calendar.SetSelectedDate(DateTime.Today)));
+        // The app's color for selected days wins, and without the fill the number has the days' color.
+        Assert.Equal(SKColors.Red, Today(calendar => calendar.SelectedTextColor = Colors.Red, calendar => calendar.SetSelectedTextColor(Colors.Red)));
+        Assert.Equal(SkUiShapePainter.ToSkColor(SkUiColorScheme.Current.DefaultForeground), Today(
+            calendar => calendar.SetSelectedTextColor(null).SetTodayStyle(SkUiCalendarTodayStyle.Ring),
+            calendar => calendar.SetSelectedTextColor(null).SetTodayStyle(SkUiCalendarTodayStyle.Ring)));
+    }
+
+    /// <summary>A selected month is filled on the Windows look too (only days are outlined): its name reads on the fill.</summary>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void OnWindowsASelectedMonthsNameReadsOnItsFill(bool isDark, bool isPaleTint)
+    {
+        using var _ = SkUiTestHelpers.UseBundledFont();
+        var look = new WindowsSkUiLook();
+        SkUiLook.Current = look;
+        SkUiColorScheme.Current = look.GetColorScheme(isDark);
+        var calendar = Calendar();
+        calendar.FontFamily = SkUiTestHelpers.BundledFontFamily;
+        calendar.MinimumDisplayMode = SkUiCalendarDisplayMode.Year;
+        calendar.DisplayMode = SkUiCalendarDisplayMode.Year;
+        if (isPaleTint)
+            calendar.SelectionColor = SkUiColorScheme.Current.Accent.WithAlpha(0.2f);
+        var selected = SKRect.Empty;
+        look.CalendarCellPainter = (canvas, cell) =>
+        {
+            if (!cell.IsSelected)
+                return;
+            selected = cell.Bounds;
+            using var fill = new SKPaint { Color = SKColors.Magenta }; // neither text color nor a mix of them
+            canvas.DrawRect(cell.Bounds, fill);
+        };
+        using var surface = new SkUiTestSurface(calendar, Width, 420);
+        surface.Frame(0);
+        Assert.False(selected.IsEmpty);
+        var colors = new HashSet<SKColor>();
+        for (var x = (int)selected.Left + 1; x < selected.Right - 1; x++)
+            for (var y = (int)selected.Top + 1; y < selected.Bottom - 1; y++)
+                colors.Add(surface.Bitmap.GetPixel(x, y));
+        var onFill = isDark ? new SKColor(0x1C, 0x1C, 0x1E) : SKColors.White;
+        if (isPaleTint)
+            Assert.DoesNotContain(onFill, colors); // the text color reads on the page behind the tint
+        else
+            Assert.Contains(onFill, colors);
+    }
+
     [Fact]
     public void Material3SizesTheGridAsItsDatePicker()
     {

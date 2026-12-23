@@ -80,12 +80,12 @@ internal static class SkUiRadioGroups
     }
 
     /// <summary>The group <paramref name="radio"/> is in, by the scopes of <see cref="UncheckOthersInScope"/> (keyboard moves); <c>null</c>: none.</summary>
-    internal static SkUiRadioGroupKey? KeyOf(SkUiRadioButton radio)
+    internal static SkUiFocusGroupKey? KeyOf(SkUiRadioButton radio)
     {
         var name = radio.GroupName;
         if (string.IsNullOrEmpty(name))
-            return radio.Parent is { } parent ? new SkUiRadioGroupKey(parent, null) : null;
-        return ScopeOf(radio, name) is { } scope ? new SkUiRadioGroupKey(scope, name) : null;
+            return radio.Parent is { } parent ? new SkUiFocusGroupKey(parent, null) : null;
+        return ScopeOf(radio, name) is { } scope ? new SkUiFocusGroupKey(scope, name) : null;
     }
 
     /// <summary>What a named group spans: the page, else the grouping layout, else the parent.</summary>

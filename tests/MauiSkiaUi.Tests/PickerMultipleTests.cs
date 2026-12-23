@@ -131,6 +131,32 @@ public sealed class PickerMultipleTests : IDisposable
         }
     }
 
+    /// <summary>A look's minimum width for check boxes (Windows: 120) is for one on its own: a row's box keeps to its size, beside its text.</summary>
+    [Fact]
+    public void ARowsCheckBoxHasNoMinimumWidth()
+    {
+        var (look, scheme) = (SkUiLook.Current, SkUiColorScheme.Current);
+        try
+        {
+            SkUiLook.Current = new WindowsSkUiLook();
+            SkUiColorScheme.Current = WindowsSkUiColorScheme.Light;
+            var picker = Picker(Monkeys);
+            picker.IsSelectAllVisible = true;
+            picker.IsOpen = true;
+            var content = Assert.IsType<SkUiPickerPopup>(Shown().Content);
+            using var surface = new SkUiTestSurface(content, 300, 300);
+            surface.Frame();
+            var checks = Descendants(content).OfType<SkUiCheckBox>().ToList();
+            Assert.True(checks.Count > 1, $"{checks.Count} check boxes"); // "Select all" and the rows
+            Assert.All(checks, check => Assert.Equal(SkUiLook.Current.DefaultCheckBoxSize.Width, check.Width, 3));
+            Assert.Equal(SkUiLook.Current.DefaultCheckBoxMinimumWidth, new SkUiCheckBox().Measure(300, 300).Width, 3);
+        }
+        finally
+        {
+            (SkUiLook.Current, SkUiColorScheme.Current) = (look, scheme);
+        }
+    }
+
     private static IEnumerable<SkUiView> Descendants(SkUiView view) =>
         view.SkiaChildren.OfType<SkUiView>().SelectMany(child => Descendants(child).Prepend(child));
 

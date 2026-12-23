@@ -48,6 +48,15 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 - **Links made of several spans:** pressing one part highlights the whole link (spans side by side with the same `SkUiSpan.LinkTarget`, HTML links with mixed styles), on both layers. Before, only the pressed part was highlighted.
 - **`SkUiRangeSlider` and `SkUiCoreRangeSlider`:** the focus ring surrounds the thumb the keys move. Before, it framed the whole slider for either thumb.
 - **`SkUiCalendar` and `SkUiCoreCalendar`:** the focused day's ring goes when the keyboard focus leaves the calendar.
+- **`SkUiMauiContentView` without a size (Windows):** a native control without a size request gets the size it asks for. Before, it got none, or its minimum size, and did not show, or a `WidthRequest` on it was ignored.
+- **Shift+Tab from a drawn text field (Windows):** leaves the surface with one press when the field is the first or only stop on it. Before, the first press left the field looking focused while typed letters were lost.
+- **Chip groups by keyboard:** a `SkUiChipGroup` or `SkUiCoreChipGroup` is one Tab stop: Tab enters at the first selected chip (none: at the first chip, with Shift+Tab at the last) and leaves from any chip; Left and Right move inside. Before, every chip was a Tab stop.
+- **Selected days, months and years of the Windows look's calendars:** the number of today stays readable on its fill while today is selected, and so does the name of a selected month or year, in light and dark. Before, both had the color of the other days.
+- **Lists of a picker with several choices (Windows look):** the text is beside its check box. Before, the check box took 120 DIPs.
+
+### Other
+
+- **Mouse wheel over `SkUiTabView` and `SkUiCoreTabView`:** a plain wheel scrolls the page the tab view is on, after a list in the pane that can still scroll. Before, it turned the tabs. Shift + wheel (new on Android), a tilt wheel and a trackpad swipe still turn them. Other scrollers that only scroll sideways, such as a row of cards, take a plain wheel as before.
 
 ## 1.22.0-Prerelease02
 

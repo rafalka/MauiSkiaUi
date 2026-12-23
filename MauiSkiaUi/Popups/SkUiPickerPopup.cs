@@ -869,7 +869,7 @@ internal sealed class SkUiPickerPopup : SkUiContentView, ISkUiKeyHandler, ISkUiP
             _owner = owner;
             _text = text;
             var padding = SkUiLook.Current.PopupItemPadding;
-            _check = new SkUiCheckBox { InputTransparent = true, VerticalOptions = LayoutOptions.Center, Margin = new Thickness(padding.Left, 0, 12, 0) };
+            _check = new SkUiCheckBox { MinimumWidthRequest = 0, InputTransparent = true, VerticalOptions = LayoutOptions.Center, Margin = new Thickness(padding.Left, 0, 12, 0) };
             AutomationProperties.SetIsInAccessibleTree(_check, false);
             var label = new SkUiLabel
             {
@@ -1036,7 +1036,7 @@ internal sealed class SkUiPickerPopup : SkUiContentView, ISkUiKeyHandler, ISkUiP
                 return;
             }
             // Several choices: a check box (it takes no taps: the row does), then the row's content.
-            _check = new SkUiCheckBox { InputTransparent = true, VerticalOptions = LayoutOptions.Center, Margin = new Thickness(look.PopupItemPadding.Left, 0, 12, 0) };
+            _check = new SkUiCheckBox { MinimumWidthRequest = 0, InputTransparent = true, VerticalOptions = LayoutOptions.Center, Margin = new Thickness(look.PopupItemPadding.Left, 0, 12, 0) };
             AutomationProperties.SetIsInAccessibleTree(_check, false);
             _slot = new SkUiContentView { Content = _label };
             var grid = new SkUiGrid { ColumnDefinitions = [new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star)] };
