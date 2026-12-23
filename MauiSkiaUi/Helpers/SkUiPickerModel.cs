@@ -1168,7 +1168,9 @@ internal sealed class SkUiPickerModel
         /// <summary>
         /// Whether the field takes the keyboard focus now that the popup has gone: the popup had it as it was asked to close (one on a surface of
         /// its own, a modal page, loses it on the way, before the presenter returns), the field had it before or the keyboard is in use, and
-        /// nothing on the field's surface has taken it since.
+        /// nothing on the field's surface has taken it since. Not seen: focus moved to a native control or another surface in the short time
+        /// between the two (the popup's closing animation); the field takes it back then. What the app focuses as the choice is made comes later,
+        /// and stays.
         /// </summary>
         public bool ReturnsFocus => _popupHadFocus && surfaceRoot.FocusManager.Focused is null;
 

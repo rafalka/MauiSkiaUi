@@ -692,9 +692,10 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement,
         }
     }
 
-    /// <summary>The spans drawn highlighted: all of the pressed link's (two spans with one target are one link), or the pressed span alone.</summary>
+    /// <summary>The spans drawn highlighted: the pressed link's (two spans with one target are one link) up to one that shows no press, or the pressed span alone.</summary>
     private (int First, int Count) PressedSpans => PressedSpan is >= 0 and var span
-        ? SkUiLabelLinks.PressedSpans(UpdateLinks() ? _links : null, span)
+        ? SkUiLabelLinks.PressedSpans(UpdateLinks() ? _links : null, span,
+            index => _spans.Length == 0 || (index < _spans.Length && _spans[index].ShowsPressEffect))
         : default;
 
     private int TappableSpanAt(Point point)

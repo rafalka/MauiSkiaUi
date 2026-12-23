@@ -395,8 +395,8 @@ internal sealed class SkUiTextInputView : UIView, IUITextInput
 
     /// <summary>
     /// UIKit types Tab into a text input, except into a single-line one, where Tab moves the focus on. It learns which from this trait,
-    /// which its own fields and WebKit's have and <c>UITextInputTraits</c> does not list. Without it Tab past the surface's last drawn
-    /// control stayed in the field.
+    /// which its own fields and WebKit's have. A private UIKit trait: no public header has it, <c>UITextInputTraits</c> included. The library
+    /// only answers it and never calls it; where UIKit does not ask, Tab past the surface's last drawn control stays in the field.
     /// </summary>
     [Export("isSingleLineDocument")]
     public bool IsSingleLineDocument => Client is { Options.IsMultiline: false };

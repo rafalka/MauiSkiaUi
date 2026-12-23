@@ -344,4 +344,25 @@ public class SpanPressTests
         var alone = Assert.Single(Assert.Single(other.Highlights).Boxes);
         Assert.True(Math.Abs(alone.Left - advance * 10) < Tolerance, $"{alone}");
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void APartOfALinkWithoutThePressEffectIsLeftOutOfItsHighlight(bool core)
+    {
+        using var _ = SkUiTestHelpers.UseBundledFont();
+        var advance = Advance();
+        var look = new RecordingLook();
+        var root = TwoPartLink(core ? "Core" : "SkUi", look, "policy");
+        if (core)
+            ((SkUiCoreLabel)((SkUiCoreHost)root).Content!).Spans[2].SetShowsPressEffect(false);
+        else
+            SkUiSpan.SetShowsPressEffect(((SkUiLabel)root).FormattedText!.Spans[2], false);
+        using var surface = new SkUiTestSurface(root, 300, 40);
+        surface.Frame(0);
+        root.Touch(new(1, SkUiTouchAction.Pressed, new Point(advance * 7, 8)));
+        surface.Frame(16);
+        var box = Assert.Single(Assert.Single(look.Highlights).Boxes);
+        Assert.True(Math.Abs(box.Left - advance * 5) < Tolerance && Math.Abs(box.Right - advance * 10) < Tolerance, $"{box}");
+    }
 }

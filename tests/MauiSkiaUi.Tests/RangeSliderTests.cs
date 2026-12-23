@@ -539,4 +539,26 @@ public sealed class RangeSliderTests : IDisposable
         surface.Frame(1000);
         Assert.Empty(look.Rings);
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheFocusRingHasTheShapeOfAHandleThatIsNotRound(bool vertical)
+    {
+        // Material 3's handle is a bar across the track, 4 × 44: the ring lies across it too, whichever way the track runs.
+        var rings = new List<SKRect>();
+        var look = new AndroidMaterial3SkUiLook { FocusRingPainter = (_, ring) => rings.Add(ring.Bounds) };
+        var slider = new SkUiRangeSlider
+        {
+            Maximum = 100, RangeStart = 25, RangeEnd = 75, Look = look, Orientation = vertical ? StackOrientation.Vertical : StackOrientation.Horizontal
+        };
+        var root = new SkUiContentView { Content = slider };
+        using var surface = new SkUiTestSurface(root, vertical ? 60 : 220, vertical ? 220 : 60);
+        surface.Frame(0);
+        Assert.True(root.FocusManager.KeyDown(SkUiKey.Tab));
+        surface.Frame(16);
+        var bounds = Assert.Single(rings);
+        Assert.Equal(vertical ? 50 : 10, bounds.Width, 1);
+        Assert.Equal(vertical ? 10 : 50, bounds.Height, 1);
+    }
 }

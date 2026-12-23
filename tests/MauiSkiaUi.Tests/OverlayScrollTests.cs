@@ -413,6 +413,45 @@ public class OverlayScrollTests
         Assert.Equal(overlay.ComputeRootRelativeFrame(), overlay.ComputeRootRelativeFrame().Intersect(overlay.ComputeRootRelativeClip()));
     }
 
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public void ANativeViewInASheetOfAScrolledLayoutStaysWithItsSheet(bool scrollerIsRoot, bool modal)
+    {
+        // The sheet is a child of what scrolls, and is drawn on the overlay layer while open: sheet and native view move with the page.
+        var overlay = new SkUiMauiContentView { Content = new BoxView(), HeightRequest = 40, ScrollMode = SkUiOverlayScrollMode.Live };
+        var mark = new SkUiBox { HeightRequest = 20, Color = Colors.Red };
+        var sheet = new SkUiSheet { IsModal = modal, Content = new SkUiVerticalStackLayout { Children = { mark, overlay } } };
+        var scroll = new SkUiScrollView { Content = new SkUiGrid { HeightRequest = 500, Children = { sheet } } };
+        SkUiView root = scrollerIsRoot ? scroll : new SkUiContentView { Content = scroll };
+        root.Handler = new StubHandler();
+        using var surface = new SkUiTestSurface(root, 200, 400);
+        var time = 0d;
+
+        void Settle()
+        {
+            for (var frame = 0; frame < 60; frame++, time += 16)
+                surface.Frame(time);
+        }
+
+        double DrawnMark() => Enumerable.Range(0, surface.Bitmap.Height)
+            .First(y => surface.Bitmap.GetPixel(100, y) is { Red: > 200, Green: < 60, Blue: < 60 });
+
+        surface.Frame(time);
+        sheet.IsOpen = true;
+        scroll.ScrollTo(0, 100);
+        SkUiTestHelpers.Arrange(root, 200, 400);
+        Settle();
+        var before = DrawnMark();
+        Assert.Equal(before + 20, overlay.ComputeRootRelativeFrame().Y, 1.0);
+
+        scroll.ScrollTo(0, 40); // no layout follows
+        Settle();
+        Assert.Equal(before + 60, DrawnMark(), 1.0);
+        Assert.Equal(DrawnMark() + 20, overlay.ComputeRootRelativeFrame().Y, 1.0);
+    }
+
     /// <summary>What a surface root has on a device: a handler (it places and draws nothing here).</summary>
     private sealed class StubHandler : IViewHandler
     {

@@ -857,9 +857,10 @@ public class SkUiLabel : SkUiView, ISkUiFontElement, ISkUiBorderElement, ISkUiPa
         }
     }
 
-    /// <summary>The spans drawn highlighted: all of the pressed link's (two spans with one target are one link), or the pressed span alone.</summary>
+    /// <summary>The spans drawn highlighted: the pressed link's (two spans with one target are one link) up to one that shows no press, or the pressed span alone.</summary>
     private (int First, int Count) PressedSpans => PressedSpan is >= 0 and var span
-        ? SkUiLabelLinks.PressedSpans(UpdateLinks() ? _links : null, span)
+        ? SkUiLabelLinks.PressedSpans(UpdateLinks() ? _links : null, span,
+            index => _formattedText is not { } formatted || (index < formatted.Spans.Count && SkUiSpan.GetShowsPressEffect(formatted.Spans[index])))
         : default;
 
     private static bool HasSpanTaps(FormattedString formatted)
