@@ -20,6 +20,8 @@ public sealed class LooksSideBySidePage : ContentPage
         var stack = new SkUiVerticalStackLayout { Padding = 16, Spacing = 16 };
         stack.Children.Add(new SkUiMauiContentView { Content = UnstyledNativeSection() });
         stack.Children.Add(new SkUiMauiContentView { Content = NativeSection(NativeTitle) });
+        // Hosted by itself, without a size request: its size is the platform style's (on Windows 32 x 32).
+        stack.Children.Add(new SkUiMauiContentView { Content = new ActivityIndicator { IsRunning = true }, HorizontalOptions = LayoutOptions.Start });
         foreach (var (name, look) in new (string, DefaultSkUiLook)[]
                  {
                      ("Default look", DefaultSkUiLook.Instance), ("Android (Material 2)", AndroidSkUiLook.Instance),

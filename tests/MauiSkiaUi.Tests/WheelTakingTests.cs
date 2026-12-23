@@ -77,6 +77,98 @@ public class WheelTakingTests
         Assert.False(root.Router.TakesWheel(new Point(50, 25), 30, 0));
     }
 
+    /// <summary>
+    /// A page of 600 in 300 with a tab view on top (strip 40 high or more, panes to 200): ten tabs, so the strip scrolls too. The first
+    /// pane has a list 300 high.
+    /// </summary>
+    private static (SkUiScrollView Page, SkUiVerticalStackLayout Root, Func<(double Panes, double Strip)> Tabs, Func<double> ListOffset) PageWithTabs(bool core)
+    {
+        SkUiView view;
+        Func<(double, double)> offsets;
+        Func<double> listOffset;
+        if (core)
+        {
+            var box = new SkUiCoreBox();
+            box.SetHeight(300);
+            var list = new SkUiCoreScrollView();
+            list.SetContent(box);
+            var tabs = new SkUiCoreTabView().SetTabWidthMode(SkUiSegmentWidthMode.Content).SetFontFamily(SkUiTestHelpers.BundledFontFamily);
+            tabs.AddTab(new SkUiCoreTabItem("Tab 0", list));
+            for (var index = 1; index < 10; index++)
+                tabs.AddTab(new SkUiCoreTabItem($"Tab {index}", new SkUiCoreBox()));
+            view = new SkUiCoreHost { HeightRequest = 200 }.SetContent(tabs);
+            (offsets, listOffset) = (() => (tabs.PaneScrollViewForTests.ScrollX, tabs.StripScrollViewForTests.ScrollX), () => list.ScrollY);
+        }
+        else
+        {
+            var list = new SkUiScrollView { Content = Box(300, 300) };
+            var tabs = new SkUiTabView { HeightRequest = 200, TabWidthMode = SkUiSegmentWidthMode.Content, FontFamily = SkUiTestHelpers.BundledFontFamily };
+            tabs.AddTab(new SkUiTabItem("Tab 0", list));
+            for (var index = 1; index < 10; index++)
+                tabs.AddTab(new SkUiTabItem($"Tab {index}", Box(300, 100)));
+            view = tabs;
+            (offsets, listOffset) = (() => (tabs.PaneScrollViewForTests.ScrollX, tabs.StripScrollViewForTests.ScrollX), () => list.ScrollY);
+        }
+        var page = new SkUiScrollView { HeightRequest = 300, Content = new SkUiVerticalStackLayout { Children = { view, Box(300, 400) } } };
+        var root = new SkUiVerticalStackLayout { Children = { page } };
+        SkUiTestHelpers.Arrange(root, 300, 300);
+        return (page, root, offsets, listOffset);
+    }
+
+    /// <summary>A plain mouse wheel over a tab view goes to the list in its pane, then to the page; it never turns the tabs.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AVerticalWheelOverATabViewScrollsThePage(bool core)
+    {
+        using var _ = SkUiTestHelpers.UseBundledFont();
+        var (page, root, tabs, listOffset) = PageWithTabs(core);
+        var pane = new Point(150, 150);
+        Assert.True(AskThenDispatch(root, page, pane, 0, -500)); // the list first, to its end
+        Assert.True(listOffset() > 0);
+        Assert.Equal(0, page.ScrollY);
+        Assert.True(AskThenDispatch(root, page, pane, 0, -20));
+        Assert.Equal(20, page.ScrollY);
+        // Over the tabs as well.
+        Assert.True(AskThenDispatch(root, page, new Point(150, 5), 0, -5));
+        Assert.Equal(25, page.ScrollY);
+        Assert.Equal((0, 0), tabs());
+
+        // Where the page cannot move, nothing drawn takes it (a native page around the surface does), though the tabs could move back.
+        page.ScrollToAsync(0, 0, animated: false);
+        foreach (var point in new[] { new Point(150, 5), pane })
+            Assert.True(root.Touch(new SkUiTouchEvent(0, SkUiTouchAction.Wheel, point, WheelDeltaX: -30)));
+        var moved = tabs();
+        Assert.True(moved is { Panes: > 0, Strip: > 0 });
+        Assert.False(AskThenDispatch(root, page, new Point(150, 5), 0, 20));
+        Assert.True(AskThenDispatch(root, page, pane, 0, 2000)); // the list, back to its start
+        Assert.Equal(0, listOffset());
+        Assert.False(AskThenDispatch(root, page, pane, 0, 20));
+        Assert.Equal(moved, tabs());
+    }
+
+    /// <summary>Shift + wheel, a tilt wheel and a trackpad swipe across still move the panes (which then settle on a tab), and the strip.</summary>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void AWheelAcrossMovesTheTabs(bool core, bool isTrackpad)
+    {
+        using var _ = SkUiTestHelpers.UseBundledFont();
+        var (page, root, tabs, listOffset) = PageWithTabs(core);
+        foreach (var point in new[] { new Point(150, 5), new Point(150, 150) })
+        {
+            Assert.True(root.Router.TakesWheel(point, -30, 0, isTrackpad));
+            Assert.True(root.Touch(new SkUiTouchEvent(0, SkUiTouchAction.Wheel, point, WheelDeltaX: -30) { IsTrackpadScroll = isTrackpad }));
+        }
+        var (panes, strip) = tabs();
+        Assert.Equal(30, panes, 3);
+        Assert.True(strip >= 30, $"strip at {strip}"); // it may follow the panes
+        Assert.Equal(0, listOffset());
+        Assert.Equal(0, page.ScrollY);
+    }
+
     [Fact]
     public void AListThatDoesNotScrollDoesNotTakeTheWheel()
     {

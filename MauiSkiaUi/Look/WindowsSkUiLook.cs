@@ -232,8 +232,11 @@ public class WindowsSkUiLook : DefaultSkUiLook
     public override SkUiCalendarTodayStyle CalendarTodayStyle => SkUiCalendarTodayStyle.Filled;
 
     /// <inheritdoc />
-    /// <remarks>The selection is a ring (<see cref="DrawCalendarCellCore"/>), so the number keeps the days' color.</remarks>
+    /// <remarks>The selection is a ring (<see cref="DrawCalendarCellCore"/>), so the number keeps its color: the days' own, or the one on today's fill.</remarks>
     public override SKColor CalendarSelectedTextColor(SKColor selection, SKColor baseColor, SKColor text) => text;
+
+    /// <inheritdoc />
+    internal override bool CalendarSelectionIsOutline => true;
 
     /// <inheritdoc />
     public override double CalendarRowHeight => 40;

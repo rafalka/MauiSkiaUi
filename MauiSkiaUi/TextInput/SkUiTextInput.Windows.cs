@@ -455,6 +455,24 @@ internal sealed partial class SkUiWindowsTextInput : ISkUiTextInputProxy
             _handledKeys.Add(args.Key);
             args.Handled = true;
         }
+        else if (key == SkUiKey.Tab && modifiers == SkUiKeyModifiers.Shift)
+        {
+            SkipContainerOnce();
+        }
+    }
+
+    /// <summary>
+    /// Shift+Tab leaves the surface. The box is inside the container, a tab stop of its own, so WinUI would stop there first: the field
+    /// would still look focused, but typing would be lost, until a second Shift+Tab. WinUI moves focus once this key event has bubbled;
+    /// the container is a stop again after that.
+    /// </summary>
+    private void SkipContainerOnce()
+    {
+        if (!_container.IsTabStop)
+            return;
+        _container.IsTabStop = false;
+        // Focus may have had nowhere else to go: the field needs the container then, also with accessibility off.
+        _container.DispatcherQueue.TryEnqueue(() => _container.IsTabStop = HasFocus || _container.Accessibility is not null);
     }
 
     private void OnBoxKeyUp(object sender, KeyRoutedEventArgs args)

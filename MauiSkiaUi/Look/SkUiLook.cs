@@ -1513,8 +1513,14 @@ public partial class SkUiLook
     /// </summary>
     public virtual SKColor CalendarSelectedTextColor(SKColor selection, SKColor baseColor, SKColor text) => CalendarContrast(selection);
 
+    /// <summary>
+    /// Whether a selected day is only outlined (default <c>false</c>: filled). What is under its number is then the cell's own
+    /// background or today's fill, so today's number keeps its color while selected; a selected month or year is filled either way.
+    /// </summary>
+    internal virtual bool CalendarSelectionIsOutline => false;
+
     /// <summary>White or near black (#1C1C1E), whichever reads on <paramref name="fill"/>.</summary>
-    protected static SKColor CalendarContrast(SKColor fill) =>
+    protected internal static SKColor CalendarContrast(SKColor fill) =>
         0.299 * fill.Red + 0.587 * fill.Green + 0.114 * fill.Blue > 0.62 * 255 ? new SKColor(0x1C, 0x1C, 0x1E) : SKColors.White;
 
     /// <summary>Optional calendar cell painter; when set, replaces <see cref="DrawCalendarCellCore"/>.</summary>

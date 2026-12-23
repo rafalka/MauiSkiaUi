@@ -1911,7 +1911,7 @@ internal sealed class SkUiCalendarModel(ISkUiCalendarHost host)
     /// <summary>The colors of one drawing, resolved from the settings and the color scheme (dimmed when disabled).</summary>
     private readonly record struct Palette(SKColor Text, SKColor Adjacent, SKColor Disabled, SKColor Weekend, SKColor DayName, SKColor Header,
         SKColor Selection, SKColor SelectedText, SKColor Range, SKColor RangeText, SKColor Today, SKColor TodayText, SKColor Button,
-        SKColor ButtonBackground, SKColor Focus, SKColor TodayDayName, SKColor ButtonBorder);
+        SKColor ButtonBackground, SKColor Focus, SKColor TodayDayName, SKColor ButtonBorder, SKColor SelectedToday, SKColor SelectedPeriod);
 
     private Palette ResolvePalette(bool enabled, SkUiLook look)
     {
@@ -1930,13 +1930,20 @@ internal sealed class SkUiCalendarModel(ISkUiCalendarHost host)
             SkUiCalendarTodayStyle.Text => today,
             _ => text
         };
+        // An outlined selection (Windows) leaves today's fill under today's number, but a selected month or year is filled. A color of
+        // the app's own, or of its look's, stays.
+        var outlined = SelectedTextColor is null && look.CalendarSelectionIsOutline && selectedText == Sk(text, enabled);
+        var selectedToday = outlined && TodayStyle == SkUiCalendarTodayStyle.Filled ? Sk(todayText, enabled) : selectedText;
+        // On a pale tint of the app's the text color reads.
+        var selectedPeriod = outlined && fill.Alpha >= 128 ? Tint(SkUiLook.CalendarContrast(fill), enabled) : selectedText;
         return new Palette(
             Sk(text, enabled), Sk(AdjacentDayTextColor ?? scheme.Muted, enabled), Sk(DisabledDayTextColor ?? scheme.Disabled, enabled),
             Sk(WeekendTextColor ?? text, enabled), Sk(DayNameTextColor ?? scheme.Muted, enabled), Sk(HeaderTextColor ?? text, enabled),
             Tint(fill, enabled), selectedText, RangeColor is { } range ? Sk(range, enabled) : Sk(selection, enabled, RangeAlpha),
             Sk(RangeTextColor ?? text, enabled), Sk(today, enabled), Sk(todayText, enabled), Sk(NavigationButtonColor ?? scheme.Accent, enabled),
             Sk(NavigationButtonBackgroundColor ?? Colors.Transparent, enabled), Sk(scheme.DefaultForeground, true),
-            Sk(TodayDayNameTextColor ?? today, enabled), Sk(NavigationButtonBorderColor ?? Colors.Transparent, enabled));
+            Sk(TodayDayNameTextColor ?? today, enabled), Sk(NavigationButtonBorderColor ?? Colors.Transparent, enabled),
+            selectedToday, selectedPeriod);
     }
 
     /// <summary>The range band's alpha share of the selection color when <c>RangeColor</c> is not set.</summary>
@@ -2259,7 +2266,7 @@ internal sealed class SkUiCalendarModel(ISkUiCalendarHost host)
                     _pressed is { Part: SkUiCalendarPart.Cell } pressed && pressed.Date == day, dayEnabled && enabled,
                     palette.Selection, palette.Range, palette.Today,
                     style?.BackgroundColor is { } background ? Sk(background, enabled) : SKColors.Transparent, palette.Focus));
-                var color = selected ? palette.SelectedText
+                var color = selected ? isToday ? palette.SelectedToday : palette.SelectedText
                     : !dayEnabled ? palette.Disabled
                     : adjacent && part == SkUiCalendarRangePart.Middle ? palette.RangeText
                     : adjacent ? palette.Adjacent
@@ -2578,7 +2585,7 @@ internal sealed class SkUiCalendarModel(ISkUiCalendarHost host)
                 false, false, isToday && TodayStyle != SkUiCalendarTodayStyle.Text, TodayStyle, index == focusIndex,
                 _pressed is { Part: SkUiCalendarPart.Cell } pressed && pressed.Index == index && mode == _mode, cellEnabled && enabled,
                 palette.Selection, palette.Range, palette.Today, SKColors.Transparent, palette.Focus));
-            var color = selected ? palette.SelectedText
+            var color = selected ? palette.SelectedPeriod
                 : !cellEnabled ? palette.Disabled
                 : adjacent ? palette.Adjacent
                 : isToday ? palette.TodayText

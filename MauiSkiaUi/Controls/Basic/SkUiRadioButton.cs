@@ -18,7 +18,7 @@ namespace MauiSkiaUi;
 /// </para>
 /// </summary>
 [ContentProperty(nameof(Content))]
-public class SkUiRadioButton : SkUiToggleControl, ISkUiFontElement, ISkUiTemplatedContent, ISkUiPadded, ISkUiRadioButton, ISkUiKeyHandler
+public class SkUiRadioButton : SkUiToggleControl, ISkUiFontElement, ISkUiTemplatedContent, ISkUiPadded, ISkUiFocusGroupMember, ISkUiKeyHandler
 {
     /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
     [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]
@@ -440,7 +440,9 @@ public class SkUiRadioButton : SkUiToggleControl, ISkUiFontElement, ISkUiTemplat
     /// <summary>A change made by the group (exclusion, selected value): written back like a user change.</summary>
     internal void SetCheckedByGroup(bool value) => CommitState(SkUiCheckStates.FromIsChecked(value));
 
-    SkUiRadioGroupKey? ISkUiRadioButton.RadioGroup => SkUiRadioGroups.KeyOf(this);
+    SkUiFocusGroupKey? ISkUiFocusGroupMember.FocusGroup => SkUiRadioGroups.KeyOf(this);
+
+    bool ISkUiFocusGroupMember.IsChosen => IsChecked;
 
     /// <summary>The arrow keys move the focus inside the group and check the radio button reached.</summary>
     bool ISkUiKeyHandler.OnKeyDown(in SkUiKeyEvent key) => SkUiSemantics.RootOf(this)?.FocusManager.MoveInRadioGroup(this, key, IsRightToLeft) == true;

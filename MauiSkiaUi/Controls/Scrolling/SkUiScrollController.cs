@@ -629,6 +629,13 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
     /// </summary>
     internal bool KeepsDrags { get; set; }
 
+    /// <summary>
+    /// Whether a vertical step of a mouse wheel scrolls a horizontal-only scroller (default <c>true</c>: a row of cards). A tab view's
+    /// do not take it: the page around them scrolls, also with the pointer over the tabs. Shift + wheel, a tilt wheel and a trackpad
+    /// swipe across still scroll them.
+    /// </summary>
+    internal bool TakesWheelAcross { get; set; } = true;
+
     /// <summary>Steps of the owner's own for the keyboard and screen readers (a carousel's items); <c>null</c>: lines and pages.</summary>
     public ISkUiScrollStepper? Stepper { get; set; }
 
@@ -691,7 +698,7 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
     /// <summary>
     /// A wheel or trackpad delta (positive towards the start of each axis). Each axis this scroller can move that way
     /// is used up; the rest is returned for outer scrollers. A vertical-only delta of a mouse wheel scrolls a
-    /// horizontal-only scroller horizontally; one of a trackpad does not.
+    /// horizontal-only scroller horizontally (<see cref="TakesWheelAcross"/>); one of a trackpad does not.
     /// </summary>
     public Point Wheel(double deltaX, double deltaY, bool isTrackpad = false)
     {
@@ -782,7 +789,7 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
     {
         if (Orientation == ScrollOrientation.Neither || !IsUserScrollEnabled || (deltaX == 0 && deltaY == 0))
             return default;
-        var mapped = !isTrackpad && Horizontal && !Vertical && deltaX == 0;
+        var mapped = TakesWheelAcross && !isTrackpad && Horizontal && !Vertical && deltaX == 0;
         var dx = mapped ? -deltaY : Horizontal ? -deltaX : 0;
         var dy = Vertical ? -deltaY : 0;
         return (mapped, dx, dy, dx != 0 && CanScroll(dx, 0), dy != 0 && CanScroll(0, dy));
