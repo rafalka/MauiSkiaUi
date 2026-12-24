@@ -420,7 +420,7 @@ internal static class SkUiCalendarGrid
         {
             SkUiCalendarDayNameFormat.Abbreviated => names.GetAbbreviatedDayName(day),
             SkUiCalendarDayNameFormat.FirstLetter => FirstLetter(names.GetShortestDayName(day)),
-            _ => names.GetShortestDayName(day)
+            _ => OperatingSystem.IsWindows() ? SkUiWindowsDayNames.Shortest(day, culture) : names.GetShortestDayName(day)
         };
     }
 
