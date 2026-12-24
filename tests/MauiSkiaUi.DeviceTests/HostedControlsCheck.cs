@@ -1,4 +1,7 @@
 using MauiSkiaUi.LeakTests;
+#if IOS || MACCATALYST
+using MauiSkiaUi.Surfaces;
+#endif
 
 namespace MauiSkiaUi.DeviceTests;
 
@@ -10,7 +13,7 @@ namespace MauiSkiaUi.DeviceTests;
 /// Steps: first layout, instant scrolls of both scrollers, an animated scroll (snapshots on Android / Windows, live on
 /// Apple) and the restore after it, a focused Entry staying live while scrolling, expanding and collapsing, replacing
 /// a hosted control, and resizing a clipping ancestor and the scroller without an offset change. On Apple also that a wheel, a
-/// trackpad scroll and a pinch over each native view reach the drawn tree's recognizers. What it cannot see
+/// trackpad scroll and a pinch over each native view reach the drawn tree's recognizers, on a GPU and a software surface. What it cannot see
 /// (the soft keyboard, IME composition, touch nesting in a WebView)
 /// is on the manual checklist in docs/design/Testing.md. The comparison is
 /// <see cref="SkUiMauiContentView.FindNativePlacementMismatch"/> (shared with the overlay demo page); its tolerance can
@@ -45,14 +48,21 @@ internal static class HostedControlsCheck
                         problems.Add($"{step}: {name} {mismatch}");
             }
 
+#if IOS || MACCATALYST
+            void CheckPointerInput(string step)
+            {
+                steps++;
+                foreach (var (name, host) in form.Hosts)
+                    if (FindPointerInputGap(form.Root, host) is { } gap)
+                        problems.Add($"{step}: {name} {gap}");
+                if (FindGateProblem(form.Root) is { } gate)
+                    problems.Add($"{step}: {gate}");
+            }
+#endif
+
             Check("first layout");
 #if IOS || MACCATALYST
-            foreach (var (name, host) in form.Hosts)
-                if (FindPointerInputGap(form.Root, host) is { } gap)
-                    problems.Add($"pointer input: {name} {gap}");
-            if (HeldTouchBlocksPointerInput(form.Root))
-                problems.Add("pointer input: the wheel, trackpad and pinch recognizers wait while a touch is held on the surface");
-            steps++;
+            CheckPointerInput("pointer input");
 #endif
             if (!form.InExpander.IsNativeHidden)
                 problems.Add("first layout: the collapsed expander's Entry is not hidden");
@@ -175,6 +185,21 @@ internal static class HostedControlsCheck
             form.Scroll.HeightRequest = 30;
             await Task.Delay(300);
             Check("scroller resized");
+
+#if IOS || MACCATALYST
+            // A software surface has the same container but recognizers of its own.
+            page = null;
+            await navigation.PopAsync(animated: false);
+            form = new Form();
+            form.Root.HwAccelerated = false;
+            page = new ContentPage { Title = "Hosted controls", BackgroundColor = Colors.White, Content = form.Root };
+            await navigation.PushAsync(page, animated: false);
+            await Task.Delay(600);
+            if (form.Root.Handler?.PlatformView is not UIKit.UIView software || software.Subviews.Any(view => view is SkUiMetalView))
+                problems.Add("software surface: the page has none");
+            Check("software surface");
+            CheckPointerInput("software surface, pointer input");
+#endif
         }
         catch (Exception exception)
         {
@@ -218,13 +243,21 @@ internal static class HostedControlsCheck
     }
 
     /// <summary>
-    /// Whether a recognizer of the surface (its gesture gate, undecided while a button or finger is held) makes the drawn tree's own
-    /// mouse and trackpad recognizers wait for it, as it does a native scroller around the surface.
+    /// Whether the surface's gesture gates (undecided while a button or finger is held) make the drawn tree's own mouse and trackpad
+    /// recognizers wait for them, as they do a native scroller around the surface.
     /// </summary>
-    private static bool HeldTouchBlocksPointerInput(SkUiView root) =>
-        root.Handler?.PlatformView is UIKit.UIView container
-        && container.Subviews.SelectMany(view => view.GestureRecognizers ?? []).Any(gate => gate.Delegate is UIKit.UIGestureRecognizerDelegate rule
-            && (container.GestureRecognizers ?? []).Any(input => rule.ShouldBeRequiredToFailBy(gate, input)));
+    private static string? FindGateProblem(SkUiView root)
+    {
+        if (root.Handler?.PlatformView is not UIKit.UIView container)
+            return "the surface has no native view";
+        var gates = container.Subviews.SelectMany(view => view.GestureRecognizers ?? []).OfType<SkUiNativeGestureGate>().ToList();
+        if (gates.Count == 0)
+            return "the surface has no gesture gate, nothing was checked";
+        return gates.Any(gate => gate.Delegate is UIKit.UIGestureRecognizerDelegate rule
+            && (container.GestureRecognizers ?? []).Any(input => rule.ShouldBeRequiredToFailBy(gate, input)))
+            ? "the wheel, trackpad and pinch recognizers wait while a touch is held on the surface"
+            : null;
+    }
 #endif
 
     /// <summary>
