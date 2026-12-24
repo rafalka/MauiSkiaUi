@@ -107,6 +107,9 @@ internal sealed class SkUiWheelsView : SkUiContentView
     // The font size that draws, without auto scaling, as large as the style's does with its own; and the text size it was read at.
     private double _drawnFontSize;
     private int _textVersion;
+    private double _lookScale;
+    // The widths the items were last fitted to: new ones fit them again.
+    private double[]? _fittedWidths;
     private readonly ISkUiColumnsRules? _rules;
     private readonly int[] _start;
     private SkUiTypeAhead _typeAhead;
@@ -173,7 +176,7 @@ internal sealed class SkUiWheelsView : SkUiContentView
             InputTransparent = true
         };
         grid.Children.Add(band);
-        // Measured once a text size: the texts do not change for the wheels' lifetime (new texts build new wheels).
+        // Measured once a text size (RefreshColumnWidths): the texts do not change for the wheels' lifetime (new texts build new wheels).
         _columnWidths = ColumnWidths();
         var widthOf = _columnWidths;
         _wheels = new WheelView[texts.Length];
@@ -276,8 +279,9 @@ internal sealed class SkUiWheelsView : SkUiContentView
         var widths = new double[_texts.Length];
         var layout = new SkUiTextLayout();
         _textVersion = SkUiFontScaling.Version;
+        _lookScale = SkUiLook.Current.FontScale;
         var fontSize = SkUiFontScaling.ScaleFontSize(_style.FontSize, _style.FontAutoScalingEnabled);
-        _drawnFontSize = fontSize / SkUiLook.Current.FontScale;
+        _drawnFontSize = fontSize / _lookScale;
         var textStyle = new SkUiTextStyle(SkUiTypefaces.Resolve(_style.FontFamily, _style.FontAttributes), fontSize, LineBreakMode.NoWrap,
             CharacterSpacing: _style.CharacterSpacing, FontAttributes: _style.FontAttributes);
         for (var column = 0; column < widths.Length; column++)
@@ -298,6 +302,17 @@ internal sealed class SkUiWheelsView : SkUiContentView
         }
         layout.Release();
         return widths;
+    }
+
+    /// <summary>
+    /// Measures the texts again when the system's text size changed while the wheels show, or the look's (the subtree's, once the
+    /// wheels joined it). Both what asks for the width and what divides it start here, so they go by the same widths.
+    /// </summary>
+    private void RefreshColumnWidths()
+    {
+        // Exact: any other scale is another size.
+        if (_textVersion != SkUiFontScaling.Version || _lookScale != SkUiLook.Current.FontScale)
+            _columnWidths = ColumnWidths();
     }
 
     /// <summary>The least room beside a text in wheels too narrow for <see cref="TextPadding"/>.</summary>
@@ -323,10 +338,7 @@ internal sealed class SkUiWheelsView : SkUiContentView
     {
         if (_columnWidths.Length == 0 || Array.Exists(_widths, set => set >= 0) || Array.Exists(_parts, part => part.ItemTemplate is not null))
             return;
-        // The system's text size (or the look's) changed while the wheels show.
-        var resized = _textVersion != SkUiFontScaling.Version;
-        if (resized)
-            _columnWidths = ColumnWidths();
+        RefreshColumnWidths();
         var count = _columnWidths.Length;
         var texts = 0d;
         foreach (var column in _columnWidths)
@@ -338,8 +350,9 @@ internal sealed class SkUiWheelsView : SkUiContentView
         if (double.IsFinite(available) && texts > 0 && available - 2 * count * MinimumTextPadding < texts)
             scale = Math.Clamp((available - 2 * count * MinimumTextPadding - count) / texts, MinimumTextScale, 1);
         // Exact: the same width gives the same numbers.
-        if (!resized && padding == _textPadding && scale == _textScale)
+        if (ReferenceEquals(_fittedWidths, _columnWidths) && padding == _textPadding && scale == _textScale)
             return;
+        _fittedWidths = _columnWidths;
         (_textPadding, _textScale) = (padding, scale);
         for (var column = 0; column < count; column++)
             _grid.ColumnDefinitions[column].Width =
@@ -392,7 +405,11 @@ internal sealed class SkUiWheelsView : SkUiContentView
     public IReadOnlyList<bool>? StatesOf(int column) => _states[column];
 
     /// <summary>The width the wheels want: their texts' (or set) widths and the room beside them.</summary>
-    public double PreferredWidth() => SkUiLook.Current.PopupItemPadding.Left + _columnWidths.Sum();
+    public double PreferredWidth()
+    {
+        RefreshColumnWidths();
+        return SkUiLook.Current.PopupItemPadding.Left + _columnWidths.Sum();
+    }
 
     /// <summary>The height the wheels want at <paramref name="width"/>: their rows and the tallest header.</summary>
     public double PreferredHeight(double width)

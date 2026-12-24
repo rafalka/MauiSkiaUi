@@ -80,10 +80,10 @@ public sealed class WheelsViewTests : IDisposable
     }
 
     /// <summary>The width of the label's text on one line, with its padding.</summary>
-    private static double NaturalWidth(SkUiLabel label) => ((IView)new SkUiLabel
+    private static double NaturalWidth(SkUiLabel label, SkUiLook? look = null) => ((IView)new SkUiLabel
     {
         Text = label.Text, FontFamily = label.FontFamily, FontSize = label.FontSize, FontAutoScalingEnabled = label.FontAutoScalingEnabled,
-        CharacterSpacing = label.CharacterSpacing, Padding = label.Padding
+        CharacterSpacing = label.CharacterSpacing, Padding = label.Padding, Look = look
     }).Measure(double.PositiveInfinity, double.PositiveInfinity).Width;
 
     /// <summary>
@@ -174,6 +174,79 @@ public sealed class WheelsViewTests : IDisposable
         {
             SkUiFontScaling.SystemScaleForTests = null;
         }
+    }
+
+    /// <summary>
+    /// Inline wheels ask for their width before the wheels are measured: with room for the new text size they take it, whole, as new
+    /// wheels at that size do.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void InlineWheelsWithRoomShowTheNewTextSizeWhole(bool fill)
+    {
+        using var _ = SkUiTestHelpers.UseBundledFont();
+        try
+        {
+            var (stack, wheels) = Inline(fill);
+            SkUiTestHelpers.Arrange(stack, 900, 600);
+            SkUiFontScaling.SystemScaleForTests = size => size * 2;
+            // As a live surface does.
+            SkUiRenderInvalidation.MarkLookChanged(stack);
+            ((IView)stack).InvalidateMeasure();
+            SkUiTestHelpers.Arrange(stack, 900, 600);
+
+            var (freshStack, fresh) = Inline(fill);
+            SkUiTestHelpers.Arrange(freshStack, 900, 600);
+            Assert.Equal(fresh.Width, wheels.Width);
+            AssertWhole(wheels);
+            AssertWhole(fresh);
+        }
+        finally
+        {
+            SkUiFontScaling.SystemScaleForTests = null;
+        }
+    }
+
+    /// <summary>A subtree's look may have a text scale of its own: the wheels in it are fitted at that one, also when it changes.</summary>
+    [Fact]
+    public void WheelsUseTheTextScaleOfTheirTreesLook()
+    {
+        using var _ = SkUiTestHelpers.UseBundledFont();
+        var (stack, wheels) = Inline(fill: false);
+        SkUiTestHelpers.Arrange(stack, 900, 600);
+        var appWidth = wheels.Width;
+
+        stack.Look = new DefaultSkUiLook { FontScale = 2 };
+        SkUiTestHelpers.Arrange(stack, 900, 600);
+        Assert.True(wheels.Width > appWidth * 1.3, $"{wheels.Width} after {appWidth}");
+        AssertWhole(wheels, stack.Look);
+
+        SkUiTestHelpers.Arrange(stack, 260, 600);
+        Assert.All(Labels(wheels), label =>
+            Assert.True(NaturalWidth(label, stack.Look) <= label.Width + 0.01, $"\"{label.Text}\" needs {NaturalWidth(label, stack.Look)} DIPs and has {label.Width}"));
+    }
+
+    private static (SkUiVerticalStackLayout Stack, SkUiPickerWheels Wheels) Inline(bool fill)
+    {
+        var wheels = new SkUiPickerWheels { FontFamily = SkUiTestHelpers.BundledFontFamily, FontSize = 16 };
+        foreach (var texts in new[] { Days, Months, Years })
+            wheels.AddColumn(new SkUiPickerColumn { ItemsSource = texts, SelectedIndex = 1 });
+        if (!fill)
+            wheels.HorizontalOptions = LayoutOptions.Center;
+        return (new SkUiVerticalStackLayout { Children = { wheels } }, wheels);
+    }
+
+    /// <summary>The texts are the style's size, with their full room.</summary>
+    private static void AssertWhole(SkUiPickerWheels wheels, SkUiLook? look = null)
+    {
+        var labels = Labels(wheels);
+        Assert.NotEmpty(labels);
+        Assert.All(labels, label =>
+        {
+            Assert.Equal((16d, true, new Thickness(SkUiWheelsView.TextPadding, 0)), (label.FontSize, label.FontAutoScalingEnabled, label.Padding));
+            Assert.True(NaturalWidth(label, look) <= label.Width + 0.01, $"\"{label.Text}\" needs {NaturalWidth(label, look)} DIPs and has {label.Width}");
+        });
     }
 
     /// <summary>About Android 14's curve at 200 %: twice the size up to 12, less and less above.</summary>

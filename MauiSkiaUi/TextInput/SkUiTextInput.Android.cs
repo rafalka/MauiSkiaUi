@@ -88,12 +88,17 @@ internal sealed class SkUiAndroidTextInput(SkUiOverlayContainer container) : ISk
     #region The soft keyboard's place
 
     private KeyboardWatcher? _keyboardWatcher;
+    // What the last layout found: the keyboard's top in window pixels (-1: no keyboard) and its height; and the surface's place then.
+    private int _keyboardTop = -1;
+    private int _keyboardHeight;
+    private int _surfaceTop;
 
     /// <summary>
     /// While a field is attached, tells the focus manager where the soft keyboard begins in the surface
     /// (<see cref="SkUiFocusManager.SetCoveringKeyboardTop"/>): the window's soft input mode keeps the field itself in view, but
     /// adjust-pan (MAUI's default) leaves what lies below it under the keyboard. Every layout asks again: with adjust-pan the
-    /// keyboard changes no view's size or insets, but Android lays the window out when it comes and goes.
+    /// keyboard changes no view's size or insets, but Android lays the window out when it comes and goes. The pan itself moves the
+    /// surface in the window without a layout, so while the keyboard is up every drawn frame looks whether it moved.
     /// </summary>
     private void WatchKeyboard()
     {
@@ -101,6 +106,7 @@ internal sealed class SkUiAndroidTextInput(SkUiOverlayContainer container) : ISk
         {
             _keyboardWatcher = new KeyboardWatcher(this);
             observer.AddOnGlobalLayoutListener(_keyboardWatcher);
+            observer.AddOnPreDrawListener(_keyboardWatcher);
         }
         UpdateKeyboardTop();
     }
@@ -112,30 +118,56 @@ internal sealed class SkUiAndroidTextInput(SkUiOverlayContainer container) : ISk
             _keyboardWatcher = null;
             // A view's observer moves its listeners to the window's when the view is attached: the one it has now holds them.
             if (container.ViewTreeObserver is { IsAlive: true } observer)
+            {
                 observer.RemoveOnGlobalLayoutListener(watcher);
+                observer.RemoveOnPreDrawListener(watcher);
+            }
         }
+        _keyboardTop = -1;
         container.KeyboardFocus?.SetCoveringKeyboardTop(double.PositiveInfinity);
     }
 
+    /// <summary>The window was laid out: where its keyboard is now.</summary>
     private void UpdateKeyboardTop()
     {
-        if (container.KeyboardFocus is not { } focus)
-            return;
-        var top = double.PositiveInfinity;
+        _keyboardTop = -1;
         // AndroidX's insets: before Android 11 the platform has none for the keyboard, and theirs know it with adjust-pan too.
         if (Client is not null && container.RootView is { } window && ViewCompat.GetRootWindowInsets(container) is { } insets
             && insets.GetInsets(WindowInsetsCompat.Type.Ime()) is { Bottom: > 0 and var height })
         {
-            var density = container.Resources?.DisplayMetrics?.Density ?? 1;
+            _keyboardTop = window.Height - height;
+            _keyboardHeight = height;
             container.GetLocationInWindow(_location);
-            top = SkUiFocusManager.KeyboardTopInSurface((window.Height - height - _location[1]) / (double)density, height / (double)density,
-                container.Height / (double)density);
+            _surfaceTop = _location[1];
         }
-        focus.SetCoveringKeyboardTop(top);
+        ReportKeyboardTop();
+    }
+
+    /// <summary>A frame is drawn: the window's pan may have moved the surface since the last one.</summary>
+    private void FollowPan()
+    {
+        if (_keyboardTop < 0)
+            return;
+        container.GetLocationInWindow(_location);
+        if (_location[1] == _surfaceTop)
+            return;
+        _surfaceTop = _location[1];
+        ReportKeyboardTop();
+        // Android moves the pan on after this call: one more frame sees where its last step went.
+        container.PostInvalidateOnAnimation();
+    }
+
+    private void ReportKeyboardTop()
+    {
+        double density = container.Resources?.DisplayMetrics?.Density ?? 1;
+        container.KeyboardFocus?.SetCoveringKeyboardTop(_keyboardTop < 0
+            ? double.PositiveInfinity
+            : SkUiFocusManager.KeyboardTopInSurface((_keyboardTop - _surfaceTop) / density, _keyboardHeight / density, container.Height / density));
     }
 
     /// <summary>Weak: the window's observer keeps its listeners, and must not keep a surface that left without letting its field go.</summary>
-    private sealed class KeyboardWatcher(SkUiAndroidTextInput input) : Java.Lang.Object, ViewTreeObserver.IOnGlobalLayoutListener
+    private sealed class KeyboardWatcher(SkUiAndroidTextInput input) : Java.Lang.Object, ViewTreeObserver.IOnGlobalLayoutListener,
+        ViewTreeObserver.IOnPreDrawListener
     {
         private readonly WeakReference<SkUiAndroidTextInput> _input = new(input);
 
@@ -143,6 +175,13 @@ internal sealed class SkUiAndroidTextInput(SkUiOverlayContainer container) : ISk
         {
             if (_input.TryGetTarget(out var target) && ReferenceEquals(target._keyboardWatcher, this))
                 target.UpdateKeyboardTop();
+        }
+
+        public bool OnPreDraw()
+        {
+            if (_input.TryGetTarget(out var target) && ReferenceEquals(target._keyboardWatcher, this))
+                target.FollowPan();
+            return true;
         }
     }
 

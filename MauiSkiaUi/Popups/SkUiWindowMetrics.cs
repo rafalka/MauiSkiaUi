@@ -75,6 +75,27 @@ internal static class SkUiWindowMetrics
     /// </summary>
     public static Point SurfaceOrigin(SkUiView surfaceRoot) => SkUiDiagnostics.GetWindowOrigin(surfaceRoot) ?? Point.Zero;
 
+    /// <summary>
+    /// Where <paramref name="surfaceRoot"/> is laid out in its window, DIPs: <see cref="SurfaceOrigin"/> without the pan Android
+    /// moves a whole window by while its soft keyboard is up (adjust-pan). What the window's insets are measured against: a layout
+    /// made while the window is panned stays when it goes back.
+    /// </summary>
+    public static Point LayoutOrigin(SkUiView surfaceRoot)
+    {
+        var origin = SurfaceOrigin(surfaceRoot);
+#if ANDROID
+        if (surfaceRoot.Handler?.PlatformView is Android.Views.View { IsAttachedToWindow: true, RootView: { } root } view)
+        {
+            // The window's root is laid out at its origin: anywhere else is the pan.
+            var location = new int[2];
+            root.GetLocationInWindow(location);
+            var density = view.Resources?.DisplayMetrics?.Density ?? 1;
+            origin = new Point(origin.X - location[0] / density, origin.Y - location[1] / density);
+        }
+#endif
+        return origin;
+    }
+
     /// <summary>The safe area insets of the window <paramref name="surfaceRoot"/> is shown in (status bar, notch, home indicator), DIPs.</summary>
     public static Thickness SafeAreaInsets(SkUiView surfaceRoot)
     {

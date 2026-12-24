@@ -18,10 +18,13 @@ internal static class SkUiHaptics
 #if IOS || MACCATALYST
     private static UIKit.UISelectionFeedbackGenerator? _generator;
 #elif ANDROID
-    /// <summary>What a tick plays: the platform's tick until the device turned it down and played the fallback.</summary>
-    private static Android.Views.FeedbackConstants _tick = OperatingSystem.IsAndroidVersionAtLeast(34)
-        ? Android.Views.FeedbackConstants.SegmentFrequentTick
-        : Android.Views.FeedbackConstants.ClockTick;
+    /// <summary>What a tick can play, the best first: the platform's ticks, then the keyboard's tap.</summary>
+    private static readonly Android.Views.FeedbackConstants[] Ticks = OperatingSystem.IsAndroidVersionAtLeast(34)
+        ? [Android.Views.FeedbackConstants.SegmentFrequentTick, Android.Views.FeedbackConstants.ClockTick, Android.Views.FeedbackConstants.KeyboardTap]
+        : [Android.Views.FeedbackConstants.ClockTick, Android.Views.FeedbackConstants.KeyboardTap];
+
+    /// <summary>The first of <see cref="Ticks"/> not known to be turned down by the device.</summary>
+    private static int _tick;
 #endif
 
     /// <summary>Counts ticks instead of giving them (tests, per thread); <c>null</c>: the platform's.</summary>
@@ -59,14 +62,17 @@ internal static class SkUiHaptics
 
 #if ANDROID
     /// <summary>
-    /// Plays the tick. Some devices have no effect for it (a Galaxy S9 with Android 10) and say so; they play the keyboard's tap.
-    /// With the system's touch feedback off both are turned down, and the tick stays the first choice.
+    /// Plays the first of <see cref="Ticks"/> the device has an effect for: one without (a Galaxy S9 with Android 10 for
+    /// <c>ClockTick</c>) says so. With the system's touch feedback off all are turned down, and the first stays the first choice.
     /// </summary>
     private static void Tick(Android.Views.View view)
     {
-        const Android.Views.FeedbackConstants fallback = Android.Views.FeedbackConstants.KeyboardTap;
-        if (!view.PerformHapticFeedback(_tick) && _tick != fallback && view.PerformHapticFeedback(fallback))
-            _tick = fallback;
+        for (var index = _tick; index < Ticks.Length; index++)
+            if (view.PerformHapticFeedback(Ticks[index]))
+            {
+                _tick = index;
+                return;
+            }
     }
 #endif
 
