@@ -9,7 +9,8 @@ namespace MauiSkiaUi.DeviceTests;
 /// says it is: its frame, its visible part (scroll viewports) and whether it shows (snapshots, collapsed content).
 /// Steps: first layout, instant scrolls of both scrollers, an animated scroll (snapshots on Android / Windows, live on
 /// Apple) and the restore after it, a focused Entry staying live while scrolling, expanding and collapsing, replacing
-/// a hosted control, and resizing a clipping ancestor and the scroller without an offset change. What it cannot see
+/// a hosted control, and resizing a clipping ancestor and the scroller without an offset change. On Apple also that a wheel, a
+/// trackpad scroll and a pinch over each native view reach the drawn tree's recognizers. What it cannot see
 /// (the soft keyboard, IME composition, touch nesting in a WebView)
 /// is on the manual checklist in docs/design/Testing.md. The comparison is
 /// <see cref="SkUiMauiContentView.FindNativePlacementMismatch"/> (shared with the overlay demo page); its tolerance can
@@ -45,6 +46,14 @@ internal static class HostedControlsCheck
             }
 
             Check("first layout");
+#if IOS || MACCATALYST
+            foreach (var (name, host) in form.Hosts)
+                if (FindPointerInputGap(form.Root, host) is { } gap)
+                    problems.Add($"pointer input: {name} {gap}");
+            if (HeldTouchBlocksPointerInput(form.Root))
+                problems.Add("pointer input: the wheel, trackpad and pinch recognizers wait while a touch is held on the surface");
+            steps++;
+#endif
             if (!form.InExpander.IsNativeHidden)
                 problems.Add("first layout: the collapsed expander's Entry is not hidden");
 
@@ -182,6 +191,41 @@ internal static class HostedControlsCheck
             problems.Count == 0 ? $"{steps} steps: native frames, clips and visibility match the drawn tree ({platform})" : string.Join(" · ", problems.Distinct().Take(8)),
             watch.Elapsed.TotalSeconds);
     }
+
+#if IOS || MACCATALYST
+    /// <summary>
+    /// What of the drawn tree's mouse and trackpad input UIKit would not offer with the pointer over a hosted native view: it asks the
+    /// recognizers of the view under the pointer and of the views around it, so those of the drawn tree must be on one around both.
+    /// </summary>
+    private static string? FindPointerInputGap(SkUiView root, SkUiMauiContentView host)
+    {
+        if (host.Content?.Handler?.PlatformView is not UIKit.UIView native || root.Handler?.PlatformView is not UIKit.UIView container)
+            return "has no native view";
+        UIKit.UIScrollTypeMask scrolls = default;
+        var pinches = false;
+        for (var view = native.Superview; view is not null; view = view.Superview)
+        {
+            foreach (var recognizer in view.GestureRecognizers ?? [])
+            {
+                if (recognizer is UIKit.UIPanGestureRecognizer pan)
+                    scrolls |= pan.AllowedScrollTypesMask;
+                pinches |= recognizer is UIKit.UIPinchGestureRecognizer;
+            }
+            if (ReferenceEquals(view, container))
+                return scrolls == UIKit.UIScrollTypeMask.All && pinches ? null : $"keeps the drawn tree from hearing of it (scrolls: {scrolls}, pinches: {pinches})";
+        }
+        return "is not in the surface's container";
+    }
+
+    /// <summary>
+    /// Whether a recognizer of the surface (its gesture gate, undecided while a button or finger is held) makes the drawn tree's own
+    /// mouse and trackpad recognizers wait for it, as it does a native scroller around the surface.
+    /// </summary>
+    private static bool HeldTouchBlocksPointerInput(SkUiView root) =>
+        root.Handler?.PlatformView is UIKit.UIView container
+        && container.Subviews.SelectMany(view => view.GestureRecognizers ?? []).Any(gate => gate.Delegate is UIKit.UIGestureRecognizerDelegate rule
+            && (container.GestureRecognizers ?? []).Any(input => rule.ShouldBeRequiredToFailBy(gate, input)));
+#endif
 
     /// <summary>
     /// Runs <paramref name="check"/> at once (the scroll starts synchronously) and on every frame while

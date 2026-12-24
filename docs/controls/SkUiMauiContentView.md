@@ -20,6 +20,8 @@ The placeholder participates in SkiaUi measure/arrange. The wrapped control's pl
 
 **Drags that start on the native control** also reach the drawn scroll view around it. Once the drag is clearly a scroll (past the touch slop along the scroller's axis), the native touch is cancelled and the drawn list scrolls. Taps, text selection and cursor placement stay native. Controls that scroll their own content (WebView, Android Editor) keep their native scrolling. Implemented on Android and iOS / Mac Catalyst. On Windows it applies to touch and pen only; mouse drags keep text selection.
 
+**Mouse wheel and trackpad** over a native control scroll the drawn list around it on Windows and, since 1.22, on Mac Catalyst and iPad; there a trackpad pinch also reaches the drawn views around it. A control that scrolls its own content (a web view, a long `Editor`) keeps the wheel, on Mac Catalyst and iPad also at its end.
+
 **While scrolling** (`ScrollMode`):
 - **Auto** (default): snapshot on Android / Windows, live on iOS / Mac Catalyst.
 - **Snapshot:** while an ancestor scroller moves, the native view is hidden and a bitmap of it is drawn, so it moves exactly with the drawn content (even during render-thread flings while the UI thread is busy). It is restored `SnapshotRestoreDelay` after scrolling stops. A focused control stays live.

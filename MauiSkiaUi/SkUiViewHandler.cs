@@ -234,8 +234,7 @@ public sealed class SkUiViewHandler : ViewHandler<SkUiView, PlatformView>
         {
             _gpu = new SkUiMetalView
             {
-                TouchHandler = WeakTouchHandler(WeakSelf), NativeGestureState = WeakNativeGestureState(WeakSelf), NativeTapState = WeakNativeTapState(WeakSelf),
-                InputRenderer = WeakRenderer(WeakSelf)
+                TouchHandler = WeakTouchHandler(WeakSelf), NativeGestureState = WeakNativeGestureState(WeakSelf), NativeTapState = WeakNativeTapState(WeakSelf)
             };
             surfaceNative = _gpu;
         }
@@ -251,6 +250,8 @@ public sealed class SkUiViewHandler : ViewHandler<SkUiView, PlatformView>
 #elif IOS || MACCATALYST
         _container = new SkUiOverlayContainer();
         _container.AddSubview(surfaceNative);
+        // Weak: the views retain the recognizers natively.
+        SkUiMouseInput.AddTo(_container, surfaceNative, WeakRenderer(WeakSelf));
 #elif WINDOWS
         _container = new SkUiOverlayContainer { FlowDirection = Microsoft.UI.Xaml.FlowDirection.LeftToRight };
         _container.Children.Add(surfaceNative);
@@ -308,8 +309,6 @@ public sealed class SkUiViewHandler : ViewHandler<SkUiView, PlatformView>
         platformSurface.AddGestureRecognizer(_mauiGate);
         platformSurface.AddGestureRecognizer(_mauiTapGate);
         platformSurface.AddGestureRecognizer(_mauiDeliverer);
-        // Wheel, trackpad and right-click input (the Metal view has its own). Weak: the view retains the recognizers natively.
-        SkUiMouseInput.AddTo(platformSurface, WeakRenderer(WeakSelf));
         platformSurface.UserInteractionEnabled = true;
 #endif
 #if WINDOWS
@@ -859,7 +858,6 @@ public sealed class SkUiViewHandler : ViewHandler<SkUiView, PlatformView>
             _gpu.Surface.Renderer = null;
             _gpu.TouchHandler = null;
             _gpu.NativeGestureState = null;
-            _gpu.InputRenderer = null;
             // The view retains its tap gate natively, which would keep this handler rooted through the callback.
             _gpu.NativeTapState = null;
             _gpu.RemoveFromSuperview();

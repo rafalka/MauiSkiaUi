@@ -5,8 +5,9 @@ using UIKit;
 namespace MauiSkiaUi.Surfaces;
 
 /// <summary>
-/// The mouse and trackpad input UIKit reports through gesture recognizers rather than touches, over an Apple surface (the Metal view
-/// and the software surface): scrolling, a trackpad's pinch and the right click. None of them takes a finger's touch.
+/// The mouse and trackpad input UIKit reports through gesture recognizers rather than touches, over a drawn tree on Apple platforms
+/// (with the Metal view and with the software surface): scrolling, a trackpad's pinch and the right click. None of them takes a
+/// finger's touch.
 /// </summary>
 /// <remarks>
 /// A scroll and a pinch begin only when the drawn tree would use them at the pointer (a scroller there can still move that way, a zoom
@@ -16,19 +17,24 @@ namespace MauiSkiaUi.Surfaces;
 /// </remarks>
 internal static class SkUiMouseInput
 {
-    /// <summary>Adds the recognizers to a surface.</summary>
-    /// <param name="view">The surface; its points are the drawn tree's DIPs.</param>
+    /// <summary>Adds the recognizers and the right click.</summary>
+    /// <param name="container">
+    /// Holds the surface and the native views hosted over it; its points are the drawn tree's DIPs. Scrolling and pinching are heard
+    /// here, so also with the pointer over a hosted native view: on the surface, a sibling under them, they would not be. A native view
+    /// that scrolls its own content (a web view) has its recognizers further in and keeps the gesture.
+    /// </param>
+    /// <param name="surface">The surface: a right click on a hosted native view is that view's.</param>
     /// <param name="renderer">
-    /// Gets the input; <c>null</c> once disconnected. The view retains the recognizers, and so this callback, natively: it holds its
+    /// Gets the input; <c>null</c> once disconnected. The views retain the recognizers, and so this callback, natively: it holds its
     /// owner weakly.
     /// </param>
-    public static void AddTo(UIView view, Func<SkUiFrameRenderer?> renderer)
+    public static void AddTo(UIView container, UIView surface, Func<SkUiFrameRenderer?> renderer)
     {
-        view.AddGestureRecognizer(CreateScroll(UIScrollTypeMask.Discrete, renderer));
-        view.AddGestureRecognizer(CreateScroll(UIScrollTypeMask.Continuous, renderer));
-        view.AddGestureRecognizer(CreatePinch(renderer));
+        container.AddGestureRecognizer(CreateScroll(UIScrollTypeMask.Discrete, renderer));
+        container.AddGestureRecognizer(CreateScroll(UIScrollTypeMask.Continuous, renderer));
+        container.AddGestureRecognizer(CreatePinch(renderer));
 #if MACCATALYST
-        view.AddInteraction(new SecondaryClickInteraction(renderer));
+        surface.AddInteraction(new SecondaryClickInteraction(renderer));
 #endif
     }
 

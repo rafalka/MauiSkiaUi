@@ -37,9 +37,6 @@ internal sealed class SkUiMetalView : UIView
         MultipleTouchEnabled = true;
         ContentMode = UIViewContentMode.TopLeft;
         _surface = new SkUiMetalSurface(layer, this);
-        // Weak: the view retains the recognizers natively, and a strong callback would root this view (and its layer).
-        var weak = new WeakReference<SkUiMetalView>(this);
-        SkUiMouseInput.AddTo(this, () => weak.TryGetTarget(out var view) ? view.InputRenderer?.Invoke() : null);
         _gate = new SkUiNativeGestureGate();
         AddGestureRecognizer(_gate);
         _tapGate = new SkUiNativeGestureGate(taps: true);
@@ -68,9 +65,6 @@ internal sealed class SkUiMetalView : UIView
 
     /// <summary>UI thread: raw touches in DIPs; return value is ignored on Apple (UIKit keeps delivering).</summary>
     internal Func<SkUiTouchEvent, bool>? TouchHandler { get; set; }
-
-    /// <summary>UI thread: the renderer that gets the wheel, trackpad and right-click input (<see cref="SkUiMouseInput"/>); null once disconnected.</summary>
-    internal Func<SkUiFrameRenderer?>? InputRenderer { get; set; }
 
     public override void LayoutSubviews()
     {
@@ -387,7 +381,10 @@ internal sealed class SkUiNativeGestureGate : UIGestureRecognizer
                 // Only those that would cancel the surface's touches: one that does not (MAUI's HideSoftInputOnTapped
                 // recognizer) cannot break a drawn tap and keeps recognizing at once.
                 ? otherGestureRecognizer is UITapGestureRecognizer or UILongPressGestureRecognizer && otherGestureRecognizer.CancelsTouchesInView
-                : otherGestureRecognizer is UIPanGestureRecognizer or UIPinchGestureRecognizer or UISwipeGestureRecognizer or UIRotationGestureRecognizer);
+                // Not those that take no touches (the container's wheel, trackpad and pinch recognizers, SkUiMouseInput): they do not
+                // compete for one, and would wait as long as a button or finger is held.
+                : otherGestureRecognizer is UIPanGestureRecognizer or UIPinchGestureRecognizer or UISwipeGestureRecognizer or UIRotationGestureRecognizer
+                  && otherGestureRecognizer.AllowedTouchTypes.Length != 0);
 
         public override bool ShouldRecognizeSimultaneously(UIGestureRecognizer gestureRecognizer, UIGestureRecognizer otherGestureRecognizer) => true;
     }

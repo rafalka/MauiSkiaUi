@@ -41,6 +41,17 @@ public class WheelTakingTests
     }
 
     [Fact]
+    public void AListTakesTheWheelOverANativeViewInIt()
+    {
+        var native = new SkUiMauiContentView { HeightRequest = 40, Content = new Entry() };
+        var list = new SkUiScrollView { HeightRequest = 100, Content = new SkUiVerticalStackLayout { Children = { native, Box(300, 200) } } };
+        var root = new SkUiVerticalStackLayout { Children = { list } };
+        SkUiTestHelpers.Arrange(root, 300, 300);
+        Assert.True(AskThenDispatch(root, list, new Point(50, 20), 0, -30));
+        Assert.Equal(30, list.ScrollY);
+    }
+
+    [Fact]
     public void AListTakesTheWheelUntilItsEndThenLeavesIt()
     {
         var (root, list) = Surface();
