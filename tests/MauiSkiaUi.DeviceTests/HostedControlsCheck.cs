@@ -57,6 +57,10 @@ internal static class HostedControlsCheck
                         problems.Add($"{step}: {name} {gap}");
                 if (FindGateProblem(form.Root) is { } gate)
                     problems.Add($"{step}: {gate}");
+                // MAUI's recognizer for a PinchGestureRecognizer on the root is on the container and wins over another one there.
+                if (form.Root.Handler?.PlatformView is UIKit.UIView container
+                    && !container.Subviews.Any(view => (view.GestureRecognizers ?? []).Any(recognizer => recognizer is UIKit.UIPinchGestureRecognizer)))
+                    problems.Add($"{step}: the surface has no pinch recognizer of its own");
             }
 #endif
 
