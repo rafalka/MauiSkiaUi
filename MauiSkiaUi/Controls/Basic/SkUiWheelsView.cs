@@ -338,13 +338,13 @@ internal sealed class SkUiWheelsView : SkUiContentView
     {
         if (_columnWidths.Length == 0)
             return;
+        RefreshColumnWidths();
         if (Array.Exists(_widths, set => set >= 0) || Array.Exists(_parts, part => part.ItemTemplate is not null))
         {
             if (!ReferenceEquals(_fittedWidths, _columnWidths))
                 DivideWidth();
             return;
         }
-        RefreshColumnWidths();
         var count = _columnWidths.Length;
         var texts = 0d;
         foreach (var column in _columnWidths)

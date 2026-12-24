@@ -237,15 +237,51 @@ public sealed class WheelsViewTests : IDisposable
             var (stack, wheels) = Inline(fill: false);
             wheels.Columns[0].Width = 100;
             SkUiTestHelpers.Arrange(stack, 900, 600);
+            Assert.Equal(100, wheels.Wheels!.Wheel(0).Width, 0.5);
             SkUiFontScaling.SystemScaleForTests = size => size * 2;
             SkUiRenderInvalidation.MarkLookChanged(stack);
             ((IView)stack).InvalidateMeasure();
             SkUiTestHelpers.Arrange(stack, 900, 600);
             AssertWhole(wheels);
+            Assert.Equal(100, wheels.Wheels!.Wheel(0).Width, 0.5);
         }
         finally
         {
             SkUiFontScaling.SystemScaleForTests = null;
+        }
+    }
+
+    /// <summary>
+    /// An open popup asked its wheels for their width once, as it opened: later only their measure sees the new text size. They divide
+    /// the width as new wheels at that size do.
+    /// </summary>
+    [Fact]
+    public void WheelsMeasuredAloneDivideTheWidthByTheNewTextSize()
+    {
+        using var _ = SkUiTestHelpers.UseBundledFont();
+        try
+        {
+            var wheels = Create();
+            SkUiTestHelpers.Arrange(wheels, 600, 300);
+            SkUiFontScaling.SystemScaleForTests = size => size * 2;
+            ((IView)wheels).InvalidateMeasure();
+            SkUiTestHelpers.Arrange(wheels, 600, 300);
+
+            var fresh = Create();
+            SkUiTestHelpers.Arrange(fresh, 600, 300);
+            for (var column = 0; column < 3; column++)
+                Assert.Equal(fresh.Wheel(column).Width, wheels.Wheel(column).Width, 0.5);
+        }
+        finally
+        {
+            SkUiFontScaling.SystemScaleForTests = null;
+        }
+
+        static SkUiWheelsView Create()
+        {
+            var style = new SkUiPickerRowStyle(SkUiTestHelpers.BundledFontFamily, 16, FontAttributes.None, true, 0, null);
+            var host = new Host(1, 1, 1);
+            return new SkUiWheelsView([Days, Months, Years], [false, false, false], [100, -1, -1], host.Chosen, 5, style, false, host.GetChosen, host.Select);
         }
     }
 
