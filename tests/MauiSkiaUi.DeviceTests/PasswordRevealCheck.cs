@@ -8,14 +8,15 @@ namespace MauiSkiaUi.DeviceTests;
 /// stays a password field for the platform (Android: the same input connection, so the keyboard was not restarted, and a
 /// password input type; iOS: the same first-responder input view, still <c>secureTextEntry</c>), keeps the keyboard and the
 /// focus, never allows copying, is read as text by screen readers only while revealed (iOS: VoiceOver's element), and is masked
-/// again when the focus leaves. On iOS the check comes to the field from a user name field, with the keyboard up: each field must
-/// be a first responder of its own, else Passwords fills one field's value into the other.
+/// again when the focus leaves. On iOS the check comes to the field from a user name field, with the keyboard up, by the
+/// keyboard's Next key and by taps: each field must be a first responder of its own, else Passwords fills one field's value into the other.
 /// </summary>
 internal static class PasswordRevealCheck
 {
     private const string Secret = "Ab3 secret";
     private const string Placeholder = "Password";
     private const string FieldId = "RevealCheck";
+    private const string UserFieldId = "RevealCheckUser";
 
     public static async Task<LeakResult> RunAsync()
     {
@@ -32,7 +33,10 @@ internal static class PasswordRevealCheck
             {
                 Text = Secret, Placeholder = Placeholder, IsPassword = true, ShowsPasswordRevealButton = true, AutomationId = FieldId
             };
-            var user = new SkUiEntry { Placeholder = "User name", AutofillHint = SkUiAutofillHints.Username };
+            var user = new SkUiEntry
+            {
+                Placeholder = "User name", AutofillHint = SkUiAutofillHints.Username, ReturnType = ReturnType.Next, AutomationId = UserFieldId
+            };
             entry.AutofillHint = SkUiAutofillHints.Password;
             var root = new SkUiContentView { Content = new SkUiVerticalStackLayout { Padding = new Thickness(20), Spacing = 20, Children = { user, entry } } };
             page = new ContentPage { Title = "Password reveal", BackgroundColor = Colors.White, Content = root };
@@ -41,7 +45,7 @@ internal static class PasswordRevealCheck
             if (root.Handler?.PlatformView is not SkUiOverlayContainer container)
                 return new LeakResult("PasswordReveal", LeakStatus.Fail, "The root has no overlay container.");
 
-            await CheckMovingBetweenFields(container, user, entry, problems);
+            await CheckMovingBetweenFields(container, root, user, entry, watch, problems);
             if (!entry.IsFocused && !entry.Focus())
                 problems.Add("the field did not take focus");
             await Task.Delay(1000); // the keyboard comes up
@@ -173,7 +177,8 @@ internal static class PasswordRevealCheck
         // TalkBack's nodes are built only while an accessibility service runs (checked with uiautomator, which is one).
     }
 
-    private static Task CheckMovingBetweenFields(SkUiOverlayContainer container, SkUiEntry user, SkUiEntry password, List<string> problems) =>
+    private static Task CheckMovingBetweenFields(SkUiOverlayContainer container, SkUiView root, SkUiEntry user, SkUiEntry password,
+        Stopwatch watch, List<string> problems) =>
         Task.CompletedTask; // Android fills each field by its virtual id
 
     private static void CheckHitTest(SkUiOverlayContainer container, SkUiView root, string step, List<string> problems, List<string> notes)
@@ -181,21 +186,34 @@ internal static class PasswordRevealCheck
         // TalkBack hit-tests the virtual view tree (SkUiSemanticsTree.HitTest), covered headless.
     }
 #elif IOS || MACCATALYST
-    /// <summary>User name, password, user name, password, as "next" on the keyboard moves: another first responder each time, and no keyboard going.</summary>
-    private static async Task CheckMovingBetweenFields(SkUiOverlayContainer container, SkUiEntry user, SkUiEntry password, List<string> problems)
+    /// <summary>From the user name to the password with the keyboard's Next key, back with a tap, and on with a tap: another first responder each time, and no keyboard going.</summary>
+    private static async Task CheckMovingBetweenFields(SkUiOverlayContainer container, SkUiView root, SkUiEntry user, SkUiEntry password,
+        Stopwatch watch, List<string> problems)
     {
 #if MACCATALYST
         await Task.CompletedTask; // one view for all fields there (VoiceOver follows it)
 #else
         var hides = 0;
-        using var observer = UIKit.UIKeyboard.Notifications.ObserveWillHide((_, _) => hides++);
-        SkUiTextInputView? last = null;
-        foreach (var field in new[] { user, password, user, password })
+        // Only a keyboard that was on the screen counts: with a hardware keyboard, an iPad reports a hide at each move, from below the screen.
+        var bottom = container.Window?.Screen.Bounds.Height ?? 0;
+        using var observer = UIKit.UIKeyboard.Notifications.ObserveWillHide((_, keyboard) =>
         {
-            field.Focus();
+            if (keyboard.FrameBegin.Height > 0 && keyboard.FrameBegin.Y < bottom)
+                hides++;
+        });
+        SkUiTextInputView? last = null;
+        foreach (var (field, move, way) in new (SkUiEntry, Action, string)[]
+                 {
+                     (user, () => user.Focus(), "Focus()"),
+                     (password, () => container.TextInput?.View?.InsertText("\n"), "the Next key"), // what the keyboard sends for its return key
+                     (user, () => TapField(UserFieldId), "a tap"),
+                     (password, () => TapField(FieldId), "a tap")
+                 })
+        {
+            move();
             await Task.Delay(last is null ? 1000 : 400);
             var view = container.TextInput?.View;
-            var step = $"moving to \"{field.Placeholder}\"";
+            var step = $"moving to \"{field.Placeholder}\" with {way}";
             if (view is not { IsFirstResponder: true } || !field.IsFocused)
                 problems.Add($"{step}: the field has no first responder");
             else if (ReferenceEquals(view, last))
@@ -208,6 +226,12 @@ internal static class PasswordRevealCheck
         }
         if (hides > 0)
             problems.Add($"the keyboard went {hides} times while moving between fields");
+
+        void TapField(string automationId)
+        {
+            if (SkUiSemanticsTree.Build(root).Flatten().FirstOrDefault(node => node.AutomationId == automationId) is { } element)
+                Tap(root, new Point(element.Bounds.X + 30, element.Bounds.Center.Y), watch.Elapsed); // at the text, not at the reveal button
+        }
 #endif
     }
 
