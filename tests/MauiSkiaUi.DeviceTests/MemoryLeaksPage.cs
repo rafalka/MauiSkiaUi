@@ -141,14 +141,15 @@ public sealed class MemoryLeaksPage : ContentPage
         var hosted = await HostedControlsCheck.RunAsync();
         var surface = await SurfaceStateCheck.RunAsync();
         var reveal = await PasswordRevealCheck.RunAsync();
+        var input = await InputConnectionCheck.RunAsync();
         var services = await SharedServicesCheck.RunAsync();
         var gpu = await GpuSurfaceReleaseCheck.RunAsync();
         var result = await MemoryLeakRunner.CheckDetectorAsync();
         _detector.IsVisible = true;
         _detector.TextColor = result.Status == LeakStatus.Pass && render.Status == LeakStatus.Pass && hosted.Status == LeakStatus.Pass
-            && surface.Status == LeakStatus.Pass && reveal.Status == LeakStatus.Pass && services.Status == LeakStatus.Pass
+            && surface.Status == LeakStatus.Pass && reveal.Status == LeakStatus.Pass && input.Status == LeakStatus.Pass && services.Status == LeakStatus.Pass
             && gpu.Status == LeakStatus.Pass ? LeakColors.Pass : LeakColors.Fail;
-        _detector.Text = $"Detector: {result.Details}\nRendering: {render.Details}\nHosted controls: {hosted.Details}\nSurface state: {surface.Details}\nPassword reveal: {reveal.Details}\nShared services: {services.Details}\nGPU surfaces: {gpu.Details}";
+        _detector.Text = $"Detector: {result.Details}\nRendering: {render.Details}\nHosted controls: {hosted.Details}\nSurface state: {surface.Details}\nPassword reveal: {reveal.Details}\nInput connections: {input.Details}\nShared services: {services.Details}\nGPU surfaces: {gpu.Details}";
     }
 
     private static Task Run(IEnumerable<LeakScenario> scenarios) => MemoryLeakRunner.RunAsync(scenarios);

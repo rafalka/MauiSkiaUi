@@ -3,8 +3,7 @@ namespace MauiSkiaUi;
 /// <summary>
 /// An autocomplete's sheet presentation (<see cref="SkUiAutoCompletePresentation.Sheet"/>): a modal <see cref="SkUiSheet"/> at full
 /// height on the field's surface overlay, with a field of its own at its top (the control's text, placeholder, keyboard, fonts and
-/// colors; focused) and the suggestion list under it, so the soft keyboard never covers what is suggested. Both layers use it: the
-/// list is the dropdown's drawn list. The control's field keeps its text while the sheet shows; the controller writes back on a
+/// colors; focused) and the suggestion list under it, which ends above the soft keyboard. Both layers use it: the list is the dropdown's drawn list. The control's field keeps its text while the sheet shows; the controller writes back on a
 /// choice or when the sheet is dismissed.
 /// </summary>
 /// <param name="owner">The control.</param>
@@ -19,6 +18,8 @@ internal sealed class SkUiAutoCompleteSheet(
     private SkUiEntry? _field;
     private SkUiAutoCompletePopup? _list;
     private SkUiView? _root;
+    private SkUiGrid? _content;
+    private SkUiFocusManager? _focus;
 
     /// <summary>Whether the sheet shows (or opens).</summary>
     public bool IsShown => _sheet is not null;
@@ -55,8 +56,28 @@ internal sealed class SkUiAutoCompleteSheet(
         sheet.Closed += OnClosed;
         root.SurfaceOverlay.Add(sheet);
         sheet.IsOpen = true;
+        _focus = root.FocusManager;
+        _focus.KeyboardTopChanged += KeepAboveKeyboard;
+        root.SizeChanged += OnRootSizeChanged;
+        KeepAboveKeyboard();
         _field!.Focus();
         return true;
+    }
+
+    private void OnRootSizeChanged(object? sender, EventArgs args) => KeepAboveKeyboard();
+
+    /// <summary>
+    /// Ends the list where the soft keyboard begins: the full-height sheet reaches the surface's bottom, its content the window's
+    /// inset there (the sheet keeps that clear itself).
+    /// </summary>
+    private void KeepAboveKeyboard()
+    {
+        if (_content is not { } content || _root is not { } root || _focus is not { } focus)
+            return;
+        var covered = Math.Max(0, root.Height - focus.CoveringKeyboardTop - root.SurfaceWindowInsets.Bottom);
+        // Exact: the same cover keeps the layout.
+        if (content.Padding.Bottom != covered)
+            content.Padding = new Thickness(0, 0, 0, covered);
     }
 
     /// <summary>The sheet with its field and list, in the look and color scheme of the field it opens for (the scope it runs in).</summary>
@@ -107,7 +128,7 @@ internal sealed class SkUiAutoCompleteSheet(
         field.Completed += OnCompleted;
         field.KeyPreview = OnPreviewKey;
         var list = _list = NewList();
-        var content = new SkUiGrid
+        var content = _content = new SkUiGrid
         {
             RowDefinitions = { new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Star) }
         };
@@ -180,11 +201,16 @@ internal sealed class SkUiAutoCompleteSheet(
             field.KeyPreview = null;
             field.Unfocus();
         }
-        var closing = new Closing(_root!, _list);
+        if (_focus is not null)
+            _focus.KeyboardTopChanged -= KeepAboveKeyboard;
+        _root!.SizeChanged -= OnRootSizeChanged;
+        var closing = new Closing(_root, _list);
         _sheet = null;
         _field = null;
         _list = null;
         _root = null;
+        _content = null;
+        _focus = null;
         return closing;
     }
 

@@ -1,3 +1,4 @@
+using MauiSkiaUi.Rendering;
 using Xunit;
 
 namespace MauiSkiaUi.Tests;
@@ -55,6 +56,67 @@ public sealed class WheelsViewTests : IDisposable
         Assert.True(wheels.OnKeyDown(Key(SkUiKey.End)));
         Assert.Equal([2, 3], host.Selections[^1]);
         Assert.Equal(3, wheels.Wheel(1).Position);
+    }
+
+    private static readonly string[] Days = ["1", "24", "31"];
+    private static readonly string[] Months = ["May", "September", "December"];
+    private static readonly string[] Years = ["2025", "2026", "2027"];
+
+    private static List<SkUiLabel> Labels(ISkUiRenderable node)
+    {
+        var labels = new List<SkUiLabel>();
+        Collect(node);
+        return labels;
+
+        void Collect(ISkUiRenderable current)
+        {
+            if (current is SkUiLabel label)
+                labels.Add(label);
+            var children = new List<ISkUiRenderable>();
+            current.GetRenderChildren(children);
+            foreach (var child in children)
+                Collect(child);
+        }
+    }
+
+    /// <summary>The width of the label's text on one line, with its padding.</summary>
+    private static double NaturalWidth(SkUiLabel label) => ((IView)new SkUiLabel
+    {
+        Text = label.Text, FontFamily = label.FontFamily, FontSize = label.FontSize, FontAutoScalingEnabled = false, Padding = label.Padding
+    }).Measure(double.PositiveInfinity, double.PositiveInfinity).Width;
+
+    /// <summary>
+    /// With a large font every day was "..." and the year "20...", while the month kept its text.
+    /// </summary>
+    [Theory]
+    [InlineData(400, 1)] // room for all
+    [InlineData(260, 1)] // the room beside the texts gives way
+    [InlineData(170, 0.9)] // the texts get smaller, all by the same scale
+    public void NarrowWheelsShowEveryColumnsTexts(double width, double largestScale)
+    {
+        using var _ = SkUiTestHelpers.UseBundledFont();
+        var style = new SkUiPickerRowStyle(SkUiTestHelpers.BundledFontFamily, 20, FontAttributes.None, false, 0, null);
+        var host = new Host(1, 1, 1);
+        var wheels = new SkUiWheelsView([Days, Months, Years], [false, false, false], [-1, -1, -1], host.Chosen, 5, style, false, host.GetChosen, host.Select);
+        SkUiTestHelpers.Arrange(wheels, width, 300);
+
+        var sizes = new HashSet<double>();
+        for (var column = 0; column < 3; column++)
+        {
+            var items = Labels(wheels.Wheel(column));
+            Assert.NotEmpty(items);
+            foreach (var label in items)
+            {
+                sizes.Add(label.FontSize);
+                Assert.True(NaturalWidth(label) <= label.Width + 0.01, $"\"{label.Text}\" needs {NaturalWidth(label)} DIPs and has {label.Width}");
+            }
+        }
+        var size = Assert.Single(sizes);
+        Assert.InRange(size, 20 * 0.6, 20 * largestScale);
+
+        // Wide again: as it was.
+        SkUiTestHelpers.Arrange(wheels, 400, 300);
+        Assert.All(Labels(wheels.Wheel(0)), label => Assert.Equal((20d, new Thickness(SkUiWheelsView.TextPadding, 0)), (label.FontSize, label.Padding)));
     }
 
     [Fact]

@@ -3,7 +3,7 @@ namespace MauiSkiaUi;
 /// <summary>
 /// Single and double taps. The press state (<see cref="PressedChanged"/>) shows at once when uncontested, after
 /// <see cref="SkUiGestureSettings.PressDelay"/> when an ancestor (e.g. a scroll view) competes, and never when that
-/// ancestor wins first. When double taps are handled, single taps wait <see cref="SkUiGestureSettings.DoubleTapTimeout"/>.
+/// ancestor wins first, nor while a tap recognizer of an element inside its own competes: the inner one gets the tap. When double taps are handled, single taps wait <see cref="SkUiGestureSettings.DoubleTapTimeout"/>.
 /// Taps count up to the most a handler wants (MAUI's <c>NumberOfTapsRequired</c> can ask for more than two): a sequence
 /// ends at that count or when the next tap does not follow (same button, within the double-tap timeout and slop), and is
 /// raised once with its count.
@@ -85,10 +85,28 @@ public class SkUiTapGestureRecognizer : SkUiGestureRecognizer
         var id = pointer.Id;
         _pressTimer = SkUiGestureSettings.Schedule(SkUiGestureSettings.PressDelay, () =>
         {
-            if (_pointer == id)
+            if (_pointer == id && !HasInnerTap(id))
                 SetPressed(true);
         });
         return true;
+    }
+
+    /// <summary>
+    /// Whether a tap recognizer of an element inside this one's still competes for the pointer: it wins the tap (a button on a
+    /// tappable card), so this one does not show the press.
+    /// </summary>
+    private bool HasInnerTap(long pointerId)
+    {
+        if (ArenaOf(pointerId) is not { } arena)
+            return false;
+        foreach (var member in arena.Members) // innermost first
+        {
+            if (ReferenceEquals(member, this))
+                return false;
+            if (member is SkUiTapGestureRecognizer && !ReferenceEquals(member.Node, Node))
+                return true;
+        }
+        return false;
     }
 
     /// <inheritdoc />

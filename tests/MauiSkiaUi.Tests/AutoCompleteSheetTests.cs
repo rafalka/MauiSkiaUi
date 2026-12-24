@@ -75,6 +75,50 @@ public sealed class AutoCompleteSheetTests : IDisposable
         Tap(root, new Point(list.Center.X, list.Top + SkUiLook.Current.PopupItemHeight * (index + 0.5)));
     }
 
+    /// <summary>
+    /// The list ends where the soft keyboard begins, however the platform reports it (iOS: the keyboard the focused field is kept
+    /// above; Android: one its window's soft input mode handles), and is as tall as the sheet again without it.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TheListEndsAboveTheSoftKeyboard(bool covering)
+    {
+        var (root, field, surface) = Page(field => field.MinimumPrefixLength = 0);
+        using var _ = surface;
+        Action<double> report = covering ? root.FocusManager.SetCoveringKeyboardTop : root.FocusManager.SetKeyboardTop;
+        field.Focus();
+        Settle(surface);
+        var sheet = field.Sheet;
+        var full = Bounds(sheet.List!);
+        Assert.True(full.Bottom > 700);
+
+        report(500);
+        SettleReveal();
+        Assert.Equal(500, Bounds(sheet.List!).Bottom, 1);
+        Assert.Equal(full.Top, Bounds(sheet.List!).Top, 1);
+
+        report(double.PositiveInfinity);
+        SettleReveal();
+        Assert.Equal(full, Bounds(sheet.List!));
+
+        // Closed with the keyboard up: a sheet opened again starts from the keyboard there is.
+        report(500);
+        field.IsOpen = false;
+        SettleReveal();
+        field.IsOpen = true;
+        SettleReveal();
+        Assert.Equal(500, Bounds(field.Sheet.List!).Bottom, 1);
+
+        // The focused field is scrolled above the keyboard by queued steps: the first report's too must have run.
+        void SettleReveal()
+        {
+            Settle(surface);
+            _ui.RunPending();
+            Settle(surface);
+        }
+    }
+
     [Fact]
     public void FocusOpensTheSheetWhoseOwnFieldSuggests()
     {

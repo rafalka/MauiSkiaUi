@@ -513,7 +513,29 @@ internal sealed class SkUiFocusManager(SkUiView root)
     /// <summary>Where the soft keyboard begins, in surface DIPs (<see cref="SetKeyboardTop"/>); positive infinity: none over the surface.</summary>
     internal double KeyboardTop => _keyboardTop;
 
-    /// <summary>Raised when <see cref="KeyboardTop"/> changed (an autocomplete's list keeps above the keyboard).</summary>
+    private double _coveringKeyboardTop = double.PositiveInfinity;
+
+    /// <summary>
+    /// Set by a platform whose own soft input mode keeps the focused field in view (Android's adjust-pan and adjust-resize): where
+    /// the soft keyboard begins, in surface DIPs (positive infinity: none over the surface). Unlike <see cref="SetKeyboardTop"/>
+    /// nothing scrolls or pads for it; only what asks for <see cref="CoveringKeyboardTop"/> keeps clear of the keyboard.
+    /// </summary>
+    public void SetCoveringKeyboardTop(double surfaceY)
+    {
+        // Exact: the same report changes nothing.
+        if (surfaceY == _coveringKeyboardTop)
+            return;
+        _coveringKeyboardTop = surfaceY;
+        KeyboardTopChanged?.Invoke();
+    }
+
+    /// <summary>Where the soft keyboard begins on every platform, in surface DIPs, for a sheet that ends above it; positive infinity: none over the surface.</summary>
+    internal double CoveringKeyboardTop => Math.Min(_keyboardTop, _coveringKeyboardTop);
+
+    /// <summary>
+    /// Raised when <see cref="KeyboardTop"/> or <see cref="CoveringKeyboardTop"/> changed (an autocomplete's list keeps above the
+    /// keyboard).
+    /// </summary>
     internal event Action? KeyboardTopChanged;
 
     /// <summary>

@@ -22,7 +22,7 @@ The wheels of [SkUiMultiColumnPicker](SkUiMultiColumnPicker.md)'s popup as a vie
 - **The app's choice** moves the wheels without animating. It wins over a choice that is still waiting to be written.
 - **Items that cannot be chosen** (a column's `ItemEnabledBinding`) are dimmed. A wheel passes them, and one that stops on one rolls on to the nearest item that can be chosen.
 - **Building.** Changing the columns (adding, removing, replacing), a column's items, `Loop`, `Width`, `Header` or `ItemTemplate`, or `VisibleRows`, `RowHeight`, the font or `TextColor` builds the wheels again. Properties and columns set before the view is in a tree (XAML, object initializers) build them once.
-- **Size.** As wide as the columns' widest texts (or their `Width`s) within the width it gets. As tall as `VisibleRows` × `RowHeight` plus the tallest header.
+- **Size.** As wide as the columns' widest texts (or their `Width`s) within the width it gets. With less room (a large font), the space beside the texts shrinks first, then all texts by the same scale, down to 60 %; columns with a `Width` or an `ItemTemplate` share the width in proportion instead. As tall as `VisibleRows` × `RowHeight` plus the tallest header.
 - **Keyboard** (one tab stop):
   - The focus ring is drawn on the active column's wheel, rounded like the band, and follows it.
   - Left / Right change the column (mirrored right to left).

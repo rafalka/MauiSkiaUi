@@ -76,6 +76,9 @@ internal sealed class SkUiWheelsView : SkUiContentView
     /// <summary>Raised with the column whose wheel moved its middle row (its items follow).</summary>
     private event Action<int>? WheelPositionChanged;
 
+    /// <summary>Raised when the texts' room or size changed (<see cref="FitTexts"/>): the items take it.</summary>
+    private event Action? TextFitChanged;
+
     /// <summary>The object a column's item template binds to: the column's item, else its text.</summary>
     private object? ItemOf(int column, int index, string text) =>
         _parts[column].ItemsSource is { } source && index < source.Count ? source[index] : text;
@@ -97,6 +100,10 @@ internal sealed class SkUiWheelsView : SkUiContentView
     private readonly SkUiLabel?[] _headers;
     private readonly double _rowHeight;
     private readonly double[] _columnWidths;
+    private readonly SkUiGrid _grid;
+    // How the items' texts fit the width of the last measure (FitTexts): the room beside them, and the scale of their font.
+    private double _textPadding = TextPadding;
+    private double _textScale = 1;
     private readonly ISkUiColumnsRules? _rules;
     private readonly int[] _start;
     private SkUiTypeAhead _typeAhead;
@@ -153,7 +160,7 @@ internal sealed class SkUiWheelsView : SkUiContentView
         // Not an element itself: screen readers read its wheels.
         AutomationProperties.SetIsInAccessibleTree(this, false);
 
-        var grid = new SkUiGrid { Padding = new Thickness(look.PopupItemPadding.Left / 2, 0) };
+        var grid = _grid = new SkUiGrid { Padding = new Thickness(look.PopupItemPadding.Left / 2, 0) };
         var band = _band = new SkUiBox
         {
             Color = look.PickerWheelBandColor,
@@ -286,6 +293,49 @@ internal sealed class SkUiWheelsView : SkUiContentView
         }
         layout.Release();
         return widths;
+    }
+
+    /// <summary>The least room beside a text in wheels too narrow for <see cref="TextPadding"/>.</summary>
+    private const double MinimumTextPadding = 2;
+
+    /// <summary>The smallest the texts get in narrow wheels; what is still wider ends in an ellipsis.</summary>
+    private const double MinimumTextScale = 0.6;
+
+    /// <inheritdoc />
+    protected override Size MeasureContent(double widthConstraint, double heightConstraint)
+    {
+        FitTexts(widthConstraint);
+        return base.MeasureContent(widthConstraint, heightConstraint);
+    }
+
+    /// <summary>
+    /// Divides <paramref name="width"/> between the columns. Star widths alone take the same share off every column when it is too
+    /// narrow (a large font), so the short texts ("24", "2026") lose all of theirs first. Here the columns give up the room beside
+    /// their texts, then every text gets smaller by the same scale. Columns with a set width or an item template of their own are
+    /// the app's: they keep the star widths.
+    /// </summary>
+    private void FitTexts(double width)
+    {
+        if (_columnWidths.Length == 0 || Array.Exists(_widths, set => set >= 0) || Array.Exists(_parts, part => part.ItemTemplate is not null))
+            return;
+        var count = _columnWidths.Length;
+        var texts = 0d;
+        foreach (var column in _columnWidths)
+            texts += column - 2 * TextPadding;
+        var available = width - _grid.Padding.HorizontalThickness;
+        var padding = double.IsFinite(available) ? Math.Clamp((available - texts) / (2 * count), MinimumTextPadding, TextPadding) : TextPadding;
+        var scale = 1d;
+        // A DIP a column for texts that round up in the smaller font.
+        if (double.IsFinite(available) && texts > 0 && available - 2 * count * MinimumTextPadding < texts)
+            scale = Math.Clamp((available - 2 * count * MinimumTextPadding - count) / texts, MinimumTextScale, 1);
+        // Exact: the same width gives the same numbers.
+        if (padding == _textPadding && scale == _textScale)
+            return;
+        (_textPadding, _textScale) = (padding, scale);
+        for (var column = 0; column < count; column++)
+            _grid.ColumnDefinitions[column].Width =
+                new GridLength(Math.Max(1, (_columnWidths[column] - 2 * TextPadding) * scale + 2 * padding), GridUnitType.Star);
+        TextFitChanged?.Invoke();
     }
 
     /// <summary>The number of columns.</summary>
@@ -719,6 +769,7 @@ internal sealed class SkUiWheelsView : SkUiContentView
         private readonly int _column;
         private readonly DataTemplate? _template;
         private readonly SkUiLabel? _label;
+        private readonly double _fontSize;
         private DataTemplate? _shownTemplate;
         private Entry? _entry;
 
@@ -731,14 +782,15 @@ internal sealed class SkUiWheelsView : SkUiContentView
             owner.WheelPositionChanged += OnWheelPositionChanged;
             if (template is not null)
                 return;
+            _fontSize = style.FontSize;
             _label = new SkUiLabel
             {
                 FontFamily = style.FontFamily,
-                FontSize = style.FontSize,
+                FontSize = _fontSize * owner._textScale,
                 FontAttributes = style.FontAttributes,
                 FontAutoScalingEnabled = style.FontAutoScalingEnabled,
                 CharacterSpacing = style.CharacterSpacing,
-                Padding = new Thickness(TextPadding, 0),
+                Padding = new Thickness(owner._textPadding, 0),
                 HorizontalTextAlignment = TextAlignment.Center,
                 VerticalTextAlignment = TextAlignment.Center,
                 LineBreakMode = LineBreakMode.TailTruncation,
@@ -747,6 +799,13 @@ internal sealed class SkUiWheelsView : SkUiContentView
             if (style.TextColor is { } color) // else the label's default: the scheme's foreground (the subtree's) when it draws
                 _label.TextColor = color;
             Content = _label;
+            owner.TextFitChanged += OnTextFitChanged;
+        }
+
+        private void OnTextFitChanged()
+        {
+            _label!.Padding = new Thickness(_owner._textPadding, 0);
+            _label.FontSize = _fontSize * _owner._textScale;
         }
 
         protected override bool HandlesTap => true;
