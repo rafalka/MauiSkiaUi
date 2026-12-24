@@ -61,6 +61,7 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 - **A button on a tappable card, in a page that scrolls (touch):** only the button shows the press. Before, the card around it showed its ripple too.
 - **`SkUiAutoComplete` and `SkUiCoreAutoComplete` in a sheet (Android, iOS):** the list ends above the soft keyboard, so its last rows can be reached. Before, the keyboard covered them.
 - **Caret after dictation (Android):** a tap moves the caret of a drawn text field after the keyboard's dictation wrote or replaced a word. Before, the caret could jump back to the end of that word until another field got the focus.
+- **Wheel haptics (Android):** picker wheels tick on devices that have no effect for Android's clock tick (a Galaxy S9 with Android 10), with the keyboard tap's effect. Before, they stayed silent there.
 - **Picker wheels in a narrow popup (large fonts):** `SkUiMultiColumnPicker`, `SkUiPickerWheels`, `SkUiDatePicker` and `SkUiTimePicker` keep every column's text: the space beside the texts shrinks first, then all texts by the same scale. Before, the short columns (day, year) showed "...".
 
 ### Other
