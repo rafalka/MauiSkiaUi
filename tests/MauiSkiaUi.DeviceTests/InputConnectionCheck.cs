@@ -66,11 +66,29 @@ internal static class InputConnectionCheck
             second.CommitText(new Java.Lang.String("!"), 1);
             Expect("typed after a connection closed in a batch", entry, "oneXYZ! four three", 7, problems);
 
+            // The next connection comes while a batch is open: what the batch wrote so far stays, and it goes on.
+            second.BeginBatchEdit();
+            second.CommitText(new Java.Lang.String("A"), 1);
+            if (container.OnCreateInputConnection(new EditorInfo()) is not { } third)
+                return new LeakResult(Name, LeakStatus.Fail, "No third connection.");
+            Expect("a new connection while a batch was open", entry, "oneXYZ!A four three", 8, problems);
+            second.CommitText(new Java.Lang.String("B"), 1);
+            second.EndBatchEdit();
+            third.CommitText(new Java.Lang.String("C"), 1);
+            Expect("typed after that batch", entry, "oneXYZ!ABC four three", 10, problems);
+
+            // A change of the options restarts the input: until Android asks for the next connection, the text still follows the field.
+            entry.IsSpellCheckEnabled = !entry.IsSpellCheckEnabled;
+            entry.Text = "new";
+            entry.CursorPosition = 1;
+            third.FinishComposingText();
+            Expect("the app wrote after a change of options", entry, "new", 1, problems);
+
             entry.Unfocus();
             await Task.Delay(300);
             first.CommitText(new Java.Lang.String("late"), 1);
             second.CommitText(new Java.Lang.String("late"), 1);
-            if (entry.Text != "oneXYZ! four three")
+            if (entry.Text != "new")
                 problems.Add($"a connection of a field that let go still typed: \"{entry.Text}\"");
         }
         catch (Exception exception)

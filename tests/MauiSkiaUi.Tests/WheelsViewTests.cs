@@ -82,7 +82,8 @@ public sealed class WheelsViewTests : IDisposable
     /// <summary>The width of the label's text on one line, with its padding.</summary>
     private static double NaturalWidth(SkUiLabel label) => ((IView)new SkUiLabel
     {
-        Text = label.Text, FontFamily = label.FontFamily, FontSize = label.FontSize, FontAutoScalingEnabled = false, Padding = label.Padding
+        Text = label.Text, FontFamily = label.FontFamily, FontSize = label.FontSize, FontAutoScalingEnabled = label.FontAutoScalingEnabled,
+        CharacterSpacing = label.CharacterSpacing, Padding = label.Padding
     }).Measure(double.PositiveInfinity, double.PositiveInfinity).Width;
 
     /// <summary>
@@ -117,6 +118,72 @@ public sealed class WheelsViewTests : IDisposable
         // Wide again: as it was.
         SkUiTestHelpers.Arrange(wheels, 400, 300);
         Assert.All(Labels(wheels.Wheel(0)), label => Assert.Equal((20d, new Thickness(SkUiWheelsView.TextPadding, 0)), (label.FontSize, label.Padding)));
+    }
+
+    /// <summary>
+    /// The texts fit by their drawn size: letter spacing gets smaller with them, and a system text size that enlarges small fonts
+    /// more than large ones (Android 14's curve) does not make them too wide again.
+    /// </summary>
+    [Theory]
+    [InlineData(4, false, 220)]
+    [InlineData(0, true, 340)]
+    [InlineData(0, true, 300)]
+    public void NarrowWheelsFitTheDrawnTexts(double characterSpacing, bool curve, double width)
+    {
+        using var _ = SkUiTestHelpers.UseBundledFont();
+        try
+        {
+            if (curve)
+                SkUiFontScaling.SystemScaleForTests = Curve;
+            var style = new SkUiPickerRowStyle(SkUiTestHelpers.BundledFontFamily, 20, FontAttributes.None, true, characterSpacing, null);
+            var host = new Host(1, 1, 1);
+            var wheels = new SkUiWheelsView([Days, Months, Years], [false, false, false], [-1, -1, -1], host.Chosen, 5, style, false, host.GetChosen, host.Select);
+            SkUiTestHelpers.Arrange(wheels, width, 300);
+            AssertTextsFit(wheels);
+        }
+        finally
+        {
+            SkUiFontScaling.SystemScaleForTests = null;
+        }
+    }
+
+    /// <summary>Wheels in a page that is open while the user changes the system's text size.</summary>
+    [Fact]
+    public void WheelsFitAgainWhenTheTextSizeChanges()
+    {
+        using var _ = SkUiTestHelpers.UseBundledFont();
+        try
+        {
+            var style = new SkUiPickerRowStyle(SkUiTestHelpers.BundledFontFamily, 16, FontAttributes.None, true, 0, null);
+            var host = new Host(1, 1, 1);
+            var wheels = new SkUiWheelsView([Days, Months, Years], [false, false, false], [-1, -1, -1], host.Chosen, 5, style, false, host.GetChosen, host.Select);
+            SkUiTestHelpers.Arrange(wheels, 300, 300);
+            Assert.All(Labels(wheels.Wheel(1)), label => Assert.Equal(16, label.FontSize));
+
+            SkUiFontScaling.SystemScaleForTests = size => size * 2;
+            ((IView)wheels).InvalidateMeasure();
+            SkUiTestHelpers.Arrange(wheels, 300, 300);
+            AssertTextsFit(wheels);
+
+            SkUiFontScaling.SystemScaleForTests = null;
+            ((IView)wheels).InvalidateMeasure();
+            SkUiTestHelpers.Arrange(wheels, 300, 300);
+            Assert.All(Labels(wheels.Wheel(1)), label => Assert.Equal((16d, true), (label.FontSize, label.FontAutoScalingEnabled)));
+        }
+        finally
+        {
+            SkUiFontScaling.SystemScaleForTests = null;
+        }
+    }
+
+    /// <summary>About Android 14's curve at 200 %: twice the size up to 12, less and less above.</summary>
+    private static double? Curve(double size) => size <= 12 ? size * 2 : 24 + (size - 12) * 0.9;
+
+    private static void AssertTextsFit(SkUiWheelsView wheels)
+    {
+        for (var column = 0; column < wheels.ColumnCount; column++)
+            Assert.All(Labels(wheels.Wheel(column)), label =>
+                Assert.True(NaturalWidth(label) <= label.Width + 0.01, $"\"{label.Text}\" needs {NaturalWidth(label)} DIPs and has {label.Width}"));
     }
 
     [Fact]

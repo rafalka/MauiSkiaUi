@@ -99,11 +99,14 @@ internal sealed class SkUiWheelsView : SkUiContentView
     private readonly SkUiBox _band;
     private readonly SkUiLabel?[] _headers;
     private readonly double _rowHeight;
-    private readonly double[] _columnWidths;
+    private double[] _columnWidths;
     private readonly SkUiGrid _grid;
     // How the items' texts fit the width of the last measure (FitTexts): the room beside them, and the scale of their font.
     private double _textPadding = TextPadding;
     private double _textScale = 1;
+    // The font size that draws, without auto scaling, as large as the style's does with its own; and the text size it was read at.
+    private double _drawnFontSize;
+    private int _textVersion;
     private readonly ISkUiColumnsRules? _rules;
     private readonly int[] _start;
     private SkUiTypeAhead _typeAhead;
@@ -170,7 +173,7 @@ internal sealed class SkUiWheelsView : SkUiContentView
             InputTransparent = true
         };
         grid.Children.Add(band);
-        // Measured once: the texts do not change for the wheels' lifetime (new texts build new wheels).
+        // Measured once a text size: the texts do not change for the wheels' lifetime (new texts build new wheels).
         _columnWidths = ColumnWidths();
         var widthOf = _columnWidths;
         _wheels = new WheelView[texts.Length];
@@ -272,8 +275,10 @@ internal sealed class SkUiWheelsView : SkUiContentView
     {
         var widths = new double[_texts.Length];
         var layout = new SkUiTextLayout();
-        var textStyle = new SkUiTextStyle(SkUiTypefaces.Resolve(_style.FontFamily, _style.FontAttributes),
-            SkUiFontScaling.ScaleFontSize(_style.FontSize, _style.FontAutoScalingEnabled), LineBreakMode.NoWrap,
+        _textVersion = SkUiFontScaling.Version;
+        var fontSize = SkUiFontScaling.ScaleFontSize(_style.FontSize, _style.FontAutoScalingEnabled);
+        _drawnFontSize = fontSize / SkUiLook.Current.FontScale;
+        var textStyle = new SkUiTextStyle(SkUiTypefaces.Resolve(_style.FontFamily, _style.FontAttributes), fontSize, LineBreakMode.NoWrap,
             CharacterSpacing: _style.CharacterSpacing, FontAttributes: _style.FontAttributes);
         for (var column = 0; column < widths.Length; column++)
         {
@@ -318,6 +323,10 @@ internal sealed class SkUiWheelsView : SkUiContentView
     {
         if (_columnWidths.Length == 0 || Array.Exists(_widths, set => set >= 0) || Array.Exists(_parts, part => part.ItemTemplate is not null))
             return;
+        // The system's text size (or the look's) changed while the wheels show.
+        var resized = _textVersion != SkUiFontScaling.Version;
+        if (resized)
+            _columnWidths = ColumnWidths();
         var count = _columnWidths.Length;
         var texts = 0d;
         foreach (var column in _columnWidths)
@@ -329,7 +338,7 @@ internal sealed class SkUiWheelsView : SkUiContentView
         if (double.IsFinite(available) && texts > 0 && available - 2 * count * MinimumTextPadding < texts)
             scale = Math.Clamp((available - 2 * count * MinimumTextPadding - count) / texts, MinimumTextScale, 1);
         // Exact: the same width gives the same numbers.
-        if (padding == _textPadding && scale == _textScale)
+        if (!resized && padding == _textPadding && scale == _textScale)
             return;
         (_textPadding, _textScale) = (padding, scale);
         for (var column = 0; column < count; column++)
@@ -769,7 +778,7 @@ internal sealed class SkUiWheelsView : SkUiContentView
         private readonly int _column;
         private readonly DataTemplate? _template;
         private readonly SkUiLabel? _label;
-        private readonly double _fontSize;
+        private readonly SkUiPickerRowStyle _style;
         private DataTemplate? _shownTemplate;
         private Entry? _entry;
 
@@ -782,15 +791,11 @@ internal sealed class SkUiWheelsView : SkUiContentView
             owner.WheelPositionChanged += OnWheelPositionChanged;
             if (template is not null)
                 return;
-            _fontSize = style.FontSize;
+            _style = style;
             _label = new SkUiLabel
             {
                 FontFamily = style.FontFamily,
-                FontSize = _fontSize * owner._textScale,
                 FontAttributes = style.FontAttributes,
-                FontAutoScalingEnabled = style.FontAutoScalingEnabled,
-                CharacterSpacing = style.CharacterSpacing,
-                Padding = new Thickness(owner._textPadding, 0),
                 HorizontalTextAlignment = TextAlignment.Center,
                 VerticalTextAlignment = TextAlignment.Center,
                 LineBreakMode = LineBreakMode.TailTruncation,
@@ -798,14 +803,23 @@ internal sealed class SkUiWheelsView : SkUiContentView
             };
             if (style.TextColor is { } color) // else the label's default: the scheme's foreground (the subtree's) when it draws
                 _label.TextColor = color;
+            FitText();
             Content = _label;
-            owner.TextFitChanged += OnTextFitChanged;
+            owner.TextFitChanged += FitText;
         }
 
-        private void OnTextFitChanged()
+        /// <summary>
+        /// Takes the wheels' room and scale. The scale is one of drawn widths, so a smaller text scales the drawn size and the
+        /// letter spacing: the system's text size may enlarge a smaller font size by more (Android 14's curve).
+        /// </summary>
+        private void FitText()
         {
+            var scale = _owner._textScale;
+            var shrinks = scale < 1;
             _label!.Padding = new Thickness(_owner._textPadding, 0);
-            _label.FontSize = _fontSize * _owner._textScale;
+            _label.FontAutoScalingEnabled = !shrinks && _style.FontAutoScalingEnabled;
+            _label.FontSize = shrinks ? _owner._drawnFontSize * scale : _style.FontSize;
+            _label.CharacterSpacing = _style.CharacterSpacing * scale;
         }
 
         protected override bool HandlesTap => true;

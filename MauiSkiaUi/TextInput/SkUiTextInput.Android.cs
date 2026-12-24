@@ -179,7 +179,7 @@ internal sealed class SkUiAndroidTextInput(SkUiOverlayContainer container) : ISk
     {
         if (!ReferenceEquals(Client, client))
             return;
-        _connection = null;
+        // The connection stays until Android asks for the next: the text they share keeps following the field.
         Imm?.RestartInput(container);
     }
 
@@ -444,6 +444,9 @@ internal sealed class SkUiAndroidTextInput(SkUiOverlayContainer container) : ISk
     /// <summary>The container's <c>onCreateInputConnection</c>: a connection to the attached field, or <c>null</c> without one.</summary>
     internal IInputConnection? CreateInputConnection(EditorInfo? info)
     {
+        // A connection in the middle of a batch: the field takes what it wrote so far, which the new one starts from.
+        if (_mirror is { OpenBatches: > 0 })
+            _connection?.Flush();
         if (Client is not { } client || info is null)
             return null;
         Configure(info, client);
@@ -578,6 +581,9 @@ internal sealed class SkUiInputMirror
     /// <summary>The field's own state is being copied in: what the spans report is no edit.</summary>
     public bool IsPushing { get; set; }
 
+    /// <summary>How many batches the connections have open: the text may be ahead of the field's.</summary>
+    public int OpenBatches { get; set; }
+
     /// <summary>Whether the field is still attached; once it let go, its connections do nothing.</summary>
     public bool IsConnected { get; set; } = true;
 }
@@ -624,15 +630,22 @@ internal sealed class SkUiInputConnection : BaseInputConnection
     public override bool BeginBatchEdit()
     {
         _batch++;
+        _mirror.OpenBatches++;
         return _mirror.IsConnected;
     }
 
     public override bool EndBatchEdit()
     {
-        if (_batch > 0 && --_batch == 0)
+        if (_batch == 0)
+            return false;
+        _mirror.OpenBatches--;
+        if (--_batch == 0)
             Sync();
         return _batch > 0;
     }
+
+    /// <summary>The field takes what an open batch wrote so far; the batch goes on.</summary>
+    internal void Flush() => Sync();
 
     /// <summary>Runs an operation of <see cref="BaseInputConnection"/> on the mirror as one batch.</summary>
     private bool Batch(Func<bool> operation)
@@ -837,7 +850,8 @@ internal sealed class SkUiInputConnection : BaseInputConnection
         base.CloseConnection();
         if (_batch == 0)
             return;
-        // The input method went in the middle of a batch: the text it wrote is in the mirror the next connection goes on with.
+        // The input method went in the middle of a batch: the field takes what it wrote.
+        _mirror.OpenBatches -= _batch;
         _batch = 0;
         Sync();
     }
