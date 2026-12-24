@@ -19,19 +19,24 @@ internal static class SkUiMouseInput
 {
     /// <summary>Adds the recognizers and the right click.</summary>
     /// <param name="container">
-    /// Holds the surface and the native views hosted over it; its points are the drawn tree's DIPs. Scrolling and pinching are heard
-    /// here, so also with the pointer over a hosted native view: on the surface, a sibling under them, they would not be. A native view
-    /// that scrolls its own content (a web view) has its recognizers further in and keeps the gesture.
+    /// Holds the surface and the native views hosted over it; its points are the drawn tree's DIPs. Scrolling is heard here, so also
+    /// with the pointer over a hosted native view: on the surface, a sibling under them, it would not be. A native view that scrolls
+    /// its own content (a web view) has its recognizers further in and keeps the gesture.
     /// </param>
-    /// <param name="surface">The surface: a right click on a hosted native view is that view's.</param>
+    /// <param name="surface">
+    /// The surface. It has a pinch recognizer of its own: MAUI puts the one of a <c>PinchGestureRecognizer</c> on the root view on the
+    /// container, where it would win over one beside it, and a drawn zoom view would not zoom. The container's is for pinches over
+    /// hosted native views only. A right click on a hosted native view is that view's.
+    /// </param>
     /// <param name="renderer">
     /// Gets the input; <c>null</c> once disconnected. The views retain the recognizers, and so this callback, natively: it holds its
     /// owner weakly.
     /// </param>
-    public static void AddTo(UIView container, UIView surface, Func<SkUiFrameRenderer?> renderer)
+    public static void AddTo(SkUiOverlayContainer container, UIView surface, Func<SkUiFrameRenderer?> renderer)
     {
         container.AddGestureRecognizer(CreateScroll(UIScrollTypeMask.Discrete, renderer));
         container.AddGestureRecognizer(CreateScroll(UIScrollTypeMask.Continuous, renderer));
+        surface.AddGestureRecognizer(CreatePinch(renderer));
         container.AddGestureRecognizer(CreatePinch(renderer));
 #if MACCATALYST
         surface.AddInteraction(new SecondaryClickInteraction(renderer));
@@ -131,6 +136,8 @@ internal static class SkUiMouseInput
                 if (recognizer.View is not { } view)
                     return false;
                 var location = recognizer.LocationInView(view);
+                if (view is SkUiOverlayContainer container && !container.HitsOverlay(location))
+                    return false; // the surface's own takes it
                 return renderer()?.TakesPinchDips(new Point(location.X, location.Y)) == true;
             })
         };

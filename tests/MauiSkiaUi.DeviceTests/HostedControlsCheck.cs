@@ -57,6 +57,11 @@ internal static class HostedControlsCheck
                         problems.Add($"{step}: {name} {gap}");
                 if (FindGateProblem(form.Root) is { } gate)
                     problems.Add($"{step}: {gate}");
+                // MAUI's recognizer for a PinchGestureRecognizer on the root is on the container and wins over another one there.
+                if (form.Root.Handler?.PlatformView is UIKit.UIView container
+                    && !container.Subviews.Any(view => (view.GestureRecognizers ?? []).Any(recognizer => recognizer is UIKit.UIPinchGestureRecognizer)))
+                    problems.Add($"{step}: the surface has no pinch recognizer of its own");
+                problems.AddRange(FindOverlayHitProblems(form).Select(problem => $"{step}: {problem}"));
             }
 #endif
 
@@ -240,6 +245,35 @@ internal static class HostedControlsCheck
                 return scrolls == UIKit.UIScrollTypeMask.All && pinches ? null : $"keeps the drawn tree from hearing of it (scrolls: {scrolls}, pinches: {pinches})";
         }
         return "is not in the surface's container";
+    }
+
+    /// <summary>
+    /// Where the container is wrong about a hosted native view being under the pointer (<see cref="SkUiOverlayContainer.HitsOverlay"/>):
+    /// its pinch recognizer begins only over one, and leaves drawn content to the surface's own.
+    /// </summary>
+    private static IEnumerable<string> FindOverlayHitProblems(Form form)
+    {
+        if (form.Root.Handler?.PlatformView is not SkUiOverlayContainer container)
+        {
+            yield return "the surface has no overlay container";
+            yield break;
+        }
+        var hits = 0;
+        foreach (var (name, host) in form.Hosts)
+        {
+            if (host.GetNativePlacement() is not { IsShown: true, Visible.Center: var center })
+                continue;
+            var point = new CoreGraphics.CGPoint(center.X, center.Y);
+            if (!container.Bounds.Contains(point))
+                continue; // below the window
+            hits++;
+            if (!container.HitsOverlay(point))
+                yield return $"{name} is not found under the pointer";
+        }
+        if (hits == 0)
+            yield return "no native view shows in the window, nothing was checked";
+        if (container.HitsOverlay(new CoreGraphics.CGPoint(4, 4))) // the column's padding
+            yield return "a drawn point counts as a native view";
     }
 
     /// <summary>

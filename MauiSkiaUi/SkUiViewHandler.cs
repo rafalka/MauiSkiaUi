@@ -2331,6 +2331,15 @@ internal sealed class SkUiOverlayContainer : MauiView
         AddSubview(clip);
     }
 
+    /// <summary>Whether a hosted native view is what the pointer is over at a point (the container's).</summary>
+    public bool HitsOverlay(CoreGraphics.CGPoint point)
+    {
+        var view = HitTest(point, null);
+        while (view?.Superview is { } parent && !ReferenceEquals(parent, this))
+            view = parent;
+        return view is not null && _overlays.Values.Any(overlay => ReferenceEquals(overlay.Clip, view));
+    }
+
     public void RemoveOverlay(UIKit.UIView child)
     {
         if (!_overlays.Remove(child, out var overlay)) return;
