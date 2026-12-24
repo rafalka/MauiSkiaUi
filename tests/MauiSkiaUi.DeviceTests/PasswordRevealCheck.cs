@@ -202,6 +202,8 @@ internal static class PasswordRevealCheck
                 problems.Add($"{step}: the first responder stayed the field's before (Passwords fills that one's value)");
             else if (view.TextContentType != (ReferenceEquals(field, user) ? UIKit.UITextContentType.Username : UIKit.UITextContentType.Password))
                 problems.Add($"{step}: the content type is {view.TextContentType}");
+            if (last is null)
+                hides = 0; // a hardware keyboard: UIKit reports a hide as the first field takes focus
             last = view;
         }
         if (hides > 0)
