@@ -336,8 +336,14 @@ internal sealed class SkUiWheelsView : SkUiContentView
     /// </summary>
     private void FitTexts(double width)
     {
-        if (_columnWidths.Length == 0 || Array.Exists(_widths, set => set >= 0) || Array.Exists(_parts, part => part.ItemTemplate is not null))
+        if (_columnWidths.Length == 0)
             return;
+        if (Array.Exists(_widths, set => set >= 0) || Array.Exists(_parts, part => part.ItemTemplate is not null))
+        {
+            if (!ReferenceEquals(_fittedWidths, _columnWidths))
+                DivideWidth();
+            return;
+        }
         RefreshColumnWidths();
         var count = _columnWidths.Length;
         var texts = 0d;
@@ -352,12 +358,18 @@ internal sealed class SkUiWheelsView : SkUiContentView
         // Exact: the same width gives the same numbers.
         if (ReferenceEquals(_fittedWidths, _columnWidths) && padding == _textPadding && scale == _textScale)
             return;
-        _fittedWidths = _columnWidths;
         (_textPadding, _textScale) = (padding, scale);
-        for (var column = 0; column < count; column++)
-            _grid.ColumnDefinitions[column].Width =
-                new GridLength(Math.Max(1, (_columnWidths[column] - 2 * TextPadding) * scale + 2 * padding), GridUnitType.Star);
+        DivideWidth();
         TextFitChanged?.Invoke();
+    }
+
+    /// <summary>Gives the columns their shares: each its text and the room beside it, at the scale and room of the last fit.</summary>
+    private void DivideWidth()
+    {
+        _fittedWidths = _columnWidths;
+        for (var column = 0; column < _columnWidths.Length; column++)
+            _grid.ColumnDefinitions[column].Width =
+                new GridLength(Math.Max(1, (_columnWidths[column] - 2 * TextPadding) * _textScale + 2 * _textPadding), GridUnitType.Star);
     }
 
     /// <summary>The number of columns.</summary>

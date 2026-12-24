@@ -227,6 +227,28 @@ public sealed class WheelsViewTests : IDisposable
             Assert.True(NaturalWidth(label, stack.Look) <= label.Width + 0.01, $"\"{label.Text}\" needs {NaturalWidth(label, stack.Look)} DIPs and has {label.Width}"));
     }
 
+    /// <summary>A column with a set width keeps it, and the others get what their texts need at the new text size.</summary>
+    [Fact]
+    public void ColumnsBesideASetWidthFollowTheTextSize()
+    {
+        using var _ = SkUiTestHelpers.UseBundledFont();
+        try
+        {
+            var (stack, wheels) = Inline(fill: false);
+            wheels.Columns[0].Width = 100;
+            SkUiTestHelpers.Arrange(stack, 900, 600);
+            SkUiFontScaling.SystemScaleForTests = size => size * 2;
+            SkUiRenderInvalidation.MarkLookChanged(stack);
+            ((IView)stack).InvalidateMeasure();
+            SkUiTestHelpers.Arrange(stack, 900, 600);
+            AssertWhole(wheels);
+        }
+        finally
+        {
+            SkUiFontScaling.SystemScaleForTests = null;
+        }
+    }
+
     private static (SkUiVerticalStackLayout Stack, SkUiPickerWheels Wheels) Inline(bool fill)
     {
         var wheels = new SkUiPickerWheels { FontFamily = SkUiTestHelpers.BundledFontFamily, FontSize = 16 };
