@@ -2233,7 +2233,8 @@ internal sealed class SkUiOverlayContainer : MauiView
 
     /// <summary>
     /// The text input view gives first responder up: to the container when a drawn node keeps focus (<paramref name="keepFocus"/>;
-    /// the keyboard hides), else to nobody (focus left the surface). Another field taking focus keeps the view (and the keyboard).
+    /// the keyboard hides), else to nobody (focus left the surface). Another field taking focus keeps
+    /// the keyboard: on iOS a second view takes over from this one (<see cref="SkUiAppleTextInput.Attach"/>), on the Mac the view stays.
     /// </summary>
     /// <param name="view">The text input view.</param>
     /// <param name="keepFocus">Whether a drawn node keeps focus (the container becomes first responder).</param>

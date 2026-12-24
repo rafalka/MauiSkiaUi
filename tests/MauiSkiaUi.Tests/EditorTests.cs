@@ -128,6 +128,40 @@ public class EditorTests
     }
 
     [Fact]
+    public void ADoubleTapOnAHandlesKnobKeepsTheSelectionAndBesideItSelectsTheWordOfThatLine()
+    {
+        using var _ = SkUiTestHelpers.UseBundledFont();
+        using var dispatcher = SkUiTestHelpers.UseTestDispatcher();
+        var (root, editor) = Field(new SkUiEditor { Text = "one two\nthree four" });
+        editor.Focus();
+        var padding = SkUiLook.Current.TextFieldPadding;
+        var line = editor.Model.Layout.CaretRect(0).Height;
+        var advance = editor.Model.Layout.CaretRect(3).Left / 3;
+        void DoubleTap(int id, double seconds, Point at)
+        {
+            foreach (var start in new[] { seconds, seconds + 0.15 })
+            {
+                root.Touch(new SkUiTouchEvent(++id, SkUiTouchAction.Pressed, at, TimeSpan.FromSeconds(start)));
+                root.Touch(new SkUiTouchEvent(id, SkUiTouchAction.Released, at, TimeSpan.FromSeconds(start + 0.05)));
+            }
+        }
+        DoubleTap(1, 1, new Point(padding.Left + advance * 1.5, padding.Top + line / 2));
+        Assert.Equal("one", editor.Model.Editor.SelectedText);
+        // The end handle's knob hangs over "three" on the next line.
+        var end = padding.Left + advance * 3;
+        var knob = new Point(end, padding.Top + line + 4);
+        Assert.Equal(1, editor.Model.HandleAt(knob));
+        Assert.True(editor.Model.IsOnHandleKnob(1, knob));
+        DoubleTap(10, 5, knob);
+        Assert.Equal("one", editor.Model.Editor.SelectedText);
+        // Beside the knob, still within the handle's reach: the word there.
+        var beside = new Point(end + 8, padding.Top + line * 1.5);
+        Assert.Equal(1, editor.Model.HandleAt(beside));
+        DoubleTap(20, 10, beside);
+        Assert.Equal("three", editor.Model.Editor.SelectedText);
+    }
+
+    [Fact]
     public void ScreenReadersMoveTheCaretOfAnUnfocusedEditor()
     {
         using var _ = SkUiTestHelpers.UseBundledFont();

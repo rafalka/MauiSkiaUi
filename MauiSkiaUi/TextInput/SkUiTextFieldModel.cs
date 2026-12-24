@@ -1270,6 +1270,18 @@ internal sealed partial class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTe
     }
 
     /// <summary>
+    /// Whether <paramref name="local"/> is on what a selection handle (-1: the start's, +1: the end's) draws above or below its line:
+    /// the handle itself, not a word near it.
+    /// </summary>
+    internal bool IsOnHandleKnob(int handle, Point local)
+    {
+        var (width, height) = Size;
+        var (start, end) = HandleEdges(width, height);
+        var edge = handle < 0 ? start : end;
+        return Distance(Look.GetTextSelectionHandleBounds(edge, isStart: handle < 0), local) <= 0 && (local.Y < edge.Top || local.Y > edge.Bottom);
+    }
+
+    /// <summary>
     /// Whether a finger at <paramref name="local"/> that moves drags the caret itself, as on iOS (where the look shows no insertion
     /// handle): near the caret of a focused field. A tap there stays a tap.
     /// </summary>
@@ -1345,13 +1357,17 @@ internal sealed partial class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTe
         ShowMagnifier();
     }
 
-    /// <summary>The finger lifted from a handle; <paramref name="moved"/>: it dragged (else it tapped the handle).</summary>
-    internal void EndHandleDrag(bool moved)
+    /// <summary>
+    /// The finger lifted from a handle; <paramref name="moved"/>: it dragged (else it tapped the handle).
+    /// <paramref name="showsMenu"/>: a selection handle's menu comes back (not when a double tap selects another word next).
+    /// </summary>
+    internal void EndHandleDrag(bool moved, bool showsMenu = true)
     {
         HideMagnifier();
         if (_draggedHandle != CaretHandle)
         {
-            ShowEditMenuAtSelection();
+            if (showsMenu)
+                ShowEditMenuAtSelection();
         }
         else if (!moved)
         {
@@ -2712,6 +2728,7 @@ internal sealed class SkUiTextFieldGestures(SkUiTextFieldModel model) : SkUiGest
     private bool _onCaretHandle;
     private Point _lastPress;
     private bool _revealHold;
+    private TimeSpan _pressTime;
 
     /// <inheritdoc />
     protected internal override bool IsExclusive => _mouse || _revealHold || _longPressed || _scrolling || _handle != 0;
@@ -2740,6 +2757,7 @@ internal sealed class SkUiTextFieldGestures(SkUiTextFieldModel model) : SkUiGest
                        && Math.Abs(pointer.Position.Y - _lastPress.Y) <= SkUiGestureSettings.DoubleTapSlop;
         _clicks = repeated ? _clicks % 3 + 1 : 1;
         _lastPress = pointer.Position;
+        _pressTime = now;
         if (_mouse)
         {
             Claim();
@@ -2854,8 +2872,9 @@ internal sealed class SkUiTextFieldGestures(SkUiTextFieldModel model) : SkUiGest
         _longPress?.Dispose();
         _longPress = null;
         _pointer = null;
-        // Only a tap or a click counts towards the next one (not a drag, a long press or a handle).
-        _lastReleaseTime = _mouse || !(_moved || _longPressed || _handle != 0 || _revealHold) ? pointer.Timestamp : null;
+        // Only a tap or a click counts towards the next one (not a drag or a long press, on a handle either).
+        var heldHandle = _handle != 0 && pointer.Timestamp - _pressTime >= SkUiGestureSettings.LongPressDuration;
+        _lastReleaseTime = _mouse || !(_moved || _longPressed || heldHandle || _revealHold) ? pointer.Timestamp : null;
         if (_secondary)
             return;
         if (_mouse || _revealHold)
@@ -2865,7 +2884,12 @@ internal sealed class SkUiTextFieldGestures(SkUiTextFieldModel model) : SkUiGest
         }
         if (_handle != 0)
         {
-            model.EndHandleDrag(moved: _moved);
+            // A selection handle takes touches well around it, also those on the next word: a double tap there selects that word. Not
+            // one on the handle's knob, which hangs over another line's words.
+            var selectsWord = !_moved && !heldHandle && _clicks >= 2 && !model.IsOnHandleKnob(_handle, local);
+            model.EndHandleDrag(moved: _moved, showsMenu: !selectsWord);
+            if (selectsWord)
+                model.Tapped(local, 2);
             return;
         }
         if (_longPressed)
