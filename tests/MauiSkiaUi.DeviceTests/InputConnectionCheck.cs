@@ -58,13 +58,14 @@ internal static class InputConnectionCheck
             second.CommitText(new Java.Lang.String("Y"), 1);
             Expect("the new connection typed", entry, "oneXY four three", 5, problems);
 
-            // Closed in the middle of a batch: what it wrote is kept, and the next edit goes on from it.
+            // Closed in the middle of a batch: what it wrote is kept, and the next edit goes on from it. Below Android 7 nothing closes
+            // a connection and its batch stays open; the next edit takes the text along all the same, as each connection counts its own batches.
             first.BeginBatchEdit();
             first.CommitText(new Java.Lang.String("Z"), 1);
             if (OperatingSystem.IsAndroidVersionAtLeast(24))
                 first.CloseConnection();
             second.CommitText(new Java.Lang.String("!"), 1);
-            Expect("typed after a connection closed in a batch", entry, "oneXYZ! four three", 7, problems);
+            Expect("typed after a connection was left in a batch", entry, "oneXYZ! four three", 7, problems);
 
             // The next connection comes while a batch is open: what the batch wrote so far stays, and it goes on.
             second.BeginBatchEdit();
