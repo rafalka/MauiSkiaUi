@@ -105,7 +105,7 @@ SkUiScrollView (SkUi*) ─┐                      ┌─ SkUiCoreScrollView (Co
 - **Same-axis nesting:** the inner scroller claims first while it can move. The part of each drag it cannot absorb goes to the next outer scroller on that axis. A drag that starts at the inner scroller's edge, moving outward, is claimed by the outer scroller.
 - **Fling:** the fling goes to the innermost scroller that can move in its direction.
 - **Stopping a fling:** a press during a fling stops it and claims the pointer, so the content under the finger is not tapped.
-- **Press feedback:** a button inside a scroller shows its pressed state after `PressDelay` (100 ms) unless a scroll starts first; there is no flash while scrolling.
+- **Press feedback:** a button inside a scroller shows its pressed state after `PressDelay` (100 ms) unless a scroll starts first; there is no flash while scrolling. A tappable card around the button does not show the press.
 - **Native ancestors:** while a drawn scroller may still claim (within the slop), native ancestors are held back. If the drawn scroller cannot move in the drag direction, the native parent takes over once the finger passes the slop.
 
 ### Overlays while scrolling (FR-16)

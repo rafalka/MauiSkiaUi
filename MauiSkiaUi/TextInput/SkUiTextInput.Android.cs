@@ -8,6 +8,7 @@ using Android.Views;
 using Android.Views.Autofill;
 using Android.Views.InputMethods;
 using Android.Widget;
+using AndroidX.Core.View;
 using Java.Lang;
 using Math = System.Math;
 using String = Java.Lang.String;
@@ -27,6 +28,7 @@ internal sealed class SkUiAndroidTextInput(SkUiOverlayContainer container) : ISk
 {
     private InputMethodManager? _imm;
     private SkUiInputConnection? _connection;
+    private SkUiInputMirror? _mirror;
 
     /// <summary>The input method's connection to the attached field, once it asked for one (tests).</summary>
     internal SkUiInputConnection? Connection => _connection;
@@ -47,7 +49,8 @@ internal sealed class SkUiAndroidTextInput(SkUiOverlayContainer container) : ISk
     {
         Client = client;
         client.InputAttached(this);
-        _connection = null;
+        ForgetConnections();
+        WatchKeyboard();
         Imm?.RestartInput(container);
         // Focus alone: an implicit request, which the input method may decline (a hardware keyboard attached).
         Show(client, ShowFlags.Implicit);
@@ -65,13 +68,124 @@ internal sealed class SkUiAndroidTextInput(SkUiOverlayContainer container) : ISk
         HideMagnifier(client);
         if (OperatingSystem.IsAndroidVersionAtLeast(26) && AutofillManager is { IsEnabled: true } autofill && _autofillIds.TryGetValue(client, out var id))
             autofill.NotifyViewExited(container, (int)id);
-        _connection?.Disconnect();
-        _connection = null;
+        ForgetConnections();
+        StopWatchingKeyboard();
         Imm?.RestartInput(container);
         // Focus moving on to another field keeps the keyboard.
         if (container.KeyboardFocus?.Focused is not ISkUiTextInputNode { WantsTextInput: true })
             Imm?.HideSoftInputFromWindow(container.WindowToken, HideSoftInputFlags.None);
     }
+
+    /// <summary>The attached field changed or let go: later calls of the input method on its connections do nothing.</summary>
+    private void ForgetConnections()
+    {
+        if (_mirror is { } mirror)
+            mirror.IsConnected = false;
+        _mirror = null;
+        _connection = null;
+    }
+
+    #region The soft keyboard's place
+
+    private KeyboardWatcher? _keyboardWatcher;
+    // What the last layout found: the keyboard's top in window pixels (-1: no keyboard) and its height; and the surface's place then.
+    private int _keyboardTop = -1;
+    private int _keyboardHeight;
+    private int _surfaceTop;
+
+    /// <summary>
+    /// While a field is attached, tells the focus manager where the soft keyboard begins in the surface
+    /// (<see cref="SkUiFocusManager.SetCoveringKeyboardTop"/>): the window's soft input mode keeps the field itself in view, but
+    /// adjust-pan (MAUI's default) leaves what lies below it under the keyboard. Every layout asks again: with adjust-pan the
+    /// keyboard changes no view's size or insets, but Android lays the window out when it comes and goes. The pan itself moves the
+    /// surface in the window without a layout, so while the keyboard is up every drawn frame looks whether it moved.
+    /// </summary>
+    private void WatchKeyboard()
+    {
+        if (_keyboardWatcher is null && container.ViewTreeObserver is { IsAlive: true } observer)
+        {
+            _keyboardWatcher = new KeyboardWatcher(this);
+            observer.AddOnGlobalLayoutListener(_keyboardWatcher);
+            observer.AddOnPreDrawListener(_keyboardWatcher);
+        }
+        UpdateKeyboardTop();
+    }
+
+    private void StopWatchingKeyboard()
+    {
+        if (_keyboardWatcher is { } watcher)
+        {
+            _keyboardWatcher = null;
+            // A view's observer moves its listeners to the window's when the view is attached: the one it has now holds them.
+            if (container.ViewTreeObserver is { IsAlive: true } observer)
+            {
+                observer.RemoveOnGlobalLayoutListener(watcher);
+                observer.RemoveOnPreDrawListener(watcher);
+            }
+        }
+        _keyboardTop = -1;
+        container.KeyboardFocus?.SetCoveringKeyboardTop(double.PositiveInfinity);
+    }
+
+    /// <summary>The window was laid out: where its keyboard is now.</summary>
+    private void UpdateKeyboardTop()
+    {
+        _keyboardTop = -1;
+        // AndroidX's insets: before Android 11 the platform has none for the keyboard, and theirs know it with adjust-pan too.
+        if (Client is not null && container.RootView is { } window && ViewCompat.GetRootWindowInsets(container) is { } insets
+            && insets.GetInsets(WindowInsetsCompat.Type.Ime()) is { Bottom: > 0 and var height })
+        {
+            _keyboardTop = window.Height - height;
+            _keyboardHeight = height;
+            container.GetLocationInWindow(_location);
+            _surfaceTop = _location[1];
+        }
+        ReportKeyboardTop();
+    }
+
+    /// <summary>A frame is drawn: the window's pan may have moved the surface since the last one.</summary>
+    private void FollowPan()
+    {
+        if (_keyboardTop < 0)
+            return;
+        container.GetLocationInWindow(_location);
+        if (_location[1] == _surfaceTop)
+            return;
+        _surfaceTop = _location[1];
+        ReportKeyboardTop();
+        // Android moves the pan on after this call: one more frame sees where its last step went.
+        container.PostInvalidateOnAnimation();
+    }
+
+    private void ReportKeyboardTop()
+    {
+        double density = container.Resources?.DisplayMetrics?.Density ?? 1;
+        container.KeyboardFocus?.SetCoveringKeyboardTop(_keyboardTop < 0
+            ? double.PositiveInfinity
+            : SkUiFocusManager.KeyboardTopInSurface((_keyboardTop - _surfaceTop) / density, _keyboardHeight / density, container.Height / density));
+    }
+
+    /// <summary>Weak: the window's observer keeps its listeners, and must not keep a surface that left without letting its field go.</summary>
+    private sealed class KeyboardWatcher(SkUiAndroidTextInput input) : Java.Lang.Object, ViewTreeObserver.IOnGlobalLayoutListener,
+        ViewTreeObserver.IOnPreDrawListener
+    {
+        private readonly WeakReference<SkUiAndroidTextInput> _input = new(input);
+
+        public void OnGlobalLayout()
+        {
+            if (_input.TryGetTarget(out var target) && ReferenceEquals(target._keyboardWatcher, this))
+                target.UpdateKeyboardTop();
+        }
+
+        public bool OnPreDraw()
+        {
+            if (_input.TryGetTarget(out var target) && ReferenceEquals(target._keyboardWatcher, this))
+                target.FollowPan();
+            return true;
+        }
+    }
+
+    #endregion
 
     /// <summary>The user asked for the keyboard (a tap on the field, a screen reader's activation): explicit, as <c>TextView</c> asks on a tap.</summary>
     public void ShowKeyboard(ISkUiTextInputClient client) => Show(client, 0);
@@ -104,7 +218,7 @@ internal sealed class SkUiAndroidTextInput(SkUiOverlayContainer container) : ISk
     {
         if (!ReferenceEquals(Client, client))
             return;
-        _connection = null;
+        // The connection stays until Android asks for the next: the text they share keeps following the field.
         Imm?.RestartInput(container);
     }
 
@@ -369,10 +483,15 @@ internal sealed class SkUiAndroidTextInput(SkUiOverlayContainer container) : ISk
     /// <summary>The container's <c>onCreateInputConnection</c>: a connection to the attached field, or <c>null</c> without one.</summary>
     internal IInputConnection? CreateInputConnection(EditorInfo? info)
     {
+        // A connection in the middle of a batch: the field takes what it wrote so far, which the new one starts from.
+        if (_mirror is { OpenBatches: > 0 })
+            _connection?.Flush();
         if (Client is not { } client || info is null)
             return null;
         Configure(info, client);
-        _connection = new SkUiInputConnection(container, client, this);
+        // One text for every connection of the field, as a native field's: Android can still use the one before (it closes it only
+        // after the new one was made, and may not take the new one), which must not bring its old text or caret back.
+        _connection = new SkUiInputConnection(container, client, this, _mirror ??= new SkUiInputMirror());
         return _connection;
     }
 
@@ -491,6 +610,24 @@ internal sealed class SkUiEditMenu(ISkUiTextInputClient client, Rect anchor, flo
 }
 
 /// <summary>
+/// What the input method edits of an attached field: the text with its selection and composing spans, shared by every
+/// <see cref="SkUiInputConnection"/> of the field.
+/// </summary>
+internal sealed class SkUiInputMirror
+{
+    public SpannableStringBuilder Text { get; } = new();
+
+    /// <summary>The field's own state is being copied in: what the spans report is no edit.</summary>
+    public bool IsPushing { get; set; }
+
+    /// <summary>How many batches the connections have open: the text may be ahead of the field's.</summary>
+    public int OpenBatches { get; set; }
+
+    /// <summary>Whether the field is still attached; once it let go, its connections do nothing.</summary>
+    public bool IsConnected { get; set; } = true;
+}
+
+/// <summary>
 /// The input method's connection to a focused drawn field: Android's <see cref="BaseInputConnection"/> edits an <see cref="IEditable"/>
 /// mirror (full editor), every call runs in a batch, and when the outermost batch ends the mirror's text, selection and composing
 /// region reach the field as one edit (a diff). What the field does differently (a max length, a transform, a read-only field)
@@ -501,10 +638,9 @@ internal sealed class SkUiInputConnection : BaseInputConnection
     private readonly View _view;
     private readonly ISkUiTextInputClient _client;
     private readonly SkUiAndroidTextInput _input;
+    private readonly SkUiInputMirror _mirror;
     private readonly SpannableStringBuilder _editable;
     private int _batch;
-    private bool _pushing;
-    private bool _connected = true;
     private bool _monitorCursor;
     private ExtractedTextRequest? _extractRequest;
     private CursorAnchorInfo.Builder? _anchor;
@@ -516,39 +652,44 @@ internal sealed class SkUiInputConnection : BaseInputConnection
     private (int, int, int, int, int, int, float) _anchorState;
     private Rect _anchorCaret;
 
-    public SkUiInputConnection(View view, ISkUiTextInputClient client, SkUiAndroidTextInput input) : base(view, true)
+    public SkUiInputConnection(View view, ISkUiTextInputClient client, SkUiAndroidTextInput input, SkUiInputMirror mirror) : base(view, true)
     {
         _view = view;
         _client = client;
         _input = input;
-        _editable = new SpannableStringBuilder(client.Editor.Text);
-        CopySelection();
+        _mirror = mirror;
+        _editable = mirror.Text;
+        CopyField(textChanged: true);
     }
 
     public override IEditable? Editable => _editable;
-
-    /// <summary>The field let go: later calls of the input method do nothing.</summary>
-    internal void Disconnect() => _connected = false;
 
     #region Batches and the mirror
 
     public override bool BeginBatchEdit()
     {
         _batch++;
-        return _connected;
+        _mirror.OpenBatches++;
+        return _mirror.IsConnected;
     }
 
     public override bool EndBatchEdit()
     {
-        if (_batch > 0 && --_batch == 0)
+        if (_batch == 0)
+            return false;
+        _mirror.OpenBatches--;
+        if (--_batch == 0)
             Sync();
         return _batch > 0;
     }
 
+    /// <summary>The field takes what an open batch wrote so far; the batch goes on.</summary>
+    internal void Flush() => Sync();
+
     /// <summary>Runs an operation of <see cref="BaseInputConnection"/> on the mirror as one batch.</summary>
     private bool Batch(Func<bool> operation)
     {
-        if (!_connected)
+        if (!_mirror.IsConnected)
             return false;
         BeginBatchEdit();
         try
@@ -564,7 +705,7 @@ internal sealed class SkUiInputConnection : BaseInputConnection
     /// <summary>The mirror changed (a batch ended): the field takes the change as one edit, then the composing region and selection.</summary>
     private void Sync()
     {
-        if (_pushing || !_connected)
+        if (_mirror.IsPushing || !_mirror.IsConnected)
             return;
         var editor = _client.Editor;
         var text = _editable.ToString() ?? string.Empty;
@@ -604,9 +745,15 @@ internal sealed class SkUiInputConnection : BaseInputConnection
     /// <summary>The field changed by keys or the app: the mirror follows, and the input method hears of it.</summary>
     internal void Push(bool textChanged)
     {
-        if (!_connected)
+        if (!_mirror.IsConnected)
             return;
-        _pushing = true;
+        CopyField(textChanged);
+        Report();
+    }
+
+    private void CopyField(bool textChanged)
+    {
+        _mirror.IsPushing = true;
         try
         {
             var text = _client.Editor.Text;
@@ -619,9 +766,8 @@ internal sealed class SkUiInputConnection : BaseInputConnection
         }
         finally
         {
-            _pushing = false;
+            _mirror.IsPushing = false;
         }
-        Report();
     }
 
     private void CopySelection()
@@ -631,15 +777,7 @@ internal sealed class SkUiInputConnection : BaseInputConnection
         Selection.SetSelection(_editable, Math.Min(editor.Anchor, length), Math.Min(editor.Caret, length));
         if (editor.HasComposition && editor.CompositionEnd <= length)
         {
-            _pushing = true;
-            try
-            {
-                base.SetComposingRegion(editor.CompositionStart, editor.CompositionEnd);
-            }
-            finally
-            {
-                _pushing = false;
-            }
+            base.SetComposingRegion(editor.CompositionStart, editor.CompositionEnd);
         }
         else
         {
@@ -650,7 +788,7 @@ internal sealed class SkUiInputConnection : BaseInputConnection
     /// <summary>Tells the input method where the selection and composition are (and the extracted text and caret, when it asked).</summary>
     private void Report()
     {
-        if (!_connected || _input.Imm is not { } imm)
+        if (!_mirror.IsConnected || _input.Imm is not { } imm)
             return;
         var editor = _client.Editor;
         imm.UpdateSelection(_view, editor.SelectionStart, editor.SelectionEnd,
@@ -688,7 +826,7 @@ internal sealed class SkUiInputConnection : BaseInputConnection
     /// <summary>The return key's action (Done, Go, Next, Search, Send): the field's return.</summary>
     public override bool PerformEditorAction(ImeAction actionCode)
     {
-        if (!_connected)
+        if (!_mirror.IsConnected)
             return false;
         _client.FinishComposing();
         _client.PerformReturn();
@@ -697,7 +835,7 @@ internal sealed class SkUiInputConnection : BaseInputConnection
 
     public override bool PerformContextMenuAction(int id)
     {
-        if (!_connected)
+        if (!_mirror.IsConnected)
             return false;
         SkUiTextEditAction? action = id switch
         {
@@ -737,7 +875,7 @@ internal sealed class SkUiInputConnection : BaseInputConnection
 
     public override bool RequestCursorUpdates(int cursorUpdateMode)
     {
-        if (!_connected)
+        if (!_mirror.IsConnected)
             return false;
         _monitorCursor = (cursorUpdateMode & (int)CursorUpdate.Monitor) != 0;
         if ((cursorUpdateMode & (int)CursorUpdate.Immediate) != 0)
@@ -749,7 +887,12 @@ internal sealed class SkUiInputConnection : BaseInputConnection
     public override void CloseConnection()
     {
         base.CloseConnection();
+        if (_batch == 0)
+            return;
+        // The input method went in the middle of a batch: the field takes what it wrote.
+        _mirror.OpenBatches -= _batch;
         _batch = 0;
+        Sync();
     }
 
     #endregion
@@ -757,7 +900,7 @@ internal sealed class SkUiInputConnection : BaseInputConnection
     /// <summary>The caret and composition in screen pixels for the input method's candidate window (when it monitors them).</summary>
     internal void UpdateCursorAnchor(bool force)
     {
-        if (!_connected || (!force && !_monitorCursor) || _input.Imm is not { } imm)
+        if (!_mirror.IsConnected || (!force && !_monitorCursor) || _input.Imm is not { } imm)
             return;
         var editor = _client.Editor;
         var density = _view.Resources?.DisplayMetrics?.Density ?? 1f;

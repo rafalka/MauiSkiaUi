@@ -66,7 +66,7 @@ public partial class SkUiView
 
     private (Size Window, Point Origin, Thickness SafeArea) WindowPlacement() =>
         WindowPlacementOverride?.Invoke(this)
-            ?? (SkUiWindowMetrics.WindowSize(this), SkUiWindowMetrics.SurfaceOrigin(this), SkUiWindowMetrics.SafeAreaInsets(this));
+            ?? (SkUiWindowMetrics.WindowSize(this), SkUiWindowMetrics.LayoutOrigin(this), SkUiWindowMetrics.SafeAreaInsets(this));
 
     /// <summary>
     /// The value <c>SafeAreaEdges</c> reads before it is set: <c>None</c> (edge to edge), or MAUI's <c>Default</c> on the

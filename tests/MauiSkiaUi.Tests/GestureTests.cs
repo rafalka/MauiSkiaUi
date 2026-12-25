@@ -145,6 +145,62 @@ public class GestureTests
         Assert.Equal(50, scroll.ScrollY);
     }
 
+    /// <summary>A button held on a tappable card inside a scroller: only the button, which gets the tap, shows the press.</summary>
+    [Fact]
+    public void ACardDoesNotShowThePressOfAButtonOnIt()
+    {
+        using var clock = new ManualGestureClock();
+        var (cardTaps, clicks) = (0, 0);
+        var button = new SkUiButton { Text = "B", HeightRequest = 40 };
+        button.Clicked += (_, _) => clicks++;
+        var card = new SkUiContentView { Padding = new Thickness(0, 0, 0, 60), Content = button };
+        card.Tapped += (_, _) => cardTaps++;
+        var column = new SkUiVerticalStackLayout { Children = { card, Box(300, 1000) } };
+        var scroll = new SkUiScrollView { Content = column };
+        SkUiTestHelpers.Arrange(scroll, 300, 400);
+
+        scroll.Touch(new(1, SkUiTouchAction.Pressed, new Point(50, 20), TimeSpan.Zero));
+        clock.Advance(SkUiGestureSettings.PressDelay);
+        Assert.True(button.IsPressed);
+        Assert.False(card.IsPressed);
+        scroll.Touch(new(1, SkUiTouchAction.Released, new Point(50, 20), TimeSpan.FromMilliseconds(150)));
+        Assert.Equal((0, 1), (cardTaps, clicks));
+
+        // Beside the button the card shows its own.
+        scroll.Touch(new(2, SkUiTouchAction.Pressed, new Point(50, 80), TimeSpan.FromSeconds(1)));
+        clock.Advance(SkUiGestureSettings.PressDelay);
+        Assert.True(card.IsPressed);
+        Assert.False(button.IsPressed);
+        scroll.Touch(new(2, SkUiTouchAction.Released, new Point(50, 80), TimeSpan.FromSeconds(1.15)));
+        Assert.Equal((1, 1), (cardTaps, clicks));
+    }
+
+    [Fact]
+    public void ACoreCardDoesNotShowThePressOfAButtonOnIt()
+    {
+        using var clock = new ManualGestureClock();
+        var (cardTaps, clicks) = (0, 0);
+        var button = new SkUiCoreButton();
+        button.SetText("B");
+        button.SetHeight(40);
+        button.Clicked += (_, _) => clicks++;
+        var card = new SkUiCoreVerticalStackLayout();
+        card.Add(button);
+        card.Tapped += (_, _) => cardTaps++;
+        var scroll = new SkUiScrollView
+        {
+            Content = new SkUiVerticalStackLayout { Children = { new SkUiCoreHost().SetContent(card), Box(300, 1000) } }
+        };
+        SkUiTestHelpers.Arrange(scroll, 300, 400);
+
+        scroll.Touch(new(1, SkUiTouchAction.Pressed, new Point(50, 20), TimeSpan.Zero));
+        clock.Advance(SkUiGestureSettings.PressDelay);
+        Assert.True(button.IsPressed);
+        Assert.False(card.IsPressed);
+        scroll.Touch(new(1, SkUiTouchAction.Released, new Point(50, 20), TimeSpan.FromMilliseconds(150)));
+        Assert.Equal((0, 1), (cardTaps, clicks));
+    }
+
     [Fact]
     public void ControlsInsideScrollersCanStillDrag()
     {

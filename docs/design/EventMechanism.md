@@ -26,7 +26,7 @@ Design and status of **FR-15** in [Requirements.md](Requirements.md): one shared
 | Disabled (`IsEnabled = false` on either layer, cascading as MAUI's, or a button whose command cannot execute) | **Blocks**: hit, but neither it nor its subtree reacts; the continuous gestures of its ancestors (scrolling, pans, swipes) still compete, so a scroller around it scrolls |
 | Passive nodes | Transparent to pointers: the search continues **underneath** (z-order) at that point |
 | Unhandled at the target | **Ancestors** on the hit path also compete (their recognizers are in the arena), so both rules apply: passive nodes pass through, and participating ancestors compete |
-| Press feedback | **Immediate** when uncontested. After **`PressDelay` (100 ms)** when an ancestor competes (e.g. a scroll view), and never shown if the ancestor wins first |
+| Press feedback | **Immediate** when uncontested. After **`PressDelay` (100 ms)** when an ancestor competes (e.g. a scroll view), and never shown if the ancestor wins first. Of tappable views inside each other only the innermost under the finger, which gets the tap, shows it (a button on a card: not the card) |
 | Thresholds | App-wide `SkUiGestureSettings` (touch slop 10 DIPs, press delay 100 ms, long press 500 ms, double tap 300 ms / 40 DIPs, swipe 100 DIPs or 800 DIPs/s, fling 40–3000 DIPs/s); per-recognizer overrides where useful |
 | Multi-touch | One arena **per pointer**; independent presses (two buttons at once); pinch spans two pointers |
 | Raw touch | `ISkUiView.Touch` / `SkUiCoreNode.Touch` is the **entry point** for a surface root. Custom interaction uses `SkUiPointerGestureRecognizer`, not a `Touch` override (**breaking**: `Touch` is no longer virtual) |
