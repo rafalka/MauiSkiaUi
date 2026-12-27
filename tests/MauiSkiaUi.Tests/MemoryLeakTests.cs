@@ -49,6 +49,28 @@ public class MemoryLeakTests
         }
     }
 
+    [ThreadStatic] private static object? _heldByThread;
+
+    /// <summary>
+    /// The device runner's check overwrites old stacks of pool threads (<see cref="LeakTracker.OverwritePoolStacksAsync"/>).
+    /// What such a thread really keeps must still be reported, also when it is idle, and what nothing keeps must not.
+    /// </summary>
+    [Fact]
+    public async Task DetectorReportsWhatAnIdlePoolThreadKeeps()
+    {
+        var kept = await TrackOnPoolThreadAsync("kept", keep: true);
+        var dropped = await TrackOnPoolThreadAsync("dropped", keep: false);
+        Assert.Equal(["kept"], await LeakTracker.WaitForCollectionAsync([kept, dropped], TimeSpan.FromSeconds(1)));
+    }
+
+    private static Task<TrackedObject> TrackOnPoolThreadAsync(string label, bool keep) => Task.Run(() =>
+    {
+        var instance = new object();
+        if (keep)
+            _heldByThread = instance;
+        return LeakTracker.Track(instance, label);
+    });
+
     [Fact]
     public void LongLivedCommandDropsListenersOfCollectedControls()
     {
