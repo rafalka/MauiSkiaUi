@@ -10,6 +10,8 @@ namespace MauiSkiaUi.DeviceTests;
 /// focus, never allows copying, is read as text by screen readers only while revealed (iOS: VoiceOver's element), and is masked
 /// again when the focus leaves. On iOS the check comes to the field from a user name field, with the keyboard up, by the
 /// keyboard's Next key and by taps: each field must be a first responder of its own, else Passwords fills one field's value into the other.
+/// On the Mac also where UIKit sends right clicks: over a field's text to its input view, whose text interaction opens the system's menu,
+/// with the selection kept; elsewhere to the surface.
 /// </summary>
 internal static class PasswordRevealCheck
 {
@@ -192,6 +194,7 @@ internal static class PasswordRevealCheck
     {
 #if MACCATALYST
         await Task.CompletedTask; // one view for all fields there (VoiceOver follows it)
+        CheckRightClicks(container, root, user, password, problems);
 #else
         var hides = 0;
         // Only a keyboard that was on the screen counts: with a hardware keyboard, an iPad reports a hide at each move, from below the screen.
@@ -234,6 +237,68 @@ internal static class PasswordRevealCheck
         }
 #endif
     }
+
+#if MACCATALYST
+    /// <summary>A touch as UIKit hit-tests it (it has no public way to make one).</summary>
+    private sealed class HitEvent(double time, UIKit.UIEventButtonMask buttons, UIKit.UIKeyModifierFlags modifiers = 0) : UIKit.UIEvent
+    {
+        public override UIKit.UIEventType Type => UIKit.UIEventType.Touches;
+        public override double Timestamp => time;
+        public override UIKit.UIEventButtonMask ButtonMask => buttons;
+        public override UIKit.UIKeyModifierFlags ModifierFlags => modifiers;
+    }
+
+    private static void CheckRightClicks(SkUiOverlayContainer container, SkUiView root, SkUiEntry user, SkUiEntry password, List<string> problems)
+    {
+        var nodes = SkUiSemanticsTree.Build(root).Flatten().ToList();
+        Point Text(string id) => nodes.First(node => node.AutomationId == id).Bounds is var bounds ? new Point(bounds.X + 30, bounds.Center.Y) : default;
+        var button = nodes.First(node => node.AutomationId == FieldId + SkUiAccessibility.PasswordRevealButtonAutomationIdSuffix).Bounds.Center;
+        var time = 0.0;
+        bool GoesToTheInput(Point at, UIKit.UIEventButtonMask buttons, UIKit.UIKeyModifierFlags modifiers = 0)
+        {
+            var point = new CoreGraphics.CGPoint(at.X, at.Y);
+            using var hit = new HitEvent(++time, buttons, modifiers);
+            var view = container.HitTest(point, hit);
+            if (!ReferenceEquals(container.HitTest(point, hit), view))
+                problems.Add("right click: a second hit test of one event finds another view");
+            return view is SkUiTextInputView;
+        }
+
+        password.Focus();
+        user.Text = "someone@example.com";
+        if (!GoesToTheInput(Text(UserFieldId), UIKit.UIEventButtonMask.Secondary) || !user.IsFocused)
+            problems.Add("right click: a field without the focus does not get it with the system's menu");
+        if (container.TextInput?.View is not { } input)
+        {
+            problems.Add("right click: no text input view");
+            return;
+        }
+        if (!input.Interactions.Any(interaction => ObjCRuntime.Runtime.GetNSObject(interaction.Handle) is UIKit.UITextInteraction))
+            problems.Add("right click: nothing on the input view opens a menu");
+
+        // What UIKit's text interaction does first: it selects what is under the pointer.
+        var editor = user.Model.Editor;
+        editor.Select(2, 5);
+        var opened = GoesToTheInput(Text(UserFieldId), UIKit.UIEventButtonMask.Secondary);
+        input.SelectedTextRange = new SkUiTextRange(0, 19);
+        if (!opened || (editor.SelectionStart, editor.SelectionEnd) != (2, 5))
+            problems.Add($"right click: the selection became {editor.SelectionStart}..{editor.SelectionEnd}");
+        if (!GoesToTheInput(Text(UserFieldId), UIKit.UIEventButtonMask.Primary, UIKit.UIKeyModifierFlags.Control))
+            problems.Add("right click: a Ctrl+click does not open the menu");
+        // Any other touch goes to the surface, and UIKit selects again (dictation, input methods).
+        if (GoesToTheInput(Text(UserFieldId), UIKit.UIEventButtonMask.Primary))
+            problems.Add("right click: a plain click does not reach the surface");
+        input.SelectedTextRange = new SkUiTextRange(0, 3);
+        if ((editor.SelectionStart, editor.SelectionEnd) != (0, 3))
+            problems.Add("right click: UIKit cannot select after it");
+
+        if (GoesToTheInput(button, UIKit.UIEventButtonMask.Secondary) || password.IsFocused || password.IsPasswordRevealed)
+            problems.Add("right click: the reveal button took it");
+        if (GoesToTheInput(new Point(4, 4), UIKit.UIEventButtonMask.Secondary)) // the column's padding
+            problems.Add("right click: a field's menu opens beside the fields");
+        user.Text = string.Empty;
+    }
+#endif
 
     private static PlatformInput Platform(SkUiOverlayContainer container)
     {

@@ -265,6 +265,12 @@ internal sealed class SkUiFrameRenderer : IDisposable
             _dropsControlPress = _root.Router.SecondaryClick(local);
     }
 
+    /// <summary>UI thread: whether a drawn text field is at a surface point in DIPs (<see cref="SkUiPointerRouter.HitsTextField"/>).</summary>
+    internal bool HitsTextFieldDips(Point point) => MapDips(point, out var local) && _root.Router.HitsTextField(local);
+
+    /// <summary>UI thread: the press of the last right click goes to another view, so the next press here is one of its own.</summary>
+    internal void SecondaryClickHandedOver() => _dropsControlPress = false;
+
     /// <summary>
     /// The last right click was taken. macOS makes one of a Ctrl+click and delivers its press as well, which would act a second time
     /// (a text field would drop the selection its menu is for).
