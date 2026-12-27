@@ -105,4 +105,10 @@ internal sealed class SkUiCachedImage
         }
         return Durations.Length - 1;
     }
+
+    /// <summary>
+    /// Describes the entry without touching its frames: a test framework reporting a failed assertion prints an object without
+    /// a <c>ToString</c> of its own by reading every property, and reading a disposed <see cref="SKImage"/> crashes the process.
+    /// </summary>
+    public override string ToString() => $"{nameof(SkUiCachedImage)} {Key ?? "(no key)"}, {Size}, frames: {Frames.Length}{(IsReleased ? ", released" : "")}";
 }

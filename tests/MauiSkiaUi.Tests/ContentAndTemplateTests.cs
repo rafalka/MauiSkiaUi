@@ -230,10 +230,14 @@ public class ContentAndTemplateTests
         await loads;
         loads = null; // a load task references its image slot
         var entries = new[] { CachedImage(skiaButton), CachedImage(coreButton) };
+        // Checked while the buttons are held, and across a collection: once they are let go of, any test's collection releases
+        // the images.
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        Assert.All(entries, entry => Assert.False(entry.IsReleased));
         Array.Clear(held);
         skiaButton = null;
         coreButton = null;
-        Assert.All(entries, entry => Assert.False(entry.IsReleased));
         // Bounded: the loader's bookkeeping of a just-finished load can hold the slot for a moment on a cold run.
         for (var attempt = 0; attempt < 50 && !entries.All(entry => entry.IsReleased); attempt++)
         {
