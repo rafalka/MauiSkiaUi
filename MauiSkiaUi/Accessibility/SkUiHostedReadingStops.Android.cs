@@ -20,8 +20,8 @@ internal sealed class SkUiHostedReadingStops(ViewGroup clip)
 
     /// <summary>
     /// Marks the views that have something to read, and takes back the mark of one that has no more. Only what a service gets by itself: a
-    /// label in a tappable or described layout is part of that. A mark stays, harmlessly, on a view that became part of one later, and on one
-    /// whose .NET peer went.
+    /// label in a tappable or described layout is part of that. A mark stays, harmlessly, on a view that became part of one later, on one the
+    /// app moved to another hosted view, and on one whose .NET peer went.
     /// </summary>
     public void Mark()
     {

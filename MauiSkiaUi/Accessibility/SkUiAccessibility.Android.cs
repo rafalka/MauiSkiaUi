@@ -556,14 +556,16 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
         _readerListener ??= new ReaderListener(this);
     }
 
-    /// <summary>Hears that the reader stopped; there while one runs that asked for a hosted view.</summary>
+    /// <summary>Hears that the reader stopped; there while hosted views may have marks.</summary>
     private ReaderListener? _readerListener;
 
     /// <summary>Something in a hosted view changed: its reading stops are looked at again while a reader runs.</summary>
     internal void OnHostedViewChanged(SkUiOverlayClip clip)
     {
-        if (_hasReader)
-            clip.ReadingStops.UpdateLater(() => _hasReader && ReferenceEquals(clip.Parent, _host));
+        if (!_hasReader)
+            return;
+        _readerListener ??= new ReaderListener(this);
+        clip.ReadingStops.UpdateLater(() => _hasReader && ReferenceEquals(clip.Parent, _host));
     }
 
     /// <summary>Takes back the reading stops marked in hosted views: no reader runs any more, or the surface goes.</summary>
