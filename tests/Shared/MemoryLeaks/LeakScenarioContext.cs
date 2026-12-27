@@ -82,11 +82,18 @@ public sealed class LeakScenarioContext(Func<TimeSpan, Task> wait, bool isDevice
     /// Focuses a native control, holds, and unfocuses it. The platform's text input system keeps the last focused
     /// field until another one gains focus (Android's InputMethodManager, MAUI's Apple keyboard helper; plain MAUI
     /// pages behave the same), so the device runner moves focus to its own field after closing the page, as the next
-    /// screen of an app would.
+    /// screen of an app would. On Mac Catalyst the control's focus ring is turned off first: UIKit keeps a field alive
+    /// once it drew a <c>UIFocusHaloEffect</c>, which MAUI sets on an Entry from macOS 26 on (a page with nothing but a
+    /// MAUI Entry leaks it too). The ring is drawn only while the app is the active one, so the result would depend on
+    /// which window is in front.
     /// </summary>
     public async Task FocusAsync(VisualElement element, double holdMilliseconds = 300)
     {
         FocusedTextInput = true;
+#if MACCATALYST
+        if (element.Handler?.PlatformView is UIKit.UIView platformView)
+            platformView.FocusEffect = null;
+#endif
         element.Focus();
         await WaitAsync(holdMilliseconds);
         element.Unfocus();
