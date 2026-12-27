@@ -322,10 +322,15 @@ internal static class HostedControlsCheck
     /// </summary>
     private static IEnumerable<string> FindWrongStops(Form form)
     {
-        if (!OperatingSystem.IsAndroidVersionAtLeast(28)
-            || (form.Root.Handler?.PlatformView as SkUiOverlayContainer)?.FindOverlayClip(form.Texts) is not { } clip)
+        if (!OperatingSystem.IsAndroidVersionAtLeast(28))
             yield break;
-        SkUiAccessibilityHelper.MarkReadingStops(clip);
+        if (form.Root.Handler?.PlatformView is not SkUiOverlayContainer { Accessibility: { } accessibility } container
+            || container.FindOverlayClip(form.Texts) is not { } clip)
+        {
+            yield return "the hosted texts have no clip view";
+            yield break;
+        }
+        accessibility.MarkReadingStops(clip);
         if (!IsStop(form.Text))
             yield return "a hosted label is no stop";
         if (!IsStop(form.DescribedText))
@@ -333,9 +338,12 @@ internal static class HostedControlsCheck
         if (IsStop(form.EmptyText))
             yield return "an empty hosted label with an AutomationId is a stop";
         form.Text.Text = "";
-        SkUiAccessibilityHelper.MarkReadingStops(clip);
+        accessibility.MarkReadingStops(clip);
         if (IsStop(form.Text))
             yield return "a hosted label that was emptied is still a stop";
+        accessibility.ClearReadingStops();
+        if (IsStop(form.DescribedText))
+            yield return "a hosted label is still marked as a stop without a reader";
 
         static bool IsStop(Label label) =>
             OperatingSystem.IsAndroidVersionAtLeast(28) && label.Handler?.PlatformView is Android.Views.View { ScreenReaderFocusable: true };

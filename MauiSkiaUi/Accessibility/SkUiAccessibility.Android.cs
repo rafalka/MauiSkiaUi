@@ -64,6 +64,7 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
             _root.SemanticFocusRequested = null;
         if (ReferenceEquals(_root.SemanticFocusAsked?.Target, this))
             _root.SemanticFocusAsked = null;
+        ClearReadingStops();
         _owner?.Detach();
         _owner = null;
         _frequentReported.Clear();
@@ -522,7 +523,10 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
         if (element.Parent is { Id: not SkUiSemanticsNode.RootId } parent)
             info.SetParent(_host, parent.Id);
         if (!_hasReader)
+        {
+            ClearReadingStops();
             return;
+        }
         // A direct child of a scroller is a stop when anything in it can be read: one stop for all the hosted view holds, with whatever is in
         // its middle pressed by a double tap. The views in it are the stops, so for a reader the clip itself is not there (as Compose does).
         info.VisibleToUser = false;
@@ -530,15 +534,19 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
     }
 
     /// <summary>The native views <see cref="MarkReadingStops"/> marked, not the app: only their mark is taken back.</summary>
-    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<AView, object> MarkedStops = new();
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<AView, object> _markedStops = new();
+
+    /// <summary>Takes the marks back when the reader goes away; there while there are marks.</summary>
+    private ReaderListener? _readerListener;
 
     /// <summary>
     /// Marks the texts and progress bars of a hosted view as reading stops, as drawn ones are: native ones are only as direct children of a
     /// scroller or with nothing focusable around them, and the surface is focusable. Only what a service gets by itself: a label in a tappable
     /// layout is part of it. A mark goes again, the next time a reader asks for the clip, when nothing is left to read.
+    /// All go with the reader (<see cref="ClearReadingStops"/>).
     /// It stays, harmlessly, on a view that Android no longer lists by itself (its layout became tappable) and on one whose .NET peer went.
     /// </summary>
-    internal static void MarkReadingStops(SkUiOverlayClip clip)
+    internal void MarkReadingStops(SkUiOverlayClip clip)
     {
         if (!OperatingSystem.IsAndroidVersionAtLeast(28))
             return;
@@ -549,7 +557,7 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
         {
             if (view is null)
                 continue;
-            var marked = MarkedStops.TryGetValue(view, out _);
+            var marked = _markedStops.TryGetValue(view, out _);
             if (view.ScreenReaderFocusable && !marked)
                 continue;
             var isStop = view is { Clickable: false, LongClickable: false, Focusable: false }
@@ -558,9 +566,69 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
                 continue;
             view.ScreenReaderFocusable = isStop;
             if (isStop)
-                MarkedStops.Add(view, MarkedStops);
+                _markedStops.Add(view, _markedStops);
             else
-                MarkedStops.Remove(view);
+                _markedStops.Remove(view);
+            if (isStop && _readerListener is null && Manager is { } manager)
+                _readerListener = new ReaderListener(this, manager);
+        }
+    }
+
+    /// <summary>Takes back the marks of <see cref="MarkReadingStops"/>: no reader runs any more, or the surface goes.</summary>
+    internal void ClearReadingStops()
+    {
+        _readerListener?.Stop();
+        _readerListener = null;
+        if (!OperatingSystem.IsAndroidVersionAtLeast(28))
+            return;
+        foreach (var (view, _) in _markedStops)
+            if (view.Handle != IntPtr.Zero)
+                view.ScreenReaderFocusable = false;
+        _markedStops.Clear();
+    }
+
+    private void OnReaderMayHaveStopped()
+    {
+        FindReader();
+        if (!_hasReader)
+            ClearReadingStops();
+    }
+
+    /// <summary>
+    /// Hears that a reader stopped, which asks for no node any more. The system holds it, so it holds the helper weakly: a surface that was
+    /// dropped without a disconnect is not kept.
+    /// </summary>
+    private sealed class ReaderListener : Java.Lang.Object, AccessibilityManager.IAccessibilityStateChangeListener, AccessibilityManager.ITouchExplorationStateChangeListener
+    {
+        private readonly WeakReference<SkUiAccessibilityHelper> _helper;
+        private readonly AccessibilityManager _manager;
+
+        public ReaderListener(SkUiAccessibilityHelper helper, AccessibilityManager manager)
+        {
+            _helper = new WeakReference<SkUiAccessibilityHelper>(helper);
+            _manager = manager;
+            manager.AddAccessibilityStateChangeListener(this);
+            manager.AddTouchExplorationStateChangeListener(this);
+        }
+
+        public void Stop()
+        {
+            if (_manager.Handle == IntPtr.Zero)
+                return;
+            _manager.RemoveAccessibilityStateChangeListener(this);
+            _manager.RemoveTouchExplorationStateChangeListener(this);
+        }
+
+        public void OnAccessibilityStateChanged(bool enabled) => Check();
+
+        public void OnTouchExplorationStateChanged(bool enabled) => Check();
+
+        private void Check()
+        {
+            if (_helper.TryGetTarget(out var helper))
+                helper.OnReaderMayHaveStopped();
+            else
+                Stop();
         }
     }
 
