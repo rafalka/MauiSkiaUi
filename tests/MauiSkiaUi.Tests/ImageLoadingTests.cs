@@ -415,6 +415,23 @@ public sealed class ImageLoadingTests : IDisposable
         Assert.True(kept.IsReleased);
     }
 
+    /// <summary>
+    /// xunit prints the objects of a failed assertion, by reading every property of those without a <c>ToString</c>: it read
+    /// the disposed frames of a released entry, which crashed the test host instead of failing the test.
+    /// </summary>
+    [Fact]
+    public void AFailedAssertionOnAReleasedEntryIsReported()
+    {
+        using var bitmap = new SKBitmap(4, 2);
+        var entry = new SkUiCachedImage(new SkUiDecodedImage([SKImage.FromBitmap(bitmap)], [], new Size(4, 2)), "the key");
+        entry.Release();
+        Assert.True(entry.IsReleased);
+
+        var failure = Assert.ThrowsAny<Xunit.Sdk.XunitException>(() => Assert.All([entry], image => Assert.False(image.IsReleased)));
+        Assert.Contains("the key", failure.Message, StringComparison.Ordinal);
+        Assert.Contains("released", failure.Message, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task TheMemoryBudgetEvictsTheLeastRecentlyUsed()
     {

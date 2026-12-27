@@ -71,6 +71,7 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 ### Other
 
 - **Mouse wheel over `SkUiTabView` and `SkUiCoreTabView`:** a plain wheel scrolls the page the tab view is on, after a list in the pane that can still scroll. Before, it turned the tabs. Shift + wheel (new on Android), a tilt wheel and a trackpad swipe still turn them. Other scrollers that only scroll sideways, such as a row of cards, take a plain wheel as before.
+- **Failure messages of image tests (internal):** a cached image prints its key, size and frame count, so a failed assertion on a released one is reported instead of crashing the test host.
 
 ## 1.22.0-Prerelease02
 
