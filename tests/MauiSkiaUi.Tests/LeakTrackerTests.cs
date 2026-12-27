@@ -21,14 +21,18 @@ public class LeakTrackerTests
         Assert.Equal(["kept"], await LeakTracker.WaitForCollectionAsync([kept, dropped], TimeSpan.FromSeconds(1)));
     }
 
-    /// <summary>Blocking work leaves more threads than the pool runs at once: the ones idle the longest get work too.</summary>
+    /// <summary>
+    /// Blocking work leaves more threads than the pool runs at once: the ones idle the longest get work too. Without the raised
+    /// minimum this fails in about half the runs on 4 or more processors, and never on 2: the pool can run more at once for a
+    /// while, after earlier work. So check a change to that with several runs of this class alone.
+    /// </summary>
     [Fact]
     public async Task OverwritesStacksOfThreadsBeyondThePoolsGoal()
     {
         ThreadPool.GetMinThreads(out var minimum, out var minimumIo);
         // Work that blocks in Task.Wait: the pool adds a thread for each, and goes back to its own number once they are free.
         // Only a few more than that, which the pool adds within seconds even when memory is short (then about one a second).
-        var threads = minimum + 4;
+        var threads = minimum + 8;
         var gate = new TaskCompletionSource();
         using (var together = new CountdownEvent(threads))
         {
@@ -42,7 +46,10 @@ public class LeakTrackerTests
             await blocked;
         }
 
-        // The test host may keep a thread or two of its own busy, so not all that exist: the ones that worked above.
+        // The test host may keep a thread or two of its own busy, so not all that exist: the ones that worked above, once they
+        // wait for work again. A released thread counts as busy for a moment longer.
+        for (var waited = 0; LeakTracker.IdlePoolThreads() < threads && waited < 5000; waited += 10)
+            Thread.Sleep(10);
         var existing = ThreadPool.ThreadCount;
         var reached = await LeakTracker.OverwritePoolStacksAsync();
         Assert.True(reached >= threads, $"Reached {reached} of {threads} idle threads ({existing} exist).");

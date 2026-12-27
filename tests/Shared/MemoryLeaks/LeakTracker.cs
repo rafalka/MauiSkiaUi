@@ -81,16 +81,18 @@ public static class LeakTracker
     }
 
     /// <summary>
-    /// Gives every pool thread work that overwrites what earlier work left on its stack. Mono (.NET 10 on Apple and Android)
+    /// Gives every idle pool thread work that overwrites what earlier work left on its stack. Mono (.NET 10 on Apple and Android)
     /// scans stacks conservatively: a stale slot of a waiting pool thread keeps the last thing built or decoded there, and
     /// through its parents a whole page, until the thread gets other work or ends (after 20 s idle). A leak is not
-    /// affected: statics, thread statics, events, handles and running work keep their references. Returns how many
-    /// threads it reached at once; threads busy with other work for <see cref="PoolThreadsTimeoutMilliseconds"/> are left out.
+    /// affected: statics, thread statics, events, handles and running work keep their references. Threads busy with
+    /// other work are left out. Returns how many threads it reached at once.
     /// </summary>
     internal static async Task<int> OverwritePoolStacksAsync()
     {
         var threads = ThreadPool.ThreadCount;
-        if (threads == 0)
+        // Work for a busy thread would wait in the queue, where the pool adds a thread for it, one more on every call.
+        var idle = IdlePoolThreads();
+        if (idle <= 0)
             return 0;
         // The pool runs about as many threads at once as there are processors, and wakes the ones that worked last: those idle
         // the longest would never get any of this. The minimum lets all of them run.
@@ -99,10 +101,10 @@ public static class LeakTracker
         try
         {
             // Each work item waits for the others, so no thread takes two and leaves another one out. One deadline for all of
-            // them: those that start late, behind busy threads, do not add a wait of their own.
+            // them: those that start late, behind threads that got busy meanwhile, do not add a wait of their own.
             var deadline = Environment.TickCount64 + PoolThreadsTimeoutMilliseconds;
-            using var together = new CountdownEvent(threads);
-            var reached = await Task.WhenAll(Enumerable.Range(0, threads).Select(_ => Task.Run(() =>
+            using var together = new CountdownEvent(idle);
+            var reached = await Task.WhenAll(Enumerable.Range(0, idle).Select(_ => Task.Run(() =>
             {
                 var left = (int)Math.Max(0, deadline - Environment.TickCount64);
                 together.Signal();
@@ -116,6 +118,14 @@ public static class LeakTracker
         {
             ThreadPool.SetMinThreads(minimum, minimumIo);
         }
+    }
+
+    /// <summary>How many pool threads wait for work; the calling one counts, as it is free once its caller awaits.</summary>
+    internal static int IdlePoolThreads()
+    {
+        ThreadPool.GetMaxThreads(out var maximum, out _);
+        ThreadPool.GetAvailableThreads(out var available, out _);
+        return ThreadPool.ThreadCount - (maximum - available) + (Thread.CurrentThread.IsThreadPoolThread ? 1 : 0);
     }
 
     private const int PoolThreadsTimeoutMilliseconds = 1000;
