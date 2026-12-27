@@ -24,6 +24,7 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 ### Fixes
 
 - **Sliders with TalkBack:** the new value is read as a slider, picker wheel, range slider or rating is changed with the reader, as with MAUI's `Slider`; before, TalkBack said nothing. Sliders and progress bars are read as a percentage; current TalkBacks read the bare number ("0.35").
+- **Grid splitters with screen readers:** a splitter that resizes one track without a maximum is read as the track's size; before, it was "50%" at every size.
 - **Plain text with older TalkBacks (for example Samsung's on Android 10):** drawn texts, headings and a dialog's message are stops of their own, and the reader no longer stops at the whole surface, where a double tap pressed whatever was in its middle.
 - **Virtual stacks:** a list with `VirtualScrollMode="Loop"` no longer crashes (`IndexOutOfRangeException`) when the `FlowDirection` of a horizontal one changes while it shows, when it is scrolled to the far end of its strip at once, or while it scrolls with a large `ReleaseFactor`. Item views released as the strip moves back also leave what is drawn in the same frame.
 - **Picker tokens:** the tokens of `SkUiPicker` and `SkUiCorePicker` are laid out again when the font size, another font property or `FlowDirection` changes while they show. Before, the chips kept their old size and side, and cut their text.

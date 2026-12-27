@@ -101,13 +101,6 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
         ReportNewValue();
     }
 
-    /// <summary>How long after TalkBack's own step a change of the value counts as its result (<see cref="ReportNewValue"/>).</summary>
-    private const int AdjustedMs = 1000;
-
-    private const long NotAdjusted = long.MinValue / 2;
-
-    private long _adjustedAt = NotAdjusted;
-
     /// <summary>The element whose new value is being sent as a selected event, filled in by <see cref="OnPopulateEventForVirtualView"/>.</summary>
     private SkUiSemanticsNode? _valueEvent;
 
@@ -119,9 +112,8 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
     private void ReportNewValue()
     {
         var id = ReaderFocusId;
-        if (id == InvalidId || _owner?.TakeNewValue(id, System.Environment.TickCount64 - _adjustedAt < AdjustedMs) is not { } element)
+        if (id == InvalidId || _owner?.TakeNewValue(id, System.Environment.TickCount64) is not { } element)
             return;
-        _adjustedAt = NotAdjusted; // one step, one value
         if (OperatingSystem.IsAndroidVersionAtLeast(30))
         {
             InvalidateVirtualView(id, AccessibilityEventCompat.ContentChangeTypeStateDescription);
@@ -392,6 +384,13 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
         if (Tree is not { } tree)
             return info;
         FindOldReader();
+        if (_hasOldReader)
+        {
+            // The container is focusable for the keyboard, which an old reader takes for a stop when nothing in it is one (an image without a
+            // description) or when it hosts a native label. Only the node says otherwise: the view keeps its keyboard focus.
+            info.Focusable = false;
+            info.RemoveAction(AccessibilityNodeInfoCompat.AccessibilityActionCompat.ActionFocus!);
+        }
         // The container may have listed hosted views as its own children: each goes where the tree has it instead.
         foreach (var node in tree.Flatten())
             if (node.IsNative && NativeView(node) is { } native)
@@ -689,7 +688,7 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
         if (!done)
             return false;
         if (element.Role == SkUiSemanticsRole.Slider && virtualViewId == ReaderFocusId)
-            _adjustedAt = System.Environment.TickCount64;
+            _owner?.NoteStep(virtualViewId, System.Environment.TickCount64);
         InvalidateVirtualView(virtualViewId);
         return true;
     }
