@@ -536,6 +536,7 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
     /// Marks the texts and progress bars of a hosted view as reading stops, as drawn ones are: native ones are only as direct children of a
     /// scroller or with nothing focusable around them, and the surface is focusable. Only what a service gets by itself: a label in a tappable
     /// layout is part of it. A mark goes again, the next time a reader asks for the clip, when nothing is left to read.
+    /// It stays, harmlessly, on a view that Android no longer lists by itself (its layout became tappable) and on one whose .NET peer went.
     /// </summary>
     internal static void MarkReadingStops(SkUiOverlayClip clip)
     {
