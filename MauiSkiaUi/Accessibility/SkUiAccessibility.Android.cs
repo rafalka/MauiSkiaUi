@@ -366,39 +366,27 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
 
     /// <inheritdoc />
     public override AccessibilityNodeProviderCompat? GetAccessibilityNodeProvider(AView? host) =>
-        HidesProviderFromViewSearch && _host is SkUiOverlayContainer { HasOverlays: true } && IsViewSearch()
+        SkUiAndroidViewSearch.HidesProvider(ApiLevel, _host is SkUiOverlayContainer { HasOverlays: true }, MethodsOnStack)
             ? null
             : _provider ??= base.GetAccessibilityNodeProvider(host) is { } inner ? new HostNodeProvider(this, inner) : null;
 
-    /// <summary>
-    /// Before Android 10 the framework finds the view of a node by searching the window's views for its id, and the search does not enter a
-    /// view with a node provider: the hosted native views, listed by <see cref="CreateHostNode"/>, could not be fetched, so nothing could
-    /// read them. Android 10 looks the id up in a table instead.
-    /// </summary>
-    private static readonly bool HidesProviderFromViewSearch = !OperatingSystem.IsAndroidVersionAtLeast(29);
+    private static readonly int ApiLevel = (int)Build.VERSION.SdkInt;
 
-    /// <summary>
-    /// Whether that search asks for the provider now. Only the caller's name tells (the method is hidden, so it cannot be overridden); where
-    /// it has another name, the search ends here as without this. All other callers need the provider: the container keeps it.
-    /// </summary>
-    private static bool IsViewSearch()
+    /// <summary>The names of the Java methods that led here, innermost first.</summary>
+    private static IEnumerable<string?> MethodsOnStack()
     {
-        const string ask = "getAccessibilityNodeProvider";
-        const string search = "findViewByAccessibilityIdTraversal";
         using var here = new Java.Lang.Throwable();
-        var isSearch = false;
-        var isCaller = true;
-        foreach (var frame in here.GetStackTrace())
+        var frames = here.GetStackTrace();
+        try
         {
-            // The first frame below the ones that pass the question on: the delegate's and the view's own.
-            if (isCaller && frame.MethodName is { } name && !name.EndsWith(ask, StringComparison.Ordinal))
-            {
-                isSearch = name == search;
-                isCaller = false;
-            }
-            frame.Dispose();
+            foreach (var frame in frames)
+                yield return frame.MethodName;
         }
-        return isSearch;
+        finally
+        {
+            foreach (var frame in frames)
+                frame.Dispose();
+        }
     }
 
     /// <summary>
