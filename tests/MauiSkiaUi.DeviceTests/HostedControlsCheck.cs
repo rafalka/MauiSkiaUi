@@ -74,7 +74,7 @@ internal static class HostedControlsCheck
             foreach (var (name, host) in form.Hosts)
                 if (!host.IsNativeHidden && FindReaderGap(form.Root, host) is { } gap)
                     problems.Add($"screen reader: {name} {gap}");
-            problems.AddRange(FindWrongStops(form).Select(problem => $"screen reader: {problem}"));
+            problems.AddRange((await FindWrongStopsAsync(form)).Select(problem => $"screen reader: {problem}"));
 #endif
             if (!form.InExpander.IsNativeHidden)
                 problems.Add("first layout: the collapsed expander's Entry is not hidden");
@@ -317,36 +317,55 @@ internal static class HostedControlsCheck
     }
 
     /// <summary>
-    /// Whether a reader stops at the hosted texts that have something to read and at no other: not at an empty one with an
-    /// <c>AutomationId</c> (MAUI writes it into the native description), nor at one that was emptied since.
+    /// Whether a reader stops at the hosted texts that have something to read and at no other. The layout they are in has an
+    /// <c>AutomationId</c>, which makes it important to Android, though it is no stop; so does an empty label's, which MAUI writes into the
+    /// native description. Texts set and emptied later must count from the change that Android reports up the native tree. No service runs
+    /// here, so Android itself stays silent: the check says that a reader runs, and reports the change.
     /// </summary>
-    private static IEnumerable<string> FindWrongStops(Form form)
+    private static async Task<List<string>> FindWrongStopsAsync(Form form)
     {
+        var problems = new List<string>();
         if (!OperatingSystem.IsAndroidVersionAtLeast(28))
-            yield break;
+            return problems;
         if (form.Root.Handler?.PlatformView is not SkUiOverlayContainer { Accessibility: { } accessibility } container
             || container.FindOverlayClip(form.Texts) is not { } clip)
+            return ["the hosted texts have no clip view"];
+        try
         {
-            yield return "the hosted texts have no clip view";
-            yield break;
-        }
-        accessibility.MarkReadingStops(clip);
-        if (!IsStop(form.Text))
-            yield return "a hosted label is no stop";
-        if (!IsStop(form.DescribedText))
-            yield return "a hosted label with only a description is no stop";
-        if (IsStop(form.EmptyText))
-            yield return "an empty hosted label with an AutomationId is a stop";
-        form.Text.Text = "";
-        accessibility.MarkReadingStops(clip);
-        if (IsStop(form.Text))
-            yield return "a hosted label that was emptied is still a stop";
-        accessibility.ClearReadingStops();
-        if (IsStop(form.DescribedText))
-            yield return "a hosted label is still marked as a stop without a reader";
+            SkUiScreenReader.Override = true;
+            accessibility.FindReader();
+            clip.ReadingStops.Mark();
+            Expect(form.Text, true, "a hosted label is no stop");
+            Expect(form.DescribedText, true, "a hosted label with only a description is no stop");
+            Expect(form.EmptyText, false, "an empty hosted label with an AutomationId is a stop");
+            Expect(form.OwnStop, true, "a label the app marked is no stop");
 
-        static bool IsStop(Label label) =>
-            OperatingSystem.IsAndroidVersionAtLeast(28) && label.Handler?.PlatformView is Android.Views.View { ScreenReaderFocusable: true };
+            form.Text.Text = "";
+            form.EmptyText.Text = "Text that came later";
+            foreach (var label in new[] { form.Text, form.EmptyText })
+                if (label.Handler?.PlatformView is Android.Views.View { Parent: { } parent } view)
+                    parent.NotifySubtreeAccessibilityStateChanged(view, view, Android.Views.Accessibility.ContentChangeTypes.Text);
+            await Task.Delay(200);
+            Expect(form.Text, false, "a hosted label that was emptied is still a stop");
+            Expect(form.EmptyText, true, "a hosted label that got its text later is no stop");
+
+            accessibility.ClearReadingStops();
+            Expect(form.DescribedText, false, "a hosted label is still marked as a stop without a reader");
+            Expect(form.OwnStop, true, "the mark the app set was taken back");
+        }
+        finally
+        {
+            SkUiScreenReader.Override = null;
+            accessibility.FindReader();
+        }
+        return problems;
+
+        void Expect(Label label, bool isStop, string problem)
+        {
+            if (OperatingSystem.IsAndroidVersionAtLeast(28)
+                && (label.Handler?.PlatformView is Android.Views.View { ScreenReaderFocusable: true }) != isStop)
+                problems.Add(problem);
+        }
     }
 #endif
 
@@ -411,7 +430,14 @@ internal static class HostedControlsCheck
                 Content = new SkUiVerticalStackLayout { Children = { Row(0, 60), clipped } }
             };
             SemanticProperties.SetDescription(DescribedText, "Described");
-            Texts = Host(new VerticalStackLayout { Children = { Text, DescribedText, EmptyText } }, 80);
+            Texts = Host(new VerticalStackLayout { AutomationId = "Texts", Children = { Text, DescribedText, EmptyText, OwnStop } }, 100);
+#if ANDROID
+            OwnStop.HandlerChanged += (_, _) =>
+            {
+                if (OperatingSystem.IsAndroidVersionAtLeast(28) && OwnStop.Handler?.PlatformView is Android.Views.View view)
+                    view.ScreenReaderFocusable = true;
+            };
+#endif
             var border = Host(new Border { Content = new Button { Text = "Button in a border" } }, 60);
             var stack = new SkUiVerticalStackLayout
             {
@@ -424,7 +450,10 @@ internal static class HostedControlsCheck
             Hosts = [("Entry", EntryHost), ("Editor", editor), ("inner Entry", inInner), ("expander Entry", InExpander), ("WebView", web), ("replaced Entry", Replaced), ("clipped Entry", clipped), ("Border", border), ("texts", Texts)];
         }
 
-        /// <summary>A native layout with a text, one with only a description and an empty one with an <c>AutomationId</c>.</summary>
+        /// <summary>
+        /// A native layout with an <c>AutomationId</c> that holds a text, one with only a description, an empty one with an <c>AutomationId</c>
+        /// and one the app marked as a reading stop itself (Android).
+        /// </summary>
         public SkUiMauiContentView Texts { get; }
 
         public Label Text { get; } = new() { Text = "Hosted text" };
@@ -432,6 +461,8 @@ internal static class HostedControlsCheck
         public Label DescribedText { get; } = new();
 
         public Label EmptyText { get; } = new() { AutomationId = "EmptyText" };
+
+        public Label OwnStop { get; } = new() { Text = "Own stop" };
 
         private readonly SkUiVerticalStackLayout _column;
 

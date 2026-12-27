@@ -1759,6 +1759,13 @@ internal sealed class SkUiOverlayContainer : Android.Widget.FrameLayout
         return null;
     }
 
+    /// <summary>Takes back the reading stops marked in the hosted views.</summary>
+    internal void ClearReadingStops()
+    {
+        foreach (var clip in _overlays.Values)
+            clip.ReadingStops.Clear();
+    }
+
     public void AddOverlay(Android.Views.View child, SkUiMauiContentView owner, Func<SkUiTouchEvent, SkUiNativeGestureState> overlayTouch)
     {
         if (_overlays.ContainsKey(child)) return;
@@ -1771,6 +1778,7 @@ internal sealed class SkUiOverlayContainer : Android.Widget.FrameLayout
     public void RemoveOverlay(Android.Views.View child)
     {
         if (!_overlays.Remove(child, out var clip)) return;
+        clip.ReadingStops.Clear();
         clip.RemoveView(child);
         RemoveView(clip);
     }
@@ -1875,6 +1883,24 @@ internal sealed class SkUiOverlayClip : Android.Views.ViewGroup
 
     /// <summary>The drawn node that hosts the overlay.</summary>
     internal SkUiMauiContentView? Owner { get; init; }
+
+    /// <summary>What a screen reader stops at in the overlay.</summary>
+    internal SkUiHostedReadingStops ReadingStops => field ??= new SkUiHostedReadingStops(this);
+
+    /// <summary>Android tells a view's parents what changed in it, while an accessibility service runs.</summary>
+    public override void NotifySubtreeAccessibilityStateChanged(Android.Views.View? child, Android.Views.View? source, Android.Views.Accessibility.ContentChangeTypes changeType)
+    {
+        base.NotifySubtreeAccessibilityStateChanged(child!, source!, changeType);
+        (Parent as SkUiOverlayContainer)?.Accessibility?.OnHostedViewChanged(this);
+    }
+
+    /// <summary>A live region's change comes as an event instead.</summary>
+    public override bool RequestSendAccessibilityEvent(Android.Views.View? child, Android.Views.Accessibility.AccessibilityEvent? e)
+    {
+        if (e?.EventType == Android.Views.Accessibility.EventTypes.WindowContentChanged)
+            (Parent as SkUiOverlayContainer)?.Accessibility?.OnHostedViewChanged(this);
+        return base.RequestSendAccessibilityEvent(child, e);
+    }
 
     public override void OnInitializeAccessibilityNodeInfo(Android.Views.Accessibility.AccessibilityNodeInfo? info)
     {
