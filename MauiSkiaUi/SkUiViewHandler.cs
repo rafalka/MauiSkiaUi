@@ -1742,6 +1742,9 @@ internal sealed class SkUiOverlayContainer : Android.Widget.FrameLayout
 
     private readonly Dictionary<Android.Views.View, SkUiOverlayClip> _overlays = [];
 
+    /// <summary>Whether native views are hosted here.</summary>
+    internal bool HasOverlays => _overlays.Count > 0;
+
     public void AddOverlay(Android.Views.View child, Func<SkUiTouchEvent, SkUiNativeGestureState> overlayTouch)
     {
         if (_overlays.ContainsKey(child)) return;
