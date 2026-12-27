@@ -130,40 +130,44 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
         }
     }
 
-    /// <summary>How often a scroll that a reader asked for is looked at, and how long it may take, before it is reported.</summary>
-    private const int ScrollCheckMs = 50, ScrollLimitMs = 2000;
+    /// <summary>
+    /// How often a scroll that a reader asked for is reported (Android's own views: 100 ms), and how long it is followed at most.
+    /// </summary>
+    private const int ScrollReportMs = 100, FirstScrollReportMs = 30, ScrollLimitMs = 2000;
 
     /// <summary>The scroll being reported (<see cref="ReportScrolled"/>), in pixels, filled in by <see cref="OnPopulateEventForVirtualView"/>.</summary>
     private (int X, int Y, int MaxX, int MaxY, int DeltaX, int DeltaY)? _scrollEvent;
 
     /// <summary>
-    /// A scroller a reader scrolled is reported as Android's own ScrollView reports it, once it is there. TalkBack scrolls to go on past the
-    /// last element that shows and waits for this event to look for the next one; without it, it took the scroll for failed: it stayed where
-    /// it was for one more swipe, or, from a hosted native view, left the scroller.
+    /// A scroller a reader scrolled is reported as Android's own ScrollView reports it: as soon as it moves, on its way, and once it is there.
+    /// TalkBack scrolls to go on past the last element that shows and waits for this event to look for the next one. Without it, or when it
+    /// comes too late, it takes the scroll for failed: it stays where it is for one more swipe, or leaves the scroller.
     /// </summary>
-    private void ReportScrolled(int id, SkUiScrollController scroller, double startX, double startY, long started) =>
+    private void ReportScrolled(int id, SkUiScrollController scroller, double lastX, double lastY, long started, int delay = FirstScrollReportMs) =>
         _host.PostDelayed(() =>
         {
             if (_owner is null)
                 return;
-            if (scroller.IsMoving && System.Environment.TickCount64 - started < ScrollLimitMs)
+            var isMoving = scroller.IsMoving && System.Environment.TickCount64 - started < ScrollLimitMs;
+            var (x, y) = (scroller.X, scroller.Y);
+            var (deltaX, deltaY) = (Pixels(x - lastX), Pixels(y - lastY));
+            var hasMoved = deltaX != 0 || deltaY != 0;
+            if (hasMoved)
             {
-                ReportScrolled(id, scroller, startX, startY, started);
-                return;
+                _scrollEvent = (Pixels(x), Pixels(y), Pixels(scroller.MaxX), Pixels(scroller.MaxY), deltaX, deltaY);
+                try
+                {
+                    SendEventForVirtualView(id, (int)EventTypes.ViewScrolled);
+                }
+                finally
+                {
+                    _scrollEvent = null;
+                }
+                (lastX, lastY) = (x, y);
             }
-            var (deltaX, deltaY) = (Pixels(scroller.X - startX), Pixels(scroller.Y - startY));
-            if (deltaX == 0 && deltaY == 0)
-                return;
-            _scrollEvent = (Pixels(scroller.X), Pixels(scroller.Y), Pixels(scroller.MaxX), Pixels(scroller.MaxY), deltaX, deltaY);
-            try
-            {
-                SendEventForVirtualView(id, (int)EventTypes.ViewScrolled);
-            }
-            finally
-            {
-                _scrollEvent = null;
-            }
-        }, ScrollCheckMs);
+            if (isMoving)
+                ReportScrolled(id, scroller, lastX, lastY, started, hasMoved ? ScrollReportMs : FirstScrollReportMs);
+        }, delay);
 
     private int Pixels(double dips) => (int)Math.Round(dips * Density);
 
@@ -525,12 +529,15 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
         MarkReadingStops(clip);
     }
 
+    /// <summary>The native views <see cref="MarkReadingStops"/> marked, not the app: only their mark is taken back.</summary>
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<AView, object> MarkedStops = new();
+
     /// <summary>
     /// Marks the texts and progress bars of a hosted view as reading stops, as drawn ones are: native ones are only as direct children of a
     /// scroller or with nothing focusable around them, and the surface is focusable. Only what a service gets by itself: a label in a tappable
-    /// layout is part of it.
+    /// layout is part of it. A mark goes again, the next time a reader asks for the clip, when nothing is left to read.
     /// </summary>
-    private static void MarkReadingStops(SkUiOverlayClip clip)
+    internal static void MarkReadingStops(SkUiOverlayClip clip)
     {
         if (!OperatingSystem.IsAndroidVersionAtLeast(28))
             return;
@@ -538,9 +545,32 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
         using var views = new Android.Runtime.JavaList<AView>();
         clip.AddChildrenForAccessibility(views);
         foreach (var view in views)
-            if (view is { ScreenReaderFocusable: false, Clickable: false, LongClickable: false, Focusable: false }
-                && (view is Android.Widget.TextView { Text.Length: > 0 } or Android.Widget.ProgressBar || !string.IsNullOrEmpty(view.ContentDescription)))
-                view.ScreenReaderFocusable = true;
+        {
+            if (view is null)
+                continue;
+            var marked = MarkedStops.TryGetValue(view, out _);
+            if (view.ScreenReaderFocusable && !marked)
+                continue;
+            var isStop = view is { Clickable: false, LongClickable: false, Focusable: false }
+                && (view is Android.Widget.TextView { Text.Length: > 0 } or Android.Widget.ProgressBar || HasDescription(view));
+            if (isStop == marked)
+                continue;
+            view.ScreenReaderFocusable = isStop;
+            if (isStop)
+                MarkedStops.Add(view, MarkedStops);
+            else
+                MarkedStops.Remove(view);
+        }
+    }
+
+    /// <summary>
+    /// Whether <paramref name="view"/> has a description to read. Its node says: MAUI's accessibility delegate puts the semantic description
+    /// there only, and takes out an <c>AutomationId</c>, which MAUI writes into the view's own description.
+    /// </summary>
+    private static bool HasDescription(AView view)
+    {
+        using var node = view.CreateAccessibilityNodeInfo();
+        return !string.IsNullOrEmpty(node?.ContentDescription);
     }
 
     /// <inheritdoc />

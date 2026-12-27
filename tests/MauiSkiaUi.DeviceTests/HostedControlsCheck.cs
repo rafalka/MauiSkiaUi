@@ -74,6 +74,7 @@ internal static class HostedControlsCheck
             foreach (var (name, host) in form.Hosts)
                 if (!host.IsNativeHidden && FindReaderGap(form.Root, host) is { } gap)
                     problems.Add($"screen reader: {name} {gap}");
+            problems.AddRange(FindWrongStops(form).Select(problem => $"screen reader: {problem}"));
 #endif
             if (!form.InExpander.IsNativeHidden)
                 problems.Add("first layout: the collapsed expander's Entry is not hidden");
@@ -314,6 +315,31 @@ internal static class HostedControlsCheck
         using var node = clip.CreateAccessibilityNodeInfo();
         return node is { ChildCount: > 0 } ? null : "has nothing a service can reach";
     }
+
+    /// <summary>
+    /// Whether a reader stops at the hosted texts that have something to read and at no other: not at an empty one with an
+    /// <c>AutomationId</c> (MAUI writes it into the native description), nor at one that was emptied since.
+    /// </summary>
+    private static IEnumerable<string> FindWrongStops(Form form)
+    {
+        if (!OperatingSystem.IsAndroidVersionAtLeast(28)
+            || (form.Root.Handler?.PlatformView as SkUiOverlayContainer)?.FindOverlayClip(form.Texts) is not { } clip)
+            yield break;
+        SkUiAccessibilityHelper.MarkReadingStops(clip);
+        if (!IsStop(form.Text))
+            yield return "a hosted label is no stop";
+        if (!IsStop(form.DescribedText))
+            yield return "a hosted label with only a description is no stop";
+        if (IsStop(form.EmptyText))
+            yield return "an empty hosted label with an AutomationId is a stop";
+        form.Text.Text = "";
+        SkUiAccessibilityHelper.MarkReadingStops(clip);
+        if (IsStop(form.Text))
+            yield return "a hosted label that was emptied is still a stop";
+
+        static bool IsStop(Label label) =>
+            OperatingSystem.IsAndroidVersionAtLeast(28) && label.Handler?.PlatformView is Android.Views.View { ScreenReaderFocusable: true };
+    }
 #endif
 
     /// <summary>
@@ -346,7 +372,7 @@ internal static class HostedControlsCheck
     /// <summary>
     /// The check page: a drawn scroller with an Entry, an Editor, a horizontal scroller holding an Entry, a collapsed
     /// expander holding an Entry, a WebView, an Entry that gets replaced, an Entry under an ancestor with
-    /// <see cref="SkUiView.ClipToBounds"/> and a Border holding a Button, with drawn rows between them.
+    /// <see cref="SkUiView.ClipToBounds"/>, a Border holding a Button and a layout of texts, with drawn rows between them.
     /// </summary>
     private sealed class Form
     {
@@ -376,17 +402,28 @@ internal static class HostedControlsCheck
                 ClipToBounds = true, HeightRequest = 100,
                 Content = new SkUiVerticalStackLayout { Children = { Row(0, 60), clipped } }
             };
+            SemanticProperties.SetDescription(DescribedText, "Described");
+            Texts = Host(new VerticalStackLayout { Children = { Text, DescribedText, EmptyText } }, 80);
             var border = Host(new Border { Content = new Button { Text = "Button in a border" } }, 60);
             var stack = new SkUiVerticalStackLayout
             {
                 Spacing = 10, Padding = new Thickness(12),
-                Children = { EntryHost, Row(0, 120), editor, Row(0, 80), Inner, Row(0, 80), Expander, Row(0, 80), web, Row(0, 80), Replaced, Row(0, 80), Clipping, border, Row(0, 900) }
+                Children = { EntryHost, Row(0, 120), editor, Row(0, 80), Inner, Row(0, 80), Expander, Row(0, 80), web, Row(0, 80), Replaced, Row(0, 80), Clipping, border, Texts, Row(0, 900) }
             };
             _column = stack;
             Scroll = new SkUiScrollView { Content = stack };
             Root = new SkUiContentView { Background = Colors.White, Content = Scroll };
-            Hosts = [("Entry", EntryHost), ("Editor", editor), ("inner Entry", inInner), ("expander Entry", InExpander), ("WebView", web), ("replaced Entry", Replaced), ("clipped Entry", clipped), ("Border", border)];
+            Hosts = [("Entry", EntryHost), ("Editor", editor), ("inner Entry", inInner), ("expander Entry", InExpander), ("WebView", web), ("replaced Entry", Replaced), ("clipped Entry", clipped), ("Border", border), ("texts", Texts)];
         }
+
+        /// <summary>A native layout with a text, one with only a description and an empty one with an <c>AutomationId</c>.</summary>
+        public SkUiMauiContentView Texts { get; }
+
+        public Label Text { get; } = new() { Text = "Hosted text" };
+
+        public Label DescribedText { get; } = new();
+
+        public Label EmptyText { get; } = new() { AutomationId = "EmptyText" };
 
         private readonly SkUiVerticalStackLayout _column;
 
