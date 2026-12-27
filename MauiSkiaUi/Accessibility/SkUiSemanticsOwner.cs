@@ -40,6 +40,9 @@ internal sealed class SkUiSemanticsOwner
 
     private bool _liveScheduled;
 
+    /// <summary>The adjustable element whose value was last read, and that value.</summary>
+    private (int Id, string? Value)? _readValue;
+
     /// <summary>
     /// Raised (UI thread) for text a screen reader should read: a live element's new text (the element, its text, how) once its
     /// changes settled, or <see cref="SkUiAccessibility.Announce(SkUiView, string, SkUiLiveRegion)"/>'s text (no element).
@@ -107,6 +110,25 @@ internal sealed class SkUiSemanticsOwner
                 _livePending.Clear();
             }
         }
+    }
+
+    /// <summary>The screen reader went to <paramref name="id"/>, so its value is read: only another one is new (<see cref="TakeNewValue"/>).</summary>
+    public void RememberValue(int id) =>
+        _readValue = Tree.Find(id) is { Role: SkUiSemanticsRole.Slider } element ? (id, element.DisplayValue) : null;
+
+    /// <summary>
+    /// The adjustable element <paramref name="id"/> the screen reader is on, when its value is another than was last read; <c>null</c>:
+    /// nothing to read. A value that changes often (<see cref="SkUiAccessibility.UpdatesFrequentlyProperty"/>) is new only when
+    /// the reader changed it (<paramref name="adjusted"/>), and a live region reads its own changes.
+    /// </summary>
+    public SkUiSemanticsNode? TakeNewValue(int id, bool adjusted)
+    {
+        if (Tree.Find(id) is not { Role: SkUiSemanticsRole.Slider } element)
+            return null;
+        var value = element.DisplayValue;
+        var isNew = _readValue is { } read && read.Id == id && read.Value != value;
+        _readValue = (id, value);
+        return isNew && element.LiveRegion == SkUiLiveRegion.None && (adjusted || !element.UpdatesFrequently) ? element : null;
     }
 
     /// <summary>Detaches from the root (the bridge went away).</summary>

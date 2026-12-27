@@ -82,6 +82,7 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
         if (structureChanged || changed.Count > 16)
         {
             InvalidateRoot();
+            ReportNewValue();
             return;
         }
         var tree = _owner?.Tree;
@@ -97,7 +98,79 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
             }
             InvalidateVirtualView(id);
         }
+        ReportNewValue();
     }
+
+    /// <summary>How long after TalkBack's own step a change of the value counts as its result (<see cref="ReportNewValue"/>).</summary>
+    private const int AdjustedMs = 1000;
+
+    private const long NotAdjusted = long.MinValue / 2;
+
+    private long _adjustedAt = NotAdjusted;
+
+    /// <summary>The element whose new value is being sent as a selected event, filled in by <see cref="OnPopulateEventForVirtualView"/>.</summary>
+    private SkUiSemanticsNode? _valueEvent;
+
+    /// <summary>
+    /// The slider TalkBack is on has a new value: reported as Android's own SeekBar reports it, else TalkBack stays silent (it does not
+    /// read a change that does not say what changed). Android 11 and later: a change of the state description; before: a selected
+    /// event with the position.
+    /// </summary>
+    private void ReportNewValue()
+    {
+        var id = ReaderFocusId;
+        if (id == InvalidId || _owner?.TakeNewValue(id, System.Environment.TickCount64 - _adjustedAt < AdjustedMs) is not { } element)
+            return;
+        _adjustedAt = NotAdjusted; // one step, one value
+        if (OperatingSystem.IsAndroidVersionAtLeast(30))
+        {
+            InvalidateVirtualView(id, AccessibilityEventCompat.ContentChangeTypeStateDescription);
+            return;
+        }
+        _valueEvent = element;
+        try
+        {
+            SendEventForVirtualView(id, (int)EventTypes.ViewSelected);
+        }
+        finally
+        {
+            _valueEvent = null;
+        }
+    }
+
+    /// <summary>
+    /// Readers that target this API or later are taken to know <c>ScreenReaderFocusable</c>. It came with Android 9 (28), but Samsung's reader on
+    /// Android 10 targets 29 and does not ask for it. A reader that does know it treats focusable the same, so counting one too many is harmless.
+    /// </summary>
+    private const int KnowsReadingStopsSdk = 30;
+
+    /// <summary>
+    /// Whether the running screen reader may not know <c>ScreenReaderFocusable</c> (Samsung's TalkBack 5.1 on Android 10): it stops at what is
+    /// focusable. Asked for each host node (<see cref="FindOldReader"/>).
+    /// </summary>
+    private bool _hasOldReader;
+
+    /// <summary><c>AccessibilityServiceInfo.CAPABILITY_CAN_REQUEST_TOUCH_EXPLORATION</c>.</summary>
+    private const int CanExploreByTouch = 2;
+
+    /// <summary>Asks which screen reader runs: a reader that starts reads the host's node first, so it is asked again for each one.</summary>
+    private void FindOldReader()
+    {
+        _hasOldReader = false;
+        if (Manager?.GetEnabledAccessibilityServiceList(Android.AccessibilityServices.FeedbackFlags.Spoken) is not { } services)
+            return;
+        // By what the service declares: whether touch exploration is on reaches the app later than a reader's first look at it.
+        foreach (var service in services)
+            if (((int)service.Capabilities & CanExploreByTouch) != 0
+                && service.ResolveInfo?.ServiceInfo?.ApplicationInfo is { } app && (int)app.TargetSdkVersion < KnowsReadingStopsSdk)
+                _hasOldReader = true;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="id"/> is a stop the running reader only finds when it is focusable, though it takes no keyboard focus: its
+    /// node says it is, and refuses the focus.
+    /// </summary>
+    internal bool IsFocusableForReaderOnly(int id) => _hasOldReader && _owner?.Tree.Find(id) is { IsReadingStop: true, IsFocusable: false };
 
     /// <summary>How often TalkBack hears of an element whose value changes often (<see cref="SkUiAccessibility.UpdatesFrequentlyProperty"/>).</summary>
     private const int FrequentUpdateMs = 1000;
@@ -318,6 +391,7 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
         ApplyRootAutomationId(info);
         if (Tree is not { } tree)
             return info;
+        FindOldReader();
         // The container may have listed hosted views as its own children: each goes where the tree has it instead.
         foreach (var node in tree.Flatten())
             if (node.IsNative && NativeView(node) is { } native)
@@ -462,8 +536,9 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
         if (OperatingSystem.IsAndroidVersionAtLeast(30))
         {
             // Before Android 16's partial state a mixed check box would be read as unchecked: say it (unless the control does).
-            // A combo box's value is its name (SpokenName), not a state.
-            if (element.Value is { } value && element.Role is not (SkUiSemanticsRole.ComboBox or SkUiSemanticsRole.TextField))
+            // A combo box's value is its name (SpokenName), not a state. A range without a value text is a percentage, as a native one:
+            // current TalkBacks would read its number (0.35).
+            if (element.DisplayValue is { } value && element.Role is not (SkUiSemanticsRole.ComboBox or SkUiSemanticsRole.TextField))
                 node.StateDescription = value;
             else if (element.CheckState == SkUiCheckState.Indeterminate && !OperatingSystem.IsAndroidVersionAtLeast(36))
                 node.StateDescription = MixedStateDescription;
@@ -538,6 +613,14 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
             e.ContentChangeTypes = pane.Change;
             e.Text?.Add(new Java.Lang.String(pane.Title));
         }
+        // A slider's new value as a position: old TalkBacks read it as a percentage. A value text of its own is in the name instead.
+        if (_valueEvent is { Value: null, Range: { } range } && e.EventType == EventTypes.ViewSelected)
+        {
+            e.ItemCount = 100;
+            e.CurrentItemIndex = (int)Math.Round(range.Fraction * 100);
+        }
+        if (element is not null && e.EventType == EventTypes.ViewAccessibilityFocused)
+            _owner?.RememberValue(virtualViewId);
         if (element is { Source: { } source } && e.EventType == EventTypes.ViewAccessibilityFocused)
             SkUiSemantics.BringIntoView(source); // focused while partly scrolled out: show it, as native lists do
     }
@@ -603,9 +686,12 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
                 }
                 return false;
         }
-        if (done)
-            InvalidateVirtualView(virtualViewId);
-        return done;
+        if (!done)
+            return false;
+        if (element.Role == SkUiSemanticsRole.Slider && virtualViewId == ReaderFocusId)
+            _adjustedAt = System.Environment.TickCount64;
+        InvalidateVirtualView(virtualViewId);
+        return true;
     }
 
     /// <inheritdoc />
@@ -636,7 +722,7 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
     {
         { Role: SkUiSemanticsRole.ComboBox } => node.Value ?? node.Label ?? string.Empty,
         // Before Android 11 there is no state description: the value text (a picker wheel's item, a segmented control's selection)
-        // is read with the name; without one TalkBack reads a range as a percentage.
+        // is read with the name; without one the TalkBacks of that time read a range as a percentage.
         { Role: not SkUiSemanticsRole.TextField, Value: { } value } when !OperatingSystem.IsAndroidVersionAtLeast(30) =>
             node.Label is { Length: > 0 } label ? $"{label}, {value}" : value,
         _ => node.Label ?? string.Empty
@@ -692,12 +778,16 @@ internal sealed class HostNodeProvider(SkUiAccessibilityHelper helper, Accessibi
             else if (info.Focusable)
                 info.AddAction(ActionFocus);
         }
+        if (info is not null && helper.IsFocusableForReaderOnly(virtualViewId))
+            info.Focusable = true;
         return info;
     }
 
     public override bool PerformAction(int virtualViewId, int action, Bundle? arguments) =>
         action switch
         {
+            // An old reader focuses what says it is focusable; the helper would take the focus from the field or view that has it.
+            AccessibilityNodeInfoCompat.ActionFocus when helper.IsFocusableForReaderOnly(virtualViewId) => false,
             AccessibilityNodeInfoCompat.ActionClearFocus when virtualViewId == helper.FocusedId => helper.SetKeyboardFocus(virtualViewId, focused: false),
             // The helper has this one focused, the drawn tree not: it would refuse it.
             AccessibilityNodeInfoCompat.ActionFocus when virtualViewId == helper.KeyboardFocusedVirtualViewId && virtualViewId != helper.FocusedId =>
