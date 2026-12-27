@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace MauiSkiaUi;
 
 /// <summary>How a grid track is sized, as a splitter sees it (MAUI's and Core's grid lengths map to it).</summary>
@@ -236,6 +238,9 @@ internal sealed class SkUiGridSplitterEngine(ISkUiGridSplitterOwner owner)
             return;
         var (low, high) = Range(tracks);
         info.Range = new SkUiSemanticsRange(low, high, Math.Clamp(tracks.First.Actual, low, high));
+        // The made-up end moves with the size, so a percentage would stay the same: the size itself is read.
+        if (double.IsInfinity(SkUiGridSplitterMath.FirstRange(tracks.First, tracks.Second).High))
+            info.Value = tracks.First.Actual.ToString("N0", CultureInfo.CurrentCulture);
         if (high > low)
             info.Actions |= SkUiSemanticsActions.Increment | SkUiSemanticsActions.Decrement;
     }

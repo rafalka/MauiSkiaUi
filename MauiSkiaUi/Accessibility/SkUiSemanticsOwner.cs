@@ -40,6 +40,15 @@ internal sealed class SkUiSemanticsOwner
 
     private bool _liveScheduled;
 
+    /// <summary>The adjustable element whose value was last read, and that value as text and in its range.</summary>
+    private (int Id, string? Text, double? Value)? _readValue;
+
+    /// <summary>How long after the reader's own step a change of the value counts as its result.</summary>
+    internal const int StepMs = 1000;
+
+    /// <summary>The element the reader stepped last, and when; none once the result was taken.</summary>
+    private (int Id, long At)? _step;
+
     /// <summary>
     /// Raised (UI thread) for text a screen reader should read: a live element's new text (the element, its text, how) once its
     /// changes settled, or <see cref="SkUiAccessibility.Announce(SkUiView, string, SkUiLiveRegion)"/>'s text (no element).
@@ -107,6 +116,37 @@ internal sealed class SkUiSemanticsOwner
                 _livePending.Clear();
             }
         }
+    }
+
+    /// <summary>The screen reader went to <paramref name="id"/>, so its value is read: only another one is new (<see cref="TakeNewValue"/>).</summary>
+    public void RememberValue(int id) =>
+        _readValue = Tree.Find(id) is { Role: SkUiSemanticsRole.Slider } element ? ReadValue(element) : null;
+
+    private static (int Id, string? Text, double? Value) ReadValue(SkUiSemanticsNode element) => (element.Id, element.DisplayValue, element.Range?.Value);
+
+    /// <summary>The screen reader stepped <paramref name="id"/> at <paramref name="now"/> (milliseconds): the next change of its value is the result.</summary>
+    public void NoteStep(int id, long now) => _step = (id, now);
+
+    /// <summary>
+    /// The adjustable element <paramref name="id"/> the screen reader is on, when its value is another than was last read; <c>null</c>:
+    /// nothing to read. After the reader's own step (<see cref="NoteStep"/>) any change is new, also one too small for the text (a percentage);
+    /// else the text has to change, and a value that changes often (<see cref="SkUiAccessibility.UpdatesFrequentlyProperty"/>) is never new.
+    /// A live region reads its own changes.
+    /// </summary>
+    public SkUiSemanticsNode? TakeNewValue(int id, long now)
+    {
+        if (Tree.Find(id) is not { Role: SkUiSemanticsRole.Slider } element)
+            return null;
+        var value = ReadValue(element);
+        var stepped = _step is { } step && step.Id == id && now - step.At < StepMs;
+        // Exact: whether the value changed at all.
+        var isNew = _readValue is { } read && read.Id == id && (read.Text != value.Text || (stepped && read.Value != value.Value));
+        _readValue = value;
+        if (!isNew || element.LiveRegion != SkUiLiveRegion.None || (!stepped && element.UpdatesFrequently))
+            return null;
+        if (stepped)
+            _step = null; // one step, one value
+        return element;
     }
 
     /// <summary>Detaches from the root (the bridge went away).</summary>
