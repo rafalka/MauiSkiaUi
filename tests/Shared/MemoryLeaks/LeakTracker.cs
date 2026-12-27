@@ -84,28 +84,44 @@ public static class LeakTracker
     /// Gives every pool thread work that overwrites what earlier work left on its stack. Mono (.NET 10 on Apple and Android)
     /// scans stacks conservatively: a stale slot of a waiting pool thread keeps the last thing built or decoded there, and
     /// through its parents a whole page, until the thread gets other work or ends (after 20 s idle). A leak is not
-    /// affected: statics, thread statics, events, handles and running work keep their references.
+    /// affected: statics, thread statics, events, handles and running work keep their references. Returns how many
+    /// threads it reached at once; threads busy with other work for <see cref="PoolThreadsTimeoutMilliseconds"/> are left out.
     /// </summary>
-    internal static async Task OverwritePoolStacksAsync()
+    internal static async Task<int> OverwritePoolStacksAsync()
     {
         var threads = ThreadPool.ThreadCount;
         if (threads == 0)
-            return;
-        // Each work item waits for the others, so no thread takes two and leaves another one out.
-        using var together = new CountdownEvent(threads);
-        await Task.WhenAll(Enumerable.Range(0, threads).Select(_ => Task.Run(() =>
+            return 0;
+        // The pool runs about as many threads at once as there are processors, and wakes the ones that worked last: those idle
+        // the longest would never get any of this. The minimum lets all of them run.
+        ThreadPool.GetMinThreads(out var minimum, out var minimumIo);
+        ThreadPool.SetMinThreads(Math.Max(minimum, threads), minimumIo);
+        try
         {
-            together.Signal();
-            together.Wait(PoolThreadsTimeout);
-            OverwriteStack();
-        })));
+            // Each work item waits for the others, so no thread takes two and leaves another one out. One deadline for all of
+            // them: those that start late, behind busy threads, do not add a wait of their own.
+            var deadline = Environment.TickCount64 + PoolThreadsTimeoutMilliseconds;
+            using var together = new CountdownEvent(threads);
+            var reached = await Task.WhenAll(Enumerable.Range(0, threads).Select(_ => Task.Run(() =>
+            {
+                var left = (int)Math.Max(0, deadline - Environment.TickCount64);
+                together.Signal();
+                together.Wait(left);
+                OverwriteStack();
+                return left > 0;
+            })));
+            return reached.Count(inTime => inTime);
+        }
+        finally
+        {
+            ThreadPool.SetMinThreads(minimum, minimumIo);
+        }
     }
+
+    private const int PoolThreadsTimeoutMilliseconds = 1000;
 
     // Deeper than a pool thread waits for work (a few KB), well within the smallest thread stack (512 KB).
     private const int OverwrittenStackBytes = 64 * 1024;
-
-    // Busy pool threads may take none of the work: then the others go on without them.
-    private static readonly TimeSpan PoolThreadsTimeout = TimeSpan.FromSeconds(1);
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.NoOptimization)]
     private static void OverwriteStack()
