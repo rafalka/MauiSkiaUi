@@ -26,6 +26,7 @@ The placeholder participates in SkiaUi measure/arrange. The wrapped control's pl
 - **Auto** (default): snapshot on Android / Windows, live on iOS / Mac Catalyst.
 - **Snapshot:** while an ancestor scroller moves, the native view is hidden and a bitmap of it is drawn, so it moves exactly with the drawn content (even during render-thread flings while the UI thread is busy). It is restored `SnapshotRestoreDelay` after scrolling stops. A focused control stays live.
 - **Live:** the native view is repositioned on every offset change.
+- **With a screen reader (1.22):** live in every mode while one runs (not on Windows): a hidden view loses the reader's focus. `UsesSnapshotWhileScrolling` still gives what the mode says.
 
 Replacing `Content` while a snapshot shows drops it and captures the new control (or shows it live when it cannot be captured yet). On Windows captures are asynchronous: a capture of an earlier control that completes after a replacement, a restore or a mode change is discarded, never drawn.
 

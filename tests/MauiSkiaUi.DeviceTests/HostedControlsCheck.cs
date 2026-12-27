@@ -12,7 +12,8 @@ namespace MauiSkiaUi.DeviceTests;
 /// says it is: its frame, its visible part (scroll viewports) and whether it shows (snapshots, collapsed content).
 /// Steps: first layout, instant scrolls of both scrollers, an animated scroll (snapshots on Android / Windows, live on
 /// Apple) and the restore after it, a focused Entry staying live while scrolling, expanding and collapsing, replacing
-/// a hosted control, and resizing a clipping ancestor and the scroller without an offset change. On Apple also that a wheel, a
+/// a hosted control, and resizing a clipping ancestor and the scroller without an offset change. On Android also that a screen reader
+/// can reach what each native view holds. On Apple also that a wheel, a
 /// trackpad scroll and a pinch over each native view reach the drawn tree's recognizers, on a GPU and a software surface. What it cannot see
 /// (the soft keyboard, IME composition, touch nesting in a WebView)
 /// is on the manual checklist in docs/design/Testing.md. The comparison is
@@ -68,6 +69,11 @@ internal static class HostedControlsCheck
             Check("first layout");
 #if IOS || MACCATALYST
             CheckPointerInput("pointer input");
+#elif ANDROID
+            steps++;
+            foreach (var (name, host) in form.Hosts)
+                if (!host.IsNativeHidden && FindReaderGap(form.Root, host) is { } gap)
+                    problems.Add($"screen reader: {name} {gap}");
 #endif
             if (!form.InExpander.IsNativeHidden)
                 problems.Add("first layout: the collapsed expander's Entry is not hidden");
@@ -294,6 +300,22 @@ internal static class HostedControlsCheck
     }
 #endif
 
+#if ANDROID
+    /// <summary>
+    /// What keeps a screen reader out of a hosted native view: Android gives a service only the nodes of views that are important for
+    /// accessibility, which a border or a layout is not, so the view that clips it is listed, and has the views to read as its children.
+    /// </summary>
+    private static string? FindReaderGap(SkUiView root, SkUiMauiContentView host)
+    {
+        if ((root.Handler?.PlatformView as SkUiOverlayContainer)?.FindOverlayClip(host) is not { } clip)
+            return "has no clip view";
+        if (!clip.IsImportantForAccessibility)
+            return "is in a view Android gives services no node for";
+        using var node = clip.CreateAccessibilityNodeInfo();
+        return node is { ChildCount: > 0 } ? null : "has nothing a service can reach";
+    }
+#endif
+
     /// <summary>
     /// Runs <paramref name="check"/> at once (the scroll starts synchronously) and on every frame while
     /// <paramref name="scroll"/> moves, until it returns false or the motion ends; then awaits the scroll.
@@ -323,8 +345,8 @@ internal static class HostedControlsCheck
 
     /// <summary>
     /// The check page: a drawn scroller with an Entry, an Editor, a horizontal scroller holding an Entry, a collapsed
-    /// expander holding an Entry, a WebView, an Entry that gets replaced and an Entry under an ancestor with
-    /// <see cref="SkUiView.ClipToBounds"/>, with drawn rows between them.
+    /// expander holding an Entry, a WebView, an Entry that gets replaced, an Entry under an ancestor with
+    /// <see cref="SkUiView.ClipToBounds"/> and a Border holding a Button, with drawn rows between them.
     /// </summary>
     private sealed class Form
     {
@@ -354,15 +376,16 @@ internal static class HostedControlsCheck
                 ClipToBounds = true, HeightRequest = 100,
                 Content = new SkUiVerticalStackLayout { Children = { Row(0, 60), clipped } }
             };
+            var border = Host(new Border { Content = new Button { Text = "Button in a border" } }, 60);
             var stack = new SkUiVerticalStackLayout
             {
                 Spacing = 10, Padding = new Thickness(12),
-                Children = { EntryHost, Row(0, 120), editor, Row(0, 80), Inner, Row(0, 80), Expander, Row(0, 80), web, Row(0, 80), Replaced, Row(0, 80), Clipping, Row(0, 900) }
+                Children = { EntryHost, Row(0, 120), editor, Row(0, 80), Inner, Row(0, 80), Expander, Row(0, 80), web, Row(0, 80), Replaced, Row(0, 80), Clipping, border, Row(0, 900) }
             };
             _column = stack;
             Scroll = new SkUiScrollView { Content = stack };
             Root = new SkUiContentView { Background = Colors.White, Content = Scroll };
-            Hosts = [("Entry", EntryHost), ("Editor", editor), ("inner Entry", inInner), ("expander Entry", InExpander), ("WebView", web), ("replaced Entry", Replaced), ("clipped Entry", clipped)];
+            Hosts = [("Entry", EntryHost), ("Editor", editor), ("inner Entry", inInner), ("expander Entry", InExpander), ("WebView", web), ("replaced Entry", Replaced), ("clipped Entry", clipped), ("Border", border)];
         }
 
         private readonly SkUiVerticalStackLayout _column;

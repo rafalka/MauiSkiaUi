@@ -104,6 +104,37 @@ public class HostedControlsTests : IDisposable
         Assert.Equal(1, _captures);
     }
 
+    /// <summary>
+    /// A hidden native view loses the screen reader's focus, and the reader, which scrolls to go on, its place: hosted views stay live
+    /// while a scroller moves and one runs (not on Windows). An overlay over them still freezes them.
+    /// </summary>
+    [Fact]
+    public void WhileAScreenReaderRunsScrollingHidesNoHostedView()
+    {
+        try
+        {
+            SkUiScreenReader.Override = true;
+            using var clock = new ManualGestureClock();
+            var overlay = Overlay();
+            var scroll = Column(overlay);
+            using var surface = new SkUiTestSurface(scroll, 200, 200);
+            surface.Frame(0);
+
+            Assert.True(Scroller(scroll).StartFling(new Point(0, 600)));
+            surface.Frame(10);
+            Assert.True(scroll.IsScrolling);
+            Assert.Equal(OperatingSystem.IsWindows(), overlay.IsShowingSnapshot);
+            Assert.Equal(OperatingSystem.IsWindows(), overlay.IsNativeHidden);
+
+            overlay.SetCovered(true);
+            Assert.True(overlay.IsNativeHidden);
+        }
+        finally
+        {
+            SkUiScreenReader.Override = null;
+        }
+    }
+
     [Fact]
     public async Task AnAnimatedScrollFreezesOverlaysAndAnInstantOneDoesNot()
     {

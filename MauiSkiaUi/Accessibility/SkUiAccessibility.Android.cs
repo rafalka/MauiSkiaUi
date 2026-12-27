@@ -130,6 +130,43 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
         }
     }
 
+    /// <summary>How often a scroll that a reader asked for is looked at, and how long it may take, before it is reported.</summary>
+    private const int ScrollCheckMs = 50, ScrollLimitMs = 2000;
+
+    /// <summary>The scroll being reported (<see cref="ReportScrolled"/>), in pixels, filled in by <see cref="OnPopulateEventForVirtualView"/>.</summary>
+    private (int X, int Y, int MaxX, int MaxY, int DeltaX, int DeltaY)? _scrollEvent;
+
+    /// <summary>
+    /// A scroller a reader scrolled is reported as Android's own ScrollView reports it, once it is there. TalkBack scrolls to go on past the
+    /// last element that shows and waits for this event to look for the next one; without it, it took the scroll for failed: it stayed where
+    /// it was for one more swipe, or, from a hosted native view, left the scroller.
+    /// </summary>
+    private void ReportScrolled(int id, SkUiScrollController scroller, double startX, double startY, long started) =>
+        _host.PostDelayed(() =>
+        {
+            if (_owner is null)
+                return;
+            if (scroller.IsMoving && System.Environment.TickCount64 - started < ScrollLimitMs)
+            {
+                ReportScrolled(id, scroller, startX, startY, started);
+                return;
+            }
+            var (deltaX, deltaY) = (Pixels(scroller.X - startX), Pixels(scroller.Y - startY));
+            if (deltaX == 0 && deltaY == 0)
+                return;
+            _scrollEvent = (Pixels(scroller.X), Pixels(scroller.Y), Pixels(scroller.MaxX), Pixels(scroller.MaxY), deltaX, deltaY);
+            try
+            {
+                SendEventForVirtualView(id, (int)EventTypes.ViewScrolled);
+            }
+            finally
+            {
+                _scrollEvent = null;
+            }
+        }, ScrollCheckMs);
+
+    private int Pixels(double dips) => (int)Math.Round(dips * Density);
+
     /// <summary>
     /// Readers that target this API or later are taken to know <c>ScreenReaderFocusable</c>. It came with Android 9 (28), but Samsung's reader on
     /// Android 10 targets 29 and does not ask for it. A reader that does know it treats focusable the same, so counting one too many is harmless.
@@ -138,24 +175,30 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
 
     /// <summary>
     /// Whether the running screen reader may not know <c>ScreenReaderFocusable</c> (Samsung's TalkBack 5.1 on Android 10): it stops at what is
-    /// focusable. Asked for each host node (<see cref="FindOldReader"/>).
+    /// focusable. Asked for each host node (<see cref="FindReader"/>).
     /// </summary>
     private bool _hasOldReader;
+
+    /// <summary>Whether a screen reader runs (a spoken-feedback service that can explore by touch), asked with <see cref="_hasOldReader"/>.</summary>
+    private bool _hasReader;
 
     /// <summary><c>AccessibilityServiceInfo.CAPABILITY_CAN_REQUEST_TOUCH_EXPLORATION</c>.</summary>
     private const int CanExploreByTouch = 2;
 
     /// <summary>Asks which screen reader runs: a reader that starts reads the host's node first, so it is asked again for each one.</summary>
-    private void FindOldReader()
+    private void FindReader()
     {
-        _hasOldReader = false;
+        _hasReader = _hasOldReader = false;
         if (Manager?.GetEnabledAccessibilityServiceList(Android.AccessibilityServices.FeedbackFlags.Spoken) is not { } services)
             return;
         // By what the service declares: whether touch exploration is on reaches the app later than a reader's first look at it.
         foreach (var service in services)
-            if (((int)service.Capabilities & CanExploreByTouch) != 0
-                && service.ResolveInfo?.ServiceInfo?.ApplicationInfo is { } app && (int)app.TargetSdkVersion < KnowsReadingStopsSdk)
-                _hasOldReader = true;
+            if (((int)service.Capabilities & CanExploreByTouch) != 0)
+            {
+                _hasReader = true;
+                if (service.ResolveInfo?.ServiceInfo?.ApplicationInfo is { } app && (int)app.TargetSdkVersion < KnowsReadingStopsSdk)
+                    _hasOldReader = true;
+            }
     }
 
     /// <summary>
@@ -404,7 +447,7 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
         ApplyRootAutomationId(info);
         if (Tree is not { } tree)
             return info;
-        FindOldReader();
+        FindReader();
         if (_hasOldReader)
         {
             // The container is focusable for the keyboard, which an old reader takes for a stop when nothing in it is one (an image without a
@@ -414,7 +457,7 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
         }
         // The container may have listed hosted views as its own children: each goes where the tree has it instead.
         foreach (var node in tree.Flatten())
-            if (node.IsNative && NativeView(node) is { } native)
+            if (node.IsNative && HostedView(node) is { } native)
                 info.RemoveChild(native);
         foreach (var node in tree.Root.Children)
             AddChild(info, node);
@@ -445,18 +488,60 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
     private string? ResourceId(string automationId) =>
         _host.Context?.PackageName is { } package ? $"{package}:id/{automationId}" : null;
 
-    /// <summary>Adds <paramref name="child"/> to <paramref name="info"/>: a virtual view, or the hosted native view.</summary>
+    /// <summary>Adds <paramref name="child"/> to <paramref name="info"/>: a virtual view, or the view that holds the hosted native one.</summary>
     private void AddChild(AccessibilityNodeInfoCompat info, SkUiSemanticsNode child)
     {
         if (!child.IsNative)
             info.AddChild(_host, child.Id);
-        else if (NativeView(child) is { } native)
+        else if (HostedView(child) is { } native)
             info.AddChild(native);
     }
 
-    /// <summary>The native view a hosted-content element stands for (read by Android itself).</summary>
-    private static AView? NativeView(SkUiSemanticsNode node) =>
-        (node.Source as SkUiMauiContentView)?.Content?.Handler?.PlatformView as AView;
+    /// <summary>
+    /// What is listed for a hosted native view: the view that clips it, which Android reads itself, with the views a service can reach in it.
+    /// Not the hosted view: Android gives no node for one that is not important for accessibility (a border, a layout), and all it holds would
+    /// be out of reach.
+    /// </summary>
+    private AView? HostedView(SkUiSemanticsNode node) =>
+        node.Source is SkUiMauiContentView hosted ? (_host as SkUiOverlayContainer)?.FindOverlayClip(hosted) : null;
+
+    /// <summary>
+    /// Fits the node of a hosted view's clip into the drawn tree: its parent is the element it is in, not the surface. TalkBack goes by the
+    /// parents: a view in a drawn scroller that says it is in none is past the scroller's end, so TalkBack scrolled instead of going to it.
+    /// </summary>
+    internal void PlaceHostedNode(SkUiOverlayClip clip, AccessibilityNodeInfo info)
+    {
+        // A reader may come here first, before the surface's node: an event of a hosted view leads it to the view and on to its parents.
+        if (clip.Owner is not { } owner || Tree?.Find(owner) is not { } element)
+            return;
+        FindReader();
+        if (element.Parent is { Id: not SkUiSemanticsNode.RootId } parent)
+            info.SetParent(_host, parent.Id);
+        if (!_hasReader)
+            return;
+        // A direct child of a scroller is a stop when anything in it can be read: one stop for all the hosted view holds, with whatever is in
+        // its middle pressed by a double tap. The views in it are the stops, so for a reader the clip itself is not there (as Compose does).
+        info.VisibleToUser = false;
+        MarkReadingStops(clip);
+    }
+
+    /// <summary>
+    /// Marks the texts and progress bars of a hosted view as reading stops, as drawn ones are: native ones are only as direct children of a
+    /// scroller or with nothing focusable around them, and the surface is focusable. Only what a service gets by itself: a label in a tappable
+    /// layout is part of it.
+    /// </summary>
+    private static void MarkReadingStops(SkUiOverlayClip clip)
+    {
+        if (!OperatingSystem.IsAndroidVersionAtLeast(28))
+            return;
+        // A Java list: a .NET one would be copied, and the copy filled.
+        using var views = new Android.Runtime.JavaList<AView>();
+        clip.AddChildrenForAccessibility(views);
+        foreach (var view in views)
+            if (view is { ScreenReaderFocusable: false, Clickable: false, LongClickable: false, Focusable: false }
+                && (view is Android.Widget.TextView { Text.Length: > 0 } or Android.Widget.ProgressBar || !string.IsNullOrEmpty(view.ContentDescription)))
+                view.ScreenReaderFocusable = true;
+    }
 
     /// <inheritdoc />
     protected override void OnPopulateNodeForVirtualView(int virtualViewId, AccessibilityNodeInfoCompat? node)
@@ -633,6 +718,13 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
             e.ContentChangeTypes = pane.Change;
             e.Text?.Add(new Java.Lang.String(pane.Title));
         }
+        if (_scrollEvent is { } scroll && e.EventType == EventTypes.ViewScrolled)
+        {
+            e.Scrollable = true;
+            (e.ScrollX, e.ScrollY, e.MaxScrollX, e.MaxScrollY) = (scroll.X, scroll.Y, scroll.MaxX, scroll.MaxY);
+            if (OperatingSystem.IsAndroidVersionAtLeast(28))
+                (e.ScrollDeltaX, e.ScrollDeltaY) = (scroll.DeltaX, scroll.DeltaY);
+        }
         // A slider's new value as a position: old TalkBacks read it as a percentage. A value text of its own is in the name instead.
         if (_valueEvent is { Value: null, Range: { } range } && e.EventType == EventTypes.ViewSelected)
         {
@@ -662,6 +754,8 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
         if (_owner is not { } owner || owner.Tree.Find(virtualViewId) is not { } element)
             return false;
         bool done;
+        var scroller = (element.Source as ISkUiScrollHost)?.Scroller;
+        var (startX, startY) = (scroller?.X ?? 0, scroller?.Y ?? 0);
         switch (action)
         {
             case AccessibilityNodeInfoCompat.ActionClick:
@@ -708,6 +802,9 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
         }
         if (!done)
             return false;
+        if (element.Role == SkUiSemanticsRole.ScrollView && scroller is not null
+            && action is AccessibilityNodeInfoCompat.ActionScrollForward or AccessibilityNodeInfoCompat.ActionScrollBackward)
+            ReportScrolled(virtualViewId, scroller, startX, startY, System.Environment.TickCount64);
         if (element.Role == SkUiSemanticsRole.Slider && virtualViewId == ReaderFocusId)
             _owner?.NoteStep(virtualViewId, System.Environment.TickCount64);
         InvalidateVirtualView(virtualViewId);

@@ -380,6 +380,21 @@ public class AccessibilityTests
         Assert.Same(node, tree.HitTest(new Point(5, 5)));
     }
 
+    /// <summary>Hosted views in a drawn scroller are its children, in reading order: the Android bridge gives their nodes that parent.</summary>
+    [Fact]
+    public void HostedNativeViewsAreElementsOfTheScrollerTheyAreIn()
+    {
+        var border = new SkUiMauiContentView { Content = new Border { Content = new Button { Text = "Native" } }, HeightRequest = 40 };
+        var entry = new SkUiMauiContentView { Content = new Entry(), HeightRequest = 40 };
+        var label = new SkUiLabel { Text = "Drawn", HeightRequest = 20 };
+        var tree = Tree(new SkUiScrollView { Content = Stack(border, label, entry) });
+
+        var scroller = Assert.Single(tree.Root.Children);
+        Assert.Equal([border, label, entry], scroller.Children.Select(node => node.Source));
+        Assert.Same(scroller, tree.Find(border)!.Parent);
+        Assert.Same(scroller, tree.Find(entry)!.Parent);
+    }
+
     [Fact]
     public void SlidersWithMaximumNotAboveMinimumAreFixedAtMinimum()
     {
