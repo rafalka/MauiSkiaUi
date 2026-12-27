@@ -11,12 +11,24 @@ public class AndroidViewSearchTests
     private const int Android9 = 28;
     private const int Android10 = 29;
 
-    /// <summary>The frames between the bridge and whoever asked, innermost first.</summary>
-    private static readonly string?[] PassedOn =
-        ["n_getAccessibilityNodeProvider", "getAccessibilityNodeProvider", "getAccessibilityNodeProvider", "getAccessibilityNodeProvider"];
+    /// <summary>The native callback's name in the generated wrapper: the classic generator's, and the trimmable type map's (NativeAOT).</summary>
+    public static TheoryData<string> Callbacks => ["n_getAccessibilityNodeProvider", "n_GetAccessibilityNodeProvider_Landroid_view_View_"];
+
+    /// <summary>The frames between the bridge and whoever asked, innermost first: the callback, the wrapper, the delegate, the view.</summary>
+    private static bool Hides(string callback, int apiLevel, bool hostsNativeViews, params string?[] callers) =>
+        SkUiAndroidViewSearch.HidesProvider(apiLevel, hostsNativeViews,
+            () => [callback, "getAccessibilityNodeProvider", "getAccessibilityNodeProvider", "getAccessibilityNodeProvider", .. callers]);
 
     private static bool Hides(int apiLevel, bool hostsNativeViews, params string?[] callers) =>
-        SkUiAndroidViewSearch.HidesProvider(apiLevel, hostsNativeViews, () => [.. PassedOn, .. callers]);
+        Hides("n_getAccessibilityNodeProvider", apiLevel, hostsNativeViews, callers);
+
+    [Theory]
+    [MemberData(nameof(Callbacks))]
+    public void TheCallbackIsNotTheCaller(string callback)
+    {
+        Assert.True(Hides(callback, Android9, true, "findViewByAccessibilityIdTraversal"));
+        Assert.False(Hides(callback, Android9, true, "prefetchAccessibilityNodeInfos"));
+    }
 
     [Theory]
     [InlineData(21)]

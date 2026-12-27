@@ -11,7 +11,11 @@ internal static class SkUiAndroidViewSearch
     /// <summary>The first API level that finds views without the search (Android 10).</summary>
     internal const int FirstApiLevelWithout = 29;
 
-    /// <summary>The question itself: the frames that pass it on (the generated wrapper, the delegate, the view) all end with it.</summary>
+    /// <summary>
+    /// The question itself: the frames that pass it on (the generated wrapper, the delegate, the view) all have it in their names. The
+    /// wrapper's native callback is <c>n_getAccessibilityNodeProvider</c>, or with the trimmable type map (NativeAOT)
+    /// <c>n_GetAccessibilityNodeProvider_Landroid_view_View_</c>.
+    /// </summary>
     private const string Question = "getAccessibilityNodeProvider";
 
     /// <summary>The framework's search, a method of <c>ViewGroup</c>. It is hidden, so it cannot be overridden: only its name tells.</summary>
@@ -29,7 +33,7 @@ internal static class SkUiAndroidViewSearch
         if (apiLevel >= FirstApiLevelWithout || !hostsNativeViews)
             return false;
         foreach (var name in callers())
-            if (name is not null && !name.EndsWith(Question, StringComparison.Ordinal))
+            if (name is not null && !name.Contains(Question, StringComparison.OrdinalIgnoreCase))
                 return name == Search;
         return false;
     }
