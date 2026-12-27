@@ -366,7 +366,28 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
 
     /// <inheritdoc />
     public override AccessibilityNodeProviderCompat? GetAccessibilityNodeProvider(AView? host) =>
-        _provider ??= base.GetAccessibilityNodeProvider(host) is { } inner ? new HostNodeProvider(this, inner) : null;
+        SkUiAndroidViewSearch.HidesProvider(ApiLevel, _host is SkUiOverlayContainer { HasOverlays: true }, MethodsOnStack)
+            ? null
+            : _provider ??= base.GetAccessibilityNodeProvider(host) is { } inner ? new HostNodeProvider(this, inner) : null;
+
+    private static readonly int ApiLevel = (int)Build.VERSION.SdkInt;
+
+    /// <summary>The names of the Java methods that led here, innermost first.</summary>
+    private static IEnumerable<string?> MethodsOnStack()
+    {
+        using var here = new Java.Lang.Throwable();
+        var frames = here.GetStackTrace();
+        try
+        {
+            foreach (var frame in frames)
+                yield return frame.MethodName;
+        }
+        finally
+        {
+            foreach (var frame in frames)
+                frame.Dispose();
+        }
+    }
 
     /// <summary>
     /// The container's node: its own state (as the helper sets it), then the surface's top-level elements in tree order,
