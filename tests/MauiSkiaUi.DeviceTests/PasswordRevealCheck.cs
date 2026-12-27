@@ -285,6 +285,43 @@ internal static class PasswordRevealCheck
             problems.Add($"right click: the selection became {editor.SelectionStart}..{editor.SelectionEnd}");
         if (!GoesToTheInput(Text(UserFieldId), UIKit.UIEventButtonMask.Primary, UIKit.UIKeyModifierFlags.Control))
             problems.Add("right click: a Ctrl+click does not open the menu");
+        if (GoesToTheInput(Text(UserFieldId), (UIKit.UIEventButtonMask)4, UIKit.UIKeyModifierFlags.Control)) // the middle button
+            problems.Add("right click: Ctrl with the middle button counts as one");
+
+        // A click UIKit takes without building a menu: its selections are ignored for that click only.
+        GoesToTheInput(Text(UserFieldId), UIKit.UIEventButtonMask.Secondary);
+        password.Focus();
+        input.SelectedTextRange = new SkUiTextRange(0, 3);
+        if ((password.Model.Editor.SelectionStart, password.Model.Editor.SelectionEnd) != (0, 3))
+            problems.Add("right click: UIKit cannot select in the field focused after it");
+        foreach (var (what, act) in new (string, Action)[]
+                 {
+                     ("text was typed", () => input.InsertText("x")),
+                     ("an input method composed", () =>
+                     {
+                         input.SetMarkedText("y", new Foundation.NSRange(1, 0));
+                         input.UnmarkText();
+                     }),
+                     ("a key was pressed", () => input.PressesBegan(new Foundation.NSSet<UIKit.UIPress>(), new UIKit.UIPressesEvent()))
+                 })
+        {
+            GoesToTheInput(Text(UserFieldId), UIKit.UIEventButtonMask.Secondary);
+            act();
+            editor.Select(5, 5);
+            input.SelectedTextRange = new SkUiTextRange(0, 3);
+            if ((editor.SelectionStart, editor.SelectionEnd) != (0, 3))
+                problems.Add($"right click: UIKit cannot select after {what}");
+        }
+        using (var click = new HitEvent(++time, UIKit.UIEventButtonMask.Secondary))
+        {
+            var at = new CoreGraphics.CGPoint(Text(UserFieldId).X, Text(UserFieldId).Y);
+            container.HitTest(at, click);
+            input.KeepsSelection = false; // as once the menu is built
+            container.HitTest(at, click);
+            if (input.KeepsSelection)
+                problems.Add("right click: a second hit test of the click keeps the selection again after the menu was built");
+        }
+
         // Any other touch goes to the surface, and UIKit selects again (dictation, input methods).
         if (GoesToTheInput(Text(UserFieldId), UIKit.UIEventButtonMask.Primary))
             problems.Add("right click: a plain click does not reach the surface");

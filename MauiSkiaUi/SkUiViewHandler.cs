@@ -2347,11 +2347,13 @@ internal sealed class SkUiOverlayContainer : MauiView
         var hit = base.HitTest(point, uievent);
         if (hit is null || uievent is not { Type: UIKit.UIEventType.Touches } || SecondaryClicks is not { } clicks)
             return hit;
-        var opensMenu = !IsInOverlay(hit) && clicks.OpensEditMenu(point, uievent);
+        var isRepeated = false;
+        var opensMenu = !IsInOverlay(hit) && clicks.OpensEditMenu(point, uievent, out isRepeated);
         // Read after the click, which may have focused the field.
         if (TextInput?.View is not { } input)
             return hit;
-        input.KeepsSelection = opensMenu;
+        if (!isRepeated) // the menu may be built since
+            input.KeepsSelection = opensMenu;
         return opensMenu ? input : hit;
     }
 #endif

@@ -191,14 +191,19 @@ internal static class SkUiMouseInput
         /// edit menu of the drawn text field at <paramref name="location"/>. The field has taken it then (focus, caret), and its touch
         /// belongs to the field's text input view.
         /// </summary>
-        internal bool OpensEditMenu(CGPoint location, UIEvent touch)
+        /// <param name="location">The point, in the container's coordinates.</param>
+        /// <param name="touch">The event being hit-tested.</param>
+        /// <param name="isRepeated">Whether the event was asked about before: nothing is delivered, the answer is the one given then.</param>
+        internal bool OpensEditMenu(CGPoint location, UIEvent touch, out bool isRepeated)
         {
             // The same event has the same time, exactly.
-            if (touch.Timestamp == _lastEvent)
+            isRepeated = touch.Timestamp == _lastEvent;
+            if (isRepeated)
                 return _opensMenu;
             _lastEvent = touch.Timestamp;
             _opensMenu = _delivered = false;
-            if ((touch.ButtonMask & UIEventButtonMask.Secondary) == 0 && (touch.ModifierFlags & UIKeyModifierFlags.Control) == 0)
+            var isControlClick = (touch.ButtonMask & UIEventButtonMask.Primary) != 0 && (touch.ModifierFlags & UIKeyModifierFlags.Control) != 0;
+            if ((touch.ButtonMask & UIEventButtonMask.Secondary) == 0 && !isControlClick)
                 return false;
             var point = new Point(location.X, location.Y);
             if (renderer() is not { } target || !target.HitsTextFieldDips(point))

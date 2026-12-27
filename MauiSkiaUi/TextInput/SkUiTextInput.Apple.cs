@@ -387,7 +387,13 @@ internal sealed class SkUiTextInputView : UIView, IUITextInput
     internal ISkUiTextInputClient? Client
     {
         get => _client is { } reference && reference.TryGetTarget(out var client) ? client : null;
-        set => _client = value is null ? null : new WeakReference<ISkUiTextInputClient>(value);
+        set
+        {
+            _client = value is null ? null : new WeakReference<ISkUiTextInputClient>(value);
+#if MACCATALYST
+            KeepsSelection = false; // it was the other field's click
+#endif
+        }
     }
 
 #if MACCATALYST
@@ -399,7 +405,8 @@ internal sealed class SkUiTextInputView : UIView, IUITextInput
 #if MACCATALYST
     /// <summary>
     /// Set while a right click opens the menu: UIKit's text interaction first selects what is under the pointer (the word, an address as
-    /// a whole), and a right click never changes a drawn field's selection. Until the menu is built, or the next touch.
+    /// a whole), and a right click never changes a drawn field's selection. Until the menu is built; when UIKit takes the click without
+    /// building one, until the next touch, key or text, or another field.
     /// </summary>
     internal bool KeepsSelection { get; set; }
 
@@ -505,6 +512,9 @@ internal sealed class SkUiTextInputView : UIView, IUITextInput
 
     public override void PressesBegan(NSSet<UIPress> presses, UIPressesEvent evt)
     {
+#if MACCATALYST
+        KeepsSelection = false;
+#endif
         var unused = false;
         foreach (var press in presses)
         {
@@ -611,6 +621,9 @@ internal sealed class SkUiTextInputView : UIView, IUITextInput
 
     public void InsertText(string text)
     {
+#if MACCATALYST
+        KeepsSelection = false;
+#endif
         if (Client is not { } client)
             return;
         if (text == "\n" && !client.Options.IsMultiline)
@@ -692,6 +705,9 @@ internal sealed class SkUiTextInputView : UIView, IUITextInput
 
     public void SetMarkedText(string? markedText, NSRange selectedRange)
     {
+#if MACCATALYST
+        KeepsSelection = false;
+#endif
         if (Client is not { } client)
             return;
         var text = markedText ?? string.Empty;
