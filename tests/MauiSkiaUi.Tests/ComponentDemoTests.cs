@@ -833,6 +833,46 @@ public class ComponentDemoTests
     }
 
     [Fact]
+    public void ControlsGalleryIsReadAndTabbedThroughAroundItsLiveSamples()
+    {
+        // An open modal sheet as a sample took the whole page from screen readers and the Tab key, wherever the page was scrolled.
+        using var dispatcher = SkUiTestHelpers.UseTestDispatcher();
+        using var font = SkUiTestHelpers.UseBundledFont(DemoFonts.OpenSansSemibold);
+        var page = new ControlsGalleryPage();
+        page.UpdateLayout(360);
+        var scroll = (SkUiScrollView)page.Content;
+        using var surface = new SkUiTestSurface(scroll, 360, 700);
+        var time = 0d;
+        void Settle()
+        {
+            for (var frame = 0; frame < 60; frame++)
+                surface.Frame(time += 16);
+        }
+
+        Settle();
+        Assert.Null(scroll.ModalPane);
+        var rows = Descendants(scroll).OfType<SkUiButton>().Where(button => button.AutomationId?.StartsWith("TryIt") == true).ToList();
+        Assert.Equal(page.RowCount, scroll.FocusManager.GetTabOrder().OfType<SkUiButton>().Count(rows.Contains));
+        // Every row is read once it is scrolled to: its Try it button is a stop. The sheet sample is open, read as a pane in its row.
+        var unread = rows.ToHashSet();
+        var panes = new HashSet<bool>();
+        for (var y = 0d; ; y += 500)
+        {
+            _ = scroll.ScrollToAsync(0, y, false);
+            Settle();
+            var tree = SkUiSemanticsTree.Build(scroll);
+            foreach (var node in tree.Flatten())
+                if (node is { IsReadingStop: true, Source: SkUiButton button })
+                    unread.Remove(button);
+            panes.UnionWith(tree.Panes.Select(pane => pane.Pane!.Value.IsModal));
+            if (y > ((SkUiView)scroll.Content!).Height)
+                break;
+        }
+        Assert.Empty(unread.Select(button => button.AutomationId));
+        Assert.False(Assert.Single(panes));
+    }
+
+    [Fact]
     public void GalleryShowsTheNarrowScreenNoteWhileThePageIsTooNarrowOrTooShort()
     {
         var gallery = new ComponentGalleryPage(ComponentCategory.BasicControls);
