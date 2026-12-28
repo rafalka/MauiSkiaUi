@@ -880,7 +880,8 @@ internal sealed class SkUiFocusManager(SkUiView root)
         if (previous is ISkUiTextInputNode { WantsTextInput: true } left)
             _textInput?.Detach(left.TextInputClient);
         previous?.SetKeyboardFocus(false, false);
-        node?.SetKeyboardFocus(true, _ringVisible);
+        if (ReferenceEquals(_focused, node))
+            node?.SetKeyboardFocus(true, _ringVisible);
         // A focus handler moved focus on (an autocomplete handing it to its sheet's field): that change ran in full, events
         // included, and this one is over.
         if (!ReferenceEquals(_focused, node))
@@ -892,6 +893,17 @@ internal sealed class SkUiFocusManager(SkUiView root)
         SkUiSemantics.Invalidate(root);
         FocusChanged?.Invoke(node);
     }
+
+    /// <summary>The node with the keyboard focus on the surface of <paramref name="node"/>, if any.</summary>
+    internal static ISkUiAccessibleNode? FocusedAround(ISkUiAccessibleNode node) => SkUiDiagnostics.GetSurfaceRoot(node)?.FocusManagerIfCreated?._focused;
+
+    /// <summary>
+    /// Whether a handler of <paramref name="node"/>, told that it is <paramref name="focused"/> or not, turned that round: that change ran in
+    /// full, and this one is over. Read from what has the focus now and had it <paramref name="before"/> the handlers ran, as MAUI's
+    /// <c>IsFocused</c> is stale inside its own change.
+    /// </summary>
+    internal static bool WasTurnedRound(ISkUiAccessibleNode node, bool focused, ISkUiAccessibleNode? before) =>
+        FocusedAround(node) is var now && !ReferenceEquals(now, before) && ReferenceEquals(now, node) != focused;
 
     private void SetRingVisible(bool visible)
     {

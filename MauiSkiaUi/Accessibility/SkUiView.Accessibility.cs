@@ -253,7 +253,12 @@ public partial class SkUiView : ISkUiAccessibleNode
     void ISkUiAccessibleNode.SetKeyboardFocus(bool focused, bool ringVisible)
     {
         if (IsFocused != focused)
+        {
+            var before = SkUiFocusManager.FocusedAround(this);
             ((IView)this).IsFocused = focused; // raises Focused / Unfocused and moves to the Focused / Unfocused visual state
+            if (SkUiFocusManager.WasTurnedRound(this, focused, before))
+                return;
+        }
         OnKeyboardFocusChanged(focused, focused && ringVisible);
         // A view that shows no ring of its own may draw one elsewhere (a list's current item) or on itself by other rules.
         if (ShowsFocusRing)

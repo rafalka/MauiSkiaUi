@@ -600,4 +600,473 @@ public sealed class AutoCompleteSheetTests : IDisposable
             surface.Frame(3000 + frame * 16);
         Assert.False(root.SurfaceOverlay.HasViews);
     }
+
+    /// <summary>
+    /// The control is inside an open modal sheet, which keeps the focus in it until the suggestion sheet above it is the modal pane: the
+    /// suggestion sheet's own field takes the focus all the same, as it opens, on the first open and each time after.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void InsideAnotherModalSheetTheSheetsFieldTakesTheFocus(bool core)
+    {
+        SkUiAutoComplete? field = null;
+        SkUiCoreAutoComplete? twin = null;
+        SkUiView content;
+        if (core)
+        {
+            twin = new SkUiCoreAutoComplete().SetItemsSource(Cities).SetSuggestionsPresentation(SkUiAutoCompletePresentation.Sheet);
+            twin.SetFontFamily(SkUiTestHelpers.BundledFontFamily);
+            content = new SkUiCoreHost().SetContent(twin);
+        }
+        else
+            content = field = new SkUiAutoComplete
+            {
+                FontFamily = SkUiTestHelpers.BundledFontFamily,
+                ItemsSource = Cities,
+                SuggestionsPresentation = SkUiAutoCompletePresentation.Sheet
+            };
+        var outer = new SkUiSheet { Content = new SkUiVerticalStackLayout { Children = { content, new SkUiButton { Text = "Other" } } } };
+        var root = new SkUiGrid { Children = { new SkUiButton { Text = "Page" }, outer } };
+        using var surface = new SkUiTestSurface(root, 400, 800);
+        surface.Frame();
+        outer.IsOpen = true;
+        var time = 0;
+        Run();
+        Assert.Same(outer, root.ModalPane);
+
+        for (var open = 0; open < 3; open++)
+        {
+            Assert.True(field?.Focus() ?? twin!.Focus());
+            var sheet = field?.Sheet ?? twin!.Sheet;
+            Assert.True(sheet.IsShown);
+            Assert.Same(sheet.Field, root.FocusManager.Focused);
+            Run();
+            Assert.Same(sheet.View, root.ModalPane);
+            Assert.Same(sheet.Field, root.FocusManager.Focused);
+            Assert.Null(((ISkUiSheetPane)sheet.View!).SheetController.FocusBefore); // the control gave its focus up: it would open the sheet again
+            Type(root, "lu");
+            Run();
+            Assert.Equal("lu", sheet.Text);
+
+            // The control closes it: the outer sheet is the modal pane again, and nothing opens the suggestions by itself.
+            if (field is not null)
+                field.IsOpen = false;
+            else
+                twin!.SetIsOpen(false);
+            Run();
+            Assert.False(sheet.IsShown);
+            Assert.True(outer.IsOpen);
+            Assert.Same(outer, root.ModalPane);
+        }
+
+        void Run()
+        {
+            for (var frame = 0; frame < 60; frame++)
+                surface.Frame(time += 16);
+        }
+    }
+
+    /// <summary>
+    /// The sheet the app opens takes the focus from what had it, whose handler closes the sheet (or disables the control) before the
+    /// sheet's field has the focus: nothing stays open, on both layers, and the focus is back where it was.
+    /// </summary>
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    public void ASheetClosedByTheHandlerOfTheFocusItTakesLeavesNothingOpen(bool core, bool disables)
+    {
+        var (root, field, surface) = Page();
+        using var _ = surface;
+        var twin = new SkUiCoreAutoComplete().SetItemsSource(Cities).SetSuggestionsPresentation(SkUiAutoCompletePresentation.Sheet);
+        twin.SetFontFamily(SkUiTestHelpers.BundledFontFamily);
+        root.Children.Add(new SkUiCoreHost().SetContent(twin));
+        var other = new SkUiEntry();
+        root.Children.Add(other);
+        surface.Frame();
+        Assert.True(other.Focus());
+        other.Unfocused += (_, _) =>
+        {
+            if (core && disables)
+                twin.SetIsEnabled(false);
+            else if (core)
+                twin.SetIsOpen(false);
+            else if (disables)
+                field.IsEnabled = false;
+            else
+                field.IsOpen = false;
+        };
+        if (core)
+            twin.SetIsOpen(true);
+        else
+            field.IsOpen = true;
+        AssertClosed();
+        Settle(surface);
+        AssertClosed();
+        Assert.Null(root.ModalPane);
+        Assert.False(root.SurfaceOverlay.HasViews);
+        Assert.Same(other, root.FocusManager.Focused);
+        Assert.True(other.IsFocused);
+
+        void AssertClosed()
+        {
+            Assert.False(core ? twin.IsOpen : field.IsOpen);
+            Assert.False(core ? twin.Sheet.IsShown : field.Sheet.IsShown);
+        }
+    }
+
+    /// <summary>What had the focus opens another modal sheet as it loses it: the suggestion sheet's field gets the focus once that one closes.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ASheetOpenedByTheHandlerOfTheFocusItTakesGivesItToTheField(bool withEntry)
+    {
+        var (page, field, surface) = Page();
+        surface.Dispose();
+        var other = new SkUiEntry();
+        page.Children.Add(other);
+        var above = new SkUiSheet { Content = withEntry ? new SkUiEntry() : new SkUiLabel { Text = "Above" } };
+        var root = new SkUiGrid { Children = { page, above } };
+        using var shown = new SkUiTestSurface(root, 400, 800);
+        shown.Frame();
+        var time = 0;
+        Assert.True(other.Focus());
+        var opened = false;
+        other.Unfocused += (_, _) =>
+        {
+            if (!opened)
+                above.IsOpen = opened = true;
+        };
+        field.IsOpen = true;
+        Run();
+        Assert.True(field.Sheet.IsShown);
+        Assert.Same(above, root.ModalPane);
+        above.IsOpen = false;
+        Run();
+        Assert.Same(field.Sheet.View, root.ModalPane);
+        Assert.Same(field.Sheet.Field, root.FocusManager.Focused);
+        Type(root, "lu");
+        Assert.Equal("lu", field.Sheet.Text);
+        field.IsOpen = false;
+        Run();
+        Assert.Same(other, root.FocusManager.Focused);
+
+        void Run()
+        {
+            for (var frame = 0; frame < 60; frame++)
+                shown.Frame(time += 16);
+        }
+    }
+
+    /// <summary>Closed and opened again by the app, however quickly, the last sheet gives the focus back to what had it before the first.</summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(4)]
+    [InlineData(60)]
+    public void FocusGoesBackAfterTheAppReopensTheSheet(int frames)
+    {
+        var (root, field, surface) = Page();
+        using var _ = surface;
+        var other = new SkUiEntry();
+        root.Children.Add(other);
+        surface.Frame();
+        var time = 0;
+        Assert.True(other.Focus());
+        field.IsOpen = true;
+        Run(60);
+        for (var again = 0; again < 2; again++)
+        {
+            field.IsOpen = false;
+            Run(frames);
+            field.IsOpen = true;
+            Assert.Same(field.Sheet.Field, root.FocusManager.Focused);
+        }
+        Run(60);
+        Assert.Same(field.Sheet.Field, root.FocusManager.Focused);
+        field.IsOpen = false;
+        Run(60);
+        Assert.Same(other, root.FocusManager.Focused);
+
+        void Run(int count)
+        {
+            for (var frame = 0; frame < count; frame++)
+                surface.Frame(time += 16);
+        }
+    }
+
+    /// <summary>The user moved on to the control while the sheet the app opened closes: the next sheet gives the focus back to nothing before that.</summary>
+    [Fact]
+    public void TheControlFocusedWhileTheAppsSheetClosesIsWhereTheFocusWas()
+    {
+        var (root, field, surface) = Page();
+        using var _ = surface;
+        var other = new SkUiEntry();
+        root.Children.Add(other);
+        surface.Frame();
+        Assert.True(other.Focus());
+        field.IsOpen = true;
+        Settle(surface);
+        field.IsOpen = false;
+        surface.Frame(2000);
+        Assert.True(field.Focus());
+        Assert.Same(field.Sheet.Field, root.FocusManager.Focused);
+        for (var frame = 0; frame < 60; frame++)
+            surface.Frame(3000 + frame * 16);
+        field.IsOpen = false;
+        for (var frame = 0; frame < 60; frame++)
+            surface.Frame(5000 + frame * 16);
+        Assert.False(field.IsOpen);
+        Assert.Null(root.FocusManager.Focused);
+    }
+
+    /// <summary>The user's closing is settled before the focus goes back: the handler there sees the text and a closed control.</summary>
+    [Fact]
+    public void ADismissalIsSettledBeforeTheFocusGoesBack()
+    {
+        var (root, field, surface) = Page();
+        using var _ = surface;
+        var other = new SkUiEntry();
+        root.Children.Add(other);
+        surface.Frame();
+        Assert.True(other.Focus());
+        field.IsOpen = true;
+        Settle(surface);
+        Type(root, "abc");
+        var seen = new List<(string?, bool)>();
+        other.Focused += (_, _) =>
+        {
+            seen.Add((field.Text, field.IsOpen));
+            field.IsOpen = false;
+        };
+        Assert.True(root.FocusManager.KeyDown(SkUiKey.Escape));
+        for (var frame = 0; frame < 60; frame++)
+            surface.Frame(2000 + frame * 16);
+        Assert.Equal([("abc", false)], seen);
+        Assert.Equal("abc", field.Text);
+        Assert.Same(other, root.FocusManager.Focused);
+        Assert.False(root.SurfaceOverlay.HasViews);
+    }
+
+    /// <summary>
+    /// A handler of what the suggestion sheet settles opens another modal sheet: the focus moves into that one, and back to what had it
+    /// before the suggestions as it closes.
+    /// </summary>
+    [Theory]
+    [InlineData("text", false)]
+    [InlineData("text", true)]
+    [InlineData("isopen", false)]
+    [InlineData("isopen", true)]
+    [InlineData("chosen", false)]
+    [InlineData("chosen", true)]
+    public void ASheetOpenedAsTheSuggestionsSettleGivesTheFocusBackToThePage(string handler, bool focuses)
+    {
+        var (page, field, surface) = Page();
+        surface.Dispose();
+        var other = new SkUiEntry();
+        page.Children.Add(other);
+        var inside = new SkUiEntry();
+        var dialog = new SkUiSheet { Content = inside };
+        var root = new SkUiGrid { Children = { page, dialog } };
+        using var shown = new SkUiTestSurface(root, 400, 800);
+        shown.Frame();
+        var time = 0;
+        Assert.True(other.Focus());
+        field.IsOpen = true;
+        Run();
+        Type(root, "z");
+        Run();
+        if (handler == "text")
+            field.TextChanged += (_, _) => Open();
+        else if (handler == "isopen")
+            field.PropertyChanged += (_, args) =>
+            {
+                if (args.PropertyName == nameof(SkUiAutoComplete.IsOpen) && !field.IsOpen)
+                    Open();
+            };
+        else
+            field.SuggestionChosen += (_, _) => Open();
+
+        if (handler == "chosen")
+            TapRow(root, field.Sheet, 1);
+        else
+            Assert.True(root.FocusManager.KeyDown(SkUiKey.Escape));
+        Run();
+        Assert.Equal(handler == "chosen" ? "Zug" : "z", field.Text);
+        Assert.Same(dialog, root.ModalPane);
+        Assert.Same(inside, root.FocusManager.Focused);
+        dialog.IsOpen = false;
+        Run();
+        Assert.Null(root.ModalPane);
+        Assert.Same(other, root.FocusManager.Focused);
+
+        void Open()
+        {
+            dialog.IsOpen = true;
+            if (focuses)
+                Assert.True(inside.Focus());
+        }
+
+        void Run()
+        {
+            for (var frame = 0; frame < 60; frame++)
+                shown.Frame(time += 16);
+        }
+    }
+
+    /// <summary>The focus goes back to a control inside its own loss of it: its ring stays.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AControlThatGetsTheFocusBackAsItLosesItKeepsItsRing(bool core)
+    {
+        var (root, field, surface) = Page();
+        using var _ = surface;
+        var button = (SkUiButton)root.Children[1];
+        var twin = new SkUiCoreButton().SetText("Core");
+        root.Children.Add(new SkUiCoreHost().SetContent(twin));
+        surface.Frame();
+        ISkUiAccessibleNode node = core ? twin : button;
+        Assert.True(root.FocusManager.Focus(node, ring: true));
+        Assert.True(HasRing());
+        root.FocusManager.KeyDown(SkUiKey.None); // the last input was a key
+        button.Unfocused += (_, _) => field.IsEnabled = false; // closes the sheet at once, in the handler
+        twin.Unfocused += (_, _) => field.IsEnabled = false;
+        field.IsOpen = true;
+        Settle(surface);
+        Assert.False(field.IsOpen);
+        Assert.Same(node, root.FocusManager.Focused);
+        Assert.True(node.IsFocused);
+        Assert.True(HasRing());
+
+        bool HasRing() => core ? twin.IsFocusRingVisible : button.IsFocusRingVisible;
+    }
+
+    /// <summary>Opened by the app while another control has the focus, the sheet gives it back, as every modal sheet does.</summary>
+    [Fact]
+    public void FocusGoesBackToTheOtherControlThatHadItWhenIsOpenOpenedTheSheet()
+    {
+        var (root, field, surface) = Page();
+        using var _ = surface;
+        var other = new SkUiEntry();
+        root.Children.Add(other);
+        surface.Frame();
+        Assert.True(other.Focus());
+        field.IsOpen = true;
+        Assert.Same(field.Sheet.Field, root.FocusManager.Focused);
+        Settle(surface);
+        Assert.Same(field.Sheet.Field, root.FocusManager.Focused);
+        Assert.Same(other, ((ISkUiSheetPane)field.Sheet.View!).SheetController.FocusBefore);
+        field.IsOpen = false;
+        for (var frame = 0; frame < 60; frame++)
+            surface.Frame(2000 + frame * 16);
+        Assert.Null(root.ModalPane);
+        Assert.Same(other, root.FocusManager.Focused);
+        Assert.False(field.IsOpen);
+    }
+
+    /// <summary>
+    /// The sheet around the control closes under the open suggestion sheet: what had the focus before the suggestions was in it, so the
+    /// focus goes back to what had it before both.
+    /// </summary>
+    [Fact]
+    public void FocusGoesBackToThePageWhenTheSheetAroundTheControlClosesFirst()
+    {
+        var field = new SkUiAutoComplete
+        {
+            FontFamily = SkUiTestHelpers.BundledFontFamily,
+            ItemsSource = Cities,
+            SuggestionsPresentation = SkUiAutoCompletePresentation.Sheet
+        };
+        var other = new SkUiEntry();
+        var outer = new SkUiSheet { Content = new SkUiVerticalStackLayout { Children = { other, field } } }; // the sheet moves the focus to the first
+        var pageButton = new SkUiButton { Text = "Page" };
+        var root = new SkUiGrid { Children = { new SkUiVerticalStackLayout { Children = { new SkUiButton { Text = "First" }, pageButton } }, outer } };
+        using var surface = new SkUiTestSurface(root, 400, 800);
+        surface.Frame();
+        var time = 0;
+        Assert.True(pageButton.Focus());
+        outer.IsOpen = true;
+        Run();
+        Assert.Same(other, root.FocusManager.Focused);
+        field.IsOpen = true;
+        Run();
+        Assert.Same(field.Sheet.Field, root.FocusManager.Focused);
+        Assert.Same(other, ((ISkUiSheetPane)field.Sheet.View!).SheetController.FocusBefore);
+
+        outer.IsOpen = false;
+        Run();
+        field.IsOpen = false;
+        Run();
+        Assert.Null(root.ModalPane);
+        Assert.Same(pageButton, root.FocusManager.Focused);
+
+        void Run()
+        {
+            for (var frame = 0; frame < 60; frame++)
+                surface.Frame(time += 16);
+        }
+    }
+
+    /// <summary>
+    /// Inside another modal sheet too, the suggestion sheet flung away holds nothing back while it slides out: the field focused again, or
+    /// <c>IsOpen</c> after the control closed it, opens a new one with the focus, and the sheet around the control stays.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void InsideAnotherModalSheetASheetReopenedWhileTheLastOneClosesTakesTheFocus(bool flung)
+    {
+        var field = new SkUiAutoComplete
+        {
+            FontFamily = SkUiTestHelpers.BundledFontFamily,
+            ItemsSource = Cities,
+            SuggestionsPresentation = SkUiAutoCompletePresentation.Sheet
+        };
+        var outer = new SkUiSheet { Content = new SkUiVerticalStackLayout { Children = { field } } };
+        var root = new SkUiGrid { Children = { new SkUiButton { Text = "Page" }, outer } };
+        using var surface = new SkUiTestSurface(root, 400, 800);
+        surface.Frame();
+        outer.IsOpen = true;
+        var time = 0;
+        Run();
+        Assert.True(field.Focus());
+        Run();
+        var first = field.Sheet.View!;
+        if (flung)
+        {
+            var top = 800 - first.Position;
+            var id = ++_pointer;
+            root.Touch(new(id, SkUiTouchAction.Pressed, new Point(200, top + 10), TimeSpan.FromMilliseconds(time)));
+            for (var step = 1; step <= 5; step++)
+                root.Touch(new(id, SkUiTouchAction.Moved, new Point(200, top + 10 + step * 40), TimeSpan.FromMilliseconds(time + step * 10)));
+            root.Touch(new(id, SkUiTouchAction.Released, new Point(200, top + 210), TimeSpan.FromMilliseconds(time += 60)));
+        }
+        else
+            field.IsOpen = false;
+        surface.Frame(time += 10);
+        surface.Frame(time += 16);
+        Assert.InRange(first.Position, 50, 799); // on its way
+        Assert.True(((ISkUiSheetPane)first).SheetController.IsClosing);
+
+        if (flung)
+            Assert.True(field.Focus());
+        else
+            field.IsOpen = true;
+        Assert.True(field.Sheet.IsShown);
+        Assert.NotSame(first, field.Sheet.View);
+        Assert.Same(field.Sheet.Field, root.FocusManager.Focused);
+        Run();
+        Assert.True(((ISkUiSheetPane)first).SheetController.IsClosed);
+        Assert.Same(field.Sheet.View, root.ModalPane);
+        Assert.Same(field.Sheet.Field, root.FocusManager.Focused);
+        Assert.True(outer.IsOpen);
+
+        void Run()
+        {
+            for (var frame = 0; frame < 60; frame++)
+                surface.Frame(time += 16);
+        }
+    }
 }

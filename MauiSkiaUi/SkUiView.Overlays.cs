@@ -123,13 +123,18 @@ public partial class SkUiView
     internal ISkUiRenderable? ModalPaneAbove(ISkUiRenderable pane) =>
         ModalPaneList is { } panes && panes.IndexOf(pane) is >= 0 and var index && index + 1 < panes.Count ? panes[index + 1] : null;
 
-    /// <summary>Makes <paramref name="pane"/> this surface root's topmost modal pane (again, when it was one below).</summary>
-    internal void AddModalPane(ISkUiRenderable pane)
+    /// <summary>
+    /// Makes <paramref name="pane"/> this surface root's topmost modal pane (again, when it was one below); the keyboard focus goes straight
+    /// to <paramref name="focus"/> in it, when given.
+    /// </summary>
+    internal void AddModalPane(ISkUiRenderable pane, ISkUiAccessibleNode? focus = null)
     {
         var state = _surfaceRoot ??= new SurfaceRootState();
         var panes = state.ModalPanes ??= [];
         panes.Remove(pane);
         panes.Insert(SkUiSurfaceOverlay.IndexByOpenOrder(panes, pane), pane);
+        if (focus is not null)
+            _focusManager?.Focus(focus);
         OnModalPanesChanged();
     }
 

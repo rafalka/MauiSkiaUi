@@ -208,6 +208,18 @@ internal sealed class SkUiSheetController : ISkUiBackTarget
     /// <summary>Whether only the user's drag or fling is taking the sheet away: nothing has closed it yet (<see cref="IsClosing"/> too).</summary>
     public bool IsFlungAway => _flungFrom is not null;
 
+    /// <summary>
+    /// Runs once as the sheet has closed, before the focus goes back to what had it: what opened the sheet settles what the user did in it
+    /// first, so a focus handler sees that (<c>Closed</c> is raised after).
+    /// </summary>
+    public Action? Leaving { get; set; }
+
+    /// <summary>
+    /// The user moved the focus to what opened the sheet, which let go of it and does not take it back (an autocomplete's field): a sheet
+    /// closing under this one does not leave it the focus to give back.
+    /// </summary>
+    public bool ReturnsNoFocus { get; set; }
+
     /// <summary>Whether there is something to close: the sheet is opening or open, or only flung away.</summary>
     public bool CanDismiss => IsOpenOrOpening || IsFlungAway;
 
@@ -501,6 +513,9 @@ internal sealed class SkUiSheetController : ISkUiBackTarget
         var dismissed = !_hasResult;
         _result = null;
         _hasResult = false;
+        var leaving = Leaving;
+        Leaving = null;
+        leaving?.Invoke();
         LeaveModal();
         _readerBefore = null;
         if (_owner.IsOpen)
@@ -930,9 +945,14 @@ internal sealed class SkUiSheetController : ISkUiBackTarget
 
     /// <summary>
     /// An open modal sheet is the modal pane of the surface it is in now: registered once it is laid out open (its tree is in place by
-    /// then; XAML and bindings can open it before it is in a surface), and moved when it lands in another surface.
+    /// then; XAML and bindings can open it before it is in a surface), or before that by what opens it in place and focuses a node in it at
+    /// once (an autocomplete), and moved when it lands in another surface.
     /// </summary>
-    public void EnsureModal()
+    /// <param name="focus">
+    /// The node in the sheet that takes the keyboard focus straight from what has it: a sheet that a focus handler opens meanwhile then
+    /// gives the focus back to it.
+    /// </param>
+    public void EnsureModal(ISkUiAccessibleNode? focus = null)
     {
         var node = _owner.Node;
         if (!_owner.IsModal || _state == SheetState.Closed || SkUiDiagnostics.GetSurfaceRoot(node) is not { } root || ReferenceEquals(root, _modalRoot)
@@ -956,8 +976,9 @@ internal sealed class SkUiSheetController : ISkUiBackTarget
             _readerBefore.Remove(element);
             _readerBefore.Insert(0, element);
         }
-        root.AddModalPane(node);
+        // First: focus leaves the page as the pane is added, and the app's handler may close the sheet, which lets go of this.
         _backHandler ??= SkUiSheetBackHandler.Register(this);
+        root.AddModalPane(node, focus);
     }
 
     /// <summary>The sheet is no longer its surface's modal pane (closed, hidden, out of its surface, not modal).</summary>
@@ -973,7 +994,9 @@ internal sealed class SkUiSheetController : ISkUiBackTarget
         {
             if (_readerBefore is { } inherited)
                 (above._readerBefore ??= []).AddRange(inherited);
-            if (above.FocusBefore is { } opener && IsInside(opener))
+            // Also to a sheet that remembers nothing, as nothing had the focus when it opened: one that replaces this one, or that a handler
+            // of what was done in this one opened.
+            if (above.FocusBefore is { } opener ? IsInside(opener) : !above.ReturnsNoFocus)
                 above._focusBefore = _focusBefore;
         }
         root.RemoveModalPane(_owner.Node);

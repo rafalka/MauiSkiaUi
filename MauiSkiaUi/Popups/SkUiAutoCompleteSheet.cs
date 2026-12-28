@@ -41,9 +41,12 @@ internal sealed class SkUiAutoCompleteSheet(
 
     /// <summary>
     /// Opens the sheet with <paramref name="text"/> in its field, styled as <paramref name="style"/> (the control's field), and focuses
-    /// that field. Returns whether it shows (not on a surface: it cannot).
+    /// that field. Returns whether it shows (not on a surface: it cannot; nor when an app's focus handler closed it meanwhile).
     /// </summary>
-    public bool Open(string? text, SkUiTextFieldModel style)
+    /// <param name="text">The control's text.</param>
+    /// <param name="style">The control's field.</param>
+    /// <param name="fromFocus">The control had the focus and let go of it for the sheet: it goes back to nothing as the sheet closes.</param>
+    public bool Open(string? text, SkUiTextFieldModel style, bool fromFocus)
     {
         if (_sheet is not null)
             return true;
@@ -53,15 +56,20 @@ internal sealed class SkUiAutoCompleteSheet(
         SkUiSheet sheet;
         using (SkUiPopupParts.EnterOpener(owner.Node))
             sheet = _sheet = Build(text, style);
-        sheet.Closed += OnClosed;
+        var controller = ((ISkUiSheetPane)sheet).SheetController;
+        controller.Leaving = OnLeaving;
+        controller.ReturnsNoFocus = fromFocus;
         root.SurfaceOverlay.Add(sheet);
         sheet.IsOpen = true;
         _focus = root.FocusManager;
         _focus.KeyboardTopChanged += KeepAboveKeyboard;
         root.SizeChanged += OnRootSizeChanged;
         KeepAboveKeyboard();
-        _field!.Focus();
-        return true;
+        // The modal pane now, not only once it is laid out: in a control that is inside another modal sheet, that one would keep the focus
+        // from this one's field until then.
+        controller.EnsureModal(_field);
+        // What had the focus lost it: the app's handler may have closed the sheet (its IsOpen, the control disabled).
+        return ReferenceEquals(_sheet, sheet);
     }
 
     private void OnRootSizeChanged(object? sender, EventArgs args) => KeepAboveKeyboard();
@@ -180,13 +188,13 @@ internal sealed class SkUiAutoCompleteSheet(
             closing.Remove(sheet, EventArgs.Empty);
     }
 
-    /// <summary>The user closed the sheet: the controller decides what the field keeps.</summary>
-    private void OnClosed(object? sender, SkUiSheetClosedEventArgs args)
+    /// <summary>The user closed the sheet: the controller decides what the field keeps, before the focus goes back to what had it.</summary>
+    private void OnLeaving()
     {
-        if (_sheet is not { } sheet || !ReferenceEquals(sender, sheet))
+        if (_sheet is not { } sheet)
             return;
         var text = _field?.Text ?? string.Empty;
-        Forget(sheet).Remove(sheet, args);
+        sheet.Closed += Forget(sheet).Remove;
         dismissed(text);
     }
 
@@ -208,13 +216,13 @@ internal sealed class SkUiAutoCompleteSheet(
     /// <summary>Lets go of the sheet's field and events; returns what takes the closed sheet off its overlay and releases its list.</summary>
     private Closing Forget(SkUiSheet sheet)
     {
-        sheet.Closed -= OnClosed;
+        ((ISkUiSheetPane)sheet).SheetController.Leaving = null;
         if (_field is { } field)
         {
             field.TextChanged -= OnTextChanged;
             field.Completed -= OnCompleted;
             field.KeyPreview = null;
-            field.Unfocus();
+            _focus?.Unfocus(field); // not field.Unfocus(): MAUI skips that while the field is only about to be told of its focus
         }
         if (_focus is not null)
             _focus.KeyboardTopChanged -= KeepAboveKeyboard;
