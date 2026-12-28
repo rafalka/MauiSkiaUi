@@ -1,3 +1,4 @@
+using MauiSkiaUi.Core;
 using Xunit;
 
 namespace MauiSkiaUi.Tests;
@@ -798,6 +799,60 @@ public class SheetTests
         Settle(surface, ref time);
         Assert.Null(root.ModalPane);
         Assert.Same(buttons[tab ? 3 : 2], root.FocusManager.Focused);
+    }
+
+    /// <summary>
+    /// The upper sheet opened while nothing had the focus (the lower one's field had let go of it), and the lower one closes first: the focus
+    /// goes back to where it was before both.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ASheetOpenedWithNoFocusGivesBackWhatTheSheetClosedUnderItRemembered(bool core)
+    {
+        var entry = new SkUiEntry();
+        var anchor = new SkUiCoreButton().SetText("Anchor");
+        var root = new SkUiGrid { Children = { new SkUiVerticalStackLayout { Children = { entry, new SkUiCoreHost().SetContent(anchor) } } } };
+        using var surface = new SkUiTestSurface(root, Width, Height);
+        var time = 0d;
+        surface.Frame(time);
+        Assert.True(entry.Focus());
+        var closeLower = Open();
+        var inside = Assert.IsAssignableFrom<ISkUiAccessibleNode>(root.FocusManager.Focused);
+        Assert.NotSame(entry, inside);
+        root.FocusManager.Unfocus(inside);
+        var closeUpper = Open();
+        Assert.Null(root.FocusManager.Focused);
+
+        closeLower();
+        Settle(surface, ref time);
+        Assert.NotNull(root.ModalPane);
+        Assert.Null(root.FocusManager.Focused);
+        closeUpper();
+        Settle(surface, ref time);
+        Assert.Null(root.ModalPane);
+        Assert.Same(entry, root.FocusManager.Focused);
+        Assert.True(entry.IsFocused);
+
+        Action Open()
+        {
+            Action close;
+            if (core)
+            {
+                var sheet = new SkUiCoreSheet().SetContent(new SkUiCoreButton().SetText("Inside"));
+                _ = sheet.ShowAsync<string>(anchor);
+                close = () => sheet.SetIsOpen(false);
+            }
+            else
+            {
+                var sheet = new SkUiSheet { Content = new SkUiEntry() };
+                root.Children.Add(sheet);
+                sheet.IsOpen = true;
+                close = () => sheet.IsOpen = false;
+            }
+            Settle(surface, ref time);
+            return close;
+        }
     }
 
     [Fact]

@@ -151,6 +151,72 @@ public class KeyboardFocusTests
         Assert.Null(root.FocusManager.Focused);
     }
 
+    /// <summary>
+    /// The handler of the focus one control loses moves it on, takes it back or removes the control about to get it: that one never had the
+    /// focus, and hears nothing of it.
+    /// </summary>
+    [Theory]
+    [InlineData(false, "on")]
+    [InlineData(false, "back")]
+    [InlineData(false, "removed")]
+    [InlineData(true, "on")]
+    [InlineData(true, "back")]
+    [InlineData(true, "removed")]
+    public void AControlTheFocusIsMovedPastHearsNothingOfIt(bool core, string handler)
+    {
+        var heard = new List<string>();
+        var handled = false;
+        SkUiVerticalStackLayout root;
+        ISkUiAccessibleNode first, second, third;
+        Action remove;
+        if (core)
+        {
+            var (a, b, c) = (new SkUiCoreButton().SetText("A"), new SkUiCoreButton().SetText("B"), new SkUiCoreButton().SetText("C"));
+            var stack = new SkUiCoreVerticalStackLayout();
+            stack.Add(a);
+            stack.Add(b);
+            stack.Add(c);
+            root = Stack(new SkUiCoreHost().SetContent(stack));
+            (first, second, third) = (a, b, c);
+            remove = () => stack.Remove(b);
+            a.Unfocused += (_, _) => Handle();
+            b.Focused += (_, _) => heard.Add("focused");
+            b.Unfocused += (_, _) => heard.Add("unfocused");
+        }
+        else
+        {
+            var (a, b, c) = (new SkUiButton { Text = "A" }, new SkUiButton { Text = "B" }, new SkUiButton { Text = "C" });
+            root = Stack(a, b, c);
+            (first, second, third) = (a, b, c);
+            remove = () => root.Children.Remove(b);
+            a.Unfocused += (_, _) => Handle();
+            b.Focused += (_, _) => heard.Add("focused");
+            b.Unfocused += (_, _) => heard.Add("unfocused");
+        }
+        var manager = root.FocusManager;
+        Assert.True(manager.Focus(first));
+        manager.Focus(second);
+
+        Assert.True(handled);
+        Assert.Empty(heard);
+        Assert.False(second.IsFocused);
+        var expected = handler switch { "on" => third, "back" => first, _ => null };
+        Assert.Same(expected, manager.Focused);
+        Assert.Equal(handler == "on", third.IsFocused);
+        Assert.Equal(handler == "back", first.IsFocused);
+
+        void Handle()
+        {
+            if (handled)
+                return;
+            handled = true;
+            if (handler == "removed")
+                remove();
+            else
+                root.FocusManager.Focus(handler == "on" ? third : first);
+        }
+    }
+
     [Fact]
     public void ButtonsLoseFocusWhenTheirCommandStopsExecuting()
     {

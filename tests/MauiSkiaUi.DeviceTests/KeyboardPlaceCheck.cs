@@ -62,6 +62,7 @@ internal static class KeyboardPlaceCheck
                 return new LeakResult(Name, LeakStatus.Fail, "The root has no overlay container.");
 
             var keyboardCame = false;
+            SkUiSheet? arrived = null; // the last sheet whose opening motion ended
             entry.Focus();
             var rested = await RestAsync(() => IsKeyboardUp(container));
             if (IsKeyboardUp(container))
@@ -71,7 +72,7 @@ internal static class KeyboardPlaceCheck
                 var low = KeyboardTop(container);
                 Expect("the low field", root.FocusManager.CoveringKeyboardTop, low, problems);
 
-                cities.Focus();
+                OpenSheet();
                 var opened = await RestAsync(() => IsSheetOpen() && IsKeyboardUp(container));
                 var top = KeyboardTop(container);
                 Expect("the sheet after the low field", root.FocusManager.CoveringKeyboardTop, top, problems);
@@ -87,7 +88,7 @@ internal static class KeyboardPlaceCheck
                         root.FocusManager.Unfocus(focused);
                     if (!await RestAsync(() => root.ModalPane is null && !IsKeyboardUp(container)))
                         problems.Add($"the sheet or the keyboard did not go ({State()})");
-                    cities.Focus();
+                    OpenSheet();
                     if (await RestAsync(() => IsSheetOpen() && IsKeyboardUp(container)) && ListBounds() is { } fresh)
                     {
                         Expect("the sheet's list after the low field and without it", after, fresh.Top, problems);
@@ -101,12 +102,22 @@ internal static class KeyboardPlaceCheck
             else if (keyboardCame)
                 problems.Add("the keyboard came for the low field and went again");
 
-            bool IsSheetOpen() => cities.Sheet.View is ISkUiSheetPane { SheetController: { IsOpenOrOpening: true, IsModalPane: true } } && ListBounds() is { Height: > 0 };
+            void OpenSheet()
+            {
+                cities.Focus();
+                if (cities.Sheet.View is { } sheet)
+                    sheet.Opened += (_, _) => arrived = sheet;
+            }
+
+            // Open and moved in: it is the modal pane before it is laid out, and a slow emulator can leave it below the screen for longer
+            // than the samples that count as rest.
+            bool IsSheetOpen() => cities.Sheet.View is { } sheet && ReferenceEquals(sheet, arrived)
+                && ((ISkUiSheetPane)sheet).SheetController is { IsOpenOrOpening: true, IsModalPane: true } && ListBounds() is { Height: > 0 };
 
             Rect? ListBounds() => cities.Sheet.List is { } list ? SkUiDiagnostics.GetRootBounds(list) : null;
 
             string State() => $"sheet {(cities.Sheet.IsShown ? "shown" : "not shown")}, modal pane {(root.ModalPane is null ? "none" : "there")}, " +
-                $"field focused {cities.IsFocused}, keyboard at {KeyboardTop(container):0}";
+                $"moved in {arrived is not null && ReferenceEquals(arrived, cities.Sheet.View)}, field focused {cities.IsFocused}, keyboard at {KeyboardTop(container):0}";
 
             // Whether the state came and nothing moved any more, within the limit. Not what the check is after: that is compared afterwards.
             async Task<bool> RestAsync(Func<bool> reached)
