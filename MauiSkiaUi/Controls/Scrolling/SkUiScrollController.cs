@@ -1158,16 +1158,7 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
             mode, (float)Viewport.Width, (float)Viewport.Height,
             (x, y, overscrollX, overscrollY) => { if (ReferenceEquals(_motion, fling)) ApplyRenderScroll(x, y, overscrollX, overscrollY); })
         {
-            Finished = (animation, _) =>
-            {
-                owner.RenderState.ActiveAnimations?.Remove(animation);
-                if (ReferenceEquals(_motion, animation))
-                {
-                    _motion = null;
-                    _fling = null;
-                }
-                UpdateMoving();
-            }
+            Finished = (animation, _) => EndMotion(animation)
         };
         BeginMotion(fling);
         _fling = fling;
@@ -1179,6 +1170,13 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
     /// <summary>Cancels the running render-thread motion; its last shown offset is reported back asynchronously.</summary>
     public void StopMotion()
     {
+        DropMotion();
+        UpdateMoving();
+    }
+
+    /// <summary><see cref="StopMotion"/> for a motion that follows at once: to who listens the scroller keeps moving.</summary>
+    private void DropMotion()
+    {
         DropSettleTarget();
         _scrollRequests++;
         _wheelOrigin = null;
@@ -1188,7 +1186,6 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
         motion?.Cancel();
         _scrollCompletion?.TrySetCanceled();
         _scrollCompletion = null;
-        UpdateMoving();
     }
 
     /// <summary>Content replaced: stop and return to the origin.</summary>
@@ -1236,13 +1233,7 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
             (float)MaxX, (float)MaxY,
             (reportedX, reportedY) => { if (ReferenceEquals(_motion, spring)) ApplyRenderScroll(reportedX, reportedY, 0, 0); })
         {
-            Finished = (animation, _) =>
-            {
-                owner.RenderState.ActiveAnimations?.Remove(animation);
-                if (ReferenceEquals(_motion, animation))
-                    _motion = null;
-                UpdateMoving();
-            }
+            Finished = (animation, _) => EndMotion(animation)
         };
         BeginMotion(spring);
         UpdateMoving();
@@ -1641,20 +1632,14 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
             _pullY = SkUiOverscroll.InverseRubberBand(OverscrollY, Viewport.Height);
             return rest != Point.Zero;
         }
-        StopMotion();
+        DropMotion();
         SkUiRenderOverscrollSettle? settle = null;
         settle = new SkUiRenderOverscrollSettle((float)X, (float)Y, (float)OverscrollX, (float)OverscrollY, EffectiveOverscroll,
             (float)Viewport.Width, (float)Viewport.Height,
             (x, y) => { if (ReferenceEquals(_motion, settle)) ApplyRenderScroll((float)(X - _motionShiftX), (float)(Y - _motionShiftY), x, y); },
             (float)rest.X, (float)rest.Y)
         {
-            Finished = (animation, _) =>
-            {
-                owner.RenderState.ActiveAnimations?.Remove(animation);
-                if (ReferenceEquals(_motion, animation))
-                    _motion = null;
-                UpdateMoving();
-            }
+            Finished = (animation, _) => EndMotion(animation)
         };
         BeginMotion(settle);
         UpdateMoving();
@@ -1869,19 +1854,13 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
             Report = (reportedX, reportedY) => { if (ReferenceEquals(_motion, tween)) ApplyRenderScroll(reportedX, reportedY, 0, 0); },
             Finished = (animation, completed) =>
             {
-                owner.RenderState.ActiveAnimations?.Remove(animation);
-                // The render thread may finish this motion after a newer scroll or a drag took over on the UI thread.
-                var owned = ReferenceEquals(_motion, animation);
-                if (((SkUiRenderTween)animation).LastValues is { } values && owned)
-                    ApplyRenderScroll(values[0] - animation.ScrollShiftX, values[1] - animation.ScrollShiftY, 0, 0);
-                if (owned)
-                    _motion = null;
-                UpdateMoving();
+                // Before the motion ends: that can raise Scrolled, whose handler may start a newer scroll, which wins.
+                var request = _scrollRequests;
+                var owned = EndMotion(animation);
                 // Lands exactly where the target is now (also beyond what render-thread floats resolve far down a long list),
                 // unless something else scrolls by now: also while resolving it, which can run app code (item binding).
-                if (completed && owned && retarget is not null)
+                if (completed && owned && retarget is not null && request == _scrollRequests)
                 {
-                    var request = _scrollRequests;
                     var target = retarget();
                     if (request == _scrollRequests && _motion is null && !_dragging
                         && (Math.Abs(Math.Clamp(target.X, 0, MaxX) - X) > 0.5 || Math.Abs(Math.Clamp(target.Y, 0, MaxY) - Y) > 0.5))
@@ -1906,6 +1885,46 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
         _motion = motion;
         _motionShiftX = _motionShiftY = 0;
         MotionTravel = 0;
+    }
+
+    /// <summary>
+    /// A render-thread motion finished or was cancelled there; its last report, delivered just before, already applied the
+    /// offset shown. Returns whether it was still the scroller's motion: the render thread may end it after a newer scroll or
+    /// a drag took over on the UI thread.
+    /// </summary>
+    private bool EndMotion(SkUiRenderAnimation motion)
+    {
+        owner.RenderState.ActiveAnimations?.Remove(motion);
+        var owned = ReferenceEquals(_motion, motion);
+        if (owned)
+        {
+            _motion = null;
+            _fling = null;
+            if (motion is SkUiRenderFling && motion.SupersededByUi && IsOverscrolled)
+                // It bounced past an edge when a layout moved that edge. The last report took the overscroll the render thread
+                // had reached off an offset the UI committed with its own, older one: the edge itself is exact.
+                SetOffset(OverscrollX > 0 ? MaxX : OverscrollX < 0 ? 0 : X, OverscrollY > 0 ? MaxY : OverscrollY < 0 ? 0 : Y);
+            else if (!IsAt(X, Y))
+                // A report can be older than a layout that made the range smaller (the keyboard closed): it put back an offset
+                // that layout had clamped, and no arrange may follow. Within the tolerance it is the end, as a render-thread float.
+                SetOffset(X, Y);
+            // The UI committed an offset of its own while the motion ran (a clamp), and a report made before the render thread
+            // got it put the motion's back here, as shown: what shows is the UI's older one. The offset is sent again: NaN
+            // differs from every offset.
+            if (motion.SupersededByUi)
+            {
+                var state = owner.RenderState;
+                state.Acknowledge(SkUiRenderProperty.ChildrenOffsetX, float.NaN);
+                state.Acknowledge(SkUiRenderProperty.ChildrenOffsetY, float.NaN);
+                invalidate(SkUiRenderDirty.Props);
+                // A fling stopped while it bounced at the old end: it springs back to the new one, unless a Scrolled handler
+                // (of the offset set above) scrolls already.
+                if (_motion is null && !_dragging && IsOverscrolled)
+                    SettleOverscroll();
+            }
+        }
+        UpdateMoving();
+        return owned;
     }
 
     /// <summary>
