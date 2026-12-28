@@ -181,6 +181,14 @@ public partial class SkUiCoreCarouselView : SkUiCoreNode, ISkUiScrollStepper, IS
             _ => value.Cast<object?>().ToList()
         };
         var count = ItemCount;
+        // Before the position is read: a handler can ask for another item as the scroll ends.
+        if (count > 0 && previousCount == 0 && Controller.IsMotionRunning)
+        {
+            past = 0;
+            StopScrolling(); // to an item that went: it would go on over these
+            if (changes != _itemsChanges)
+                return; // a handler changed them again, which is applied
+        }
         var position = _position;
         if (count > 0 && _itemsUpdatingScrollMode == ItemsUpdatingScrollMode.KeepLastItemInView)
         {
@@ -194,13 +202,6 @@ public partial class SkUiCoreCarouselView : SkUiCoreNode, ISkUiScrollStepper, IS
             // Where it is while the item there equals it (equal items), else where it moved.
             var index = !keep || previousItem is null ? -1 : Equals(ItemAt(_position), previousItem) ? _position : _source!.IndexOf(previousItem);
             position = PageStart(index >= 0 ? index : Math.Clamp(_position, 0, count - 1));
-        }
-        if (count > 0 && previousCount == 0 && Controller.IsMotionRunning)
-        {
-            past = 0;
-            StopScrolling(); // to an item that went: it would go on over these
-            if (changes != _itemsChanges)
-                return; // a handler changed them again, which is applied
         }
         _panel.SetCount(count, position + past);
         if (_targetIndex >= 0)

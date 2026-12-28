@@ -1148,6 +1148,41 @@ public class CarouselViewTests
         Assert.Equal(2700, carousel.ScrollView.ScrollX, 1);
     }
 
+    /// <summary>An item that a handler asks for as a refresh ends the scroll to an old one is where the carousel goes.</summary>
+    [Theory]
+    [InlineData("position")]
+    [InlineData("animated")]
+    [InlineData("jump")]
+    public void AnItemAHandlerAsksForAsARefreshEndsTheScrollWins(string ask)
+    {
+        var carousel = Carousel(count: 10);
+        using var surface = new SkUiTestSurface(carousel, 300, 200);
+        surface.Frame(0);
+        _ = carousel.ScrollToIndex(9);
+        Run(surface, 16, 96);
+        Task? asked = null;
+        carousel.PropertyChanged += (_, args) =>
+        {
+            if (asked is not null || args.PropertyName != nameof(carousel.IsScrolling) || carousel.IsScrolling)
+                return;
+            asked = Task.CompletedTask;
+            if (ask == "position")
+                carousel.Position = 3;
+            else
+                asked = carousel.ScrollToIndex(3, ask == "animated");
+        };
+
+        carousel.ItemsSource = Items(0);
+        carousel.ItemsSource = Items(8);
+
+        Run(surface, 112, 2500);
+        Assert.NotNull(asked);
+        Assert.True(asked.IsCompletedSuccessfully, asked.Status.ToString());
+        Assert.Equal(3, carousel.Position);
+        Assert.Equal("Item 3", carousel.CurrentItem);
+        Assert.Equal(900, carousel.ScrollView.ScrollX, 1);
+    }
+
     [Fact]
     public void AnItemAHandlerAsksForAsTheLastScrollEndsIsThePositionAtOnce()
     {
