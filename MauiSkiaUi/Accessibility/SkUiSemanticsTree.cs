@@ -108,6 +108,16 @@ internal sealed class SkUiSemanticsNode
     public string[]? EnabledCustomActions => IsEnabled ? CustomActions : null;
 
     /// <summary>
+    /// What Android's scroll forward / backward does on this element: a page of a scroller, a step of a range (as Android's
+    /// ScrollView and SeekBar), <see cref="SkUiSemanticsActions.None"/> where it does nothing and must not be offered. Steps
+    /// without a range (a segmented control, a tab strip, a calendar) are not scrolling: a reader that reads past the last
+    /// visible part scrolls the nearest element around it that offers to, so such a group would keep it from the page's scroller.
+    /// </summary>
+    public SkUiSemanticsActions ScrollAction(bool forward) => EnabledActions & (Range is not null
+        ? forward ? SkUiSemanticsActions.Increment : SkUiSemanticsActions.Decrement
+        : forward ? SkUiSemanticsActions.ScrollForward : SkUiSemanticsActions.ScrollBackward);
+
+    /// <summary>
     /// Whether a screen reader stops at the element itself: it has something to read, or named actions to offer. Not a scroller or
     /// a pane, whose elements are the stops (a pane's title is read as it appears), unless its description stands for them; not an
     /// id-only element or a hosted native view.

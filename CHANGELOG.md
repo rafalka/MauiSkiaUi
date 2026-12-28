@@ -34,6 +34,7 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
   - Swiping goes from a drawn element in a `SkUiScrollView` to the native view after it. Before, it scrolled past it.
   - While a screen reader runs, native views stay live as a drawn list scrolls (as with `ScrollMode="Live"`), because the reader loses its place on a hidden one.
 - **Drawn lists with TalkBack (Android):** swiping past the last element that shows scrolls the list and goes on to the next one. Before, TalkBack was not told that the list had scrolled: it stayed where it was for one more swipe, or left the list with the rest unread.
+- **Segmented controls, tab headers and calendars with older TalkBacks (for example Samsung's on Android 10):** swiping past the last part scrolls the page when nothing below it shows. Before, the reader went back to the top of the page. Android's scroll actions are no longer offered where they did nothing (also on a sheet's grabber and numeric fields).
 - **Native views under a sheet (Android):** the soft keyboard goes away when a sheet, dialog or panel covers the focused native text field of a `SkUiMauiContentView`. Before, the field lost focus and the keyboard stayed.
 - **`RotationX` and `RotationY` together:** a view with both set turns in space as MAUI's native views do. Before, it only got narrower and lower. A custom `SkUiCarouselEffect` that sets both is drawn the same way. A turn about one axis is unchanged.
 - **VoiceOver on the Mac (Mac Catalyst):**

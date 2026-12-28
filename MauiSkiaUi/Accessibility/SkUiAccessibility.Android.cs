@@ -749,9 +749,9 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
         if (element.IsExpanded is { } expanded && (actions & SkUiSemanticsActions.Activate) != 0)
             node.AddAction(expanded ? AccessibilityNodeInfoCompat.ActionCollapse : AccessibilityNodeInfoCompat.ActionExpand);
         // Sliders step and scrollers page with the scroll actions, as Android's SeekBar and ScrollView do.
-        if ((actions & (SkUiSemanticsActions.Increment | SkUiSemanticsActions.ScrollForward)) != 0)
+        if (element.ScrollAction(forward: true) != SkUiSemanticsActions.None)
             node.AddAction(AccessibilityNodeInfoCompat.ActionScrollForward);
-        if ((actions & (SkUiSemanticsActions.Decrement | SkUiSemanticsActions.ScrollBackward)) != 0)
+        if (element.ScrollAction(forward: false) != SkUiSemanticsActions.None)
             node.AddAction(AccessibilityNodeInfoCompat.ActionScrollBackward);
         if (element.Role == SkUiSemanticsRole.ScrollView)
             node.Scrollable = (actions & (SkUiSemanticsActions.ScrollForward | SkUiSemanticsActions.ScrollBackward)) != 0;
@@ -854,10 +854,10 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
                 done = owner.Perform(virtualViewId, SkUiSemanticsActions.Dismiss);
                 break;
             case AccessibilityNodeInfoCompat.ActionScrollForward:
-                done = owner.Perform(virtualViewId, element.Range is not null ? SkUiSemanticsActions.Increment : SkUiSemanticsActions.ScrollForward);
+                done = owner.Perform(virtualViewId, element.ScrollAction(forward: true));
                 break;
             case AccessibilityNodeInfoCompat.ActionScrollBackward:
-                done = owner.Perform(virtualViewId, element.Range is not null ? SkUiSemanticsActions.Decrement : SkUiSemanticsActions.ScrollBackward);
+                done = owner.Perform(virtualViewId, element.ScrollAction(forward: false));
                 break;
             case AccessibilityNodeInfoCompat.ActionSetText:
                 done = owner.SetText(virtualViewId, arguments?.GetCharSequence(AccessibilityNodeInfoCompat.ActionArgumentSetTextCharsequence) ?? string.Empty);

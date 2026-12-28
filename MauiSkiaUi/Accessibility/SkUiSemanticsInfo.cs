@@ -52,9 +52,9 @@ public enum SkUiSemanticsActions
     Activate = 1,
     /// <summary>The long press.</summary>
     LongPress = 2,
-    /// <summary>Raise the value one step (slider: arrow keys, swipe up in TalkBack / VoiceOver).</summary>
+    /// <summary>Raise the value one step (slider: arrow keys, swipe up in TalkBack / VoiceOver). TalkBack is offered it only with a <see cref="SkUiSemanticsInfo.Range"/>.</summary>
     Increment = 4,
-    /// <summary>Lower the value one step.</summary>
+    /// <summary>Lower the value one step; as <see cref="Increment"/>, TalkBack is offered it only with a <see cref="SkUiSemanticsInfo.Range"/>.</summary>
     Decrement = 8,
     /// <summary>Scroll one page towards the end.</summary>
     ScrollForward = 16,
