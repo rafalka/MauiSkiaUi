@@ -281,9 +281,12 @@ public partial class SkUiCoreNode : ISkUiAccessibleNode
     {
         if (_isFocused != focused)
         {
+            var before = SkUiFocusManager.FocusedAround(this);
             _isFocused = focused;
             OnPropertyChanged(nameof(IsFocused));
             (focused ? Focused : Unfocused)?.Invoke(this, EventArgs.Empty);
+            if (SkUiFocusManager.WasTurnedRound(this, focused, before))
+                return;
         }
         OnKeyboardFocusChanged(focused, focused && ringVisible);
         SetFocusRingVisible(focused && ringVisible && ShowsFocusRing);

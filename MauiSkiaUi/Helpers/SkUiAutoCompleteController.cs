@@ -134,6 +134,7 @@ internal sealed class SkUiAutoCompleteController
     /// </summary>
     private void OpenSheet(bool force)
     {
+        var hadFocus = _control.HasFocus;
         _openingSheet = true;
         try
         {
@@ -143,7 +144,7 @@ internal sealed class SkUiAutoCompleteController
         {
             _openingSheet = false;
         }
-        if (!Sheet.Open(_control.Text, _control.Field))
+        if (!Sheet.Open(_control.Text, _control.Field, fromFocus: hadFocus))
             return;
         _wantsOpen = true;
         _typing = !force;
