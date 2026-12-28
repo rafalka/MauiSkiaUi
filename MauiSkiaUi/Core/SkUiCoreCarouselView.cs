@@ -160,6 +160,8 @@ public partial class SkUiCoreCarouselView : SkUiCoreNode, ISkUiScrollStepper, IS
             label.SetText(item?.ToString() ?? string.Empty);
     }
 
+    private int _itemsChanges; // counts the changes of the items: a handler can change them while a change is applied
+
     /// <summary>
     /// The items changed: read again; the current item stays current where it shows (<paramref name="keepCurrentItem"/>, found
     /// by equality), else the position stays (within the items). <see cref="ItemsUpdatingScrollMode"/> can keep the position
@@ -167,6 +169,7 @@ public partial class SkUiCoreCarouselView : SkUiCoreNode, ISkUiScrollStepper, IS
     /// </summary>
     private void ItemsChanged(IEnumerable? value, bool keepCurrentItem)
     {
+        var changes = ++_itemsChanges;
         var previousItem = _currentItem;
         var previousCount = _panel.Count;
         // A fling, a drag or an animated scroll goes on from where it is: the strip stays that far past the current item.
@@ -192,8 +195,13 @@ public partial class SkUiCoreCarouselView : SkUiCoreNode, ISkUiScrollStepper, IS
             var index = !keep || previousItem is null ? -1 : Equals(ItemAt(_position), previousItem) ? _position : _source!.IndexOf(previousItem);
             position = PageStart(index >= 0 ? index : Math.Clamp(_position, 0, count - 1));
         }
-        if (count == 0 && previousCount > 0)
-            StopScrolling(); // to an item that went: it would go on over the ones that come next
+        if (count > 0 && previousCount == 0 && Controller.IsMotionRunning)
+        {
+            past = 0;
+            StopScrolling(); // to an item that went: it would go on over these
+            if (changes != _itemsChanges)
+                return; // a handler changed them again, which is applied
+        }
         _panel.SetCount(count, position + past);
         if (_targetIndex >= 0)
             _targetIndex = count > 0 ? position : -1;

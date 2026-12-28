@@ -1069,6 +1069,85 @@ public class CarouselViewTests
         Assert.True(asked.IsCompleted);
     }
 
+    /// <summary>A handler that changes the items again as the scroll to an old one ends: the carousel shows its items, and scrolls them.</summary>
+    [Theory]
+    [InlineData("clear", 1)]
+    [InlineData("clear", 5)]
+    [InlineData("refill", 1)]
+    [InlineData("refill", 5)]
+    [InlineData("refill", 8)]
+    public void ItemsAHandlerSetsAsARefreshEndsTheScrollAreShown(string change, int count)
+    {
+        var items = Items(10);
+        var carousel = Carousel(count: 10);
+        carousel.ItemsSource = items;
+        using var surface = new SkUiTestSurface(carousel, 300, 200);
+        surface.Frame(0);
+        _ = carousel.ScrollToIndex(9);
+        Run(surface, 16, 96);
+        var handled = false;
+        carousel.PropertyChanged += (_, args) =>
+        {
+            if (handled || args.PropertyName != nameof(carousel.IsScrolling) || carousel.IsScrolling)
+                return;
+            handled = true;
+            carousel.ItemsSource = Items(count);
+        };
+
+        carousel.ItemsSource = Items(0);
+        if (change == "refill")
+            carousel.ItemsSource = Items(5);
+
+        Run(surface, 112, 2500);
+        Assert.True(handled);
+        Assert.Equal(0, carousel.Position);
+        Assert.Equal(0, carousel.ScrollView.ScrollX, 1);
+        Assert.Equal(count * 300, ((ISkUiScrollHost)carousel.ScrollView).Scroller.Extent.Width, 1);
+        _ = carousel.ScrollToIndex(count - 1, animated: false);
+        Assert.Equal((count - 1) * 300, carousel.ScrollView.ScrollX, 1);
+    }
+
+    /// <summary>
+    /// Handlers change the items as a set position stops a scroll whose last frame the UI has not heard of: the scroll that runs
+    /// then was asked for with the items before, and the one to the position is still needed.
+    /// </summary>
+    [Fact]
+    public void APositionSetWhileHandlersChangeTheItemsRestsOnAnItem()
+    {
+        var items = Items(12);
+        var carousel = Carousel(count: 12);
+        carousel.ItemsSource = items;
+        using var surface = new SkUiTestSurface(carousel, 300, 200);
+        surface.Frame(16);
+        surface.Frame(32);
+        _ = carousel.ScrollToIndex(3);
+        Run(surface, 48, 96);
+        using var canvas = new SKCanvas(surface.Bitmap);
+        surface.Renderer.Render(canvas, surface.Bitmap.Info, TimeSpan.FromMilliseconds(136));
+        var added = false;
+        var replaced = false;
+        carousel.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(carousel.IsScrolling) && !added)
+            {
+                added = true;
+                items.Add("Last");
+            }
+            else if (args.PropertyName == nameof(carousel.Position) && !replaced)
+            {
+                replaced = true;
+                carousel.ItemsSource = items = Items(20);
+            }
+        };
+
+        carousel.Position = 9;
+
+        Run(surface, 152, 2500);
+        Assert.True(added && replaced);
+        Assert.Equal(9, carousel.Position);
+        Assert.Equal(2700, carousel.ScrollView.ScrollX, 1);
+    }
+
     [Fact]
     public void AnItemAHandlerAsksForAsTheLastScrollEndsIsThePositionAtOnce()
     {

@@ -695,6 +695,44 @@ public class CoreCarouselViewTests
         Assert.Equal(0, carousel.ScrollView.ScrollX, 1);
     }
 
+    /// <summary>A handler that changes the items again as the scroll to an old one ends: the carousel shows its items, and scrolls them.</summary>
+    [Theory]
+    [InlineData("clear", 1)]
+    [InlineData("clear", 5)]
+    [InlineData("refill", 1)]
+    [InlineData("refill", 5)]
+    [InlineData("refill", 8)]
+    public void ItemsAHandlerSetsAsARefreshEndsTheScrollAreShown(string change, int count)
+    {
+        var items = Items(10);
+        var carousel = Carousel(count: 10);
+        carousel.ItemsSource = items;
+        using var surface = new SkUiTestSurface(Host(carousel), 300, 200);
+        surface.Frame(0);
+        _ = carousel.ScrollToIndex(9);
+        Run(surface, 16, 96);
+        var handled = false;
+        carousel.PropertyChanged += (_, args) =>
+        {
+            if (handled || args.PropertyName != nameof(carousel.IsScrolling) || carousel.IsScrolling)
+                return;
+            handled = true;
+            carousel.ItemsSource = Items(count);
+        };
+
+        carousel.ItemsSource = Items(0);
+        if (change == "refill")
+            carousel.ItemsSource = Items(5);
+
+        Run(surface, 112, 2500);
+        Assert.True(handled);
+        Assert.Equal(0, carousel.Position);
+        Assert.Equal(0, carousel.ScrollView.ScrollX, 1);
+        Assert.Equal(count * 300, ((ISkUiScrollHost)carousel.ScrollView).Scroller.Extent.Width, 1);
+        _ = carousel.ScrollToIndex(count - 1, animated: false);
+        Assert.Equal((count - 1) * 300, carousel.ScrollView.ScrollX, 1);
+    }
+
     [Fact]
     public void AnItemAHandlerAsksForAsTheLastScrollEndsIsThePositionAtOnce()
     {
