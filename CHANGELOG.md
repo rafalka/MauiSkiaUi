@@ -34,6 +34,7 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
   - Swiping goes from a drawn element in a `SkUiScrollView` to the native view after it. Before, it scrolled past it.
   - While a screen reader runs, native views stay live as a drawn list scrolls (as with `ScrollMode="Live"`), because the reader loses its place on a hidden one.
 - **Drawn lists with TalkBack (Android):** swiping past the last element that shows scrolls the list and goes on to the next one. Before, TalkBack was not told that the list had scrolled: it stayed where it was for one more swipe, or left the list with the rest unread.
+- **Sheets over a scrolled page:** moving keyboard focus or a screen reader (TalkBack, VoiceOver) into an open `SkUiSheet`, `SkUiCoreSheet` or popup no longer scrolls the page behind it, on a surface whose root is a scroller (`SkUiScrollView`). An autoplaying carousel in such a sheet now plays while the page is scrolled.
 - **Native views under a sheet (Android):** the soft keyboard goes away when a sheet, dialog or panel covers the focused native text field of a `SkUiMauiContentView`. Before, the field lost focus and the keyboard stayed.
 - **`RotationX` and `RotationY` together:** a view with both set turns in space as MAUI's native views do. Before, it only got narrower and lower. A custom `SkUiCarouselEffect` that sets both is drawn the same way. A turn about one axis is unchanged.
 - **VoiceOver on the Mac (Mac Catalyst):**
@@ -77,6 +78,7 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 ### Other
 
 - **Mouse wheel over `SkUiTabView` and `SkUiCoreTabView`:** a plain wheel scrolls the page the tab view is on, after a list in the pane that can still scroll. Before, it turned the tabs. Shift + wheel (new on Android), a tilt wheel and a trackpad swipe still turn them. Other scrollers that only scroll sideways, such as a row of cards, take a plain wheel as before.
+- **Demo: All controls with a screen reader or the Tab key:** the page can be entered. Its sample of an open `SkUiSheet` was modal, which took the whole page from screen readers and the Tab key, also while the sample was scrolled out of sight, and Android's Back closed it before leaving the page.
 - **Failure messages of image tests (internal):** a cached image prints its key, size and frame count, so a failed assertion on a released one is reported instead of crashing the test host.
 
 ## 1.22.0-Prerelease02

@@ -702,4 +702,44 @@ public class SheetTests
         await sheet.CloseAsync().WaitAsync(TimeSpan.FromSeconds(5));
         Assert.False(sheet.IsOpen);
     }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void FocusInASheetLeavesAScrolledPageWhereItIs(bool modal)
+    {
+        // The surface's root is the scroller: the open sheet is drawn over it, pinned, and does not scroll with the page.
+        using var dispatcher = SkUiTestHelpers.UseTestDispatcher();
+        var inside = new SkUiButton { Text = "Inside", HeightRequest = 40 };
+        var sheet = new SkUiSheet { IsModal = modal, Detents = [SkUiSheetDetent.FitContent], Content = inside };
+        var page = new SkUiScrollView
+        {
+            Content = new SkUiVerticalStackLayout
+            {
+                Children = { new SkUiBox { HeightRequest = 2000 }, new SkUiGrid { HeightRequest = 300, Children = { sheet } }, new SkUiBox { HeightRequest = 2000 } }
+            }
+        };
+        using var surface = new SkUiTestSurface(page, 400, 800);
+        var time = 0d;
+        void Run()
+        {
+            for (var frame = 0; frame < 90; frame++)
+                surface.Frame(time += 16);
+        }
+
+        Run();
+        _ = page.ScrollToAsync(0, 1800, false);
+        sheet.IsOpen = true;
+        Run();
+        Assert.Equal(1800, page.ScrollY, 1);
+
+        Assert.True(page.FocusManager.FocusElement(inside, -1));
+        Run();
+        Assert.True(inside.IsFocused);
+        Assert.Equal(1800, page.ScrollY, 1);
+        SkUiSemantics.BringIntoView(inside); // as a screen reader that moves to it
+        Run();
+        Assert.Equal(1800, page.ScrollY, 1);
+        Assert.False(SkUiSemantics.IsScrolledOut(inside)); // or an autoplaying carousel in it would wait
+    }
 }
