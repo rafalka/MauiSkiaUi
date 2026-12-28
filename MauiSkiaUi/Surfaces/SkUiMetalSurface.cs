@@ -916,25 +916,38 @@ internal static class SkUiMetalRenderLoop
 
     /// <summary>Pipeline warm-up of the shared context, one step per idle tick after the first frame.</summary>
     private static readonly SkUiGpuWarmUp WarmUp = new();
-    private static TimeSpan _lastBusy;
+    private static bool _warmUpScheduled;
 
     private static void OnTick()
     {
         using var pool = new NSAutoreleasePool();
         var busy = RenderSurfaces();
-        if (busy)
-            _lastBusy = SkUiRenderClock.Now;
         // Idle for a while: compile the next batch of GPU pipelines, one step per tick.
         var warmingUp = !_suspended && _context is not null && !WarmUp.IsDone;
-        if (!busy && warmingUp && SkUiRenderClock.Now - _lastBusy >= SkUiGpuWarmUp.IdleDelay)
+        var due = !busy && warmingUp && WarmUp.IsDue(SkUiRenderClock.Now);
+        if (due)
         {
             try { WarmUp.RunNext(_context!, SKColorType.Bgra8888); }
             catch (Exception exception) { Debug.WriteLine($"SkiaUi GPU warm-up failed: {exception}"); }
         }
-        // Pause after a short idle period (not while a warm-up is pending); Wake() resumes it from any thread.
-        _idleTicks = busy ? 0 : _idleTicks + 1;
-        if (_idleTicks > 2 && !warmingUp && _link is { } link)
+        // Pause after a short idle period; Wake() resumes it from any thread, and the warm-up once the surfaces were idle for long
+        // enough (the link must not run until then: a blinking caret starts that time again and again).
+        _idleTicks = busy || due ? 0 : _idleTicks + 1;
+        if (_idleTicks > 2 && _link is { } link)
+        {
             link.Paused = true;
+            if (warmingUp)
+                ScheduleWarmUp();
+        }
+    }
+
+    /// <summary>Render thread: resumes the display link when the idle delay will have passed. Frames drawn meanwhile only make it look again.</summary>
+    private static void ScheduleWarmUp()
+    {
+        if (_warmUpScheduled || _target is not { } target)
+            return;
+        _warmUpScheduled = true;
+        target.PerformSelector(new Selector("warmUp"), null, Math.Max(0, WarmUp.IdleLeft(SkUiRenderClock.Now).TotalSeconds));
     }
 
     /// <summary>Render thread: renders every surface that wants a frame; <c>true</c> when any did.</summary>
@@ -962,11 +975,23 @@ internal static class SkUiMetalRenderLoop
                 busy = true;
             }
         }
+        // Also for the frames a commit wakes the thread for: a scroll's frames come that way, and no step may run between them.
+        if (busy)
+            WarmUp.NoteFrame(SkUiRenderClock.Now);
         return busy;
     }
 
     private sealed class RenderLoopTarget : NSObject
     {
+        [Export("warmUp")]
+        public void WarmUpOnRenderThread()
+        {
+            _warmUpScheduled = false;
+            _idleTicks = 0;
+            if (_link is { } link)
+                link.Paused = false;
+        }
+
         [Export("wake")]
         public void WakeOnRenderThread()
         {
