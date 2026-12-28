@@ -109,8 +109,8 @@ internal sealed class SkUiSemanticsNode
 
     /// <summary>
     /// What Android's scroll forward / backward does on this element: a page of a scroller, a step of a range (as Android's
-    /// ScrollView and SeekBar), <see cref="SkUiSemanticsActions.None"/> where it does nothing and must not be offered. Steps
-    /// without a range (a segmented control, a tab strip, a calendar) are not scrolling: a reader that reads past the last
+    /// ScrollView and SeekBar; a slider has it also at its end, where it is refused), <see cref="SkUiSemanticsActions.None"/> on
+    /// any other element, which must not offer it. Steps without a range (a segmented control, a tab strip, a calendar) are not scrolling: a reader that reads past the last
     /// visible part scrolls the nearest element around it that offers to, so such a group would keep it from the page's scroller.
     /// </summary>
     public SkUiSemanticsActions ScrollAction(bool forward) => EnabledActions & (Range is not null
