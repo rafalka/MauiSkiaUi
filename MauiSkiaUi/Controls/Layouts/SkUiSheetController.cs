@@ -678,18 +678,45 @@ internal sealed class SkUiSheetController : ISkUiBackTarget
         _owner.ForgetScrimLinks();
     }
 
-    /// <summary>How far the window's insets reach into the sheet's rectangle, from its surface root's.</summary>
+    /// <summary>
+    /// How far the window's insets reach into the sheet's rectangle, from its surface root's, with the sheet in the middle of the scrollers
+    /// around it: the same wherever they are scrolled, as scrolling does not lay the sheet out again. Never more than the insets: a sheet
+    /// laid out outside its root (a page that slides in) is not padded by how far away it is.
+    /// </summary>
     private Thickness WindowInsets()
     {
         if (SkUiDiagnostics.GetSurfaceRoot(_owner.Node) is not { } root || SkUiDiagnostics.GetRootBounds(_owner.Node) is not { } bounds)
             return default;
         var insets = root.SurfaceWindowInsets;
+        if (insets.IsEmpty)
+            return default;
+        bounds = ScrolledToMiddle(bounds);
         var rootSize = root.Frame.Size;
         return new Thickness(
-            Math.Max(0, insets.Left - bounds.Left),
-            Math.Max(0, insets.Top - bounds.Top),
-            Math.Max(0, insets.Right - (rootSize.Width - bounds.Right)),
-            Math.Max(0, insets.Bottom - (rootSize.Height - bounds.Bottom)));
+            Reach(insets.Left, bounds.Left),
+            Reach(insets.Top, bounds.Top),
+            Reach(insets.Right, rootSize.Width - bounds.Right),
+            Reach(insets.Bottom, rootSize.Height - bounds.Bottom));
+
+        static double Reach(double inset, double distance) => Math.Clamp(inset - distance, 0, Math.Max(0, inset));
+    }
+
+    /// <summary>
+    /// The sheet's root-relative <paramref name="bounds"/> with each scroller around it scrolled so that the sheet is in the middle of its
+    /// viewport, as near as its offsets go: a page of a pager fills the viewport, a card on a long page is clear of its edges, and one at
+    /// the page's end is where the page's end leaves it. (A Core sheet always shows over the whole surface, in no scroller.)
+    /// </summary>
+    private Rect ScrolledToMiddle(Rect bounds)
+    {
+        for (var ancestor = (_owner.Node as SkUiView)?.SkiaParent; ancestor is not null; ancestor = ancestor.SkiaParent)
+        {
+            if (ancestor is not ISkUiScrollHost { Scroller: var scroller } || SkUiDiagnostics.GetRootBounds(ancestor) is not { } port)
+                continue;
+            bounds = bounds.Offset(
+                scroller.X - Math.Clamp(scroller.X + bounds.Center.X - port.Center.X, 0, scroller.MaxX),
+                scroller.Y - Math.Clamp(scroller.Y + bounds.Center.Y - port.Center.Y, 0, scroller.MaxY));
+        }
+        return bounds;
     }
 
     /// <summary>The track was arranged: the sheet goes where its state says, and a pending open starts.</summary>

@@ -322,7 +322,6 @@ Faults and leads:
 
 - **TalkBack on the calendar as one element** offers a step up and down that does nothing (found in the code; its days can be reached one by one).
 - **TalkBack does not get past the carousel on the demo's All controls page** (TalkBack 17, Android 17 emulator, 28 December 2026): after a card, swiping on goes to the menu button instead of the row's Try it button, round and round, so the rows below are only reached by scrolling or touch. Cause not looked for.
-- **The open sheet on the All controls page is blank** below its grabber on Android: neither its title nor its list shows. The same before its sample was made not modal. Cause not looked for.
 - **An open sheet that is not modal is read after the whole page**, not where it is placed: at the end of what shows, TalkBack goes to the sheet's handle and the page's title before it scrolls on.
 - **Native layouts on Android in landscape** move by 19 DIPs on the first scroll of "Looks side by side", clear of the navigation bar, and stay there. Cause not looked for.
 - **Expanders on the Galaxy S9** have single frames of 40 to 79 ms, the same in 1.21.

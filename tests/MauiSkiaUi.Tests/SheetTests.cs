@@ -742,4 +742,150 @@ public class SheetTests
         Assert.Equal(1800, page.ScrollY, 1);
         Assert.False(SkUiSemantics.IsScrolledOut(inside)); // or an autoplaying carousel in it would wait
     }
+
+    /// <summary>A window with bars and side insets on every edge of <paramref name="root"/>'s surface, until disposed.</summary>
+    private sealed class InsetWindow : IDisposable
+    {
+        public static readonly Thickness Insets = new(20, 47, 30, 34);
+
+        public InsetWindow() => SkUiView.WindowPlacementOverride = _ => (new Size(Width, Height), Point.Zero, Insets);
+
+        public void Dispose() => SkUiView.WindowPlacementOverride = null;
+    }
+
+    [Theory]
+    [InlineData(0)] // laid out below what shows
+    [InlineData(700)] // its card at the bottom edge, over the bottom bar
+    [InlineData(1000)] // in the middle
+    [InlineData(1490)] // at the top edge, under the status bar
+    [InlineData(2200)] // scrolled past
+    public void ASheetInACardOfAScrolledPageFitsItsContentWhereverThePageIsScrolled(double scrollY)
+    {
+        // The window's insets were taken from where the card was at that layout: below what shows, the bottom one was as deep as the card
+        // was far down the page, and the sheet was blank and as tall as its card.
+        using var window = new InsetWindow();
+        var content = new SkUiBox { HeightRequest = 60 };
+        var sheet = new SkUiSheet { Detents = [SkUiSheetDetent.FitContent], IsModal = false, HasGrabber = false, IsOpen = true, Content = content };
+        var card = new SkUiGrid { HeightRequest = 220, WidthRequest = 300, HorizontalOptions = LayoutOptions.Center, Children = { sheet } };
+        var page = new SkUiScrollView
+        {
+            Content = new SkUiVerticalStackLayout { Children = { new SkUiBox { HeightRequest = 1500 }, card, new SkUiBox { HeightRequest = 1500 } } }
+        };
+        using var surface = new SkUiTestSurface(page, Width, Height);
+        var time = 0d;
+        surface.Frame(time);
+        _ = page.ScrollToAsync(0, scrollY, false);
+        sheet.HasGrabber = true; // laid out again there
+        Settle(surface, ref time);
+        sheet.HasGrabber = false;
+        Settle(surface, ref time);
+
+        Assert.Equal(scrollY, page.ScrollY, 1);
+        Assert.True(sheet.IsOpen);
+        Assert.Equal(60, sheet.Engine.HeightOf(0), 1);
+        Assert.Equal(60, sheet.Position, 1);
+        Assert.Equal(60, content.Height, 1);
+        Assert.Equal(300, content.Width, 1);
+    }
+
+    [Fact]
+    public void ASheetAtTheEndOfAScrolledPageKeepsClearOfTheBottomInset()
+    {
+        // The page cannot scroll it further up: its card ends at the window's bottom.
+        using var window = new InsetWindow();
+        var content = new SkUiBox { HeightRequest = 60 };
+        var sheet = new SkUiSheet { Detents = [SkUiSheetDetent.FitContent], HasGrabber = false, IsOpen = true, Content = content };
+        var page = new SkUiScrollView
+        {
+            Content = new SkUiVerticalStackLayout { Children = { new SkUiBox { HeightRequest = 1500 }, new SkUiGrid { HeightRequest = 220, Children = { sheet } } } }
+        };
+        using var surface = new SkUiTestSurface(page, Width, Height);
+        var time = 0d;
+        Settle(surface, ref time);
+        Assert.Equal(60 + InsetWindow.Insets.Bottom, sheet.Position, 1);
+        Assert.Equal(60, content.Height, 1);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void ASheetOnAPageOfAPagerKeepsClearOfTheWindowsInsets(int index)
+    {
+        // Laid out while another page shows: the page fills the pager's viewport once it is turned to.
+        using var window = new InsetWindow();
+        var content = new SkUiBox { HeightRequest = 60 };
+        var sheet = new SkUiSheet { Detents = [SkUiSheetDetent.FitContent], HasGrabber = false, IsOpen = true, Content = content };
+        var pages = new SkUiHorizontalStackLayout();
+        for (var page = 0; page < 3; page++)
+        {
+            var grid = new SkUiGrid { WidthRequest = Width };
+            if (page == index)
+                grid.Children.Add(sheet);
+            pages.Children.Add(grid);
+        }
+        using var surface = new SkUiTestSurface(new SkUiScrollView { Orientation = ScrollOrientation.Horizontal, Content = pages }, Width, Height);
+        var time = 0d;
+        Settle(surface, ref time);
+        Assert.Equal(60 + InsetWindow.Insets.Bottom, sheet.Position, 1);
+        Assert.Equal(60, content.Height, 1);
+        Assert.Equal(Width - InsetWindow.Insets.HorizontalThickness, content.Width, 1);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ASheetOnAnotherCarouselPageOrTabIsWholeOnceItIsTurnedTo(bool carousel)
+    {
+        using var window = new InsetWindow();
+        var content = new SkUiBox { HeightRequest = 60 };
+        var sheet = new SkUiSheet { Detents = [SkUiSheetDetent.FitContent], HasGrabber = false, IsOpen = true, Content = content };
+        SkUiView root;
+        Action turn;
+        if (carousel)
+        {
+            var template = new DataTemplate(() => new SkUiGrid());
+            var sheetTemplate = new DataTemplate(() => new SkUiGrid { Children = { sheet } });
+            var pages = new SkUiCarouselView { Loop = false, ItemsSource = new[] { 0, 1, 2 }, ItemTemplate = new PageSelector(template, sheetTemplate) };
+            (root, turn) = (pages, () => pages.Position = 1);
+        }
+        else
+        {
+            var tabs = new SkUiTabView();
+            tabs.AddTab(new SkUiTabItem("One", new SkUiGrid()));
+            tabs.AddTab(new SkUiTabItem("Two", new SkUiGrid { Children = { sheet } }));
+            (root, turn) = (tabs, () => tabs.SelectedIndex = 1);
+        }
+        using var surface = new SkUiTestSurface(root, Width, Height);
+        var time = 0d;
+        Settle(surface, ref time);
+        turn();
+        Settle(surface, ref time);
+        Assert.Equal(0, SkUiDiagnostics.GetRootBounds(sheet)!.Value.X, 1);
+        Assert.Equal(60 + InsetWindow.Insets.Bottom, sheet.Position, 1);
+        Assert.Equal(60, content.Height, 1);
+        Assert.Equal(Width - InsetWindow.Insets.HorizontalThickness, content.Width, 1);
+    }
+
+    /// <summary>The second page of a carousel from its own template.</summary>
+    private sealed class PageSelector(DataTemplate other, DataTemplate second) : DataTemplateSelector
+    {
+        protected override DataTemplate OnSelectTemplate(object item, BindableObject container) => item is 1 ? second : other;
+    }
+
+    [Fact]
+    public void ASheetOnAPageLaidOutBesideTheWindowTakesNoMoreThanTheWindowsInsets()
+    {
+        // A page that slides in, laid out while it is off the surface: no scroller, only a transform.
+        using var window = new InsetWindow();
+        var content = new SkUiBox { HeightRequest = 60 };
+        var sheet = new SkUiSheet { Detents = [SkUiSheetDetent.FitContent], HasGrabber = false, IsOpen = true, Content = content };
+        var page = new SkUiGrid { TranslationX = Width, TranslationY = Height, Children = { sheet } };
+        using var surface = new SkUiTestSurface(new SkUiGrid { Children = { page } }, Width, Height);
+        var time = 0d;
+        Settle(surface, ref time);
+        Assert.Equal(60 + InsetWindow.Insets.Bottom, sheet.Position, 1);
+        Assert.Equal(60, content.Height, 1);
+        Assert.Equal(Width - InsetWindow.Insets.Right, content.Width, 1);
+    }
 }
