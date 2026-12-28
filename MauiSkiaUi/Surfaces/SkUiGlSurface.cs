@@ -200,10 +200,8 @@ internal sealed class SkUiGlTextureView : GLTextureView
                 e.Surface.Canvas.Clear(SKColors.Transparent);
                 return;
             }
-            // A frame requested only to run the warm-up (see ScheduleWarmUp) is not a real frame.
+            // Requested to run the warm-up (see ScheduleWarmUp); a commit may still have come with it.
             var warmUpTurn = Interlocked.Exchange(ref _warmUpTurn, 0) == 1;
-            if (!warmUpTurn)
-                _lastFrame = System.Diagnostics.Stopwatch.GetTimestamp();
             var target = e.BackendRenderTarget;
             var info = new SKImageInfo(target.Width, target.Height, e.ColorType, SKAlphaType.Premul);
             // GL thread: composite only; continuous frames while render-thread animations run, paced by vsync.
@@ -211,25 +209,25 @@ internal sealed class SkUiGlTextureView : GLTextureView
             // Flush here (the base flushes again, cheaply) so statistics include GPU command submission.
             e.Surface.Flush();
             renderer.CompleteFrame();
-            // Once the surface has drawn nothing for a while: compile the next batch of GPU pipelines of this view's GL
+            // Every frame, also while a motion runs: the idle time starts at the last one that was not the warm-up's own.
+            var due = _warmUp.IsDueAfterFrame(renderer.Compositor, warmUpTurn, SkUiRenderClock.Now);
+            // Once the surface has drawn nothing new for a while: compile the next batch of GPU pipelines of this view's GL
             // context (one step per frame), so the first scroll or animation does not stall on them.
             if (!continuous && !_warmUp.IsDone && e.Surface.Context is { } context)
             {
-                var idle = System.Diagnostics.Stopwatch.GetElapsedTime(_lastFrame) >= SkUiGpuWarmUp.IdleDelay;
-                if (warmUpTurn && idle)
+                if (due)
                 {
                     try { _warmUp.RunNext(context, e.ColorType); }
                     catch (Exception exception) { System.Diagnostics.Debug.WriteLine($"SkiaUi GPU warm-up failed: {exception}"); }
                 }
                 if (!_warmUp.IsDone)
-                    ScheduleWarmUp(idle && warmUpTurn);
+                    ScheduleWarmUp(due);
             }
             if (continuous && Interlocked.Exchange(ref _framePending, 1) == 0)
                 SkUiVsync.Post(_vsync ??= new VsyncCallback(this));
         }
 
         private readonly SkUiGpuWarmUp _warmUp = new();
-        private long _lastFrame;
         private int _warmUpTurn;
         private int _warmUpScheduled;
 

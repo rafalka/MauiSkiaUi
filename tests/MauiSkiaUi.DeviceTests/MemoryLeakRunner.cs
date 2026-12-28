@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Text.Json;
 
 using MauiSkiaUi.LeakTests;
+using MauiSkiaUi.Rendering;
 
 namespace MauiSkiaUi.DeviceTests;
 
@@ -27,10 +28,13 @@ public sealed record LeakResult(string Name, LeakStatus Status, string? Details 
 /// (<see cref="HostedControlsCheck"/>), <c>SKUILEAK_SURFACE {json}</c> (<see cref="SurfaceStateCheck"/>), <c>SKUILEAK_REVEAL {json}</c> (<see cref="PasswordRevealCheck"/>),
 /// <c>SKUILEAK_INPUT {json}</c> (<see cref="InputConnectionCheck"/>), <c>SKUILEAK_KEYBOARD {json}</c> (<see cref="KeyboardPlaceCheck"/>),
 /// <c>SKUILEAK_SERVICES {json}</c> (<see cref="SharedServicesCheck"/>), <c>SKUILEAK_GPU {json}</c> (<see cref="GpuSurfaceReleaseCheck"/>), <c>SKUILEAK_DETECTOR {json}</c>, one
-/// <c>SKUILEAK {json}</c> per scenario, <c>SKUILEAK_DONE</c>.
+/// <c>SKUILEAK {json}</c> per scenario, <c>SKUILEAK_DONE</c>; in between, <c>SKUILEAK_WARMUP</c> for each GPU warm-up step that
+/// held the render thread for a frame or longer.
 /// </summary>
 public static class MemoryLeakRunner
 {
+    /// <summary>Warm-up steps from this long on are logged: they can cost a frame. All of them would flood the device's log.</summary>
+    private static readonly TimeSpan LoggedWarmUpStep = TimeSpan.FromMilliseconds(16);
 
     /// <summary>How long objects may take to be collected after the page closes (native peers are released asynchronously).</summary>
     public static TimeSpan CollectTimeout { get; set; } = TimeSpan.FromSeconds(10);
@@ -76,6 +80,12 @@ public static class MemoryLeakRunner
     public static async Task RunForAutomationAsync(DeviceTestOptions options)
     {
         var failed = 0;
+        // For a check that failed because no frame came: whether the GPU warm-up held the render thread then.
+        SkUiGpuWarmUp.StepRan = (step, time) =>
+        {
+            if (time >= LoggedWarmUpStep)
+                Console.WriteLine($"SKUILEAK_WARMUP step {step} held the render thread for {time.TotalMilliseconds:0} ms");
+        };
         try
         {
             var scenarios = options.SelectedScenarios();
