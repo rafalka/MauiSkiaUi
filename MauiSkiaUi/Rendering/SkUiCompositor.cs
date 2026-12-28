@@ -761,8 +761,10 @@ internal sealed class SkUiCompositor : IDisposable
     private void ShiftScroll(SkUiRenderNode node, SKPoint shift, int retainedOffset)
     {
         node.ScrollCorrection += shift;
+        // A cancelled one too (the same layout corrected the offset and clamped it): its last report is still to come, and leaves
+        // out the corrections counted here, which the UI adds.
         foreach (var animation in _animations)
-            if (ReferenceEquals(animation.Target, node) && !animation.IsCancelled && (animation.PropertyMask & ScrollOffsetMask) != 0)
+            if (ReferenceEquals(animation.Target, node) && (animation.PropertyMask & ScrollOffsetMask) != 0)
                 animation.ShiftScroll(shift.X, shift.Y);
         // Also when the motion has ended here (finished or cancelled) before the correction arrived: the UI counts the
         // correction as shown, so the offset shown must move by it, or the two would stay apart until the next scroll.

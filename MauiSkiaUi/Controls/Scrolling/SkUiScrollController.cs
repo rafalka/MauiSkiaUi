@@ -1170,6 +1170,13 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
     /// <summary>Cancels the running render-thread motion; its last shown offset is reported back asynchronously.</summary>
     public void StopMotion()
     {
+        DropMotion();
+        UpdateMoving();
+    }
+
+    /// <summary><see cref="StopMotion"/> for a motion that follows at once: to who listens the scroller keeps moving.</summary>
+    private void DropMotion()
+    {
         DropSettleTarget();
         _scrollRequests++;
         _wheelOrigin = null;
@@ -1179,7 +1186,6 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
         motion?.Cancel();
         _scrollCompletion?.TrySetCanceled();
         _scrollCompletion = null;
-        UpdateMoving();
     }
 
     /// <summary>Content replaced: stop and return to the origin.</summary>
@@ -1626,7 +1632,7 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
             _pullY = SkUiOverscroll.InverseRubberBand(OverscrollY, Viewport.Height);
             return rest != Point.Zero;
         }
-        StopMotion();
+        DropMotion();
         SkUiRenderOverscrollSettle? settle = null;
         settle = new SkUiRenderOverscrollSettle((float)X, (float)Y, (float)OverscrollX, (float)OverscrollY, EffectiveOverscroll,
             (float)Viewport.Width, (float)Viewport.Height,
@@ -1894,9 +1900,13 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
         {
             _motion = null;
             _fling = null;
-            // A report can be older than a layout that made the range smaller (the keyboard closed): it put back an offset
-            // that layout had clamped, and no arrange may follow. Within the tolerance it is the end, as a render-thread float.
-            if (X - MaxX > SettleTolerance || Y - MaxY > SettleTolerance)
+            if (motion is SkUiRenderFling && motion.SupersededByUi && IsOverscrolled)
+                // It bounced past an edge when a layout moved that edge. The last report took the overscroll the render thread
+                // had reached off an offset the UI committed with its own, older one: the edge itself is exact.
+                SetOffset(OverscrollX > 0 ? MaxX : OverscrollX < 0 ? 0 : X, OverscrollY > 0 ? MaxY : OverscrollY < 0 ? 0 : Y);
+            else if (!IsAt(X, Y))
+                // A report can be older than a layout that made the range smaller (the keyboard closed): it put back an offset
+                // that layout had clamped, and no arrange may follow. Within the tolerance it is the end, as a render-thread float.
                 SetOffset(X, Y);
             // The UI committed an offset of its own while the motion ran (a clamp), and a report made before the render thread
             // got it put the motion's back here, as shown: what shows is the UI's older one. The offset is sent again: NaN
@@ -1907,6 +1917,10 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
                 state.Acknowledge(SkUiRenderProperty.ChildrenOffsetX, float.NaN);
                 state.Acknowledge(SkUiRenderProperty.ChildrenOffsetY, float.NaN);
                 invalidate(SkUiRenderDirty.Props);
+                // A fling stopped while it bounced at the old end: it springs back to the new one, unless a Scrolled handler
+                // (of the offset set above) scrolls already.
+                if (_motion is null && !_dragging && IsOverscrolled)
+                    SettleOverscroll();
             }
         }
         UpdateMoving();
