@@ -425,32 +425,50 @@ public partial class SkUiCarouselView : SkUiView, ISkUiScrollStepper
         if (index < 0 || index >= ItemCount)
             throw new ArgumentOutOfRangeException(nameof(index), index, "The index is not an item of the carousel.");
         index = PageStart(index);
-        // Before the position changes: what a Scrolled handler does as the last scroll stops comes first, and what it asks for is newer.
-        // A position set while the property is being set would wait until that is done, and its task would be of another scroll.
-        // Not while a scroll's own position is written: a set of it by a handler there is not taken as a request.
-        if (!_syncing && !StopToScrollTo(index))
-            return CancelledScroll;
-        if (ItemCount == 0)
-        {
-            _targetIndex = -1;
-            return Task.CompletedTask;
-        }
-        index = PageStart(Math.Min(index, ItemCount - 1)); // a handler can have set other items
-        var request = _scrollRequest;
-        _requestedAnimation = animated;
+        var request = new SkUiCarouselScrollRequest(index, animated);
+        var scrolls = _scrollRequest;
+        var outer = (_request, _requestedAnimation); // of a call whose handler makes this one
+        (_request, _requestedAnimation) = (request, animated);
         try
         {
             if (Position != index)
                 WriteBack(PositionProperty, index); // as a scroll: a one-way binding keeps applying
             else
-                ScrollToCurrent(animated);
+                ScrollToCurrent(animated, TakeRequest());
+            // Called while the position is being set (by a handler that hears of it): MAUI sets this one after that.
+            if (_request == request && !_syncing && Position != index)
+            {
+                _queuedRequest?.Complete(SkUiCarouselScrollRequest.Cancelled);
+                _queuedRequest = request;
+                _scrollRequest++; // it is newer than the scroll that starts now, if one does
+                return request.Wait();
+            }
         }
         finally
         {
-            _requestedAnimation = null;
+            (_request, _requestedAnimation) = outer;
         }
-        // A handler moved on during the scroll: the last scroll is the one it asked for.
-        return _position != index && _scrollRequest != request ? CancelledScroll : _lastScroll;
+        return TaskOf(request, scrolls);
+    }
+
+    private SkUiCarouselScrollRequest? _queuedRequest; // a ScrollToIndex whose position MAUI sets after the one being set
+
+    /// <summary>MAUI sets the position of <paramref name="request"/>, a <see cref="ScrollToIndex"/> that had to wait for it.</summary>
+    private void RunQueued(SkUiCarouselScrollRequest request)
+    {
+        _queuedRequest = null;
+        var scrolls = _scrollRequest;
+        var outer = (_request, _requestedAnimation);
+        (_request, _requestedAnimation) = (request, request.Animated);
+        try
+        {
+            ApplyPosition(_position, request.Index, fromScroll: false);
+        }
+        finally
+        {
+            (_request, _requestedAnimation) = outer;
+        }
+        request.Complete(TaskOf(request, scrolls));
     }
 
     private (int From, int To, bool Forward)? _step;
@@ -468,9 +486,10 @@ public partial class SkUiCarouselView : SkUiView, ISkUiScrollStepper
     {
         _scrollRequest++;
         _targetIndex = -1;
+        var requesting = _requestingScroll;
         _requestingScroll = true;
         try { Controller.StopToPlace(); }
-        finally { _requestingScroll = false; }
+        finally { _requestingScroll = requesting; }
     }
 
     /// <summary>Scrolls to <paramref name="item"/> (found with <see cref="object.Equals(object?)"/>); see <see cref="ScrollToIndex"/>. An item that is not in the list is ignored.</summary>
@@ -512,12 +531,17 @@ public partial class SkUiCarouselView : SkUiView, ISkUiScrollStepper
             var coerced = PageStart(Math.Min(value, count - 1));
             if (coerced != value)
             {
+                if (_queuedRequest?.Index == value)
+                    _queuedRequest.Index = coerced;
                 WriteBack(PositionProperty, coerced);
                 return;
             }
         }
         // The position applied last, not the property's previous value (a coerced value passed through it).
-        ApplyPosition(_position, value, fromScroll: false);
+        if (_queuedRequest is { } queued && queued.Index == value)
+            RunQueued(queued);
+        else
+            ApplyPosition(_position, value, fromScroll: false);
     }
 
     private void OnCurrentItemChanged(object? previous, object? value)
@@ -551,6 +575,7 @@ public partial class SkUiCarouselView : SkUiView, ISkUiScrollStepper
     /// </summary>
     private void ApplyPosition(int previous, int value, bool fromScroll)
     {
+        var request = fromScroll ? null : TakeRequest(); // before handlers can ask for another
         _position = value;
         if (Position != value)
         {
@@ -570,7 +595,7 @@ public partial class SkUiCarouselView : SkUiView, ISkUiScrollStepper
         _indicator?.FollowCarousel(value / _perPage);
         Panel.UpdateVisualStates();
         if (!fromScroll)
-            ScrollToCurrent(_requestedAnimation ?? _scrollAnimated);
+            ScrollToCurrent(_requestedAnimation ?? _scrollAnimated, request);
         if (!Controller.IsMoving)
             FollowWithIndicator();
         CheckThreshold();
@@ -589,50 +614,60 @@ public partial class SkUiCarouselView : SkUiView, ISkUiScrollStepper
 
     private int _scrollRequest; // counts what ends an earlier request to scroll to an item
 
-    private static readonly Task CancelledScroll = Task.FromCanceled(new CancellationToken(canceled: true));
+    private SkUiCarouselScrollRequest? _request; // the ScrollToIndex call that changes the position next
+
+    private SkUiCarouselScrollRequest? TakeRequest()
+    {
+        var request = _request;
+        _request = null;
+        return request;
+    }
+
+    /// <summary>
+    /// What <paramref name="request"/> returns once its position was applied; without a scroll of its own (a handler moved on
+    /// before) it was cancelled by a newer request since <paramref name="scrolls"/>, or the last scroll goes on.
+    /// </summary>
+    private Task TaskOf(SkUiCarouselScrollRequest request, int scrolls) =>
+        request.Scroll ?? (_scrollRequest != scrolls ? SkUiCarouselScrollRequest.Cancelled : _lastScroll);
 
     /// <summary>Scrolls to <see cref="Position"/>; the position stays there until the scroll ends or a drag takes over.</summary>
-    private void ScrollToCurrent(bool animated)
+    /// <param name="animated">Whether the scroll is animated, once the carousel shows.</param>
+    /// <param name="asked">The <see cref="ScrollToIndex"/> call that asks for it, which gets its task.</param>
+    private void ScrollToCurrent(bool animated, SkUiCarouselScrollRequest? asked = null)
     {
         if (ItemCount == 0)
         {
             _lastScroll = Task.CompletedTask;
+            asked?.Scroll = _lastScroll;
             return;
         }
-        // Before the target is computed: a looping strip can move back by whole cycles as the motion stops. Without a geometry it
-        // would go on from the placement.
-        if (!StopToScrollTo(_position))
-            return;
-        var request = _scrollRequest;
-        Task scroll;
+        asked?.Scroll = SkUiCarouselScrollRequest.Cancelled; // until it is known that nothing newer came
+        var request = ++_scrollRequest;
+        _targetIndex = _position;
+        // The scroller stops a running scroll first, which reports it rests for a moment: the position is not taken from it.
+        var requesting = _requestingScroll; // a handler can ask for this scroll while another starts
         _requestingScroll = true;
+        Task scroll;
         try
         {
+            // Before the target is computed: a looping strip can move back by whole cycles as the motion stops. Without a
+            // geometry it would go on from the placement.
+            Controller.StopMotion();
+            // That raises Scrolled: another item that a handler asked for is newer.
+            if (request != _scrollRequest)
+                return;
             scroll = Panel.ScrollToIndex(_position, animated && IsShown, _step);
         }
         finally
         {
-            _requestingScroll = false;
+            _requestingScroll = requesting;
         }
         if (request != _scrollRequest)
-            return; // it raises Scrolled too when it is not animated
+            return; // it raises Scrolled too when it is not animated, and IsScrolling changes when it is
         _lastScroll = scroll;
+        asked?.Scroll = scroll;
         if (scroll.IsCompleted)
             _targetIndex = -1;
-    }
-
-    /// <summary>
-    /// Stops a running scroll for one to <paramref name="index"/>: the position is not taken from where it rests for a moment.
-    /// That raises Scrolled; returns <c>false</c> when a handler asked for another item there, which is newer.
-    /// </summary>
-    private bool StopToScrollTo(int index)
-    {
-        var request = ++_scrollRequest;
-        _targetIndex = index;
-        _requestingScroll = true;
-        try { Controller.StopMotion(); }
-        finally { _requestingScroll = false; }
-        return request == _scrollRequest;
     }
 
     private void RaisePositionChanged(int previous, int value)

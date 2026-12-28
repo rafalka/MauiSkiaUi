@@ -447,23 +447,25 @@ public class CarouselViewTests
         var carousel = Carousel(count: 10);
         using var surface = new SkUiTestSurface(carousel, 300, 200);
         surface.Frame(0);
-        var asked = false;
+        Task? asked = null;
         carousel.Scrolled += (_, _) =>
         {
-            if (asked)
+            if (asked is not null)
                 return;
-            asked = true;
-            _ = carousel.ScrollToIndex(5);
+            asked = Task.CompletedTask; // its own scroll raises Scrolled too
+            asked = carousel.ScrollToIndex(5);
         };
 
         var lost = carousel.ScrollToIndex(8, animated: false);
 
-        Assert.True(asked);
+        Assert.NotNull(asked);
+        Assert.False(asked.IsCompleted);
         Assert.True(lost.IsCanceled);
         var positions = new List<int>();
         carousel.PositionChanged += (_, args) => positions.Add(args.CurrentPosition);
         Run(surface, 16, 2500);
         Assert.Empty(positions);
+        Assert.True(asked.IsCompletedSuccessfully);
         Assert.Equal(5, carousel.Position);
         Assert.Equal(1500, carousel.ScrollView.ScrollX, 1);
     }
@@ -501,6 +503,182 @@ public class CarouselViewTests
         Assert.False(((ISkUiScrollHost)carousel.ScrollView).Scroller.IsMoving);
         if (count > 0)
             Assert.Equal(position * 300, carousel.ScrollView.ScrollX, 1);
+    }
+
+    /// <summary>An item asked for from a change of the position (the app's set of it included) has the task of its own scroll.</summary>
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    public void AnItemAHandlerAsksForAsThePositionChangesHasItsOwnTask(bool set, bool animated)
+    {
+        var carousel = Carousel(count: 10);
+        using var surface = new SkUiTestSurface(carousel, 300, 200);
+        surface.Frame(0);
+        Task? asked = null;
+        carousel.PositionChanged += (_, _) =>
+        {
+            if (asked is not null)
+                return;
+            asked = Task.CompletedTask;
+            asked = carousel.ScrollToIndex(5, animated);
+        };
+
+        Task? lost = null;
+        if (set)
+            carousel.Position = 8;
+        else
+            lost = carousel.ScrollToIndex(8);
+
+        Assert.NotNull(asked);
+        Assert.Equal(!animated, asked.IsCompletedSuccessfully);
+        Assert.True(lost?.IsCanceled ?? true);
+        Run(surface, 16, 2500);
+        Assert.True(asked.IsCompletedSuccessfully);
+        Assert.Equal(5, carousel.Position);
+        Assert.Equal(1500, carousel.ScrollView.ScrollX, 1);
+    }
+
+    /// <summary>The position set by the app stops the last scroll: what a handler asks for there is newer, and has its own task.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AnItemAHandlerAsksForAsASetPositionStopsTheLastScrollWins(bool animated)
+    {
+        var carousel = Carousel(count: 10);
+        using var surface = new SkUiTestSurface(carousel, 300, 200);
+        surface.Frame(0);
+        _ = carousel.ScrollToIndex(2);
+        surface.Frame(16);
+        surface.Frame(48);
+        using var canvas = new SKCanvas(surface.Bitmap);
+        surface.Renderer.Render(canvas, surface.Bitmap.Info, TimeSpan.FromMilliseconds(96));
+        Task? asked = null;
+        carousel.Scrolled += (_, _) =>
+        {
+            if (asked is not null)
+                return;
+            asked = Task.CompletedTask;
+            asked = carousel.ScrollToIndex(5, animated);
+        };
+
+        carousel.Position = 8;
+
+        Assert.NotNull(asked);
+        Assert.Equal(!animated, asked.IsCompletedSuccessfully);
+        Run(surface, 112, 2500);
+        Assert.True(asked.IsCompletedSuccessfully);
+        Assert.Equal(5, carousel.Position);
+        Assert.Equal(1500, carousel.ScrollView.ScrollX, 1);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AnItemAHandlerAsksForAsAScrollStartsWins(bool set)
+    {
+        var carousel = Carousel(count: 10);
+        using var surface = new SkUiTestSurface(carousel, 300, 200);
+        surface.Frame(0);
+        Task? asked = null;
+        carousel.PropertyChanged += (_, args) =>
+        {
+            if (asked is not null || args.PropertyName != nameof(carousel.IsScrolling) || !carousel.IsScrolling)
+                return;
+            asked = Task.CompletedTask;
+            asked = carousel.ScrollToIndex(6);
+        };
+        var positions = new List<int>();
+        carousel.PositionChanged += (_, args) => positions.Add(args.CurrentPosition);
+
+        if (set)
+            carousel.Position = 9;
+        else
+            Assert.True(carousel.ScrollToIndex(9).IsCanceled);
+        Run(surface, 16, 2500);
+
+        Assert.NotNull(asked);
+        Assert.True(asked.IsCompletedSuccessfully);
+        Assert.Equal([9, 6], positions);
+        Assert.Equal(6, carousel.Position);
+        Assert.Equal(1800, carousel.ScrollView.ScrollX, 1);
+    }
+
+    /// <summary>Items that a handler adds before the one asked for move it: the scroll ends at that item, and says so.</summary>
+    [Theory]
+    [InlineData(true, true, true)]
+    [InlineData(true, true, false)]
+    [InlineData(true, false, true)]
+    [InlineData(false, true, false)] // from rest only a scroll that is not animated raises Scrolled at once
+    public void AnItemThatAHandlerMovesDuringItsRequestIsScrolledTo(bool running, bool fromScrolled, bool animated)
+    {
+        var items = Items(10);
+        var carousel = Carousel(count: 10);
+        carousel.ItemsSource = items;
+        using var surface = new SkUiTestSurface(carousel, 300, 200);
+        surface.Frame(0);
+        using var canvas = new SKCanvas(surface.Bitmap);
+        if (running)
+        {
+            _ = carousel.ScrollToIndex(2);
+            surface.Frame(16);
+            surface.Frame(48);
+            surface.Renderer.Render(canvas, surface.Bitmap.Info, TimeSpan.FromMilliseconds(96));
+        }
+        var added = false;
+        if (fromScrolled)
+            carousel.Scrolled += (_, _) => Add();
+        else
+            carousel.PositionChanged += (_, _) => Add();
+
+        var scroll = carousel.ScrollToIndex(7, animated);
+
+        Assert.True(added);
+        Run(surface, 112, 2500);
+        if (fromScrolled)
+            Assert.True(scroll.IsCompletedSuccessfully);
+        Assert.Equal(10, carousel.Position);
+        Assert.Equal("Item 7", carousel.CurrentItem);
+        Assert.Equal(3000, carousel.ScrollView.ScrollX, 1);
+        // And the position follows the next scroll.
+        ((ISkUiScrollHost)carousel.ScrollView).Scroller.SetOffset(300, 0);
+        Assert.Equal(1, carousel.Position);
+        return;
+
+        void Add()
+        {
+            if (added)
+                return;
+            added = true;
+            for (var index = 0; index < 3; index++)
+                items.Insert(0, $"Earlier {index}");
+        }
+    }
+
+    [Fact]
+    public void APositionFollowsTheScrollAfterAHandlerEmptiedTheItemsDuringARequest()
+    {
+        var carousel = Carousel(count: 10);
+        using var surface = new SkUiTestSurface(carousel, 300, 200);
+        surface.Frame(0);
+        var emptied = false;
+        carousel.PositionChanged += (_, _) =>
+        {
+            if (emptied)
+                return;
+            emptied = true;
+            carousel.ItemsSource = Items(0);
+        };
+
+        _ = carousel.ScrollToIndex(7);
+
+        Assert.True(emptied);
+        Run(surface, 16, 100);
+        carousel.ItemsSource = Items(5);
+        Run(surface, 116, 300);
+        ((ISkUiScrollHost)carousel.ScrollView).Scroller.SetOffset(900, 0);
+        Assert.Equal(3, carousel.Position);
     }
 
     [Fact]

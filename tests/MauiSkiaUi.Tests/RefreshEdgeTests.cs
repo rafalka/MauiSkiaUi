@@ -612,6 +612,8 @@ public class RefreshEdgeTests
     {
         var (surface, refresh, scroller, box) = Held(SkUiRefreshEdge.Bottom, 1000);
         using var _ = surface;
+        var moving = new List<bool>();
+        ControllerOf(scroller).MovingChanged += moving.Add;
         refresh.IsRefreshing = false;
         Settle(surface, 3);
         var node = ((ISkUiRenderable)scroller).RenderState.Node;
@@ -628,10 +630,11 @@ public class RefreshEdgeTests
         var controller = ControllerOf(scroller);
         Assert.Equal(shown, controller.Y + controller.OverscrollY, 2);
         Assert.True(controller.OverscrollY >= 0);
+        Assert.Equal(controller.OverscrollY > 0, controller.IsMoving); // at rest at once when nothing is left to spring back
         Settle(surface);
         Assert.Equal(0, Gap(SkUiRefreshEdge.Bottom, scroller));
         Assert.Equal(controller.Y, node.Props.ChildrenOffsetY, 2);
-        Assert.False(controller.IsMoving);
+        Assert.Equal([true, false], moving);
     }
 
     [Theory]
