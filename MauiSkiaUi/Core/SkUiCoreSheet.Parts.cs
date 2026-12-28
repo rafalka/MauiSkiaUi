@@ -42,6 +42,7 @@ public partial class SkUiCoreSheet
             var controller = Controller;
             controller.SnapTargetResolver = owner.Sheet.SnapTarget;
             controller.MovingChanged += owner.Sheet.OnTrackMovingChanged;
+            controller.SnapStarted += owner.Sheet.OnTrackSnapStarted;
             controller.CameToRest += owner.Sheet.OnTrackCameToRest; // also wheel / trackpad scrolling, which never moves
             controller.Scrolled += owner.Sheet.OnTrackScrolled;
             controller.Stepper = this; // arrow and page keys never move the sheet
@@ -358,7 +359,7 @@ public partial class SkUiCoreSheet
             var title = _owner.Title;
             var hasTitle = !string.IsNullOrWhiteSpace(title);
             info.Pane = new SkUiSemanticsPane(hasTitle ? title!.Trim() : kind, sheet.IsModalPane, kind, hasTitle);
-            if (sheet.IsOpenOrOpening)
+            if (sheet.CanDismiss)
                 info.Actions |= SkUiSemanticsActions.Dismiss;
         }
 
@@ -366,7 +367,7 @@ public partial class SkUiCoreSheet
         {
             if (action != SkUiSemanticsActions.Dismiss)
                 return base.OnSemanticsAction(action);
-            if (!_owner.Sheet.IsOpenOrOpening)
+            if (!_owner.Sheet.CanDismiss)
                 return false;
             _owner.Sheet.DismissTopmost();
             return true;

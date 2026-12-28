@@ -20,6 +20,9 @@ internal interface ISkUiAutoCompleteControl : ISkUiAutoCompleteOwner
     /// <summary>Whether the list may show: enabled, visible, editable, on a surface.</summary>
     bool CanOpen { get; }
 
+    /// <summary>Whether the control has its surface's keyboard focus now (<c>IsFocused</c> still says so inside its own change after a handler moved the focus on).</summary>
+    bool HasFocus { get; }
+
     /// <summary>Where the suggestions show: the dropdown or a sheet.</summary>
     SkUiAutoCompletePresentation SuggestionsPresentation { get; }
 
@@ -116,7 +119,12 @@ internal sealed class SkUiAutoCompleteController
     /// <summary>The field took keyboard focus: in the sheet presentation, the sheet opens with the field's text.</summary>
     public void Focused()
     {
-        if (UsesSheet && !Sheet.IsShown && _control.CanOpen)
+        if (!UsesSheet || !_control.CanOpen)
+            return;
+        Sheet.EndDismissal();
+        // Asked again: settling the dismissal writes the text and the item, and the app's handlers may have disabled the field
+        // or moved the focus on.
+        if (!Sheet.IsShown && _control is { CanOpen: true, HasFocus: true })
             OpenSheet(force: false);
     }
 

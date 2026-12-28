@@ -117,6 +117,57 @@ public class SheetReaderReturnTests
         Assert.Equal((page.Other, false), page.Focused[^1]);
     }
 
+    /// <summary>The app moved the focus on while the sheet was still closing: the reader goes there, not back to the opener.</summary>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void FocusMovedWhileTheSheetClosesTakesTheReader(bool core, bool openerGone)
+    {
+        using var page = new ReaderPage(core);
+        page.ReadFrom(page.Opener);
+        var sheet = page.Show(page.Opener, "Breaks");
+        page.Frames();
+        page.ReadFrom(sheet.Inside);
+        if (openerGone)
+            page.HideOpener();
+        sheet.Close();
+        page.Frames(2);
+        Assert.NotNull(page.Root.ModalPane); // on its way
+        Assert.True(page.Focus.Focus(page.Other));
+        page.Frames();
+
+        Assert.Null(page.Root.ModalPane);
+        Assert.Same(page.Other, page.Focus.Focused);
+        Assert.Equal("Other", page.ReaderIsOn);
+        Assert.Equal(["Breaks", "Other"], page.SentTo);
+    }
+
+    /// <summary>A dialog with a title still opens as the sheet goes: the reader is sent to that title only, not first to what the app focused in it.</summary>
+    [Theory]
+    [InlineData(false, 10)]
+    [InlineData(true, 10)]
+    [InlineData(false, 18)]
+    [InlineData(true, 18)]
+    public void FocusInADialogThatStillOpensLeavesTheReaderToItsTitle(bool core, int frames)
+    {
+        using var page = new ReaderPage(core);
+        page.ReadFrom(page.Opener);
+        var sheet = page.Show(page.Opener, "A");
+        page.Frames();
+        page.ReadFrom(sheet.Inside);
+        sheet.Close();
+        page.Frames(frames);
+        Assert.NotNull(page.Root.ModalPane); // on its way
+        var dialog = page.Show(page.Opener, "B", dialog: true);
+        page.Frames(1);
+        Assert.True(page.Focus.Focus(dialog.Inside));
+        page.Frames();
+
+        Assert.Equal(["A", "B"], page.SentTo);
+    }
+
     /// <summary>The user went on to native content beside the surface, or the platform cannot say where the reader is (Windows).</summary>
     [Theory]
     [InlineData(false)]

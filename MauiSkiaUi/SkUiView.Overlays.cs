@@ -93,9 +93,31 @@ public partial class SkUiView
 
     /// <summary>
     /// The topmost modal pane of this surface root (an open modal sheet), or <c>null</c>: only it and what is inside it are read by
-    /// screen readers and take keyboard focus; the rest of the surface leaves the semantics tree.
+    /// screen readers; the rest of the surface leaves the semantics tree. Keyboard focus stays in <see cref="FocusPane"/>.
     /// </summary>
     internal ISkUiRenderable? ModalPane => ModalPaneList is { Count: > 0 } panes ? panes[^1] : null;
+
+    /// <summary>
+    /// The modal pane keyboard focus stays in, or <c>null</c>: the topmost one that is not a sheet on its way out. A closing sheet holds
+    /// no focus back: the app may move it on at once (or an autocomplete open its next sheet), not only when the motion has ended.
+    /// </summary>
+    internal ISkUiRenderable? FocusPane
+    {
+        get
+        {
+            if (ModalPaneList is not { } panes)
+                return null;
+            for (var index = panes.Count - 1; index >= 0; index--)
+                if (!IsLeaving(panes[index]))
+                    return panes[index];
+            return null;
+        }
+    }
+
+    /// <summary>Whether <paramref name="node"/> is a modal pane of this surface root on its way out: a sheet closing, or closed and about to leave the panes.</summary>
+    internal bool IsLeavingPane(ISkUiRenderable node) => IsLeaving(node) && ModalPaneList?.Contains(node) == true;
+
+    private static bool IsLeaving(ISkUiRenderable pane) => pane is ISkUiSheetPane { SheetController.IsOpenOrOpening: false };
 
     /// <summary>The modal pane right above <paramref name="pane"/> (a modal sheet opened after it), or <c>null</c> when it is the topmost, or none.</summary>
     internal ISkUiRenderable? ModalPaneAbove(ISkUiRenderable pane) =>

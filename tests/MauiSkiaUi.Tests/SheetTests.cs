@@ -460,6 +460,346 @@ public class SheetTests
         Assert.Contains(page, root.FocusManager.GetTabOrder());
     }
 
+    /// <summary>A sheet on its way out holds no focus back: the app can move it on at once. Caught by a drag and put back, it traps it again.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AClosingSheetLetsFocusGoToThePage(bool caught)
+    {
+        var root = Page(out var sheet, out var page);
+        var first = new SkUiButton { Text = "First" };
+        var second = new SkUiButton { Text = "Second" };
+        sheet.Content = new SkUiVerticalStackLayout { Children = { first, second } };
+        using var surface = new SkUiTestSurface(root, Width, Height);
+        var time = 0d;
+        surface.Frame(time);
+        sheet.IsOpen = true;
+        Settle(surface, ref time);
+        Assert.True(first.Focus());
+        Assert.False(page.Focus());
+
+        sheet.IsOpen = false;
+        surface.Frame(time += 16);
+        surface.Frame(time += 40);
+        Assert.InRange(sheet.Position, 100, 399); // on its way
+        root.FocusManager.Validate();
+        Assert.True(first.IsFocused); // what has it may keep it until the sheet is gone
+        // Nothing else in it takes the focus any more, asked for or by Tab.
+        Assert.False(second.Focus());
+        var order = root.FocusManager.GetTabOrder();
+        Assert.Contains(page, order);
+        Assert.DoesNotContain(first, order);
+        Assert.DoesNotContain(second, order);
+        Assert.True(root.FocusManager.KeyDown(SkUiKey.Tab));
+        Assert.True(page.IsFocused);
+        Assert.False(first.Focus());
+        Assert.True(page.IsFocused);
+
+        if (caught)
+            Drag(root, new Point(200, Height - sheet.Position + 30), new Point(200, 60), startMs: time);
+        Settle(surface, ref time);
+        Assert.Equal(caught, sheet.IsOpen);
+        Assert.Equal(!caught, page.IsFocused);
+        Assert.Equal(caught, ReferenceEquals(sheet, root.ModalPane));
+        if (caught)
+            Assert.False(page.Focus());
+    }
+
+    /// <summary>Flung away, a sheet is on its way out from the release on: the page takes the focus and keeps it.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)] // flung before it had opened, then caught and put back: it opens
+    public void AFlungSheetLetsFocusGoToThePage(bool whileOpening)
+    {
+        var root = Page(out var sheet, out var page);
+        var inside = new SkUiButton { Text = "Inside" };
+        sheet.Content = inside;
+        var (opened, closed) = (0, 0);
+        sheet.Opened += (_, _) => opened++;
+        sheet.Closed += (_, _) => closed++;
+        using var surface = new SkUiTestSurface(root, Width, Height);
+        var time = 0d;
+        surface.Frame(time);
+        sheet.IsOpen = true;
+        if (whileOpening)
+        {
+            surface.Frame(time += 16);
+            surface.Frame(time += 16);
+            surface.Frame(time += 120);
+        }
+        else
+            Settle(surface, ref time);
+        var top = Height - sheet.Position;
+        Assert.InRange(sheet.Position, 150, 400);
+        Assert.Equal(whileOpening ? 0 : 1, opened);
+        Drag(root, new Point(200, top + 10), new Point(200, top + 90), startMs: time, steps: 4, stepMs: 10, pause: false);
+        surface.Frame(time += 50);
+        surface.Frame(time += 16);
+        Assert.InRange(sheet.Position, 20, 399); // on its way
+        Assert.True(sheet.IsOpen);
+        Assert.True(page.Focus());
+
+        if (whileOpening)
+            Drag(root, new Point(200, Height - sheet.Position + 10), new Point(200, 380), startMs: time);
+        Settle(surface, ref time);
+        Assert.Equal(whileOpening, sheet.IsOpen);
+        Assert.Equal(1, opened);
+        Assert.Equal(whileOpening ? 0 : 1, closed);
+        Assert.Same(whileOpening ? inside : page, root.FocusManager.Focused);
+    }
+
+    /// <summary>
+    /// A fling only takes the sheet away; a close meanwhile closes it for good, whatever ends the fling's motion then (a disabled page
+    /// stops it, which else puts the sheet back on a detent).
+    /// </summary>
+    [Theory]
+    [InlineData("IsOpen")]
+    [InlineData("Close")]
+    [InlineData("Escape")]
+    [InlineData("Escape in it")]
+    [InlineData("Escape on the page")]
+    [InlineData("Back")]
+    [InlineData("Reader")]
+    public void AFlungSheetCanStillBeClosed(string by)
+    {
+        var root = Page(out var sheet, out var page);
+        var inside = new SkUiButton { Text = "Inside" };
+        sheet.Content = inside;
+        var closed = new List<object?>();
+        sheet.Closed += (_, args) => closed.Add(args.Result);
+        using var surface = new SkUiTestSurface(root, Width, Height);
+        var time = 0d;
+        surface.Frame(time);
+        sheet.IsOpen = true;
+        Settle(surface, ref time);
+        var pane = SkUiSemanticsTree.Build(root).Flatten().First(static node => node.Actions.HasFlag(SkUiSemanticsActions.Dismiss));
+        if (by == "Escape in it")
+            Assert.True(inside.Focus());
+        FlingAway(surface, sheet, ref time);
+        if (by == "Escape on the page")
+            Assert.True(page.Focus());
+
+        switch (by)
+        {
+            case "IsOpen":
+                sheet.IsOpen = false;
+                break;
+            case "Close":
+                sheet.Close("done");
+                break;
+            case "Escape" or "Escape in it" or "Escape on the page":
+                Assert.True(root.FocusManager.KeyDown(SkUiKey.Escape));
+                Assert.False(root.FocusManager.KeyDown(SkUiKey.Escape)); // closed now: the next press is the page's
+                break;
+            case "Back":
+                Assert.True(sheet.OnBackPressed());
+                Assert.False(sheet.OnBackPressed()); // closed now: the next press is the page's
+                break;
+            default:
+                Assert.True(pane.Source!.PerformSemanticsAction(SkUiSemanticsActions.Dismiss));
+                break;
+        }
+        Assert.False(sheet.IsOpen);
+        root.IsEnabled = false;
+        Settle(surface, ref time);
+        root.IsEnabled = true;
+        Settle(surface, ref time);
+        Assert.False(sheet.IsOpen);
+        Assert.Null(root.ModalPane);
+        Assert.Equal(0, sheet.Position, 1);
+        Assert.Equal([by == "Close" ? "done" : null], closed);
+    }
+
+    /// <summary>Its page is left while the user flings the sheet away: what awaits it completes.</summary>
+    [Fact]
+    public async Task ASheetFlungAwayAsItsPageGoesCompletes()
+    {
+        var page = new SkUiButton { Text = "Page" };
+        var root = new SkUiGrid { Children = { page } };
+        var surface = new SkUiTestSurface(root, Width, Height);
+        var time = 0d;
+        surface.Frame(time);
+        SkUiSheet? shown = null;
+        var task = SkUiSheet.ShowAsync<string>(page, new SkUiBox { HeightRequest = 200 }, sheet => shown = sheet);
+        Settle(surface, ref time);
+        FlingAway(surface, shown!, ref time);
+        surface.Dispose();
+        Assert.Null(await task.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.False(root.SurfaceOverlay.HasViews);
+    }
+
+    /// <summary>Flings the open sheet down and draws two frames: it is on its way out, by the fling only.</summary>
+    private static void FlingAway(SkUiTestSurface surface, SkUiSheet sheet, ref double time)
+    {
+        var top = Height - sheet.Position;
+        Drag(surface.Root, new Point(200, top + 10), new Point(200, top + 90), startMs: time, steps: 4, stepMs: 10, pause: false);
+        surface.Frame(time += 50);
+        surface.Frame(time += 16);
+        Assert.InRange(sheet.Position, 20, 399);
+        Assert.True(sheet.IsOpen);
+        Assert.True(((ISkUiSheetPane)sheet).SheetController.IsClosing);
+    }
+
+    /// <summary>Focus the app moved to the page while the sheet closed comes back there when the sheet stayed after all and closes later.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void FocusMovedToThePageIsRememberedWhenTheSheetComesBack(bool caught)
+    {
+        var root = Page(out var sheet, out var page);
+        var inside = new SkUiButton { Text = "Inside" };
+        sheet.Content = inside;
+        using var surface = new SkUiTestSurface(root, Width, Height);
+        var time = 0d;
+        surface.Frame(time);
+        sheet.IsOpen = true;
+        Settle(surface, ref time);
+        Assert.Null(root.FocusManager.Focused); // nothing had it before
+        sheet.IsOpen = false;
+        surface.Frame(time += 16);
+        surface.Frame(time += 40);
+        Assert.True(page.Focus());
+
+        if (caught)
+            Drag(root, new Point(200, Height - sheet.Position + 10), new Point(200, 60), startMs: time);
+        else
+            sheet.IsOpen = true;
+        Settle(surface, ref time);
+        Assert.True(sheet.IsOpen);
+        Assert.Same(inside, root.FocusManager.Focused);
+        sheet.IsOpen = false;
+        Settle(surface, ref time);
+        Assert.Same(page, root.FocusManager.Focused);
+    }
+
+    /// <summary>A sheet closing over another open one: what has the focus in it keeps it, and only the open one takes it.</summary>
+    [Fact]
+    public void ASheetClosingOverAnotherKeepsItsFocusAndTheOpenOneTakesIt()
+    {
+        var page = new SkUiButton { Text = "Page" };
+        var (inLower, inUpper) = (new SkUiButton { Text = "Lower" }, new SkUiButton { Text = "Upper" });
+        var (lower, upper) = (new SkUiSheet { Content = inLower }, new SkUiSheet { Content = inUpper });
+        var root = new SkUiGrid { Children = { page, lower, upper } };
+        using var surface = new SkUiTestSurface(root, Width, Height);
+        var time = 0d;
+        surface.Frame(time);
+        lower.IsOpen = true;
+        Settle(surface, ref time);
+        upper.IsOpen = true;
+        Settle(surface, ref time);
+        Assert.True(inUpper.Focus());
+
+        upper.IsOpen = false;
+        surface.Frame(time += 16);
+        surface.Frame(time += 40);
+        Assert.Same(upper, root.ModalPane); // on its way
+        root.FocusManager.Validate();
+        Assert.True(inUpper.IsFocused);
+        Assert.False(page.Focus());
+        Assert.True(inUpper.IsFocused);
+        Assert.True(inLower.Focus());
+        Settle(surface, ref time);
+        Assert.True(inLower.IsFocused);
+    }
+
+    /// <summary>A page with nothing to focus gives the platform no reason to look for focus in it while its last sheet closes.</summary>
+    [Fact]
+    public void AClosingSheetHasNothingToFocus()
+    {
+        var sheet = new SkUiSheet { Content = new SkUiButton { Text = "Inside" } };
+        var root = new SkUiGrid { Children = { new SkUiBox(), sheet } };
+        using var surface = new SkUiTestSurface(root, Width, Height);
+        var time = 0d;
+        surface.Frame(time);
+        Assert.False(root.FocusManager.HasFocusableNodes);
+        sheet.IsOpen = true;
+        Settle(surface, ref time);
+        Assert.True(root.FocusManager.HasFocusableNodes);
+        sheet.IsOpen = false;
+        surface.Frame(time += 16);
+        surface.Frame(time += 40);
+        Assert.Same(sheet, root.ModalPane); // on its way
+        Assert.False(root.FocusManager.HasFocusableNodes);
+    }
+
+    /// <summary>Tab pressed while the sheet is on its way out goes on from where the focus was before it, as it does once the sheet is gone.</summary>
+    [Theory]
+    [InlineData(true, 1)]
+    [InlineData(false, 1)]
+    [InlineData(true, 2)] // a sheet opened from the sheet, both closing
+    [InlineData(false, 2)]
+    public void TabWhileASheetClosesGoesOnFromTheOpener(bool forward, int count)
+    {
+        var buttons = Enumerable.Range(0, 5).Select(static index => new SkUiButton { Text = $"Button {index}" }).ToList();
+        var stack = new SkUiVerticalStackLayout();
+        foreach (var button in buttons)
+            stack.Children.Add(button);
+        var root = new SkUiGrid { Children = { stack } };
+        var sheets = new List<SkUiSheet>();
+        for (var index = 0; index < count; index++)
+        {
+            sheets.Add(new SkUiSheet { Content = new SkUiVerticalStackLayout { Children = { new SkUiButton { Text = "In" }, new SkUiButton { Text = "Side" } } } });
+            root.Children.Add(sheets[index]);
+        }
+        using var surface = new SkUiTestSurface(root, Width, Height);
+        var time = 0d;
+        surface.Frame(time);
+        Assert.True(buttons[2].Focus());
+        foreach (var sheet in sheets)
+        {
+            sheet.IsOpen = true;
+            Settle(surface, ref time);
+        }
+        Assert.False(buttons[2].IsFocused);
+
+        foreach (var sheet in sheets)
+            sheet.IsOpen = false;
+        surface.Frame(time += 16);
+        surface.Frame(time += 40);
+        Assert.Same(sheets[^1], root.ModalPane); // on its way
+        Assert.True(root.FocusManager.KeyDown(SkUiKey.Tab, forward ? SkUiKeyModifiers.None : SkUiKeyModifiers.Shift));
+        var next = buttons[forward ? 3 : 1];
+        Assert.True(next.IsFocused);
+        Settle(surface, ref time);
+        Assert.Null(root.ModalPane);
+        Assert.True(next.IsFocused);
+    }
+
+    /// <summary>The upper sheet's opener went with the lower one: the focus goes back to where it was before both, also by Tab meanwhile.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ASheetWhoseOpenerClosedFirstGivesTheFocusBackToThePage(bool tab)
+    {
+        var buttons = Enumerable.Range(0, 5).Select(static index => new SkUiButton { Text = $"Button {index}" }).ToList();
+        var stack = new SkUiVerticalStackLayout();
+        foreach (var button in buttons)
+            stack.Children.Add(button);
+        var (lower, upper) = (new SkUiSheet { Content = new SkUiButton { Text = "Lower" } }, new SkUiSheet { Content = new SkUiButton { Text = "Upper" } });
+        var root = new SkUiGrid { Children = { stack, lower, upper } };
+        using var surface = new SkUiTestSurface(root, Width, Height);
+        var time = 0d;
+        surface.Frame(time);
+        Assert.True(buttons[2].Focus());
+        lower.IsOpen = true;
+        Settle(surface, ref time);
+        upper.IsOpen = true;
+        Settle(surface, ref time);
+
+        lower.IsOpen = false;
+        Settle(surface, ref time);
+        Assert.True(((ISkUiSheetPane)lower).SheetController.IsClosed);
+        upper.IsOpen = false;
+        surface.Frame(time += 16);
+        surface.Frame(time += 40);
+        Assert.Same(upper, root.ModalPane); // on its way
+        if (tab)
+            Assert.True(root.FocusManager.KeyDown(SkUiKey.Tab));
+        Settle(surface, ref time);
+        Assert.Null(root.ModalPane);
+        Assert.Same(buttons[tab ? 3 : 2], root.FocusManager.Focused);
+    }
+
     [Fact]
     public void ModalSheetTakesThePageOutOfTheSemanticsTree()
     {
