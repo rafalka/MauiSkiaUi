@@ -556,9 +556,10 @@ internal sealed class SkUiFocusManager(SkUiView root)
         List<ISkUiScrollHost>? scrollers = null;
         if (_focused is ISkUiTextInputNode { WantsTextInput: true } field && !double.IsPositiveInfinity(_keyboardTop))
         {
-            // Every vertical drawn scroller around the field makes room for the part of its viewport the keyboard covers.
-            for (var current = field.RenderParent; current is not null; current = current.RenderParent)
-                if (current is ISkUiScrollHost { Scroller.Vertical: true } scroller && SkUiDiagnostics.GetRootBounds(scroller) is { } port)
+            // Every vertical drawn scroller that scrolls the field makes room for the part of its viewport the keyboard covers (not the
+            // page behind a sheet shown over it).
+            for (var scroller = SkUiSemantics.ScrollHostAround(field); scroller is not null; scroller = SkUiSemantics.ScrollHostAround(scroller))
+                if (scroller.Scroller.Vertical && SkUiDiagnostics.GetRootBounds(scroller) is { } port)
                 {
                     scroller.KeyboardInset = Math.Max(0, Math.Min(port.Height, port.Bottom - _keyboardTop));
                     (scrollers ??= []).Add(scroller);

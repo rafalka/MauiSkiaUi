@@ -683,7 +683,7 @@ public class SkUiScrollView : SkUiContentView, ISkUiScrollAncestor, ISkUiViewpor
         ArgumentNullException.ThrowIfNull(target);
         if (!Enum.IsDefined(position))
             throw new ArgumentException("position is not a valid ScrollToPosition", nameof(position));
-        if (SkUiScrollController.GetContentBounds(this, target) is null)
+        if (SkUiScrollController.GetContentBounds(this, target, asPlaced: true) is null)
             throw new ArgumentException("The element does not belong to this scroll view.", nameof(target));
         if (target is Element element)
             RaiseScrollToRequested(() => CreateElementRequest(element, position, animated));
@@ -698,7 +698,7 @@ public class SkUiScrollView : SkUiContentView, ISkUiScrollAncestor, ISkUiViewpor
     public Point GetScrollPositionForElement(VisualElement item, ScrollToPosition pos) => GetScrollPosition(item, pos);
 
     private Point GetScrollPosition(object target, ScrollToPosition position) =>
-        SkUiScrollController.GetContentBounds(this, target) is { } bounds
+        SkUiScrollController.GetContentBounds(this, target, asPlaced: true) is { } bounds
             ? Scroller.GetOffsetFor(bounds, position)
             : new Point(ScrollX, ScrollY);
 
