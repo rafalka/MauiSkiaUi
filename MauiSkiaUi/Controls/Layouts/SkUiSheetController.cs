@@ -679,18 +679,16 @@ internal sealed class SkUiSheetController : ISkUiBackTarget
     }
 
     /// <summary>
-    /// How far the window's insets reach into the sheet's rectangle, from its surface root's, with the sheet in the middle of the scrollers
-    /// around it: the same wherever they are scrolled, as scrolling does not lay the sheet out again. Never more than the insets: a sheet
-    /// laid out outside its root (a page that slides in) is not padded by how far away it is.
+    /// How far the window's insets reach into the sheet's rectangle, from its surface root's. Never more than the insets: a sheet outside
+    /// its root is not padded by how far away it is.
     /// </summary>
     private Thickness WindowInsets()
     {
-        if (SkUiDiagnostics.GetSurfaceRoot(_owner.Node) is not { } root || SkUiDiagnostics.GetRootBounds(_owner.Node) is not { } bounds)
+        if (SkUiDiagnostics.GetSurfaceRoot(_owner.Node) is not { } root || RestingBounds() is not { } bounds)
             return default;
         var insets = root.SurfaceWindowInsets;
         if (insets.IsEmpty)
             return default;
-        bounds = ScrolledToMiddle(bounds);
         var rootSize = root.Frame.Size;
         return new Thickness(
             Reach(insets.Left, bounds.Left),
@@ -702,19 +700,25 @@ internal sealed class SkUiSheetController : ISkUiBackTarget
     }
 
     /// <summary>
-    /// The sheet's root-relative <paramref name="bounds"/> with each scroller around it scrolled so that the sheet is in the middle of its
-    /// viewport, as near as its offsets go: a page of a pager fills the viewport, a card on a long page is clear of its edges, and one at
-    /// the page's end is where the page's end leaves it. (A Core sheet always shows over the whole surface, in no scroller.)
+    /// Where the sheet is in its surface root by layout alone, with the scrollers around it scrolled so that it is in the middle of their
+    /// viewports (<see cref="SkUiScrollController.OffsetToCenter"/>): a page of a pager fills the viewport, a card on a long page is clear
+    /// of its edges, and one at the page's end is where the page's end leaves it. Not where it is drawn now: scrolling, a page sliding in
+    /// and a carousel's effects move it without laying it out again.
     /// </summary>
-    private Rect ScrolledToMiddle(Rect bounds)
+    private Rect? RestingBounds()
     {
-        for (var ancestor = (_owner.Node as SkUiView)?.SkiaParent; ancestor is not null; ancestor = ancestor.SkiaParent)
+        if (_owner.Node is not SkUiView sheet)
+            return SkUiDiagnostics.GetRootBounds(_owner.Node); // a Core sheet shows over the whole surface, in no scroller
+        var bounds = sheet.Frame;
+        for (var parent = sheet.SkiaParent; parent is not null and not SkUiSurfaceOverlay; parent = parent.SkiaParent)
         {
-            if (ancestor is not ISkUiScrollHost { Scroller: var scroller } || SkUiDiagnostics.GetRootBounds(ancestor) is not { } port)
-                continue;
-            bounds = bounds.Offset(
-                scroller.X - Math.Clamp(scroller.X + bounds.Center.X - port.Center.X, 0, scroller.MaxX),
-                scroller.Y - Math.Clamp(scroller.Y + bounds.Center.Y - port.Center.Y, 0, scroller.MaxY));
+            if (parent is ISkUiScrollHost { Scroller: var scroller })
+            {
+                var offset = scroller.OffsetToCenter(bounds);
+                bounds = bounds.Offset(scroller.ScrollportLeft - offset.X, -offset.Y);
+            }
+            if (parent.SkiaParent is not null) // the root's own frame is its place in the native layout
+                bounds = bounds.Offset(parent.Frame.X, parent.Frame.Y);
         }
         return bounds;
     }

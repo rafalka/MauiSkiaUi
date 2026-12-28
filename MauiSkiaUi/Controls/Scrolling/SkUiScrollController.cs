@@ -387,6 +387,19 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
     public bool Vertical => Orientation is ScrollOrientation.Vertical or ScrollOrientation.Both;
     public double MaxX => Horizontal ? Math.Max(0, Extent.Width - Viewport.Width) : 0;
     public double MaxY => Vertical ? Math.Max(0, Extent.Height - Viewport.Height) : 0;
+
+    /// <summary>
+    /// The offset that puts <paramref name="content"/> (in the scrolled content's coordinates) in the middle of the viewport, as near as
+    /// the content scrolls without the room the soft keyboard adds at its end: the same wherever it is scrolled now.
+    /// </summary>
+    public Point OffsetToCenter(Rect content)
+    {
+        var keyboard = Cover.Bottom - DrawnCover.Bottom;
+        return new Point(
+            Math.Clamp(content.Center.X - Viewport.Width / 2, 0, MaxX),
+            Math.Clamp(content.Center.Y - Viewport.Height / 2, 0, Vertical ? Math.Max(0, Extent.Height - keyboard - Viewport.Height) : 0));
+    }
+
     public bool IsMotionRunning => _motion is not null;
 
     /// <summary>Scroll bar visibility per axis (MAUI's <c>HorizontalScrollBarVisibility</c> / <c>VerticalScrollBarVisibility</c>).</summary>
