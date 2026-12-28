@@ -29,6 +29,11 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 - **Virtual stacks:** a list with `VirtualScrollMode="Loop"` no longer crashes (`IndexOutOfRangeException`) when the `FlowDirection` of a horizontal one changes while it shows, when it is scrolled to the far end of its strip at once, or while it scrolls with a large `ReleaseFactor`. Item views released as the strip moves back also leave what is drawn in the same frame.
 - **Picker tokens:** the tokens of `SkUiPicker` and `SkUiCorePicker` are laid out again when the font size, another font property or `FlowDirection` changes while they show. Before, the chips kept their old size and side, and cut their text.
 - **Native views in the accessibility tree (Android 9 and earlier):** the native view of a `SkUiMauiContentView` is in the tree that screen readers and UI tests (UiAutomator) read, in its place among the drawn controls. Before, only the drawn controls were there.
+- **Native views in drawn content with TalkBack (Android):**
+  - What a native border or layout in a `SkUiMauiContentView` holds is read, in its place, with its labels. Before, TalkBack passed over all of it, so a page of only such views could not be entered, and UI tests that leave out unimportant views did not see it.
+  - Swiping goes from a drawn element in a `SkUiScrollView` to the native view after it. Before, it scrolled past it.
+  - While a screen reader runs, native views stay live as a drawn list scrolls (as with `ScrollMode="Live"`), because the reader loses its place on a hidden one.
+- **Drawn lists with TalkBack (Android):** swiping past the last element that shows scrolls the list and goes on to the next one. Before, TalkBack was not told that the list had scrolled: it stayed where it was for one more swipe, or left the list with the rest unread.
 - **Native views under a sheet (Android):** the soft keyboard goes away when a sheet, dialog or panel covers the focused native text field of a `SkUiMauiContentView`. Before, the field lost focus and the keyboard stayed.
 - **`RotationX` and `RotationY` together:** a view with both set turns in space as MAUI's native views do. Before, it only got narrower and lower. A custom `SkUiCarouselEffect` that sets both is drawn the same way. A turn about one axis is unchanged.
 - **VoiceOver on the Mac (Mac Catalyst):**

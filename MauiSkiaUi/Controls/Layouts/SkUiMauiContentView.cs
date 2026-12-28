@@ -180,9 +180,16 @@ public partial class SkUiMauiContentView : SkUiView
 
     /// <summary>
     /// Whether a snapshot should stand in for the native view: a drawn overlay covers it, an ancestor animates, or one scrolls in snapshot
-    /// mode.
+    /// mode (unless a screen reader needs the view: <see cref="StaysLiveForReader"/>).
     /// </summary>
-    private bool WantsSnapshot => _covered || AnimatingAncestors > 0 || (_movingScrollers > 0 && UsesSnapshotWhileScrolling);
+    private bool WantsSnapshot => _covered || AnimatingAncestors > 0 || (_movingScrollers > 0 && UsesSnapshotWhileScrolling && !StaysLiveForReader);
+
+    /// <summary>
+    /// Whether the native view stays live while an ancestor scrolls because a screen reader runs: Android takes the reader's focus off a view
+    /// that is hidden, and TalkBack, which scrolls to go on past the last control that shows, then lost its place and left the scroller. Not
+    /// on Windows, where Narrator has not been checked.
+    /// </summary>
+    private static bool StaysLiveForReader => !OperatingSystem.IsWindows() && SkUiScreenReader.IsRunning;
 
     /// <summary>Whether a drawn overlay covers part of this view, which is frozen meanwhile (<see cref="SetCovered"/>).</summary>
     internal bool IsCovered => _covered;

@@ -965,7 +965,12 @@ public sealed class SkUiViewHandler : ViewHandler<SkUiView, PlatformView>
             ? handler._renderer?.TouchOverlayDips(touch, target) ?? SkUiNativeGestureState.None
             : SkUiNativeGestureState.None);
 #else
-        _container?.AddOverlay(child, touch => _renderer?.TouchOverlayDips(touch, owner) ?? SkUiNativeGestureState.None);
+        Func<SkUiTouchEvent, SkUiNativeGestureState> overlayTouch = touch => _renderer?.TouchOverlayDips(touch, owner) ?? SkUiNativeGestureState.None;
+#if ANDROID
+        _container?.AddOverlay(child, owner, overlayTouch);
+#else
+        _container?.AddOverlay(child, overlayTouch);
+#endif
 #endif
     }
 
@@ -1745,10 +1750,26 @@ internal sealed class SkUiOverlayContainer : Android.Widget.FrameLayout
     /// <summary>Whether native views are hosted here.</summary>
     internal bool HasOverlays => _overlays.Count > 0;
 
-    public void AddOverlay(Android.Views.View child, Func<SkUiTouchEvent, SkUiNativeGestureState> overlayTouch)
+    /// <summary>The view that clips <paramref name="owner"/>'s native view, while it is hosted here.</summary>
+    internal SkUiOverlayClip? FindOverlayClip(SkUiMauiContentView owner)
+    {
+        foreach (var clip in _overlays.Values)
+            if (ReferenceEquals(clip.Owner, owner))
+                return clip;
+        return null;
+    }
+
+    /// <summary>Takes back the reading stops marked in the hosted views.</summary>
+    internal void ClearReadingStops()
+    {
+        foreach (var clip in _overlays.Values)
+            clip.ReadingStops.Clear();
+    }
+
+    public void AddOverlay(Android.Views.View child, SkUiMauiContentView owner, Func<SkUiTouchEvent, SkUiNativeGestureState> overlayTouch)
     {
         if (_overlays.ContainsKey(child)) return;
-        var clip = new SkUiOverlayClip(Context!) { OverlayTouch = overlayTouch };
+        var clip = new SkUiOverlayClip(Context!) { Owner = owner, OverlayTouch = overlayTouch };
         clip.AddView(child);
         _overlays[child] = clip;
         AddView(clip);
@@ -1757,6 +1778,7 @@ internal sealed class SkUiOverlayContainer : Android.Widget.FrameLayout
     public void RemoveOverlay(Android.Views.View child)
     {
         if (!_overlays.Remove(child, out var clip)) return;
+        clip.ReadingStops.Clear();
         clip.RemoveView(child);
         RemoveView(clip);
     }
@@ -1844,6 +1866,7 @@ internal sealed class SkUiOverlayContainer : Android.Widget.FrameLayout
 /// scrolling parent it also watches the overlay's touches (<see cref="OnInterceptTouchEvent"/>): they are offered to
 /// the drawn ancestors' continuous gestures, and once one claims the drag (e.g. a drawn scroller), the native control
 /// gets ACTION_CANCEL and the rest of the drag goes to the drawn tree.
+/// It is also the overlay's place in the accessibility tree (<see cref="SkUiAccessibilityHelper.PlaceHostedNode"/>).
 /// </summary>
 internal sealed class SkUiOverlayClip : Android.Views.ViewGroup
 {
@@ -1851,7 +1874,40 @@ internal sealed class SkUiOverlayClip : Android.Views.ViewGroup
     private int _pointerId = -1;
     private long _pointer;
 
-    public SkUiOverlayClip(Android.Content.Context context) : base(context) => SetClipChildren(true);
+    public SkUiOverlayClip(Android.Content.Context context) : base(context)
+    {
+        SetClipChildren(true);
+        // Else Android gives accessibility services no node for it.
+        ImportantForAccessibility = Android.Views.ImportantForAccessibility.Yes;
+    }
+
+    /// <summary>The drawn node that hosts the overlay.</summary>
+    internal SkUiMauiContentView? Owner { get; init; }
+
+    /// <summary>What a screen reader stops at in the overlay.</summary>
+    internal SkUiHostedReadingStops ReadingStops => field ??= new SkUiHostedReadingStops(this);
+
+    /// <summary>Android tells a view's parents what changed in it, while an accessibility service runs.</summary>
+    public override void NotifySubtreeAccessibilityStateChanged(Android.Views.View? child, Android.Views.View? source, Android.Views.Accessibility.ContentChangeTypes changeType)
+    {
+        base.NotifySubtreeAccessibilityStateChanged(child!, source!, changeType);
+        (Parent as SkUiOverlayContainer)?.Accessibility?.OnHostedViewChanged(this);
+    }
+
+    /// <summary>A live region's change comes as an event instead.</summary>
+    public override bool RequestSendAccessibilityEvent(Android.Views.View? child, Android.Views.Accessibility.AccessibilityEvent? e)
+    {
+        if (e?.EventType == Android.Views.Accessibility.EventTypes.WindowContentChanged)
+            (Parent as SkUiOverlayContainer)?.Accessibility?.OnHostedViewChanged(this);
+        return base.RequestSendAccessibilityEvent(child, e);
+    }
+
+    public override void OnInitializeAccessibilityNodeInfo(Android.Views.Accessibility.AccessibilityNodeInfo? info)
+    {
+        base.OnInitializeAccessibilityNodeInfo(info);
+        if (info is not null)
+            (Parent as SkUiOverlayContainer)?.Accessibility?.PlaceHostedNode(this, info);
+    }
 
     /// <summary>Delivers a pointer (surface DIPs) to the drawn tree; returns the drawn state of that pointer.</summary>
     internal Func<SkUiTouchEvent, SkUiNativeGestureState>? OverlayTouch { get; set; }

@@ -64,6 +64,9 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
             _root.SemanticFocusRequested = null;
         if (ReferenceEquals(_root.SemanticFocusAsked?.Target, this))
             _root.SemanticFocusAsked = null;
+        _hasReader = _hasOldReader = false;
+        ClearReadingStops();
+        _scrollReports.Clear();
         _owner?.Detach();
         _owner = null;
         _frequentReported.Clear();
@@ -131,6 +134,64 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
     }
 
     /// <summary>
+    /// How often a scroll that a reader asked for is reported (Android's own views: 100 ms), and how long it is followed at most.
+    /// </summary>
+    private const int ScrollReportMs = 100, FirstScrollReportMs = 30, ScrollLimitMs = 2000;
+
+    /// <summary>The scroll being reported (<see cref="ReportScrolled"/>), in pixels, filled in by <see cref="OnPopulateEventForVirtualView"/>.</summary>
+    private (int X, int Y, int MaxX, int MaxY, int DeltaX, int DeltaY)? _scrollEvent;
+
+    /// <summary>
+    /// A scroller a reader scrolled is reported as Android's own ScrollView reports it: as soon as it moves, on its way, and once it is there.
+    /// TalkBack scrolls to go on past the last element that shows and waits for this event to look for the next one. Without it, or when it
+    /// comes too late, it takes the scroll for failed: it stays where it is for one more swipe, or leaves the scroller.
+    /// </summary>
+    private void ReportScrolled(int id, SkUiScrollController scroller, double startX, double startY)
+    {
+        // One report per scroller: another action while it moves only makes the running one go on longer.
+        var isReporting = _scrollReports.ContainsKey(scroller);
+        _scrollReports[scroller] = System.Environment.TickCount64;
+        if (!isReporting)
+            ReportScroll(id, scroller, startX, startY, FirstScrollReportMs);
+    }
+
+    /// <summary>The scrollers whose scroll is being reported, with the time of the reader's last action.</summary>
+    private readonly Dictionary<SkUiScrollController, long> _scrollReports = [];
+
+    private void ReportScroll(int id, SkUiScrollController scroller, double lastX, double lastY, int delay) =>
+        _host.PostDelayed(() =>
+        {
+            if (_owner is null || !_scrollReports.TryGetValue(scroller, out var started))
+            {
+                _scrollReports.Remove(scroller);
+                return;
+            }
+            var isMoving = scroller.IsMoving && System.Environment.TickCount64 - started < ScrollLimitMs;
+            var (x, y) = (scroller.X, scroller.Y);
+            var (deltaX, deltaY) = (Pixels(x - lastX), Pixels(y - lastY));
+            var hasMoved = deltaX != 0 || deltaY != 0;
+            if (hasMoved)
+            {
+                _scrollEvent = (Pixels(x), Pixels(y), Pixels(scroller.MaxX), Pixels(scroller.MaxY), deltaX, deltaY);
+                try
+                {
+                    SendEventForVirtualView(id, (int)EventTypes.ViewScrolled);
+                }
+                finally
+                {
+                    _scrollEvent = null;
+                }
+                (lastX, lastY) = (x, y);
+            }
+            if (isMoving)
+                ReportScroll(id, scroller, lastX, lastY, hasMoved ? ScrollReportMs : FirstScrollReportMs);
+            else
+                _scrollReports.Remove(scroller);
+        }, delay);
+
+    private int Pixels(double dips) => (int)Math.Round(dips * Density);
+
+    /// <summary>
     /// Readers that target this API or later are taken to know <c>ScreenReaderFocusable</c>. It came with Android 9 (28), but Samsung's reader on
     /// Android 10 targets 29 and does not ask for it. A reader that does know it treats focusable the same, so counting one too many is harmless.
     /// </summary>
@@ -138,24 +199,33 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
 
     /// <summary>
     /// Whether the running screen reader may not know <c>ScreenReaderFocusable</c> (Samsung's TalkBack 5.1 on Android 10): it stops at what is
-    /// focusable. Asked for each host node (<see cref="FindOldReader"/>).
+    /// focusable. Asked for each host node (<see cref="FindReader"/>).
     /// </summary>
     private bool _hasOldReader;
+
+    /// <summary>Whether a screen reader runs (a spoken-feedback service that can explore by touch), asked with <see cref="_hasOldReader"/>.</summary>
+    private bool _hasReader;
 
     /// <summary><c>AccessibilityServiceInfo.CAPABILITY_CAN_REQUEST_TOUCH_EXPLORATION</c>.</summary>
     private const int CanExploreByTouch = 2;
 
     /// <summary>Asks which screen reader runs: a reader that starts reads the host's node first, so it is asked again for each one.</summary>
-    private void FindOldReader()
+    internal void FindReader()
     {
+        _hasReader = SkUiScreenReader.Override ?? false;
         _hasOldReader = false;
+        if (SkUiScreenReader.Override is not null)
+            return;
         if (Manager?.GetEnabledAccessibilityServiceList(Android.AccessibilityServices.FeedbackFlags.Spoken) is not { } services)
             return;
         // By what the service declares: whether touch exploration is on reaches the app later than a reader's first look at it.
         foreach (var service in services)
-            if (((int)service.Capabilities & CanExploreByTouch) != 0
-                && service.ResolveInfo?.ServiceInfo?.ApplicationInfo is { } app && (int)app.TargetSdkVersion < KnowsReadingStopsSdk)
-                _hasOldReader = true;
+            if (((int)service.Capabilities & CanExploreByTouch) != 0)
+            {
+                _hasReader = true;
+                if (service.ResolveInfo?.ServiceInfo?.ApplicationInfo is { } app && (int)app.TargetSdkVersion < KnowsReadingStopsSdk)
+                    _hasOldReader = true;
+            }
     }
 
     /// <summary>
@@ -404,7 +474,7 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
         ApplyRootAutomationId(info);
         if (Tree is not { } tree)
             return info;
-        FindOldReader();
+        FindReader();
         if (_hasOldReader)
         {
             // The container is focusable for the keyboard, which an old reader takes for a stop when nothing in it is one (an image without a
@@ -414,7 +484,7 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
         }
         // The container may have listed hosted views as its own children: each goes where the tree has it instead.
         foreach (var node in tree.Flatten())
-            if (node.IsNative && NativeView(node) is { } native)
+            if (node.IsNative && HostedView(node) is { } native)
                 info.RemoveChild(native);
         foreach (var node in tree.Root.Children)
             AddChild(info, node);
@@ -445,18 +515,112 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
     private string? ResourceId(string automationId) =>
         _host.Context?.PackageName is { } package ? $"{package}:id/{automationId}" : null;
 
-    /// <summary>Adds <paramref name="child"/> to <paramref name="info"/>: a virtual view, or the hosted native view.</summary>
+    /// <summary>Adds <paramref name="child"/> to <paramref name="info"/>: a virtual view, or the view that holds the hosted native one.</summary>
     private void AddChild(AccessibilityNodeInfoCompat info, SkUiSemanticsNode child)
     {
         if (!child.IsNative)
             info.AddChild(_host, child.Id);
-        else if (NativeView(child) is { } native)
+        else if (HostedView(child) is { } native)
             info.AddChild(native);
     }
 
-    /// <summary>The native view a hosted-content element stands for (read by Android itself).</summary>
-    private static AView? NativeView(SkUiSemanticsNode node) =>
-        (node.Source as SkUiMauiContentView)?.Content?.Handler?.PlatformView as AView;
+    /// <summary>
+    /// What is listed for a hosted native view: the view that clips it, which Android reads itself, with the views a service can reach in it.
+    /// Not the hosted view: Android gives no node for one that is not important for accessibility (a border, a layout), and all it holds would
+    /// be out of reach.
+    /// </summary>
+    private AView? HostedView(SkUiSemanticsNode node) =>
+        node.Source is SkUiMauiContentView hosted ? (_host as SkUiOverlayContainer)?.FindOverlayClip(hosted) : null;
+
+    /// <summary>
+    /// Fits the node of a hosted view's clip into the drawn tree: its parent is the element it is in, not the surface. TalkBack goes by the
+    /// parents: a view in a drawn scroller that says it is in none is past the scroller's end, so TalkBack scrolled instead of going to it.
+    /// </summary>
+    internal void PlaceHostedNode(SkUiOverlayClip clip, AccessibilityNodeInfo info)
+    {
+        // A reader may come here first, before the surface's node: an event of a hosted view leads it to the view and on to its parents.
+        if (clip.Owner is not { } owner || Tree?.Find(owner) is not { } element)
+            return;
+        FindReader();
+        if (element.Parent is { Id: not SkUiSemanticsNode.RootId } parent)
+            info.SetParent(_host, parent.Id);
+        if (!_hasReader)
+        {
+            ClearReadingStops();
+            return;
+        }
+        // A direct child of a scroller is a stop when anything in it can be read: one stop for all the hosted view holds, with whatever is in
+        // its middle pressed by a double tap. The views in it are the stops, so for a reader the clip itself is not there (as Compose does).
+        info.VisibleToUser = false;
+        clip.ReadingStops.Mark();
+        _readerListener ??= new ReaderListener(this);
+    }
+
+    /// <summary>Hears that the reader stopped; there while hosted views may have marks.</summary>
+    private ReaderListener? _readerListener;
+
+    /// <summary>Something in a hosted view changed: its reading stops are looked at again while a reader runs.</summary>
+    internal void OnHostedViewChanged(SkUiOverlayClip clip)
+    {
+        if (!_hasReader)
+            return;
+        _readerListener ??= new ReaderListener(this);
+        clip.ReadingStops.UpdateLater(() => _hasReader && ReferenceEquals(clip.Parent, _host));
+    }
+
+    /// <summary>Takes back the reading stops marked in hosted views: no reader runs any more, or the surface goes.</summary>
+    internal void ClearReadingStops()
+    {
+        _readerListener?.Stop();
+        _readerListener = null;
+        (_host as SkUiOverlayContainer)?.ClearReadingStops();
+    }
+
+    private void OnReaderMayHaveStopped()
+    {
+        FindReader();
+        if (!_hasReader)
+            ClearReadingStops();
+    }
+
+    /// <summary>
+    /// Hears that a reader stopped, which asks for no node any more. The system holds it, so it holds the helper weakly: a surface that was
+    /// dropped without a disconnect is not kept.
+    /// </summary>
+    private sealed class ReaderListener : Java.Lang.Object, AccessibilityManager.IAccessibilityStateChangeListener, AccessibilityManager.ITouchExplorationStateChangeListener
+    {
+        private readonly WeakReference<SkUiAccessibilityHelper> _helper;
+        private AccessibilityManager? _manager;
+
+        public ReaderListener(SkUiAccessibilityHelper helper)
+        {
+            _helper = new WeakReference<SkUiAccessibilityHelper>(helper);
+            Manager?.AddAccessibilityStateChangeListener(this);
+            Manager?.AddTouchExplorationStateChangeListener(this);
+        }
+
+        // By the application: the system keeps the listener, which must not keep an activity.
+        private AccessibilityManager? Manager =>
+            SkUiAndroidServices.Get(ref _manager, Android.App.Application.Context, Android.Content.Context.AccessibilityService);
+
+        public void Stop()
+        {
+            Manager?.RemoveAccessibilityStateChangeListener(this);
+            Manager?.RemoveTouchExplorationStateChangeListener(this);
+        }
+
+        public void OnAccessibilityStateChanged(bool enabled) => Check();
+
+        public void OnTouchExplorationStateChanged(bool enabled) => Check();
+
+        private void Check()
+        {
+            if (_helper.TryGetTarget(out var helper))
+                helper.OnReaderMayHaveStopped();
+            else
+                Stop();
+        }
+    }
 
     /// <inheritdoc />
     protected override void OnPopulateNodeForVirtualView(int virtualViewId, AccessibilityNodeInfoCompat? node)
@@ -633,6 +797,13 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
             e.ContentChangeTypes = pane.Change;
             e.Text?.Add(new Java.Lang.String(pane.Title));
         }
+        if (_scrollEvent is { } scroll && e.EventType == EventTypes.ViewScrolled)
+        {
+            e.Scrollable = true;
+            (e.ScrollX, e.ScrollY, e.MaxScrollX, e.MaxScrollY) = (scroll.X, scroll.Y, scroll.MaxX, scroll.MaxY);
+            if (OperatingSystem.IsAndroidVersionAtLeast(28))
+                (e.ScrollDeltaX, e.ScrollDeltaY) = (scroll.DeltaX, scroll.DeltaY);
+        }
         // A slider's new value as a position: old TalkBacks read it as a percentage. A value text of its own is in the name instead.
         if (_valueEvent is { Value: null, Range: { } range } && e.EventType == EventTypes.ViewSelected)
         {
@@ -662,6 +833,8 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
         if (_owner is not { } owner || owner.Tree.Find(virtualViewId) is not { } element)
             return false;
         bool done;
+        var scroller = (element.Source as ISkUiScrollHost)?.Scroller;
+        var (startX, startY) = (scroller?.X ?? 0, scroller?.Y ?? 0);
         switch (action)
         {
             case AccessibilityNodeInfoCompat.ActionClick:
@@ -708,6 +881,9 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
         }
         if (!done)
             return false;
+        if (element.Role == SkUiSemanticsRole.ScrollView && scroller is not null
+            && action is AccessibilityNodeInfoCompat.ActionScrollForward or AccessibilityNodeInfoCompat.ActionScrollBackward)
+            ReportScrolled(virtualViewId, scroller, startX, startY);
         if (element.Role == SkUiSemanticsRole.Slider && virtualViewId == ReaderFocusId)
             _owner?.NoteStep(virtualViewId, System.Environment.TickCount64);
         InvalidateVirtualView(virtualViewId);
