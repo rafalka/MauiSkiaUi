@@ -64,6 +64,10 @@ internal sealed class SkUiSemanticsNode
     public SkUiSemanticsRange? Range;
     public bool IsEnabled = true;
     public SkUiSemanticsActions Actions;
+    /// <summary>Which of <see cref="Actions"/> go round to the other end (a looping carousel's step past its last item).</summary>
+    public SkUiSemanticsActions WrappingActions;
+    /// <summary>In a looping carousel, next to its last (or first) item, but from the other end (<see cref="IsListed"/>).</summary>
+    public bool IsPastWrap;
     public bool IsHorizontal;
     /// <summary>Whether a combo box's list is open; <c>null</c> when the element does not expand.</summary>
     public bool? IsExpanded;
@@ -111,11 +115,30 @@ internal sealed class SkUiSemanticsNode
     /// What Android's scroll forward / backward does on this element: a page of a scroller, a step of a range (as Android's
     /// ScrollView and SeekBar; a slider has it also at its end, where it is refused), <see cref="SkUiSemanticsActions.None"/> on
     /// any other element, which must not offer it. Steps without a range (a segmented control, a tab strip, a calendar) are not scrolling: a reader that reads past the last
-    /// visible part scrolls the nearest element around it that offers to, so such a group would keep it from the page's scroller.
+    /// visible part scrolls the nearest element around it that offers to, so such a group would keep it from the page's scroller. Nor is
+    /// going round (<see cref="WrappingActions"/>): it would never leave a looping carousel.
     /// </summary>
-    public SkUiSemanticsActions ScrollAction(bool forward) => EnabledActions & (Range is not null
+    public SkUiSemanticsActions ScrollAction(bool forward) => EnabledActions & ~WrappingActions & (Range is not null
         ? forward ? SkUiSemanticsActions.Increment : SkUiSemanticsActions.Decrement
         : forward ? SkUiSemanticsActions.ScrollForward : SkUiSemanticsActions.ScrollBackward);
+
+    /// <summary>
+    /// Whether TalkBack is told of the element as a child of its scroller while it is on <paramref name="focused"/>. Not of what is
+    /// <see cref="IsPastWrap"/>, which it would read on to and so go round, unless it is there or inside already (touched), to go on from it.
+    /// </summary>
+    public bool IsListed(SkUiSemanticsNode? focused) => !IsPastWrap || focused?.PastWrap?.Id == Id;
+
+    /// <summary>The element, or the one around it, that is <see cref="IsPastWrap"/>; <c>null</c>: none is.</summary>
+    public SkUiSemanticsNode? PastWrap
+    {
+        get
+        {
+            for (var node = this; node is not null; node = node.Parent)
+                if (node.IsPastWrap)
+                    return node;
+            return null;
+        }
+    }
 
     /// <summary>
     /// Whether a screen reader stops at the element itself: it has something to read, or named actions to offer. Not a scroller or
@@ -134,7 +157,7 @@ internal sealed class SkUiSemanticsNode
     public bool ContentEquals(SkUiSemanticsNode other) =>
         Id == other.Id && ReferenceEquals(Source, other.Source) && Bounds == other.Bounds && Role == other.Role && Label == other.Label
         && Hint == other.Hint && Value == other.Value && CheckState == other.CheckState && Range == other.Range && IsEnabled == other.IsEnabled
-        && Actions == other.Actions && IsHorizontal == other.IsHorizontal && IsExpanded == other.IsExpanded && TextField == other.TextField
+        && Actions == other.Actions && WrappingActions == other.WrappingActions && IsPastWrap == other.IsPastWrap && IsHorizontal == other.IsHorizontal && IsExpanded == other.IsExpanded && TextField == other.TextField
         && Pane == other.Pane && HeadingLevel == other.HeadingLevel
         && AutomationId == other.AutomationId && IsFocusable == other.IsFocusable && IsFocused == other.IsFocused && IsNative == other.IsNative
         && IsIdOnly == other.IsIdOnly && IsDescribed == other.IsDescribed && PartIndex == other.PartIndex && LiveRegion == other.LiveRegion && UpdatesFrequently == other.UpdatesFrequently
@@ -552,6 +575,9 @@ internal sealed class SkUiSemanticsTree
                 element.Label = element.Label is { } own ? own + ", " + string.Join(", ", merged) : string.Join(", ", merged);
             if (badge is not null && !ReferenceEquals(element, parent))
                 element.Label = Join(element.Label, badge);
+            if (!ReferenceEquals(element, parent) && node is ISkUiScrollHost { Scroller.Stepper: { } stepper })
+                foreach (var child in element.Children)
+                    child.IsPastWrap = child.Source is { } source && stepper.IsPastWrap(source);
             // Drawn parts (a clear button) after the control's children: they sit at its end side.
             if (parts is not null)
                 foreach (var part in parts)
@@ -671,6 +697,7 @@ internal sealed class SkUiSemanticsTree
                 Range = info.Range,
                 IsEnabled = info.IsEnabled,
                 Actions = info.Actions,
+                WrappingActions = info.WrappingActions,
                 IsHorizontal = info.IsHorizontal,
                 IsExpanded = info.IsExpanded,
                 CustomActions = info.HasCustomActions ? info.CustomActions!.ToArray() : null,

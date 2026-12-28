@@ -1,0 +1,349 @@
+using System.Collections.ObjectModel;
+using MauiSkiaUi.Core;
+using Xunit;
+
+namespace MauiSkiaUi.Tests;
+
+/// <summary>
+/// What the Android bridge tells TalkBack as it scrolls by itself to read on: which way there is more, where the element it was on went, and
+/// how far the scroller moved. Elements get their size from the carousel or a request, not from text (no fonts on Linux CI).
+/// </summary>
+public class ReaderScrollTests
+{
+    private const int Count = 4;
+
+    private const SkUiSemanticsActions BothWays = SkUiSemanticsActions.ScrollForward | SkUiSemanticsActions.ScrollBackward;
+
+    private sealed record Carousel(SkUiView Root, Func<int> Position, SkUiScrollController Scroller, ObservableCollection<string> Items, Action<Action> OnMoved);
+
+    private static Carousel Make(bool core, bool loop, bool rightToLeft = false, int count = Count, double peek = 0, int perPage = 1)
+    {
+        var items = new ObservableCollection<string>(Enumerable.Range(0, count).Select(static index => $"Card {index}"));
+        Carousel carousel;
+        if (core)
+        {
+            var view = new SkUiCoreCarouselView().SetLoop(loop).SetPeekAreaInsets(new Thickness(peek, 0)).SetItemsPerSnapPoint(perPage).SetItemsSource(items);
+            carousel = new Carousel(new SkUiCoreHost().SetContent(view), () => view.Position, ((ISkUiScrollHost)view.ScrollView).Scroller, items,
+                moved => view.PositionChanged += (_, _) => moved());
+        }
+        else
+        {
+            var view = new SkUiCarouselView { Loop = loop, PeekAreaInsets = new Thickness(peek, 0), ItemsPerSnapPoint = perPage, ItemsSource = items };
+            carousel = new Carousel(new SkUiContentView { Content = view }, () => view.Position, ((ISkUiScrollHost)view.ScrollView).Scroller, items,
+                moved => view.PositionChanged += (_, _) => moved());
+        }
+        if (rightToLeft)
+            carousel.Root.FlowDirection = FlowDirection.RightToLeft;
+        return carousel;
+    }
+
+    private static SkUiSemanticsNode ScrollerIn(SkUiSemanticsOwner owner) =>
+        Assert.Single(owner.Tree.Flatten(), static node => node.Role == SkUiSemanticsRole.ScrollView);
+
+    private double _time;
+
+    /// <summary>Scrolls as a reader that reads on from <paramref name="focused"/>, and waits until it is there.</summary>
+    private void ReadOn(SkUiTestSurface surface, SkUiSemanticsOwner owner, SkUiSemanticsNode focused, bool forward)
+    {
+        var scroller = ScrollerIn(owner);
+        Assert.True(owner.PerformReaderScroll(focused.Id, scroller.Id, forward));
+        Settle(surface);
+        owner.EndReaderScroll(scroller.Id);
+    }
+
+    private void Settle(SkUiTestSurface surface)
+    {
+        for (var until = _time + 1500; _time <= until; _time += 16)
+            surface.Frame(_time);
+    }
+
+    public static TheoryData<bool, bool, bool> Carousels()
+    {
+        var data = new TheoryData<bool, bool, bool>();
+        foreach (var core in new[] { false, true })
+            foreach (var loop in new[] { false, true })
+                foreach (var rightToLeft in new[] { false, true })
+                    data.Add(core, loop, rightToLeft);
+        return data;
+    }
+
+    [Theory]
+    [MemberData(nameof(Carousels))]
+    public void ReadingOnReadsEachCardOnceAndLeavesTheCarousel(bool core, bool loop, bool rightToLeft)
+    {
+        var carousel = Make(core, loop, rightToLeft);
+        using var surface = new SkUiTestSurface(carousel.Root, 300, 200);
+        surface.Frame(0);
+        var owner = new SkUiSemanticsOwner(carousel.Root);
+        // Towards larger offsets: the next card, right to left the previous one.
+        var (next, previous) = rightToLeft
+            ? (SkUiSemanticsActions.ScrollBackward, SkUiSemanticsActions.ScrollForward)
+            : (SkUiSemanticsActions.ScrollForward, SkUiSemanticsActions.ScrollBackward);
+
+        var read = new List<string?>();
+        while (read.Count <= Count)
+        {
+            var scroller = ScrollerIn(owner);
+            var card = Assert.Single(scroller.Children);
+            read.Add(card.Label);
+            // Going round stays possible: other readers scroll only when they are told to.
+            var offered = scroller.ScrollAction(forward: true) | scroller.ScrollAction(forward: false);
+            Assert.Equal(loop ? BothWays : offered, scroller.Actions & BothWays);
+            Assert.Equal(carousel.Position() > 0, (offered & previous) != 0);
+            if ((offered & next) == 0)
+                break;
+            ReadOn(surface, owner, card, forward: next == SkUiSemanticsActions.ScrollForward);
+        }
+        Assert.Equal(["Card 0", "Card 1", "Card 2", "Card 3"], read);
+    }
+
+    /// <summary>Reads on from <paramref name="from"/> as TalkBack does, card by card and scrolling where none is left, until it leaves the carousel.</summary>
+    private List<string?> ReadToTheEnd(SkUiTestSurface surface, SkUiSemanticsOwner owner, SkUiSemanticsNode from, bool forward, int limit)
+    {
+        var (focused, read) = (from, new List<string?> { from.Label });
+        while (read.Count < limit)
+        {
+            if (Next() is null)
+            {
+                if (ScrollerIn(owner).ScrollAction(forward) == SkUiSemanticsActions.None)
+                    break;
+                ReadOn(surface, owner, focused, forward);
+            }
+            if (Next() is not { } next)
+                break;
+            focused = next;
+            read.Add(next.Label);
+            SkUiSemantics.BringIntoView(next.Source!);
+            Settle(surface);
+        }
+        return read;
+
+        // Among the children the bridge lists, with a lost element at the end it went to.
+        SkUiSemanticsNode? Next()
+        {
+            var listed = ScrollerIn(owner).Children.Where(child => child.IsListed(owner.Tree.Find(focused.Id))).ToList();
+            var at = listed.FindIndex(child => child.Id == focused.Id);
+            if (at < 0)
+            {
+                Assert.Equal(forward, owner.ScrolledOutPlace(focused.Id)?.Before);
+                at = forward ? -1 : listed.Count;
+            }
+            return listed.ElementAtOrDefault(forward ? at + 1 : at - 1);
+        }
+    }
+
+    public static TheoryData<bool, int, double, int> CarouselsThatShowNeighbours()
+    {
+        var data = new TheoryData<bool, int, double, int>();
+        foreach (var core in new[] { false, true })
+        {
+            foreach (var count in new[] { 3, 4, 5 })
+                data.Add(core, count, 40, 1);
+            data.Add(core, 5, 0, 2); // the last page has room for the first card
+            data.Add(core, 5, 40, 2);
+        }
+        return data;
+    }
+
+    [Theory]
+    [MemberData(nameof(CarouselsThatShowNeighbours))]
+    public void ReadingOnDoesNotGoRoundOverANeighbourThatShows(bool core, int count, double peek, int perPage)
+    {
+        var carousel = Make(core, loop: true, count: count, peek: peek, perPage: perPage);
+        using var surface = new SkUiTestSurface(carousel.Root, 300, 200);
+        surface.Frame(0);
+        var owner = new SkUiSemanticsOwner(carousel.Root);
+        var cards = carousel.Items.ToList<string?>();
+        SkUiSemanticsNode Card(string? label) => ScrollerIn(owner).Children.First(child => child.Label == label && !child.IsPastWrap);
+
+        // The last card shows before the first one: not listed, unless the reader is on it (touched) and goes on from it.
+        if (peek > 0)
+        {
+            var neighbour = ScrollerIn(owner).Children[0];
+            Assert.Equal((cards[^1], true), (neighbour.Label, neighbour.IsPastWrap));
+            Assert.False(neighbour.IsListed(focused: null));
+            Assert.True(neighbour.IsListed(neighbour));
+        }
+
+        Assert.Equal([cards[0]], ReadToTheEnd(surface, owner, Card(cards[0]), forward: false, 3 * count));
+        Assert.Equal(cards, ReadToTheEnd(surface, owner, Card(cards[0]), forward: true, 3 * count));
+        Assert.Equal(cards.AsEnumerable().Reverse(), ReadToTheEnd(surface, owner, Card(cards[^1]), forward: false, 3 * count));
+    }
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    public void TheCardTheReaderWasOnKeepsItsPlaceInTheScroller(bool core, bool forward)
+    {
+        var carousel = Make(core, loop: true);
+        using var surface = new SkUiTestSurface(carousel.Root, 300, 200);
+        surface.Frame(0);
+        var owner = new SkUiSemanticsOwner(carousel.Root);
+        Assert.True(owner.Perform(ScrollerIn(owner).Id, SkUiSemanticsActions.ScrollForward)); // a card on both sides
+        Settle(surface);
+        var scroller = ScrollerIn(owner);
+        var card = Assert.Single(scroller.Children);
+
+        ReadOn(surface, owner, card, forward);
+
+        Assert.Null(owner.Tree.Find(card.Id)); // a whole card further
+        Assert.Equal((scroller.Id, forward), owner.ScrolledOutPlace(card.Id));
+        var shown = Assert.Single(ScrollerIn(owner).Children);
+        Assert.Null(owner.ScrolledOutPlace(shown.Id)); // the reader went on to the card that shows
+
+        // Not gone on yet: turning back brings it back, and on the way it is on the other side.
+        ReadOn(surface, owner, card, !forward);
+        Assert.NotNull(owner.Tree.Find(card.Id));
+        Assert.Null(owner.ScrolledOutPlace(card.Id));
+        ReadOn(surface, owner, card, forward);
+        Assert.True(owner.PerformReaderScroll(card.Id, scroller.Id, !forward));
+        Assert.Equal((scroller.Id, !forward), owner.ScrolledOutPlace(card.Id));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ARefusedScrollLeavesThePlaceToTheOneOnItsWay(bool core)
+    {
+        var carousel = Make(core, loop: false, count: 2);
+        using var surface = new SkUiTestSurface(carousel.Root, 300, 200);
+        surface.Frame(0);
+        var owner = new SkUiSemanticsOwner(carousel.Root);
+        var scroller = ScrollerIn(owner);
+        var card = Assert.Single(scroller.Children);
+
+        Assert.True(owner.PerformReaderScroll(card.Id, scroller.Id, forward: true));
+        surface.Frame(_time += 16);
+        Assert.NotNull(owner.Tree.Find(card.Id)); // still on its way out
+        Assert.False(owner.PerformReaderScroll(card.Id, scroller.Id, forward: true)); // the last card is where it goes already
+        Settle(surface);
+
+        Assert.Null(owner.Tree.Find(card.Id));
+        Assert.Equal((scroller.Id, true), owner.ScrolledOutPlace(card.Id));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ACardFromTheOtherEndIsListedWhileTheReaderIsOnOrInIt(bool core)
+    {
+        // The last page is the last card and, in the room it leaves, the first one.
+        var carousel = Make(core, loop: true, count: 5, perPage: 2);
+        using var surface = new SkUiTestSurface(carousel.Root, 300, 200);
+        surface.Frame(0);
+        var owner = new SkUiSemanticsOwner(carousel.Root);
+        Assert.True(owner.Perform(ScrollerIn(owner).Id, SkUiSemanticsActions.ScrollBackward));
+        Settle(surface);
+        var cards = ScrollerIn(owner).Children;
+        Assert.Equal([("Card 4", false), ("Card 0", true)], cards.Select(static card => (card.Label, card.IsPastWrap)));
+        var (last, first) = (cards[0], cards[1]);
+
+        Assert.False(first.IsListed(last));
+        Assert.True(first.IsListed(first));
+        Assert.True(first.IsListed(new SkUiSemanticsNode { Id = SkUiSemanticsTree.NewId(), Parent = first })); // a button in the card
+        Assert.Same(first, first.PastWrap);
+        Assert.Null(last.PastWrap);
+
+        Assert.Equal(["Card 0"], ReadToTheEnd(surface, owner, first, forward: true, 15));
+        Assert.Equal(["Card 0", "Card 4", "Card 3", "Card 2", "Card 1", "Card 0"], ReadToTheEnd(surface, owner, first, forward: false, 15));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ReadingOnGoesOnWhenAHandlerChangesTheItems(bool core)
+    {
+        var carousel = Make(core, loop: true);
+        var changes = 0;
+        carousel.OnMoved(() =>
+        {
+            if (++changes == 1)
+                carousel.Items.Insert(0, "New first");
+            else if (changes == 2)
+                carousel.Items.Add("New last");
+        });
+        using var surface = new SkUiTestSurface(carousel.Root, 300, 200);
+        surface.Frame(0);
+        var owner = new SkUiSemanticsOwner(carousel.Root);
+        var read = new List<string?>();
+        while (read.Count < 10)
+        {
+            var scroller = ScrollerIn(owner);
+            var card = Assert.Single(scroller.Children);
+            read.Add(card.Label);
+            if (scroller.ScrollAction(forward: true) == SkUiSemanticsActions.None)
+                break;
+            ReadOn(surface, owner, card, forward: true);
+        }
+        Assert.Equal(["Card 0", "Card 1", "Card 2", "Card 3", "New last"], read);
+    }
+
+    [Fact]
+    public void AnElementHasNoPlaceWhileItShowsOrWhenAnotherScrollerTookItAway()
+    {
+        var content = new SkUiVerticalStackLayout();
+        for (var index = 0; index < 6; index++)
+            content.Children.Add(new SkUiLabel { Text = $"Row {index}", HeightRequest = 100 });
+        var button = new SkUiButton { Text = "Below", HeightRequest = 40 };
+        var root = new SkUiVerticalStackLayout { Children = { new SkUiScrollView { Content = content, HeightRequest = 200 }, button } };
+        using var surface = new SkUiTestSurface(root, 300, 400);
+        surface.Frame(0);
+        var owner = new SkUiSemanticsOwner(root);
+        var (first, second) = (ScrollerIn(owner).Children[0], ScrollerIn(owner).Children[1]);
+
+        // A page is 160 of 200: the second row still shows, the first does not.
+        ReadOn(surface, owner, second, forward: true);
+        Assert.NotNull(owner.Tree.Find(second.Id));
+        Assert.Null(owner.ScrolledOutPlace(second.Id));
+        Assert.Null(owner.Tree.Find(first.Id));
+        Assert.Null(owner.ScrolledOutPlace(first.Id)); // the reader was not on it
+
+        // It still showed when the reader's scroll was over: a drag took it away, to the side the note knows nothing of.
+        var scroller = Assert.IsAssignableFrom<ISkUiScrollHost>(ScrollerIn(owner).Source).Scroller;
+        _ = scroller.ScrollToAsync(0, 400, animated: false);
+        Settle(surface);
+        Assert.Null(owner.Tree.Find(second.Id));
+        Assert.Null(owner.ScrolledOutPlace(second.Id));
+
+        // Not in the scroller at all, and gone for another reason.
+        var below = Assert.Single(owner.Tree.Flatten(), static node => node.Label == "Below");
+        ReadOn(surface, owner, below, forward: false);
+        root.Children.Remove(button);
+        surface.Frame(_time);
+        Assert.Null(owner.Tree.Find(below.Id));
+        Assert.Null(owner.ScrolledOutPlace(below.Id));
+    }
+
+    [Fact]
+    public void ReachingTheLastCardOfALoopIsAChangeOfTheScroller()
+    {
+        // The bridge reports it, or a reader keeps the actions it read before.
+        SkUiSemanticsNode Node(SkUiSemanticsActions wrapping) =>
+            new() { Id = 1, Role = SkUiSemanticsRole.ScrollView, Actions = BothWays, WrappingActions = wrapping };
+        Assert.True(Node(SkUiSemanticsActions.None).ContentEquals(Node(SkUiSemanticsActions.None)));
+        Assert.False(Node(SkUiSemanticsActions.None).ContentEquals(Node(SkUiSemanticsActions.ScrollForward)));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AStepAcrossTheMoveBackToTheMiddleIsOneCardLong(bool core)
+    {
+        var carousel = Make(core, loop: true);
+        using var surface = new SkUiTestSurface(carousel.Root, 300, 200);
+        surface.Frame(0);
+        var owner = new SkUiSemanticsOwner(carousel.Root);
+        var jumped = false;
+        for (var step = 0; step < 40; step++)
+        {
+            var (offset, travelled) = (carousel.Scroller.X, carousel.Scroller.Travelled);
+            Assert.True(owner.Perform(ScrollerIn(owner).Id, SkUiSemanticsActions.ScrollForward)); // round and round, as only other readers do
+            Settle(surface);
+            jumped |= carousel.Scroller.X < offset;
+            Assert.Equal(300, carousel.Scroller.Travelled.X - travelled.X, 0.5);
+        }
+        Assert.True(jumped);
+    }
+}

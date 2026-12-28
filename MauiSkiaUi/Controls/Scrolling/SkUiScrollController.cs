@@ -72,6 +72,18 @@ internal interface ISkUiScrollStepper
     /// <summary>Whether a step towards larger offsets (<paramref name="forward"/>) or smaller ones can move.</summary>
     bool CanStep(bool forward);
 
+    /// <summary>
+    /// Whether the step from here goes round from one end to the other (a looping carousel's last item to its first), not to something new:
+    /// a reader that scrolls by itself to read on would go round without an end.
+    /// </summary>
+    bool WrapsAround(bool forward) => false;
+
+    /// <summary>
+    /// Whether <paramref name="node"/>, inside the scroller, shows from beyond the end that <see cref="WrapsAround"/> goes past (a looping
+    /// carousel's first item next to its last, in the peek area): a reader that went on to it would go round, too.
+    /// </summary>
+    bool IsPastWrap(ISkUiRenderable node) => false;
+
     /// <summary>Steps towards larger offsets (<paramref name="forward"/>) or smaller ones, a line or a page; returns whether it moved.</summary>
     bool Step(bool forward, bool page);
 
@@ -533,6 +545,14 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
             invalidate(SkUiRenderDirty.Props);
     }
 
+    private Point _corrected;
+
+    /// <summary>
+    /// The offset without the layout's corrections (<see cref="CorrectOffset"/>): the difference between two is how far what shows has moved,
+    /// also when a looping strip went back to its middle in between.
+    /// </summary>
+    public Point Travelled => new(X - _corrected.X, Y - _corrected.Y);
+
     /// <summary>
     /// Moves the offset by a layout correction without showing a scroll (scroll anchoring): content before the viewport
     /// changed size by (<paramref name="dx"/>, <paramref name="dy"/>), so what the viewport shows stays in place. The extent
@@ -549,6 +569,7 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
         Extent = new Size(Math.Max(0, Extent.Width + dx), Math.Max(0, Extent.Height + dy));
         X += dx;
         Y += dy;
+        _corrected = new Point(_corrected.X + dx, _corrected.Y + dy);
         // The drag's origin moves too: a single-step snap goes one snap point from where the drag started in the content.
         _dragOrigin = new Point(_dragOrigin.X + dx, _dragOrigin.Y + dy);
         if (_wheelOrigin is { } wheelOrigin)

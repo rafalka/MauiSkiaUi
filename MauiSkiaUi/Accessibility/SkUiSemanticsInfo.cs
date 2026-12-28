@@ -185,6 +185,9 @@ public sealed class SkUiSemanticsInfo
     /// <summary>The element is a pane (an open sheet's panel): a container read by its title when it appears; <c>null</c>: not one.</summary>
     internal SkUiSemanticsPane? Pane;
 
+    /// <summary>Which of <see cref="Actions"/> go round to the other end (<see cref="ISkUiScrollStepper.WrapsAround"/>).</summary>
+    internal SkUiSemanticsActions WrappingActions;
+
     internal string? Description;
 
     /// <summary>The node's badge as screen readers hear it (<see cref="SkUiBadge"/>), read after its name; <c>null</c>: none.</summary>
@@ -244,7 +247,7 @@ public sealed class SkUiSemanticsInfo
         CheckState = null;
         Range = null;
         IsEnabled = true;
-        Actions = SkUiSemanticsActions.None;
+        Actions = WrappingActions = SkUiSemanticsActions.None;
         IsHorizontal = false;
         IsExpanded = null;
         TextField = null;

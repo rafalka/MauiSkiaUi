@@ -349,6 +349,63 @@ internal sealed class SkUiSemanticsOwner
         return true;
     }
 
+    /// <summary>Where the reader was when it last scrolled: its element, the scroller around it and the way it went.</summary>
+    private (int Id, int Scroller, bool Forward)? _readerScroll;
+
+    /// <summary>
+    /// The reader, on element <paramref name="focused"/>, scrolls <paramref name="scroller"/>; returns whether it does. Refused, the note of
+    /// the scroll before stays: that one may still be on its way.
+    /// </summary>
+    public bool PerformReaderScroll(int focused, int scroller, bool forward)
+    {
+        if (Tree.Find(scroller) is not { } element)
+            return false;
+        var before = _readerScroll;
+        NoteReaderScroll(focused, scroller, forward); // before it scrolls: one that does not animate is there at once
+        if (Perform(scroller, element.ScrollAction(forward)))
+            return true;
+        _readerScroll = before;
+        return false;
+    }
+
+    /// <summary>The reader, on element <paramref name="focused"/>, scrolls <paramref name="scroller"/> (<see cref="ScrolledOutPlace"/>).</summary>
+    private void NoteReaderScroll(int focused, int scroller, bool forward)
+    {
+        // Still on the element the last scroll took away: it is on the other side when the reader turns back.
+        if (ScrolledOutPlace(focused)?.Scroller == scroller)
+        {
+            _readerScroll = (focused, scroller, forward);
+            return;
+        }
+        for (var node = Tree.Find(focused)?.Parent; node is not null; node = node.Parent)
+            if (node.Id == scroller)
+            {
+                _readerScroll = (focused, scroller, forward);
+                return;
+            }
+    }
+
+    /// <summary>
+    /// The reader's scroll of <paramref name="scroller"/> is over: an element that still shows was not taken away by it, and
+    /// what takes it away later (a drag) may do so on the other side.
+    /// </summary>
+    public void EndReaderScroll(int scroller)
+    {
+        if (_readerScroll is { } scroll && scroll.Scroller == scroller && Tree.Find(scroll.Id) is not null)
+            _readerScroll = null;
+    }
+
+    /// <summary>
+    /// Where the element the reader is on (<paramref name="focused"/>) was, when the reader's own scroll took it out of view and so out of the
+    /// tree: the scroller, and whether before all that shows in it now or after; <c>null</c>: it is still there, or was not lost that way.
+    /// TalkBack looks for the next element from the one it is on, within the scroller. Android's own scrollers keep what is scrolled out in
+    /// their tree; without its place here (a carousel scrolls by whole cards) TalkBack finds nothing and leaves for the top of the window.
+    /// </summary>
+    public (int Scroller, bool Before)? ScrolledOutPlace(int focused) =>
+        _readerScroll is { } scroll && scroll.Id == focused && Tree.Find(focused) is null && Tree.Find(scroll.Scroller) is not null
+            ? (scroll.Scroller, scroll.Forward)
+            : null;
+
     /// <summary>
     /// The screen reader's escape (VoiceOver's two-finger scrub) from element <paramref name="id"/> (<c>null</c>: the surface or a
     /// native view in it): the element or the nearest ancestor that can be dismissed (<see cref="SkUiSemanticsActions.Dismiss"/>: a pane
@@ -616,6 +673,10 @@ internal static class SkUiSemantics
                 info.Actions |= SkUiSemanticsActions.ScrollForward;
             if (stepper.CanStep(forward: false))
                 info.Actions |= SkUiSemanticsActions.ScrollBackward;
+            if (stepper.WrapsAround(forward: true))
+                info.WrappingActions |= SkUiSemanticsActions.ScrollForward;
+            if (stepper.WrapsAround(forward: false))
+                info.WrappingActions |= SkUiSemanticsActions.ScrollBackward;
             return;
         }
         // The axis the page actions move (ScrollPage), so an advertised action always scrolls.
