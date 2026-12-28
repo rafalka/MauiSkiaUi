@@ -108,11 +108,16 @@ public partial class SkUiView
             if (ModalPaneList is not { } panes)
                 return null;
             for (var index = panes.Count - 1; index >= 0; index--)
-                if (panes[index] is not ISkUiSheetPane { SheetController.IsOpenOrOpening: false }) // closing, or closed and about to leave the list
+                if (!IsLeaving(panes[index]))
                     return panes[index];
             return null;
         }
     }
+
+    /// <summary>Whether <paramref name="node"/> is a modal pane of this surface root on its way out: a sheet closing, or closed and about to leave the panes.</summary>
+    internal bool IsLeavingPane(ISkUiRenderable node) => IsLeaving(node) && ModalPaneList?.Contains(node) == true;
+
+    private static bool IsLeaving(ISkUiRenderable pane) => pane is ISkUiSheetPane { SheetController.IsOpenOrOpening: false };
 
     /// <summary>The modal pane right above <paramref name="pane"/> (a modal sheet opened after it), or <c>null</c> when it is the topmost, or none.</summary>
     internal ISkUiRenderable? ModalPaneAbove(ISkUiRenderable pane) =>

@@ -468,7 +468,8 @@ public class SheetTests
     {
         var root = Page(out var sheet, out var page);
         var first = new SkUiButton { Text = "First" };
-        sheet.Content = new SkUiVerticalStackLayout { Children = { first } };
+        var second = new SkUiButton { Text = "Second" };
+        sheet.Content = new SkUiVerticalStackLayout { Children = { first, second } };
         using var surface = new SkUiTestSurface(root, Width, Height);
         var time = 0d;
         surface.Frame(time);
@@ -483,7 +484,15 @@ public class SheetTests
         Assert.InRange(sheet.Position, 100, 399); // on its way
         root.FocusManager.Validate();
         Assert.True(first.IsFocused); // what has it may keep it until the sheet is gone
-        Assert.True(page.Focus());
+        // Nothing else in it takes the focus any more, asked for or by Tab.
+        Assert.False(second.Focus());
+        var order = root.FocusManager.GetTabOrder();
+        Assert.Contains(page, order);
+        Assert.DoesNotContain(first, order);
+        Assert.DoesNotContain(second, order);
+        Assert.True(root.FocusManager.KeyDown(SkUiKey.Tab));
+        Assert.True(page.IsFocused);
+        Assert.False(first.Focus());
         Assert.True(page.IsFocused);
 
         if (caught)
