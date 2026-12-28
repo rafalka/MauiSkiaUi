@@ -824,6 +824,153 @@ public class CarouselViewTests
         Assert.Equal(2700, carousel.ScrollView.ScrollX, 1);
     }
 
+    /// <summary>Items that a handler adds or removes before the one asked for are no newer request: the task is that of the scroll there.</summary>
+    [Theory]
+    [InlineData("PositionChanged", 1, true)]
+    [InlineData("PositionChanged", 1, false)]
+    [InlineData("PositionChanged", 2, true)]
+    [InlineData("PositionChanged", 2, false)]
+    [InlineData("PositionChanged", -1, true)]
+    [InlineData("PositionChanged", -1, false)]
+    [InlineData("CurrentItemChanged", 1, true)]
+    [InlineData("CurrentItemChanged", 1, false)]
+    [InlineData("IsScrolling", 1, true)]
+    [InlineData("IsScrolling", -1, true)]
+    [InlineData("Scrolled", 1, false)]
+    public void ARequestWhoseItemAHandlerMovesFromRestEndsWithItsScroll(string during, int added, bool animated)
+    {
+        var items = Items(10);
+        var carousel = Carousel(count: 10);
+        carousel.ItemsSource = items;
+        using var surface = new SkUiTestSurface(carousel, 300, 200);
+        surface.Frame(0);
+        var handled = false;
+        carousel.PositionChanged += (_, _) => Handle("PositionChanged");
+        carousel.CurrentItemChanged += (_, _) => Handle("CurrentItemChanged");
+        carousel.Scrolled += (_, _) => Handle("Scrolled");
+        carousel.PropertyChanged += (_, args) => Handle(args.PropertyName);
+
+        var scroll = carousel.ScrollToIndex(7, animated);
+
+        Assert.True(handled);
+        Run(surface, 16, 2500);
+        Assert.True(scroll.IsCompletedSuccessfully, scroll.Status.ToString());
+        Assert.Equal("Item 7", carousel.CurrentItem);
+        Assert.Equal(7 + added, carousel.Position);
+        Assert.Equal((7 + added) * 300, carousel.ScrollView.ScrollX, 1);
+        return;
+
+        void Handle(string? happened)
+        {
+            if (handled || happened != during)
+                return;
+            handled = true;
+            for (var index = 0; index < added; index++)
+                items.Insert(0, $"Earlier {index}");
+            if (added < 0)
+                items.RemoveAt(0);
+        }
+    }
+
+    /// <summary>The same for a request that waits for the position being set.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ARequestOfAHandlerWhoseItemMovesEndsWithItsScroll(bool animated)
+    {
+        var items = Items(10);
+        var carousel = Carousel(count: 10);
+        carousel.ItemsSource = items;
+        using var surface = new SkUiTestSurface(carousel, 300, 200);
+        surface.Frame(0);
+        Task? asked = null;
+        carousel.PositionChanged += (_, args) =>
+        {
+            if (args.CurrentPosition == 8 && asked is null)
+                asked = carousel.ScrollToIndex(5, animated);
+            else if (args.CurrentPosition == 5 && items.Count == 10)
+                items.Insert(0, "Earlier");
+        };
+
+        var lost = carousel.ScrollToIndex(8);
+
+        Assert.NotNull(asked);
+        Assert.True(lost.IsCanceled);
+        Run(surface, 16, 2500);
+        Assert.True(asked.IsCompletedSuccessfully, asked.Status.ToString());
+        Assert.Equal("Item 5", carousel.CurrentItem);
+        Assert.Equal(1800, carousel.ScrollView.ScrollX, 1);
+    }
+
+    /// <summary>MAUI never ends the set of a property whose handler throws: no request may wait for one that follows it.</summary>
+    [Theory]
+    [InlineData("PositionChanged", false)]
+    [InlineData("PositionChanged", true)]
+    [InlineData("CurrentItemChanged", false)]
+    [InlineData("Position", false)]
+    [InlineData("Position", true)]
+    [InlineData("Scrolled", false)]
+    [InlineData("Scrolled", true)]
+    public void NoRequestWaitsForeverAfterAHandlerThrew(string during, bool asks)
+    {
+        var carousel = Carousel(count: 10);
+        using var surface = new SkUiTestSurface(carousel, 300, 200);
+        surface.Frame(0);
+        Task? asked = null;
+        var handled = false;
+        carousel.PositionChanged += (_, _) => Handle("PositionChanged");
+        carousel.CurrentItemChanged += (_, _) => Handle("CurrentItemChanged");
+        carousel.Scrolled += (_, _) => Handle("Scrolled");
+        carousel.PropertyChanged += (_, args) => Handle(args.PropertyName);
+
+        Assert.Throws<InvalidOperationException>(() => { _ = carousel.ScrollToIndex(8, animated: false); });
+
+        Run(surface, 16, 2500);
+        Assert.True(asked?.IsCompleted ?? true);
+        var later = carousel.ScrollToIndex(3);
+        Run(surface, 2516, 5000);
+        Assert.True(later.IsCompleted);
+        return;
+
+        void Handle(string? happened)
+        {
+            if (handled || happened != during)
+                return;
+            handled = true;
+            if (asks)
+                asked = carousel.ScrollToIndex(5);
+            throw new InvalidOperationException("The app's.");
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ARequestOfAHandlerEndsWhenAnotherHandlerThrowsAsItRuns(bool animated)
+    {
+        var carousel = Carousel(count: 10);
+        using var surface = new SkUiTestSurface(carousel, 300, 200);
+        surface.Frame(0);
+        Task? asked = null, next = null;
+        carousel.PositionChanged += (_, args) =>
+        {
+            if (args.CurrentPosition == 8)
+                asked = carousel.ScrollToIndex(5, animated);
+            if (args.CurrentPosition != 5)
+                return;
+            next = carousel.ScrollToIndex(2, animated);
+            throw new InvalidOperationException("The app's.");
+        };
+
+        Assert.Throws<InvalidOperationException>(() => { _ = carousel.ScrollToIndex(8); });
+
+        Run(surface, 16, 2500);
+        Assert.NotNull(asked);
+        Assert.True(asked.IsCompleted);
+        Assert.NotNull(next);
+        Assert.True(next.IsCompleted);
+    }
+
     [Fact]
     public void AnItemAHandlerAsksForAsTheLastScrollEndsIsThePositionAtOnce()
     {
