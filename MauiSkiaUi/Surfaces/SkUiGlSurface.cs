@@ -149,6 +149,8 @@ internal sealed class SkUiGlTextureView : GLTextureView
         {
             global::Android.Opengl.GLES20.GlBindFramebuffer(global::Android.Opengl.GLES20.GlFramebuffer, 0);
             GRContext?.ResetContext();
+            // The next frame is the first at this size and brings no commit: no warm-up step may run before it is shown.
+            _warmUp.NoteFrame(SkUiRenderClock.Now);
             OnSurfaceChanged(gl, width, height);
         }
 
@@ -212,12 +214,12 @@ internal sealed class SkUiGlTextureView : GLTextureView
             // Every frame, also while a motion runs: the idle time starts at the last one that was not the warm-up's own.
             var due = _warmUp.IsDueAfterFrame(renderer.Compositor, warmUpTurn, SkUiRenderClock.Now);
             // Once the surface has drawn nothing new for a while: compile the next batch of GPU pipelines of this view's GL
-            // context (one step per frame), so the first scroll or animation does not stall on them.
+            // context (one turn per frame), so the first scroll or animation does not stall on them.
             if (!continuous && !_warmUp.IsDone && e.Surface.Context is { } context)
             {
                 if (due)
                 {
-                    try { _warmUp.RunNext(context, e.ColorType); }
+                    try { _warmUp.RunTurn(context, e.ColorType); }
                     catch (Exception exception) { System.Diagnostics.Debug.WriteLine($"SkiaUi GPU warm-up failed: {exception}"); }
                 }
                 if (!_warmUp.IsDone)

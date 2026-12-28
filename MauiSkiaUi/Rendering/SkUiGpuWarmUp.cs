@@ -8,7 +8,7 @@ namespace MauiSkiaUi.Rendering;
 /// paths, dashes, arcs, text, images, clips, layers, blurs; plain, rotated and scaled) into a small offscreen GPU surface
 /// and flushes it, so the GPU compiles their shaders while the surface is idle instead of in the first frame that needs
 /// them. A first use of a pipeline otherwise stalls that frame for tens of milliseconds (measured on Metal) until the OS
-/// shader cache holds it. Runs one step at a time on the render thread, between frames. A step cannot be interrupted, and a frame
+/// shader cache holds it. Runs in short turns on the render thread, between frames. A step cannot be interrupted, and a frame
 /// that comes meanwhile waits for it, so steps are short: one kind of operation under one matrix.
 /// </summary>
 internal sealed class SkUiGpuWarmUp
@@ -23,6 +23,12 @@ internal sealed class SkUiGpuWarmUp
     /// right after the first one (content arriving, layout settling), and those must not wait behind a step.
     /// </summary>
     internal static readonly TimeSpan IdleDelay = TimeSpan.FromSeconds(1);
+
+    /// <summary>
+    /// A turn starts no further step once it has taken this long. Short steps (the usual ones once the shader cache holds the
+    /// pipelines) then share a turn: on Android each turn costs a whole frame of the view.
+    /// </summary>
+    private static readonly TimeSpan TurnBudget = TimeSpan.FromMilliseconds(8);
 
     /// <summary>Turn off to skip the warm-up (diagnostics: measuring cold pipelines).</summary>
     internal static bool IsEnabled { get; set; } = true;
@@ -58,7 +64,10 @@ internal sealed class SkUiGpuWarmUp
     /// <summary>Whether every step ran.</summary>
     public bool IsDone => _step >= StepCount || !IsEnabled;
 
-    /// <summary>Render thread: a frame other than the warm-up's own was drawn at <paramref name="now"/>, so the steps wait again.</summary>
+    /// <summary>
+    /// Render thread: a frame other than the warm-up's own was drawn at <paramref name="now"/>, or the next one will be (a surface that
+    /// was created or resized), so the steps wait again.
+    /// </summary>
     public void NoteFrame(TimeSpan now) => _lastFrame = now;
 
     /// <summary>How long the surface must still draw nothing before a step may run (zero or less: long enough).</summary>
@@ -82,19 +91,23 @@ internal sealed class SkUiGpuWarmUp
     }
 
     /// <summary>
-    /// Render thread: runs the next step into an offscreen surface of <paramref name="colorType"/> on
-    /// <paramref name="context"/> and flushes it. Returns <c>true</c> while steps remain.
+    /// Render thread: one turn of the warm-up. Runs the next step, and more while <see cref="TurnBudget"/> lasts, each into an
+    /// offscreen surface of <paramref name="colorType"/> on <paramref name="context"/> that is flushed.
     /// </summary>
-    public bool RunNext(GRRecordingContext context, SKColorType colorType)
+    public void RunTurn(GRRecordingContext context, SKColorType colorType)
     {
-        if (IsDone)
-            return false;
+        var started = Stopwatch.GetTimestamp();
+        while (!IsDone && Stopwatch.GetElapsedTime(started) < TurnBudget)
+            RunNext(context, colorType);
+    }
+
+    private void RunNext(GRRecordingContext context, SKColorType colorType)
+    {
         var step = _step;
         var started = Stopwatch.GetTimestamp();
         // The time includes making and releasing the offscreen surface: they hold the thread too.
         if (RunStep(context, colorType))
             StepRan?.Invoke(step, Stopwatch.GetElapsedTime(started));
-        return !IsDone;
     }
 
     /// <summary>Runs the next step; <c>false</c> when the context cannot make offscreen surfaces, which ends the warm-up.</summary>

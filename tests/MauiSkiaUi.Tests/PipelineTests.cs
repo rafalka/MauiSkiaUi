@@ -1088,6 +1088,10 @@ public class GpuWarmUpTests
         Assert.False(DueAfterFrame(2000, requested: true));
         Assert.True(DueAfterFrame(2032, requested: true));
 
+        // A surface that was resized or created again notes a frame before it draws: that frame brings no commit, and still no step.
+        warmUp.NoteFrame(TimeSpan.FromMilliseconds(2040));
+        Assert.False(DueAfterFrame(2048, requested: true));
+
         // A change committed while the frame was drawn: the next frame shows it, and a step now would hold that up.
         surface.Frame(TimeSpan.FromMilliseconds(3048));
         box.Color = Colors.Green;

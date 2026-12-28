@@ -914,7 +914,7 @@ internal static class SkUiMetalRenderLoop
         }
     }
 
-    /// <summary>Pipeline warm-up of the shared context, one step per idle tick after the first frame.</summary>
+    /// <summary>Pipeline warm-up of the shared context, one turn per idle tick after the first frame.</summary>
     private static readonly SkUiGpuWarmUp WarmUp = new();
     private static bool _warmUpScheduled;
 
@@ -922,12 +922,12 @@ internal static class SkUiMetalRenderLoop
     {
         using var pool = new NSAutoreleasePool();
         var busy = RenderSurfaces();
-        // Idle for a while: compile the next batch of GPU pipelines, one step per tick.
+        // Idle for a while: compile the next batch of GPU pipelines, one turn per tick.
         var warmingUp = !_suspended && _context is not null && !WarmUp.IsDone;
         var due = !busy && warmingUp && WarmUp.IsDue(SkUiRenderClock.Now);
         if (due)
         {
-            try { WarmUp.RunNext(_context!, SKColorType.Bgra8888); }
+            try { WarmUp.RunTurn(_context!, SKColorType.Bgra8888); }
             catch (Exception exception) { Debug.WriteLine($"SkiaUi GPU warm-up failed: {exception}"); }
         }
         // Pause after a short idle period; Wake() resumes it from any thread, and the warm-up once the surfaces were idle for long
