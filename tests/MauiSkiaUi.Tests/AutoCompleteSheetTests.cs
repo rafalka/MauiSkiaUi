@@ -457,15 +457,7 @@ public sealed class AutoCompleteSheetTests : IDisposable
         field.Focus();
         Settle(surface);
         var first = field.Sheet.View!;
-        var top = 800 - first.Position;
-        var id = ++_pointer;
-        root.Touch(new(id, SkUiTouchAction.Pressed, new Point(200, top + 10), TimeSpan.FromMilliseconds(2000)));
-        for (var step = 1; step <= 5; step++)
-            root.Touch(new(id, SkUiTouchAction.Moved, new Point(200, top + 10 + step * 40), TimeSpan.FromMilliseconds(2000 + step * 10)));
-        root.Touch(new(id, SkUiTouchAction.Released, new Point(200, top + 210), TimeSpan.FromMilliseconds(2060)));
-        surface.Frame(2070);
-        surface.Frame(2086);
-        Assert.InRange(first.Position, 50, 790); // on its way
+        FlingAway(surface, first);
 
         Assert.True(field.Focus());
         Assert.True(field.Sheet.IsShown);
@@ -475,6 +467,52 @@ public sealed class AutoCompleteSheetTests : IDisposable
         Assert.True(((ISkUiSheetPane)first).SheetController.IsClosed);
         Assert.True(field.IsOpen);
         Assert.Same(field.Sheet.Field, root.FocusManager.Focused);
+    }
+
+    /// <summary>
+    /// The control lets go of a flung sheet (its page disabled, or its next sheet opened): that sheet closes for good. Nothing holds it any
+    /// more, so it must not come back when something stops the fling's motion.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AFlungSheetTheFieldLetGoOfDoesNotComeBack(bool focusedAgain)
+    {
+        var (root, field, surface) = Page();
+        using var _ = surface;
+        field.Focus();
+        Settle(surface);
+        var first = field.Sheet.View!;
+        FlingAway(surface, first);
+        if (focusedAgain)
+        {
+            Assert.True(field.Focus());
+            Assert.NotSame(first, field.Sheet.View);
+        }
+        root.IsEnabled = false;
+        for (var frame = 0; frame < 60; frame++)
+            surface.Frame(3000 + frame * 16);
+        root.IsEnabled = true;
+        for (var frame = 0; frame < 60; frame++)
+            surface.Frame(5000 + frame * 16);
+        Assert.False(first.IsOpen);
+        Assert.True(((ISkUiSheetPane)first).SheetController.IsClosed);
+        Assert.NotSame(first, root.ModalPane);
+        Assert.DoesNotContain(first, root.SurfaceOverlay.Shown);
+    }
+
+    /// <summary>Flings the sheet down and draws two frames: it is on its way out.</summary>
+    private static void FlingAway(SkUiTestSurface surface, SkUiSheet sheet)
+    {
+        var top = 800 - sheet.Position;
+        var id = ++_pointer;
+        surface.Root.Touch(new(id, SkUiTouchAction.Pressed, new Point(200, top + 10), TimeSpan.FromMilliseconds(2000)));
+        for (var step = 1; step <= 5; step++)
+            surface.Root.Touch(new(id, SkUiTouchAction.Moved, new Point(200, top + 10 + step * 40), TimeSpan.FromMilliseconds(2000 + step * 10)));
+        surface.Root.Touch(new(id, SkUiTouchAction.Released, new Point(200, top + 210), TimeSpan.FromMilliseconds(2060)));
+        surface.Frame(2070);
+        surface.Frame(2086);
+        Assert.InRange(sheet.Position, 50, 790);
     }
 
     [Fact]

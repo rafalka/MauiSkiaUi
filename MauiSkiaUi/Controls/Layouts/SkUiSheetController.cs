@@ -145,6 +145,7 @@ internal sealed class SkUiSheetController : ISkUiBackTarget
     private bool _isDialog;
     private SkUiSheetEdgePhysical _physical;
     private Size _size;
+    private Thickness _insets; // the window's insets the panel is laid out for
     private Rect _panelFrame; // where the panel is laid out in the track's content (off its edge for a sheet: the track scrolls it in)
     private double _coveredExtent; // how far from its edge the sheet last said it covers (AddOverlayCoverage)
     private bool _wheeling; // the track was scrolled by the wheel or trackpad since it last rested (it covers as far as it shows)
@@ -163,7 +164,14 @@ internal sealed class SkUiSheetController : ISkUiBackTarget
     private List<int>? _readerBefore;
 
     private bool _titleWasRead;
-    private bool _flungWhileOpening; // the user closed it before it was open: put back, it has yet to open
+
+    /// <summary>
+    /// The state the user's drag or fling released the sheet from towards closed (<see cref="OnTrackSnapStarted"/>), else <c>null</c>: it is
+    /// closing, but only by the track's motion, which can end otherwise. Nothing has closed it (<c>IsOpen</c> is still true), so a close
+    /// takes over; put back, it goes on from that state.
+    /// </summary>
+    private SheetState? _flungFrom;
+
     private int _writingDetent;
     private IDisposable? _backHandler;
     private int _dialogVersion;
@@ -196,6 +204,12 @@ internal sealed class SkUiSheetController : ISkUiBackTarget
 
     /// <summary>Whether the sheet is opening or open (not closing or closed).</summary>
     public bool IsOpenOrOpening => _state is SheetState.Opening or SheetState.Open;
+
+    /// <summary>Whether only the user's drag or fling is taking the sheet away: nothing has closed it yet (<see cref="IsClosing"/> too).</summary>
+    public bool IsFlungAway => _flungFrom is not null;
+
+    /// <summary>Whether there is something to close: the sheet is opening or open, or only flung away.</summary>
+    public bool CanDismiss => IsOpenOrOpening || IsFlungAway;
 
     /// <summary>Whether the sheet is the modal pane of a surface now.</summary>
     public bool IsModalPane => _modalRoot is not null;
@@ -250,7 +264,7 @@ internal sealed class SkUiSheetController : ISkUiBackTarget
     /// <summary>The user closed the sheet (the scrim, Back, Escape): dismissed, unless it is already closing.</summary>
     public void Dismiss()
     {
-        if (_state is SheetState.Opening or SheetState.Open)
+        if (CanDismiss)
             _ = Close(null, hasResult: false);
     }
 
@@ -270,7 +284,7 @@ internal sealed class SkUiSheetController : ISkUiBackTarget
         var wasClosed = _state == SheetState.Closed;
         var focused = _modalRoot?.FocusManagerIfCreated?.Focused;
         _state = SheetState.Opening;
-        _flungWhileOpening = false;
+        _flungFrom = null;
         OpenedAt = ++_openCount;
         _result = null;
         _hasResult = false;
@@ -298,11 +312,11 @@ internal sealed class SkUiSheetController : ISkUiBackTarget
 
     private void BeginClose()
     {
-        if (_state is SheetState.Closed or SheetState.Closing)
+        if (!CanDismiss)
             return;
         _openPending = false;
         _state = SheetState.Closing;
-        _flungWhileOpening = false;
+        _flungFrom = null;
         UpdateCoverage(); // a dialog fades out to slightly below its place
         _opened?.TrySetResult(); // an open that never finished: done waiting
         _opened = null;
@@ -440,8 +454,8 @@ internal sealed class SkUiSheetController : ISkUiBackTarget
         {
             // A drag caught the closing sheet and put it back: it stays open.
             var focused = _modalRoot?.FocusManagerIfCreated?.Focused;
-            _state = _flungWhileOpening ? SheetState.Opening : SheetState.Open;
-            _flungWhileOpening = false;
+            _state = _flungFrom ?? SheetState.Open;
+            _flungFrom = null;
             _hasResult = false;
             _result = null;
             if (!_owner.IsOpen)
@@ -475,6 +489,7 @@ internal sealed class SkUiSheetController : ISkUiBackTarget
         if (_state == SheetState.Closed)
             return;
         _state = SheetState.Closed;
+        _flungFrom = null;
         _openPending = false;
         _moving = false;
         _wheeling = false;
@@ -535,13 +550,13 @@ internal sealed class SkUiSheetController : ISkUiBackTarget
 
     /// <summary>
     /// A release (or a wheel pause) sends the track to <paramref name="target"/>: when that closes the sheet, it is on its way out from now
-    /// on, as after <see cref="Close"/> (it holds no focus back), not only once it is gone.
+    /// on (it holds no focus back), not only once it is gone; it can still be closed for good (<see cref="_flungFrom"/>).
     /// </summary>
     public void OnTrackSnapStarted(Point target)
     {
         if (_isDialog || !IsOpenOrOpening || _openPending || PositionOf(Horizontal ? target.X : target.Y) >= SkUiSheetEngine.Tolerance)
             return;
-        _flungWhileOpening = _state == SheetState.Opening;
+        _flungFrom = _state;
         _state = SheetState.Closing;
     }
 
@@ -641,6 +656,20 @@ internal sealed class SkUiSheetController : ISkUiBackTarget
         UpdateCoverage();
     }
 
+    /// <summary>
+    /// The surface was laid out around the open sheet: when that moved the sheet to where other window insets reach it (content added or
+    /// gone below its card, the root making room for the keyboard), it is laid out for those, as its own frame may not have changed.
+    /// </summary>
+    public void OnSurfaceArranged()
+    {
+        if (!_laidOut || _state == SheetState.Closed)
+            return;
+        var insets = WindowInsets();
+        if (Math.Abs(insets.Left - _insets.Left) >= SkUiSheetEngine.Tolerance || Math.Abs(insets.Top - _insets.Top) >= SkUiSheetEngine.Tolerance
+            || Math.Abs(insets.Right - _insets.Right) >= SkUiSheetEngine.Tolerance || Math.Abs(insets.Bottom - _insets.Bottom) >= SkUiSheetEngine.Tolerance)
+            Arrange(_size);
+    }
+
     /// <summary>Resolves the presentation, the window's insets, the panel's padding and size, and the detents for <paramref name="size"/>.</summary>
     private void UpdateGeometry(Size size)
     {
@@ -655,7 +684,7 @@ internal sealed class SkUiSheetController : ISkUiBackTarget
         _physical = PhysicalEdge;
         if (wasDialog != _isDialog || wasPhysical != _physical)
             _owner.InvalidatePanelShape(); // other corners, also at the same size
-        var insets = WindowInsets();
+        var insets = _insets = WindowInsets();
         var grabber = _owner.HasGrabber && !_isDialog ? look.SheetGrabberBandHeight : 0;
         Thickness padding;
         Rect frame;
@@ -704,18 +733,49 @@ internal sealed class SkUiSheetController : ISkUiBackTarget
         _owner.ForgetScrimLinks();
     }
 
-    /// <summary>How far the window's insets reach into the sheet's rectangle, from its surface root's.</summary>
+    /// <summary>
+    /// How far the window's insets reach into the sheet's rectangle, from its surface root's. Never more than the insets: a sheet outside
+    /// its root is not padded by how far away it is.
+    /// </summary>
     private Thickness WindowInsets()
     {
-        if (SkUiDiagnostics.GetSurfaceRoot(_owner.Node) is not { } root || SkUiDiagnostics.GetRootBounds(_owner.Node) is not { } bounds)
+        if (SkUiDiagnostics.GetSurfaceRoot(_owner.Node) is not { } root || RestingBounds() is not { } bounds)
             return default;
         var insets = root.SurfaceWindowInsets;
+        if (insets.IsEmpty)
+            return default;
         var rootSize = root.Frame.Size;
         return new Thickness(
-            Math.Max(0, insets.Left - bounds.Left),
-            Math.Max(0, insets.Top - bounds.Top),
-            Math.Max(0, insets.Right - (rootSize.Width - bounds.Right)),
-            Math.Max(0, insets.Bottom - (rootSize.Height - bounds.Bottom)));
+            Reach(insets.Left, bounds.Left),
+            Reach(insets.Top, bounds.Top),
+            Reach(insets.Right, rootSize.Width - bounds.Right),
+            Reach(insets.Bottom, rootSize.Height - bounds.Bottom));
+
+        static double Reach(double inset, double distance) => Math.Clamp(inset - distance, 0, Math.Max(0, inset));
+    }
+
+    /// <summary>
+    /// Where the sheet is in its surface root by layout alone, with the scrollers around it scrolled so that it is in the middle of their
+    /// viewports (<see cref="SkUiScrollController.OffsetToCenter"/>): a page of a pager fills the viewport, a card on a long page is clear
+    /// of its edges, and one at the page's end is where the page's end leaves it. Not where it is drawn now: scrolling, a page sliding in
+    /// and a carousel's effects move it without laying it out again.
+    /// </summary>
+    private Rect? RestingBounds()
+    {
+        if (_owner.Node is not SkUiView sheet)
+            return SkUiDiagnostics.GetRootBounds(_owner.Node); // a Core sheet shows over the whole surface, in no scroller
+        var bounds = sheet.Frame;
+        for (var parent = sheet.SkiaParent; parent is not null and not SkUiSurfaceOverlay; parent = parent.SkiaParent)
+        {
+            if (parent is ISkUiScrollHost { Scroller: var scroller })
+            {
+                var offset = scroller.OffsetToCenter(bounds);
+                bounds = bounds.Offset(-offset.X, -offset.Y);
+            }
+            if (parent.SkiaParent is not null) // the root's own frame is its place in the native layout
+                bounds = bounds.Offset(parent.Frame.X, parent.Frame.Y);
+        }
+        return bounds;
     }
 
     /// <summary>The track was arranged: the sheet goes where its state says, and a pending open starts.</summary>
@@ -1024,7 +1084,7 @@ internal sealed class SkUiSheetController : ISkUiBackTarget
     /// <summary>A key reached the sheet: Escape closes the topmost open sheet; returns whether it was taken.</summary>
     public bool OnKeyDown(in SkUiKeyEvent key)
     {
-        if (key.Key != SkUiKey.Escape || key.HasCommandModifier || _state is SheetState.Closed or SheetState.Closing)
+        if (key.Key != SkUiKey.Escape || key.HasCommandModifier || !CanDismiss)
             return false;
         DismissTopmost();
         return true;
@@ -1033,7 +1093,7 @@ internal sealed class SkUiSheetController : ISkUiBackTarget
     /// <summary>Back was pressed while this sheet is the topmost modal pane: it closes; returns whether it took the press.</summary>
     public bool OnBackPressed()
     {
-        if (_state is SheetState.Closed or SheetState.Closing || _modalRoot is not { } root || !ReferenceEquals(root.ModalPane, _owner.Node))
+        if (!CanDismiss || _modalRoot is not { } root || !ReferenceEquals(root.ModalPane, _owner.Node))
             return false;
         DismissTopmost();
         return true;
@@ -1054,7 +1114,7 @@ internal sealed class SkUiSheetController : ISkUiBackTarget
                     continue;
                 if (ReferenceEquals(above, this))
                     break; // nothing opened after it is drawn above it
-                if (above.IsOpenOrOpening && above.OpenedAt > OpenedAt)
+                if (above.CanDismiss && above.OpenedAt > OpenedAt)
                 {
                     above.Dismiss();
                     return;

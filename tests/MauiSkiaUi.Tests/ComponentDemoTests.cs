@@ -873,6 +873,25 @@ public class ComponentDemoTests
     }
 
     [Fact]
+    public void ControlsGalleryShowsItsOpenSheetWithItsTitleAndList()
+    {
+        // The sample is far down the page: laid out below what shows, it was blank under its grabber and filled its frame.
+        using var dispatcher = SkUiTestHelpers.UseTestDispatcher();
+        using var font = SkUiTestHelpers.UseBundledFont(DemoFonts.OpenSansSemibold);
+        var page = new ControlsGalleryPage();
+        page.UpdateLayout(360);
+        var scroll = (SkUiScrollView)page.Content;
+        using var surface = new SkUiTestSurface(scroll, 360, 700);
+        for (var frame = 0; frame < 60; frame++)
+            surface.Frame(frame * 16);
+        var sheet = Assert.Single(Descendants(scroll).OfType<SkUiSheet>(), sheet => sheet.IsOpen);
+        var content = (SkUiVerticalStackLayout)sheet.Content!;
+        Assert.True(content.Height > 0);
+        Assert.Equal(content.DesiredSize.Height, content.Height, 1);
+        Assert.InRange(sheet.Position, content.Height + 1, sheet.Height - 40); // the text over it shows above
+    }
+
+    [Fact]
     public void GalleryShowsTheNarrowScreenNoteWhileThePageIsTooNarrowOrTooShort()
     {
         var gallery = new ComponentGalleryPage(ComponentCategory.BasicControls);

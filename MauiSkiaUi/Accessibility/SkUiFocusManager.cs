@@ -687,9 +687,15 @@ internal sealed class SkUiFocusManager(SkUiView root)
         return false;
     }
 
-    /// <summary>Offers <paramref name="key"/> to the focused node's key handlers, innermost first (the root's without focus).</summary>
+    /// <summary>
+    /// Offers <paramref name="key"/> to the focused node's key handlers, innermost first (the root's without focus). A modal sheet the user
+    /// is flinging away holds no focus any more, but Escape still closes it, as Back does: it comes first when the focus is not in it.
+    /// </summary>
     private bool OfferKey(in SkUiKeyEvent key)
     {
+        if (root.ModalPane is ISkUiSheetPane { SheetController: { IsFlungAway: true } flung } pane
+            && (_focused is null || !ReferenceEquals(LeavingPaneAround(_focused), pane)) && flung.OnKeyDown(key))
+            return true;
         for (ISkUiRenderable? current = _focused ?? Scope; current is not null; current = current.RenderParent)
             if (current is ISkUiKeyHandler handler && handler.OnKeyDown(key))
                 return true;
