@@ -208,6 +208,25 @@ public class CoreSheetTests
         Assert.True(page.IsFocused);
     }
 
+    /// <summary>Its page is left while the user's release takes the sheet away: what awaits it completes.</summary>
+    [Fact]
+    public async Task DraggedAwayAsItsPageGoesItCompletes()
+    {
+        var root = Page(out _, out var anchor);
+        var surface = new SkUiTestSurface(root, Width, Height);
+        var time = 0d;
+        surface.Frame(time);
+        SkUiCoreSheet? shown = null;
+        var task = SkUiCoreSheet.ShowAsync<string>(anchor, new SkUiCoreBox().SetHeight(200), sheet => shown = sheet);
+        Settle(surface, ref time);
+        Drag(root, new Point(200, 420), new Point(200, 700));
+        surface.Frame(time += 16);
+        Assert.InRange(shown!.Position, 20, 130); // on its way
+        surface.Dispose();
+        Assert.Null(await task.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.False(root.SurfaceOverlay.HasViews);
+    }
+
     [Fact]
     public async Task GrabberStepsThroughTheDetents()
     {

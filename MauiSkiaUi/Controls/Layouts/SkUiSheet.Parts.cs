@@ -336,7 +336,7 @@ public partial class SkUiSheet
             var title = _owner.Title;
             var hasTitle = !string.IsNullOrWhiteSpace(title);
             info.Pane = new SkUiSemanticsPane(hasTitle ? title!.Trim() : kind, _owner.Sheet.IsModalPane, kind, hasTitle);
-            if (_owner.Sheet.IsOpenOrOpening)
+            if (_owner.Sheet.CanDismiss)
                 info.Actions |= SkUiSemanticsActions.Dismiss;
         }
 
@@ -344,7 +344,7 @@ public partial class SkUiSheet
         {
             if (action != SkUiSemanticsActions.Dismiss)
                 return base.OnSemanticsAction(action);
-            if (!_owner.Sheet.IsOpenOrOpening)
+            if (!_owner.Sheet.CanDismiss)
                 return false;
             _owner.Sheet.DismissTopmost();
             return true;

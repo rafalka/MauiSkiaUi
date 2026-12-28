@@ -163,7 +163,14 @@ internal sealed class SkUiSheetController : ISkUiBackTarget
     private List<int>? _readerBefore;
 
     private bool _titleWasRead;
-    private bool _flungWhileOpening; // the user closed it before it was open: put back, it has yet to open
+
+    /// <summary>
+    /// The state the user's drag or fling released the sheet from towards closed (<see cref="OnTrackSnapStarted"/>), else <c>null</c>: it is
+    /// closing, but only by the track's motion, which can end otherwise. Nothing has closed it (<c>IsOpen</c> is still true), so a close
+    /// takes over; put back, it goes on from that state.
+    /// </summary>
+    private SheetState? _flungFrom;
+
     private int _writingDetent;
     private IDisposable? _backHandler;
     private int _dialogVersion;
@@ -196,6 +203,12 @@ internal sealed class SkUiSheetController : ISkUiBackTarget
 
     /// <summary>Whether the sheet is opening or open (not closing or closed).</summary>
     public bool IsOpenOrOpening => _state is SheetState.Opening or SheetState.Open;
+
+    /// <summary>Whether only the user's drag or fling is taking the sheet away: nothing has closed it yet (<see cref="IsClosing"/> too).</summary>
+    public bool IsFlungAway => _flungFrom is not null;
+
+    /// <summary>Whether there is something to close: the sheet is opening or open, or only flung away.</summary>
+    public bool CanDismiss => IsOpenOrOpening || IsFlungAway;
 
     /// <summary>Whether the sheet is the modal pane of a surface now.</summary>
     public bool IsModalPane => _modalRoot is not null;
@@ -250,7 +263,7 @@ internal sealed class SkUiSheetController : ISkUiBackTarget
     /// <summary>The user closed the sheet (the scrim, Back, Escape): dismissed, unless it is already closing.</summary>
     public void Dismiss()
     {
-        if (_state is SheetState.Opening or SheetState.Open)
+        if (CanDismiss)
             _ = Close(null, hasResult: false);
     }
 
@@ -270,7 +283,7 @@ internal sealed class SkUiSheetController : ISkUiBackTarget
         var wasClosed = _state == SheetState.Closed;
         var focused = _modalRoot?.FocusManagerIfCreated?.Focused;
         _state = SheetState.Opening;
-        _flungWhileOpening = false;
+        _flungFrom = null;
         OpenedAt = ++_openCount;
         _result = null;
         _hasResult = false;
@@ -298,11 +311,11 @@ internal sealed class SkUiSheetController : ISkUiBackTarget
 
     private void BeginClose()
     {
-        if (_state is SheetState.Closed or SheetState.Closing)
+        if (!CanDismiss)
             return;
         _openPending = false;
         _state = SheetState.Closing;
-        _flungWhileOpening = false;
+        _flungFrom = null;
         UpdateCoverage(); // a dialog fades out to slightly below its place
         _opened?.TrySetResult(); // an open that never finished: done waiting
         _opened = null;
@@ -440,8 +453,8 @@ internal sealed class SkUiSheetController : ISkUiBackTarget
         {
             // A drag caught the closing sheet and put it back: it stays open.
             var focused = _modalRoot?.FocusManagerIfCreated?.Focused;
-            _state = _flungWhileOpening ? SheetState.Opening : SheetState.Open;
-            _flungWhileOpening = false;
+            _state = _flungFrom ?? SheetState.Open;
+            _flungFrom = null;
             _hasResult = false;
             _result = null;
             if (!_owner.IsOpen)
@@ -475,6 +488,7 @@ internal sealed class SkUiSheetController : ISkUiBackTarget
         if (_state == SheetState.Closed)
             return;
         _state = SheetState.Closed;
+        _flungFrom = null;
         _openPending = false;
         _moving = false;
         _wheeling = false;
@@ -535,13 +549,13 @@ internal sealed class SkUiSheetController : ISkUiBackTarget
 
     /// <summary>
     /// A release (or a wheel pause) sends the track to <paramref name="target"/>: when that closes the sheet, it is on its way out from now
-    /// on, as after <see cref="Close"/> (it holds no focus back), not only once it is gone.
+    /// on (it holds no focus back), not only once it is gone; it can still be closed for good (<see cref="_flungFrom"/>).
     /// </summary>
     public void OnTrackSnapStarted(Point target)
     {
         if (_isDialog || !IsOpenOrOpening || _openPending || PositionOf(Horizontal ? target.X : target.Y) >= SkUiSheetEngine.Tolerance)
             return;
-        _flungWhileOpening = _state == SheetState.Opening;
+        _flungFrom = _state;
         _state = SheetState.Closing;
     }
 
@@ -1022,7 +1036,7 @@ internal sealed class SkUiSheetController : ISkUiBackTarget
     /// <summary>A key reached the sheet: Escape closes the topmost open sheet; returns whether it was taken.</summary>
     public bool OnKeyDown(in SkUiKeyEvent key)
     {
-        if (key.Key != SkUiKey.Escape || key.HasCommandModifier || _state is SheetState.Closed or SheetState.Closing)
+        if (key.Key != SkUiKey.Escape || key.HasCommandModifier || !CanDismiss)
             return false;
         DismissTopmost();
         return true;
@@ -1031,7 +1045,7 @@ internal sealed class SkUiSheetController : ISkUiBackTarget
     /// <summary>Back was pressed while this sheet is the topmost modal pane: it closes; returns whether it took the press.</summary>
     public bool OnBackPressed()
     {
-        if (_state is SheetState.Closed or SheetState.Closing || _modalRoot is not { } root || !ReferenceEquals(root.ModalPane, _owner.Node))
+        if (!CanDismiss || _modalRoot is not { } root || !ReferenceEquals(root.ModalPane, _owner.Node))
             return false;
         DismissTopmost();
         return true;
@@ -1052,7 +1066,7 @@ internal sealed class SkUiSheetController : ISkUiBackTarget
                     continue;
                 if (ReferenceEquals(above, this))
                     break; // nothing opened after it is drawn above it
-                if (above.IsOpenOrOpening && above.OpenedAt > OpenedAt)
+                if (above.CanDismiss && above.OpenedAt > OpenedAt)
                 {
                     above.Dismiss();
                     return;

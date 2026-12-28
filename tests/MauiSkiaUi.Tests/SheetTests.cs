@@ -548,6 +548,98 @@ public class SheetTests
         Assert.Same(whileOpening ? inside : page, root.FocusManager.Focused);
     }
 
+    /// <summary>
+    /// A fling only takes the sheet away; a close meanwhile closes it for good, whatever ends the fling's motion then (a disabled page
+    /// stops it, which else puts the sheet back on a detent).
+    /// </summary>
+    [Theory]
+    [InlineData("IsOpen")]
+    [InlineData("Close")]
+    [InlineData("Escape")]
+    [InlineData("Escape in it")]
+    [InlineData("Escape on the page")]
+    [InlineData("Back")]
+    [InlineData("Reader")]
+    public void AFlungSheetCanStillBeClosed(string by)
+    {
+        var root = Page(out var sheet, out var page);
+        var inside = new SkUiButton { Text = "Inside" };
+        sheet.Content = inside;
+        var closed = new List<object?>();
+        sheet.Closed += (_, args) => closed.Add(args.Result);
+        using var surface = new SkUiTestSurface(root, Width, Height);
+        var time = 0d;
+        surface.Frame(time);
+        sheet.IsOpen = true;
+        Settle(surface, ref time);
+        var pane = SkUiSemanticsTree.Build(root).Flatten().First(static node => node.Actions.HasFlag(SkUiSemanticsActions.Dismiss));
+        if (by == "Escape in it")
+            Assert.True(inside.Focus());
+        FlingAway(surface, sheet, ref time);
+        if (by == "Escape on the page")
+            Assert.True(page.Focus());
+
+        switch (by)
+        {
+            case "IsOpen":
+                sheet.IsOpen = false;
+                break;
+            case "Close":
+                sheet.Close("done");
+                break;
+            case "Escape" or "Escape in it" or "Escape on the page":
+                Assert.True(root.FocusManager.KeyDown(SkUiKey.Escape));
+                Assert.False(root.FocusManager.KeyDown(SkUiKey.Escape)); // closed now: the next press is the page's
+                break;
+            case "Back":
+                Assert.True(sheet.OnBackPressed());
+                Assert.False(sheet.OnBackPressed()); // closed now: the next press is the page's
+                break;
+            default:
+                Assert.True(pane.Source!.PerformSemanticsAction(SkUiSemanticsActions.Dismiss));
+                break;
+        }
+        Assert.False(sheet.IsOpen);
+        root.IsEnabled = false;
+        Settle(surface, ref time);
+        root.IsEnabled = true;
+        Settle(surface, ref time);
+        Assert.False(sheet.IsOpen);
+        Assert.Null(root.ModalPane);
+        Assert.Equal(0, sheet.Position, 1);
+        Assert.Equal([by == "Close" ? "done" : null], closed);
+    }
+
+    /// <summary>Its page is left while the user flings the sheet away: what awaits it completes.</summary>
+    [Fact]
+    public async Task ASheetFlungAwayAsItsPageGoesCompletes()
+    {
+        var page = new SkUiButton { Text = "Page" };
+        var root = new SkUiGrid { Children = { page } };
+        var surface = new SkUiTestSurface(root, Width, Height);
+        var time = 0d;
+        surface.Frame(time);
+        SkUiSheet? shown = null;
+        var task = SkUiSheet.ShowAsync<string>(page, new SkUiBox { HeightRequest = 200 }, sheet => shown = sheet);
+        Settle(surface, ref time);
+        FlingAway(surface, shown!, ref time);
+        surface.Dispose();
+        Assert.Null(await task.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.False(root.SurfaceOverlay.HasViews);
+    }
+
+    /// <summary>Flings the open sheet down and draws two frames: it is on its way out, by the fling only.</summary>
+    private static void FlingAway(SkUiTestSurface surface, SkUiSheet sheet, ref double time)
+    {
+        var top = Height - sheet.Position;
+        Drag(surface.Root, new Point(200, top + 10), new Point(200, top + 90), startMs: time, steps: 4, stepMs: 10, pause: false);
+        surface.Frame(time += 50);
+        surface.Frame(time += 16);
+        Assert.InRange(sheet.Position, 20, 399);
+        Assert.True(sheet.IsOpen);
+        Assert.True(((ISkUiSheetPane)sheet).SheetController.IsClosing);
+    }
+
     /// <summary>Focus the app moved to the page while the sheet closed comes back there when the sheet stayed after all and closes later.</summary>
     [Theory]
     [InlineData(true)]

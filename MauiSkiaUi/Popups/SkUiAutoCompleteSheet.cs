@@ -201,6 +201,7 @@ internal sealed class SkUiAutoCompleteSheet(
         var sheet = _sheet;
         var text = _field?.Text ?? string.Empty;
         sheet.Closed += Forget(sheet).Remove;
+        sheet.IsOpen = false; // flung away, it could still come back, with nothing left that holds it
         dismissed(text);
     }
 
