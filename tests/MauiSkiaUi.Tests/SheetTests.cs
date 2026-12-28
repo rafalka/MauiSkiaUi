@@ -505,6 +505,49 @@ public class SheetTests
             Assert.False(page.Focus());
     }
 
+    /// <summary>Tab pressed while the sheet is on its way out goes on from where the focus was before it, as it does once the sheet is gone.</summary>
+    [Theory]
+    [InlineData(true, 1)]
+    [InlineData(false, 1)]
+    [InlineData(true, 2)] // a sheet opened from the sheet, both closing
+    [InlineData(false, 2)]
+    public void TabWhileASheetClosesGoesOnFromTheOpener(bool forward, int count)
+    {
+        var buttons = Enumerable.Range(0, 5).Select(static index => new SkUiButton { Text = $"Button {index}" }).ToList();
+        var stack = new SkUiVerticalStackLayout();
+        foreach (var button in buttons)
+            stack.Children.Add(button);
+        var root = new SkUiGrid { Children = { stack } };
+        var sheets = new List<SkUiSheet>();
+        for (var index = 0; index < count; index++)
+        {
+            sheets.Add(new SkUiSheet { Content = new SkUiVerticalStackLayout { Children = { new SkUiButton { Text = "In" }, new SkUiButton { Text = "Side" } } } });
+            root.Children.Add(sheets[index]);
+        }
+        using var surface = new SkUiTestSurface(root, Width, Height);
+        var time = 0d;
+        surface.Frame(time);
+        Assert.True(buttons[2].Focus());
+        foreach (var sheet in sheets)
+        {
+            sheet.IsOpen = true;
+            Settle(surface, ref time);
+        }
+        Assert.False(buttons[2].IsFocused);
+
+        foreach (var sheet in sheets)
+            sheet.IsOpen = false;
+        surface.Frame(time += 16);
+        surface.Frame(time += 40);
+        Assert.Same(sheets[^1], root.ModalPane); // on its way
+        Assert.True(root.FocusManager.KeyDown(SkUiKey.Tab, forward ? SkUiKeyModifiers.None : SkUiKeyModifiers.Shift));
+        var next = buttons[forward ? 3 : 1];
+        Assert.True(next.IsFocused);
+        Settle(surface, ref time);
+        Assert.Null(root.ModalPane);
+        Assert.True(next.IsFocused);
+    }
+
     [Fact]
     public void ModalSheetTakesThePageOutOfTheSemanticsTree()
     {

@@ -199,6 +199,9 @@ internal sealed class SkUiSheetController : ISkUiBackTarget
     /// <summary>Whether the sheet is the modal pane of a surface now.</summary>
     public bool IsModalPane => _modalRoot is not null;
 
+    /// <summary>The node that had keyboard focus before the sheet took it and gets it back as the sheet leaves (<see cref="LeaveModal"/>), if it is still there.</summary>
+    public ISkUiAccessibleNode? FocusBefore => _focusBefore is { } before && before.TryGetTarget(out var node) ? node : null;
+
     /// <summary>Whether the sheet is opening and has a title, where the screen reader goes as it is open (<see cref="MoveFocusIn"/>).</summary>
     public bool IsOpeningToTitle => _state == SheetState.Opening && _owner.TitleNode is not null;
 
