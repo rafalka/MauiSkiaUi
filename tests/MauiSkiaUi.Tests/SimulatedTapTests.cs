@@ -6,9 +6,13 @@ namespace MauiSkiaUi.Tests;
 /// <summary><see cref="SkUiDiagnostics.SimulateTapAt"/>: what took a synthetic tap, and cancelling one that is not a tap.</summary>
 public class SimulatedTapTests
 {
-    private static SkUiContentView Surface(SkUiView content, double width = 100, double height = 100)
+    // Views hold their parents weakly: a surface that a test does not use itself could be collected while the test runs.
+    private readonly List<SkUiContentView> _surfaces = [];
+
+    private SkUiContentView Surface(SkUiView content, double width = 100, double height = 100)
     {
         var root = new SkUiContentView { Content = content };
+        _surfaces.Add(root);
         SkUiTestHelpers.Arrange(root, width, height);
         return root;
     }
