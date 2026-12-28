@@ -63,7 +63,8 @@ public static class LeakTracker
     /// <summary>
     /// Collects garbage until every entry is dead or <paramref name="timeout"/> passes; returns the survivors' labels
     /// (distinct, with counts). Waits between attempts, so native peers released asynchronously (Apple
-    /// <c>NSObject</c> finalization on the main thread, the Android GC bridge) get their turn.
+    /// <c>NSObject</c> finalization on the main thread, the Android GC bridge) get their turn. What only an idle pool
+    /// thread's old stack still points to on Mono does not count (<see cref="OverwritePoolStacksAsync"/>).
     /// </summary>
     public static async Task<IReadOnlyList<string>> WaitForCollectionAsync(IReadOnlyCollection<TrackedObject> tracked, TimeSpan timeout)
     {
@@ -73,9 +74,78 @@ public static class LeakTracker
             FullCollect();
             if (!tracked.Any(entry => entry.Reference.IsAlive) || DateTime.UtcNow >= deadline)
                 break;
+            if (IsMono)
+                await OverwritePoolStacksAsync();
             await Task.Delay(250);
         }
         return Survivors(tracked);
+    }
+
+    /// <summary>
+    /// Whether the app runs on Mono, by a type only its core library has (as the .NET runtime's own tests do). Asked at run
+    /// time, not by target framework: build options (<c>PublishAot</c>, <c>UseMonoRuntime</c>) choose the runtime too.
+    /// </summary>
+    internal static bool IsMono { get; } = Type.GetType("Mono.RuntimeStructs") is not null;
+
+    /// <summary>
+    /// Gives every idle pool thread work that overwrites what earlier work left on its stack. Mono (.NET 10 on Apple and Android)
+    /// scans stacks conservatively: a stale slot of a waiting pool thread keeps the last thing built or decoded there, and
+    /// through its parents a whole page, until the thread gets other work or ends (after 20 s idle). A leak is not
+    /// affected: statics, thread statics, events, handles and running work keep their references. Threads busy with
+    /// other work are left out. CoreCLR and Native AOT know which stack slots are live and do not need it. Returns how many
+    /// threads it reached at once.
+    /// </summary>
+    internal static async Task<int> OverwritePoolStacksAsync()
+    {
+        var threads = ThreadPool.ThreadCount;
+        // Work for a busy thread would wait in the queue, where the pool adds a thread for it, one more on every call.
+        var idle = IdlePoolThreads();
+        if (idle <= 0)
+            return 0;
+        // The pool runs about as many threads at once as there are processors, and wakes the ones that worked last: those idle
+        // the longest would never get any of this. The minimum lets all of them run.
+        ThreadPool.GetMinThreads(out var minimum, out var minimumIo);
+        ThreadPool.SetMinThreads(Math.Max(minimum, threads), minimumIo);
+        try
+        {
+            // Each work item waits for the others, so no thread takes two and leaves another one out. One deadline for all of
+            // them: those that start late, behind threads that got busy meanwhile, do not add a wait of their own.
+            var deadline = Environment.TickCount64 + PoolThreadsTimeoutMilliseconds;
+            using var together = new CountdownEvent(idle);
+            var reached = await Task.WhenAll(Enumerable.Range(0, idle).Select(_ => Task.Run(() =>
+            {
+                var left = (int)Math.Max(0, deadline - Environment.TickCount64);
+                together.Signal();
+                together.Wait(left);
+                OverwriteStack();
+                return left > 0;
+            })));
+            return reached.Count(inTime => inTime);
+        }
+        finally
+        {
+            ThreadPool.SetMinThreads(minimum, minimumIo);
+        }
+    }
+
+    /// <summary>How many pool threads wait for work; the calling one counts, as it is free once its caller awaits.</summary>
+    internal static int IdlePoolThreads()
+    {
+        ThreadPool.GetMaxThreads(out var maximum, out _);
+        ThreadPool.GetAvailableThreads(out var available, out _);
+        return ThreadPool.ThreadCount - (maximum - available) + (Thread.CurrentThread.IsThreadPoolThread ? 1 : 0);
+    }
+
+    private const int PoolThreadsTimeoutMilliseconds = 1000;
+
+    // Deeper than a pool thread waits for work (a few KB), well within the smallest thread stack (512 KB).
+    private const int OverwrittenStackBytes = 64 * 1024;
+
+    [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.NoOptimization)]
+    private static void OverwriteStack()
+    {
+        Span<byte> stack = stackalloc byte[OverwrittenStackBytes];
+        stack.Clear();
     }
 
     /// <summary>
