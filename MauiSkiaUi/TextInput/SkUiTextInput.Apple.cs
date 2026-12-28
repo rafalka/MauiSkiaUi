@@ -159,7 +159,7 @@ internal sealed class SkUiAppleTextInput(SkUiOverlayContainer container) : ISkUi
     {
         if (_view is { } view && ReferenceEquals(view.Client, client))
 #if MACCATALYST
-            // Only a right click opens it there (no touch screen), and that click's own interaction shows it.
+            // Only a right click opens it there (no touch screen), and that click shows it.
             SkUiMouseInput.ShowEditMenu();
 #else
         {
@@ -331,8 +331,8 @@ internal sealed class SkUiEditMenuView : UIView
 
 /// <summary>
 /// The hidden first responder of a focused drawn field: a transparent view over the field's text box implementing
-/// <c>UITextInput</c> (and its traits) over the field's editor. It draws nothing and takes no touches; the drawn field draws
-/// the text, caret, selection and marked text.
+/// <c>UITextInput</c> (and its traits) over the field's editor. It draws nothing and takes no touches (but a right
+/// click on the Mac, for its menu); the drawn field draws the text, caret, selection and marked text.
 /// </summary>
 [Adopts("UITextInputTraits")]
 internal sealed class SkUiTextInputView : UIView, IUITextInput
@@ -340,6 +340,9 @@ internal sealed class SkUiTextInputView : UIView, IUITextInput
     [DllImport("/usr/lib/libobjc.dylib")]
     private static extern void objc_msgSend(IntPtr receiver, IntPtr selector, IntPtr argument);
 
+#if MACCATALYST
+    private static readonly IntPtr SetTextInput = Selector.GetHandle("setTextInput:");
+#endif
     private static readonly IntPtr SelectionWillChange = Selector.GetHandle("selectionWillChange:");
     private static readonly IntPtr SelectionDidChange = Selector.GetHandle("selectionDidChange:");
     private static readonly IntPtr TextWillChange = Selector.GetHandle("textWillChange:");
@@ -360,7 +363,20 @@ internal sealed class SkUiTextInputView : UIView, IUITextInput
         // Transparent but not hidden: UIKit places the candidate bar, dictation and autofill from its frame.
         Alpha = 0.02f;
         IsAccessibilityElement = false;
-#if !MACCATALYST
+#if MACCATALYST
+        // Opens the system's menu for the right clicks the container hands over; nothing else reaches it (HitTest).
+        var menu = UITextInteraction.Create(UITextInteractionMode.Editable);
+        // Not menu.TextInput: UIKit's reference is weak, but the binding's property keeps a strong one beside it, and this view, which UIKit
+        // retains the interaction for, would never be collected.
+        objc_msgSend(menu.Handle, SetTextInput, Handle);
+        AddInteraction(menu);
+        UserInteractionEnabled = true;
+        // It brings a caret and a selection highlight of its own; the field draws them.
+        if (OperatingSystem.IsMacCatalystVersionAtLeast(17))
+            foreach (var interaction in Interactions ?? [])
+                if (Runtime.GetNSObject(interaction.Handle) is UITextSelectionDisplayInteraction display)
+                    display.Activated = false;
+#else
         // Not on the Mac: macOS never hears that a hidden view became first responder, and VoiceOver follows it there (to the drawn
         // field's element, DrawnResponderElement). The container lists its elements, so the view is in no reader's way.
         AccessibilityElementsHidden = true;
@@ -371,13 +387,37 @@ internal sealed class SkUiTextInputView : UIView, IUITextInput
     internal ISkUiTextInputClient? Client
     {
         get => _client is { } reference && reference.TryGetTarget(out var client) ? client : null;
-        set => _client = value is null ? null : new WeakReference<ISkUiTextInputClient>(value);
+        set
+        {
+            _client = value is null ? null : new WeakReference<ISkUiTextInputClient>(value);
+#if MACCATALYST
+            KeepsSelection = false; // it was the other field's click
+#endif
+        }
     }
 
 #if MACCATALYST
     /// <summary>The element that is focused while this view is first responder: the drawn field's (as the container's is the drawn node's).</summary>
     [Export("_accessibilityResponderElement")]
     public NSObject? DrawnResponderElement() => Client is null ? null : Container?.Accessibility?.FocusedElement;
+#endif
+
+#if MACCATALYST
+    /// <summary>
+    /// Set while a right click opens the menu: UIKit's text interaction first selects what is under the pointer (the word, an address as
+    /// a whole), and a right click never changes a drawn field's selection. Until the menu is built; when UIKit takes the click without
+    /// building one, until the next touch, key or text, or another field.
+    /// </summary>
+    internal bool KeepsSelection { get; set; }
+
+    /// <summary>Never hit: the container hands it the right clicks it is for.</summary>
+    public override UIView? HitTest(CGPoint point, UIEvent? uievent) => null;
+
+    public override void BuildMenu(IUIMenuBuilder builder)
+    {
+        base.BuildMenu(builder);
+        KeepsSelection = false;
+    }
 #endif
 
     private SkUiOverlayContainer? Container => _container.TryGetTarget(out var container) ? container : null;
@@ -472,6 +512,9 @@ internal sealed class SkUiTextInputView : UIView, IUITextInput
 
     public override void PressesBegan(NSSet<UIPress> presses, UIPressesEvent evt)
     {
+#if MACCATALYST
+        KeepsSelection = false;
+#endif
         var unused = false;
         foreach (var press in presses)
         {
@@ -578,6 +621,9 @@ internal sealed class SkUiTextInputView : UIView, IUITextInput
 
     public void InsertText(string text)
     {
+#if MACCATALYST
+        KeepsSelection = false;
+#endif
         if (Client is not { } client)
             return;
         if (text == "\n" && !client.Options.IsMultiline)
@@ -642,6 +688,10 @@ internal sealed class SkUiTextInputView : UIView, IUITextInput
         get => Editor is { } editor ? new SkUiTextRange(editor.SelectionStart, editor.SelectionEnd) : null;
         set
         {
+#if MACCATALYST
+            if (KeepsSelection)
+                return;
+#endif
             if (value is SkUiTextRange r && !_notifying)
                 Client?.SetSelection(r.StartIndex, r.EndIndex);
         }
@@ -655,6 +705,9 @@ internal sealed class SkUiTextInputView : UIView, IUITextInput
 
     public void SetMarkedText(string? markedText, NSRange selectedRange)
     {
+#if MACCATALYST
+        KeepsSelection = false;
+#endif
         if (Client is not { } client)
             return;
         var text = markedText ?? string.Empty;

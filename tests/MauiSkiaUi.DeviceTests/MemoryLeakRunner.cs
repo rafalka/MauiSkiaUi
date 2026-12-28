@@ -208,6 +208,12 @@ public static class MemoryLeakRunner
 
         var tracked = LeakTracker.TrackTree(page, context.IsLongLived);
         tracked.AddRange(context.Tracked);
+#if MACCATALYST
+        // The hidden view behind drawn fields has an interaction, which UIKit keeps and which knows the view: a cycle if .NET keeps either.
+        foreach (var surface in page.GetVisualTreeDescendants().OfType<SkUiView>())
+            if (surface.Handler?.PlatformView is SkUiOverlayContainer { TextInput.View: { } input })
+                tracked.Add(LeakTracker.Track(input, "text input view"));
+#endif
         await navigation.PopAsync(animated: false);
         if (context.FocusedTextInput && FocusSink is { } sink)
         {

@@ -1008,10 +1008,21 @@ internal sealed class SkUiPointerRouter(ISkUiInputNode root)
         pinched?.RaiseTrackpad(GestureStatus.Canceled, 1, 1, Point.Zero);
     }
 
-    private SkUiPinchGestureRecognizer? FindPinch(Point position)
+    private SkUiPinchGestureRecognizer? FindPinch(Point position) =>
+        FindRecognizer(position, static recognizer => recognizer is SkUiPinchGestureRecognizer) as SkUiPinchGestureRecognizer;
+
+    /// <summary>
+    /// Whether a drawn text field is under the pointer at <paramref name="position"/> (root coordinates), so that a right click there may
+    /// open its edit menu (<see cref="SecondaryClick"/> decides). Asking changes nothing.
+    /// </summary>
+    internal bool HitsTextField(Point position) =>
+        FindRecognizer(position, static recognizer => recognizer is SkUiTextFieldGestures) is not null;
+
+    /// <summary>The innermost recognizer under <paramref name="position"/> (root coordinates) that matches.</summary>
+    private SkUiGestureRecognizer? FindRecognizer(Point position, Predicate<SkUiGestureRecognizer> matches)
     {
         var node = FindTarget(root, ToSk(position), isRoot: true, requireParticipant: true);
-        // As a press: a disabled node keeps the pinch from what is underneath, not from its ancestors.
+        // As a press: a disabled node keeps the pointer from what is underneath, not from its ancestors.
         if (node is { IsInputEnabled: false })
             node = ReferenceEquals(node, root) ? null : node.RenderParent as ISkUiInputNode;
         for (; node is not null; node = node.RenderParent as ISkUiInputNode)
@@ -1019,12 +1030,12 @@ internal sealed class SkUiPointerRouter(ISkUiInputNode root)
             _recognizers.Clear();
             if (node.HitTestsSelf)
                 node.CollectGestureRecognizers(_recognizers);
-            var pinch = _recognizers.Find(recognizer => recognizer is SkUiPinchGestureRecognizer) as SkUiPinchGestureRecognizer;
+            var found = _recognizers.Find(matches);
             _recognizers.Clear();
-            if (pinch is not null)
+            if (found is not null)
             {
-                pinch.Node = node;
-                return pinch;
+                found.Node = node;
+                return found;
             }
             if (ReferenceEquals(node, root))
                 break;

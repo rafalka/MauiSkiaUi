@@ -1197,6 +1197,43 @@ public class EntryTests
         Assert.False(editor.HasSelection);
     }
 
+    [Fact]
+    public void AskingForTheFieldUnderARightClickChangesNothing()
+    {
+        using var _ = SkUiTestHelpers.UseBundledFont();
+        var entry = new SkUiEntry { Text = "hello world", HeightRequest = 50 };
+        var button = new SkUiButton { Text = "Go", HeightRequest = 50 };
+        var disabled = new SkUiEntry { Text = "off", HeightRequest = 50, IsEnabled = false };
+        var root = new SkUiVerticalStackLayout { Children = { entry, button, disabled } };
+        SkUiTestHelpers.Arrange(root, 300, 200);
+        entry.Model.Editor.Select(2, 5);
+        Assert.True(root.Router.HitsTextField(new Point(20, 25)));
+        Assert.False(entry.IsFocused);
+        Assert.False(entry.Model.IsEditMenuShown);
+        Assert.Equal((2, 5), (entry.Model.Editor.SelectionStart, entry.Model.Editor.SelectionEnd));
+        Assert.False(root.Router.HasActiveArenas);
+        Assert.False(root.Router.HitsTextField(new Point(20, 75)));
+        Assert.False(root.Router.HitsTextField(new Point(20, 125)));
+        Assert.False(root.Router.HitsTextField(new Point(20, 190)));
+    }
+
+    [Fact]
+    public void AControlClickAfterARightClickHandedToTheTextInputIsAnOrdinaryOne()
+    {
+        using var _ = SkUiTestHelpers.UseBundledFont();
+        var (root, entry) = Field(new SkUiEntry { Text = "hello world" }, new TestProxy(receivesCharacters: true));
+        using var renderer = new SkUiFrameRenderer(root, _ => { }, () => { }, () => { });
+        entry.Focus();
+        entry.Model.Editor.Select(0, 11);
+        Assert.True(renderer.HitsTextFieldDips(new Point(20, 20)));
+        renderer.SecondaryClickDips(new Point(20, 20));
+        renderer.SecondaryClickHandedOver();
+        var press = new SkUiTouchEvent(1, SkUiTouchAction.Pressed, new Point(20, 20), SkUiGestureSettings.Now + TimeSpan.FromSeconds(1), Device: SkUiPointerDevice.Mouse) { Modifiers = SkUiKeyModifiers.Control };
+        renderer.TouchDips(press);
+        renderer.TouchDips(press with { Action = SkUiTouchAction.Released });
+        Assert.False(entry.Model.Editor.HasSelection);
+    }
+
     private static void Mouse(SkUiView root, int id, SkUiTouchAction action, Point point, double ms) =>
         root.Touch(new SkUiTouchEvent(id, action, point, TimeSpan.FromMilliseconds(ms), Device: SkUiPointerDevice.Mouse));
 

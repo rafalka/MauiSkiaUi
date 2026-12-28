@@ -39,7 +39,9 @@ internal static class SkUiMouseInput
         surface.AddGestureRecognizer(CreatePinch(renderer));
         container.AddGestureRecognizer(CreatePinch(renderer));
 #if MACCATALYST
-        surface.AddInteraction(new SecondaryClickInteraction(renderer));
+        var clicks = new SecondaryClicks(renderer);
+        surface.AddInteraction(new SecondaryClickInteraction(clicks));
+        container.SecondaryClicks = clicks;
 #endif
     }
 
@@ -148,9 +150,11 @@ internal static class SkUiMouseInput
     private static UIContextMenuConfiguration? _editMenu;
 
     /// <summary>
-    /// Answers the right click with the edit menu for the focused drawn field: the context menu interaction shows it. Mac Catalyst has
-    /// no other way, UIKit presents no <c>UIEditMenuInteraction</c> there. The items are those UIKit suggests for a text input, in the
-    /// system's language; the container names the field's text input view as what runs them.
+    /// The focused drawn field answers the right click with its edit menu. UIKit presents no <c>UIEditMenuInteraction</c> on Mac Catalyst,
+    /// so the click goes on to the field's text input view, whose text interaction opens the system's menu
+    /// (<see cref="SecondaryClicks.OpensEditMenu"/>). A menu asked for without a click (accessibility) has no event to hand on: the
+    /// surface's interaction shows this one, with the items UIKit suggests for a text input (cut, copy, paste); the container names the
+    /// text input view as what runs them.
     /// </summary>
     internal static void ShowEditMenu() => _editMenu = UIContextMenuConfiguration.Create(null, null, UIMenu.Create);
 
@@ -164,21 +168,67 @@ internal static class SkUiMouseInput
     {
         // UIKit holds an interaction's delegate weakly.
         // ReSharper disable once NotAccessedField.Local
-        private readonly SecondaryClickDelegate _delegate;
+        private readonly SecondaryClicks _delegate;
 
-        public SecondaryClickInteraction(Func<SkUiFrameRenderer?> renderer) : this(new SecondaryClickDelegate(renderer))
-        {
-        }
-
-        private SecondaryClickInteraction(SecondaryClickDelegate clicks) : base(clicks) => _delegate = clicks;
+        public SecondaryClickInteraction(SecondaryClicks clicks) : base(clicks) => _delegate = clicks;
     }
 
-    private sealed class SecondaryClickDelegate(Func<SkUiFrameRenderer?> renderer) : UIContextMenuInteractionDelegate
+    /// <summary>
+    /// The right clicks of one surface. One over a drawn text field is delivered while UIKit looks for the view it hits
+    /// (<see cref="OpensEditMenu"/>), any other when the surface's interaction is asked for a menu.
+    /// </summary>
+    internal sealed class SecondaryClicks(Func<SkUiFrameRenderer?> renderer) : UIContextMenuInteractionDelegate
     {
+        // UIKit hit-tests one event several times; the click is delivered once.
+        private double _lastEvent = double.NaN;
+        private bool _opensMenu;
+        // Delivered from the hit test and no menu opened (a field's reveal button, an app's own gesture): the interaction, asked next, does
+        // not deliver it again.
+        private bool _delivered;
+
+        /// <summary>
+        /// A touch is about to go to the surface: whether it is a right click (or a Ctrl+click, which macOS makes one of) that opens the
+        /// edit menu of the drawn text field at <paramref name="location"/>. The field has taken it then (focus, caret), and its touch
+        /// belongs to the field's text input view.
+        /// </summary>
+        /// <param name="location">The point, in the container's coordinates.</param>
+        /// <param name="touch">The event being hit-tested.</param>
+        /// <param name="isRepeated">Whether the event was asked about before: nothing is delivered, the answer is the one given then.</param>
+        internal bool OpensEditMenu(CGPoint location, UIEvent touch, out bool isRepeated)
+        {
+            // The same event has the same time, exactly.
+            isRepeated = touch.Timestamp == _lastEvent;
+            if (isRepeated)
+                return _opensMenu;
+            _lastEvent = touch.Timestamp;
+            _opensMenu = _delivered = false;
+            var isControlClick = (touch.ButtonMask & UIEventButtonMask.Primary) != 0 && (touch.ModifierFlags & UIKeyModifierFlags.Control) != 0;
+            if ((touch.ButtonMask & UIEventButtonMask.Secondary) == 0 && !isControlClick)
+                return false;
+            var point = new Point(location.X, location.Y);
+            if (renderer() is not { } target || !target.HitsTextFieldDips(point))
+                return false;
+            _opensMenu = Deliver(target, point) is not null;
+            _delivered = !_opensMenu;
+            if (_opensMenu)
+                target.SecondaryClickHandedOver();
+            return _opensMenu;
+        }
+
         public override UIContextMenuConfiguration? GetConfigurationForMenu(UIContextMenuInteraction interaction, CGPoint location)
         {
+            if (_delivered)
+            {
+                _delivered = false;
+                return null;
+            }
+            return renderer() is { } target ? Deliver(target, new Point(location.X, location.Y)) : null;
+        }
+
+        private static UIContextMenuConfiguration? Deliver(SkUiFrameRenderer target, Point point)
+        {
             _editMenu = null;
-            renderer()?.SecondaryClickDips(new Point(location.X, location.Y));
+            target.SecondaryClickDips(point);
             var menu = _editMenu;
             _editMenu = null;
             return menu;

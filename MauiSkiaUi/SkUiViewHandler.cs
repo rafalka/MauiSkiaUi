@@ -2390,10 +2390,35 @@ internal sealed class SkUiOverlayContainer : MauiView
         AddSubview(clip);
     }
 
-    /// <summary>Whether a hosted native view is what the pointer is over at a point (the container's).</summary>
-    public bool HitsOverlay(CoreGraphics.CGPoint point)
+#if MACCATALYST
+    /// <summary>The surface's right clicks.</summary>
+    internal SkUiMouseInput.SecondaryClicks? SecondaryClicks { get; set; }
+
+    /// <summary>
+    /// A right click that opens a drawn text field's edit menu goes to the field's text input view: UIKit's text interaction there opens
+    /// the menu native fields have (spelling, substitutions, speech, AutoFill). The view itself is never hit.
+    /// </summary>
+    public override UIKit.UIView? HitTest(CoreGraphics.CGPoint point, UIKit.UIEvent? uievent)
     {
-        var view = HitTest(point, null);
+        var hit = base.HitTest(point, uievent);
+        if (hit is null || uievent is not { Type: UIKit.UIEventType.Touches } || SecondaryClicks is not { } clicks)
+            return hit;
+        var isRepeated = false;
+        var opensMenu = !IsInOverlay(hit) && clicks.OpensEditMenu(point, uievent, out isRepeated);
+        // Read after the click, which may have focused the field.
+        if (TextInput?.View is not { } input)
+            return hit;
+        if (!isRepeated) // the menu may be built since
+            input.KeepsSelection = opensMenu;
+        return opensMenu ? input : hit;
+    }
+#endif
+
+    /// <summary>Whether a hosted native view is what the pointer is over at a point (the container's).</summary>
+    public bool HitsOverlay(CoreGraphics.CGPoint point) => IsInOverlay(HitTest(point, null));
+
+    private bool IsInOverlay(UIKit.UIView? view)
+    {
         while (view?.Superview is { } parent && !ReferenceEquals(parent, this))
             view = parent;
         return view is not null && _overlays.Values.Any(overlay => ReferenceEquals(overlay.Clip, view));
