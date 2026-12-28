@@ -119,7 +119,8 @@ internal sealed class SkUiAutoCompleteController
         if (!UsesSheet || !_control.CanOpen)
             return;
         Sheet.EndDismissal();
-        if (!Sheet.IsShown)
+        // Asked again: settling the dismissal writes the text and the item, and the app's handlers may have disabled the field.
+        if (!Sheet.IsShown && _control.CanOpen)
             OpenSheet(force: false);
     }
 

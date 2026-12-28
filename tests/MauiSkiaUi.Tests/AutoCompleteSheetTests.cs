@@ -414,6 +414,23 @@ public sealed class AutoCompleteSheetTests : IDisposable
     }
 
     [Fact]
+    public void AFieldDisabledAsTheDismissalSettlesOpensNoSheet()
+    {
+        var (root, field, surface) = Page();
+        using var _ = surface;
+        field.Focus();
+        Settle(surface);
+        root.FocusManager.KeyDown(SkUiKey.Character, character: 'x');
+        field.TextChanged += (_, _) => field.IsEnabled = false;
+        Assert.True(root.FocusManager.KeyDown(SkUiKey.Escape));
+        surface.Frame(2000);
+        field.Focus();
+        Assert.False(field.IsEnabled);
+        Assert.False(field.Sheet.IsShown);
+        Assert.False(field.IsOpen);
+    }
+
+    [Fact]
     public void FocusMovesToTheSheetsFieldAsTheLastFocusChange()
     {
         var (root, field, surface) = Page();

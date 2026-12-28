@@ -890,6 +890,14 @@ internal sealed class SkUiSheetController : ISkUiBackTarget
         // Focus goes back where it was before the sheet took it, when that is still there; so does the screen reader, which would follow
         // the keyboard focus.
         var element = FindReaderBefore(root);
+        // Focus the app moved on while the sheet closed wins, for the reader too: its change was reported when its element was not in the
+        // tree yet (the sheet was the modal pane still).
+        if (root.FocusManagerIfCreated?.Focused is { } moved && IsReaderLeftBehind(root) && SkUiSemantics.CanTakeSemanticFocus(moved))
+        {
+            _focusBefore = null;
+            SkUiSemantics.SetSemanticFocus(moved);
+            return;
+        }
         if (_focusBefore is { } before && before.TryGetTarget(out var node) && root.FocusManagerIfCreated is { } manager && manager.Focused is null)
         {
             if (element is null)
@@ -909,14 +917,17 @@ internal sealed class SkUiSheetController : ISkUiBackTarget
     /// </summary>
     private int? FindReaderBefore(SkUiView root)
     {
-        if (_readerBefore is null || !root.IsShown || SkUiSemantics.GetSemanticFocus(root) is not { } current
-            || SkUiSemantics.CanTakeSemanticFocus(root, current))
+        if (_readerBefore is null || !IsReaderLeftBehind(root))
             return null;
         foreach (var id in _readerBefore)
             if (SkUiSemantics.CanTakeSemanticFocus(root, id))
                 return id;
         return null;
     }
+
+    /// <summary>Whether the screen reader is on an element that left <paramref name="root"/>'s tree (with this sheet), and the surface stays.</summary>
+    private static bool IsReaderLeftBehind(SkUiView root) =>
+        root.IsShown && SkUiSemantics.GetSemanticFocus(root) is { } current && !SkUiSemantics.CanTakeSemanticFocus(root, current);
 
     /// <summary>A modal sheet that opened takes keyboard focus (its first focusable node) and the screen reader's (its title, else that node).</summary>
     private void MoveFocusIn()
