@@ -253,6 +253,68 @@ public class AccessibilityTests
         Assert.Equal(SkUiSemanticsActions.ScrollForward | SkUiSemanticsActions.ScrollBackward, owner.Tree.Find(scroller.Id)!.Actions);
     }
 
+    public static TheoryData<string> Groups => new("Segmented", "CoreSegmented", "Tabs", "CoreTabs", "Calendar", "CoreCalendar");
+
+    private static SkUiView Group(string name) => name switch
+    {
+        "Segmented" => new SkUiSegmentedControl().SetSegments("Day", "Week", "Month").SetSelectedIndex(1),
+        "CoreSegmented" => new SkUiCoreHost().SetContent(new SkUiCoreSegmentedControl().SetSegments("Day", "Week", "Month").SetSelectedIndex(1)),
+        "Tabs" => new SkUiTabView { HeightRequest = 120 }.AddTab(new SkUiTabItem("Posts", new SkUiBox())).AddTab(new SkUiTabItem("Media", new SkUiBox())),
+        "CoreTabs" => new SkUiCoreHost { HeightRequest = 120 }.SetContent(new SkUiCoreTabView()
+            .AddTab(new SkUiCoreTabItem("Posts", new SkUiCoreBox())).AddTab(new SkUiCoreTabItem("Media", new SkUiCoreBox()))),
+        "Calendar" => new SkUiCalendar(),
+        "CoreCalendar" => new SkUiCoreHost().SetContent(new SkUiCoreCalendar()),
+        _ => throw new ArgumentOutOfRangeException(nameof(name))
+    };
+
+    [Theory]
+    [MemberData(nameof(Groups))]
+    public void AReaderGoingPastAGroupsPartsScrollsThePageNotTheGroup(string name)
+    {
+        // TalkBack scrolls the nearest element around the one it is on that offers to scroll. The group's steps are no scrolling:
+        // offering them kept the reader at a segmented control at the page's lower edge (Galaxy S9).
+        using var _ = SkUiTestHelpers.UseBundledFont();
+        var page = new SkUiScrollView { Content = Stack(Group(name), new SkUiBox { HeightRequest = 2000 }) };
+        using var surface = new SkUiTestSurface(page, 300, 400);
+        surface.Frame(0);
+        var owner = new SkUiSemanticsOwner(page);
+        var parts = owner.Tree.Flatten().Where(static node => node.PartIndex >= 0).ToList();
+        Assert.NotEmpty(parts);
+
+        Assert.All(parts, static part =>
+        {
+            var around = part;
+            while (around is not null && around.ScrollAction(forward: true) == SkUiSemanticsActions.None)
+                around = around.Parent;
+            Assert.Equal(SkUiSemanticsRole.ScrollView, around?.Role);
+        });
+        var group = parts[0].Parent!;
+        Assert.Equal(SkUiSemanticsActions.Increment, group.Actions & SkUiSemanticsActions.Increment); // VoiceOver still steps it
+        Assert.Equal(SkUiSemanticsActions.None, group.ScrollAction(forward: true) | group.ScrollAction(forward: false));
+    }
+
+    [Fact]
+    public void AndroidsScrollActionsStepARangeAndPageAScroller()
+    {
+        var slider = new SkUiSlider { Maximum = 100, Value = 50 };
+        var page = new SkUiScrollView { Content = Stack(slider, new SkUiBox { HeightRequest = 2000 }) };
+        using var surface = new SkUiTestSurface(page, 300, 400);
+        surface.Frame(0);
+        var owner = new SkUiSemanticsOwner(page);
+        var scroller = Assert.Single(owner.Tree.Root.Children);
+        var range = Assert.Single(scroller.Children);
+
+        Assert.Equal(SkUiSemanticsActions.ScrollForward, scroller.ScrollAction(forward: true));
+        Assert.Equal(SkUiSemanticsActions.None, scroller.ScrollAction(forward: false)); // at the top
+        Assert.True(owner.Perform(range.Id, range.ScrollAction(forward: true)));
+        Assert.Equal(55, slider.Value, 0.001);
+        Assert.True(owner.Perform(range.Id, range.ScrollAction(forward: false)));
+        Assert.Equal(50, slider.Value, 0.001);
+
+        slider.IsEnabled = false;
+        Assert.Equal(SkUiSemanticsActions.None, new SkUiSemanticsOwner(page).Tree.Find(range.Id)!.ScrollAction(forward: true));
+    }
+
     [Fact]
     public void AStepsNewValueIsInTheTreeAtOnce()
     {
