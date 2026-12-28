@@ -1221,7 +1221,7 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
     /// <see cref="StopMotion"/> for a scroll that starts now: a scroll that a handler starts as the motion stops comes before it,
     /// and stops too.
     /// </summary>
-    private void StopForNewScroll()
+    internal void StopForNewScroll()
     {
         DropMotion(takeShown: true);
         if (_motion is not null)
@@ -1670,23 +1670,26 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
         if (_motion is not null)
         {
             // The spring-back may show less than the UI knew of: the offset takes over what shows.
-            var stopped = _scrollRequests + 1;
             StopMotion();
-            if (_scrollRequests != stopped)
-                return;
-            (x, dx, dy) = Growth(listeners);
+            (x, dx, dy) = Growth(listeners); // nothing when a handler scrolled: that drops the overscroll
         }
-        // Each step tells listeners: a scroll that a handler starts there is newer, and has dropped the overscroll.
-        var request = _scrollRequests;
-        UpdateState((dx == 0 ? X : x) + dx, Y + dy, showScrollBars: false);
-        if (request != _scrollRequests)
-            return;
-        SetOverscroll(OverscrollX - dx, OverscrollY - dy);
-        if (request != _scrollRequests)
-            return;
+        // All of it before listeners hear of any: a handler that scrolls or ends the refresh goes on from what shows.
+        OverscrollX -= dx;
+        OverscrollY -= dy;
         _pullX = SkUiOverscroll.InverseRubberBand(OverscrollX, Viewport.Width);
         _pullY = SkUiOverscroll.InverseRubberBand(OverscrollY, Viewport.Height);
-        if (!_dragging)
+        invalidate(SkUiRenderDirty.Props);
+        UpdateState((dx == 0 ? X : x) + dx, Y + dy, showScrollBars: false);
+        if (dx != 0 || dy != 0)
+        {
+            OnScrolled();
+            OverscrollChanged?.Invoke();
+        }
+        // A handler that ended the refresh on the way can have started this one before the offset took the growth over.
+        if (_motion is SkUiRenderOverscrollSettle)
+            StopMotion();
+        // A scroll that a handler started is newer, also one that waits for this layout.
+        if (!_dragging && _settleTarget is null && _motion is null)
             SettleOverscroll();
     }
 

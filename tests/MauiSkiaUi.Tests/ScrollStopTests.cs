@@ -359,6 +359,90 @@ public class ScrollStopTests
         Assert.Equal(1500, page.Scroller.Y, 3);
     }
 
+    /// <summary>Expands the scroll bar (a pointer over it); returns where its thumb is, in the UI's state, and how long it is.</summary>
+    private static (SkUiCoreScrollBar Bar, double Top, double Length) HoverBar(Page page)
+    {
+        var bar = page.Scroller.ScrollBars.Vertical!;
+        page.Root.Touch(new(0, SkUiTouchAction.HoverMoved, new Point(96, 250)));
+        var props = SkUiRenderProps.Default;
+        ((ISkUiRenderable)bar.ThumbNode).GetRenderProps(ref props);
+        return (bar, bar.Frame.Y + bar.ThumbNode.Frame.Y + props.EffectiveTranslationY, bar.ThumbNode.Frame.Height);
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void APressOnTheScrollBarHoldsTheThumbThatShows(bool core, bool leadingEdge)
+    {
+        using var page = new Page(core, height: 5000);
+        var shown = page.FlingUnheard();
+        var (bar, top, length) = HoverBar(page);
+        // Its drawn end lies past the one the UI knows.
+        var ahead = (shown - page.Scroller.Y) / page.Scroller.MaxY * (bar.Frame.Height - length);
+        Assert.True(ahead > 2);
+        var y = leadingEdge ? top + length + ahead - 1 : top + length / 2;
+
+        page.Root.Touch(new(1, SkUiTouchAction.Pressed, new Point(96, y), TimeSpan.FromMilliseconds(65)));
+        Assert.True(bar.IsDragging); // neither the track nor the content took it
+        Assert.Equal(shown, page.Scroller.Y, 3);
+        page.Root.Touch(new(1, SkUiTouchAction.Released, new Point(96, y), TimeSpan.FromMilliseconds(90)));
+
+        Assert.False(page.Scroller.Dragging);
+        page.AssertInStep(100);
+        Assert.Equal(shown, page.Scroller.Y, 3);
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void AScrollBarPressWhoseStopDisablesThePageDoesNotDragOn(bool core, bool track)
+    {
+        using var page = new Page(core, height: 5000);
+        var shown = page.FlingUnheard();
+        var (bar, top, length) = HoverBar(page);
+        page.Scroller.Scrolled += () => page.Root.IsEnabled = false; // which ends every press
+
+        page.Root.Touch(new(1, SkUiTouchAction.Pressed, new Point(96, track ? 480 : top + length / 2), TimeSpan.FromMilliseconds(65)));
+        page.Root.Touch(new(1, SkUiTouchAction.Released, new Point(96, track ? 480 : top + length / 2), TimeSpan.FromMilliseconds(90)));
+
+        Assert.False(page.Root.IsEnabled);
+        Assert.False(page.Scroller.Dragging);
+        Assert.False(bar.IsDragging);
+        Assert.False(page.Scroller.IsMoving);
+        page.AssertInStep(100);
+        Assert.Equal(shown, page.Scroller.Y, 3);
+    }
+
+    /// <summary>The thumb is under the pointer, which decides where it goes: a scroll that a handler starts does not take it away.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void APressOnTheThumbWinsOverAScrollAHandlerStarts(bool core)
+    {
+        using var page = new Page(core, height: 5000);
+        var shown = page.FlingUnheard();
+        var (bar, top, length) = HoverBar(page);
+        var handled = false;
+        page.Scroller.Scrolled += () =>
+        {
+            if (handled)
+                return;
+            handled = true;
+            _ = page.Scroller.ScrollToAsync(0, 3000, animated: true);
+        };
+
+        page.Root.Touch(new(1, SkUiTouchAction.Pressed, new Point(96, top + length / 2), TimeSpan.FromMilliseconds(65)));
+
+        Assert.True(handled);
+        Assert.True(bar.IsDragging);
+        page.AssertInStep(80);
+        Assert.Equal(shown, page.Scroller.Y, 3);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -452,5 +536,120 @@ public class ScrollStopTests
             Assert.Equal(stopped, page.Scroller.Y, 3);
             Assert.Equal(stopped, page.Drawn, 3);
         }
+    }
+
+    /// <summary>The panes or the track are placed anew in the middle of a scroll: the next frame shows them where the UI has them.</summary>
+    [Theory]
+    [InlineData(false, "replace")]
+    [InlineData(false, "remove")]
+    [InlineData(false, "rtl")]
+    [InlineData(true, "replace")]
+    [InlineData(true, "remove")]
+    [InlineData(true, "rtl")]
+    public void TabsThatChangeDuringAScrollShowWhereTheUiHasThem(bool core, string change)
+    {
+        SkUiView view;
+        Action<int> add;
+        Action clear, remove, select;
+        Func<int> selected;
+        if (core)
+        {
+            var tabs = new SkUiCoreTabView();
+            view = new SkUiCoreHost().SetContent(tabs);
+            add = index => tabs.Tabs.Add(new SkUiCoreTabItem($"Tab {index}", new SkUiCoreBox()));
+            (clear, remove, select, selected) = (tabs.Tabs.Clear, () => tabs.Tabs.RemoveAt(4), () => tabs.SetSelectedIndex(4), () => tabs.SelectedIndex);
+        }
+        else
+        {
+            var tabs = new SkUiTabView();
+            view = tabs;
+            add = index => tabs.Tabs.Add(new SkUiTabItem { Header = $"Tab {index}", Content = new SkUiBox() });
+            (clear, remove, select, selected) = (tabs.Tabs.Clear, () => tabs.Tabs.RemoveAt(4), () => tabs.SelectedIndex = 4, () => tabs.SelectedIndex);
+        }
+        for (var index = 0; index < 6; index++)
+            add(index);
+        var root = new SkUiContentView { Content = view };
+        using var surface = new SkUiTestSurface(root, 300, 400);
+        surface.Frame(0);
+        var (scroller, state) = Scrollers(root).MaxBy(found => found.Scroller.MaxX); // the panes, not the strip
+        select();
+        surface.Frame(16);
+        surface.Frame(32);
+        surface.Frame(64);
+        using var canvas = new SKCanvas(surface.Bitmap);
+        surface.Renderer.Render(canvas, surface.Bitmap.Info, TimeSpan.FromMilliseconds(150));
+        Assert.True(scroller.IsMotionRunning);
+        Assert.True(Math.Abs(state.Node.Props.ChildrenOffsetX - scroller.X) > 10);
+
+        switch (change)
+        {
+            case "replace":
+                clear();
+                for (var index = 0; index < 3; index++)
+                    add(index);
+                break;
+            case "remove":
+                remove();
+                break;
+            case "rtl":
+                root.FlowDirection = FlowDirection.RightToLeft;
+                break;
+        }
+
+        for (var time = 166; time < 2500; time += 16)
+        {
+            surface.Frame(time);
+            Assert.Equal(scroller.X + scroller.OverscrollX, state.Node.Props.ChildrenOffsetX, 1);
+        }
+        Assert.False(scroller.IsMotionRunning);
+        var place = change == "rtl" ? scroller.MaxX - selected() * 300 : selected() * 300;
+        Assert.Equal(place, scroller.X, 1);
+    }
+
+    [Theory]
+    [InlineData(false)] // another edge
+    [InlineData(true)] // a dialog
+    public void ASheetPlacedAnewWhileItOpensShowsWhereTheUiHasIt(bool dialog)
+    {
+        var sheet = new SkUiSheet
+        {
+            Content = new SkUiBox { HeightRequest = 200, WidthRequest = 200 }, Edge = SkUiSheetEdge.Start, Presentation = SkUiSheetPresentation.Sheet
+        };
+        var grid = new SkUiGrid();
+        grid.Add(sheet);
+        using var surface = new SkUiTestSurface(new SkUiContentView { Content = grid }, 400, 600);
+        surface.Frame(0);
+        sheet.IsOpen = true;
+        var time = 0d;
+        for (var frame = 0; frame < 4; frame++)
+            surface.Frame(time += 16);
+        var scroller = sheet.TrackController;
+        using var canvas = new SKCanvas(surface.Bitmap);
+        surface.Renderer.Render(canvas, surface.Bitmap.Info, TimeSpan.FromMilliseconds(time += 60));
+        Assert.True(scroller.IsMotionRunning);
+
+        if (dialog)
+            sheet.Presentation = SkUiSheetPresentation.Dialog;
+        else
+            sheet.Edge = SkUiSheetEdge.Bottom;
+
+        for (var end = time + 2000; time < end;)
+            surface.Frame(time += 16);
+        var state = Scrollers(surface.Root).First(found => ReferenceEquals(found.Scroller, scroller)).State;
+        Assert.True(sheet.IsOpen);
+        Assert.False(scroller.IsMotionRunning);
+        Assert.Equal(scroller.X, state.Node.Props.ChildrenOffsetX, 1);
+        Assert.Equal(scroller.Y, state.Node.Props.ChildrenOffsetY, 1);
+    }
+
+    private static IEnumerable<(SkUiScrollController Scroller, SkUiRenderState State)> Scrollers(ISkUiRenderable node)
+    {
+        if (node is ISkUiScrollHost host)
+            yield return (host.Scroller, node.RenderState);
+        var children = new List<ISkUiRenderable>();
+        node.GetRenderChildren(children);
+        foreach (var child in children)
+        foreach (var found in Scrollers(child))
+            yield return found;
     }
 }

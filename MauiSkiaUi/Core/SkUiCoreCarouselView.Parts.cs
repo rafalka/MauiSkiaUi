@@ -455,9 +455,6 @@ public partial class SkUiCoreCarouselView
 
         public Task ScrollToIndex(int index, bool animated, (int From, int To, bool Forward)? step)
         {
-            // Before the target is computed: a looping strip can move back by whole cycles as the motion stops. Without a
-            // geometry it would go on from the placement.
-            _owner.Controller.StopMotion();
             var logical = LogicalOffset;
             if (_engine.DeferPlacement(index, logical, _arranged))
             {

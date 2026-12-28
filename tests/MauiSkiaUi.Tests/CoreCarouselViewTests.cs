@@ -234,6 +234,69 @@ public class CoreCarouselViewTests
         Assert.Equal(controller.X, ((ISkUiRenderable)carousel.ScrollView).RenderState.Node.Props.ChildrenOffsetX, 1);
     }
 
+    /// <summary>The next scroll stops one whose last frame the UI has not heard of, which raises Scrolled: what a handler asks for there is newer.</summary>
+    [Theory]
+    [InlineData(8)]
+    [InlineData(2)] // the item it scrolls to already
+    public void AnItemAHandlerAsksForAsAScrollStopsTheLastOneWins(int next)
+    {
+        var carousel = Carousel(count: 10);
+        using var surface = new SkUiTestSurface(Host(carousel), 300, 200);
+        surface.Frame(0);
+        _ = carousel.ScrollToIndex(2);
+        surface.Frame(16);
+        surface.Frame(48);
+        using var canvas = new SKCanvas(surface.Bitmap);
+        surface.Renderer.Render(canvas, surface.Bitmap.Info, TimeSpan.FromMilliseconds(96));
+        var asked = false;
+        carousel.Scrolled += (_, _) =>
+        {
+            if (asked)
+                return;
+            asked = true;
+            _ = carousel.ScrollToIndex(5);
+        };
+
+        _ = carousel.ScrollToIndex(next);
+
+        Assert.True(asked);
+        Assert.Equal(5, carousel.Position);
+        Run(surface, 112, 2500);
+        Assert.Equal(5, carousel.Position);
+        Assert.Equal(1500, carousel.ScrollView.ScrollX, 1);
+    }
+
+    [Fact]
+    public void ItemsAHandlerRemovesAsAScrollStopsTheLastOneLeaveNothingToScrollTo()
+    {
+        var carousel = Carousel(count: 10);
+        using var surface = new SkUiTestSurface(Host(carousel), 300, 200);
+        surface.Frame(0);
+        _ = carousel.ScrollToIndex(2);
+        surface.Frame(16);
+        surface.Frame(48);
+        using var canvas = new SKCanvas(surface.Bitmap);
+        surface.Renderer.Render(canvas, surface.Bitmap.Info, TimeSpan.FromMilliseconds(96));
+        var emptied = false;
+        carousel.Scrolled += (_, _) =>
+        {
+            if (emptied)
+                return;
+            emptied = true;
+            carousel.ItemsSource = null;
+        };
+
+        _ = carousel.ScrollToIndex(2);
+
+        Assert.True(emptied);
+        Run(surface, 112, 1000);
+        Assert.False(((ISkUiScrollHost)carousel.ScrollView).Scroller.IsMoving);
+        carousel.ItemsSource = Items(4);
+        Run(surface, 1016, 1200);
+        Assert.InRange(carousel.Position, 0, 3);
+        Assert.Equal(carousel.Position * 300, carousel.ScrollView.ScrollX, 1);
+    }
+
     [Fact]
     public void ALoopingCarouselGoesTheShorterWayRoundAndSwipesPastTheLastItem()
     {

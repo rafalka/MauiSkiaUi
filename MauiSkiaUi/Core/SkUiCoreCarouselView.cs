@@ -305,6 +305,7 @@ public partial class SkUiCoreCarouselView : SkUiCoreNode, ISkUiScrollStepper, IS
     /// <summary>Stops a running scroll; the position is not taken from where it stopped.</summary>
     private void StopScrolling()
     {
+        _scrollRequest++;
         _targetIndex = -1;
         _requestingScroll = true;
         try { Controller.StopToPlace(); }
@@ -365,6 +366,8 @@ public partial class SkUiCoreCarouselView : SkUiCoreNode, ISkUiScrollStepper, IS
         OnPropertyChanged(nameof(CurrentItem));
     }
 
+    private int _scrollRequest; // counts what ends an earlier request to scroll to an item
+
     /// <summary>Scrolls to <see cref="Position"/>; the position stays there until the scroll ends or a drag takes over.</summary>
     private void ScrollToCurrent(bool animated)
     {
@@ -373,11 +376,18 @@ public partial class SkUiCoreCarouselView : SkUiCoreNode, ISkUiScrollStepper, IS
             _lastScroll = Task.CompletedTask;
             return;
         }
+        var request = ++_scrollRequest;
         _targetIndex = _position;
         // The scroller stops a running scroll first, which reports it rests for a moment: the position is not taken from it.
         _requestingScroll = true;
         try
         {
+            // Before the target is computed: a looping strip can move back by whole cycles as the motion stops. Without a
+            // geometry it would go on from the placement.
+            Controller.StopMotion();
+            // That raises Scrolled: another item that a handler asked for, or other items it set, are newer.
+            if (request != _scrollRequest)
+                return;
             _lastScroll = _panel.ScrollToIndex(_position, animated && IsShownNow(), _step);
         }
         finally
