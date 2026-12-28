@@ -134,10 +134,10 @@ public partial class SkUiTabView
         /// <summary>The scroll offset that shows tab <paramref name="index"/>'s pane.</summary>
         public double OffsetOf(int index) => _engine.HasGeometry ? _engine.Physical(_engine.ClampedSnapOffset(index)) : 0;
 
-        /// <summary>The tab whose pane <paramref name="node"/> is in, or <c>null</c>.</summary>
+        /// <summary>The tab whose pane <paramref name="node"/> is in (also in an open sheet placed there), or <c>null</c>.</summary>
         public SkUiTabItem? TabOf(ISkUiRenderable node)
         {
-            for (var current = node; current is not null; current = current.RenderParent)
+            for (var current = node; current is not null; current = SkUiScrollController.PlacedParent(current))
                 if (current is PaneCell cell && _children.Contains(cell))
                     return cell.Tab;
             return null;

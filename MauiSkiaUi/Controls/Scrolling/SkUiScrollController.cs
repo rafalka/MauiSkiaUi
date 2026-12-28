@@ -1032,7 +1032,13 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
     /// node of either layer, or a MAUI element inside a hosted <see cref="SkUiMauiContentView"/>. Like MAUI, transforms
     /// are ignored.
     /// </summary>
-    public static Rect? GetContentBounds(ISkUiRenderable scroller, object target)
+    /// <param name="scroller">The scroller, or another node around the target.</param>
+    /// <param name="target">The node or element.</param>
+    /// <param name="asPlaced">
+    /// Go on from an open sheet to the layout it is placed in (<see cref="PlacedParent"/>), which is what scrolling to it needs, and
+    /// not to the overlay layer it is drawn on, where its place is the surface's.
+    /// </param>
+    public static Rect? GetContentBounds(ISkUiRenderable scroller, object target, bool asPlaced = false)
     {
         if (ReferenceEquals(target, scroller))
         {
@@ -1067,11 +1073,21 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
             return null;
         while (!ReferenceEquals(node, scroller))
         {
-            var props = GetProps(node);
-            x += props.X;
-            y += props.Y;
-            if (node.RenderParent is not { } parent)
+            var parent = asPlaced ? PlacedParent(node) : node.RenderParent;
+            if (parent is null)
                 return null;
+            if (node is SkUiView view && !ReferenceEquals(parent, node.RenderParent))
+            {
+                // Drawn elsewhere, its render props are its place there: its frame is the one in its layout.
+                x += view.Frame.X;
+                y += view.Frame.Y;
+            }
+            else
+            {
+                var props = GetProps(node);
+                x += props.X;
+                y += props.Y;
+            }
             if (!ReferenceEquals(parent, scroller))
             {
                 var parentProps = GetProps(parent);
@@ -1082,6 +1098,12 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
         }
         return new Rect(x, y, Math.Max(0, width), Math.Max(0, height));
     }
+
+    /// <summary>
+    /// The node <paramref name="node"/> is placed in, which moves it as it scrolls: its drawn parent, but an open sheet's layout and not
+    /// the overlay layer the sheet is drawn on.
+    /// </summary>
+    public static ISkUiRenderable? PlacedParent(ISkUiRenderable node) => node is SkUiView view ? view.SkiaParent : node.RenderParent;
 
     private static SkUiRenderProps GetProps(ISkUiRenderable node)
     {

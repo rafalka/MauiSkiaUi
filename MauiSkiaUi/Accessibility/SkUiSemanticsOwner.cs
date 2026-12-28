@@ -510,7 +510,7 @@ internal static class SkUiSemantics
         for (var host = ScrollHostAround(node); host is not null; host = ScrollHostAround(host))
         {
             var scroller = host.Scroller;
-            if (SkUiScrollController.GetContentBounds(host, node) is not { } nodeBounds)
+            if (SkUiScrollController.GetContentBounds(host, node, asPlaced: true) is not { } nodeBounds)
                 continue;
             var bounds = PartOf(nodeBounds, part);
             var from = new Point(scroller.X, scroller.Y);
@@ -551,7 +551,7 @@ internal static class SkUiSemantics
     {
         for (var host = ScrollHostAround(node); host is not null; host = ScrollHostAround(host))
         {
-            if (SkUiScrollController.GetContentBounds(host, node) is not { } bounds)
+            if (SkUiScrollController.GetContentBounds(host, node, asPlaced: true) is not { } bounds)
                 continue;
             var scroller = host.Scroller;
             if (bounds.Right <= scroller.X || bounds.Left >= scroller.X + scroller.Viewport.Width
@@ -562,12 +562,14 @@ internal static class SkUiSemantics
     }
 
     /// <summary>
-    /// The nearest drawn scroller that scrolls <paramref name="node"/>, or <c>null</c>. Not one it is only pinned to: a sheet over a
-    /// surface whose root is a scroller stays where it is as the page scrolls, so scrolling to it would only move the page behind it.
+    /// The nearest drawn scroller that scrolls <paramref name="node"/>, or <c>null</c>. For what is in an open sheet placed in a layout,
+    /// one around that layout: the sheet moves with it, though it is drawn on the overlay layer. Not a scroller the node is only pinned
+    /// to: what is shown over a surface whose root is a scroller (<see cref="SkUiSheet.ShowAsync{TResult}(SkUiView, View, Action{SkUiSheet}?, CancellationToken)"/>,
+    /// a dialog, a popup) stays where it is as the page scrolls, so scrolling to it would only move the page behind it.
     /// </summary>
-    private static ISkUiScrollHost? ScrollHostAround(ISkUiRenderable node)
+    internal static ISkUiScrollHost? ScrollHostAround(ISkUiRenderable node)
     {
-        for (var child = node; child.RenderParent is { } parent; child = parent)
+        for (var child = node; SkUiScrollController.PlacedParent(child) is { } parent; child = parent)
         {
             if (parent is not ISkUiScrollHost host)
                 continue;
