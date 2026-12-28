@@ -610,6 +610,26 @@ public class SheetTests
         Assert.True(inLower.IsFocused);
     }
 
+    /// <summary>A page with nothing to focus gives the platform no reason to look for focus in it while its last sheet closes.</summary>
+    [Fact]
+    public void AClosingSheetHasNothingToFocus()
+    {
+        var sheet = new SkUiSheet { Content = new SkUiButton { Text = "Inside" } };
+        var root = new SkUiGrid { Children = { new SkUiBox(), sheet } };
+        using var surface = new SkUiTestSurface(root, Width, Height);
+        var time = 0d;
+        surface.Frame(time);
+        Assert.False(root.FocusManager.HasFocusableNodes);
+        sheet.IsOpen = true;
+        Settle(surface, ref time);
+        Assert.True(root.FocusManager.HasFocusableNodes);
+        sheet.IsOpen = false;
+        surface.Frame(time += 16);
+        surface.Frame(time += 40);
+        Assert.Same(sheet, root.ModalPane); // on its way
+        Assert.False(root.FocusManager.HasFocusableNodes);
+    }
+
     /// <summary>Tab pressed while the sheet is on its way out goes on from where the focus was before it, as it does once the sheet is gone.</summary>
     [Theory]
     [InlineData(true, 1)]
