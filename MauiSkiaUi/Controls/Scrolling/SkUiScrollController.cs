@@ -856,6 +856,9 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
 
     public Task ScrollToAsync(double x, double y, bool animated) => ScrollToAsync(x, y, animated, retarget: null);
 
+    /// <summary><see cref="ScrollToAsync(double, double, bool)"/> for a request that <paramref name="waiting"/> stands for, if any.</summary>
+    internal Task ScrollToAsync(double x, double y, bool animated, TaskCompletionSource? waiting) => ScrollToAsync(x, y, animated, retarget: null, waiting);
+
     /// <param name="x">Horizontal offset to scroll to.</param>
     /// <param name="y">Vertical offset to scroll to.</param>
     /// <param name="animated">Whether the scroll runs as a render-thread animation.</param>

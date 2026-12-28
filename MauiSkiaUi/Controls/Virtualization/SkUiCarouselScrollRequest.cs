@@ -9,7 +9,11 @@ internal sealed class SkUiCarouselScrollRequest(int index, bool animated)
     /// <summary>The task of a request that a newer one won over before its scroll started.</summary>
     public static readonly Task Cancelled = Task.FromCanceled(new CancellationToken(canceled: true));
 
-    private TaskCompletionSource? _completion;
+    /// <summary>
+    /// Stands for a request that runs later: its scroll ends it itself, as forwarding another task's end goes through a pool thread,
+    /// which can make what awaits it miss the frames that follow.
+    /// </summary>
+    public TaskCompletionSource? Waiting { get; private set; }
 
     /// <summary>The item to scroll to; moves with a position that is coerced before the request runs.</summary>
     public int Index { get; set; } = index;
@@ -20,12 +24,12 @@ internal sealed class SkUiCarouselScrollRequest(int index, bool animated)
     public Task? Scroll { get; set; }
 
     /// <summary>The task of a request that runs later (<see cref="Complete"/>).</summary>
-    public Task Wait() => (_completion ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)).Task;
+    public Task Wait() => (Waiting ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)).Task;
 
-    /// <summary>The request that waited ends as <paramref name="scroll"/> does.</summary>
+    /// <summary>The request that waited ends as <paramref name="scroll"/> does (its own already did, or will).</summary>
     public void Complete(Task scroll)
     {
-        if (_completion is not { } completion)
+        if (Waiting is not { } completion || scroll == completion.Task)
             return;
         if (scroll.IsCompleted)
             End(scroll, completion);

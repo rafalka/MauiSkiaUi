@@ -307,7 +307,6 @@ public partial class SkUiCoreCarouselView : SkUiCoreNode, ISkUiScrollStepper, IS
     /// <summary>Stops a running scroll; the position is not taken from where it stopped.</summary>
     private void StopScrolling()
     {
-        _scrollRequest++;
         _targetIndex = -1;
         var requesting = _requestingScroll;
         _requestingScroll = true;

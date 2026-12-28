@@ -484,7 +484,6 @@ public partial class SkUiCarouselView : SkUiView, ISkUiScrollStepper
     /// <summary>Stops a running scroll; the position is not taken from where it stopped.</summary>
     private void StopScrolling()
     {
-        _scrollRequest++;
         _targetIndex = -1;
         var requesting = _requestingScroll;
         _requestingScroll = true;
@@ -656,7 +655,7 @@ public partial class SkUiCarouselView : SkUiView, ISkUiScrollStepper
             // That raises Scrolled: another item that a handler asked for is newer.
             if (request != _scrollRequest)
                 return;
-            scroll = Panel.ScrollToIndex(_position, animated && IsShown, _step);
+            scroll = Panel.ScrollToIndex(_position, animated && IsShown, _step, asked?.Waiting);
         }
         finally
         {
