@@ -662,7 +662,7 @@ public partial class SkUiCarouselView : SkUiView, ISkUiScrollStepper
         else
         {
             DropQueued(); // a position set after it won
-            ApplyPosition(position, fromScroll: false);
+            ApplyPosition(position, fromScroll: false, keepNewerScroll: true);
         }
         if (_scrollRequest != scrolls)
         {
@@ -686,8 +686,12 @@ public partial class SkUiCarouselView : SkUiView, ISkUiScrollStepper
     /// the current item, events, commands, the indicator and the items' visual states follow; set by the app, the carousel
     /// scrolls there.
     /// </summary>
-    private void ApplyPosition(int value, bool fromScroll)
+    /// <param name="value">The position.</param>
+    /// <param name="fromScroll">Whether scrolling reached it.</param>
+    /// <param name="keepNewerScroll">Whether a scroll there that a handler asked for meanwhile goes on, instead of starting another.</param>
+    private void ApplyPosition(int value, bool fromScroll, bool keepNewerScroll = false)
     {
+        var scrolls = _scrollRequest;
         var request = fromScroll ? null : TakeRequest(value); // before handlers can ask for another
         _position = value;
         if (Position != value)
@@ -706,7 +710,7 @@ public partial class SkUiCarouselView : SkUiView, ISkUiScrollStepper
             return;
         _indicator?.FollowCarousel(value / _perPage);
         Panel.UpdateVisualStates();
-        if (!fromScroll)
+        if (!fromScroll && (!keepNewerScroll || _scrollRequest == scrolls))
         {
             ScrollToCurrent(request?.Animated ?? _requestedAnimation ?? _scrollAnimated, request);
             // A handler moved the item as the scroll started: the request goes on with the scroll to where it is now. One that

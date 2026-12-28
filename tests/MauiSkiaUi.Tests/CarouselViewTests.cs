@@ -1535,6 +1535,36 @@ public class CarouselViewTests
         Assert.Equal(TaskStatus.Canceled, task!.Status);
     }
 
+    /// <summary>A handler asks for the very item being set: the carousel goes there, and the request's task ends with its scroll.</summary>
+    [Theory]
+    [InlineData("item", true)]
+    [InlineData("item", false)]
+    [InlineData("position", true)]
+    [InlineData("position", false)]
+    public void ARequestForTheCurrentItemBeingSetEndsWithTheScrollThere(string during, bool animated)
+    {
+        var carousel = new SkUiCarouselView { ItemsSource = Items(10), Loop = false };
+        using var surface = new SkUiTestSurface(new SkUiContentView { Content = carousel }, 300, 200);
+        surface.Frame(0);
+        Task? task = null;
+        carousel.CurrentItemChanged += (_, _) => Ask("item");
+        carousel.PositionChanged += (_, _) => Ask("position");
+
+        carousel.CurrentItem = "Item 8";
+        Assert.Equal(animated ? 0 : 8, carousel.ScrollPosition, 6); // the request's own animated
+        Run(surface, 16, 1500);
+
+        Assert.Equal((8, "Item 8"), (carousel.Position, carousel.CurrentItem));
+        Assert.Equal(8, carousel.ScrollPosition, 6);
+        Assert.Equal(TaskStatus.RanToCompletion, task!.Status);
+
+        void Ask(string told)
+        {
+            if (told == during && task is null)
+                task = carousel.ScrollToIndex(8, animated);
+        }
+    }
+
     /// <summary>As above, but the handler of the item's event also asks for an item itself, which wins.</summary>
     [Theory]
     [InlineData(false, false)]
