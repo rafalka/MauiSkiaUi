@@ -1364,6 +1364,59 @@ public class CarouselViewTests
     }
 
     /// <summary>
+    /// Issue #269 was on <see cref="SkUiCoreCarouselView"/> only; the same test there (<see cref="CoreCarouselViewTests"/>) keeps
+    /// the layers alike.
+    /// </summary>
+    [Theory]
+    [InlineData(true, false, "ScrollToIndex", false)]
+    [InlineData(true, false, "NotAnimated", false)]
+    [InlineData(true, false, "Position", false)]
+    [InlineData(true, true, "ScrollToIndex", false)]
+    [InlineData(true, true, "Position", true)]
+    [InlineData(false, false, "ScrollToIndex", false)]
+    [InlineData(false, false, "NotAnimated", true)]
+    [InlineData(false, false, "Position", false)]
+    [InlineData(false, true, "ScrollToIndex", true)]
+    [InlineData(false, true, "NotAnimated", false)]
+    public void AnItemAskedForIsScrolledToWhenAHandlerChangesTheItemsBeforeIt(bool insert, bool fromCurrentItem, string request, bool loop)
+    {
+        var items = Items(10);
+        var carousel = new SkUiCarouselView { ItemsSource = items, Loop = loop };
+        using var surface = new SkUiTestSurface(new SkUiContentView { Content = carousel }, 300, 200);
+        surface.Frame(0);
+        var handled = false;
+        if (fromCurrentItem)
+            carousel.CurrentItemChanged += (_, _) => ChangeOnce();
+        else
+            carousel.PositionChanged += (_, _) => ChangeOnce();
+
+        var task = Task.CompletedTask;
+        if (request == "Position")
+            carousel.Position = 8;
+        else
+            task = carousel.ScrollToIndex(8, animated: request == "ScrollToIndex");
+        Run(surface, 16, 1500);
+
+        var position = insert ? 9 : 7;
+        Assert.True(handled);
+        Assert.True(task.IsCompletedSuccessfully);
+        Assert.Equal(position, carousel.Position);
+        Assert.Equal("Item 8", carousel.CurrentItem);
+        Assert.Equal(position, carousel.ScrollPosition, 6);
+
+        void ChangeOnce()
+        {
+            if (handled)
+                return;
+            handled = true;
+            if (insert)
+                items.Insert(0, "New");
+            else
+                items.RemoveAt(0);
+        }
+    }
+
+    /// <summary>
     /// A <c>CurrentItemChanged</c> handler changes the items as the current item is set: the carousel goes to where that item is
     /// now, or by <see cref="ItemsUpdatingScrollMode"/> to the item at its position. The handler finds the position already set.
     /// </summary>

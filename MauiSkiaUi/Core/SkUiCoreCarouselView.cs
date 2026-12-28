@@ -335,17 +335,33 @@ public partial class SkUiCoreCarouselView : SkUiCoreNode, ISkUiScrollStepper, IS
 
     /// <summary>
     /// <paramref name="value"/> is the position now (set by the app, or reached by scrolling: <paramref name="fromScroll"/>):
-    /// the current item, events, the indicator follow; set by the app, the carousel scrolls there.
+    /// the current item, events, the indicator follow; set by the app, the carousel scrolls there, also when a handler changes
+    /// the items and the item asked for moves (the position moves with it).
     /// </summary>
     private void ApplyPosition(int value, bool fromScroll)
     {
         var request = fromScroll ? null : TakeRequest(); // before handlers can ask for another
+        var scrolls = _scrollRequest;
+        // A handler moved on: by a request of its own, which has scrolled, or as it changed the items, which scrolls nowhere.
+        if (!TellPosition(value) && (fromScroll || _scrollRequest != scrolls))
+            return;
+        if (!fromScroll)
+            ScrollToCurrent(_requestedAnimation ?? _scrollAnimated, request);
+        if (!Controller.IsMoving)
+            FollowWithIndicator();
+        CheckThreshold();
+        InvalidateSemantics();
+    }
+
+    /// <summary>Sets the position and the current item and tells of them; <c>false</c> once a handler moved the position on.</summary>
+    private bool TellPosition(int value)
+    {
         var previous = _position;
         _position = value;
         if (previous != value)
             OnPropertyChanged(nameof(Position));
         if (_position != value)
-            return; // a handler moved on (here and below)
+            return false;
         var previousItem = _currentItem;
         var item = ItemAt(value);
         if (!Equals(previousItem, item))
@@ -355,20 +371,15 @@ public partial class SkUiCoreCarouselView : SkUiCoreNode, ISkUiScrollStepper, IS
                 itemHandler(this, itemArgs);
         }
         if (_position != value)
-            return;
+            return false;
         var told = _announcedPosition;
         _announcedPosition = value;
         if (told != value && PositionChanged is { } handler && SkUiCarouselView.TryCreatePositionArgs(told, value) is { } args)
             handler(this, args);
         if (_position != value)
-            return;
+            return false;
         _indicator?.FollowCarousel(value / _perPage);
-        if (!fromScroll)
-            ScrollToCurrent(_requestedAnimation ?? _scrollAnimated, request);
-        if (!Controller.IsMoving)
-            FollowWithIndicator();
-        CheckThreshold();
-        InvalidateSemantics();
+        return true;
     }
 
     private int _announcedPosition; // the position the last event told of
