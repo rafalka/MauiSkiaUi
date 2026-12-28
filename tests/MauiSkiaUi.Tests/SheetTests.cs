@@ -1109,26 +1109,63 @@ public class SheetTests
         Assert.Equal(60 + InsetWindow.Insets.Bottom, sheet.Position, 1);
     }
 
-    [Fact]
-    public void ASheetLaidOutWhileItsPagePadsForTheKeyboardKeepsItsBottomInset()
+    [Theory]
+    [InlineData("scroller")]
+    [InlineData("scroller in a grid")]
+    [InlineData("grid")]
+    public void ASheetLaidOutWhileItsPagePadsForTheKeyboardGetsItsBottomInsetBack(string shape)
     {
-        // As above, with the keyboard's room in the root's safe area padding.
+        // The root ends at the keyboard's top meanwhile, clear of the window's bottom: the sheet's own frame does not change when it goes.
+        using var window = new InsetWindow();
+        var scroller = PageEndingInASheet(out var sheet);
+        SkUiView root = scroller;
+        if (shape == "scroller in a grid")
+        {
+            root = new SkUiGrid { Children = { scroller } };
+        }
+        else if (shape == "grid")
+        {
+            var card = (SkUiGrid)((SkUiVerticalStackLayout)scroller.Content!).Children[1];
+            ((SkUiVerticalStackLayout)scroller.Content).Children.Remove(card);
+            card.VerticalOptions = LayoutOptions.End;
+            root = new SkUiGrid { Children = { card } };
+        }
+        root.SetValue(SkUiView.SafeAreaEdgesShared, new SafeAreaEdges(SafeAreaRegions.None, SafeAreaRegions.None, SafeAreaRegions.None, SafeAreaRegions.SoftInput));
+        using var surface = new SkUiTestSurface(root, Width, Height);
+        var time = 0d;
+        Settle(surface, ref time);
+        Assert.Equal(60 + InsetWindow.Insets.Bottom, sheet.Position, 1);
+        root.FocusManager.SetKeyboardTop(500);
+        SkUiTestHelpers.Arrange(root, Width, Height);
+        Assert.Equal(300, root.SafeAreaInsetInUse.Bottom, 1);
+        LayOutAgain(sheet, surface, ref time);
+        Assert.Equal(60, sheet.Position, 1);
+        root.FocusManager.SetKeyboardTop(double.PositiveInfinity);
+        SkUiTestHelpers.Arrange(root, Width, Height);
+        Settle(surface, ref time);
+        Assert.Equal(0, root.SafeAreaInsetInUse.Bottom, 1);
+        Assert.Equal(60 + InsetWindow.Insets.Bottom, sheet.Position, 1);
+        Assert.Equal(60, ((SkUiView)sheet.Content!).Height, 1);
+    }
+
+    [Fact]
+    public void ASheetFollowsContentAddedAndRemovedBelowIt()
+    {
         using var window = new InsetWindow();
         var page = PageEndingInASheet(out var sheet);
-        page.SafeAreaEdges = new SafeAreaEdges(SafeAreaRegions.None, SafeAreaRegions.None, SafeAreaRegions.None, SafeAreaRegions.SoftInput);
         using var surface = new SkUiTestSurface(page, Width, Height);
         var time = 0d;
         Settle(surface, ref time);
-        page.FocusManager.SetKeyboardTop(500);
-        SkUiTestHelpers.Arrange(page, Width, Height);
-        Assert.Equal(300, page.SafeAreaInsetInUse.Bottom, 1);
-        LayOutAgain(sheet, surface, ref time);
         Assert.Equal(60 + InsetWindow.Insets.Bottom, sheet.Position, 1);
-        page.FocusManager.SetKeyboardTop(double.PositiveInfinity);
-        SkUiTestHelpers.Arrange(page, Width, Height);
+        var column = (SkUiVerticalStackLayout)page.Content!;
+        var below = new SkUiBox { HeightRequest = 1500 };
+        column.Children.Add(below);
         Settle(surface, ref time);
-        Assert.Equal(0, page.SafeAreaInsetInUse.Bottom, 1);
+        Assert.Equal(60, sheet.Position, 1); // can be scrolled clear of the bottom bar
+        column.Children.Remove(below);
+        Settle(surface, ref time);
         Assert.Equal(60 + InsetWindow.Insets.Bottom, sheet.Position, 1);
+        Assert.Equal(60, ((SkUiView)sheet.Content!).Height, 1);
     }
 
     [Theory]

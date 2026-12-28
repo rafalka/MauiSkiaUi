@@ -361,15 +361,21 @@ internal sealed class SkUiSurfaceOverlay : SkUiView
     }
 
     /// <summary>
-    /// The surface was laid out: the sheets drawn here take their place again, where their layouts are now (a layout around one moved).
+    /// The surface was laid out: the sheets drawn here take their place again, where their layouts are now (a layout around one moved),
+    /// and the window's insets that reach them there.
     /// </summary>
     internal void ReplaceHoisted()
     {
         if (_shown.Count == _views.Count)
             return;
-        foreach (var view in _shown)
-            if (!ReferenceEquals(view.SkiaParent, this))
-                view.InvalidateRender(SkUiRenderDirty.Props);
+        using var snapshot = new SkUiListSnapshot<SkUiView>(_shown); // a sheet laid out again may open, and the app's handler show or close another
+        foreach (var view in snapshot.Span)
+        {
+            if (ReferenceEquals(view.SkiaParent, this) || !_shown.Contains(view))
+                continue;
+            view.InvalidateRender(SkUiRenderDirty.Props);
+            (view as ISkUiSheetPane)?.SheetController.OnSurfaceArranged();
+        }
     }
 
     /// <summary>

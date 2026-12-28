@@ -145,6 +145,7 @@ internal sealed class SkUiSheetController : ISkUiBackTarget
     private bool _isDialog;
     private SkUiSheetEdgePhysical _physical;
     private Size _size;
+    private Thickness _insets; // the window's insets the panel is laid out for
     private Rect _panelFrame; // where the panel is laid out in the track's content (off its edge for a sheet: the track scrolls it in)
     private double _coveredExtent; // how far from its edge the sheet last said it covers (AddOverlayCoverage)
     private bool _wheeling; // the track was scrolled by the wheel or trackpad since it last rested (it covers as far as it shows)
@@ -615,6 +616,20 @@ internal sealed class SkUiSheetController : ISkUiBackTarget
         UpdateCoverage();
     }
 
+    /// <summary>
+    /// The surface was laid out around the open sheet: when that moved the sheet to where other window insets reach it (content added or
+    /// gone below its card, the root making room for the keyboard), it is laid out for those, as its own frame may not have changed.
+    /// </summary>
+    public void OnSurfaceArranged()
+    {
+        if (!_laidOut || _state == SheetState.Closed)
+            return;
+        var insets = WindowInsets();
+        if (Math.Abs(insets.Left - _insets.Left) >= SkUiSheetEngine.Tolerance || Math.Abs(insets.Top - _insets.Top) >= SkUiSheetEngine.Tolerance
+            || Math.Abs(insets.Right - _insets.Right) >= SkUiSheetEngine.Tolerance || Math.Abs(insets.Bottom - _insets.Bottom) >= SkUiSheetEngine.Tolerance)
+            Arrange(_size);
+    }
+
     /// <summary>Resolves the presentation, the window's insets, the panel's padding and size, and the detents for <paramref name="size"/>.</summary>
     private void UpdateGeometry(Size size)
     {
@@ -629,7 +644,7 @@ internal sealed class SkUiSheetController : ISkUiBackTarget
         _physical = PhysicalEdge;
         if (wasDialog != _isDialog || wasPhysical != _physical)
             _owner.InvalidatePanelShape(); // other corners, also at the same size
-        var insets = WindowInsets();
+        var insets = _insets = WindowInsets();
         var grabber = _owner.HasGrabber && !_isDialog ? look.SheetGrabberBandHeight : 0;
         Thickness padding;
         Rect frame;
@@ -714,7 +729,7 @@ internal sealed class SkUiSheetController : ISkUiBackTarget
         {
             if (parent is ISkUiScrollHost { Scroller: var scroller })
             {
-                var offset = scroller.OffsetToCenter(bounds, parent.SafeAreaKeyboardPadding);
+                var offset = scroller.OffsetToCenter(bounds);
                 bounds = bounds.Offset(-offset.X, -offset.Y);
             }
             if (parent.SkiaParent is not null) // the root's own frame is its place in the native layout
