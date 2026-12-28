@@ -18,6 +18,19 @@ internal static class KeyboardPlaceCheck
     /// <summary>Pixels round the numbers.</summary>
     private const double Tolerance = 1.5;
 
+#if ANDROID
+    private const int SampleMilliseconds = 100;
+
+    /// <summary>
+    /// The most a state is waited for (15 s and more), not a time things take: a slow emulator needs seconds for what a phone does in a
+    /// third of one, so each step waits for what it needs and goes on once it is there. In samples: a stall of the UI thread is one.
+    /// </summary>
+    private const int MaximumSamples = 150;
+
+    /// <summary>Samples in a row with nothing moved: the pan, the keyboard and the sheet have come to rest.</summary>
+    private const int RestSamples = 8;
+#endif
+
     public static async Task<LeakResult> RunAsync()
     {
 #if ANDROID
@@ -49,20 +62,20 @@ internal static class KeyboardPlaceCheck
                 return new LeakResult(Name, LeakStatus.Fail, "The root has no overlay container.");
 
             entry.Focus();
-            for (var attempt = 0; double.IsPositiveInfinity(KeyboardTop(container)) && attempt < 30; attempt++)
-                await Task.Delay(100);
-            if (!double.IsPositiveInfinity(KeyboardTop(container)))
+            var rested = await RestAsync(() => IsKeyboardUp(container));
+            if (IsKeyboardUp(container))
             {
-                await Task.Delay(1000); // the pan's animation
+                if (!rested)
+                    problems.Add("the keyboard and the low field did not come to rest");
                 var low = KeyboardTop(container);
                 Expect("the low field", root.FocusManager.CoveringKeyboardTop, low, problems);
 
                 cities.Focus();
-                await Task.Delay(2500);
+                var opened = await RestAsync(() => IsSheetOpen() && IsKeyboardUp(container));
                 var top = KeyboardTop(container);
                 Expect("the sheet after the low field", root.FocusManager.CoveringKeyboardTop, top, problems);
-                if (cities.Sheet.List is not { } list || SkUiDiagnostics.GetRootBounds(list) is not { } bounds)
-                    problems.Add("the sheet did not open");
+                if (!opened || ListBounds() is not { } bounds)
+                    problems.Add($"the sheet did not open ({State()})");
                 else
                 {
                     Expect("the end of the sheet's list", bounds.Bottom, Math.Min(top, root.Height), problems);
@@ -71,18 +84,41 @@ internal static class KeyboardPlaceCheck
                     cities.IsOpen = false;
                     if (root.FocusManager.Focused is { } focused)
                         root.FocusManager.Unfocus(focused);
-                    await Task.Delay(1500);
+                    if (!await RestAsync(() => root.ModalPane is null && !IsKeyboardUp(container)))
+                        problems.Add($"the sheet or the keyboard did not go ({State()})");
                     cities.Focus();
-                    await Task.Delay(2500);
-                    if (cities.Sheet.List is { } again && SkUiDiagnostics.GetRootBounds(again) is { } fresh)
+                    if (await RestAsync(() => IsSheetOpen() && IsKeyboardUp(container)) && ListBounds() is { } fresh)
                     {
                         Expect("the sheet's list after the low field and without it", after, fresh.Top, problems);
                         Expect("the end of the list without the low field", fresh.Bottom, Math.Min(KeyboardTop(container), root.Height), problems);
                     }
                     else
-                        problems.Add("the sheet did not open again");
+                        problems.Add($"the sheet did not open again ({State()})");
                 }
                 details = $"keyboard at {low:0} behind the low field, at {top:0} behind the sheet";
+            }
+
+            bool IsSheetOpen() => cities.Sheet.View is ISkUiSheetPane { SheetController: { IsOpenOrOpening: true, IsModalPane: true } } && ListBounds() is { Height: > 0 };
+
+            Rect? ListBounds() => cities.Sheet.List is { } list ? SkUiDiagnostics.GetRootBounds(list) : null;
+
+            string State() => $"sheet {(cities.Sheet.IsShown ? "shown" : "not shown")}, modal pane {(root.ModalPane is null ? "none" : "there")}, " +
+                $"field focused {cities.IsFocused}, keyboard at {KeyboardTop(container):0}";
+
+            // Whether the state came and nothing moved any more, within the limit. Not what the check is after: that is compared afterwards.
+            async Task<bool> RestAsync(Func<bool> reached)
+            {
+                (double, double, Rect?) last = default;
+                var still = 0;
+                for (var sample = 0; sample < MaximumSamples && still < RestSamples; sample++)
+                {
+                    await Task.Delay(SampleMilliseconds);
+                    // Exact: at rest, the same numbers come again.
+                    var now = (KeyboardTop(container), root.FocusManager.CoveringKeyboardTop, ListBounds());
+                    still = reached() && now == last ? still + 1 : 0;
+                    last = now;
+                }
+                return still >= RestSamples;
             }
         }
         catch (Exception exception)
@@ -103,6 +139,8 @@ internal static class KeyboardPlaceCheck
     }
 
 #if ANDROID
+    private static bool IsKeyboardUp(SkUiOverlayContainer container) => !double.IsPositiveInfinity(KeyboardTop(container));
+
     /// <summary>Where the keyboard begins now in the surface, in DIPs (positive infinity: none), read from the window each time.</summary>
     private static double KeyboardTop(SkUiOverlayContainer container)
     {

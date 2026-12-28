@@ -190,6 +190,20 @@ internal sealed class SkUiAutoCompleteSheet(
         dismissed(text);
     }
 
+    /// <summary>
+    /// The user closed the sheet and it is still on its way out: that counts as done now, so what the field keeps is settled before it
+    /// opens a new one. The closing sheet leaves by itself.
+    /// </summary>
+    public void EndDismissal()
+    {
+        if (_sheet is not ISkUiSheetPane { SheetController.IsClosing: true })
+            return;
+        var sheet = _sheet;
+        var text = _field?.Text ?? string.Empty;
+        sheet.Closed += Forget(sheet).Remove;
+        dismissed(text);
+    }
+
     /// <summary>Lets go of the sheet's field and events; returns what takes the closed sheet off its overlay and releases its list.</summary>
     private Closing Forget(SkUiSheet sheet)
     {

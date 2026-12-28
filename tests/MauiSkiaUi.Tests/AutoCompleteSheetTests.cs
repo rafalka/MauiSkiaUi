@@ -350,6 +350,69 @@ public sealed class AutoCompleteSheetTests : IDisposable
         Assert.Null(second.List.ItemsSource);
     }
 
+    /// <summary>
+    /// The sheet the control closed is still on its way out: the field focused then (or <c>IsOpen</c> set) opens a new one, with the focus
+    /// in its field. The closing sheet, which was the modal pane, used to keep the focus from both.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ASheetReopenedWhileTheLastOneClosesTakesTheFocus(bool byFocus)
+    {
+        var (root, field, surface) = Page();
+        using var _ = surface;
+        field.Focus();
+        Settle(surface);
+        var first = field.Sheet.View!;
+        field.IsOpen = false;
+        surface.Frame(2000);
+        Assert.True(((ISkUiSheetPane)first).SheetController.IsClosing);
+
+        if (byFocus)
+            Assert.True(field.Focus());
+        else
+            field.IsOpen = true;
+        Assert.True(field.Sheet.IsShown);
+        Assert.NotSame(first, field.Sheet.View);
+        Assert.Same(field.Sheet.Field, root.FocusManager.Focused);
+        for (var frame = 0; frame < 60; frame++)
+            surface.Frame(3000 + frame * 16);
+        Assert.True(((ISkUiSheetPane)first).SheetController.IsClosed);
+        Assert.True(field.IsOpen);
+        Assert.Same(field.Sheet.Field, root.FocusManager.Focused);
+    }
+
+    /// <summary>The user's own closing counts as done once the field has the focus again: the next sheet starts from the text it left.</summary>
+    [Fact]
+    public void ASheetFocusedAgainWhileTheUserClosesItOpensWithTheTextLeft()
+    {
+        var (root, field, surface) = Page();
+        using var _ = surface;
+        field.SelectedItem = "Bern";
+        field.Focus();
+        Settle(surface);
+        root.FocusManager.KeyDown(SkUiKey.Character, character: 'x');
+        var first = field.Sheet.View!;
+        Assert.True(root.FocusManager.KeyDown(SkUiKey.Escape));
+        surface.Frame(2000);
+        Assert.True(((ISkUiSheetPane)first).SheetController.IsClosing);
+
+        Assert.True(field.Focus());
+        Assert.NotSame(first, field.Sheet.View);
+        Assert.Equal("Bernx", field.Text);
+        Assert.Null(field.SelectedItem);
+        Assert.Equal("Bernx", field.Sheet.Text);
+        for (var frame = 0; frame < 60; frame++)
+            surface.Frame(3000 + frame * 16);
+        Assert.True(((ISkUiSheetPane)first).SheetController.IsClosed);
+        Assert.True(field.IsOpen);
+        Assert.Same(field.Sheet.Field, root.FocusManager.Focused);
+        field.IsOpen = false;
+        for (var frame = 0; frame < 60; frame++)
+            surface.Frame(5000 + frame * 16);
+        Assert.False(root.SurfaceOverlay.HasViews);
+    }
+
     [Fact]
     public void FocusMovesToTheSheetsFieldAsTheLastFocusChange()
     {
@@ -426,7 +489,13 @@ public sealed class AutoCompleteSheetTests : IDisposable
         Assert.Equal("Luzern", core.SelectedItem);
         Assert.False(core.IsOpen);
         Assert.Contains(nameof(SkUiCoreAutoComplete.IsOpen), changes);
-        Settle(surface);
+        surface.Frame(2000);
+        core.Focus(); // the first one is still on its way out
+        Assert.True(core.Sheet.IsShown);
+        Assert.Same(core.Sheet.Field, root.FocusManager.Focused);
+        core.SetIsOpen(false);
+        for (var frame = 0; frame < 60; frame++)
+            surface.Frame(3000 + frame * 16);
         Assert.False(root.SurfaceOverlay.HasViews);
     }
 }

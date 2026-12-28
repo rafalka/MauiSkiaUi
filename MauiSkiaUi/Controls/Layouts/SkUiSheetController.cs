@@ -435,6 +435,7 @@ internal sealed class SkUiSheetController : ISkUiBackTarget
             if (!_owner.IsOpen)
                 _owner.WriteIsOpen(true);
             CompleteClosed();
+            _modalRoot?.FocusManagerIfCreated?.Validate(); // the modal pane again: focus that left it meanwhile is let go of
         }
         var index = _engine.NearestIndex(position, _owner.SelectedDetentIndex);
         WriteDetent(index);

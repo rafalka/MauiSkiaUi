@@ -97,6 +97,23 @@ public partial class SkUiView
     /// </summary>
     internal ISkUiRenderable? ModalPane => ModalPaneList is { Count: > 0 } panes ? panes[^1] : null;
 
+    /// <summary>
+    /// The modal pane keyboard focus stays in, or <c>null</c>: the topmost one that is not a sheet on its way out. A closing sheet holds
+    /// no focus back: the app may move it on at once (or an autocomplete open its next sheet), not only when the motion has ended.
+    /// </summary>
+    internal ISkUiRenderable? FocusPane
+    {
+        get
+        {
+            if (ModalPaneList is not { } panes)
+                return null;
+            for (var index = panes.Count - 1; index >= 0; index--)
+                if (panes[index] is not ISkUiSheetPane { SheetController.IsOpenOrOpening: false }) // closing, or closed and about to leave the list
+                    return panes[index];
+            return null;
+        }
+    }
+
     /// <summary>The modal pane right above <paramref name="pane"/> (a modal sheet opened after it), or <c>null</c> when it is the topmost, or none.</summary>
     internal ISkUiRenderable? ModalPaneAbove(ISkUiRenderable pane) =>
         ModalPaneList is { } panes && panes.IndexOf(pane) is >= 0 and var index && index + 1 < panes.Count ? panes[index + 1] : null;

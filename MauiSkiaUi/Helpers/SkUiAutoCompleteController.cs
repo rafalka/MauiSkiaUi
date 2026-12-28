@@ -116,7 +116,10 @@ internal sealed class SkUiAutoCompleteController
     /// <summary>The field took keyboard focus: in the sheet presentation, the sheet opens with the field's text.</summary>
     public void Focused()
     {
-        if (UsesSheet && !Sheet.IsShown && _control.CanOpen)
+        if (!UsesSheet || !_control.CanOpen)
+            return;
+        Sheet.EndDismissal();
+        if (!Sheet.IsShown)
             OpenSheet(force: false);
     }
 

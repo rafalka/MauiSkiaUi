@@ -460,6 +460,42 @@ public class SheetTests
         Assert.Contains(page, root.FocusManager.GetTabOrder());
     }
 
+    /// <summary>A sheet on its way out holds no focus back: the app can move it on at once. Caught by a drag and put back, it traps it again.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AClosingSheetLetsFocusGoToThePage(bool caught)
+    {
+        var root = Page(out var sheet, out var page);
+        var first = new SkUiButton { Text = "First" };
+        sheet.Content = new SkUiVerticalStackLayout { Children = { first } };
+        using var surface = new SkUiTestSurface(root, Width, Height);
+        var time = 0d;
+        surface.Frame(time);
+        sheet.IsOpen = true;
+        Settle(surface, ref time);
+        Assert.True(first.Focus());
+        Assert.False(page.Focus());
+
+        sheet.IsOpen = false;
+        surface.Frame(time += 16);
+        surface.Frame(time += 40);
+        Assert.InRange(sheet.Position, 100, 399); // on its way
+        root.FocusManager.Validate();
+        Assert.True(first.IsFocused); // what has it may keep it until the sheet is gone
+        Assert.True(page.Focus());
+        Assert.True(page.IsFocused);
+
+        if (caught)
+            Drag(root, new Point(200, Height - sheet.Position + 30), new Point(200, 60), startMs: time);
+        Settle(surface, ref time);
+        Assert.Equal(caught, sheet.IsOpen);
+        Assert.Equal(!caught, page.IsFocused);
+        Assert.Equal(caught, ReferenceEquals(sheet, root.ModalPane));
+        if (caught)
+            Assert.False(page.Focus());
+    }
+
     [Fact]
     public void ModalSheetTakesThePageOutOfTheSemanticsTree()
     {
