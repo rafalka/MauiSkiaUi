@@ -958,7 +958,7 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
     public void OnArranged()
     {
         _arranged = true;
-        // A new request goes through StopMotion, which drops the settle target: it never waits beside a pending target.
+        // A new request goes through StopForNewScroll, which drops the settle target: it never waits beside a pending target.
         if (_settleTarget is { } settle)
         {
             // Once (SetOffset drops it): a target still past the end now is past the end of the content.
@@ -1204,16 +1204,14 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
             if (takeShown)
             {
                 TakeShown(motion);
-                if (!ReferenceEquals(_motion, motion))
-                    return; // a handler of the offset change scrolled, or stopped it itself
             }
             else
             {
                 motion.Cancel();
+                _motion = null;
+                _fling = null;
                 ResendOffset();
             }
-            _motion = null;
-            _fling = null;
         }
     }
 
@@ -1253,7 +1251,7 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
 
     /// <summary>
     /// Cancels the scroller's motion and applies the last frame it moved, as its report would. An offset the UI set meanwhile
-    /// (a layout that clamped it) is newer, and stays.
+    /// (a layout that clamped it) is newer, and stays. A handler of the offset change may have started another motion, which goes on.
     /// </summary>
     private void TakeShown(SkUiRenderAnimation motion)
     {
@@ -1265,8 +1263,12 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
             else
                 ResendOffset(); // with the overscroll the UI has, which can be a frame older than the one shown
         }
-        if (ReferenceEquals(_motion, motion))
-            MatchShown(motion);
+        if (!ReferenceEquals(_motion, motion))
+            return;
+        // Before the offset is brought into the range: a correction that a list makes then belongs to that offset, not to the motion.
+        _motion = null;
+        _fling = null;
+        MatchShown(motion);
     }
 
     /// <summary>Content replaced: stop and return to the origin.</summary>

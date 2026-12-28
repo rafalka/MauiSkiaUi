@@ -281,6 +281,35 @@ public class ScrollStopTests
         Assert.Equal(50, page.Drawn, 3);
     }
 
+    /// <summary>The range ends between the offset the UI knew and the one shown, and a list corrects the offset as the stop clamps it.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ACorrectionAsTheStopClampsTheOffsetKeepsTheClamp(bool core)
+    {
+        using var page = new Page(core, height: 1700);
+        var shown = page.FlingUnheard();
+        var end = Math.Round((page.Scroller.Y + shown) / 2);
+        page.SetHeight(Viewport + end);
+        page.Surface.Renderer.PresentFrame();
+        Assert.True(page.Scroller.Y < end);
+        var corrected = false;
+        page.Scroller.Scrolled += () =>
+        {
+            if (corrected || Math.Abs(page.Scroller.Y - end) > 0.01)
+                return;
+            corrected = true;
+            page.SetHeight(Viewport + end + 40);
+            page.Scroller.CorrectOffset(0, 40);
+        };
+
+        page.Scroller.CatchMotion();
+
+        Assert.True(corrected);
+        page.AssertInStep(80);
+        Assert.Equal(end + 40, page.Drawn, 2);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
