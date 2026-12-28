@@ -283,7 +283,7 @@ public partial class SkUiCarouselView : SkUiView, ISkUiScrollStepper
         }
         Panel.SetCount(count, position + past);
         if (_targetIndex >= 0)
-            _targetIndex = position;
+            _targetIndex = count > 0 ? position : -1;
         UpdateOverscroll();
         _indicator?.CarouselItemsChanged(PageCount);
         if (count > 0)
@@ -342,7 +342,7 @@ public partial class SkUiCarouselView : SkUiView, ISkUiScrollStepper
 
     /// <summary>Bindable property for <see cref="CurrentItem"/> (two-way by default: scrolling sets it).</summary>
     public static readonly BindableProperty CurrentItemProperty = BindableProperty.Create(nameof(CurrentItem), typeof(object), BindableDeclaringType, null, BindingMode.TwoWay,
-        propertyChanged: (view, old, value) => ((SkUiCarouselView)view).OnCurrentItemChanged(old, value));
+        propertyChanged: (view, _, value) => ((SkUiCarouselView)view).OnCurrentItemChanged(value));
 
     /// <summary>Bindable property for <see cref="PositionChangedCommand"/>.</summary>
     public static readonly BindableProperty PositionChangedCommandProperty = BindableProperty.Create(nameof(PositionChangedCommand), typeof(ICommand), BindableDeclaringType);
@@ -427,6 +427,7 @@ public partial class SkUiCarouselView : SkUiView, ISkUiScrollStepper
         index = PageStart(index);
         var request = new SkUiCarouselScrollRequest(index, animated);
         var scrolls = _scrollRequest;
+        var sets = _positionSets;
         var outer = (_request, _requestedAnimation); // of a call whose handler makes this one
         (_request, _requestedAnimation) = (request, animated);
         try
@@ -436,7 +437,7 @@ public partial class SkUiCarouselView : SkUiView, ISkUiScrollStepper
             else
                 ScrollToCurrent(animated, TakeRequest());
             // Called while the position is being set (by a handler that hears of it): MAUI sets this one after that.
-            if (_request == request && !_syncing && Position != index)
+            if (_positionSets == sets && !_syncing && Position != index)
             {
                 _queuedRequest?.Complete(SkUiCarouselScrollRequest.Cancelled);
                 _queuedRequest = request;
@@ -450,6 +451,8 @@ public partial class SkUiCarouselView : SkUiView, ISkUiScrollStepper
         }
         return TaskOf(request, scrolls);
     }
+
+    private int _positionSets; // counts what MAUI told of a set position: none during a set that it queued
 
     private SkUiCarouselScrollRequest? _queuedRequest; // a ScrollToIndex whose position MAUI sets after the one being set
 
@@ -521,6 +524,7 @@ public partial class SkUiCarouselView : SkUiView, ISkUiScrollStepper
 
     private void OnPositionChanged(int value)
     {
+        _positionSets++;
         if (_syncing)
             return;
         var count = ItemCount;
@@ -543,15 +547,15 @@ public partial class SkUiCarouselView : SkUiView, ISkUiScrollStepper
             ApplyPosition(_position, value, fromScroll: false);
     }
 
-    private void OnCurrentItemChanged(object? previous, object? value)
+    private void OnCurrentItemChanged(object? value)
     {
         if (_syncing)
             return;
         var index = _source?.IndexOf(value) ?? -1;
         if (index < 0)
         {
-            // Not an item: the current item stays.
-            SyncCurrentItem(previous);
+            // Not an item: the current item stays (not the previous value, which can be one of items that a handler removed since).
+            SyncCurrentItem(ItemAt(_position));
             return;
         }
         // Within a page: its first item is current (MAUI sets a property changed in its own callback after it).
@@ -636,6 +640,7 @@ public partial class SkUiCarouselView : SkUiView, ISkUiScrollStepper
     {
         if (ItemCount == 0)
         {
+            _targetIndex = -1; // a handler emptied the items after another request
             _lastScroll = Task.CompletedTask;
             asked?.Scroll = _lastScroll;
             return;
@@ -655,7 +660,9 @@ public partial class SkUiCarouselView : SkUiView, ISkUiScrollStepper
             // That raises Scrolled: another item that a handler asked for is newer.
             if (request != _scrollRequest)
                 return;
-            scroll = Panel.ScrollToIndex(_position, animated && IsShown, _step, asked?.Waiting);
+            animated &= IsShown;
+            // Not animated it has ended when it returns: only then is it known whether a handler of its Scrolled asked for another.
+            scroll = Panel.ScrollToIndex(_position, animated, _step, animated ? asked?.Waiting : null);
         }
         finally
         {

@@ -194,7 +194,7 @@ public partial class SkUiCoreCarouselView : SkUiCoreNode, ISkUiScrollStepper, IS
         }
         _panel.SetCount(count, position + past);
         if (_targetIndex >= 0)
-            _targetIndex = position;
+            _targetIndex = count > 0 ? position : -1;
         UpdateOverscroll();
         FollowIndicatorCount();
         if (count > 0)
@@ -279,6 +279,7 @@ public partial class SkUiCoreCarouselView : SkUiCoreNode, ISkUiScrollStepper, IS
         index = PageStart(index);
         var request = _request = new SkUiCarouselScrollRequest(index, animated);
         var scrolls = _scrollRequest;
+        var outer = _requestedAnimation; // of a call whose handler makes this one
         _requestedAnimation = animated;
         try
         {
@@ -289,7 +290,7 @@ public partial class SkUiCoreCarouselView : SkUiCoreNode, ISkUiScrollStepper, IS
         }
         finally
         {
-            _requestedAnimation = null;
+            _requestedAnimation = outer;
         }
         return TaskOf(request, scrolls);
     }
@@ -394,6 +395,7 @@ public partial class SkUiCoreCarouselView : SkUiCoreNode, ISkUiScrollStepper, IS
     {
         if (ItemCount == 0)
         {
+            _targetIndex = -1; // a handler emptied the items after another request
             _lastScroll = Task.CompletedTask;
             asked?.Scroll = _lastScroll;
             return;
