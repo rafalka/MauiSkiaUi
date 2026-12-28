@@ -359,6 +359,78 @@ public class ScrollStopTests
         Assert.Equal(1500, page.Scroller.Y, 3);
     }
 
+    /// <summary>The same when the target is resolved after the stop (<c>ScrollToAsync</c> of an element): the call is newer than its handlers.</summary>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void ANewerScrollToATargetWinsOverOneAHandlerStartsAsItStopsTheMotion(bool core, bool animated)
+    {
+        using var page = new Page(core);
+        page.FlingUnheard();
+        Task? lost = null;
+        page.Scroller.Scrolled += () =>
+        {
+            if (lost is not null)
+                return;
+            lost = Task.CompletedTask; // its own scroll can raise Scrolled too
+            lost = page.Scroller.ScrollToAsync(0, 700, animated: true);
+        };
+
+        var scroll = page.Scroller.ScrollToTargetAsync(() => new Point(0, 1500), animated);
+
+        Assert.NotNull(lost);
+        Assert.True(lost.IsCanceled);
+        page.AssertInStep(80);
+        Assert.True(scroll.IsCompletedSuccessfully);
+        Assert.Equal(1500, page.Scroller.Y, 3);
+    }
+
+    /// <summary>A handler may stop the motion on every event, also while a stop raises it: each offset is told once.</summary>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void AHandlerThatStopsTheMotionOnEveryEventIsNotCalledAgain(bool core, bool bounce)
+    {
+        using var page = new Page(core, height: bounce ? 800 : 100_000, bounce ? SkUiOverscrollMode.Bounce : SkUiOverscrollMode.None);
+        var time = 65.0;
+        if (bounce)
+        {
+            Assert.True(page.Scroller.StartFling(new Point(0, 6000)));
+            for (time = 16; page.Scroller.OverscrollY <= 0; time += 8)
+                page.Surface.Frame(time);
+            page.DrawUnheard(time + 24);
+            time += 25;
+        }
+        else
+        {
+            page.FlingUnheard();
+        }
+        var shown = page.Drawn;
+        var events = 0;
+        page.Scroller.Scrolled += Stop;
+        page.Scroller.OverscrollChanged += Stop;
+
+        page.Scroller.StopMotion();
+
+        Assert.InRange(events, 1, 3);
+        Assert.False(page.Scroller.IsMotionRunning);
+        Assert.Equal(shown, page.Scroller.Y + page.Scroller.OverscrollY, 3);
+        page.Surface.Frame(time + 8);
+        Assert.Equal(shown, page.Drawn, 3);
+        return;
+
+        void Stop()
+        {
+            if (++events > 50)
+                throw new InvalidOperationException("The stop is told without end.");
+            page.Scroller.StopMotion();
+        }
+    }
+
     /// <summary>Expands the scroll bar (a pointer over it); returns where its thumb is, in the UI's state, and how long it is.</summary>
     private static (SkUiCoreScrollBar Bar, double Top, double Length) HoverBar(Page page)
     {

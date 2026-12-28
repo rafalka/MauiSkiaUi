@@ -902,6 +902,36 @@ public class CarouselViewTests
         Assert.Equal(1800, carousel.ScrollView.ScrollX, 1);
     }
 
+    /// <summary>MAUI sets what handlers set in the order they did: a position set before or after a request keeps its place.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void APositionAndARequestOfAHandlerApplyInTheirOrder(bool requestLast)
+    {
+        var carousel = Carousel(count: 10);
+        using var surface = new SkUiTestSurface(carousel, 300, 200);
+        surface.Frame(0);
+        Task? asked = null;
+        carousel.PositionChanged += (_, _) =>
+        {
+            if (asked is not null)
+                return;
+            if (requestLast)
+                carousel.Position = 3;
+            asked = carousel.ScrollToIndex(6);
+            if (!requestLast)
+                carousel.Position = 3;
+        };
+
+        carousel.Position = 8;
+
+        Assert.NotNull(asked);
+        Run(surface, 16, 2500);
+        Assert.Equal(requestLast ? TaskStatus.RanToCompletion : TaskStatus.Canceled, asked.Status);
+        Assert.Equal(requestLast ? 6 : 3, carousel.Position);
+        Assert.Equal(requestLast ? 1800 : 900, carousel.ScrollView.ScrollX, 1);
+    }
+
     /// <summary>MAUI never ends the set of a property whose handler throws: no request may wait for one that follows it.</summary>
     [Theory]
     [InlineData("PositionChanged", false)]
