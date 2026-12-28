@@ -177,7 +177,7 @@ public partial class SkUiCarouselView
         /// <summary>The direction changed: the item at <paramref name="position"/> is placed again.</summary>
         public void Place(int position)
         {
-            _owner.Controller.StopMotion();
+            _owner.Controller.StopToPlace();
             SetCount(_engine.Count, position);
         }
 
@@ -529,19 +529,21 @@ public partial class SkUiCarouselView
         /// <summary>The last item in view (not looping).</summary>
         public int LastVisibleIndex => _engine.LastVisibleIndex(LogicalOffset);
 
-        /// <summary>Scrolls so the item at <paramref name="index"/> is at the snap point; before the layout, the layout places it.</summary>
-        public Task ScrollToIndex(int index, bool animated, (int From, int To, bool Forward)? step)
+        /// <summary>
+        /// Scrolls so the item at <paramref name="index"/> is at the snap point; before the layout, the layout places it. The scroll
+        /// ends the task of a request that <paramref name="waiting"/> stands for itself.
+        /// </summary>
+        public Task ScrollToIndex(int index, bool animated, (int From, int To, bool Forward)? step, TaskCompletionSource? waiting)
         {
             var logical = LogicalOffset;
             if (_engine.DeferPlacement(index, logical, _arranged))
             {
-                _owner.Controller.StopMotion(); // it would go on from the placement
                 InvalidateMeasureOverride();
                 return Task.CompletedTask;
             }
             var target = _engine.Physical(step is var (from, to, forward) && to == index ? _engine.StepOffset(from, to, forward, logical) : _engine.TargetOffset(index, logical));
             var controller = _owner.Controller;
-            return Horizontal ? controller.ScrollToAsync(target, controller.Y, animated) : controller.ScrollToAsync(controller.X, target, animated);
+            return Horizontal ? controller.ScrollToAsync(target, controller.Y, animated, waiting) : controller.ScrollToAsync(controller.X, target, animated, waiting);
         }
 
         /// <summary>After the scroller's arrange: it takes the offset the layout wants (the kept place).</summary>

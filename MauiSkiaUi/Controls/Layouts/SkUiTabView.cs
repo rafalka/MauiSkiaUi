@@ -487,7 +487,7 @@ public partial class SkUiTabView : SkUiView, ISkUiFontElement, ISkUiKeyHandler, 
     {
         _scrollingTo = -1;
         _requestingScroll = true;
-        try { PaneController.StopMotion(); }
+        try { PaneController.StopToPlace(); }
         finally { _requestingScroll = false; }
     }
 

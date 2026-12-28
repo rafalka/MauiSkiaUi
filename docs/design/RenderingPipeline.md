@@ -108,6 +108,7 @@ On Apple platforms a surface removed from a live layout must be collectable with
 Render-thread animation rules:
 
 - Values are reported back to the UI thread: every frame for scroll offsets, at completion for `AnimateAsync`. A frame's reports and completions go in one pooled batch (`SkUiRenderReports`) posted as a delegate created once, so a frame of a running motion allocates nothing. The reported value is *acknowledged* (`SkUiRenderState.Acknowledge`), so writing it back to the bindable property does not count as a UI change.
+- A scroll motion the UI stops is read synchronously: `SkUiRenderAnimation.CancelAtShown` cancels it and returns the report of its last frame, under a lock the render thread holds only while it advances that animation (never while it draws). No later frame moves it, so the UI knows what shows without waiting for reports still on their way, which it then ignores.
 - If the UI explicitly sets an animated property, the animation is cancelled (superseded) and the UI's value wins.
 - A new animation of the same property cancels the previous one.
 - Detaching a node cancels its animations. Content spin, content slide and timelines need no bookkeeping: they run only while the node is actually drawn, so culled or hidden spinners and shimmers stop requesting frames.

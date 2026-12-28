@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using SkiaSharp;
 
 namespace MauiSkiaUi.Tests;
@@ -144,7 +145,7 @@ internal static class SkUiTestHelpers
 /// </summary>
 internal sealed class SkUiTestSurface : IDisposable
 {
-    private readonly Queue<Action> _ui = new();
+    private readonly ConcurrentQueue<Action> _ui = new(); // a test may draw on a thread of its own, as devices do
     private readonly SKBitmap _bitmap;
     private readonly SKCanvas _canvas;
 
@@ -169,11 +170,11 @@ internal sealed class SkUiTestSurface : IDisposable
     public void PumpUi()
     {
         // A layout that never settles queues work from its own work: it fails instead of hanging.
-        for (var done = 0; _ui.Count > 0; done++)
+        for (var done = 0; _ui.TryDequeue(out var work); done++)
         {
             if (done == MaxUiWork)
                 throw new InvalidOperationException($"The UI work did not settle: {MaxUiWork} pieces ran, each queuing more.");
-            _ui.Dequeue()();
+            work();
         }
     }
 

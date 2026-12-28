@@ -644,7 +644,7 @@ internal sealed class SkUiSheetController : ISkUiBackTarget
     public void OnGeometryChanged()
     {
         if (_physical != PhysicalEdge && _state != SheetState.Closed)
-            _owner.TrackController.StopMotion();
+            _owner.TrackController.StopToPlace();
         _owner.InvalidateLayout();
         _owner.InvalidatePanelShape();
     }
@@ -694,7 +694,7 @@ internal sealed class SkUiSheetController : ISkUiBackTarget
         _isDialog = presentation == SkUiSheetPresentation.Dialog
                     || (presentation == SkUiSheetPresentation.Auto && size.Width >= look.SheetDialogBreakpoint);
         if (wasDialog != _isDialog && _state != SheetState.Closed)
-            _owner.TrackController.StopMotion();
+            _owner.TrackController.StopToPlace();
         var wasPhysical = _physical;
         _physical = PhysicalEdge;
         if (wasDialog != _isDialog || wasPhysical != _physical)

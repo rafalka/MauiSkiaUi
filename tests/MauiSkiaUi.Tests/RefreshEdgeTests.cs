@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Diagnostics;
 using MauiSkiaUi.Core;
 using MauiSkiaUi.Rendering;
+using SkiaSharp;
 using Xunit;
 using static MauiSkiaUi.Tests.RefreshEdgeTests;
 
@@ -602,6 +603,230 @@ public class RefreshEdgeTests
             Assert.False(ControllerOf(scroller).IsMoving);
             Assert.Equal(refreshing ? Rest : 0, From(edge, Shown(box)).Near, 1);
         }
+    }
+
+    [Theory]
+    [InlineData(1500)] // more than the gap: the offset takes all of it over
+    [InlineData(1010)] // less: the rest springs back
+    public void ContentThatGrowsDuringASpringBackAheadOfItsReportsStaysWhereItShows(double length)
+    {
+        var (surface, refresh, scroller, box) = Held(SkUiRefreshEdge.Bottom, 1000);
+        using var _ = surface;
+        var moving = new List<bool>();
+        ControllerOf(scroller).MovingChanged += moving.Add;
+        refresh.IsRefreshing = false;
+        Settle(surface, 3);
+        var node = ((ISkUiRenderable)scroller).RenderState.Node;
+        var heard = node.Props.ChildrenOffsetY;
+        // The render thread draws on, and the UI thread has not heard of it when the content grows.
+        using var canvas = new SKCanvas(surface.Bitmap);
+        surface.Renderer.Render(canvas, surface.Bitmap.Info, TimeSpan.FromMilliseconds(_frame * 16 + 60));
+        var shown = node.Props.ChildrenOffsetY;
+        Assert.True(heard - shown > 2);
+
+        Lengthen(SkUiRefreshEdge.Bottom, box, length);
+        SkUiTestHelpers.Arrange(refresh, Width, Height);
+
+        var controller = ControllerOf(scroller);
+        Assert.Equal(shown, controller.Y + controller.OverscrollY, 2);
+        Assert.True(controller.OverscrollY >= 0);
+        Assert.Equal(controller.OverscrollY > 0, controller.IsMoving); // at rest at once when nothing is left to spring back
+        Settle(surface);
+        Assert.Equal(0, Gap(SkUiRefreshEdge.Bottom, scroller));
+        Assert.Equal(controller.Y, node.Props.ChildrenOffsetY, 2);
+        Assert.Equal([true, false], moving);
+    }
+
+    [Theory]
+    [InlineData(false, "stop")] // the scroller stops the spring-back where it shows
+    [InlineData(true, "stop")]
+    [InlineData(false, "offset")] // the offset takes the growth over
+    [InlineData(true, "offset")]
+    [InlineData(false, "overscroll")] // and the overscroll gives it up
+    [InlineData(true, "overscroll")]
+    public void AScrollAHandlerStartsAsContentGrowsDuringASpringBackWins(bool animated, string change)
+    {
+        var (surface, refresh, scroller, box) = Held(SkUiRefreshEdge.Bottom, 1000);
+        using var disposed = surface;
+        refresh.IsRefreshing = false;
+        Settle(surface, 3);
+        using var canvas = new SKCanvas(surface.Bitmap);
+        surface.Renderer.Render(canvas, surface.Bitmap.Info, TimeSpan.FromMilliseconds(_frame * 16 + 60));
+        var controller = ControllerOf(scroller);
+        var overscrolls = 0;
+        var handled = false;
+        controller.Scrolled += () =>
+        {
+            if (++overscrolls == (change == "stop" ? 1 : 2) && change != "offset")
+                Scroll();
+        };
+        scroller.Scrolled += (_, _) =>
+        {
+            if (change == "offset")
+                Scroll();
+        };
+
+        Lengthen(SkUiRefreshEdge.Bottom, box, 1500);
+        SkUiTestHelpers.Arrange(refresh, Width, Height);
+
+        Assert.True(handled);
+        Assert.Equal(0, controller.OverscrollY);
+        Settle(surface);
+        Assert.Equal(300, controller.Y, 2);
+        Assert.Equal(0, controller.OverscrollY);
+        Assert.Equal(300, ((ISkUiRenderable)scroller).RenderState.Node.Props.ChildrenOffsetY, 2);
+        return;
+
+        void Scroll()
+        {
+            if (handled)
+                return;
+            handled = true;
+            _ = controller.ScrollToAsync(0, 300, animated);
+        }
+    }
+
+    /// <summary>A chat that stays at its newest message: the scroll to it ends the hold, as one outside the growth does.</summary>
+    [Theory]
+    [InlineData(1500, false)]
+    [InlineData(1500, true)]
+    [InlineData(1030, false)]
+    [InlineData(1030, true)] // there already: it ends at once
+    public void AScrollToTheEndThatAHandlerStartsAsHeldContentGrowsWins(double length, bool animated)
+    {
+        var (surface, refresh, scroller, box) = Held(SkUiRefreshEdge.Bottom, 1000);
+        using var disposed = surface;
+        var controller = ControllerOf(scroller);
+        var handled = false;
+        scroller.Scrolled += (_, _) =>
+        {
+            if (handled)
+                return;
+            handled = true;
+            _ = controller.ScrollToAsync(0, controller.MaxY, animated);
+        };
+
+        Lengthen(SkUiRefreshEdge.Bottom, box, length);
+        SkUiTestHelpers.Arrange(refresh, Width, Height);
+
+        Assert.True(handled);
+        Assert.True(refresh.IsRefreshing);
+        Settle(surface);
+        Assert.Equal(length - Height, controller.Y, 1);
+        Assert.Equal(0, controller.OverscrollY);
+        Assert.False(controller.IsMoving);
+    }
+
+    [Fact]
+    public void ContentThatGrowsAsAHandlerEndsTheRefreshMovesOnce()
+    {
+        var (surface, refresh, scroller, box) = Held(SkUiRefreshEdge.Bottom, 1000);
+        using var _ = surface;
+        scroller.Scrolled += (_, _) => refresh.IsRefreshing = false;
+        var moving = new List<bool>();
+        ControllerOf(scroller).MovingChanged += moving.Add;
+
+        Lengthen(SkUiRefreshEdge.Bottom, box, 1030);
+        SkUiTestHelpers.Arrange(refresh, Width, Height);
+        Settle(surface);
+
+        Assert.Equal([true, false], moving);
+    }
+
+    [Theory]
+    [InlineData(1500, false)] // more than the gap: the offset takes all of it over
+    [InlineData(1030, false)] // less: the rest springs back
+    [InlineData(1500, true)]
+    [InlineData(1030, true)]
+    public void ARefreshThatAHandlerEndsAsTheContentGrowsMovesNothing(double length, bool springsBack)
+    {
+        var (surface, refresh, scroller, box) = Held(SkUiRefreshEdge.Bottom, 1000);
+        using var _ = surface;
+        var node = ((ISkUiRenderable)scroller).RenderState.Node;
+        if (springsBack)
+        {
+            // Pulled further, on its way back to the rest, with a frame that the UI has not heard of.
+            Pull(refresh, SkUiRefreshEdge.Bottom, 100);
+            Settle(surface, 3);
+            using var canvas = new SKCanvas(surface.Bitmap);
+            surface.Renderer.Render(canvas, surface.Bitmap.Info, TimeSpan.FromMilliseconds(_frame * 16 + 60));
+        }
+        var shown = node.Props.ChildrenOffsetY;
+        var controller = ControllerOf(scroller);
+        controller.Scrolled += () => refresh.IsRefreshing = false;
+        scroller.Scrolled += (_, _) => refresh.IsRefreshing = false;
+
+        Lengthen(SkUiRefreshEdge.Bottom, box, length);
+        SkUiTestHelpers.Arrange(refresh, Width, Height);
+
+        Assert.False(refresh.IsRefreshing);
+        Assert.Equal(shown, controller.Y + controller.OverscrollY, 1);
+        Settle(surface);
+        Assert.Equal(0, controller.OverscrollY);
+        Assert.Equal(Math.Min(shown, controller.MaxY), controller.Y, 1);
+        Assert.Equal(controller.Y, node.Props.ChildrenOffsetY, 1);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AScrollAHandlerStartsAsARefreshEndsDuringASpringBackWins(bool animated)
+    {
+        var (surface, refresh, scroller, _) = Held(SkUiRefreshEdge.Bottom, 1000);
+        using var disposed = surface;
+        Pull(refresh, SkUiRefreshEdge.Bottom, 100);
+        Settle(surface, 3);
+        using var canvas = new SKCanvas(surface.Bitmap);
+        surface.Renderer.Render(canvas, surface.Bitmap.Info, TimeSpan.FromMilliseconds(_frame * 16 + 60));
+        var controller = ControllerOf(scroller);
+        Assert.True(controller.IsMotionRunning);
+        var handled = false;
+        controller.Scrolled += () =>
+        {
+            if (handled)
+                return;
+            handled = true;
+            _ = controller.ScrollToAsync(0, 300, animated);
+        };
+
+        refresh.IsRefreshing = false;
+
+        Assert.True(handled);
+        Settle(surface);
+        Assert.Equal(300, controller.Y, 2);
+        Assert.Equal(300, ((ISkUiRenderable)scroller).RenderState.Node.Props.ChildrenOffsetY, 2);
+    }
+
+    [Theory]
+    [InlineData(SkUiRefreshEdge.Top, false)]
+    [InlineData(SkUiRefreshEdge.Top, true)]
+    [InlineData(SkUiRefreshEdge.Bottom, false)]
+    [InlineData(SkUiRefreshEdge.Bottom, true)]
+    public void ARefreshThatStartsAsAScrollLeavesTheEdgeAheadOfItsReportsHoldsNoGapInTheContent(SkUiRefreshEdge edge, bool animated)
+    {
+        var (surface, refresh, scroller, _) = Held(edge, 3000);
+        using var _1 = surface;
+        refresh.IsRefreshing = false;
+        Settle(surface);
+        var controller = ControllerOf(scroller);
+        var start = controller.Y;
+        var away = edge == SkUiRefreshEdge.Top ? 1 : -1;
+        if (animated)
+            _ = controller.ScrollToAsync(0, start + 1000 * away, animated: true);
+        else
+            Assert.True(controller.StartFling(new Point(0, 2000 * away)));
+        Settle(surface, 1);
+        Assert.Equal(start, controller.Y, 1);
+        using var canvas = new SKCanvas(surface.Bitmap);
+        surface.Renderer.Render(canvas, surface.Bitmap.Info, TimeSpan.FromMilliseconds(_frame * 16 + 48));
+
+        refresh.IsRefreshing = true;
+        Settle(surface);
+
+        // The scroll went on, and nothing shows past an edge it left.
+        Assert.True(Math.Abs(controller.Y - start) > 500);
+        Assert.Equal(0, controller.OverscrollY);
+        Assert.Equal(controller.Y, ((ISkUiRenderable)scroller).RenderState.Node.Props.ChildrenOffsetY, 2);
     }
 
     [Fact]

@@ -793,20 +793,14 @@ internal sealed class SkUiCompositor : IDisposable
         {
             var animation = _animations[index];
             var target = animation.Target!;
-            if (animation.IsCancelled || target.Disposed)
+            // Cancelled from the UI thread meanwhile, it does not move any more: the UI took over the values of its last frame.
+            if (target.Disposed || !animation.TryAdvance(now, ref target.Props, out var done, out var reported, out var report))
             {
                 RemoveAnimationAt(index, animation, completed: false, ref reports);
                 continue;
             }
-            if (!animation.Started)
-            {
-                animation.Started = true;
-                animation.StartTime = now;
-                animation.OnStart(target.Props);
-            }
-            var done = animation.Advance(now - animation.StartTime, ref target.Props);
             Touch((animation.PropertyMask & BodyAnimatedMask) != 0 ? target : target.Parent, stamp);
-            if (animation.TakeReport(target.Props, out var report))
+            if (reported)
                 (reports ??= RentReports()).AddReport(animation, report);
             if (done)
             {
