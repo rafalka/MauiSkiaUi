@@ -385,7 +385,7 @@ public partial class SkUiCoreCarouselView : SkUiCoreNode, ISkUiScrollStepper, IS
             // Before the target is computed: a looping strip can move back by whole cycles as the motion stops. Without a
             // geometry it would go on from the placement.
             Controller.StopMotion();
-            // That raises Scrolled: another item that a handler asked for, or other items it set, are newer.
+            // That raises Scrolled: another item that a handler asked for is newer.
             if (request != _scrollRequest)
                 return;
             _lastScroll = _panel.ScrollToIndex(_position, animated && IsShownNow(), _step);
@@ -432,7 +432,8 @@ public partial class SkUiCoreCarouselView : SkUiCoreNode, ISkUiScrollStepper, IS
             OnPropertyChanged(nameof(IsScrolling));
         }
         UpdateDragging();
-        if (moving || _requestingScroll)
+        // Not the value above: a handler told of it may have started another scroll.
+        if (Controller.IsMoving || _requestingScroll)
             return;
         // Settled: on the snap point of the position reached (or asked for); autoplay waits a full interval from here.
         var asked = _targetIndex >= 0;

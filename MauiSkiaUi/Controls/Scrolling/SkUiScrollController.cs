@@ -128,6 +128,8 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
     private double _motionShiftX, _motionShiftY;
     /// <summary>Counts scroll requests (motions started or stopped; not corrections): a completing motion checks it is still the latest.</summary>
     private int _scrollRequests;
+    /// <summary>Counts scrolls that took over (<see cref="StopForNewScroll"/>): not spring-backs, but also one that ended at once.</summary>
+    private int _newScrolls;
     private TaskCompletionSource? _scrollCompletion;
     private Size _extent;
     private Size _viewport;
@@ -1223,6 +1225,7 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
     /// </summary>
     internal void StopForNewScroll()
     {
+        _newScrolls++;
         DropMotion(takeShown: true);
         if (_motion is not null)
             DropMotion(takeShown: true);
@@ -1667,10 +1670,11 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
         var (x, dx, dy) = Growth(listeners);
         if (dx == 0 && dy == 0)
             return;
+        var scrolls = _newScrolls;
         if (_motion is not null)
         {
             // The spring-back may show less than the UI knew of: the offset takes over what shows.
-            StopMotion();
+            DropMotion(takeShown: true);
             (x, dx, dy) = Growth(listeners); // nothing when a handler scrolled: that drops the overscroll
         }
         // All of it before listeners hear of any: a handler that scrolls or ends the refresh goes on from what shows.
@@ -1687,10 +1691,12 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
         }
         // A handler that ended the refresh on the way can have started this one before the offset took the growth over.
         if (_motion is SkUiRenderOverscrollSettle)
-            StopMotion();
-        // A scroll that a handler started is newer, also one that waits for this layout.
-        if (!_dragging && _settleTarget is null && _motion is null)
+            DropMotion(takeShown: true);
+        // A scroll that a handler started is newer, also one that ended at once: it dropped the overscroll. One that waits for
+        // this layout has not yet.
+        if (!_dragging && _motion is null && (scrolls == _newScrolls || IsOverscrolled))
             SettleOverscroll();
+        UpdateMoving();
     }
 
     /// <summary>How far the content grew into what shows past its end (<see cref="TakeGrowth"/>), from the horizontal offset <c>X</c>.</summary>

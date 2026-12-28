@@ -417,6 +417,40 @@ public class ScrollStopTests
         Assert.Equal(shown, page.Scroller.Y, 3);
     }
 
+    /// <summary>The UI has heard of all of a bounce: only the end of the overscroll tells the handler.</summary>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void APressOnTheThumbDuringABounceWinsOverAScrollAHandlerStarts(bool core, bool unheard)
+    {
+        using var page = new Page(core, height: 5000, overscroll: SkUiOverscrollMode.Bounce);
+        page.Scroller.SetOffset(0, 4400);
+        Assert.True(page.Scroller.StartFling(new Point(0, 3000)));
+        var time = 0d;
+        while (page.Scroller.OverscrollY < 5)
+            page.Surface.Frame(time += 16);
+        if (unheard)
+            page.DrawUnheard(time += 16);
+        var (bar, top, length) = HoverBar(page);
+        var handled = false;
+        page.Scroller.Scrolled += () =>
+        {
+            if (handled)
+                return;
+            handled = true;
+            _ = page.Scroller.ScrollToAsync(0, 1000, animated: true);
+        };
+
+        page.Root.Touch(new(1, SkUiTouchAction.Pressed, new Point(96, top + length / 2), TimeSpan.FromMilliseconds(time + 1)));
+
+        Assert.True(handled);
+        Assert.True(bar.IsDragging);
+        page.AssertInStep(time + 16);
+        Assert.Equal(4500, page.Scroller.Y, 3);
+    }
+
     /// <summary>The thumb is under the pointer, which decides where it goes: a scroll that a handler starts does not take it away.</summary>
     [Theory]
     [InlineData(false)]

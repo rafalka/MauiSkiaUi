@@ -682,6 +682,53 @@ public class RefreshEdgeTests
         }
     }
 
+    /// <summary>A chat that stays at its newest message: the scroll to it ends the hold, as one outside the growth does.</summary>
+    [Theory]
+    [InlineData(1500, false)]
+    [InlineData(1500, true)]
+    [InlineData(1030, false)]
+    [InlineData(1030, true)] // there already: it ends at once
+    public void AScrollToTheEndThatAHandlerStartsAsHeldContentGrowsWins(double length, bool animated)
+    {
+        var (surface, refresh, scroller, box) = Held(SkUiRefreshEdge.Bottom, 1000);
+        using var disposed = surface;
+        var controller = ControllerOf(scroller);
+        var handled = false;
+        scroller.Scrolled += (_, _) =>
+        {
+            if (handled)
+                return;
+            handled = true;
+            _ = controller.ScrollToAsync(0, controller.MaxY, animated);
+        };
+
+        Lengthen(SkUiRefreshEdge.Bottom, box, length);
+        SkUiTestHelpers.Arrange(refresh, Width, Height);
+
+        Assert.True(handled);
+        Assert.True(refresh.IsRefreshing);
+        Settle(surface);
+        Assert.Equal(length - Height, controller.Y, 1);
+        Assert.Equal(0, controller.OverscrollY);
+        Assert.False(controller.IsMoving);
+    }
+
+    [Fact]
+    public void ContentThatGrowsAsAHandlerEndsTheRefreshMovesOnce()
+    {
+        var (surface, refresh, scroller, box) = Held(SkUiRefreshEdge.Bottom, 1000);
+        using var _ = surface;
+        scroller.Scrolled += (_, _) => refresh.IsRefreshing = false;
+        var moving = new List<bool>();
+        ControllerOf(scroller).MovingChanged += moving.Add;
+
+        Lengthen(SkUiRefreshEdge.Bottom, box, 1030);
+        SkUiTestHelpers.Arrange(refresh, Width, Height);
+        Settle(surface);
+
+        Assert.Equal([true, false], moving);
+    }
+
     [Theory]
     [InlineData(1500, false)] // more than the gap: the offset takes all of it over
     [InlineData(1030, false)] // less: the rest springs back

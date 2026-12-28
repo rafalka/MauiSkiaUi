@@ -593,7 +593,7 @@ public partial class SkUiCarouselView : SkUiView, ISkUiScrollStepper
             // Before the target is computed: a looping strip can move back by whole cycles as the motion stops. Without a
             // geometry it would go on from the placement.
             Controller.StopMotion();
-            // That raises Scrolled: another item that a handler asked for, or other items it set, are newer.
+            // That raises Scrolled: another item that a handler asked for is newer.
             if (request != _scrollRequest)
                 return;
             _lastScroll = Panel.ScrollToIndex(_position, animated && IsShown, _step);

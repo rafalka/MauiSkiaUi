@@ -432,6 +432,38 @@ public class CarouselViewTests
     }
 
     [Fact]
+    public void AnItemAHandlerAsksForAsTheLastScrollEndsIsThePositionAtOnce()
+    {
+        var carousel = Carousel(count: 10);
+        using var surface = new SkUiTestSurface(carousel, 300, 200);
+        surface.Frame(0);
+        _ = carousel.ScrollToIndex(2);
+        surface.Frame(16);
+        surface.Frame(48);
+        using var canvas = new SKCanvas(surface.Bitmap);
+        surface.Renderer.Render(canvas, surface.Bitmap.Info, TimeSpan.FromMilliseconds(96));
+        var asked = false;
+        carousel.PropertyChanged += (_, args) =>
+        {
+            if (asked || args.PropertyName != nameof(carousel.IsScrolling) || carousel.IsScrolling)
+                return;
+            asked = true;
+            _ = carousel.ScrollToIndex(5);
+        };
+        var positions = new List<int>();
+        _ = carousel.ScrollToIndex(8);
+        Assert.True(asked);
+        Assert.Equal(5, carousel.Position);
+        carousel.PositionChanged += (_, args) => positions.Add(args.CurrentPosition);
+
+        Run(surface, 112, 2500);
+
+        Assert.Empty(positions);
+        Assert.Equal(5, carousel.Position);
+        Assert.Equal(1500, carousel.ScrollView.ScrollX, 1);
+    }
+
+    [Fact]
     public void ItemsAHandlerRemovesAsAScrollStopsTheLastOneLeaveNothingToScrollTo()
     {
         var carousel = Carousel(count: 10);

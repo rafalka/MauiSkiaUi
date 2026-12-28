@@ -456,9 +456,10 @@ public sealed class SkUiCoreScrollBar : SkUiCoreNode
             var along = bar.Vertical ? local.Y : local.X;
             Claim();
             _pointer = pointer.Id;
-            // The press wins over a scroll that a Scrolled handler starts as the motion stops.
-            scroller.StopForNewScroll();
+            scroller.StopMotion();
             scroller.ClearOverscroll();
+            // Both raise Scrolled: the press wins over a scroll that a handler starts there.
+            scroller.StopForNewScroll();
             // A handler ended the press (it disabled the page, or took the scroller away): no release follows.
             if (_pointer is null)
                 return true;
