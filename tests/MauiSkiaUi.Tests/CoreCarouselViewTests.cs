@@ -659,6 +659,42 @@ public class CoreCarouselViewTests
         Assert.Equal(2700, carousel.ScrollView.ScrollX, 1);
     }
 
+    /// <summary>Items that go and come anew during a scroll (a refresh) start at the first one: the scroll was to an old one.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ItemsRefreshedDuringAScrollStartAtTheFirst(bool replace)
+    {
+        var items = Items(10);
+        var carousel = Carousel(count: 10);
+        carousel.ItemsSource = items;
+        using var surface = new SkUiTestSurface(Host(carousel), 300, 200);
+        surface.Frame(0);
+        var scroll = carousel.ScrollToIndex(9);
+        Run(surface, 16, 96);
+        Assert.True(carousel.ScrollView.ScrollX > 300);
+        var positions = new List<int>();
+        carousel.PositionChanged += (_, args) => positions.Add(args.CurrentPosition);
+
+        if (replace)
+        {
+            carousel.ItemsSource = null;
+            carousel.ItemsSource = Items(20);
+        }
+        else
+        {
+            items.Clear();
+            for (var index = 0; index < 20; index++)
+                items.Add($"New {index}");
+        }
+
+        Run(surface, 112, 2500);
+        Assert.True(scroll.IsCanceled);
+        Assert.Equal([0], positions);
+        Assert.Equal(0, carousel.Position);
+        Assert.Equal(0, carousel.ScrollView.ScrollX, 1);
+    }
+
     [Fact]
     public void AnItemAHandlerAsksForAsTheLastScrollEndsIsThePositionAtOnce()
     {

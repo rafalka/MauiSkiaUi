@@ -192,6 +192,8 @@ public partial class SkUiCoreCarouselView : SkUiCoreNode, ISkUiScrollStepper, IS
             var index = !keep || previousItem is null ? -1 : Equals(ItemAt(_position), previousItem) ? _position : _source!.IndexOf(previousItem);
             position = PageStart(index >= 0 ? index : Math.Clamp(_position, 0, count - 1));
         }
+        if (count == 0 && previousCount > 0)
+            StopScrolling(); // to an item that went: it would go on over the ones that come next
         _panel.SetCount(count, position + past);
         if (_targetIndex >= 0)
             _targetIndex = count > 0 ? position : -1;
