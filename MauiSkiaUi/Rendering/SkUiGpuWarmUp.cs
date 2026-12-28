@@ -89,18 +89,26 @@ internal sealed class SkUiGpuWarmUp
     {
         if (IsDone)
             return false;
+        var step = _step;
+        var started = Stopwatch.GetTimestamp();
+        // The time includes making and releasing the offscreen surface: they hold the thread too.
+        if (RunStep(context, colorType))
+            StepRan?.Invoke(step, Stopwatch.GetElapsedTime(started));
+        return !IsDone;
+    }
+
+    /// <summary>Runs the next step; <c>false</c> when the context cannot make offscreen surfaces, which ends the warm-up.</summary>
+    private bool RunStep(GRRecordingContext context, SKColorType colorType)
+    {
         using var surface = SKSurface.Create(context, false, new SKImageInfo(SurfaceSize, SurfaceSize, colorType, SKAlphaType.Premul));
         if (surface is null)
         {
-            _step = StepCount; // this context cannot make offscreen surfaces: give up quietly
+            _step = StepCount; // give up quietly
             return false;
         }
-        var step = _step++;
-        var started = Stopwatch.GetTimestamp();
-        Draw(surface.Canvas, step);
+        Draw(surface.Canvas, _step++);
         surface.Flush();
-        StepRan?.Invoke(step, Stopwatch.GetElapsedTime(started));
-        return !IsDone;
+        return true;
     }
 
     /// <summary>Draws step <paramref name="step"/> onto any canvas (tests run every step on a raster canvas).</summary>
