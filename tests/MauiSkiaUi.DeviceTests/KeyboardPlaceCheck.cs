@@ -61,6 +61,7 @@ internal static class KeyboardPlaceCheck
             if (root.Handler?.PlatformView is not SkUiOverlayContainer container)
                 return new LeakResult(Name, LeakStatus.Fail, "The root has no overlay container.");
 
+            var keyboardCame = false;
             entry.Focus();
             var rested = await RestAsync(() => IsKeyboardUp(container));
             if (IsKeyboardUp(container))
@@ -97,6 +98,8 @@ internal static class KeyboardPlaceCheck
                 }
                 details = $"keyboard at {low:0} behind the low field, at {top:0} behind the sheet";
             }
+            else if (keyboardCame)
+                problems.Add("the keyboard came for the low field and went again");
 
             bool IsSheetOpen() => cities.Sheet.View is ISkUiSheetPane { SheetController: { IsOpenOrOpening: true, IsModalPane: true } } && ListBounds() is { Height: > 0 };
 
@@ -113,6 +116,7 @@ internal static class KeyboardPlaceCheck
                 for (var sample = 0; sample < MaximumSamples && still < RestSamples; sample++)
                 {
                     await Task.Delay(SampleMilliseconds);
+                    keyboardCame |= IsKeyboardUp(container);
                     // Exact: at rest, the same numbers come again.
                     var now = (KeyboardTop(container), root.FocusManager.CoveringKeyboardTop, ListBounds());
                     still = reached() && now == last ? still + 1 : 0;

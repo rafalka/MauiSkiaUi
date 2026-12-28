@@ -505,6 +505,131 @@ public class SheetTests
             Assert.False(page.Focus());
     }
 
+    /// <summary>Flung away, a sheet is on its way out from the release on: the page takes the focus and keeps it.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)] // flung before it had opened, then caught and put back: it opens
+    public void AFlungSheetLetsFocusGoToThePage(bool whileOpening)
+    {
+        var root = Page(out var sheet, out var page);
+        var inside = new SkUiButton { Text = "Inside" };
+        sheet.Content = inside;
+        var (opened, closed) = (0, 0);
+        sheet.Opened += (_, _) => opened++;
+        sheet.Closed += (_, _) => closed++;
+        using var surface = new SkUiTestSurface(root, Width, Height);
+        var time = 0d;
+        surface.Frame(time);
+        sheet.IsOpen = true;
+        if (whileOpening)
+        {
+            surface.Frame(time += 16);
+            surface.Frame(time += 16);
+            surface.Frame(time += 120);
+        }
+        else
+            Settle(surface, ref time);
+        var top = Height - sheet.Position;
+        Assert.InRange(sheet.Position, 150, 400);
+        Assert.Equal(whileOpening ? 0 : 1, opened);
+        Drag(root, new Point(200, top + 10), new Point(200, top + 90), startMs: time, steps: 4, stepMs: 10, pause: false);
+        surface.Frame(time += 50);
+        surface.Frame(time += 16);
+        Assert.InRange(sheet.Position, 20, 399); // on its way
+        Assert.True(sheet.IsOpen);
+        Assert.True(page.Focus());
+
+        if (whileOpening)
+            Drag(root, new Point(200, Height - sheet.Position + 10), new Point(200, 380), startMs: time);
+        Settle(surface, ref time);
+        Assert.Equal(whileOpening, sheet.IsOpen);
+        Assert.Equal(1, opened);
+        Assert.Equal(whileOpening ? 0 : 1, closed);
+        Assert.Same(whileOpening ? inside : page, root.FocusManager.Focused);
+    }
+
+    /// <summary>Focus the app moved to the page while the sheet closed comes back there when the sheet stayed after all and closes later.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void FocusMovedToThePageIsRememberedWhenTheSheetComesBack(bool caught)
+    {
+        var root = Page(out var sheet, out var page);
+        var inside = new SkUiButton { Text = "Inside" };
+        sheet.Content = inside;
+        using var surface = new SkUiTestSurface(root, Width, Height);
+        var time = 0d;
+        surface.Frame(time);
+        sheet.IsOpen = true;
+        Settle(surface, ref time);
+        Assert.Null(root.FocusManager.Focused); // nothing had it before
+        sheet.IsOpen = false;
+        surface.Frame(time += 16);
+        surface.Frame(time += 40);
+        Assert.True(page.Focus());
+
+        if (caught)
+            Drag(root, new Point(200, Height - sheet.Position + 10), new Point(200, 60), startMs: time);
+        else
+            sheet.IsOpen = true;
+        Settle(surface, ref time);
+        Assert.True(sheet.IsOpen);
+        Assert.Same(inside, root.FocusManager.Focused);
+        sheet.IsOpen = false;
+        Settle(surface, ref time);
+        Assert.Same(page, root.FocusManager.Focused);
+    }
+
+    /// <summary>A sheet closing over another open one: what has the focus in it keeps it, and only the open one takes it.</summary>
+    [Fact]
+    public void ASheetClosingOverAnotherKeepsItsFocusAndTheOpenOneTakesIt()
+    {
+        var page = new SkUiButton { Text = "Page" };
+        var (inLower, inUpper) = (new SkUiButton { Text = "Lower" }, new SkUiButton { Text = "Upper" });
+        var (lower, upper) = (new SkUiSheet { Content = inLower }, new SkUiSheet { Content = inUpper });
+        var root = new SkUiGrid { Children = { page, lower, upper } };
+        using var surface = new SkUiTestSurface(root, Width, Height);
+        var time = 0d;
+        surface.Frame(time);
+        lower.IsOpen = true;
+        Settle(surface, ref time);
+        upper.IsOpen = true;
+        Settle(surface, ref time);
+        Assert.True(inUpper.Focus());
+
+        upper.IsOpen = false;
+        surface.Frame(time += 16);
+        surface.Frame(time += 40);
+        Assert.Same(upper, root.ModalPane); // on its way
+        root.FocusManager.Validate();
+        Assert.True(inUpper.IsFocused);
+        Assert.False(page.Focus());
+        Assert.True(inUpper.IsFocused);
+        Assert.True(inLower.Focus());
+        Settle(surface, ref time);
+        Assert.True(inLower.IsFocused);
+    }
+
+    /// <summary>A page with nothing to focus gives the platform no reason to look for focus in it while its last sheet closes.</summary>
+    [Fact]
+    public void AClosingSheetHasNothingToFocus()
+    {
+        var sheet = new SkUiSheet { Content = new SkUiButton { Text = "Inside" } };
+        var root = new SkUiGrid { Children = { new SkUiBox(), sheet } };
+        using var surface = new SkUiTestSurface(root, Width, Height);
+        var time = 0d;
+        surface.Frame(time);
+        Assert.False(root.FocusManager.HasFocusableNodes);
+        sheet.IsOpen = true;
+        Settle(surface, ref time);
+        Assert.True(root.FocusManager.HasFocusableNodes);
+        sheet.IsOpen = false;
+        surface.Frame(time += 16);
+        surface.Frame(time += 40);
+        Assert.Same(sheet, root.ModalPane); // on its way
+        Assert.False(root.FocusManager.HasFocusableNodes);
+    }
+
     /// <summary>Tab pressed while the sheet is on its way out goes on from where the focus was before it, as it does once the sheet is gone.</summary>
     [Theory]
     [InlineData(true, 1)]

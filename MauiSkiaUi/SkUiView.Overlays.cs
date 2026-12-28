@@ -93,7 +93,7 @@ public partial class SkUiView
 
     /// <summary>
     /// The topmost modal pane of this surface root (an open modal sheet), or <c>null</c>: only it and what is inside it are read by
-    /// screen readers and take keyboard focus; the rest of the surface leaves the semantics tree.
+    /// screen readers; the rest of the surface leaves the semantics tree. Keyboard focus stays in <see cref="FocusPane"/>.
     /// </summary>
     internal ISkUiRenderable? ModalPane => ModalPaneList is { Count: > 0 } panes ? panes[^1] : null;
 

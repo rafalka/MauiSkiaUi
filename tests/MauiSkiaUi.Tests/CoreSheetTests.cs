@@ -186,6 +186,28 @@ public class CoreSheetTests
         Assert.Equal(0, shown.Position, 1);
     }
 
+    /// <summary>Released on its way to closed, the sheet holds no focus back any more.</summary>
+    [Fact]
+    public void DraggedAwayItLetsFocusGoToThePage()
+    {
+        var root = Page(out var page, out var anchor);
+        using var surface = new SkUiTestSurface(root, Width, Height);
+        var time = 0d;
+        surface.Frame(time);
+        SkUiCoreSheet? shown = null;
+        _ = SkUiCoreSheet.ShowAsync<string>(anchor, new SkUiCoreBox().SetHeight(200), sheet => shown = sheet);
+        Settle(surface, ref time);
+        Assert.False(page.Focus());
+
+        Drag(root, new Point(200, 420), new Point(200, 700)); // 120 still showing, nearer closed than the lowest detent
+        surface.Frame(time += 16);
+        Assert.InRange(shown!.Position, 20, 130); // on its way
+        Assert.True(page.Focus());
+        Settle(surface, ref time);
+        Assert.Equal(0, shown.Position, 1);
+        Assert.True(page.IsFocused);
+    }
+
     [Fact]
     public async Task GrabberStepsThroughTheDetents()
     {

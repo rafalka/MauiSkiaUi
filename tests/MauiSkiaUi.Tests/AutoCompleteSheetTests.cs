@@ -431,6 +431,53 @@ public sealed class AutoCompleteSheetTests : IDisposable
     }
 
     [Fact]
+    public void FocusMovedOnAsTheDismissalSettlesOpensNoSheet()
+    {
+        var (root, field, surface) = Page();
+        using var _ = surface;
+        var other = (SkUiButton)root.Children[1];
+        field.Focus();
+        Settle(surface);
+        root.FocusManager.KeyDown(SkUiKey.Character, character: 'x');
+        field.TextChanged += (_, _) => Assert.True(other.Focus());
+        Assert.True(root.FocusManager.KeyDown(SkUiKey.Escape));
+        surface.Frame(2000);
+        field.Focus();
+        Assert.True(other.IsFocused);
+        Assert.False(field.Sheet.IsShown);
+        Assert.False(field.IsOpen);
+    }
+
+    /// <summary>The usual way to close a sheet on a phone: the field focused while it slides out opens the next one.</summary>
+    [Fact]
+    public void AFieldFocusedWhileItsSheetIsFlungAwayOpensANewOne()
+    {
+        var (root, field, surface) = Page();
+        using var _ = surface;
+        field.Focus();
+        Settle(surface);
+        var first = field.Sheet.View!;
+        var top = 800 - first.Position;
+        var id = ++_pointer;
+        root.Touch(new(id, SkUiTouchAction.Pressed, new Point(200, top + 10), TimeSpan.FromMilliseconds(2000)));
+        for (var step = 1; step <= 5; step++)
+            root.Touch(new(id, SkUiTouchAction.Moved, new Point(200, top + 10 + step * 40), TimeSpan.FromMilliseconds(2000 + step * 10)));
+        root.Touch(new(id, SkUiTouchAction.Released, new Point(200, top + 210), TimeSpan.FromMilliseconds(2060)));
+        surface.Frame(2070);
+        surface.Frame(2086);
+        Assert.InRange(first.Position, 50, 790); // on its way
+
+        Assert.True(field.Focus());
+        Assert.True(field.Sheet.IsShown);
+        Assert.NotSame(first, field.Sheet.View);
+        for (var frame = 0; frame < 60; frame++)
+            surface.Frame(3000 + frame * 16);
+        Assert.True(((ISkUiSheetPane)first).SheetController.IsClosed);
+        Assert.True(field.IsOpen);
+        Assert.Same(field.Sheet.Field, root.FocusManager.Focused);
+    }
+
+    [Fact]
     public void FocusMovesToTheSheetsFieldAsTheLastFocusChange()
     {
         var (root, field, surface) = Page();
@@ -671,6 +718,67 @@ public sealed class AutoCompleteSheetTests : IDisposable
         Run();
         Assert.Null(root.ModalPane);
         Assert.Same(pageButton, root.FocusManager.Focused);
+
+        void Run()
+        {
+            for (var frame = 0; frame < 60; frame++)
+                surface.Frame(time += 16);
+        }
+    }
+
+    /// <summary>
+    /// Inside another modal sheet too, the suggestion sheet flung away holds nothing back while it slides out: the field focused again, or
+    /// <c>IsOpen</c> after the control closed it, opens a new one with the focus, and the sheet around the control stays.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void InsideAnotherModalSheetASheetReopenedWhileTheLastOneClosesTakesTheFocus(bool flung)
+    {
+        var field = new SkUiAutoComplete
+        {
+            FontFamily = SkUiTestHelpers.BundledFontFamily,
+            ItemsSource = Cities,
+            SuggestionsPresentation = SkUiAutoCompletePresentation.Sheet
+        };
+        var outer = new SkUiSheet { Content = new SkUiVerticalStackLayout { Children = { field } } };
+        var root = new SkUiGrid { Children = { new SkUiButton { Text = "Page" }, outer } };
+        using var surface = new SkUiTestSurface(root, 400, 800);
+        surface.Frame();
+        outer.IsOpen = true;
+        var time = 0;
+        Run();
+        Assert.True(field.Focus());
+        Run();
+        var first = field.Sheet.View!;
+        if (flung)
+        {
+            var top = 800 - first.Position;
+            var id = ++_pointer;
+            root.Touch(new(id, SkUiTouchAction.Pressed, new Point(200, top + 10), TimeSpan.FromMilliseconds(time)));
+            for (var step = 1; step <= 5; step++)
+                root.Touch(new(id, SkUiTouchAction.Moved, new Point(200, top + 10 + step * 40), TimeSpan.FromMilliseconds(time + step * 10)));
+            root.Touch(new(id, SkUiTouchAction.Released, new Point(200, top + 210), TimeSpan.FromMilliseconds(time += 60)));
+        }
+        else
+            field.IsOpen = false;
+        surface.Frame(time += 10);
+        surface.Frame(time += 16);
+        Assert.InRange(first.Position, 50, 799); // on its way
+        Assert.True(((ISkUiSheetPane)first).SheetController.IsClosing);
+
+        if (flung)
+            Assert.True(field.Focus());
+        else
+            field.IsOpen = true;
+        Assert.True(field.Sheet.IsShown);
+        Assert.NotSame(first, field.Sheet.View);
+        Assert.Same(field.Sheet.Field, root.FocusManager.Focused);
+        Run();
+        Assert.True(((ISkUiSheetPane)first).SheetController.IsClosed);
+        Assert.Same(field.Sheet.View, root.ModalPane);
+        Assert.Same(field.Sheet.Field, root.FocusManager.Focused);
+        Assert.True(outer.IsOpen);
 
         void Run()
         {

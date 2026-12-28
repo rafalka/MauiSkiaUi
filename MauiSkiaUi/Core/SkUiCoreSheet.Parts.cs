@@ -42,6 +42,7 @@ public partial class SkUiCoreSheet
             var controller = Controller;
             controller.SnapTargetResolver = owner.Sheet.SnapTarget;
             controller.MovingChanged += owner.Sheet.OnTrackMovingChanged;
+            controller.SnapStarted += owner.Sheet.OnTrackSnapStarted;
             controller.CameToRest += owner.Sheet.OnTrackCameToRest; // also wheel / trackpad scrolling, which never moves
             controller.Scrolled += owner.Sheet.OnTrackScrolled;
             controller.Stepper = this; // arrow and page keys never move the sheet

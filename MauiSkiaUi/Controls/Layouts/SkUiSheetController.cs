@@ -163,6 +163,7 @@ internal sealed class SkUiSheetController : ISkUiBackTarget
     private List<int>? _readerBefore;
 
     private bool _titleWasRead;
+    private bool _flungWhileOpening; // the user closed it before it was open: put back, it has yet to open
     private int _writingDetent;
     private IDisposable? _backHandler;
     private int _dialogVersion;
@@ -267,7 +268,9 @@ internal sealed class SkUiSheetController : ISkUiBackTarget
         if (_state is SheetState.Opening or SheetState.Open)
             return;
         var wasClosed = _state == SheetState.Closed;
+        var focused = _modalRoot?.FocusManagerIfCreated?.Focused;
         _state = SheetState.Opening;
+        _flungWhileOpening = false;
         OpenedAt = ++_openCount;
         _result = null;
         _hasResult = false;
@@ -279,7 +282,10 @@ internal sealed class SkUiSheetController : ISkUiBackTarget
         }
         _owner.OnOpening(wasClosed); // over every sheet opened before it, also as the modal pane
         if (_modalRoot is { } modalRoot)
+        {
             modalRoot.AddModalPane(_owner.Node);
+            TakeFocusBack(focused);
+        }
         else if (_laidOut)
             EnsureModal();
         _openPending = true;
@@ -296,6 +302,7 @@ internal sealed class SkUiSheetController : ISkUiBackTarget
             return;
         _openPending = false;
         _state = SheetState.Closing;
+        _flungWhileOpening = false;
         UpdateCoverage(); // a dialog fades out to slightly below its place
         _opened?.TrySetResult(); // an open that never finished: done waiting
         _opened = null;
@@ -432,13 +439,16 @@ internal sealed class SkUiSheetController : ISkUiBackTarget
         if (_state == SheetState.Closing)
         {
             // A drag caught the closing sheet and put it back: it stays open.
-            _state = SheetState.Open;
+            var focused = _modalRoot?.FocusManagerIfCreated?.Focused;
+            _state = _flungWhileOpening ? SheetState.Opening : SheetState.Open;
+            _flungWhileOpening = false;
             _hasResult = false;
             _result = null;
             if (!_owner.IsOpen)
                 _owner.WriteIsOpen(true);
             CompleteClosed();
-            _modalRoot?.FocusManagerIfCreated?.Validate(); // the modal pane again: focus that left it meanwhile is let go of
+            if (TakeFocusBack(focused) && _state == SheetState.Open)
+                _modalRoot?.FocusManagerIfCreated?.FocusFirst();
         }
         var index = _engine.NearestIndex(position, _owner.SelectedDetentIndex);
         WriteDetent(index);
@@ -521,6 +531,18 @@ internal sealed class SkUiSheetController : ISkUiBackTarget
         }
         _moving = false;
         OnRest();
+    }
+
+    /// <summary>
+    /// A release (or a wheel pause) sends the track to <paramref name="target"/>: when that closes the sheet, it is on its way out from now
+    /// on, as after <see cref="Close"/> (it holds no focus back), not only once it is gone.
+    /// </summary>
+    public void OnTrackSnapStarted(Point target)
+    {
+        if (_isDialog || !IsOpenOrOpening || _openPending || PositionOf(Horizontal ? target.X : target.Y) >= SkUiSheetEngine.Tolerance)
+            return;
+        _flungWhileOpening = _state == SheetState.Opening;
+        _state = SheetState.Closing;
     }
 
     /// <summary>
@@ -901,8 +923,8 @@ internal sealed class SkUiSheetController : ISkUiBackTarget
         // the keyboard focus.
         var element = FindReaderBefore(root);
         // Focus the app moved on while the sheet closed wins, for the reader too: its change was reported when its element was not in the
-        // tree yet (the sheet was the modal pane still).
-        if (root.FocusManagerIfCreated?.Focused is { } moved && IsReaderLeftBehind(root) && SkUiSemantics.CanTakeSemanticFocus(moved))
+        // tree yet (the sheet was the modal pane still). Not while a dialog above it is about to send the reader to its title.
+        if (root.FocusManagerIfCreated is { IsQuiet: false, Focused: { } moved } && IsReaderLeftBehind(root) && SkUiSemantics.CanTakeSemanticFocus(moved))
         {
             _focusBefore = null;
             SkUiSemantics.SetSemanticFocus(moved);
@@ -918,6 +940,21 @@ internal sealed class SkUiSheetController : ISkUiBackTarget
         _focusBefore = null;
         if (element is { } id)
             SkUiSemantics.SetSemanticFocus(root, id);
+    }
+
+    /// <summary>
+    /// The closing sheet stays after all and is the modal pane again: focus the app moved to the page meanwhile (<paramref name="focused"/>)
+    /// is let go of and gets it back as the sheet leaves, as what had it when a sheet opens does. Returns whether it was.
+    /// </summary>
+    private bool TakeFocusBack(ISkUiAccessibleNode? focused)
+    {
+        if (focused is null || IsInside(focused) || _modalRoot?.FocusManagerIfCreated is not { } manager)
+            return false;
+        manager.Validate();
+        if (manager.Focused is not null)
+            return false; // in a sheet above this one, or moved on by a handler
+        _focusBefore = new WeakReference<ISkUiAccessibleNode>(focused);
+        return true;
     }
 
     /// <summary>
