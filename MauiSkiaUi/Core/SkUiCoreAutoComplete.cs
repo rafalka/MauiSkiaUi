@@ -296,6 +296,8 @@ public class SkUiCoreAutoComplete : SkUiCoreEntry, ISkUiAutoCompleteControl
 
     bool ISkUiAutoCompleteControl.CanOpen => IsEnabled && IsVisible && !IsReadOnly && SkUiDiagnostics.GetSurfaceRoot(this) is not null;
 
+    bool ISkUiAutoCompleteControl.HasFocus => ReferenceEquals(SkUiDiagnostics.GetSurfaceRoot(this)?.FocusManagerIfCreated?.Focused, this);
+
     void ISkUiAutoCompleteControl.WriteText(string text) => SetText(text);
 
     void ISkUiAutoCompleteControl.WriteSelectedItem(object? item) => SetSelectedItem(item);

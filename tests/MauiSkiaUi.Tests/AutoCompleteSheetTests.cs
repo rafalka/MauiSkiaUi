@@ -431,6 +431,53 @@ public sealed class AutoCompleteSheetTests : IDisposable
     }
 
     [Fact]
+    public void FocusMovedOnAsTheDismissalSettlesOpensNoSheet()
+    {
+        var (root, field, surface) = Page();
+        using var _ = surface;
+        var other = (SkUiButton)root.Children[1];
+        field.Focus();
+        Settle(surface);
+        root.FocusManager.KeyDown(SkUiKey.Character, character: 'x');
+        field.TextChanged += (_, _) => Assert.True(other.Focus());
+        Assert.True(root.FocusManager.KeyDown(SkUiKey.Escape));
+        surface.Frame(2000);
+        field.Focus();
+        Assert.True(other.IsFocused);
+        Assert.False(field.Sheet.IsShown);
+        Assert.False(field.IsOpen);
+    }
+
+    /// <summary>The usual way to close a sheet on a phone: the field focused while it slides out opens the next one.</summary>
+    [Fact]
+    public void AFieldFocusedWhileItsSheetIsFlungAwayOpensANewOne()
+    {
+        var (root, field, surface) = Page();
+        using var _ = surface;
+        field.Focus();
+        Settle(surface);
+        var first = field.Sheet.View!;
+        var top = 800 - first.Position;
+        var id = ++_pointer;
+        root.Touch(new(id, SkUiTouchAction.Pressed, new Point(200, top + 10), TimeSpan.FromMilliseconds(2000)));
+        for (var step = 1; step <= 5; step++)
+            root.Touch(new(id, SkUiTouchAction.Moved, new Point(200, top + 10 + step * 40), TimeSpan.FromMilliseconds(2000 + step * 10)));
+        root.Touch(new(id, SkUiTouchAction.Released, new Point(200, top + 210), TimeSpan.FromMilliseconds(2060)));
+        surface.Frame(2070);
+        surface.Frame(2086);
+        Assert.InRange(first.Position, 50, 790); // on its way
+
+        Assert.True(field.Focus());
+        Assert.True(field.Sheet.IsShown);
+        Assert.NotSame(first, field.Sheet.View);
+        for (var frame = 0; frame < 60; frame++)
+            surface.Frame(3000 + frame * 16);
+        Assert.True(((ISkUiSheetPane)first).SheetController.IsClosed);
+        Assert.True(field.IsOpen);
+        Assert.Same(field.Sheet.Field, root.FocusManager.Focused);
+    }
+
+    [Fact]
     public void FocusMovesToTheSheetsFieldAsTheLastFocusChange()
     {
         var (root, field, surface) = Page();

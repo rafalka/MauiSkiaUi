@@ -144,6 +144,30 @@ public class SheetReaderReturnTests
         Assert.Equal(["Breaks", "Other"], page.SentTo);
     }
 
+    /// <summary>A dialog with a title still opens as the sheet goes: the reader is sent to that title only, not first to what the app focused in it.</summary>
+    [Theory]
+    [InlineData(false, 10)]
+    [InlineData(true, 10)]
+    [InlineData(false, 18)]
+    [InlineData(true, 18)]
+    public void FocusInADialogThatStillOpensLeavesTheReaderToItsTitle(bool core, int frames)
+    {
+        using var page = new ReaderPage(core);
+        page.ReadFrom(page.Opener);
+        var sheet = page.Show(page.Opener, "A");
+        page.Frames();
+        page.ReadFrom(sheet.Inside);
+        sheet.Close();
+        page.Frames(frames);
+        Assert.NotNull(page.Root.ModalPane); // on its way
+        var dialog = page.Show(page.Opener, "B", dialog: true);
+        page.Frames(1);
+        Assert.True(page.Focus.Focus(dialog.Inside));
+        page.Frames();
+
+        Assert.Equal(["A", "B"], page.SentTo);
+    }
+
     /// <summary>The user went on to native content beside the surface, or the platform cannot say where the reader is (Windows).</summary>
     [Theory]
     [InlineData(false)]
