@@ -738,4 +738,227 @@ public class SheetTests
         await sheet.CloseAsync().WaitAsync(TimeSpan.FromSeconds(5));
         Assert.False(sheet.IsOpen);
     }
+
+    /// <summary>A page whose root is the scroller, 4300 high, with <paramref name="sheet"/> placed over its 300 high part at y 2000.</summary>
+    private static SkUiScrollView LongPage(SkUiView sheet) => new()
+    {
+        Content = new SkUiVerticalStackLayout
+        {
+            Children = { new SkUiBox { HeightRequest = 2000 }, new SkUiGrid { HeightRequest = 300, Children = { sheet } }, new SkUiBox { HeightRequest = 2000 } }
+        }
+    };
+
+    private static void RunFrames(SkUiTestSurface surface, ref double time)
+    {
+        for (var frame = 0; frame < 90; frame++)
+            surface.Frame(time += 16);
+    }
+
+    /// <summary>All of <paramref name="node"/> shows in a surface <see cref="Height"/> high.</summary>
+    private static void AssertShows(object node, double bottom = Height)
+    {
+        var bounds = SkUiDiagnostics.GetRootBounds(node)!.Value;
+        Assert.True(bounds.Top >= -0.5 && bounds.Bottom <= bottom + 0.5, $"from {bounds.Top} to {bounds.Bottom}");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void FocusInASheetThatShowsLeavesThePageWhereItIs(bool modal)
+    {
+        // The surface's root is the scroller: the open sheet is drawn over it, on its pinned overlay layer.
+        using var dispatcher = SkUiTestHelpers.UseTestDispatcher();
+        var inside = new SkUiButton { Text = "Inside", HeightRequest = 40 };
+        var sheet = new SkUiSheet { IsModal = modal, Detents = [SkUiSheetDetent.FitContent], Content = inside };
+        var page = LongPage(sheet);
+        using var surface = new SkUiTestSurface(page, Width, Height);
+        var time = 0d;
+        RunFrames(surface, ref time);
+        _ = page.ScrollToAsync(0, 1800, false);
+        sheet.IsOpen = true;
+        RunFrames(surface, ref time);
+        Assert.Equal(1800, page.ScrollY, 1);
+
+        Assert.True(page.FocusManager.FocusElement(inside, -1));
+        RunFrames(surface, ref time);
+        Assert.True(inside.IsFocused);
+        Assert.Equal(1800, page.ScrollY, 1);
+        SkUiSemantics.BringIntoView(inside); // as a screen reader that moves to it
+        RunFrames(surface, ref time);
+        Assert.Equal(1800, page.ScrollY, 1);
+        Assert.False(SkUiSemantics.IsScrolledOut(inside)); // or an autoplaying carousel in it would wait
+    }
+
+    [Theory]
+    [InlineData(true, 0)]
+    [InlineData(false, 0)]
+    [InlineData(true, 1000)]
+    [InlineData(false, 1000)]
+    [InlineData(true, 3000)]
+    [InlineData(false, 3000)]
+    public void FocusInASheetPlacedOutOfSightScrollsThePageToIt(bool modal, double offset)
+    {
+        // Drawn on the overlay layer, but where its layout is: it moves with the page, below what shows (0, 1000) or above it (3000).
+        using var dispatcher = SkUiTestHelpers.UseTestDispatcher();
+        var inside = new SkUiButton { Text = "Inside", HeightRequest = 40 };
+        var sheet = new SkUiSheet { IsModal = modal, Detents = [SkUiSheetDetent.FitContent], Content = inside };
+        var page = LongPage(sheet);
+        using var surface = new SkUiTestSurface(page, Width, Height);
+        var time = 0d;
+        RunFrames(surface, ref time);
+        _ = page.ScrollToAsync(0, 1800, false);
+        sheet.IsOpen = true;
+        RunFrames(surface, ref time);
+        _ = page.ScrollToAsync(0, offset, false);
+        RunFrames(surface, ref time);
+        Assert.Equal(offset, page.ScrollY, 1);
+        Assert.True(SkUiSemantics.IsScrolledOut(inside)); // an autoplaying carousel in it waits
+
+        Assert.True(page.FocusManager.FocusElement(inside, -1));
+        RunFrames(surface, ref time);
+        AssertShows(inside);
+        Assert.False(SkUiSemantics.IsScrolledOut(inside));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(3000)]
+    public void FocusInASheetPlacedInAnInnerScrollerScrollsItToTheSheet(double offset)
+    {
+        using var dispatcher = SkUiTestHelpers.UseTestDispatcher();
+        var inside = new SkUiButton { Text = "Inside", HeightRequest = 40 };
+        var sheet = new SkUiSheet { IsModal = false, Detents = [SkUiSheetDetent.FitContent], Content = inside };
+        var scroller = LongPage(sheet);
+        var root = new SkUiGrid { Children = { scroller } };
+        using var surface = new SkUiTestSurface(root, Width, Height);
+        var time = 0d;
+        RunFrames(surface, ref time);
+        _ = scroller.ScrollToAsync(0, 1800, false);
+        sheet.IsOpen = true;
+        RunFrames(surface, ref time);
+        _ = scroller.ScrollToAsync(0, offset, false);
+        RunFrames(surface, ref time);
+        Assert.True(SkUiSemantics.IsScrolledOut(inside));
+
+        Assert.True(root.FocusManager.FocusElement(inside, -1));
+        RunFrames(surface, ref time);
+        AssertShows(inside);
+
+        // The app's own call finds it as well.
+        _ = scroller.ScrollToAsync(0, offset, false);
+        RunFrames(surface, ref time);
+        _ = scroller.ScrollToAsync(inside, ScrollToPosition.MakeVisible, false);
+        RunFrames(surface, ref time);
+        AssertShows(inside);
+    }
+
+    [Fact]
+    public void FocusInASheetPlacedInATabSelectsTheTab()
+    {
+        using var dispatcher = SkUiTestHelpers.UseTestDispatcher();
+        var inside = new SkUiButton { Text = "Inside", HeightRequest = 40 };
+        var sheet = new SkUiSheet { IsModal = false, Detents = [SkUiSheetDetent.FitContent], Content = inside };
+        var tabs = new SkUiTabView
+        {
+            Tabs =
+            {
+                new SkUiTabItem { Header = "One", Content = new SkUiBox() },
+                new SkUiTabItem { Header = "Two", Content = new SkUiGrid { Children = { sheet } } }
+            },
+            SelectedIndex = 1
+        };
+        var root = new SkUiGrid { Children = { tabs } };
+        using var surface = new SkUiTestSurface(root, Width, Height);
+        var time = 0d;
+        RunFrames(surface, ref time);
+        sheet.IsOpen = true;
+        RunFrames(surface, ref time);
+        tabs.SelectedIndex = 0;
+        RunFrames(surface, ref time);
+
+        SkUiSemantics.BringIntoView(inside);
+        RunFrames(surface, ref time);
+        Assert.Equal(1, tabs.SelectedIndex);
+        AssertShows(inside);
+    }
+
+    [Fact]
+    public void FocusInASheetShownOverTheSurfaceLeavesThePageWhereItIs()
+    {
+        using var dispatcher = SkUiTestHelpers.UseTestDispatcher();
+        var page = LongPage(new SkUiBox());
+        using var surface = new SkUiTestSurface(page, Width, Height);
+        var time = 0d;
+        RunFrames(surface, ref time);
+        _ = page.ScrollToAsync(0, 1500, false);
+        var inside = new SkUiButton { Text = "Inside", HeightRequest = 40 };
+        _ = SkUiSheet.ShowAsync<string>(page, inside, shown => shown.Detents = [SkUiSheetDetent.FitContent]);
+        RunFrames(surface, ref time);
+        Assert.True(page.FocusManager.FocusElement(inside, -1));
+        RunFrames(surface, ref time);
+        Assert.True(inside.IsFocused);
+        Assert.Equal(1500, page.ScrollY, 1);
+        Assert.False(SkUiSemantics.IsScrolledOut(inside));
+    }
+
+    [Fact]
+    public void FocusInACoreSheetLeavesThePageWhereItIs()
+    {
+        using var dispatcher = SkUiTestHelpers.UseTestDispatcher();
+        var anchor = new Core.SkUiCoreBox();
+        var page = LongPage(new Core.SkUiCoreHost().SetContent(anchor));
+        using var surface = new SkUiTestSurface(page, Width, Height);
+        var time = 0d;
+        RunFrames(surface, ref time);
+        _ = page.ScrollToAsync(0, 1500, false);
+        var inside = new Core.SkUiCoreButton().SetText("Inside").SetHeight(40);
+        _ = Core.SkUiCoreSheet.ShowAsync<string>(anchor, inside);
+        RunFrames(surface, ref time);
+        SkUiSemantics.BringIntoView(inside);
+        RunFrames(surface, ref time);
+        Assert.Equal(1500, page.ScrollY, 1);
+        Assert.False(SkUiSemantics.IsScrolledOut(inside));
+    }
+
+    [Fact]
+    public void TheKeyboardMovesAPlacedSheetsFieldAboveItWithThePage()
+    {
+        using var dispatcher = SkUiTestHelpers.UseTestDispatcher();
+        using var font = SkUiTestHelpers.UseBundledFont();
+        var field = new SkUiEntry { FontFamily = SkUiTestHelpers.BundledFontFamily, HeightRequest = 40 };
+        var sheet = new SkUiSheet { IsModal = false, Detents = [SkUiSheetDetent.FitContent], Content = field };
+        var page = LongPage(sheet);
+        using var surface = new SkUiTestSurface(page, Width, Height);
+        var time = 0d;
+        RunFrames(surface, ref time);
+        _ = page.ScrollToAsync(0, 1500, false);
+        sheet.IsOpen = true;
+        RunFrames(surface, ref time);
+        Assert.True(field.Focus());
+        page.FocusManager.SetKeyboardTop(500);
+        RunFrames(surface, ref time);
+        Assert.Equal(300, page.KeyboardInset, 1);
+        AssertShows(field, bottom: 500);
+    }
+
+    [Fact]
+    public void TheKeyboardLeavesThePageBehindASheetShownOverTheSurfaceAlone()
+    {
+        using var dispatcher = SkUiTestHelpers.UseTestDispatcher();
+        using var font = SkUiTestHelpers.UseBundledFont();
+        var page = LongPage(new SkUiBox());
+        using var surface = new SkUiTestSurface(page, Width, Height);
+        var time = 0d;
+        RunFrames(surface, ref time);
+        _ = page.ScrollToAsync(0, 1500, false);
+        var field = new SkUiEntry { FontFamily = SkUiTestHelpers.BundledFontFamily, HeightRequest = 40 };
+        _ = SkUiSheet.ShowAsync<string>(page, field, shown => shown.Detents = [SkUiSheetDetent.FitContent]);
+        RunFrames(surface, ref time);
+        Assert.True(field.Focus());
+        page.FocusManager.SetKeyboardTop(500);
+        RunFrames(surface, ref time);
+        Assert.Equal(0, page.KeyboardInset, 1);
+        Assert.Equal(1500, page.ScrollY, 1);
+        AssertShows(field, bottom: 500);
+    }
 }

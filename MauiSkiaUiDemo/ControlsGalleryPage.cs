@@ -410,12 +410,15 @@ public sealed class ControlsGalleryPage : ContentPage
         return view;
     }
 
-    /// <summary>A page with a sheet open over it, fitted to a short list.</summary>
+    /// <summary>
+    /// A page with a sheet open over it, fitted to a short list. Not modal: a modal sheet takes the rest of its surface, here the whole
+    /// gallery, from screen readers and the Tab key while it is open, and Android's Back closes it first.
+    /// </summary>
     private static SkUiGrid SheetSample()
     {
         var sheet = new SkUiSheet
         {
-            Title = "Take a break", Detents = [SkUiSheetDetent.FitContent], IsOpen = true,
+            Title = "Take a break", Detents = [SkUiSheetDetent.FitContent], IsModal = false, IsOpen = true,
             Content = new SkUiVerticalStackLayout { Padding = new Thickness(16, 0, 16, 12), Children = { new SkUiLabel { Text = "Lunch" }, new SkUiLabel { Text = "Coffee" } } }
         };
         return new SkUiGrid { Children = { new SkUiLabel { Text = "Thursday", Margin = new Thickness(16) }, sheet } };
