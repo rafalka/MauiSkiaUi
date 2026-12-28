@@ -1,3 +1,5 @@
+using MauiSkiaUi.Core;
+using MauiSkiaUi.Rendering;
 using Xunit;
 using SkiaSharp;
 
@@ -404,6 +406,167 @@ public class ScrollViewTests
         surface.Frame(400);
         surface.Frame(600);
         Assert.Equal(during, scroll.ScrollY, 3);
+    }
+
+    /// <summary>Scrollable content whose keyboard, when it closes, leaves nothing to scroll (issue #263).</summary>
+    private static (SkUiTestSurface Surface, ISkUiScrollHost Host, SkUiRenderState State, Func<double, Task> ScrollTo, Func<Task> Reveal) KeyboardForm(bool core)
+    {
+        SkUiTestSurface surface;
+        ISkUiScrollHost host;
+        SkUiRenderState state;
+        Func<double, Task> scrollTo;
+        Func<Task> reveal;
+        if (core)
+        {
+            var field = new SkUiCoreBox().SetHeight(40);
+            var stack = new SkUiCoreVerticalStackLayout();
+            stack.Add(new SkUiCoreBox().SetHeight(330));
+            stack.Add(field);
+            var scroll = new SkUiCoreScrollView();
+            scroll.SetContent(stack);
+            surface = new SkUiTestSurface(new SkUiContentView { Content = new SkUiCoreHost().SetContent(scroll) }, 100, 746);
+            (host, state) = (scroll, ((ISkUiRenderable)scroll).RenderState);
+            scrollTo = y => scroll.ScrollToAsync(0, y);
+            reveal = () => scroll.ScrollToAsync(field, ScrollToPosition.MakeVisible);
+        }
+        else
+        {
+            var field = new SkUiBox { HeightRequest = 40 };
+            var scroll = new SkUiScrollView { Content = new SkUiVerticalStackLayout { Children = { new SkUiBox { HeightRequest = 330 }, field } } };
+            surface = new SkUiTestSurface(new SkUiContentView { Content = scroll }, 100, 746);
+            (host, state) = (scroll, ((ISkUiRenderable)scroll).RenderState);
+            scrollTo = y => scroll.ScrollToAsync(0, y);
+            reveal = () => scroll.ScrollToAsync(field, ScrollToPosition.MakeVisible, animated: true);
+        }
+        surface.Frame(0);
+        host.KeyboardInset = 450;
+        surface.Frame(1);
+        return (surface, host, state, scrollTo, reveal);
+    }
+
+    [Theory]
+    [InlineData(false, 20)]
+    [InlineData(false, 100)]
+    [InlineData(false, 250)]
+    [InlineData(true, 20)]
+    [InlineData(true, 100)]
+    [InlineData(true, 250)]
+    public void ClosingTheKeyboardDuringAnAnimatedRevealLeavesNoOffset(bool core, double closeAt)
+    {
+        var (surface, host, state, _, reveal) = KeyboardForm(core);
+        using var owned = surface;
+        var scroll = reveal();
+        surface.Frame(2);
+        surface.Frame(closeAt);
+        Assert.True(host.Scroller.Y > 0);
+
+        host.KeyboardInset = 0; // everything fits again
+        for (var time = closeAt + 10; time < closeAt + 500; time += 10)
+            surface.Frame(time);
+
+        Assert.Equal(0, host.Scroller.Y);
+        Assert.Equal(0, state.Node.Props.ChildrenOffsetY);
+        Assert.False(host.Scroller.IsMotionRunning);
+        Assert.True(scroll.IsCanceled);
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void AMotionThatEndedBeforeTheUiHeardOfItLeavesNoOffsetPastTheNewEnd(bool core, bool fling)
+    {
+        var (surface, host, state, scrollTo, _) = KeyboardForm(core);
+        using var owned = surface;
+        if (fling)
+            Assert.True(host.Scroller.StartFling(new Point(0, 150)));
+        else
+            _ = scrollTo(60);
+        surface.Frame(2);
+        surface.Frame(100);
+        using var canvas = new SKCanvas(surface.Bitmap);
+        // The render thread ends the motion, and its report is still on the way when the layout takes the range away.
+        for (var time = 200; surface.NeedsFrame && time < 10_000; time += 100)
+            surface.Renderer.Render(canvas, surface.Bitmap.Info, TimeSpan.FromMilliseconds(time));
+        Assert.True(host.Scroller.IsMotionRunning);
+        Assert.True(state.Node.Props.ChildrenOffsetY > 0);
+        host.KeyboardInset = 0;
+        surface.Renderer.PresentFrame();
+        Assert.Equal(0, host.Scroller.Y);
+
+        surface.Frame(20_000);
+        surface.Frame(20_010);
+
+        Assert.False(host.Scroller.IsMotionRunning);
+        Assert.Equal(0, host.Scroller.Y);
+        Assert.Equal(0, state.Node.Props.ChildrenOffsetY);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AMotionThatEndedInsideAShrunkRangeIsDrawnWhereItIsHitTested(bool core)
+    {
+        var (surface, host, state, scrollTo, _) = KeyboardForm(core);
+        using var owned = surface;
+        _ = host.Scroller.ScrollToAsync(0, host.Scroller.MaxY, animated: false);
+        surface.Frame(2);
+        _ = scrollTo(10);
+        surface.Frame(3);
+        surface.Frame(20);
+        using var canvas = new SKCanvas(surface.Bitmap);
+        // Ends at 10 on the render thread, which the UI has not heard when the layout clamps the offset it knows to 50.
+        surface.Renderer.Render(canvas, surface.Bitmap.Info, TimeSpan.FromMilliseconds(1000));
+        Assert.True(host.Scroller.Y > 50);
+        host.KeyboardInset -= host.Scroller.MaxY - 50;
+        surface.Renderer.PresentFrame();
+        Assert.Equal(50, host.Scroller.Y, 3);
+
+        surface.Frame(2000);
+        surface.Frame(2010);
+
+        Assert.False(host.Scroller.IsMotionRunning);
+        Assert.Equal(10, host.Scroller.Y, 3);
+        Assert.Equal(host.Scroller.Y, state.Node.Props.ChildrenOffsetY, 3);
+        // Sent again once: with the scroll bar faded out, no frame follows.
+        for (var time = 3000; time <= 6000; time += 500)
+            surface.Frame(time);
+        Assert.False(surface.NeedsFrame);
+    }
+
+    [Fact]
+    public void AScrollAHandlerStartsWhenAMotionEndsPastTheNewEndWins()
+    {
+        var target = new SkUiBox { HeightRequest = 40 };
+        var scroll = new SkUiScrollView { Content = new SkUiVerticalStackLayout { Children = { new SkUiBox { HeightRequest = 330 }, target } } };
+        using var surface = new SkUiTestSurface(new SkUiContentView { Content = scroll }, 100, 746);
+        surface.Frame(0);
+        scroll.KeyboardInset = 450;
+        surface.Frame(1);
+        _ = scroll.ScrollToAsync(target, ScrollToPosition.MakeVisible, animated: true);
+        surface.Frame(2);
+        surface.Frame(100);
+        using var canvas = new SKCanvas(surface.Bitmap);
+        surface.Renderer.Render(canvas, surface.Bitmap.Info, TimeSpan.FromMilliseconds(1000));
+        scroll.KeyboardInset -= 24; // the range ends at 50 now, and the target there
+        surface.Renderer.PresentFrame();
+        var handled = false;
+        scroll.Scrolled += (_, args) =>
+        {
+            // The clamp that ends the motion, after its late report from past the end.
+            if (handled || Math.Abs(args.ScrollY - 50) > 0.01)
+                return;
+            handled = true;
+            _ = scroll.ScrollToAsync(0, 5, animated: false);
+        };
+
+        surface.Frame(2000);
+        surface.Frame(2010);
+
+        Assert.True(handled);
+        Assert.Equal(5, scroll.ScrollY);
+        Assert.Equal(5, ((ISkUiRenderable)scroll).RenderState.Node.Props.ChildrenOffsetY);
     }
 
     private sealed class MeasureProbe : SkUiBox
