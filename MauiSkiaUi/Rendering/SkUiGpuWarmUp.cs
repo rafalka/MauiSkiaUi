@@ -9,8 +9,7 @@ namespace MauiSkiaUi.Rendering;
 /// and flushes it, so the GPU compiles their shaders while the surface is idle instead of in the first frame that needs
 /// them. A first use of a pipeline otherwise stalls that frame for tens of milliseconds (measured on Metal) until the OS
 /// shader cache holds it. Runs one step at a time on the render thread, between frames. A step cannot be interrupted, and a frame
-/// that comes meanwhile waits for it, so steps are short (one kind of operation under one matrix) and stop as soon as the surface
-/// draws something new.
+/// that comes meanwhile waits for it, so steps are short: one kind of operation under one matrix.
 /// </summary>
 internal sealed class SkUiGpuWarmUp
 {
@@ -58,22 +57,17 @@ internal sealed class SkUiGpuWarmUp
     /// <summary>Whether every step ran.</summary>
     public bool IsDone => _step >= StepCount || !IsEnabled;
 
-    /// <summary>Render thread: a frame drew something new, so the steps wait for <see cref="IdleDelay"/> from <paramref name="now"/> on.</summary>
-    public void NoteFrame(TimeSpan now) => _lastFrame = now;
-
-    /// <summary>Whether a step may run now: some are left, and the surface has been idle long enough.</summary>
-    public bool IsDue(TimeSpan now) => !IsDone && now - _lastFrame >= IdleDelay;
-
     /// <summary>
     /// Render thread, for surfaces that run steps in frames of their own (Android): whether a step may run in the frame that
     /// <paramref name="compositor"/> just drew. Only in a frame <paramref name="requested"/> for the warm-up that showed nothing new
     /// and that no other frame follows: the user's change may have come with the requested frame, and a step would hold it back.
+    /// Any other frame starts the <see cref="IdleDelay"/> again.
     /// </summary>
     public bool IsDueAfterFrame(SkUiCompositor compositor, bool requested, TimeSpan now)
     {
         if (requested && compositor is { DrewCommits: false, NeedsFrame: false })
-            return IsDue(now);
-        NoteFrame(now);
+            return !IsDone && now - _lastFrame >= IdleDelay;
+        _lastFrame = now;
         return false;
     }
 
