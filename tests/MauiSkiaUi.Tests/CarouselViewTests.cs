@@ -1363,6 +1363,213 @@ public class CarouselViewTests
         Assert.Equal((-1, -1), carousel.RealizedSlots);
     }
 
+    /// <summary>
+    /// A <c>CurrentItemChanged</c> handler changes the items as the current item is set: the carousel goes to where that item is
+    /// now, or by <see cref="ItemsUpdatingScrollMode"/> to the item at its position. The handler finds the position already set.
+    /// </summary>
+    [Theory]
+    [InlineData("insert", ItemsUpdatingScrollMode.KeepItemsInView, false, 9, "Item 8")]
+    [InlineData("insert", ItemsUpdatingScrollMode.KeepItemsInView, true, 9, "Item 8")]
+    [InlineData("remove", ItemsUpdatingScrollMode.KeepItemsInView, false, 7, "Item 8")]
+    [InlineData("remove", ItemsUpdatingScrollMode.KeepItemsInView, true, 7, "Item 8")]
+    [InlineData("remove asked", ItemsUpdatingScrollMode.KeepItemsInView, false, 8, "Item 9")]
+    [InlineData("insert and remove", ItemsUpdatingScrollMode.KeepItemsInView, false, 8, "Item 8")]
+    [InlineData("insert", ItemsUpdatingScrollMode.KeepScrollOffset, false, 8, "Item 7")]
+    [InlineData("remove", ItemsUpdatingScrollMode.KeepScrollOffset, false, 8, "Item 9")]
+    [InlineData("append", ItemsUpdatingScrollMode.KeepScrollOffset, false, 8, "Item 8")]
+    [InlineData("insert", ItemsUpdatingScrollMode.KeepLastItemInView, false, 10, "Item 9")]
+    public void ACurrentItemSetIsScrolledToWhenAHandlerChangesTheItems(string change, ItemsUpdatingScrollMode mode, bool loop, int position, string item)
+    {
+        var items = Items(10);
+        var carousel = new SkUiCarouselView { ItemsSource = items, Loop = loop, ItemsUpdatingScrollMode = mode };
+        using var surface = new SkUiTestSurface(new SkUiContentView { Content = carousel }, 300, 200);
+        surface.Frame(0);
+        int? told = null;
+        carousel.CurrentItemChanged += (_, _) =>
+        {
+            if (told is not null)
+                return;
+            told = carousel.Position;
+            switch (change)
+            {
+                case "insert": items.Insert(0, "New"); break;
+                case "remove": items.RemoveAt(0); break;
+                case "remove asked": items.RemoveAt(8); break;
+                case "insert and remove": items.Insert(0, "New"); items.RemoveAt(0); break;
+                case "append": items.Add("New"); break;
+            }
+        };
+
+        carousel.CurrentItem = "Item 8";
+        Run(surface, 16, 1500);
+
+        Assert.Equal(8, told);
+        Assert.Equal((position, item), (carousel.Position, carousel.CurrentItem));
+        Assert.Equal(position, carousel.ScrollPosition, 6);
+    }
+
+    /// <summary>As above, from a handler that hears of the position while MAUI sets it; one that asks for an item itself wins.</summary>
+    [Theory]
+    [InlineData("insert", 9, "Item 8")]
+    [InlineData("append", 8, "Item 8")]
+    [InlineData("ask", 3, "Item 3")]
+    [InlineData("ask past the end", 9, "Item 9")]
+    public void ACurrentItemSetIsScrolledToWhenAPropertyChangedHandlerChangesTheItems(string change, int position, string item)
+    {
+        var items = Items(10);
+        var carousel = new SkUiCarouselView { ItemsSource = items, Loop = false };
+        using var surface = new SkUiTestSurface(new SkUiContentView { Content = carousel }, 300, 200);
+        surface.Frame(0);
+        var handled = false;
+        var positions = new List<(int, int)>();
+        carousel.PositionChanged += (_, args) => positions.Add((args.PreviousPosition, args.CurrentPosition));
+        carousel.PropertyChanged += (_, args) =>
+        {
+            if (handled || args.PropertyName != nameof(SkUiCarouselView.Position))
+                return;
+            handled = true;
+            switch (change)
+            {
+                case "insert": items.Insert(0, "New"); break;
+                case "append": items.Add("New"); break;
+                case "ask": _ = carousel.ScrollToIndex(3); break;
+                case "ask past the end": carousel.Position = 50; break;
+            }
+        };
+
+        carousel.CurrentItem = "Item 8";
+        Run(surface, 16, 1500);
+
+        Assert.True(handled);
+        Assert.Equal((position, item), (carousel.Position, carousel.CurrentItem));
+        Assert.Equal(position, carousel.ScrollPosition, 6);
+        Assert.Equal([(0, position)], positions);
+    }
+
+    /// <summary>
+    /// A <c>ScrollToIndex</c> made as <c>CurrentItem</c> sets the position keeps its task and its <c>animated</c>: the task ends with
+    /// its scroll, also when a handler moves its item, and is cancelled when a position set after it wins.
+    /// </summary>
+    [Theory]
+    [InlineData(true, "", 3)]
+    [InlineData(false, "", 3)]
+    [InlineData(true, "insert", 4)]
+    [InlineData(false, "insert", 4)]
+    [InlineData(true, "position", 5)]
+    [InlineData(false, "position", 5)]
+    [InlineData(true, "position later", 5)]
+    [InlineData(false, "position later", 5)]
+    public void ARequestMadeAsACurrentItemSetsThePositionEnds(bool animated, string then, int position)
+    {
+        var items = Items(10);
+        var carousel = new SkUiCarouselView { ItemsSource = items, Loop = false };
+        using var surface = new SkUiTestSurface(new SkUiContentView { Content = carousel }, 300, 200);
+        surface.Frame(0);
+        Task? task = null;
+        var handled = false;
+        carousel.PropertyChanged += (_, args) =>
+        {
+            if (task is not null || args.PropertyName != nameof(SkUiCarouselView.Position))
+                return;
+            task = carousel.ScrollToIndex(3, animated);
+            if (then == "position")
+                carousel.Position = 5;
+        };
+        carousel.PositionChanged += (_, _) =>
+        {
+            if (handled)
+                return;
+            handled = true;
+            if (then == "insert")
+                items.Insert(0, "New");
+            else if (then == "position later")
+                carousel.Position = 5;
+        };
+
+        carousel.CurrentItem = "Item 8";
+        if (then.Length == 0)
+            Assert.Equal(animated ? 0 : 3, carousel.ScrollPosition, 6);
+        Run(surface, 16, 1500);
+
+        Assert.Equal(position, carousel.Position);
+        Assert.Equal(position, carousel.ScrollPosition, 6);
+        Assert.Equal(then.StartsWith("position", StringComparison.Ordinal) ? TaskStatus.Canceled : TaskStatus.RanToCompletion, task!.Status);
+    }
+
+    /// <summary>As above, with an item that a handler moved, and a handler that throws as the request's scroll stops the running one.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ARequestMadeAsACurrentItemSetsThePositionEndsWhenAHandlerThrows(bool animated)
+    {
+        var items = Items(10);
+        var carousel = new SkUiCarouselView { ItemsSource = items, Loop = false };
+        using var surface = new SkUiTestSurface(new SkUiContentView { Content = carousel }, 300, 200);
+        surface.Frame(0);
+        _ = carousel.ScrollToIndex(5);
+        Run(surface, 16, 100);
+        Task? task = null;
+        var moved = false;
+        var thrown = false;
+        carousel.PropertyChanged += (_, args) =>
+        {
+            if (task is null && args.PropertyName == nameof(SkUiCarouselView.Position))
+                task = carousel.ScrollToIndex(3, animated);
+            else if (moved && !thrown && args.PropertyName == nameof(SkUiCarouselView.IsScrolling))
+            {
+                thrown = true;
+                throw new InvalidOperationException("handler");
+            }
+        };
+        carousel.PositionChanged += (_, _) =>
+        {
+            if (moved)
+                return;
+            moved = true;
+            items.Insert(0, "New");
+        };
+
+        Assert.Throws<InvalidOperationException>(() => carousel.CurrentItem = "Item 8");
+
+        Assert.True(thrown);
+        Assert.Equal(TaskStatus.Canceled, task!.Status);
+    }
+
+    /// <summary>As above, but the handler of the item's event also asks for an item itself, which wins.</summary>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void AnItemAHandlerAsksForWinsOverTheCurrentItemSet(bool insertFirst, bool byCurrentItem)
+    {
+        var items = Items(10);
+        var carousel = new SkUiCarouselView { ItemsSource = items, Loop = false };
+        using var surface = new SkUiTestSurface(new SkUiContentView { Content = carousel }, 300, 200);
+        surface.Frame(0);
+        var handled = false;
+        carousel.CurrentItemChanged += (_, _) =>
+        {
+            if (handled)
+                return;
+            handled = true;
+            if (insertFirst)
+                items.Insert(0, "New");
+            if (byCurrentItem)
+                carousel.CurrentItem = "Item 3";
+            else
+                _ = carousel.ScrollToIndex(items.IndexOf("Item 3"));
+            if (!insertFirst)
+                items.Insert(0, "New");
+        };
+
+        carousel.CurrentItem = "Item 8";
+        Run(surface, 16, 1500);
+
+        Assert.Equal((4, "Item 3"), (carousel.Position, carousel.CurrentItem));
+        Assert.Equal(4, carousel.ScrollPosition, 6);
+    }
+
     [Fact]
     public void ItemsAppendedDuringAFlingDoNotStopIt()
     {
