@@ -298,9 +298,9 @@ public partial class SkUiCarouselView : SkUiView, ISkUiScrollStepper
         UpdateOverscroll();
         _indicator?.CarouselItemsChanged(PageCount);
         if (count > 0)
-            ApplyPosition(_position, position, fromScroll: true);
+            ApplyPosition(position, fromScroll: true);
         else if (previousCount > 0)
-            ApplyPosition(_position, 0, fromScroll: true); // the items went: back to the start, with the current item cleared
+            ApplyPosition(0, fromScroll: true); // the items went: back to the start, with the current item cleared
         else
             SyncCurrentItem(null);
         UpdateEmpty();
@@ -481,7 +481,7 @@ public partial class SkUiCarouselView : SkUiView, ISkUiScrollStepper
         (_request, _requestedAnimation) = (request, request.Animated);
         try
         {
-            ApplyPosition(_position, request.Index, fromScroll: false);
+            ApplyPosition(request.Index, fromScroll: false);
             moved = _request == request;
         }
         catch
@@ -589,7 +589,7 @@ public partial class SkUiCarouselView : SkUiView, ISkUiScrollStepper
 
     private void FollowPosition(int value)
     {
-        if (_syncing)
+        if (_syncing || _settingItem)
             return;
         var count = ItemCount;
         if (count > 0)
@@ -606,12 +606,13 @@ public partial class SkUiCarouselView : SkUiView, ISkUiScrollStepper
                 return;
             }
         }
-        // The position applied last, not the property's previous value (a coerced value passed through it).
         if (_queuedRequest is { } queued && queued.Index == value)
             RunQueued(queued);
         else
-            ApplyPosition(_position, value, fromScroll: false);
+            ApplyPosition(value, fromScroll: false);
     }
+
+    private bool _settingItem; // while CurrentItem sets the position, which it applies itself
 
     private void OnCurrentItemChanged(object? value)
     {
@@ -630,11 +631,54 @@ public partial class SkUiCarouselView : SkUiView, ISkUiScrollStepper
             WriteBack(CurrentItemProperty, ItemAt(start));
             return;
         }
-        AnnounceCurrentItem(value);
-        if (!Equals(_announcedItem, value))
-            return; // a handler moved on
-        if (index != Position)
-            WriteBack(PositionProperty, index);
+        if (index == Position)
+        {
+            AnnounceCurrentItem(value);
+            return;
+        }
+        if (_positionHandlers > 0)
+        {
+            WriteBack(PositionProperty, index); // MAUI sets it after the position being set
+            return;
+        }
+        // The position first, which tells of the item too, so a handler that changes the items moves it with the item. Applied
+        // once it is set: during that, MAUI would queue the positions handlers move it to, and set them once they are outdated.
+        _settingItem = true;
+        try { WriteBack(PositionProperty, index); }
+        catch
+        {
+            DropQueued();
+            throw;
+        }
+        finally { _settingItem = false; }
+        var set = Position; // the index, or what a handler set after it
+        var position = ItemCount is > 0 and var count ? PageStart(Math.Min(set, count - 1)) : set;
+        var scrolls = _scrollRequest;
+        if (_queuedRequest is { } queued && queued.Index == set)
+        {
+            queued.Index = position;
+            RunQueued(queued);
+        }
+        else
+        {
+            DropQueued(); // a position set after it won
+            ApplyPosition(position, fromScroll: false, keepNewerScroll: true);
+        }
+        if (_scrollRequest != scrolls)
+        {
+            DropQueued(); // its item moved, and a handler asked for another
+            return;
+        }
+        // A handler changed the items, which scrolls nowhere, and MAUI sets no position after this one.
+        var moved = _queuedRequest;
+        _queuedRequest = null;
+        try { ScrollToCurrent(moved?.Animated ?? _requestedAnimation ?? _scrollAnimated, moved); }
+        catch
+        {
+            moved?.Complete(moved.Scroll ?? SkUiCarouselScrollRequest.Cancelled);
+            throw;
+        }
+        moved?.Complete(TaskOf(moved));
     }
 
     /// <summary>
@@ -642,8 +686,12 @@ public partial class SkUiCarouselView : SkUiView, ISkUiScrollStepper
     /// the current item, events, commands, the indicator and the items' visual states follow; set by the app, the carousel
     /// scrolls there.
     /// </summary>
-    private void ApplyPosition(int previous, int value, bool fromScroll)
+    /// <param name="value">The position.</param>
+    /// <param name="fromScroll">Whether scrolling reached it.</param>
+    /// <param name="keepNewerScroll">Whether a scroll there that a handler asked for meanwhile goes on, instead of starting another.</param>
+    private void ApplyPosition(int value, bool fromScroll, bool keepNewerScroll = false)
     {
+        var scrolls = _scrollRequest;
         var request = fromScroll ? null : TakeRequest(value); // before handlers can ask for another
         _position = value;
         if (Position != value)
@@ -657,13 +705,12 @@ public partial class SkUiCarouselView : SkUiView, ISkUiScrollStepper
         AnnounceCurrentItem(item);
         if (HasMovedOn(value, request))
             return;
-        if (previous != value)
-            RaisePositionChanged(previous, value);
+        AnnouncePosition(value);
         if (HasMovedOn(value, request))
             return;
         _indicator?.FollowCarousel(value / _perPage);
         Panel.UpdateVisualStates();
-        if (!fromScroll)
+        if (!fromScroll && (!keepNewerScroll || _scrollRequest == scrolls))
         {
             ScrollToCurrent(request?.Animated ?? _requestedAnimation ?? _scrollAnimated, request);
             // A handler moved the item as the scroll started: the request goes on with the scroll to where it is now. One that
@@ -767,8 +814,15 @@ public partial class SkUiCarouselView : SkUiView, ISkUiScrollStepper
             _targetIndex = -1;
     }
 
-    private void RaisePositionChanged(int previous, int value)
+    private int _announcedPosition; // the position the last event told of (not the property's previous value: it can pass through others)
+
+    /// <summary>Raises the position's event and command once per change.</summary>
+    private void AnnouncePosition(int value)
     {
+        var previous = _announcedPosition;
+        if (previous == value)
+            return;
+        _announcedPosition = value;
         if (PositionChanged is { } handler && TryCreatePositionArgs(previous, value) is { } args)
             handler(this, args);
         if (PositionChangedCommand is { } command && command.CanExecute(PositionChangedCommandParameter))
@@ -950,7 +1004,7 @@ public partial class SkUiCarouselView : SkUiView, ISkUiScrollStepper
         {
             var current = Panel.CurrentIndex(_position);
             if (current != _position)
-                ApplyPosition(_position, current, fromScroll: true);
+                ApplyPosition(current, fromScroll: true);
         }
         FollowWithIndicator();
         if (Scrolled is { } handler)
@@ -973,7 +1027,7 @@ public partial class SkUiCarouselView : SkUiView, ISkUiScrollStepper
             var disturbed = Panel.TakeDisturbed() && !Controller.IsCatching; // a finger that stops it holds it
             var current = asked && disturbed ? _position : Panel.CurrentIndex(_position);
             if (current != _position)
-                ApplyPosition(_position, current, fromScroll: true);
+                ApplyPosition(current, fromScroll: true);
             // A change of the items or the layout stopped it on the way: it goes on.
             if (disturbed && (asked || Scroller.SnapPointsType != SnapPointsType.None) && !Controller.IsMoving && !Panel.RestsOn(_position))
                 ScrollToCurrent(_scrollAnimated);
@@ -1114,7 +1168,7 @@ public partial class SkUiCarouselView : SkUiView, ISkUiScrollStepper
             if (page != _position)
             {
                 _requestedAnimation = false;
-                try { ApplyPosition(_position, page, fromScroll: false); }
+                try { ApplyPosition(page, fromScroll: false); }
                 finally { _requestedAnimation = null; }
             }
             if (_indicator is { } indicator)
