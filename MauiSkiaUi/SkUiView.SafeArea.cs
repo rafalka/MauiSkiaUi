@@ -105,6 +105,15 @@ public partial class SkUiView
     /// </summary>
     private protected Thickness SafeAreaInset => _safeArea?.Inset ?? default;
 
+    /// <summary>
+    /// The soft keyboard's share of <see cref="SafeAreaInset"/>'s bottom: what goes from it when the keyboard hides. Zero unless this is a
+    /// surface root that keeps its bottom clear of the keyboard.
+    /// </summary>
+    internal double SafeAreaKeyboardPadding =>
+        _safeArea is { } state && double.IsFinite(state.KeyboardTop) && IsSoftInput(SafeAreaEdgesValue.Bottom)
+            ? Math.Max(0, state.Inset.Bottom - SafeAreaInsetFor(Frame, double.PositiveInfinity).Bottom)
+            : 0;
+
     /// <summary>The safe area padding in use (tests).</summary>
     internal Thickness SafeAreaInsetInUse => SafeAreaInset;
 
@@ -181,7 +190,10 @@ public partial class SkUiView
     }
 
     /// <summary>The padding of a surface root arranged to <paramref name="frame"/> per its <c>SafeAreaEdges</c>.</summary>
-    private Thickness SafeAreaInsetFor(Rect frame)
+    private Thickness SafeAreaInsetFor(Rect frame) => SafeAreaInsetFor(frame, _safeArea?.KeyboardTop ?? double.PositiveInfinity);
+
+    /// <summary><see cref="SafeAreaInsetFor(Rect)"/> with the keyboard's top at <paramref name="keyboardTop"/> (positive infinity: none).</summary>
+    private Thickness SafeAreaInsetFor(Rect frame, double keyboardTop)
     {
         var edges = SafeAreaEdgesValue;
         var (left, top, right, bottom) = (edges.Left, edges.Top, edges.Right, edges.Bottom);
@@ -192,7 +204,7 @@ public partial class SkUiView
             var (window, origin, safeArea) = WindowPlacement();
             // The native view still has the previous frame: its parent's origin plus the new frame's position.
             var placed = new Rect(origin.X - Frame.X + frame.X, origin.Y - Frame.Y + frame.Y, frame.Width, frame.Height);
-            inset = SafeAreaPadding((left, top, right, bottom), placed, window, safeArea, _safeArea?.KeyboardTop ?? double.PositiveInfinity);
+            inset = SafeAreaPadding((left, top, right, bottom), placed, window, safeArea, keyboardTop);
         }
         return inset;
     }

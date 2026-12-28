@@ -714,8 +714,8 @@ internal sealed class SkUiSheetController : ISkUiBackTarget
         {
             if (parent is ISkUiScrollHost { Scroller: var scroller })
             {
-                var offset = scroller.OffsetToCenter(bounds);
-                bounds = bounds.Offset(scroller.ScrollportLeft - offset.X, -offset.Y);
+                var offset = scroller.OffsetToCenter(bounds, parent.SafeAreaKeyboardPadding);
+                bounds = bounds.Offset(-offset.X, -offset.Y);
             }
             if (parent.SkiaParent is not null) // the root's own frame is its place in the native layout
                 bounds = bounds.Offset(parent.Frame.X, parent.Frame.Y);

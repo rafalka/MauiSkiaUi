@@ -389,14 +389,17 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
     public double MaxY => Vertical ? Math.Max(0, Extent.Height - Viewport.Height) : 0;
 
     /// <summary>
-    /// The offset that puts <paramref name="content"/> (in the scrolled content's coordinates) in the middle of the viewport, as near as
-    /// the content scrolls without the room the soft keyboard adds at its end: the same wherever it is scrolled now.
+    /// The offset that puts <paramref name="content"/> (a frame in the scrolled content, which starts right of a gutter on the left) in the
+    /// middle of the scrollport, as near as the content scrolls without the room the soft keyboard adds at its end: the same wherever it is
+    /// scrolled now.
     /// </summary>
-    public Point OffsetToCenter(Rect content)
+    /// <param name="content">The frame to center.</param>
+    /// <param name="keyboardPadding">The keyboard's share of the padding inside the scroller (a surface root that pads for it).</param>
+    public Point OffsetToCenter(Rect content, double keyboardPadding)
     {
-        var keyboard = Cover.Bottom - DrawnCover.Bottom;
+        var keyboard = Cover.Bottom - DrawnCover.Bottom + keyboardPadding;
         return new Point(
-            Math.Clamp(content.Center.X - Viewport.Width / 2, 0, MaxX),
+            Math.Clamp(content.Center.X - Scrollport.Center.X, 0, MaxX),
             Math.Clamp(content.Center.Y - Viewport.Height / 2, 0, Vertical ? Math.Max(0, Extent.Height - keyboard - Viewport.Height) : 0));
     }
 

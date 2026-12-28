@@ -1110,6 +1110,47 @@ public class SheetTests
     }
 
     [Fact]
+    public void ASheetLaidOutWhileItsPagePadsForTheKeyboardKeepsItsBottomInset()
+    {
+        // As above, with the keyboard's room in the root's safe area padding.
+        using var window = new InsetWindow();
+        var page = PageEndingInASheet(out var sheet);
+        page.SafeAreaEdges = new SafeAreaEdges(SafeAreaRegions.None, SafeAreaRegions.None, SafeAreaRegions.None, SafeAreaRegions.SoftInput);
+        using var surface = new SkUiTestSurface(page, Width, Height);
+        var time = 0d;
+        Settle(surface, ref time);
+        page.FocusManager.SetKeyboardTop(500);
+        SkUiTestHelpers.Arrange(page, Width, Height);
+        Assert.Equal(300, page.SafeAreaInsetInUse.Bottom, 1);
+        LayOutAgain(sheet, surface, ref time);
+        Assert.Equal(60 + InsetWindow.Insets.Bottom, sheet.Position, 1);
+        page.FocusManager.SetKeyboardTop(double.PositiveInfinity);
+        SkUiTestHelpers.Arrange(page, Width, Height);
+        Settle(surface, ref time);
+        Assert.Equal(0, page.SafeAreaInsetInUse.Bottom, 1);
+        Assert.Equal(60 + InsetWindow.Insets.Bottom, sheet.Position, 1);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ASheetBesideAScrollBarsGutterKeepsClearOfTheSideInsets(bool rightToLeft)
+    {
+        // The gutter is on the right, and on the left right to left: the sheet starts inside it, and is padded for the rest of the inset.
+        using var window = new InsetWindow();
+        var page = PageEndingInASheet(out var sheet);
+        page.VerticalScrollBarVisibility = ScrollBarVisibility.Always;
+        page.FlowDirection = rightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+        using var surface = new SkUiTestSurface(page, Width, Height);
+        var time = 0d;
+        Settle(surface, ref time);
+        Assert.True(sheet.Width < Width);
+        var bounds = SkUiDiagnostics.GetRootBounds(sheet.Content!)!.Value;
+        Assert.Equal(InsetWindow.Insets.Left, bounds.Left, 1);
+        Assert.Equal(Width - InsetWindow.Insets.Right, bounds.Right, 1);
+    }
+
+    [Fact]
     public void ASheetLaidOutWhileThePageIsPulledPastItsEndKeepsItsBottomInset()
     {
         using var window = new InsetWindow();
