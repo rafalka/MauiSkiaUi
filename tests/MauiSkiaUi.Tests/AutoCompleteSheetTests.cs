@@ -559,6 +559,7 @@ public sealed class AutoCompleteSheetTests : IDisposable
             Run();
             Assert.Same(sheet.View, root.ModalPane);
             Assert.Same(sheet.Field, root.FocusManager.Focused);
+            Assert.Null(((ISkUiSheetPane)sheet.View!).SheetController.FocusBefore); // the control gave its focus up: it would open the sheet again
             Type(root, "lu");
             Run();
             Assert.Equal("lu", sheet.Text);
@@ -626,11 +627,55 @@ public sealed class AutoCompleteSheetTests : IDisposable
         Assert.Same(field.Sheet.Field, root.FocusManager.Focused);
         Settle(surface);
         Assert.Same(field.Sheet.Field, root.FocusManager.Focused);
+        Assert.Same(other, ((ISkUiSheetPane)field.Sheet.View!).SheetController.FocusBefore);
         field.IsOpen = false;
         for (var frame = 0; frame < 60; frame++)
             surface.Frame(2000 + frame * 16);
         Assert.Null(root.ModalPane);
         Assert.Same(other, root.FocusManager.Focused);
         Assert.False(field.IsOpen);
+    }
+
+    /// <summary>
+    /// The sheet around the control closes under the open suggestion sheet: what had the focus before the suggestions was in it, so the
+    /// focus goes back to what had it before both.
+    /// </summary>
+    [Fact]
+    public void FocusGoesBackToThePageWhenTheSheetAroundTheControlClosesFirst()
+    {
+        var field = new SkUiAutoComplete
+        {
+            FontFamily = SkUiTestHelpers.BundledFontFamily,
+            ItemsSource = Cities,
+            SuggestionsPresentation = SkUiAutoCompletePresentation.Sheet
+        };
+        var other = new SkUiEntry();
+        var outer = new SkUiSheet { Content = new SkUiVerticalStackLayout { Children = { other, field } } }; // the sheet moves the focus to the first
+        var pageButton = new SkUiButton { Text = "Page" };
+        var root = new SkUiGrid { Children = { new SkUiVerticalStackLayout { Children = { new SkUiButton { Text = "First" }, pageButton } }, outer } };
+        using var surface = new SkUiTestSurface(root, 400, 800);
+        surface.Frame();
+        var time = 0;
+        Assert.True(pageButton.Focus());
+        outer.IsOpen = true;
+        Run();
+        Assert.Same(other, root.FocusManager.Focused);
+        field.IsOpen = true;
+        Run();
+        Assert.Same(field.Sheet.Field, root.FocusManager.Focused);
+        Assert.Same(other, ((ISkUiSheetPane)field.Sheet.View!).SheetController.FocusBefore);
+
+        outer.IsOpen = false;
+        Run();
+        field.IsOpen = false;
+        Run();
+        Assert.Null(root.ModalPane);
+        Assert.Same(pageButton, root.FocusManager.Focused);
+
+        void Run()
+        {
+            for (var frame = 0; frame < 60; frame++)
+                surface.Frame(time += 16);
+        }
     }
 }
