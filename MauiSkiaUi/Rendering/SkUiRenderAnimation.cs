@@ -89,6 +89,65 @@ internal abstract class SkUiRenderAnimation
     /// <summary>UI thread: a report taken by <see cref="TakeReport"/>.</summary>
     internal virtual void DeliverReport(in SkUiRenderReport report) { }
 
+    /// <summary>Held while a frame advances the animation, and while <see cref="CancelAtShown"/> stops it: never while drawing.</summary>
+    private readonly Lock _frameLock = new();
+    private SkUiRenderReport _shown;
+    private bool _hasShown;
+
+    /// <summary>
+    /// Render thread: advances the animation to the frame at <paramref name="now"/>; <c>false</c> when it is cancelled, with
+    /// <paramref name="props"/> left as they were.
+    /// </summary>
+    internal bool TryAdvance(TimeSpan now, ref SkUiRenderProps props, out bool done, out bool reports, out SkUiRenderReport report)
+    {
+        lock (_frameLock)
+        {
+            if (IsCancelled)
+            {
+                done = reports = false;
+                report = default;
+                return false;
+            }
+            if (!Started)
+            {
+                Started = true;
+                StartTime = now;
+                OnStart(props);
+            }
+            done = Advance(now - StartTime, ref props);
+            reports = TakeReport(props, out report);
+            if (reports)
+            {
+                _shown = report;
+                _hasShown = true;
+            }
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// UI thread: cancels the animation and returns the report of the last frame that advanced it, also when that has not
+    /// reached the UI thread yet: no later frame moves it, so this is what shows. <c>false</c> when no frame did.
+    /// </summary>
+    internal bool CancelAtShown(out SkUiRenderReport shown)
+    {
+        lock (_frameLock)
+        {
+            Cancel();
+            return TryGetShown(out shown);
+        }
+    }
+
+    /// <summary>UI thread: the report of the last frame that advanced the animation, which goes on; <c>false</c> when no frame did.</summary>
+    internal bool TryGetShown(out SkUiRenderReport shown)
+    {
+        lock (_frameLock)
+        {
+            shown = _shown;
+            return _hasShown;
+        }
+    }
+
     /// <summary>
     /// Render thread: the scroll corrections applied to this motion so far (<see cref="ShiftScroll"/>). Scroll motions report
     /// offsets without them; the UI adds the corrections it requested, including ones the render thread has not applied yet.

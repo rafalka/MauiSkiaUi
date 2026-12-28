@@ -307,7 +307,7 @@ public partial class SkUiCoreCarouselView : SkUiCoreNode, ISkUiScrollStepper, IS
     {
         _targetIndex = -1;
         _requestingScroll = true;
-        try { Controller.StopMotion(); }
+        try { Controller.StopToPlace(); }
         finally { _requestingScroll = false; }
     }
 

@@ -331,6 +331,74 @@ public class CarouselViewTests
         Assert.Equal($"Item {carousel.Position}", carousel.CurrentItem);
     }
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void ItemsThatChangeDuringAScrollAheadOfItsReportsBindOnlyItems(bool loop, bool replace)
+    {
+        var items = Items(20);
+        var bound = new List<object?>();
+        var carousel = new SkUiCarouselView
+        {
+            ItemsSource = items, Loop = loop, ItemsUpdatingScrollMode = ItemsUpdatingScrollMode.KeepLastItemInView,
+            ItemTemplate = new DataTemplate(() =>
+            {
+                var box = new SkUiBox();
+                box.BindingContextChanged += (_, _) => { if (box.Parent is not null) bound.Add(box.BindingContext); };
+                return box;
+            })
+        };
+        using var surface = new SkUiTestSurface(carousel, 100, 60);
+        surface.Frame(0);
+        _ = carousel.ScrollToIndex(9);
+        Run(surface, 16, 1000);
+        _ = carousel.ScrollToIndex(loop ? 18 : 19);
+        surface.Frame(1016);
+        surface.Frame(1032);
+        using var canvas = new SKCanvas(surface.Bitmap);
+        surface.Renderer.Render(canvas, surface.Bitmap.Info, TimeSpan.FromMilliseconds(1232));
+
+        if (replace)
+            carousel.ItemsSource = Items(3);
+        else
+            items.RemoveAt(19);
+        Run(surface, 1248, 2500);
+
+        Assert.DoesNotContain(null, bound);
+        Assert.Equal(replace ? 2 : 18, carousel.Position);
+        var controller = ((ISkUiScrollHost)carousel.ScrollView).Scroller;
+        Assert.Equal(controller.X, ((ISkUiRenderable)carousel.ScrollView).RenderState.Node.Props.ChildrenOffsetX, 1);
+    }
+
+    /// <summary>
+    /// A scroll whose last frames the UI has not heard of when the next one starts: the strip moves back to its middle as the first
+    /// one stops, and the next one's target with it.
+    /// </summary>
+    [Fact]
+    public void ALoopingCarouselTakesTheShortWayFromAScrollStoppedAheadOfItsReports()
+    {
+        var carousel = Carousel(count: 3, loop: true);
+        using var surface = new SkUiTestSurface(carousel, 300, 200);
+        surface.Frame(0);
+        var controller = Scroller(carousel);
+        var (_, stride, _, _) = carousel.Geometry;
+        _ = controller.ScrollToAsync(controller.X + 4 * stride, controller.Y, animated: true);
+        surface.Frame(16);
+        surface.Frame(32);
+        using var canvas = new SKCanvas(surface.Bitmap);
+        surface.Renderer.Render(canvas, surface.Bitmap.Info, TimeSpan.FromMilliseconds(1000));
+
+        _ = carousel.ScrollToIndex(2);
+
+        var stopped = controller.X; // at item 1, four on from item 0
+        Run(surface, 1016, 2000);
+        Assert.Equal(2, carousel.Position);
+        Assert.Equal(stride, controller.X - stopped, 1);
+        Assert.Equal(controller.X, ((ISkUiRenderable)carousel.ScrollView).RenderState.Node.Props.ChildrenOffsetX, 1);
+    }
+
     [Fact]
     public void AFlingOfALoopingCarouselGoesOnAcrossTheMoveBackToTheMiddle()
     {

@@ -273,7 +273,7 @@ public partial class SkUiCoreTabView : SkUiCoreNode, ISkUiFontElement, ISkUiKeyH
     {
         _scrollingTo = -1;
         _requestingScroll = true;
-        try { _controller.StopMotion(); }
+        try { _controller.StopToPlace(); }
         finally { _requestingScroll = false; }
     }
 

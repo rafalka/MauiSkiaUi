@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Diagnostics;
 using MauiSkiaUi.Core;
 using MauiSkiaUi.Rendering;
+using SkiaSharp;
 using Xunit;
 using static MauiSkiaUi.Tests.RefreshEdgeTests;
 
@@ -602,6 +603,66 @@ public class RefreshEdgeTests
             Assert.False(ControllerOf(scroller).IsMoving);
             Assert.Equal(refreshing ? Rest : 0, From(edge, Shown(box)).Near, 1);
         }
+    }
+
+    [Theory]
+    [InlineData(1500)] // more than the gap: the offset takes all of it over
+    [InlineData(1010)] // less: the rest springs back
+    public void ContentThatGrowsDuringASpringBackAheadOfItsReportsStaysWhereItShows(double length)
+    {
+        var (surface, refresh, scroller, box) = Held(SkUiRefreshEdge.Bottom, 1000);
+        using var _ = surface;
+        refresh.IsRefreshing = false;
+        Settle(surface, 3);
+        var node = ((ISkUiRenderable)scroller).RenderState.Node;
+        var heard = node.Props.ChildrenOffsetY;
+        // The render thread draws on, and the UI thread has not heard of it when the content grows.
+        using var canvas = new SKCanvas(surface.Bitmap);
+        surface.Renderer.Render(canvas, surface.Bitmap.Info, TimeSpan.FromMilliseconds(_frame * 16 + 60));
+        var shown = node.Props.ChildrenOffsetY;
+        Assert.True(heard - shown > 2);
+
+        Lengthen(SkUiRefreshEdge.Bottom, box, length);
+        SkUiTestHelpers.Arrange(refresh, Width, Height);
+
+        var controller = ControllerOf(scroller);
+        Assert.Equal(shown, controller.Y + controller.OverscrollY, 2);
+        Assert.True(controller.OverscrollY >= 0);
+        Settle(surface);
+        Assert.Equal(0, Gap(SkUiRefreshEdge.Bottom, scroller));
+        Assert.Equal(controller.Y, node.Props.ChildrenOffsetY, 2);
+    }
+
+    [Theory]
+    [InlineData(SkUiRefreshEdge.Top, false)]
+    [InlineData(SkUiRefreshEdge.Top, true)]
+    [InlineData(SkUiRefreshEdge.Bottom, false)]
+    [InlineData(SkUiRefreshEdge.Bottom, true)]
+    public void ARefreshThatStartsAsAScrollLeavesTheEdgeAheadOfItsReportsHoldsNoGapInTheContent(SkUiRefreshEdge edge, bool animated)
+    {
+        var (surface, refresh, scroller, _) = Held(edge, 3000);
+        using var _1 = surface;
+        refresh.IsRefreshing = false;
+        Settle(surface);
+        var controller = ControllerOf(scroller);
+        var start = controller.Y;
+        var away = edge == SkUiRefreshEdge.Top ? 1 : -1;
+        if (animated)
+            _ = controller.ScrollToAsync(0, start + 1000 * away, animated: true);
+        else
+            Assert.True(controller.StartFling(new Point(0, 2000 * away)));
+        Settle(surface, 1);
+        Assert.Equal(start, controller.Y, 1);
+        using var canvas = new SKCanvas(surface.Bitmap);
+        surface.Renderer.Render(canvas, surface.Bitmap.Info, TimeSpan.FromMilliseconds(_frame * 16 + 48));
+
+        refresh.IsRefreshing = true;
+        Settle(surface);
+
+        // The scroll went on, and nothing shows past an edge it left.
+        Assert.True(Math.Abs(controller.Y - start) > 500);
+        Assert.Equal(0, controller.OverscrollY);
+        Assert.Equal(controller.Y, ((ISkUiRenderable)scroller).RenderState.Node.Props.ChildrenOffsetY, 2);
     }
 
     [Fact]

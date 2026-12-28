@@ -719,11 +719,11 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
         var (mapped, dx, dy, useX, useY) = WheelAxes(deltaX, deltaY, isTrackpad);
         if (!useX && !useY)
             return new Point(deltaX, deltaY);
-        var origin = _wheelOrigin ?? new Point(X, Y);
-        StopMotion();
+        var origin = _wheelOrigin;
+        StopForNewScroll();
         DropPendingTarget();
         ClearOverscroll();
-        _wheelOrigin = origin;
+        _wheelOrigin = origin ?? new Point(X, Y);
         SetOffset(useX ? X + dx : X, useY ? Y + dy : Y);
         if (SnapPointsType != SnapPointsType.None || HasEndSnapRanges || CameToRest is not null)
             SnapAfterWheel();
@@ -844,7 +844,7 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
 
     public IDisposable AnimateTo(double x, double y, TimeSpan duration)
     {
-        StopMotion();
+        StopForNewScroll();
         DropPendingTarget();
         EnsureFinite(x, y);
         ClearOverscroll();
@@ -872,7 +872,7 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
     private Task ScrollToAsync(double x, double y, bool animated, Func<Point>? retarget, TaskCompletionSource? waiting = null,
         Func<bool>? layoutPending = null)
     {
-        StopMotion();
+        StopForNewScroll();
         DropPendingTarget();
         ClearOverscroll();
         // Already there (a focused field kept above the keyboard each time its frame changes): no motion, which a press would
@@ -910,7 +910,7 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
     {
         if (transition.IsNone)
             return ScrollToAsync(x, y, animated: false);
-        StopMotion();
+        StopForNewScroll();
         DropPendingTarget();
         ClearOverscroll();
         EnsureFinite(x, y);
@@ -940,13 +940,14 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
     public Task ScrollToTargetAsync(Func<Point> resolve, bool animated, bool afterLayout, Func<bool>? layoutPending = null, Func<bool>? waits = null,
         Action<Task>? leftOut = null)
     {
+        // Before the target is resolved: where the running motion stopped can bring in items, whose sizes move the target.
+        StopForNewScroll();
         // Exact: a cover not arranged yet also waits, as neither the target's frame nor the extent follow it before the arrange.
         if (_arranged && !afterLayout && ArrangedCover == Cover)
         {
             var target = resolve();
             return ScrollToAsync(target.X, target.Y, animated, resolve, layoutPending: layoutPending);
         }
-        StopMotion();
         DropPendingTarget();
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _pendingTarget = (resolve, animated, completion, layoutPending, waits, leftOut);
@@ -979,6 +980,7 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
             return;
         }
         _pendingTarget = null;
+        StopForNewScroll(); // before the target is resolved, as in ScrollToTargetAsync
         var target = pending.Resolve();
         _ = ScrollToAsync(target.X, target.Y, pending.Animated, pending.Resolve, pending.Completion, pending.LayoutPending);
     }
@@ -1143,7 +1145,7 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
             Snap(new Point(vx, vy));
             return true;
         }
-        StopMotion();
+        StopForNewScroll();
         var mode = EffectiveOverscroll;
         var bounce = mode != SkUiOverscrollMode.None;
         // A fling can only run past the edge it moves towards: a stretch scales about that edge.
@@ -1167,31 +1169,110 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
         return true;
     }
 
-    /// <summary>Cancels the running render-thread motion; its last shown offset is reported back asynchronously.</summary>
+    /// <summary>
+    /// Stops the running render-thread motion where it shows now: the offset and overscroll of the last frame it moved are taken
+    /// over here at once, also when that frame's report has not reached the UI thread (reports of a stopped motion are dropped).
+    /// That raises <see cref="Scrolled"/>, whose handler may start a newer scroll, which goes on.
+    /// </summary>
     public void StopMotion()
     {
-        DropMotion();
+        DropMotion(takeShown: true);
         UpdateMoving();
     }
 
-    /// <summary><see cref="StopMotion"/> for a motion that follows at once: to who listens the scroller keeps moving.</summary>
-    private void DropMotion()
+    /// <summary>
+    /// Stops the running motion for an owner that places its content anew (other items, another direction): the offset stays the
+    /// one the UI had, which raises nothing, as what it would show is no longer laid out. The next frame sends it, or the one the
+    /// owner sets, also when it is the same.
+    /// </summary>
+    internal void StopToPlace()
+    {
+        DropMotion(takeShown: false);
+        UpdateMoving();
+    }
+
+    /// <summary><see cref="StopMotion"/> or <see cref="StopToPlace"/>, without telling listeners that the scroller stopped.</summary>
+    private void DropMotion(bool takeShown)
     {
         DropSettleTarget();
         _scrollRequests++;
         _wheelOrigin = null;
-        var motion = _motion;
-        _motion = null;
-        _fling = null;
-        motion?.Cancel();
         _scrollCompletion?.TrySetCanceled();
         _scrollCompletion = null;
+        if (_motion is { } motion)
+        {
+            if (takeShown)
+            {
+                TakeShown(motion);
+                if (!ReferenceEquals(_motion, motion))
+                    return; // a handler of the offset change scrolled, or stopped it itself
+            }
+            else
+            {
+                motion.Cancel();
+                ResendOffset();
+            }
+            _motion = null;
+            _fling = null;
+        }
+    }
+
+    /// <summary>
+    /// <see cref="StopMotion"/> for a scroll that starts now: a scroll that a handler starts as the motion stops comes before it,
+    /// and stops too.
+    /// </summary>
+    private void StopForNewScroll()
+    {
+        DropForNewScroll();
+        UpdateMoving();
+    }
+
+    /// <summary><see cref="StopForNewScroll"/> for a motion that follows at once: to who listens the scroller keeps moving.</summary>
+    private void DropForNewScroll()
+    {
+        DropMotion(takeShown: true);
+        if (_motion is not null)
+            DropMotion(takeShown: true);
+        DropSettleTarget();
+    }
+
+    /// <summary>
+    /// Whether the offset the UI has is the motion's, so that a later frame of it is newer: not one the UI set meanwhile (a layout
+    /// that clamped it), nor one of a node that was reset since, which is drawn from what the UI has.
+    /// </summary>
+    private bool FollowsMotion(SkUiRenderAnimation motion)
+    {
+        var state = owner.RenderState;
+        if (motion.SupersededByUi || !ReferenceEquals(motion.Target, state.Node))
+            return false;
+        var props = SkUiRenderProps.Default;
+        FillRenderProps(ref props);
+        // Exact, as the recorder compares: any difference is an offset the UI set, which the next frame sends.
+        return props.ChildrenOffsetX == state.Committed.ChildrenOffsetX && props.ChildrenOffsetY == state.Committed.ChildrenOffsetY;
+    }
+
+    /// <summary>
+    /// Cancels the scroller's motion and applies the last frame it moved, as its report would. An offset the UI set meanwhile
+    /// (a layout that clamped it) is newer, and stays.
+    /// </summary>
+    private void TakeShown(SkUiRenderAnimation motion)
+    {
+        var follows = FollowsMotion(motion);
+        if (motion.CancelAtShown(out var shown))
+        {
+            if (follows)
+                motion.DeliverReport(shown);
+            else
+                ResendOffset(); // with the overscroll the UI has, which can be a frame older than the one shown
+        }
+        if (ReferenceEquals(_motion, motion))
+            MatchShown(motion);
     }
 
     /// <summary>Content replaced: stop and return to the origin.</summary>
     public void Reset()
     {
-        StopMotion();
+        StopToPlace();
         DropPendingTarget();
         Gesture.Cancel();
         ClearOverscroll();
@@ -1227,7 +1308,7 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
             SetOffset(x, y);
             return false;
         }
-        StopMotion();
+        StopForNewScroll();
         SkUiRenderScrollSpring? spring = null;
         spring = new SkUiRenderScrollSpring((float)x, (float)y, Horizontal ? (float)velocity.X : 0, Vertical ? (float)velocity.Y : 0,
             (float)MaxX, (float)MaxY,
@@ -1526,13 +1607,20 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
     private const double FarEdgeTolerance = 0.5;
 
     /// <summary>Whether the content is scrolled all the way to <paramref name="edge"/>, so a drag there pulls it.</summary>
-    public bool IsAtEdge(SkUiPullEdge edge) => edge.Edge switch
+    public bool IsAtEdge(SkUiPullEdge edge) => IsAtEdge(edge, X, Y);
+
+    private bool IsAtEdge(SkUiPullEdge edge, double x, double y) => edge.Edge switch
     {
-        SkUiRefreshEdge.Bottom => Y >= MaxY - FarEdgeTolerance,
-        SkUiRefreshEdge.Left => X <= 0,
-        SkUiRefreshEdge.Right => X >= MaxX - FarEdgeTolerance,
-        _ => Y <= 0
+        SkUiRefreshEdge.Bottom => y >= MaxY - FarEdgeTolerance,
+        SkUiRefreshEdge.Left => x <= 0,
+        SkUiRefreshEdge.Right => x >= MaxX - FarEdgeTolerance,
+        _ => y <= 0
     };
+
+    /// <summary>Whether the running scroll shows the content away from <paramref name="edge"/> already, also when the UI has not heard of it.</summary>
+    private bool ScrollsAwayFrom(SkUiPullEdge edge) =>
+        _motion is { } motion and not SkUiRenderOverscrollSettle && FollowsMotion(motion) && motion.TryGetShown(out var shown)
+        && !IsAtEdge(edge, shown.X + _motionShiftX, shown.Y + _motionShiftY);
 
     /// <summary>Where the overscroll settles now: <see cref="EdgeRest"/> past its edge while the content is there, else the edges.</summary>
     /// <param name="fromAnySide">Also while the content shows past the opposite edge (content that fits, when the edge changes).</param>
@@ -1561,7 +1649,7 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
         if (rest > 0)
             RestEdge = edge;
         // Dragged: the release settles. Scrolled into the content: nothing shows at the edge until it comes back.
-        if (_dragging || !RestEdge.IsAlong(this) || (!IsAtEdge(RestEdge) && RestEdge.GapOf(this) <= 0))
+        if (_dragging || !RestEdge.IsAlong(this) || (!IsAtEdge(RestEdge) && RestEdge.GapOf(this) <= 0) || ScrollsAwayFrom(RestEdge))
             return;
         SettleOverscroll(fromAnySide: true);
     }
@@ -1578,6 +1666,26 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
         // A fling follows the new limits itself.
         if (_fling is not null || EffectiveOverscroll != SkUiOverscrollMode.Bounce)
             return;
+        var (x, dx, dy) = Growth(listeners);
+        if (dx == 0 && dy == 0)
+            return;
+        if (_motion is not null)
+        {
+            // The spring-back may show less than the UI knew of: the offset takes over what shows.
+            StopMotion();
+            (x, dx, dy) = Growth(listeners);
+        }
+        UpdateState((dx == 0 ? X : x) + dx, Y + dy, showScrollBars: false);
+        SetOverscroll(OverscrollX - dx, OverscrollY - dy);
+        _pullX = SkUiOverscroll.InverseRubberBand(OverscrollX, Viewport.Width);
+        _pullY = SkUiOverscroll.InverseRubberBand(OverscrollY, Viewport.Height);
+        if (!_dragging)
+            SettleOverscroll();
+    }
+
+    /// <summary>How far the content grew into what shows past its end (<see cref="TakeGrowth"/>), from the horizontal offset <c>X</c>.</summary>
+    private (double X, double Dx, double Dy) Growth(List<ISkUiScrollListener>? listeners)
+    {
         var bottom = new SkUiPullEdge(SkUiRefreshEdge.Bottom);
         var end = new SkUiPullEdge(_rightToLeft ? SkUiRefreshEdge.Left : SkUiRefreshEdge.Right);
         var dy = Vertical && PullsForRefresh(bottom) ? Math.Min(OverscrollY, MaxY - Y) : 0;
@@ -1588,16 +1696,7 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
         var dx = !Horizontal || !PullsForRefresh(end) ? 0 : _rightToLeft ? Math.Min(-OverscrollX, x) : Math.Min(OverscrollX, MaxX - X);
         dx = dx > FarEdgeTolerance ? dx * end.Sign : 0;
         dy = dy > FarEdgeTolerance ? dy : 0;
-        if (dx == 0 && dy == 0)
-            return;
-        if (_motion is not null)
-            StopMotion();
-        UpdateState((dx == 0 ? X : x) + dx, Y + dy, showScrollBars: false);
-        SetOverscroll(OverscrollX - dx, OverscrollY - dy);
-        _pullX = SkUiOverscroll.InverseRubberBand(OverscrollX, Viewport.Width);
-        _pullY = SkUiOverscroll.InverseRubberBand(OverscrollY, Viewport.Height);
-        if (!_dragging)
-            SettleOverscroll();
+        return (x, dx, dy);
     }
 
     private static bool CorrectsOffset(List<ISkUiScrollListener>? listeners)
@@ -1624,15 +1723,16 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
     private bool SettleOverscroll(bool fromAnySide)
     {
         _pullX = _pullY = 0;
-        var rest = Rest(fromAnySide);
-        if (OverscrollX == rest.X && OverscrollY == rest.Y)
+        if (IsSettled(out var rest))
+            return rest != Point.Zero;
+        DropForNewScroll();
+        // Again: the motion can have left the edge, or come to rest there, in a frame the UI had not heard of.
+        _pullX = _pullY = 0;
+        if (IsSettled(out rest))
         {
-            // Resting already (or nothing past an edge): a later drag takes the rest back first.
-            _pullX = SkUiOverscroll.InverseRubberBand(OverscrollX, Viewport.Width);
-            _pullY = SkUiOverscroll.InverseRubberBand(OverscrollY, Viewport.Height);
+            UpdateMoving();
             return rest != Point.Zero;
         }
-        DropMotion();
         SkUiRenderOverscrollSettle? settle = null;
         settle = new SkUiRenderOverscrollSettle((float)X, (float)Y, (float)OverscrollX, (float)OverscrollY, EffectiveOverscroll,
             (float)Viewport.Width, (float)Viewport.Height,
@@ -1645,6 +1745,17 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
         UpdateMoving();
         SkUiRenderInvalidation.Enqueue(owner, settle);
         return true;
+
+        bool IsSettled(out Point at)
+        {
+            at = Rest(fromAnySide);
+            if (OverscrollX != at.X || OverscrollY != at.Y)
+                return false;
+            // Resting already (or nothing past an edge): a later drag takes the rest back first.
+            _pullX = SkUiOverscroll.InverseRubberBand(OverscrollX, Viewport.Width);
+            _pullY = SkUiOverscroll.InverseRubberBand(OverscrollY, Viewport.Height);
+            return true;
+        }
     }
 
     /// <summary>
@@ -1900,31 +2011,42 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
         {
             _motion = null;
             _fling = null;
-            if (motion is SkUiRenderFling && motion.SupersededByUi && IsOverscrolled)
-                // It bounced past an edge when a layout moved that edge. The last report took the overscroll the render thread
-                // had reached off an offset the UI committed with its own, older one: the edge itself is exact.
-                SetOffset(OverscrollX > 0 ? MaxX : OverscrollX < 0 ? 0 : X, OverscrollY > 0 ? MaxY : OverscrollY < 0 ? 0 : Y);
-            else if (!IsAt(X, Y))
-                // A report can be older than a layout that made the range smaller (the keyboard closed): it put back an offset
-                // that layout had clamped, and no arrange may follow. Within the tolerance it is the end, as a render-thread float.
-                SetOffset(X, Y);
-            // The UI committed an offset of its own while the motion ran (a clamp), and a report made before the render thread
-            // got it put the motion's back here, as shown: what shows is the UI's older one. The offset is sent again: NaN
-            // differs from every offset.
-            if (motion.SupersededByUi)
-            {
-                var state = owner.RenderState;
-                state.Acknowledge(SkUiRenderProperty.ChildrenOffsetX, float.NaN);
-                state.Acknowledge(SkUiRenderProperty.ChildrenOffsetY, float.NaN);
-                invalidate(SkUiRenderDirty.Props);
-                // A fling stopped while it bounced at the old end: it springs back to the new one, unless a Scrolled handler
-                // (of the offset set above) scrolls already.
-                if (_motion is null && !_dragging && IsOverscrolled)
-                    SettleOverscroll();
-            }
+            MatchShown(motion);
+            // A fling stopped while it bounced at the old end: it springs back to the new one, unless a Scrolled handler (of the
+            // offset set above) scrolls already.
+            if (motion.SupersededByUi && _motion is null && !_dragging && IsOverscrolled)
+                SettleOverscroll();
         }
         UpdateMoving();
         return owned;
+    }
+
+    /// <summary>The motion ends: the offset it left here is brought into the range, and the render thread gets it where it shows another.</summary>
+    private void MatchShown(SkUiRenderAnimation motion)
+    {
+        if (motion is SkUiRenderFling && motion.SupersededByUi && IsOverscrolled)
+            // It bounced past an edge when a layout moved that edge. The last report took the overscroll the render thread
+            // had reached off an offset the UI committed with its own, older one: the edge itself is exact.
+            SetOffset(OverscrollX > 0 ? MaxX : OverscrollX < 0 ? 0 : X, OverscrollY > 0 ? MaxY : OverscrollY < 0 ? 0 : Y);
+        else if (!IsAt(X, Y))
+            // A report can be older than a layout that made the range smaller (the keyboard closed): it put back an offset
+            // that layout had clamped, and no arrange may follow. Within the tolerance it is the end, as a render-thread float.
+            SetOffset(X, Y);
+        // The UI committed an offset of its own while the motion ran (a clamp), and a report made before the render thread
+        // got it put the motion's back here, as shown: what shows is the UI's older one.
+        if (motion.SupersededByUi)
+            ResendOffset();
+    }
+
+    /// <summary>The next frame sends the offset (and overscroll) also when the UI has not changed it: NaN differs from every value.</summary>
+    private void ResendOffset()
+    {
+        var state = owner.RenderState;
+        state.Acknowledge(SkUiRenderProperty.ChildrenOffsetX, float.NaN);
+        state.Acknowledge(SkUiRenderProperty.ChildrenOffsetY, float.NaN);
+        state.Acknowledge(SkUiRenderProperty.ChildrenScaleX, float.NaN);
+        state.Acknowledge(SkUiRenderProperty.ChildrenScaleY, float.NaN);
+        invalidate(SkUiRenderDirty.Props);
     }
 
     /// <summary>
