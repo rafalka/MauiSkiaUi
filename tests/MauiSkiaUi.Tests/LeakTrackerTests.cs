@@ -4,8 +4,9 @@ using Xunit;
 namespace MauiSkiaUi.Tests;
 
 /// <summary>
-/// The device runner's check (<see cref="LeakTracker.WaitForCollectionAsync"/>) overwrites old stacks of pool threads. Runs
-/// alone: it holds every pool thread for a moment, and other tests' work would keep threads busy.
+/// The device runner's check (<see cref="LeakTracker.WaitForCollectionAsync"/>) overwrites old stacks of pool threads on Mono.
+/// These tests run on CoreCLR, so they call that part themselves. Runs alone: it holds every pool thread for a moment, and
+/// other tests' work would keep threads busy.
 /// </summary>
 [Collection(GlobalStateCollection.Name)]
 public class LeakTrackerTests
@@ -18,6 +19,7 @@ public class LeakTrackerTests
     {
         var kept = await TrackOnPoolThreadAsync("kept", keep: true);
         var dropped = await TrackOnPoolThreadAsync("dropped", keep: false);
+        await LeakTracker.OverwritePoolStacksAsync();
         Assert.Equal(["kept"], await LeakTracker.WaitForCollectionAsync([kept, dropped], TimeSpan.FromSeconds(1)));
     }
 
@@ -41,9 +43,16 @@ public class LeakTrackerTests
                 together.Signal();
                 gate.Task.Wait();
             })));
-            Assert.True(together.Wait(TimeSpan.FromSeconds(30)), "The pool did not add threads: the test shows nothing.");
-            gate.SetResult();
-            await blocked;
+            try
+            {
+                Assert.True(together.Wait(TimeSpan.FromSeconds(30)), "The pool did not add threads: the test shows nothing.");
+            }
+            finally
+            {
+                // Also when the check fails: threads left blocked would starve later tests.
+                gate.SetResult();
+                await blocked;
+            }
         }
 
         // The test host may keep a thread or two of its own busy, so not all that exist: the ones that worked above, once they

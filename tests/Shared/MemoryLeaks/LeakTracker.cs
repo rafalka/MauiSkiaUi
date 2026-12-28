@@ -64,7 +64,7 @@ public static class LeakTracker
     /// Collects garbage until every entry is dead or <paramref name="timeout"/> passes; returns the survivors' labels
     /// (distinct, with counts). Waits between attempts, so native peers released asynchronously (Apple
     /// <c>NSObject</c> finalization on the main thread, the Android GC bridge) get their turn. What only an idle pool
-    /// thread's old stack still points to does not count (<see cref="OverwritePoolStacksAsync"/>).
+    /// thread's old stack still points to on Mono does not count (<see cref="OverwritePoolStacksAsync"/>).
     /// </summary>
     public static async Task<IReadOnlyList<string>> WaitForCollectionAsync(IReadOnlyCollection<TrackedObject> tracked, TimeSpan timeout)
     {
@@ -74,18 +74,26 @@ public static class LeakTracker
             FullCollect();
             if (!tracked.Any(entry => entry.Reference.IsAlive) || DateTime.UtcNow >= deadline)
                 break;
-            await OverwritePoolStacksAsync();
+            if (IsMono)
+                await OverwritePoolStacksAsync();
             await Task.Delay(250);
         }
         return Survivors(tracked);
     }
 
     /// <summary>
+    /// Whether the app runs on Mono, by a type only its core library has (as the .NET runtime's own tests do). Asked at run
+    /// time, not by target framework: build options (<c>PublishAot</c>, <c>UseMonoRuntime</c>) choose the runtime too.
+    /// </summary>
+    internal static bool IsMono { get; } = Type.GetType("Mono.RuntimeStructs") is not null;
+
+    /// <summary>
     /// Gives every idle pool thread work that overwrites what earlier work left on its stack. Mono (.NET 10 on Apple and Android)
     /// scans stacks conservatively: a stale slot of a waiting pool thread keeps the last thing built or decoded there, and
     /// through its parents a whole page, until the thread gets other work or ends (after 20 s idle). A leak is not
     /// affected: statics, thread statics, events, handles and running work keep their references. Threads busy with
-    /// other work are left out. Returns how many threads it reached at once.
+    /// other work are left out. CoreCLR and Native AOT know which stack slots are live and do not need it. Returns how many
+    /// threads it reached at once.
     /// </summary>
     internal static async Task<int> OverwritePoolStacksAsync()
     {
