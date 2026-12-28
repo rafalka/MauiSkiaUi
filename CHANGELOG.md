@@ -75,6 +75,7 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 - **Wheel haptics (Android):** picker wheels tick on devices that have no effect for Android's clock tick (a Galaxy S9 with Android 10), with the keyboard tap's effect. Before, they stayed silent there.
 - **Picker wheels in a narrow popup (large fonts):** `SkUiMultiColumnPicker`, `SkUiPickerWheels`, `SkUiDatePicker` and `SkUiTimePicker` keep every column's text: the space beside the texts shrinks first, then all texts by the same scale. Before, the short columns (day, year) showed "...".
 - **Focus while a sheet closes:** focus you set while a modal `SkUiSheet` or `SkUiCoreSheet` is still on its way out is taken. Before, it was refused until the closing motion had ended, so an autocomplete with `SuggestionsPresentation="Sheet"` focused again right after its sheet closed stayed closed, and one opened again with `IsOpen` had no focus in the sheet's field.
+- **`SkUiAutoComplete` and `SkUiCoreAutoComplete` with `SuggestionsPresentation="Sheet"` inside a modal sheet:** the suggestion sheet's own field takes the focus, so you can type at once. Before, the sheet opened over the first one and its field never got the focus. Also, when `IsOpen` opens the suggestion sheet while another control has the focus, that control gets the focus back when the sheet closes, as with other modal sheets.
 
 ### Other
 

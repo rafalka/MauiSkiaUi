@@ -41,7 +41,7 @@ internal sealed class SkUiAutoCompleteSheet(
 
     /// <summary>
     /// Opens the sheet with <paramref name="text"/> in its field, styled as <paramref name="style"/> (the control's field), and focuses
-    /// that field. Returns whether it shows (not on a surface: it cannot).
+    /// that field. Returns whether it shows (not on a surface: it cannot; nor when an app's focus handler closed it meanwhile).
     /// </summary>
     public bool Open(string? text, SkUiTextFieldModel style)
     {
@@ -60,8 +60,14 @@ internal sealed class SkUiAutoCompleteSheet(
         _focus.KeyboardTopChanged += KeepAboveKeyboard;
         root.SizeChanged += OnRootSizeChanged;
         KeepAboveKeyboard();
+        // The modal pane now, not only once it is laid out: in a control that is inside another modal sheet, that one would keep the focus
+        // from this one's field until then.
+        ((ISkUiSheetPane)sheet).SheetController.EnsureModal();
+        // What had the focus lost it: the app's handler may have closed the sheet (its IsOpen, the control disabled).
+        if (!ReferenceEquals(_sheet, sheet))
+            return false;
         _field!.Focus();
-        return true;
+        return ReferenceEquals(_sheet, sheet);
     }
 
     private void OnRootSizeChanged(object? sender, EventArgs args) => KeepAboveKeyboard();

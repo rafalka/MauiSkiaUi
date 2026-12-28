@@ -515,4 +515,122 @@ public sealed class AutoCompleteSheetTests : IDisposable
             surface.Frame(3000 + frame * 16);
         Assert.False(root.SurfaceOverlay.HasViews);
     }
+
+    /// <summary>
+    /// The control is inside an open modal sheet, which keeps the focus in it until the suggestion sheet above it is the modal pane: the
+    /// suggestion sheet's own field takes the focus all the same, as it opens, on the first open and each time after.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void InsideAnotherModalSheetTheSheetsFieldTakesTheFocus(bool core)
+    {
+        SkUiAutoComplete? field = null;
+        SkUiCoreAutoComplete? twin = null;
+        SkUiView content;
+        if (core)
+        {
+            twin = new SkUiCoreAutoComplete().SetItemsSource(Cities).SetSuggestionsPresentation(SkUiAutoCompletePresentation.Sheet);
+            twin.SetFontFamily(SkUiTestHelpers.BundledFontFamily);
+            content = new SkUiCoreHost().SetContent(twin);
+        }
+        else
+            content = field = new SkUiAutoComplete
+            {
+                FontFamily = SkUiTestHelpers.BundledFontFamily,
+                ItemsSource = Cities,
+                SuggestionsPresentation = SkUiAutoCompletePresentation.Sheet
+            };
+        var outer = new SkUiSheet { Content = new SkUiVerticalStackLayout { Children = { content, new SkUiButton { Text = "Other" } } } };
+        var root = new SkUiGrid { Children = { new SkUiButton { Text = "Page" }, outer } };
+        using var surface = new SkUiTestSurface(root, 400, 800);
+        surface.Frame();
+        outer.IsOpen = true;
+        var time = 0;
+        Run();
+        Assert.Same(outer, root.ModalPane);
+
+        for (var open = 0; open < 3; open++)
+        {
+            Assert.True(field?.Focus() ?? twin!.Focus());
+            var sheet = field?.Sheet ?? twin!.Sheet;
+            Assert.True(sheet.IsShown);
+            Assert.Same(sheet.Field, root.FocusManager.Focused);
+            Run();
+            Assert.Same(sheet.View, root.ModalPane);
+            Assert.Same(sheet.Field, root.FocusManager.Focused);
+            Type(root, "lu");
+            Run();
+            Assert.Equal("lu", sheet.Text);
+
+            // The control closes it: the outer sheet is the modal pane again, and nothing opens the suggestions by itself.
+            if (field is not null)
+                field.IsOpen = false;
+            else
+                twin!.SetIsOpen(false);
+            Run();
+            Assert.False(sheet.IsShown);
+            Assert.True(outer.IsOpen);
+            Assert.Same(outer, root.ModalPane);
+        }
+
+        void Run()
+        {
+            for (var frame = 0; frame < 60; frame++)
+                surface.Frame(time += 16);
+        }
+    }
+
+    /// <summary>
+    /// The sheet the app opens takes the focus from what had it, whose handler closes the sheet (or disables the control) before the
+    /// sheet's field has the focus: nothing stays open.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ASheetClosedByTheHandlerOfTheFocusItTakesLeavesNothingOpen(bool disables)
+    {
+        var (root, field, surface) = Page();
+        using var _ = surface;
+        var other = new SkUiEntry();
+        root.Children.Add(other);
+        surface.Frame();
+        Assert.True(other.Focus());
+        other.Unfocused += (_, _) =>
+        {
+            if (disables)
+                field.IsEnabled = false;
+            else
+                field.IsOpen = false;
+        };
+        field.IsOpen = true;
+        Assert.False(field.IsOpen);
+        Assert.False(field.Sheet.IsShown);
+        Settle(surface);
+        Assert.False(field.IsOpen);
+        Assert.Null(root.ModalPane);
+        Assert.False(root.SurfaceOverlay.HasViews);
+    }
+
+    /// <summary>Opened by the app while another control has the focus, the sheet gives it back, as every modal sheet does.</summary>
+    [Fact]
+    public void FocusGoesBackToTheOtherControlThatHadItWhenIsOpenOpenedTheSheet()
+    {
+        var (root, field, surface) = Page();
+        using var _ = surface;
+        var other = new SkUiEntry();
+        root.Children.Add(other);
+        surface.Frame();
+        Assert.True(other.Focus());
+        field.IsOpen = true;
+        Assert.Same(field.Sheet.Field, root.FocusManager.Focused);
+        Settle(surface);
+        Assert.Same(field.Sheet.Field, root.FocusManager.Focused);
+        field.IsOpen = false;
+        for (var frame = 0; frame < 60; frame++)
+            surface.Frame(2000 + frame * 16);
+        Assert.Null(root.ModalPane);
+        Assert.Same(other, root.FocusManager.Focused);
+        Assert.False(field.IsOpen);
+    }
 }

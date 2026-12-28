@@ -845,7 +845,8 @@ internal sealed class SkUiSheetController : ISkUiBackTarget
 
     /// <summary>
     /// An open modal sheet is the modal pane of the surface it is in now: registered once it is laid out open (its tree is in place by
-    /// then; XAML and bindings can open it before it is in a surface), and moved when it lands in another surface.
+    /// then; XAML and bindings can open it before it is in a surface), or before that by what opens it in place and focuses a node in it at
+    /// once (an autocomplete), and moved when it lands in another surface.
     /// </summary>
     public void EnsureModal()
     {
@@ -871,8 +872,9 @@ internal sealed class SkUiSheetController : ISkUiBackTarget
             _readerBefore.Remove(element);
             _readerBefore.Insert(0, element);
         }
-        root.AddModalPane(node);
+        // First: focus leaves the page as the pane is added, and the app's handler may close the sheet, which lets go of this.
         _backHandler ??= SkUiSheetBackHandler.Register(this);
+        root.AddModalPane(node);
     }
 
     /// <summary>The sheet is no longer its surface's modal pane (closed, hidden, out of its surface, not modal).</summary>
