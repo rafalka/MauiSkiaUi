@@ -454,14 +454,18 @@ public sealed class SkUiCoreScrollBar : SkUiCoreNode
             var local = pointer.GetPosition(bar);
             var scroller = bar._scroller;
             var along = bar.Vertical ? local.Y : local.X;
+            Claim();
+            _pointer = pointer.Id;
+            scroller.StopMotionWhereShown();
+            scroller.ClearOverscroll();
+            // A Scrolled handler of the stop ended the press (it took the scroller away): no release follows.
+            if (_pointer is null)
+                return true;
+            // After the stop: the thumb the press is on is the one drawn.
             var thumbStart = (bar.Vertical ? bar._thumb.Frame.Y : bar._thumb.Frame.X) + bar._thumb.Translation;
             var thumbEnd = thumbStart + (bar.Vertical ? bar._thumb.Frame.Height : bar._thumb.Frame.Width);
-            Claim();
-            scroller.StopMotion();
-            scroller.ClearOverscroll();
             if (along >= thumbStart && along <= thumbEnd)
             {
-                _pointer = pointer.Id;
                 _startPointer = along;
                 _startOffset = bar.Vertical ? scroller.Y : scroller.X;
                 _startPhase = bar.Phase(_startOffset);
@@ -470,6 +474,7 @@ public sealed class SkUiCoreScrollBar : SkUiCoreNode
             }
             else
             {
+                _pointer = null; // nothing to drag
                 // Page one viewport (what is not covered of it) towards the press, as desktop scroll bars do.
                 var page = scroller.PageLength(bar.Vertical) * (along < thumbStart ? -1 : 1);
                 _ = bar.Vertical ? scroller.ScrollToAsync(scroller.X, scroller.Y + page, animated: true) : scroller.ScrollToAsync(scroller.X + page, scroller.Y, animated: true);

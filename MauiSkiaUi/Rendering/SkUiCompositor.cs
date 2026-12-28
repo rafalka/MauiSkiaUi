@@ -800,9 +800,13 @@ internal sealed class SkUiCompositor : IDisposable
                 animation.StartTime = now;
                 animation.OnStart(target.Props);
             }
-            var done = animation.Advance(now - animation.StartTime, ref target.Props);
+            if (!animation.TryAdvance(now - animation.StartTime, ref target.Props, out var done, out var reported, out var report))
+            {
+                RemoveAnimationAt(index, animation, completed: false, ref reports);
+                continue;
+            }
             Touch((animation.PropertyMask & BodyAnimatedMask) != 0 ? target : target.Parent, stamp);
-            if (animation.TakeReport(target.Props, out var report))
+            if (reported)
                 (reports ??= RentReports()).AddReport(animation, report);
             if (done)
             {

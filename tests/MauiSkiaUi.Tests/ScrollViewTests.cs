@@ -717,6 +717,203 @@ public class ScrollViewTests
         Assert.Equal(0, state.Node.Props.ChildrenOffsetY);
     }
 
+    /// <summary>A scroller over 5000 of content in a 500 viewport, moving, with a frame drawn that the UI has not heard of.</summary>
+    private static (SkUiTestSurface Surface, SkUiScrollController Scroller, SkUiRenderState State, double Time) MovingAheadOfTheUi(
+        bool core, string motion, SkUiOverscrollMode mode = SkUiOverscrollMode.Bounce)
+    {
+        SkUiView root;
+        ISkUiScrollHost host;
+        if (core)
+        {
+            var scroll = new SkUiCoreScrollView().SetOverscroll(mode);
+            scroll.SetContent(new SkUiCoreBox().SetHeight(5000));
+            (host, root) = (scroll, new SkUiCoreHost().SetContent(scroll));
+        }
+        else
+        {
+            var scroll = new SkUiScrollView { Content = new SkUiBox { HeightRequest = 5000 }, Overscroll = mode };
+            (host, root) = (scroll, scroll);
+        }
+        var scroller = host.Scroller;
+        var surface = new SkUiTestSurface(new SkUiContentView { Content = root }, 300, 500);
+        surface.Frame(0);
+        var time = 10.0;
+        switch (motion)
+        {
+            case "fling":
+                Assert.True(scroller.StartFling(new Point(0, 2000)));
+                break;
+            case "animated":
+                _ = scroller.ScrollToAsync(0, 1000, animated: true);
+                break;
+            case "bounce":
+                scroller.SetOffset(0, 4400);
+                Assert.True(scroller.StartFling(new Point(0, 3000)));
+                break;
+        }
+        surface.Frame(time);
+        for (time += 16; time < 60 || (motion == "bounce" && scroller.OverscrollY < 5); time += 16)
+            surface.Frame(time);
+        using var canvas = new SKCanvas(surface.Bitmap);
+        surface.Renderer.Render(canvas, surface.Bitmap.Info, TimeSpan.FromMilliseconds(time));
+        return (surface, scroller, ((ISkUiRenderable)host).RenderState, time);
+    }
+
+    [Theory]
+    [InlineData(false, "fling")]
+    [InlineData(false, "animated")]
+    [InlineData(true, "fling")]
+    [InlineData(true, "animated")]
+    public void APressThatStopsAMotionHoldsWhatIsDrawn(bool core, string motion)
+    {
+        var (surface, scroller, state, time) = MovingAheadOfTheUi(core, motion);
+        using var owned = surface;
+        var drawn = state.Node.Props.ChildrenOffsetY;
+        Assert.True(drawn - scroller.Y > 1); // the UI is behind
+
+        surface.Root.Touch(new(1, SkUiTouchAction.Pressed, new Point(50, 250), TimeSpan.FromMilliseconds(time)));
+        Assert.False(scroller.IsMotionRunning);
+        Assert.Equal(drawn, scroller.Y, 2);
+        surface.Frame(time + 16);
+        surface.Root.Touch(new(1, SkUiTouchAction.Released, new Point(50, 250), TimeSpan.FromMilliseconds(time + 100)));
+        surface.Frame(time + 110);
+        surface.Frame(time + 126);
+
+        Assert.Equal(drawn, scroller.Y, 2);
+        Assert.Equal(drawn, state.Node.Props.ChildrenOffsetY, 2);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ADragAfterAPressThatStopsAFlingGoesOnFromWhatIsDrawn(bool core)
+    {
+        var (surface, scroller, state, time) = MovingAheadOfTheUi(core, "fling");
+        using var owned = surface;
+        var drawn = state.Node.Props.ChildrenOffsetY;
+
+        surface.Root.Touch(new(1, SkUiTouchAction.Pressed, new Point(50, 250), TimeSpan.FromMilliseconds(time)));
+        surface.Root.Touch(new(1, SkUiTouchAction.Moved, new Point(50, 230), TimeSpan.FromMilliseconds(time + 8)));
+        surface.Frame(time + 16);
+
+        Assert.Equal(drawn + 20, scroller.Y, 2);
+        Assert.Equal(drawn + 20, state.Node.Props.ChildrenOffsetY, 2);
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void APressOnTheScrollBarThatStopsAFlingHoldsWhatIsDrawn(bool core, bool leadingEdge)
+    {
+        var (surface, scroller, state, time) = MovingAheadOfTheUi(core, "fling");
+        using var owned = surface;
+        var drawn = state.Node.Props.ChildrenOffsetY;
+        var bar = scroller.ScrollBars.Vertical!;
+        surface.Root.Touch(new(0, SkUiTouchAction.HoverMoved, new Point(296, 250))); // expands the bar
+        var props = SkUiRenderProps.Default;
+        ((ISkUiRenderable)bar.ThumbNode).GetRenderProps(ref props);
+        var (top, length) = (bar.Frame.Y + bar.ThumbNode.Frame.Y + props.EffectiveTranslationY, bar.ThumbNode.Frame.Height);
+        // Its drawn end lies past the one the UI knows.
+        var ahead = (drawn - scroller.Y) / scroller.MaxY * (bar.Frame.Height - length);
+        Assert.True(ahead > 2);
+        var thumb = new Point(296, leadingEdge ? top + length + ahead - 1 : top + length / 2);
+
+        surface.Root.Touch(new(1, SkUiTouchAction.Pressed, thumb, TimeSpan.FromMilliseconds(time)));
+        Assert.True(scroller.Dragging); // the thumb took it, not the content
+        Assert.Equal(drawn, scroller.Y, 2);
+        surface.Root.Touch(new(1, SkUiTouchAction.Released, thumb, TimeSpan.FromMilliseconds(time + 100)));
+        surface.Frame(time + 110);
+        surface.Frame(time + 126);
+
+        Assert.False(scroller.IsMotionRunning);
+        Assert.Equal(drawn, scroller.Y, 2);
+        Assert.Equal(drawn, state.Node.Props.ChildrenOffsetY, 2);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AScrollBarPressWhoseStopDisablesThePageDoesNotDragOn(bool core)
+    {
+        var (surface, scroller, _, time) = MovingAheadOfTheUi(core, "fling");
+        using var owned = surface;
+        var root = (SkUiContentView)surface.Root;
+        var bar = scroller.ScrollBars.Vertical!;
+        surface.Root.Touch(new(0, SkUiTouchAction.HoverMoved, new Point(296, 250)));
+        var props = SkUiRenderProps.Default;
+        ((ISkUiRenderable)bar.ThumbNode).GetRenderProps(ref props);
+        var thumb = new Point(296, bar.Frame.Y + bar.ThumbNode.Frame.Y + props.EffectiveTranslationY + bar.ThumbNode.Frame.Height / 2);
+        // The press takes over the frame still on its way, which raises Scrolled. Disabling the page ends every press on it.
+        if (root.Content is SkUiScrollView view)
+            view.Scrolled += (_, _) => root.IsEnabled = false;
+        else
+            ((SkUiCoreScrollView)((SkUiCoreHost)root.Content!).Content!).Scrolled += (_, _) => root.IsEnabled = false;
+
+        surface.Root.Touch(new(1, SkUiTouchAction.Pressed, thumb, TimeSpan.FromMilliseconds(time)));
+
+        Assert.False(root.IsEnabled);
+        Assert.False(scroller.Dragging); // no release follows
+        Assert.False(bar.IsDragging);
+        Assert.False(scroller.IsMoving);
+    }
+
+    [Theory]
+    [InlineData(false, SkUiOverscrollMode.Bounce)]
+    [InlineData(false, SkUiOverscrollMode.Stretch)]
+    [InlineData(true, SkUiOverscrollMode.Bounce)]
+    [InlineData(true, SkUiOverscrollMode.Stretch)]
+    public void APressThatStopsABounceHoldsWhatIsDrawnThenSpringsBack(bool core, SkUiOverscrollMode mode)
+    {
+        var (surface, scroller, state, time) = MovingAheadOfTheUi(core, "bounce", mode);
+        using var owned = surface;
+        var (drawn, scale) = (state.Node.Props.ChildrenOffsetY, state.Node.Props.ChildrenScaleY);
+
+        surface.Root.Touch(new(1, SkUiTouchAction.Pressed, new Point(50, 250), TimeSpan.FromMilliseconds(time)));
+        surface.Frame(time + 16);
+        Assert.Equal(4500, scroller.Y, 2);
+        Assert.Equal(drawn, state.Node.Props.ChildrenOffsetY, 2);
+        Assert.Equal(scale, state.Node.Props.ChildrenScaleY, 4);
+        // What the UI hit-tests with is what is drawn, the stretch too.
+        var held = SkUiRenderProps.Default;
+        scroller.FillRenderProps(ref held);
+        Assert.Equal(drawn, held.ChildrenOffsetY, 2);
+        Assert.Equal(scale, held.ChildrenScaleY, 4);
+
+        surface.Root.Touch(new(1, SkUiTouchAction.Released, new Point(50, 250), TimeSpan.FromMilliseconds(time + 100)));
+        for (var end = time + 2000; time < end; time += 16)
+            surface.Frame(time + 110);
+        Assert.Equal(0, scroller.OverscrollY);
+        Assert.Equal(4500, scroller.Y, 2);
+        Assert.Equal(4500, state.Node.Props.ChildrenOffsetY, 2);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void APressRightAfterALayoutClampedAMotionKeepsTheClamp(bool core)
+    {
+        var (surface, host, state, scrollTo, _) = KeyboardForm(core);
+        using var owned = surface;
+        _ = scrollTo(70);
+        surface.Frame(2);
+        surface.Frame(100);
+        using var canvas = new SKCanvas(surface.Bitmap);
+        surface.Renderer.Render(canvas, surface.Bitmap.Info, TimeSpan.FromMilliseconds(150));
+        host.KeyboardInset -= host.Scroller.MaxY - 20;
+        surface.Renderer.PresentFrame(); // clamped to 20 and committed, not drawn yet
+        surface.PumpUi(); // the frame drawn before that reports now
+
+        surface.Root.Touch(new(1, SkUiTouchAction.Pressed, new Point(50, 250), TimeSpan.FromMilliseconds(160)));
+        surface.Root.Touch(new(1, SkUiTouchAction.Released, new Point(50, 250), TimeSpan.FromMilliseconds(260)));
+        surface.Frame(300);
+        surface.Frame(316);
+
+        Assert.Equal(20, host.Scroller.Y, 2);
+        Assert.Equal(20, state.Node.Props.ChildrenOffsetY, 2);
+    }
+
     private sealed class MeasureProbe : SkUiBox
     {
         public int Measures { get; private set; }

@@ -115,7 +115,7 @@ Render-thread animation rules:
 
 ## Hit-testing and input
 
-Input arrives on the UI thread and is hit-tested against UI-side state (frames, transforms, `ScrollX` / `ScrollY`). During a render-thread animation that state is at most one reported frame behind.
+Input arrives on the UI thread and is hit-tested against UI-side state (frames, transforms, `ScrollX` / `ScrollY`). During a render-thread animation that state is at most one reported frame behind. A press that stops a scroll motion catches up: it cancels the motion and reads the last frame it wrote in one step (`SkUiRenderAnimation.CancelWhereShown`), as later reports of a stopped motion are dropped.
 
 The GPU surfaces deliver native multi-pointer touches (pointer ids, DIP coordinates) plus wheel / trackpad scroll. The software path uses SkiaSharp touch events.
 

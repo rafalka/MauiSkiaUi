@@ -24,6 +24,7 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 ### Fixes
 
 - **Scroll views when the content stops overflowing during a scroll:** a layout that makes the scroll range smaller while an animated scroll or a fling runs (the keyboard closes while the focused field is still being revealed) no longer leaves `ScrollY` past the new end, or different from the offset drawn. Before, the content took taps, and was read by screen readers, away from where it was drawn ([#263](https://github.com/rafalka/MauiSkiaUi/issues/263)).
+- **Pressing to stop a fling:** a press on the content or the scroll bar that stops a fling or an animated scroll now holds exactly what is drawn. Before, `ScrollY` could stay a frame behind, so taps landed off target until the next scroll, and a drag from there made the content jump back.
 - **Sliders with TalkBack:** the new value is read as a slider, picker wheel, range slider or rating is changed with the reader, as with MAUI's `Slider`; before, TalkBack said nothing. Sliders and progress bars are read as a percentage; current TalkBacks read the bare number ("0.35").
 - **Grid splitters with screen readers:** a splitter that resizes one track without a maximum is read as the track's size; before, it was "50%" at every size.
 - **Plain text with older TalkBacks (for example Samsung's on Android 10):** drawn texts, headings and a dialog's message are stops of their own, and the reader no longer stops at the whole surface, where a double tap pressed whatever was in its middle.

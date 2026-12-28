@@ -42,6 +42,47 @@ internal abstract class SkUiRenderAnimation
     /// <summary>Stops the animation at its current value; safe to call from any thread.</summary>
     public void Cancel() => Interlocked.Exchange(ref _cancelled, 1);
 
+    /// <summary>Held while the render thread writes one frame of this animation, so <see cref="CancelWhereShown"/> falls between frames.</summary>
+    private readonly Lock _frame = new();
+    private SkUiRenderReport _shown;
+    private bool _hasShown;
+
+    /// <summary>
+    /// Render thread: <see cref="Advance"/>s one frame and takes its <paramref name="report"/> (if <paramref name="reports"/>);
+    /// <c>false</c>, with nothing written, when the animation is cancelled.
+    /// </summary>
+    internal bool TryAdvance(TimeSpan elapsed, ref SkUiRenderProps props, out bool done, out bool reports, out SkUiRenderReport report)
+    {
+        lock (_frame)
+        {
+            if (IsCancelled)
+            {
+                done = reports = false;
+                report = default;
+                return false;
+            }
+            done = Advance(elapsed, ref props);
+            reports = TakeReport(props, out report);
+            if (reports)
+                (_shown, _hasShown) = (report, true);
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// UI thread: cancels, and tells the values of the last frame it wrote, which no later frame changes: also those of a frame
+    /// whose report has not reached the UI thread yet. <c>false</c> when it wrote (or reports) none.
+    /// </summary>
+    internal bool CancelWhereShown(out SkUiRenderReport shown)
+    {
+        lock (_frame)
+        {
+            Cancel();
+            shown = _shown;
+            return _hasShown;
+        }
+    }
+
     /// <summary>
     /// Cancels <paramref name="animation"/> when <paramref name="token"/> is cancelled (from any thread); the caller disposes the
     /// registration when the animation finishes. Nothing is registered for a token that cannot be cancelled.
