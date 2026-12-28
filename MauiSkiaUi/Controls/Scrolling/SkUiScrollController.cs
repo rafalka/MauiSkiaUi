@@ -1207,6 +1207,8 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
             }
             else
             {
+                // Without waiting for a frame that moves it now: that one draws the content which goes, and the commit that brings
+                // the new content brings its offset too.
                 motion.Cancel();
                 _motion = null;
                 _fling = null;
@@ -1221,17 +1223,11 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
     /// </summary>
     private void StopForNewScroll()
     {
-        DropForNewScroll();
-        UpdateMoving();
-    }
-
-    /// <summary><see cref="StopForNewScroll"/> for a motion that follows at once: to who listens the scroller keeps moving.</summary>
-    private void DropForNewScroll()
-    {
         DropMotion(takeShown: true);
         if (_motion is not null)
             DropMotion(takeShown: true);
         DropSettleTarget();
+        UpdateMoving();
     }
 
     /// <summary>
@@ -1674,11 +1670,20 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
         if (_motion is not null)
         {
             // The spring-back may show less than the UI knew of: the offset takes over what shows.
+            var stopped = _scrollRequests + 1;
             StopMotion();
+            if (_scrollRequests != stopped)
+                return;
             (x, dx, dy) = Growth(listeners);
         }
+        // Each step tells listeners: a scroll that a handler starts there is newer, and has dropped the overscroll.
+        var request = _scrollRequests;
         UpdateState((dx == 0 ? X : x) + dx, Y + dy, showScrollBars: false);
+        if (request != _scrollRequests)
+            return;
         SetOverscroll(OverscrollX - dx, OverscrollY - dy);
+        if (request != _scrollRequests)
+            return;
         _pullX = SkUiOverscroll.InverseRubberBand(OverscrollX, Viewport.Width);
         _pullY = SkUiOverscroll.InverseRubberBand(OverscrollY, Viewport.Height);
         if (!_dragging)
@@ -1718,7 +1723,8 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
 
     /// <summary>
     /// Springs back from overscroll on the render thread (a drag released past an edge), to the edge or to
-    /// <see cref="EdgeRest"/>; returns <c>false</c> when the content is not past an edge (and does not rest past one).
+    /// <see cref="EdgeRest"/>; returns <c>false</c> when the content is not past an edge (and does not rest past one). A scroll
+    /// that a <see cref="Scrolled"/> handler starts as the running motion stops goes on instead (<c>true</c>).
     /// </summary>
     public bool SettleOverscroll() => SettleOverscroll(fromAnySide: false);
 
@@ -1727,7 +1733,10 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
         _pullX = _pullY = 0;
         if (IsSettled(out var rest))
             return rest != Point.Zero;
-        DropForNewScroll();
+        DropMotion(takeShown: true);
+        // A scroll that a handler started as the motion stopped is newer, and has dropped the overscroll.
+        if (_motion is not null)
+            return true;
         // Again: the motion can have left the edge, or come to rest there, in a frame the UI had not heard of.
         _pullX = _pullY = 0;
         if (IsSettled(out rest))

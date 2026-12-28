@@ -379,6 +379,45 @@ public class ScrollStopTests
         Assert.Equal(0, page.Drawn);
     }
 
+    /// <summary>
+    /// The render thread moves the motion while the UI thread replaces the content: a frame on its way still draws the old content,
+    /// and the first one with the new content shows its start.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void NewContentThatComesDuringAFrameShowsFromItsStart(bool core)
+    {
+        using var page = new Page(core);
+        for (var round = 0; round < 200; round++)
+        {
+            var start = round * 1000d;
+            page.Surface.Frame(start);
+            Assert.True(page.Scroller.StartFling(new Point(0, 3000)));
+            page.Surface.Frame(start + 16);
+            page.Surface.Frame(start + 32);
+            using var ready = new Barrier(2);
+            var drawing = new Thread(() =>
+            {
+                ready.SignalAndWait();
+                for (var frame = 3; frame < 8; frame++)
+                    page.DrawUnheard(start + frame * 16);
+            });
+            drawing.Start();
+            ready.SignalAndWait();
+            Thread.SpinWait(round * 40);
+            page.ReplaceContent();
+            page.Surface.Renderer.PresentFrame(); // also while it draws
+            drawing.Join();
+
+            page.DrawUnheard(start + 140);
+            Assert.Equal(0, page.Drawn);
+            page.Surface.Frame(start + 200);
+            Assert.Equal(0, page.Scroller.Y);
+            Assert.Equal(0, page.Drawn);
+        }
+    }
+
     /// <summary>The render thread moves the motion while the UI thread stops it: whichever comes first, both end at one offset.</summary>
     [Theory]
     [InlineData(false)]

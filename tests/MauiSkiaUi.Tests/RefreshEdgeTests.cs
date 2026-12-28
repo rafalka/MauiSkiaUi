@@ -634,6 +634,85 @@ public class RefreshEdgeTests
     }
 
     [Theory]
+    [InlineData(false, "stop")] // the scroller stops the spring-back where it shows
+    [InlineData(true, "stop")]
+    [InlineData(false, "offset")] // the offset takes the growth over
+    [InlineData(true, "offset")]
+    [InlineData(false, "overscroll")] // and the overscroll gives it up
+    [InlineData(true, "overscroll")]
+    public void AScrollAHandlerStartsAsContentGrowsDuringASpringBackWins(bool animated, string change)
+    {
+        var (surface, refresh, scroller, box) = Held(SkUiRefreshEdge.Bottom, 1000);
+        using var disposed = surface;
+        refresh.IsRefreshing = false;
+        Settle(surface, 3);
+        using var canvas = new SKCanvas(surface.Bitmap);
+        surface.Renderer.Render(canvas, surface.Bitmap.Info, TimeSpan.FromMilliseconds(_frame * 16 + 60));
+        var controller = ControllerOf(scroller);
+        var overscrolls = 0;
+        var handled = false;
+        controller.Scrolled += () =>
+        {
+            if (++overscrolls == (change == "stop" ? 1 : 2) && change != "offset")
+                Scroll();
+        };
+        scroller.Scrolled += (_, _) =>
+        {
+            if (change == "offset")
+                Scroll();
+        };
+
+        Lengthen(SkUiRefreshEdge.Bottom, box, 1500);
+        SkUiTestHelpers.Arrange(refresh, Width, Height);
+
+        Assert.True(handled);
+        Assert.Equal(0, controller.OverscrollY);
+        Settle(surface);
+        Assert.Equal(300, controller.Y, 2);
+        Assert.Equal(0, controller.OverscrollY);
+        Assert.Equal(300, ((ISkUiRenderable)scroller).RenderState.Node.Props.ChildrenOffsetY, 2);
+        return;
+
+        void Scroll()
+        {
+            if (handled)
+                return;
+            handled = true;
+            _ = controller.ScrollToAsync(0, 300, animated);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AScrollAHandlerStartsAsARefreshEndsDuringASpringBackWins(bool animated)
+    {
+        var (surface, refresh, scroller, _) = Held(SkUiRefreshEdge.Bottom, 1000);
+        using var disposed = surface;
+        Pull(refresh, SkUiRefreshEdge.Bottom, 100);
+        Settle(surface, 3);
+        using var canvas = new SKCanvas(surface.Bitmap);
+        surface.Renderer.Render(canvas, surface.Bitmap.Info, TimeSpan.FromMilliseconds(_frame * 16 + 60));
+        var controller = ControllerOf(scroller);
+        Assert.True(controller.IsMotionRunning);
+        var handled = false;
+        controller.Scrolled += () =>
+        {
+            if (handled)
+                return;
+            handled = true;
+            _ = controller.ScrollToAsync(0, 300, animated);
+        };
+
+        refresh.IsRefreshing = false;
+
+        Assert.True(handled);
+        Settle(surface);
+        Assert.Equal(300, controller.Y, 2);
+        Assert.Equal(300, ((ISkUiRenderable)scroller).RenderState.Node.Props.ChildrenOffsetY, 2);
+    }
+
+    [Theory]
     [InlineData(SkUiRefreshEdge.Top, false)]
     [InlineData(SkUiRefreshEdge.Top, true)]
     [InlineData(SkUiRefreshEdge.Bottom, false)]
