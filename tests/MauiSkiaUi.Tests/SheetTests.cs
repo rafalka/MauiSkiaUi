@@ -548,6 +548,41 @@ public class SheetTests
         Assert.True(next.IsFocused);
     }
 
+    /// <summary>The upper sheet's opener went with the lower one: the focus goes back to where it was before both, also by Tab meanwhile.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ASheetWhoseOpenerClosedFirstGivesTheFocusBackToThePage(bool tab)
+    {
+        var buttons = Enumerable.Range(0, 5).Select(static index => new SkUiButton { Text = $"Button {index}" }).ToList();
+        var stack = new SkUiVerticalStackLayout();
+        foreach (var button in buttons)
+            stack.Children.Add(button);
+        var (lower, upper) = (new SkUiSheet { Content = new SkUiButton { Text = "Lower" } }, new SkUiSheet { Content = new SkUiButton { Text = "Upper" } });
+        var root = new SkUiGrid { Children = { stack, lower, upper } };
+        using var surface = new SkUiTestSurface(root, Width, Height);
+        var time = 0d;
+        surface.Frame(time);
+        Assert.True(buttons[2].Focus());
+        lower.IsOpen = true;
+        Settle(surface, ref time);
+        upper.IsOpen = true;
+        Settle(surface, ref time);
+
+        lower.IsOpen = false;
+        Settle(surface, ref time);
+        Assert.True(((ISkUiSheetPane)lower).SheetController.IsClosed);
+        upper.IsOpen = false;
+        surface.Frame(time += 16);
+        surface.Frame(time += 40);
+        Assert.Same(upper, root.ModalPane); // on its way
+        if (tab)
+            Assert.True(root.FocusManager.KeyDown(SkUiKey.Tab));
+        Settle(surface, ref time);
+        Assert.Null(root.ModalPane);
+        Assert.Same(buttons[tab ? 3 : 2], root.FocusManager.Focused);
+    }
+
     [Fact]
     public void ModalSheetTakesThePageOutOfTheSemanticsTree()
     {
