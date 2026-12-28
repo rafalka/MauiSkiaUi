@@ -1,3 +1,6 @@
+using System.Collections.ObjectModel;
+using MauiSkiaUi.Core;
+using MauiSkiaUi.Rendering;
 using Xunit;
 using SkiaSharp;
 
@@ -404,6 +407,314 @@ public class ScrollViewTests
         surface.Frame(400);
         surface.Frame(600);
         Assert.Equal(during, scroll.ScrollY, 3);
+    }
+
+    /// <summary>Scrollable content whose keyboard, when it closes, leaves nothing to scroll (issue #263).</summary>
+    private static (SkUiTestSurface Surface, ISkUiScrollHost Host, SkUiRenderState State, Func<double, Task> ScrollTo, Func<Task> Reveal) KeyboardForm(bool core)
+    {
+        SkUiTestSurface surface;
+        ISkUiScrollHost host;
+        SkUiRenderState state;
+        Func<double, Task> scrollTo;
+        Func<Task> reveal;
+        if (core)
+        {
+            var field = new SkUiCoreBox().SetHeight(40);
+            var stack = new SkUiCoreVerticalStackLayout();
+            stack.Add(new SkUiCoreBox().SetHeight(330));
+            stack.Add(field);
+            var scroll = new SkUiCoreScrollView();
+            scroll.SetContent(stack);
+            surface = new SkUiTestSurface(new SkUiContentView { Content = new SkUiCoreHost().SetContent(scroll) }, 100, 746);
+            (host, state) = (scroll, ((ISkUiRenderable)scroll).RenderState);
+            scrollTo = y => scroll.ScrollToAsync(0, y);
+            reveal = () => scroll.ScrollToAsync(field, ScrollToPosition.MakeVisible);
+        }
+        else
+        {
+            var field = new SkUiBox { HeightRequest = 40 };
+            var scroll = new SkUiScrollView { Content = new SkUiVerticalStackLayout { Children = { new SkUiBox { HeightRequest = 330 }, field } } };
+            surface = new SkUiTestSurface(new SkUiContentView { Content = scroll }, 100, 746);
+            (host, state) = (scroll, ((ISkUiRenderable)scroll).RenderState);
+            scrollTo = y => scroll.ScrollToAsync(0, y);
+            reveal = () => scroll.ScrollToAsync(field, ScrollToPosition.MakeVisible, animated: true);
+        }
+        surface.Frame(0);
+        host.KeyboardInset = 450;
+        surface.Frame(1);
+        return (surface, host, state, scrollTo, reveal);
+    }
+
+    [Theory]
+    [InlineData(false, 20)]
+    [InlineData(false, 100)]
+    [InlineData(false, 250)]
+    [InlineData(true, 20)]
+    [InlineData(true, 100)]
+    [InlineData(true, 250)]
+    public void ClosingTheKeyboardDuringAnAnimatedRevealLeavesNoOffset(bool core, double closeAt)
+    {
+        var (surface, host, state, _, reveal) = KeyboardForm(core);
+        using var owned = surface;
+        var scroll = reveal();
+        surface.Frame(2);
+        surface.Frame(closeAt);
+        Assert.True(host.Scroller.Y > 0);
+        var offsets = new List<double>();
+        if (host is SkUiScrollView view)
+            view.Scrolled += (_, args) => offsets.Add(args.ScrollY);
+        else
+            ((SkUiCoreScrollView)host).Scrolled += (_, args) => offsets.Add(args.ScrollY);
+
+        host.KeyboardInset = 0; // everything fits again
+        for (var time = closeAt + 10; time < closeAt + 500; time += 10)
+            surface.Frame(time);
+
+        Assert.Equal(0, host.Scroller.Y);
+        Assert.Equal(0, state.Node.Props.ChildrenOffsetY);
+        Assert.False(host.Scroller.IsMotionRunning);
+        Assert.True(scroll.IsCanceled);
+        // The clamp only: the cancelled tween does not go back to where it was first.
+        Assert.Equal([0], offsets);
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void AMotionThatEndedBeforeTheUiHeardOfItLeavesNoOffsetPastTheNewEnd(bool core, bool fling)
+    {
+        var (surface, host, state, scrollTo, _) = KeyboardForm(core);
+        using var owned = surface;
+        if (fling)
+            Assert.True(host.Scroller.StartFling(new Point(0, 150)));
+        else
+            _ = scrollTo(60);
+        surface.Frame(2);
+        surface.Frame(100);
+        using var canvas = new SKCanvas(surface.Bitmap);
+        // The render thread ends the motion, and its report is still on the way when the layout takes the range away.
+        for (var time = 200; surface.NeedsFrame && time < 10_000; time += 100)
+            surface.Renderer.Render(canvas, surface.Bitmap.Info, TimeSpan.FromMilliseconds(time));
+        Assert.True(host.Scroller.IsMotionRunning);
+        Assert.True(state.Node.Props.ChildrenOffsetY > 0);
+        host.KeyboardInset = 0;
+        surface.Renderer.PresentFrame();
+        Assert.Equal(0, host.Scroller.Y);
+
+        surface.Frame(20_000);
+        surface.Frame(20_010);
+
+        Assert.False(host.Scroller.IsMotionRunning);
+        Assert.Equal(0, host.Scroller.Y);
+        Assert.Equal(0, state.Node.Props.ChildrenOffsetY);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AMotionThatEndedInsideAShrunkRangeIsDrawnWhereItIsHitTested(bool core)
+    {
+        var (surface, host, state, scrollTo, _) = KeyboardForm(core);
+        using var owned = surface;
+        _ = host.Scroller.ScrollToAsync(0, host.Scroller.MaxY, animated: false);
+        surface.Frame(2);
+        _ = scrollTo(10);
+        surface.Frame(3);
+        surface.Frame(20);
+        using var canvas = new SKCanvas(surface.Bitmap);
+        // Ends at 10 on the render thread, which the UI has not heard when the layout clamps the offset it knows to 50.
+        surface.Renderer.Render(canvas, surface.Bitmap.Info, TimeSpan.FromMilliseconds(1000));
+        Assert.True(host.Scroller.Y > 50);
+        host.KeyboardInset -= host.Scroller.MaxY - 50;
+        surface.Renderer.PresentFrame();
+        Assert.Equal(50, host.Scroller.Y, 3);
+
+        surface.Frame(2000);
+        surface.Frame(2010);
+
+        Assert.False(host.Scroller.IsMotionRunning);
+        Assert.Equal(10, host.Scroller.Y, 3);
+        Assert.Equal(host.Scroller.Y, state.Node.Props.ChildrenOffsetY, 3);
+        // Sent again once: with the scroll bar faded out, no frame follows.
+        for (var time = 3000; time <= 6000; time += 500)
+            surface.Frame(time);
+        Assert.False(surface.NeedsFrame);
+    }
+
+    [Fact]
+    public void AScrollAHandlerStartsWhenAMotionEndsPastTheNewEndWins()
+    {
+        var target = new SkUiBox { HeightRequest = 40 };
+        var scroll = new SkUiScrollView { Content = new SkUiVerticalStackLayout { Children = { new SkUiBox { HeightRequest = 330 }, target } } };
+        using var surface = new SkUiTestSurface(new SkUiContentView { Content = scroll }, 100, 746);
+        surface.Frame(0);
+        scroll.KeyboardInset = 450;
+        surface.Frame(1);
+        _ = scroll.ScrollToAsync(target, ScrollToPosition.MakeVisible, animated: true);
+        surface.Frame(2);
+        surface.Frame(100);
+        using var canvas = new SKCanvas(surface.Bitmap);
+        surface.Renderer.Render(canvas, surface.Bitmap.Info, TimeSpan.FromMilliseconds(1000));
+        scroll.KeyboardInset -= 24; // the range ends at 50 now, and the target there
+        surface.Renderer.PresentFrame();
+        var handled = false;
+        scroll.Scrolled += (_, args) =>
+        {
+            // The clamp that ends the motion, after its late report from past the end.
+            if (handled || Math.Abs(args.ScrollY - 50) > 0.01)
+                return;
+            handled = true;
+            _ = scroll.ScrollToAsync(0, 5, animated: false);
+        };
+
+        surface.Frame(2000);
+        surface.Frame(2010);
+
+        Assert.True(handled);
+        Assert.Equal(5, scroll.ScrollY);
+        Assert.Equal(5, ((ISkUiRenderable)scroll).RenderState.Node.Props.ChildrenOffsetY);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AListThatLosesRowsAboveAndBelowDuringAMotionStaysAtItsNewEnd(bool fling)
+    {
+        var rows = new ObservableCollection<int>(Enumerable.Range(0, 100));
+        var list = new SkUiVirtualScrollView
+        {
+            ItemsSource = rows,
+            ItemTemplate = new DataTemplate(() => new SkUiBox { HeightRequest = 50 }),
+            EstimatedItemSize = 50,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Never
+        };
+        var scroller = ((ISkUiScrollHost)list).Scroller;
+        var state = ((ISkUiRenderable)list).RenderState;
+        using var surface = new SkUiTestSurface(list, 300, 500);
+        surface.Frame(0);
+        list.ScrollTo(0, 2000);
+        surface.Frame(10);
+        surface.Frame(20);
+        if (fling)
+            Assert.True(scroller.StartFling(new Point(0, 2000)));
+        else
+            _ = list.ScrollToAsync(0, 3500, true);
+        for (var time = 30; time < 160; time += 16)
+            surface.Frame(time);
+        Assert.True(scroller.IsMotionRunning);
+
+        // One layout both corrects the offset (rows above the viewport went) and clamps it (the new end is before it).
+        var top = list.FirstVisibleIndex;
+        while (rows.Count > top + 8)
+            rows.RemoveAt(rows.Count - 1);
+        for (var index = 0; index < 4; index++)
+            rows.RemoveAt(0);
+
+        for (var time = 170; time < 1500; time += 16)
+        {
+            surface.Frame(time);
+            Assert.Equal(scroller.MaxY, scroller.Y, 1);
+            Assert.Equal(scroller.MaxY, state.Node.Props.ChildrenOffsetY, 1);
+        }
+        Assert.False(scroller.IsMotionRunning);
+    }
+
+    /// <summary>A fling bouncing at the end (300) of content that <c>Shrink</c> makes shorter: the end is 100 then.</summary>
+    private static (SkUiTestSurface Surface, SkUiScrollController Scroller, SkUiRenderState State, Action Shrink, double Time) BouncingFling(
+        bool core, SkUiOverscrollMode mode)
+    {
+        SkUiView root;
+        ISkUiScrollHost host;
+        SkUiRenderState state;
+        Action shrink;
+        if (core)
+        {
+            var box = new SkUiCoreBox().SetHeight(800);
+            var scroll = new SkUiCoreScrollView().SetOverscroll(mode);
+            scroll.SetContent(box);
+            root = new SkUiCoreHost().SetContent(scroll);
+            (host, state) = (scroll, ((ISkUiRenderable)scroll).RenderState);
+            shrink = () => box.SetHeight(600);
+        }
+        else
+        {
+            var box = new SkUiBox { HeightRequest = 800 };
+            var scroll = new SkUiScrollView { Content = box, Overscroll = mode };
+            root = scroll;
+            (host, state) = (scroll, ((ISkUiRenderable)scroll).RenderState);
+            shrink = () => box.HeightRequest = 600;
+        }
+        var surface = new SkUiTestSurface(new SkUiContentView { Content = root }, 300, 500);
+        surface.Frame(0);
+        Assert.True(host.Scroller.StartFling(new Point(0, 4000)));
+        var time = 10;
+        for (; host.Scroller.OverscrollY < 10 && time < 2000; time += 10)
+            surface.Frame(time);
+        Assert.True(host.Scroller.OverscrollY >= 10);
+        return (surface, host.Scroller, state, shrink, time);
+    }
+
+    [Theory]
+    [InlineData(false, SkUiOverscrollMode.Bounce, false)]
+    [InlineData(false, SkUiOverscrollMode.Bounce, true)]
+    [InlineData(false, SkUiOverscrollMode.Stretch, false)]
+    [InlineData(false, SkUiOverscrollMode.Stretch, true)]
+    [InlineData(true, SkUiOverscrollMode.Bounce, false)]
+    [InlineData(true, SkUiOverscrollMode.Bounce, true)]
+    [InlineData(true, SkUiOverscrollMode.Stretch, false)]
+    [InlineData(true, SkUiOverscrollMode.Stretch, true)]
+    public void AFlingBouncingWhenTheContentShrinksSpringsBackToTheNewEnd(bool core, SkUiOverscrollMode mode, bool renderAhead)
+    {
+        var (surface, scroller, state, shrink, time) = BouncingFling(core, mode);
+        using var owned = surface;
+        var moving = new List<bool>();
+        scroller.MovingChanged += moving.Add;
+
+        shrink();
+        if (renderAhead)
+        {
+            // The bounce goes on for a frame the UI has not heard of when it commits the shorter layout.
+            using var canvas = new SKCanvas(surface.Bitmap);
+            surface.Renderer.Render(canvas, surface.Bitmap.Info, TimeSpan.FromMilliseconds(time + 6));
+            time += 10;
+        }
+        for (var end = time + 2000; time < end; time += 10)
+            surface.Frame(time);
+
+        Assert.False(scroller.IsMotionRunning);
+        Assert.Equal(100, scroller.Y, 3);
+        Assert.Equal(0, scroller.OverscrollY);
+        Assert.Equal(100, state.Node.Props.ChildrenOffsetY, 3);
+        Assert.Equal(1, state.Node.Props.ChildrenScaleY, 3);
+        // One motion to who listens: it stops once, at the new end.
+        Assert.Equal([false], moving);
+    }
+
+    [Fact]
+    public void AScrollStartedWhenABounceCutShortComesToRestRuns()
+    {
+        var (surface, scroller, state, shrink, time) = BouncingFling(core: false, SkUiOverscrollMode.Bounce);
+        using var owned = surface;
+        Task? scroll = null;
+        var restedAt = double.NaN;
+        scroller.CameToRest += () =>
+        {
+            if (scroll is not null)
+                return;
+            restedAt = scroller.Y + scroller.OverscrollY;
+            scroll = scroller.ScrollToAsync(0, 0, animated: true);
+        };
+
+        shrink();
+        for (var end = time + 3000; time < end; time += 10)
+            surface.Frame(time);
+
+        Assert.Equal(100, restedAt, 3); // sprung back first
+        Assert.True(scroll!.IsCompletedSuccessfully);
+        Assert.Equal(0, scroller.Y);
+        Assert.Equal(0, state.Node.Props.ChildrenOffsetY);
     }
 
     private sealed class MeasureProbe : SkUiBox
