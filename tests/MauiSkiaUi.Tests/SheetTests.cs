@@ -468,7 +468,8 @@ public class SheetTests
     {
         var root = Page(out var sheet, out var page);
         var first = new SkUiButton { Text = "First" };
-        sheet.Content = new SkUiVerticalStackLayout { Children = { first } };
+        var second = new SkUiButton { Text = "Second" };
+        sheet.Content = new SkUiVerticalStackLayout { Children = { first, second } };
         using var surface = new SkUiTestSurface(root, Width, Height);
         var time = 0d;
         surface.Frame(time);
@@ -483,7 +484,15 @@ public class SheetTests
         Assert.InRange(sheet.Position, 100, 399); // on its way
         root.FocusManager.Validate();
         Assert.True(first.IsFocused); // what has it may keep it until the sheet is gone
-        Assert.True(page.Focus());
+        // Nothing else in it takes the focus any more, asked for or by Tab.
+        Assert.False(second.Focus());
+        var order = root.FocusManager.GetTabOrder();
+        Assert.Contains(page, order);
+        Assert.DoesNotContain(first, order);
+        Assert.DoesNotContain(second, order);
+        Assert.True(root.FocusManager.KeyDown(SkUiKey.Tab));
+        Assert.True(page.IsFocused);
+        Assert.False(first.Focus());
         Assert.True(page.IsFocused);
 
         if (caught)
@@ -494,6 +503,84 @@ public class SheetTests
         Assert.Equal(caught, ReferenceEquals(sheet, root.ModalPane));
         if (caught)
             Assert.False(page.Focus());
+    }
+
+    /// <summary>Tab pressed while the sheet is on its way out goes on from where the focus was before it, as it does once the sheet is gone.</summary>
+    [Theory]
+    [InlineData(true, 1)]
+    [InlineData(false, 1)]
+    [InlineData(true, 2)] // a sheet opened from the sheet, both closing
+    [InlineData(false, 2)]
+    public void TabWhileASheetClosesGoesOnFromTheOpener(bool forward, int count)
+    {
+        var buttons = Enumerable.Range(0, 5).Select(static index => new SkUiButton { Text = $"Button {index}" }).ToList();
+        var stack = new SkUiVerticalStackLayout();
+        foreach (var button in buttons)
+            stack.Children.Add(button);
+        var root = new SkUiGrid { Children = { stack } };
+        var sheets = new List<SkUiSheet>();
+        for (var index = 0; index < count; index++)
+        {
+            sheets.Add(new SkUiSheet { Content = new SkUiVerticalStackLayout { Children = { new SkUiButton { Text = "In" }, new SkUiButton { Text = "Side" } } } });
+            root.Children.Add(sheets[index]);
+        }
+        using var surface = new SkUiTestSurface(root, Width, Height);
+        var time = 0d;
+        surface.Frame(time);
+        Assert.True(buttons[2].Focus());
+        foreach (var sheet in sheets)
+        {
+            sheet.IsOpen = true;
+            Settle(surface, ref time);
+        }
+        Assert.False(buttons[2].IsFocused);
+
+        foreach (var sheet in sheets)
+            sheet.IsOpen = false;
+        surface.Frame(time += 16);
+        surface.Frame(time += 40);
+        Assert.Same(sheets[^1], root.ModalPane); // on its way
+        Assert.True(root.FocusManager.KeyDown(SkUiKey.Tab, forward ? SkUiKeyModifiers.None : SkUiKeyModifiers.Shift));
+        var next = buttons[forward ? 3 : 1];
+        Assert.True(next.IsFocused);
+        Settle(surface, ref time);
+        Assert.Null(root.ModalPane);
+        Assert.True(next.IsFocused);
+    }
+
+    /// <summary>The upper sheet's opener went with the lower one: the focus goes back to where it was before both, also by Tab meanwhile.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ASheetWhoseOpenerClosedFirstGivesTheFocusBackToThePage(bool tab)
+    {
+        var buttons = Enumerable.Range(0, 5).Select(static index => new SkUiButton { Text = $"Button {index}" }).ToList();
+        var stack = new SkUiVerticalStackLayout();
+        foreach (var button in buttons)
+            stack.Children.Add(button);
+        var (lower, upper) = (new SkUiSheet { Content = new SkUiButton { Text = "Lower" } }, new SkUiSheet { Content = new SkUiButton { Text = "Upper" } });
+        var root = new SkUiGrid { Children = { stack, lower, upper } };
+        using var surface = new SkUiTestSurface(root, Width, Height);
+        var time = 0d;
+        surface.Frame(time);
+        Assert.True(buttons[2].Focus());
+        lower.IsOpen = true;
+        Settle(surface, ref time);
+        upper.IsOpen = true;
+        Settle(surface, ref time);
+
+        lower.IsOpen = false;
+        Settle(surface, ref time);
+        Assert.True(((ISkUiSheetPane)lower).SheetController.IsClosed);
+        upper.IsOpen = false;
+        surface.Frame(time += 16);
+        surface.Frame(time += 40);
+        Assert.Same(upper, root.ModalPane); // on its way
+        if (tab)
+            Assert.True(root.FocusManager.KeyDown(SkUiKey.Tab));
+        Settle(surface, ref time);
+        Assert.Null(root.ModalPane);
+        Assert.Same(buttons[tab ? 3 : 2], root.FocusManager.Focused);
     }
 
     [Fact]

@@ -325,7 +325,7 @@ internal sealed class SkUiFocusManager(SkUiView root)
 
     private bool AnyFocusable(ISkUiRenderable node)
     {
-        if (IsBlocked(node) || node is ISkUiKeyboardScope { TakesTabStops: false })
+        if (IsBlocked(node) || root.IsLeavingPane(node) || node is ISkUiKeyboardScope { TakesTabStops: false })
             return false;
         if (node is ISkUiAccessibleNode { IsKeyboardFocusable: true })
             return true;
@@ -718,7 +718,7 @@ internal sealed class SkUiFocusManager(SkUiView root)
     private ISkUiAccessibleNode? NextInOrder(bool forward)
     {
         BuildOrder();
-        var index = _focused is null ? -1 : _order.IndexOf(_focused);
+        var index = PlaceInOrder is { } place ? _order.IndexOf(place) : -1;
         var next = index < 0 ? (forward ? 0 : _order.Count - 1) : index + (forward ? 1 : -1);
         // A modal pane traps focus: past either end, Tab goes round to the other.
         if (root.FocusPane is not null && _order.Count > 0)
@@ -727,6 +727,32 @@ internal sealed class SkUiFocusManager(SkUiView root)
         // The order is rebuilt each time: keeping it would keep removed nodes alive.
         _order.Clear();
         return target;
+    }
+
+    /// <summary>
+    /// The node Tab goes on from: the focused one, or, when that is in a sheet on its way out (no longer in the order), the one the sheet
+    /// gives the focus back to, so the user keeps their place on the page. That may be in another closing sheet, which has one of its own.
+    /// </summary>
+    private ISkUiAccessibleNode? PlaceInOrder
+    {
+        get
+        {
+            var place = _focused;
+            // Bounded: two sheets made modal again in turn can each have had the focus before the other.
+            for (var sheets = 0; sheets < MaximumClosingSheets && place is not null && LeavingPaneAround(place) is { } pane; sheets++)
+                place = pane.SheetController.FocusBefore;
+            return place;
+        }
+    }
+
+    private const int MaximumClosingSheets = 8;
+
+    private ISkUiSheetPane? LeavingPaneAround(ISkUiRenderable node)
+    {
+        for (ISkUiRenderable? current = node; current is not null; current = current.RenderParent)
+            if (root.IsLeavingPane(current))
+                return current as ISkUiSheetPane;
+        return null;
     }
 
     /// <summary>Focuses the first node in tab order (focus asked of a surface root that is not focusable itself).</summary>
@@ -1039,7 +1065,7 @@ internal sealed class SkUiFocusManager(SkUiView root)
 
     private void Collect(ISkUiRenderable node)
     {
-        if (IsBlocked(node) || node is ISkUiKeyboardScope { TakesTabStops: false })
+        if (IsBlocked(node) || root.IsLeavingPane(node) || node is ISkUiKeyboardScope { TakesTabStops: false })
             return;
         if (node is ISkUiAccessibleNode accessible && accessible.IsKeyboardFocusable)
             _order.Add(accessible);
@@ -1085,19 +1111,24 @@ internal sealed class SkUiFocusManager(SkUiView root)
 
     /// <summary>
     /// Whether <paramref name="node"/> is under this surface's root, with no hidden, disabled or detached ancestor, and inside the
-    /// modal pane focus stays in when there is one (<see cref="SkUiView.FocusPane"/>); what has focus in a topmost sheet that is closing
-    /// may keep it until it is gone.
+    /// modal pane focus stays in when there is one (<see cref="SkUiView.FocusPane"/>). A modal sheet that is closing takes no focus any
+    /// more; the node in it that has it may keep it until the sheet is gone.
     /// </summary>
     private bool IsLive(ISkUiRenderable node, bool textInput = false)
     {
         var modal = root.FocusPane;
-        var closing = root.ModalPane;
         var inScope = modal is null;
         for (ISkUiRenderable? current = node; current is not null; current = current.RenderParent)
         {
             if (IsBlocked(current, textInput))
                 return false;
-            inScope |= ReferenceEquals(current, modal) || ReferenceEquals(current, closing);
+            if (root.IsLeavingPane(current))
+            {
+                if (!ReferenceEquals(node, _focused))
+                    return false;
+                inScope = true;
+            }
+            inScope |= ReferenceEquals(current, modal);
             if (ReferenceEquals(current, root))
                 return inScope;
         }
