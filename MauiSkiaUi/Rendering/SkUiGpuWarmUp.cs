@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using SkiaSharp;
 
 namespace MauiSkiaUi.Rendering;
@@ -7,7 +8,8 @@ namespace MauiSkiaUi.Rendering;
 /// paths, dashes, arcs, text, images, clips, layers, blurs; plain, rotated and scaled) into a small offscreen GPU surface
 /// and flushes it, so the GPU compiles their shaders while the surface is idle instead of in the first frame that needs
 /// them. A first use of a pipeline otherwise stalls that frame for tens of milliseconds (measured on Metal) until the OS
-/// shader cache holds it. Runs one step at a time on the render thread, between frames.
+/// shader cache holds it. Runs in short turns on the render thread, between frames. A step cannot be interrupted, and a frame
+/// that comes meanwhile waits for it, so steps are short: one kind of operation under one matrix.
 /// </summary>
 internal sealed class SkUiGpuWarmUp
 {
@@ -22,15 +24,29 @@ internal sealed class SkUiGpuWarmUp
     /// </summary>
     internal static readonly TimeSpan IdleDelay = TimeSpan.FromSeconds(1);
 
+    /// <summary>
+    /// A turn starts no further step once it has taken this long. Short steps (the usual ones once the shader cache holds the
+    /// pipelines) then share a turn: on Android each turn costs a whole frame of the view.
+    /// </summary>
+    private static readonly TimeSpan TurnBudget = TimeSpan.FromMilliseconds(8);
+
     /// <summary>Turn off to skip the warm-up (diagnostics: measuring cold pipelines).</summary>
     internal static bool IsEnabled { get; set; } = true;
 
-    private static readonly Action<SKCanvas, Resources>[] Steps =
+    /// <summary>
+    /// Told about every step that ran, on the render thread: its number and how long it held the thread (diagnostics: the device
+    /// tests log it, so that a gap between frames can be told from a slow step).
+    /// </summary>
+    internal static Action<int, TimeSpan>? StepRan { get; set; }
+
+    /// <summary>The kinds of operations; a step is one of them under one of <see cref="Transforms"/>.</summary>
+    private static readonly Action<SKCanvas, Resources>[] Kinds =
     [
-        DrawShapes, DrawGradients, DrawPaths, DrawStrokes, DrawText, DrawImages, DrawClips, DrawLayers, DrawShadows
+        DrawShapes, DrawGradients, DrawRadialGradients, DrawPaths, DrawStrokes, DrawText, DrawImages, DrawClips, DrawPathClips, DrawLayers,
+        DrawBlurLayers, DrawSoftShapes, DrawShadows, DrawShapeShadows, DrawContentShadow, DrawBackdrops
     ];
 
-    /// <summary>The matrices each step is drawn under: GPUs pick different pipelines for them.</summary>
+    /// <summary>The matrices each kind is drawn under: GPUs pick different pipelines for them.</summary>
     private static readonly SKMatrix[] Transforms =
     [
         SKMatrix.Identity,
@@ -40,30 +56,72 @@ internal sealed class SkUiGpuWarmUp
     ];
 
     private int _step;
+    private TimeSpan _lastFrame;
 
     /// <summary>Number of steps (for tests).</summary>
-    internal static int StepCount => Steps.Length;
+    internal static int StepCount => Kinds.Length * Transforms.Length;
 
     /// <summary>Whether every step ran.</summary>
-    public bool IsDone => _step >= Steps.Length || !IsEnabled;
+    public bool IsDone => _step >= StepCount || !IsEnabled;
 
     /// <summary>
-    /// Render thread: runs the next step into an offscreen surface of <paramref name="colorType"/> on
-    /// <paramref name="context"/> and flushes it. Returns <c>true</c> while steps remain.
+    /// Render thread: a frame other than the warm-up's own was drawn at <paramref name="now"/>, or the next one will be (a surface that
+    /// was created or resized), so the steps wait again.
     /// </summary>
-    public bool RunNext(GRRecordingContext context, SKColorType colorType)
+    public void NoteFrame(TimeSpan now) => _lastFrame = now;
+
+    /// <summary>How long the surface must still draw nothing before a step may run (zero or less: long enough).</summary>
+    public TimeSpan IdleLeft(TimeSpan now) => IdleDelay - (now - _lastFrame);
+
+    /// <summary>Whether a step may run now: some are left, and the surface has been idle long enough.</summary>
+    public bool IsDue(TimeSpan now) => !IsDone && IdleLeft(now) <= TimeSpan.Zero;
+
+    /// <summary>
+    /// Render thread, for surfaces that run steps in frames of their own (Android): whether a step may run in the frame that
+    /// <paramref name="compositor"/> just drew. Only in a frame <paramref name="requested"/> for the warm-up that showed nothing new
+    /// and that no other frame follows: the user's change may have come with the requested frame, and a step would hold it back.
+    /// Any other frame starts the <see cref="IdleDelay"/> again.
+    /// </summary>
+    public bool IsDueAfterFrame(SkUiCompositor compositor, bool requested, TimeSpan now)
     {
-        if (IsDone)
-            return false;
+        if (requested && compositor is { DrewCommits: false, NeedsFrame: false })
+            return IsDue(now);
+        NoteFrame(now);
+        return false;
+    }
+
+    /// <summary>
+    /// Render thread: one turn of the warm-up. Runs the next step, and more while <see cref="TurnBudget"/> lasts, each into an
+    /// offscreen surface of <paramref name="colorType"/> on <paramref name="context"/> that is flushed.
+    /// </summary>
+    public void RunTurn(GRRecordingContext context, SKColorType colorType)
+    {
+        var started = Stopwatch.GetTimestamp();
+        while (!IsDone && Stopwatch.GetElapsedTime(started) < TurnBudget)
+            RunNext(context, colorType);
+    }
+
+    private void RunNext(GRRecordingContext context, SKColorType colorType)
+    {
+        var step = _step;
+        var started = Stopwatch.GetTimestamp();
+        // The time includes making and releasing the offscreen surface: they hold the thread too.
+        if (RunStep(context, colorType))
+            StepRan?.Invoke(step, Stopwatch.GetElapsedTime(started));
+    }
+
+    /// <summary>Runs the next step; <c>false</c> when the context cannot make offscreen surfaces, which ends the warm-up.</summary>
+    private bool RunStep(GRRecordingContext context, SKColorType colorType)
+    {
         using var surface = SKSurface.Create(context, false, new SKImageInfo(SurfaceSize, SurfaceSize, colorType, SKAlphaType.Premul));
         if (surface is null)
         {
-            _step = Steps.Length; // this context cannot make offscreen surfaces: give up quietly
+            _step = StepCount; // give up quietly
             return false;
         }
         Draw(surface.Canvas, _step++);
         surface.Flush();
-        return !IsDone;
+        return true;
     }
 
     /// <summary>Draws step <paramref name="step"/> onto any canvas (tests run every step on a raster canvas).</summary>
@@ -71,13 +129,11 @@ internal sealed class SkUiGpuWarmUp
     {
         using var resources = new Resources();
         canvas.Clear(SKColors.Transparent);
-        foreach (var transform in Transforms)
-        {
-            var save = canvas.Save();
-            canvas.SetMatrix(in transform);
-            Steps[step](canvas, resources);
-            canvas.RestoreToCount(save);
-        }
+        var (kind, transform) = Math.DivRem(step, Transforms.Length);
+        var save = canvas.Save();
+        canvas.SetMatrix(in Transforms[transform]);
+        Kinds[kind](canvas, resources);
+        canvas.RestoreToCount(save);
     }
 
     private static void DrawShapes(SKCanvas canvas, Resources r)
@@ -103,12 +159,18 @@ internal sealed class SkUiGpuWarmUp
     {
         using var linear = SKShader.CreateLinearGradient(new SKPoint(0, 0), new SKPoint(Size, 0),
             [SKColors.Red, SKColors.Blue], [0, 1], SKShaderTileMode.Clamp);
-        using var radial = SKShader.CreateRadialGradient(new SKPoint(Size / 2f, Size / 2f), Size / 2f,
-            [SKColors.Yellow, SKColors.Green, SKColors.Transparent], [0, 0.5f, 1], SKShaderTileMode.Clamp);
         var paint = r.Paint(SKColors.White);
         paint.Shader = linear;
         canvas.DrawRect(4, 4, 120, 30, paint);
         canvas.DrawRoundRect(new SKRect(4, 40, 120, 70), 10, 10, paint);
+        paint.Shader = null;
+    }
+
+    private static void DrawRadialGradients(SKCanvas canvas, Resources r)
+    {
+        using var radial = SKShader.CreateRadialGradient(new SKPoint(Size / 2f, Size / 2f), Size / 2f,
+            [SKColors.Yellow, SKColors.Green, SKColors.Transparent], [0, 0.5f, 1], SKShaderTileMode.Clamp);
+        var paint = r.Paint(SKColors.White);
         paint.Shader = radial;
         canvas.DrawRect(4, 76, 56, 48, paint);
         canvas.DrawPath(r.Ticket, paint);
@@ -164,10 +226,13 @@ internal sealed class SkUiGpuWarmUp
         }
     }
 
-    /// <summary>Shadows: blurred outlines of several sizes and blurs, rasters of blurred content, under opacity layers.</summary>
+    /// <summary>The blurs of <see cref="DrawShadows"/> and <see cref="DrawShapeShadows"/>.</summary>
+    private static ReadOnlySpan<float> ShadowSigmas => [2.2f, 4, 7.4f, 12];
+
+    /// <summary>Shadows: blurred rectangles, rounded rectangles and ovals of several sizes and blurs.</summary>
     private static void DrawShadows(SKCanvas canvas, Resources r)
     {
-        foreach (var sigma in (ReadOnlySpan<float>)[2.2f, 4, 7.4f, 12])
+        foreach (var sigma in ShadowSigmas)
         {
             using var blur = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, sigma);
             var shadow = r.Paint(SKColors.Black.WithAlpha(46));
@@ -175,6 +240,17 @@ internal sealed class SkUiGpuWarmUp
             canvas.DrawRoundRect(new SKRect(4, 4, 124, 40), 12, 12, shadow);
             canvas.DrawRect(4, 48, 120, 30, shadow);
             canvas.DrawOval(new SKRect(4, 84, 40, 120), shadow);
+        }
+    }
+
+    /// <summary>Shadows of path shapes and gradient fills. Apart from <see cref="DrawShadows"/>, whose shaders are the slowest to compile.</summary>
+    private static void DrawShapeShadows(SKCanvas canvas, Resources r)
+    {
+        foreach (var sigma in ShadowSigmas)
+        {
+            using var blur = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, sigma);
+            var shadow = r.Paint(SKColors.Black.WithAlpha(46));
+            shadow.MaskFilter = blur;
             canvas.DrawPath(r.Ticket, shadow);
             using var gradient = SKShader.CreateLinearGradient(new SKPoint(0, 0), new SKPoint(Size, 0),
                 [SKColors.Indigo, SKColors.Teal], [0, 1], SKShaderTileMode.Clamp);
@@ -182,7 +258,11 @@ internal sealed class SkUiGpuWarmUp
             canvas.DrawRoundRect(new SKRect(44, 84, 124, 124), 10, 10, shadow);
             shadow.Shader = null;
         }
-        // A content shadow drawn live (blur layer, then SrcIn fill), and its cached raster drawn as an image, under opacity.
+    }
+
+    /// <summary>A content shadow drawn live (blur layer, then SrcIn fill), and its cached raster drawn as an image, under opacity.</summary>
+    private static void DrawContentShadow(SKCanvas canvas, Resources r)
+    {
         var layer = r.Paint(SKColors.White.WithAlpha(230));
         canvas.SaveLayer(new SKRect(0, 0, Size, Size), layer);
         canvas.SaveLayer(new SKRect(0, 0, Size, Size), null);
@@ -197,7 +277,11 @@ internal sealed class SkUiGpuWarmUp
         canvas.Restore();
         canvas.DrawImage(r.Image, new SKRect(10.5f, 60.25f, 118.5f, 120.75f), new SKSamplingOptions(SKFilterMode.Linear));
         canvas.Restore();
-        // A backdrop blur (SkUiBackdrop), plain and faded, in a rectangle and a rounded rectangle, with its tint over it.
+    }
+
+    /// <summary>A backdrop blur (SkUiBackdrop), plain and faded, in a rectangle and a rounded rectangle, with its tint over it.</summary>
+    private static void DrawBackdrops(SKCanvas canvas, Resources r)
+    {
         foreach (var sigma in (ReadOnlySpan<float>)[4, 12])
         {
             using var backdrop = SKImageFilter.CreateBlur(sigma, sigma, SKShaderTileMode.Clamp);
@@ -256,10 +340,13 @@ internal sealed class SkUiGpuWarmUp
         canvas.ClipRoundRect(new SKRoundRect(new SKRect(10, 10, 90, 90), 12), antialias: true);
         canvas.DrawImage(r.Image, new SKRect(0, 0, Size, Size), new SKSamplingOptions(SKFilterMode.Linear));
         canvas.RestoreToCount(save);
-        save = canvas.Save();
+    }
+
+    private static void DrawPathClips(SKCanvas canvas, Resources r)
+    {
+        var save = canvas.Save();
         canvas.ClipPath(r.Ticket, antialias: true);
-        paint.Color = SKColors.Navy;
-        canvas.DrawRect(0, 0, Size, Size, paint);
+        canvas.DrawRect(0, 0, Size, Size, r.Paint(SKColors.Navy));
         canvas.DrawText("Clip", 10, 60, SKTextAlign.Left, r.Font, r.Paint(SKColors.White));
         canvas.RestoreToCount(save);
         save = canvas.Save();
@@ -274,6 +361,10 @@ internal sealed class SkUiGpuWarmUp
         canvas.SaveLayer(new SKRect(0, 0, Size, Size), paint);
         canvas.DrawPicture(r.Picture);
         canvas.Restore();
+    }
+
+    private static void DrawBlurLayers(SKCanvas canvas, Resources r)
+    {
         using var blur = SKImageFilter.CreateBlur(4, 4);
         using var layer = new SKPaint { ImageFilter = blur };
         canvas.SaveLayer(new SKRect(0, 0, Size, Size), layer);
@@ -282,6 +373,11 @@ internal sealed class SkUiGpuWarmUp
         var srcIn = r.Paint(SKColors.Black.WithAlpha(90));
         srcIn.BlendMode = SKBlendMode.SrcIn;
         canvas.DrawRect(0, 0, Size, Size, srcIn);
+    }
+
+    /// <summary>One soft shadow of each shape, as cards have.</summary>
+    private static void DrawSoftShapes(SKCanvas canvas, Resources r)
+    {
         using var maskBlur = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, 6);
         var shadow = r.Paint(SKColors.Black.WithAlpha(60));
         shadow.MaskFilter = maskBlur;

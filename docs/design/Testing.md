@@ -167,6 +167,7 @@ The script builds the app in Release (no debugger or Hot Reload keeping instance
 - `SKUILEAK_KEYBOARD {json}` for the keyboard place check;
 - `SKUILEAK_DETECTOR {json}` for the self-test;
 - one `SKUILEAK {json}` per scenario;
+- `SKUILEAK_WARMUP`, anywhere in between, for each GPU warm-up step that held the render thread for 16 ms or more: a check that failed because no frame came may have waited for one (on Android `logcat.log` has the time of each line; elsewhere only its place in the log tells when);
 - `SKUILEAK_DONE`.
 
 It prints a table and exits non-zero on any failure. Logs go to `artifacts/device-tests/<timestamp>/`.

@@ -429,6 +429,9 @@ internal sealed class SkUiCompositor : IDisposable
     /// <summary>True once a committed frame exists (frames before that only clear and are not counted).</summary>
     internal bool HasContent => _root is not null;
 
+    /// <summary>Render thread: whether the last frame applied something the UI thread had committed (else it repeated the one before).</summary>
+    internal bool DrewCommits { get; private set; }
+
     /// <summary>
     /// Render thread: adds one frame to <see cref="Statistics"/>. Surfaces call it after flushing and presenting,
     /// so GPU command submission (and first-use pipeline compilation) is included.
@@ -565,6 +568,7 @@ internal sealed class SkUiCompositor : IDisposable
             _hasPending = false;
         }
         var batches = _applying.Count;
+        DrewCommits = batches > 0;
         var updates = 0;
         foreach (var batch in _applying)
         {

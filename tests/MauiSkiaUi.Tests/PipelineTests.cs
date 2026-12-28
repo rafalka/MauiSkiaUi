@@ -1067,4 +1067,67 @@ public class GpuWarmUpTests
         }
         Assert.True(new Rendering.SkUiGpuWarmUp() is { IsDone: false });
     }
+
+    [Fact]
+    public void AStepWaitsBehindAChangeAndForTheIdleDelayAfterIt()
+    {
+        var box = new SkUiBox { Color = Colors.Red };
+        using var surface = new SkUiTestSurface(box, 40, 40);
+        var warmUp = new Rendering.SkUiGpuWarmUp();
+        Assert.False(DueAfterFrame(0, requested: false));
+        Assert.False(DueAfterFrame(900, requested: true)); // not idle for long enough
+        Assert.True(DueAfterFrame(1000, requested: true));
+        Assert.True(DueAfterFrame(1016, requested: true)); // the warm-up's own frames don't count: step after step
+
+        // The user's change is drawn by the frame requested for the next step: that frame is shown at once, without a step...
+        box.Color = Colors.Blue;
+        Assert.False(DueAfterFrame(1032, requested: true));
+        Assert.Equal(SKColors.Blue, surface.Bitmap.GetPixel(20, 20));
+        // ... and the steps left wait until the surface is idle again.
+        Assert.False(DueAfterFrame(1048, requested: true));
+        Assert.False(DueAfterFrame(2000, requested: true));
+        Assert.True(DueAfterFrame(2032, requested: true));
+
+        // A surface that was resized or created again notes a frame before it draws: that frame brings no commit, and still no step.
+        warmUp.NoteFrame(TimeSpan.FromMilliseconds(2040));
+        Assert.False(DueAfterFrame(2048, requested: true));
+
+        // A change committed while the frame was drawn: the next frame shows it, and a step now would hold that up.
+        surface.Frame(TimeSpan.FromMilliseconds(3048));
+        box.Color = Colors.Green;
+        surface.Renderer.PresentFrame();
+        Assert.False(warmUp.IsDueAfterFrame(surface.Renderer.Compositor, requested: true, TimeSpan.FromMilliseconds(3048)));
+
+        bool DueAfterFrame(int milliseconds, bool requested)
+        {
+            var now = TimeSpan.FromMilliseconds(milliseconds);
+            surface.Frame(now);
+            return warmUp.IsDueAfterFrame(surface.Renderer.Compositor, requested, now);
+        }
+    }
+
+    [Fact]
+    public async Task AStepWaitsForTheIdleDelayAfterAMotion()
+    {
+        var box = new SkUiBox { Color = Colors.Red };
+        using var surface = new SkUiTestSurface(box, 40, 40);
+        var warmUp = new Rendering.SkUiGpuWarmUp();
+        Assert.False(DueAfterFrame(0));
+        Assert.True(DueAfterFrame(1000));
+
+        // No commits while it runs, and the frames were all requested for the warm-up as well.
+        var fade = box.AnimateAsync(SkUiAnimatableProperty.Opacity, 0, 2000);
+        for (var time = 1016; time <= 3000; time += 16)
+            Assert.False(DueAfterFrame(time));
+        Assert.False(DueAfterFrame(3100)); // the last frame, drawn at the end value
+        Assert.True(await fade.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.False(DueAfterFrame(3900));
+
+        bool DueAfterFrame(int milliseconds)
+        {
+            var now = TimeSpan.FromMilliseconds(milliseconds);
+            surface.Frame(now);
+            return warmUp.IsDueAfterFrame(surface.Renderer.Compositor, requested: true, now);
+        }
+    }
 }
