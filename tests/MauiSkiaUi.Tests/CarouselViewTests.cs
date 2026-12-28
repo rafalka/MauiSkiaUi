@@ -399,11 +399,16 @@ public class CarouselViewTests
         Assert.Equal(controller.X, ((ISkUiRenderable)carousel.ScrollView).RenderState.Node.Props.ChildrenOffsetX, 1);
     }
 
-    /// <summary>The next scroll stops one whose last frame the UI has not heard of, which raises Scrolled: what a handler asks for there is newer.</summary>
+    /// <summary>
+    /// The next scroll stops one whose last frame the UI has not heard of, which raises Scrolled: what a handler asks for there is
+    /// newer. Its task is that of its scroll, and the one it won over is cancelled.
+    /// </summary>
     [Theory]
-    [InlineData(8)]
-    [InlineData(2)] // the item it scrolls to already
-    public void AnItemAHandlerAsksForAsAScrollStopsTheLastOneWins(int next)
+    [InlineData(8, true)]
+    [InlineData(8, false)]
+    [InlineData(2, true)] // the item it scrolls to already
+    [InlineData(2, false)]
+    public void AnItemAHandlerAsksForAsAScrollStopsTheLastOneWins(int next, bool animated)
     {
         var carousel = Carousel(count: 10);
         using var surface = new SkUiTestSurface(carousel, 300, 200);
@@ -413,6 +418,35 @@ public class CarouselViewTests
         surface.Frame(48);
         using var canvas = new SKCanvas(surface.Bitmap);
         surface.Renderer.Render(canvas, surface.Bitmap.Info, TimeSpan.FromMilliseconds(96));
+        Task? asked = null;
+        carousel.Scrolled += (_, _) =>
+        {
+            if (asked is not null)
+                return;
+            asked = Task.CompletedTask; // its own scroll raises Scrolled too
+            asked = carousel.ScrollToIndex(5, animated);
+        };
+
+        var lost = carousel.ScrollToIndex(next);
+
+        Assert.True(lost.IsCanceled);
+        Assert.NotNull(asked);
+        Assert.Equal(!animated, asked.IsCompletedSuccessfully);
+        Assert.Equal(!animated, Math.Abs(carousel.ScrollView.ScrollX - 1500) < 1);
+        Assert.Equal(5, carousel.Position);
+        Run(surface, 112, 2500);
+        Assert.True(asked.IsCompletedSuccessfully);
+        Assert.Equal(5, carousel.Position);
+        Assert.Equal(1500, carousel.ScrollView.ScrollX, 1);
+    }
+
+    /// <summary>The scroll itself raises Scrolled when it is not animated.</summary>
+    [Fact]
+    public void AnItemAHandlerAsksForDuringAScrollThatIsNotAnimatedWins()
+    {
+        var carousel = Carousel(count: 10);
+        using var surface = new SkUiTestSurface(carousel, 300, 200);
+        surface.Frame(0);
         var asked = false;
         carousel.Scrolled += (_, _) =>
         {
@@ -422,13 +456,51 @@ public class CarouselViewTests
             _ = carousel.ScrollToIndex(5);
         };
 
-        _ = carousel.ScrollToIndex(next);
+        var lost = carousel.ScrollToIndex(8, animated: false);
 
         Assert.True(asked);
-        Assert.Equal(5, carousel.Position);
-        Run(surface, 112, 2500);
+        Assert.True(lost.IsCanceled);
+        var positions = new List<int>();
+        carousel.PositionChanged += (_, args) => positions.Add(args.CurrentPosition);
+        Run(surface, 16, 2500);
+        Assert.Empty(positions);
         Assert.Equal(5, carousel.Position);
         Assert.Equal(1500, carousel.ScrollView.ScrollX, 1);
+    }
+
+    /// <summary>A handler gives the carousel other items as the last scroll stops: the request is for an item of the ones before.</summary>
+    [Theory]
+    [InlineData(ItemsUpdatingScrollMode.KeepLastItemInView, 6, 5)]
+    [InlineData(ItemsUpdatingScrollMode.KeepItemsInView, 4, 3)] // fewer: the last
+    [InlineData(ItemsUpdatingScrollMode.KeepItemsInView, 0, 0)]
+    public void ItemsAHandlerSetsAsAScrollStopsTheLastOneAreScrolledTo(ItemsUpdatingScrollMode mode, int count, int position)
+    {
+        var carousel = Carousel(count: 10);
+        carousel.ItemsUpdatingScrollMode = mode;
+        using var surface = new SkUiTestSurface(carousel, 300, 200);
+        surface.Frame(0);
+        _ = carousel.ScrollToIndex(2);
+        surface.Frame(16);
+        surface.Frame(48);
+        using var canvas = new SKCanvas(surface.Bitmap);
+        surface.Renderer.Render(canvas, surface.Bitmap.Info, TimeSpan.FromMilliseconds(96));
+        var set = false;
+        carousel.Scrolled += (_, _) =>
+        {
+            if (set)
+                return;
+            set = true;
+            carousel.ItemsSource = Items(count);
+        };
+
+        _ = carousel.ScrollToIndex(count == 6 ? 1 : 8);
+
+        Assert.True(set);
+        Run(surface, 112, 2500);
+        Assert.Equal(position, carousel.Position);
+        Assert.False(((ISkUiScrollHost)carousel.ScrollView).Scroller.IsMoving);
+        if (count > 0)
+            Assert.Equal(position * 300, carousel.ScrollView.ScrollX, 1);
     }
 
     [Fact]

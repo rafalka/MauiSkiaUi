@@ -631,6 +631,7 @@ public class RefreshEdgeTests
         Settle(surface);
         Assert.Equal(0, Gap(SkUiRefreshEdge.Bottom, scroller));
         Assert.Equal(controller.Y, node.Props.ChildrenOffsetY, 2);
+        Assert.False(controller.IsMoving);
     }
 
     [Theory]

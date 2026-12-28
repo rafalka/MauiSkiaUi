@@ -277,6 +277,16 @@ public partial class SkUiCoreCarouselView : SkUiCoreNode, ISkUiScrollStepper, IS
         if (index < 0 || index >= ItemCount)
             throw new ArgumentOutOfRangeException(nameof(index), index, "The index is not an item of the carousel.");
         index = PageStart(index);
+        // Before the position changes: what a Scrolled handler does as the last scroll stops comes first, and what it asks for is newer.
+        if (!StopToScrollTo(index))
+            return CancelledScroll;
+        if (ItemCount == 0)
+        {
+            _targetIndex = -1;
+            return Task.CompletedTask;
+        }
+        index = PageStart(Math.Min(index, ItemCount - 1)); // a handler can have set other items
+        var request = _scrollRequest;
         _requestedAnimation = animated;
         try
         {
@@ -289,7 +299,8 @@ public partial class SkUiCoreCarouselView : SkUiCoreNode, ISkUiScrollStepper, IS
         {
             _requestedAnimation = null;
         }
-        return _lastScroll;
+        // A handler moved on during the scroll: the last scroll is the one it asked for.
+        return _position != index && _scrollRequest != request ? CancelledScroll : _lastScroll;
     }
 
     private (int From, int To, bool Forward)? _step;
@@ -368,6 +379,8 @@ public partial class SkUiCoreCarouselView : SkUiCoreNode, ISkUiScrollStepper, IS
 
     private int _scrollRequest; // counts what ends an earlier request to scroll to an item
 
+    private static readonly Task CancelledScroll = Task.FromCanceled(new CancellationToken(canceled: true));
+
     /// <summary>Scrolls to <see cref="Position"/>; the position stays there until the scroll ends or a drag takes over.</summary>
     private void ScrollToCurrent(bool animated)
     {
@@ -376,26 +389,40 @@ public partial class SkUiCoreCarouselView : SkUiCoreNode, ISkUiScrollStepper, IS
             _lastScroll = Task.CompletedTask;
             return;
         }
-        var request = ++_scrollRequest;
-        _targetIndex = _position;
-        // The scroller stops a running scroll first, which reports it rests for a moment: the position is not taken from it.
+        // Before the target is computed: a looping strip can move back by whole cycles as the motion stops. Without a geometry it
+        // would go on from the placement.
+        if (!StopToScrollTo(_position))
+            return;
+        var request = _scrollRequest;
+        Task scroll;
         _requestingScroll = true;
         try
         {
-            // Before the target is computed: a looping strip can move back by whole cycles as the motion stops. Without a
-            // geometry it would go on from the placement.
-            Controller.StopMotion();
-            // That raises Scrolled: another item that a handler asked for is newer.
-            if (request != _scrollRequest)
-                return;
-            _lastScroll = _panel.ScrollToIndex(_position, animated && IsShownNow(), _step);
+            scroll = _panel.ScrollToIndex(_position, animated && IsShownNow(), _step);
         }
         finally
         {
             _requestingScroll = false;
         }
-        if (_lastScroll.IsCompleted)
+        if (request != _scrollRequest)
+            return; // it raises Scrolled too when it is not animated
+        _lastScroll = scroll;
+        if (scroll.IsCompleted)
             _targetIndex = -1;
+    }
+
+    /// <summary>
+    /// Stops a running scroll for one to <paramref name="index"/>: the position is not taken from where it rests for a moment.
+    /// That raises Scrolled; returns <c>false</c> when a handler asked for another item there, which is newer.
+    /// </summary>
+    private bool StopToScrollTo(int index)
+    {
+        var request = ++_scrollRequest;
+        _targetIndex = index;
+        _requestingScroll = true;
+        try { Controller.StopMotion(); }
+        finally { _requestingScroll = false; }
+        return request == _scrollRequest;
     }
 
     /// <summary>The scroller's offset changed (scrolling, flings, snaps, corrections).</summary>
