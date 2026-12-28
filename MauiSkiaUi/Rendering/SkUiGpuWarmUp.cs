@@ -36,7 +36,8 @@ internal sealed class SkUiGpuWarmUp
     /// <summary>The kinds of operations; a step is one of them under one of <see cref="Transforms"/>.</summary>
     private static readonly Action<SKCanvas, Resources>[] Kinds =
     [
-        DrawShapes, DrawGradients, DrawPaths, DrawStrokes, DrawText, DrawImages, DrawClips, DrawLayers, DrawShadows, DrawContentShadow, DrawBackdrops
+        DrawShapes, DrawGradients, DrawPaths, DrawStrokes, DrawText, DrawImages, DrawClips, DrawLayers, DrawShadows, DrawShapeShadows,
+        DrawContentShadow, DrawBackdrops
     ];
 
     /// <summary>The matrices each kind is drawn under: GPUs pick different pipelines for them.</summary>
@@ -189,10 +190,13 @@ internal sealed class SkUiGpuWarmUp
         }
     }
 
-    /// <summary>Shadows: blurred outlines of several sizes and blurs.</summary>
+    /// <summary>The blurs of <see cref="DrawShadows"/> and <see cref="DrawShapeShadows"/>.</summary>
+    private static ReadOnlySpan<float> ShadowSigmas => [2.2f, 4, 7.4f, 12];
+
+    /// <summary>Shadows: blurred rectangles, rounded rectangles and ovals of several sizes and blurs.</summary>
     private static void DrawShadows(SKCanvas canvas, Resources r)
     {
-        foreach (var sigma in (ReadOnlySpan<float>)[2.2f, 4, 7.4f, 12])
+        foreach (var sigma in ShadowSigmas)
         {
             using var blur = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, sigma);
             var shadow = r.Paint(SKColors.Black.WithAlpha(46));
@@ -200,6 +204,17 @@ internal sealed class SkUiGpuWarmUp
             canvas.DrawRoundRect(new SKRect(4, 4, 124, 40), 12, 12, shadow);
             canvas.DrawRect(4, 48, 120, 30, shadow);
             canvas.DrawOval(new SKRect(4, 84, 40, 120), shadow);
+        }
+    }
+
+    /// <summary>Shadows of path shapes and gradient fills. Apart from <see cref="DrawShadows"/>, whose shaders are the slowest to compile.</summary>
+    private static void DrawShapeShadows(SKCanvas canvas, Resources r)
+    {
+        foreach (var sigma in ShadowSigmas)
+        {
+            using var blur = SKMaskFilter.CreateBlur(SKBlurStyle.Normal, sigma);
+            var shadow = r.Paint(SKColors.Black.WithAlpha(46));
+            shadow.MaskFilter = blur;
             canvas.DrawPath(r.Ticket, shadow);
             using var gradient = SKShader.CreateLinearGradient(new SKPoint(0, 0), new SKPoint(Size, 0),
                 [SKColors.Indigo, SKColors.Teal], [0, 1], SKShaderTileMode.Clamp);
