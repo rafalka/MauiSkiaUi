@@ -507,16 +507,14 @@ internal static class SkUiSemantics
         if (RootOf(node) is not { } root || SkUiScrollController.GetContentBounds(root, node) is not { } nodeInRoot)
             return null;
         var inRoot = PartOf(nodeInRoot, part);
-        for (var current = node.RenderParent; current is not null; current = current.RenderParent)
+        for (var host = ScrollHostAround(node); host is not null; host = ScrollHostAround(host))
         {
-            if (current is not ISkUiScrollHost host)
-                continue;
             var scroller = host.Scroller;
-            if (SkUiScrollController.GetContentBounds(host, node) is not { } nodeBounds)
+            if (SkUiScrollController.GetContentBounds(host, node, asPlaced: true) is not { } nodeBounds)
                 continue;
             var bounds = PartOf(nodeBounds, part);
             var from = new Point(scroller.X, scroller.Y);
-            if (scroller.Revealer?.Reveal(node, animated: !HasScrollHostAbove(current)) is { } revealed)
+            if (scroller.Revealer?.Reveal(node, animated: ScrollHostAround(host) is null) is { } revealed)
             {
                 inRoot = inRoot.Offset(from.X - revealed.X, from.Y - revealed.Y);
                 continue;
@@ -528,7 +526,7 @@ internal static class SkUiSemantics
                 continue;
             // The node moves against the scroll; outer scrollers then measure it at its new place.
             inRoot = inRoot.Offset(scroller.X - x, scroller.Y - y);
-            _ = scroller.ScrollToAsync(x, y, animated: !HasScrollHostAbove(current));
+            _ = scroller.ScrollToAsync(x, y, animated: ScrollHostAround(host) is null);
         }
         return inRoot;
     }
@@ -551,9 +549,9 @@ internal static class SkUiSemantics
     /// <summary>Whether <paramref name="node"/> is scrolled out of every part of a drawn scroller around it.</summary>
     public static bool IsScrolledOut(ISkUiRenderable node)
     {
-        for (var current = node.RenderParent; current is not null; current = current.RenderParent)
+        for (var host = ScrollHostAround(node); host is not null; host = ScrollHostAround(host))
         {
-            if (current is not ISkUiScrollHost host || SkUiScrollController.GetContentBounds(host, node) is not { } bounds)
+            if (SkUiScrollController.GetContentBounds(host, node, asPlaced: true) is not { } bounds)
                 continue;
             var scroller = host.Scroller;
             if (bounds.Right <= scroller.X || bounds.Left >= scroller.X + scroller.Viewport.Width
@@ -563,12 +561,24 @@ internal static class SkUiSemantics
         return false;
     }
 
-    private static bool HasScrollHostAbove(ISkUiRenderable node)
+    /// <summary>
+    /// The nearest drawn scroller that scrolls <paramref name="node"/>, or <c>null</c>. For what is in an open sheet placed in a layout,
+    /// one around that layout: the sheet moves with it, though it is drawn on the overlay layer. Not a scroller the node is only pinned
+    /// to: what is shown over a surface whose root is a scroller (<see cref="SkUiSheet.ShowAsync{TResult}(SkUiView, View, Action{SkUiSheet}?, CancellationToken)"/>,
+    /// a dialog, a popup) stays where it is as the page scrolls, so scrolling to it would only move the page behind it.
+    /// </summary>
+    internal static ISkUiScrollHost? ScrollHostAround(ISkUiRenderable node)
     {
-        for (var current = node.RenderParent; current is not null; current = current.RenderParent)
-            if (current is ISkUiScrollHost)
-                return true;
-        return false;
+        for (var child = node; SkUiScrollController.PlacedParent(child) is { } parent; child = parent)
+        {
+            if (parent is not ISkUiScrollHost host)
+                continue;
+            var props = SkUiRenderProps.Default;
+            child.GetRenderProps(ref props);
+            if (!props.Pinned)
+                return host;
+        }
+        return null;
     }
 
     /// <summary>Scrolls a scroller one page (a screen reader's scroll action); returns whether it moved.</summary>
