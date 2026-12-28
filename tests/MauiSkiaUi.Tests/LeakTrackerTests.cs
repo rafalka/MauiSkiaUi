@@ -24,9 +24,7 @@ public class LeakTrackerTests
     }
 
     /// <summary>
-    /// Blocking work leaves more threads than the pool runs at once: the ones idle the longest get work too. Without the raised
-    /// minimum this fails in about half the runs on 4 or more processors, and never on 2: the pool can run more at once for a
-    /// while, after earlier work. So check a change to that with several runs of this class alone.
+    /// Blocking work leaves more threads than the pool runs at once: the ones idle the longest get work too.
     /// </summary>
     [Fact]
     public async Task OverwritesStacksOfThreadsBeyondThePoolsGoal()
@@ -59,12 +57,25 @@ public class LeakTrackerTests
         // wait for work again. A released thread counts as busy for a moment longer.
         for (var waited = 0; LeakTracker.IdlePoolThreads() < threads && waited < 5000; waited += 10)
             Thread.Sleep(10);
+        // The pool may still run more at once than usual, after the work above. A lower maximum ends that, and raising it again
+        // does not bring it back: only the raised minimum reaches every thread.
+        ThreadPool.GetMaxThreads(out var maximum, out var maximumIo);
+        try
+        {
+            Assert.True(ThreadPool.SetMaxThreads(minimum, maximumIo));
+        }
+        finally
+        {
+            ThreadPool.SetMaxThreads(maximum, maximumIo);
+        }
         var existing = ThreadPool.ThreadCount;
         var reached = await LeakTracker.OverwritePoolStacksAsync();
         Assert.True(reached >= threads, $"Reached {reached} of {threads} idle threads ({existing} exist).");
 
         ThreadPool.GetMinThreads(out var after, out var afterIo);
         Assert.Equal((minimum, minimumIo), (after, afterIo));
+        ThreadPool.GetMaxThreads(out after, out afterIo);
+        Assert.Equal((maximum, maximumIo), (after, afterIo));
     }
 
     private static Task<TrackedObject> TrackOnPoolThreadAsync(string label, bool keep) => Task.Run(() =>
