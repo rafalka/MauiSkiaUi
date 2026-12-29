@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using MauiSkiaUi.Core;
+using SkiaSharp;
 using Xunit;
 
 namespace MauiSkiaUi.Tests;
@@ -527,5 +528,65 @@ public class ReaderScrollTests
         Assert.True(carousel.Scroller.IsMoving);
         Settle(surface);
         Assert.Equal(1, carousel.Position());
+    }
+
+    /// <summary>
+    /// The reader's focus reveals a card while the carousel still glides, and the screen is some frames ahead of what the UI has heard: as the
+    /// glide stops the strip can go back to its middle. The card is measured after that, or the strip jumps a whole round and hands its views
+    /// out anew: the reader's card is another one, off to the side, and the page around scrolls away to show it.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ACardTheReaderComesToWhileALoopGoesBackToItsMiddleKeepsItsElement(bool core)
+    {
+        var centered = 0;
+        for (var frames = 1; frames <= 9; frames++)
+            for (var ahead = 8; ahead <= 40; ahead += 8)
+            {
+                var carousel = Make(core, loop: true, count: 5);
+                (carousel.Root.HeightRequest, carousel.Root.WidthRequest) = (72, 300);
+                var page = new SkUiScrollView
+                {
+                    Content = new SkUiVerticalStackLayout { Children = { new SkUiBox { HeightRequest = 1000 }, carousel.Root, new SkUiBox { HeightRequest = 1000 } } }
+                };
+                var root = new SkUiContentView { Content = page };
+                using var surface = new SkUiTestSurface(root, 360, 600);
+                _time = 0;
+                surface.Frame(0);
+                var pageScroller = ((ISkUiScrollHost)page).Scroller;
+                pageScroller.SetOffset(0, 950);
+                Settle(surface);
+                var owner = new SkUiSemanticsOwner(root);
+                var focused = Assert.Single(ElementOf(owner, carousel.Scroller).Children);
+                // To the last card and back to the third: the strip goes back to its middle on the way to the second.
+                foreach (var forward in new[] { true, true, true, true, false, false })
+                {
+                    var list = ElementOf(owner, carousel.Scroller);
+                    Assert.True(owner.PerformReaderScroll(focused.Id, list.Id, forward));
+                    Settle(surface);
+                    owner.EndReaderScroll(list.Id);
+                    focused = Assert.Single(ElementOf(owner, carousel.Scroller).Children);
+                }
+                Assert.Equal("Card 2", focused.Label);
+
+                Assert.True(owner.PerformReaderScroll(focused.Id, ElementOf(owner, carousel.Scroller).Id, forward: false));
+                for (var frame = 0; frame < frames; frame++, _time += 16)
+                    surface.Frame(_time);
+                using (var canvas = new SKCanvas(surface.Bitmap))
+                    surface.Renderer.Render(canvas, surface.Bitmap.Info, TimeSpan.FromMilliseconds(_time - 16 + ahead));
+                if (owner.Tree.Flatten().FirstOrDefault(static node => node.Label == "Card 1") is not { } next)
+                    continue; // does not show yet
+                var before = carousel.Scroller.X;
+                SkUiSemantics.BringIntoView(next.Source!);
+                if (carousel.Scroller.X > before)
+                    centered++;
+
+                Settle(surface);
+                Assert.Equal("Card 1", owner.Tree.Find(next.Id)?.Label);
+                Assert.Equal(1, carousel.Position());
+                Assert.Equal(950, pageScroller.Y, 0.5);
+            }
+        Assert.True(centered > 0);
     }
 }

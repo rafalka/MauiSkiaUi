@@ -588,14 +588,29 @@ internal static class SkUiSemantics
                 inRoot = inRoot.Offset(from.X - revealed.X, from.Y - revealed.Y);
                 continue;
             }
-            var target = scroller.GetOffsetFor(bounds, ScrollToPosition.MakeVisible);
-            var x = Math.Clamp(target.X, 0, scroller.MaxX);
-            var y = Math.Clamp(target.Y, 0, scroller.MaxY);
-            if (Math.Abs(x - scroller.X) < 0.5 && Math.Abs(y - scroller.Y) < 0.5)
+            var (x, y) = VisibleAt(bounds);
+            if (Math.Abs(x - from.X) < 0.5 && Math.Abs(y - from.Y) < 0.5)
                 continue;
+            if (scroller.IsMotionRunning)
+            {
+                // The motion stops at the frame on screen, which can be ahead of the offset the UI has. A looping strip may go back to its
+                // middle there: the node is somewhere else in it then, and at the old target its views would show other items.
+                var travelled = scroller.Travelled;
+                scroller.StopForNewScroll();
+                if (SkUiScrollController.GetContentBounds(host, node, asPlaced: true) is not { } stoppedBounds)
+                    continue;
+                (x, y) = VisibleAt(PartOf(stoppedBounds, part));
+                from = new Point(scroller.X + travelled.X - scroller.Travelled.X, scroller.Y + travelled.Y - scroller.Travelled.Y);
+            }
             // The node moves against the scroll; outer scrollers then measure it at its new place.
-            inRoot = inRoot.Offset(scroller.X - x, scroller.Y - y);
+            inRoot = inRoot.Offset(from.X - x, from.Y - y);
             _ = scroller.ScrollToAsync(x, y, animated: ScrollHostAround(host) is null);
+
+            (double X, double Y) VisibleAt(Rect target)
+            {
+                var offset = scroller.GetOffsetFor(target, ScrollToPosition.MakeVisible);
+                return (Math.Clamp(offset.X, 0, scroller.MaxX), Math.Clamp(offset.Y, 0, scroller.MaxY));
+            }
         }
         return inRoot;
     }
