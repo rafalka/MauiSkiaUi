@@ -1059,7 +1059,13 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
     /// target is fully visible and otherwise aligns its start or end (End when it begins after the viewport's start), so a
     /// target larger than the viewport moves even when part of it shows, exactly as MAUI 10's. Not clamped (scrolling clamps).
     /// </summary>
-    public Point GetOffsetFor(Rect target, ScrollToPosition position)
+    /// <param name="target">The target.</param>
+    /// <param name="position">Where to show it.</param>
+    /// <param name="tolerance">
+    /// How far (DIPs) a <see cref="ScrollToPosition.MakeVisible"/> target may lie outside the viewport and still count as visible, or as
+    /// beginning at its start: for bounds summed up from drawn offsets, which are floats.
+    /// </param>
+    public Point GetOffsetFor(Rect target, ScrollToPosition position, double tolerance = 0)
     {
         // The band the insets leave uncovered: offsets are computed in it and moved back by the start inset. An axis that
         // does not scroll has nothing to place (its insets only pad the content).
@@ -1073,13 +1079,13 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
         if (position == ScrollToPosition.MakeVisible)
         {
             var visible = new Rect(X, Y, width, height);
-            if (visible.Contains(new Rect(x, y, target.Width, target.Height)))
+            if (visible.Inflate(tolerance, tolerance).Contains(new Rect(x, y, target.Width, target.Height)))
                 return new Point(X, Y);
             position = Orientation switch
             {
-                ScrollOrientation.Vertical => y > visible.Y ? ScrollToPosition.End : ScrollToPosition.Start,
-                ScrollOrientation.Horizontal => x > visible.X ? ScrollToPosition.End : ScrollToPosition.Start,
-                _ => x > visible.X || y > visible.Y ? ScrollToPosition.End : ScrollToPosition.Start
+                ScrollOrientation.Vertical => y > visible.Y + tolerance ? ScrollToPosition.End : ScrollToPosition.Start,
+                ScrollOrientation.Horizontal => x > visible.X + tolerance ? ScrollToPosition.End : ScrollToPosition.Start,
+                _ => x > visible.X + tolerance || y > visible.Y + tolerance ? ScrollToPosition.End : ScrollToPosition.Start
             };
         }
         switch (position)

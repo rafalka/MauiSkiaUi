@@ -769,17 +769,162 @@ public class ReaderScrollTests
         Assert.Equal(0, SkUiScrollController.GetContentBounds(root, row)!.Value.Y, 0.5);
     }
 
-    /// <summary>A list of rows (50 high, 300 of them shown, with a bounce) 1000 down a page that does not bounce, <paramref name="below"/> above its end.</summary>
-    private static (SkUiView Root, IReadOnlyList<ISkUiRenderable> Rows, SkUiScrollController List, SkUiScrollController Page) BouncingListInAPage(
-        bool core, double below, int count = 20)
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    public void ARevealInAPanePulledSidewaysLeavesThePageAlone(bool core, bool tabs)
+    {
+        // Full width: the page has the box off its own edges by a rounding error of the pull, which shows no less of it.
+        var (root, box, page) = SidewaysInAPage(core, tabs);
+        using var surface = new SkUiTestSurface(root, 300, 600);
+        surface.Frame(0);
+        var pane = SkUiSemantics.ScrollHostAround(box)!.Scroller;
+        pane.Overscroll = SkUiOverscrollMode.Bounce;
+        page.SetOffset(0, 1000); // the pane's top
+        Settle(surface);
+        Assert.Equal(1000, page.Y);
+        SkUiSemantics.BringIntoView(box);
+        Settle(surface);
+        Assert.Equal(1000, page.Y); // shown already
+
+        const long pointer = 190_002;
+        for (var pull = 40; pull <= 240; pull += 40)
+        {
+            // Several distances: the rounding goes either way.
+            root.Touch(new(pointer, SkUiTouchAction.Pressed, new Point(20, 150), TimeSpan.FromMilliseconds(_time)));
+            for (var x = 20; x <= 20 + pull; x += 20)
+                root.Touch(new(pointer, SkUiTouchAction.Moved, new Point(x, 150), TimeSpan.FromMilliseconds(_time += 16)));
+            Assert.True(pane.OverscrollX < -5, $"pulled by {pane.OverscrollX}");
+
+            var shown = SkUiSemantics.BringIntoView(box);
+
+            root.Touch(new(pointer, SkUiTouchAction.Released, new Point(20 + pull, 150), TimeSpan.FromMilliseconds(_time += 300)));
+            Assert.Equal(0, shown!.Value.X, 0.5);
+            Assert.Equal(100, shown.Value.Y, 0.5);
+            Settle(surface);
+            Assert.Equal(0, pane.OverscrollX);
+            Assert.Equal(1000, page.Y);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ARevealOfARowTallerThanThePageShowsItsStart(bool core)
+    {
+        // The list scrolls back to the row's start, which is then the page's: a rounding error of the way does not make it show the end.
+        var (root, rows, inner, outer) = BouncingListInAPage(core, below: 900, count: 3, rowHeight: 700, listHeight: 800);
+        using var surface = new SkUiTestSurface(root, 300, 600);
+        surface.Frame(0);
+        for (var offset = 10.1; offset < 200; offset += 20.3)
+        {
+            outer.SetOffset(0, 1000);
+            inner.SetOffset(0, offset);
+            Settle(surface);
+
+            SkUiSemantics.BringIntoView(rows[0]);
+            Settle(surface);
+
+            Assert.Equal(0, inner.Y, 0.5);
+            Assert.Equal(1000, outer.Y, 0.5);
+        }
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)] // the start of the wide box has scrolled out of the list
+    [InlineData(true, true)]
+    public void ARevealOfAnItemWiderThanItsListLeavesThePageAlone(bool core, bool scrolled)
+    {
+        // The page cannot scroll sideways, so what sticks out there does not make it scroll up or down.
+        var (root, box, page) = SidewaysInAPage(core, tabs: false, width: 310);
+        using var surface = new SkUiTestSurface(root, 300, 600);
+        surface.Frame(0);
+        page.SetOffset(0, 900); // the box shows from 200 to 324
+        SkUiSemantics.ScrollHostAround(box)!.Scroller.SetOffset(scrolled ? 40 : 0, 0);
+        Settle(surface);
+
+        var shown = SkUiSemantics.BringIntoView(box);
+
+        Assert.Equal(200, shown!.Value.Y, 0.5);
+        Settle(surface);
+        Assert.Equal(900, page.Y);
+
+        // Out of sight, the page still scrolls to it: its end at the page's.
+        page.SetOffset(0, 200);
+        Settle(surface);
+        SkUiSemantics.BringIntoView(box);
+        Settle(surface);
+        Assert.Equal(1000 + 100 + 124 - 600, page.Y, 0.5);
+    }
+
+    /// <summary>A full-width box 100 down the first tab of a tab view, or a list that scrolls sideways, 1000 down a page that does not bounce.</summary>
+    private static (SkUiView Root, ISkUiRenderable Box, SkUiScrollController Page) SidewaysInAPage(bool core, bool tabs, double width = 300)
     {
         if (core)
         {
-            var coreRows = Enumerable.Range(0, count).Select(_ => new SkUiCoreBox().SetHeight(50)).ToList();
+            var coreBox = new SkUiCoreBox().SetHeight(124).SetVerticalAlignment(LayoutAlignment.Start).SetMargin(new Thickness(0, 100, 0, 0));
+            SkUiCoreNode coreSideways;
+            if (tabs)
+            {
+                coreSideways = new SkUiCoreTabView().SetTabStripPlacement(SkUiTabStripPlacement.Bottom).AddTab(new SkUiCoreTabItem("A", coreBox)).AddTab(new SkUiCoreTabItem("B", new SkUiCoreBox()));
+            }
+            else
+            {
+                var coreRow = new SkUiCoreHorizontalStackLayout();
+                coreRow.Add(coreBox.SetWidth(width));
+                coreRow.Add(new SkUiCoreBox().SetWidth(300));
+                coreSideways = new SkUiCoreScrollView().SetOrientation(ScrollOrientation.Horizontal).SetContent(coreRow);
+            }
+            coreSideways.SetHeight(400);
+            var coreAround = new SkUiCoreVerticalStackLayout();
+            coreAround.Add(new SkUiCoreBox().SetHeight(1000));
+            coreAround.Add(coreSideways);
+            coreAround.Add(new SkUiCoreBox().SetHeight(900));
+            var corePage = new SkUiCoreScrollView().SetOverscroll(SkUiOverscrollMode.None).SetContent(coreAround);
+            return (new SkUiCoreHost().SetContent(corePage), coreBox, ((ISkUiScrollHost)corePage).Scroller);
+        }
+        var box = new SkUiBox { HeightRequest = 124, VerticalOptions = LayoutOptions.Start, Margin = new Thickness(0, 100, 0, 0) };
+        SkUiView sideways;
+        if (tabs)
+        {
+            var view = new SkUiTabView { TabStripPlacement = SkUiTabStripPlacement.Bottom };
+            view.AddTab(new SkUiTabItem("A", box));
+            view.AddTab(new SkUiTabItem("B", new SkUiBox()));
+            sideways = view;
+        }
+        else
+        {
+            box.WidthRequest = width;
+            sideways = new SkUiScrollView
+            {
+                Orientation = ScrollOrientation.Horizontal,
+                Content = new SkUiHorizontalStackLayout { Children = { box, new SkUiBox { WidthRequest = 300 } } }
+            };
+        }
+        sideways.HeightRequest = 400;
+        var page = new SkUiScrollView
+        {
+            Overscroll = SkUiOverscrollMode.None,
+            Content = new SkUiVerticalStackLayout { Children = { new SkUiBox { HeightRequest = 1000 }, sideways, new SkUiBox { HeightRequest = 900 } } }
+        };
+        return (new SkUiContentView { Content = page }, box, ((ISkUiScrollHost)page).Scroller);
+    }
+
+    /// <summary>A list of rows (50 high, 300 of them shown, with a bounce) 1000 down a page that does not bounce, <paramref name="below"/> above its end.</summary>
+    private static (SkUiView Root, IReadOnlyList<ISkUiRenderable> Rows, SkUiScrollController List, SkUiScrollController Page) BouncingListInAPage(
+        bool core, double below, int count = 20, double rowHeight = 50, double listHeight = 300)
+    {
+        if (core)
+        {
+            var coreRows = Enumerable.Range(0, count).Select(_ => new SkUiCoreBox().SetHeight(rowHeight)).ToList();
             var stack = new SkUiCoreVerticalStackLayout();
             coreRows.ForEach(row => stack.Add(row));
             var coreList = new SkUiCoreScrollView().SetOverscroll(SkUiOverscrollMode.Bounce).SetContent(stack);
-            coreList.SetHeight(300);
+            coreList.SetHeight(listHeight);
             var coreAround = new SkUiCoreVerticalStackLayout();
             coreAround.Add(new SkUiCoreBox().SetHeight(1000));
             coreAround.Add(coreList);
@@ -789,8 +934,8 @@ public class ReaderScrollTests
         }
         var rows = new SkUiVerticalStackLayout();
         for (var index = 0; index < count; index++)
-            rows.Children.Add(new SkUiBox { HeightRequest = 50 });
-        var list = new SkUiScrollView { HeightRequest = 300, Overscroll = SkUiOverscrollMode.Bounce, Content = rows };
+            rows.Children.Add(new SkUiBox { HeightRequest = rowHeight });
+        var list = new SkUiScrollView { HeightRequest = listHeight, Overscroll = SkUiOverscrollMode.Bounce, Content = rows };
         var page = new SkUiScrollView
         {
             Overscroll = SkUiOverscrollMode.None,
