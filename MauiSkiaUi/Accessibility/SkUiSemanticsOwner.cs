@@ -564,6 +564,12 @@ internal static class SkUiSemantics
         && !string.IsNullOrWhiteSpace(element.SpokenText);
 
     /// <summary>
+    /// How much of a node (DIPs) may lie outside a scroller that need not scroll to it. Its place comes from drawn offsets (floats), so a
+    /// full-width one can lie a rounding error past the side: that must not move a page up or down.
+    /// </summary>
+    private const double RevealTolerance = 0.5;
+
+    /// <summary>
     /// Scrolls every drawn scroller around <paramref name="node"/> so it shows (keyboard focus, screen reader focus),
     /// innermost first; only the outermost move animates, so the inner offsets are final when the outer ones are computed.
     /// Returns where the node ends up in its surface (DIPs, once the scrollers have moved), for native scrollers around the
@@ -577,12 +583,12 @@ internal static class SkUiSemantics
             return null;
         var inRoot = PartOf(nodeInRoot, part);
         // Measured before anything scrolls: a scroll can hand the views of a carousel or a virtual list to other items.
-        var hosts = new List<(ISkUiScrollHost Host, Rect Bounds, Point Pulled)>();
+        var hosts = new List<(ISkUiScrollHost Host, Rect Bounds, Point Pulled, Point PullToGo)>();
         for (var host = ScrollHostAround(node); host is not null; host = ScrollHostAround(host))
             if (SkUiScrollController.GetContentBounds(host, node, asPlaced: true) is { } nodeBounds)
-                hosts.Add((host, PartOf(nodeBounds, part), PulledBy(host.Scroller)));
+                hosts.Add((host, PartOf(nodeBounds, part), PulledBy(host.Scroller), host.Scroller.PullToGo));
         var moved = Point.Zero; // how far the inner scrollers have moved the node
-        foreach (var (host, measured, pulled) in hosts)
+        foreach (var (host, measured, pulled, pullToGo) in hosts)
         {
             var scroller = host.Scroller;
             var isOutermost = ScrollHostAround(host) is null;
@@ -594,8 +600,12 @@ internal static class SkUiSemantics
             }
             var bounds = measured.Offset(moved.X, moved.Y);
             var (x, y) = VisibleAt(bounds);
-            if (Math.Abs(x - from.X) < 0.5 && Math.Abs(y - from.Y) < 0.5)
+            if (Math.Abs(x - from.X) < RevealTolerance && Math.Abs(y - from.Y) < RevealTolerance)
+            {
+                // It stays, but content pulled past its edge springs back, or to where a refresh holds it.
+                moved = moved.Offset(pullToGo.X, pullToGo.Y);
                 continue;
+            }
             if (scroller.IsMotionRunning)
             {
                 // The motion stops at the frame on screen, which can be ahead of the offset the UI has. A looping strip may go back to its
@@ -613,7 +623,12 @@ internal static class SkUiSemantics
 
             (double X, double Y) VisibleAt(Rect target)
             {
-                var offset = scroller.GetOffsetFor(target, ScrollToPosition.MakeVisible);
+                // What sticks out where it cannot scroll (an item wider than its list, in a page that scrolls down) is nothing it could show.
+                if (!scroller.Horizontal)
+                    target = new Rect(scroller.X, target.Y, 0, target.Height);
+                if (!scroller.Vertical)
+                    target = new Rect(target.X, scroller.Y, target.Width, 0);
+                var offset = scroller.GetOffsetFor(target, ScrollToPosition.MakeVisible, RevealTolerance);
                 return (Math.Clamp(offset.X, 0, scroller.MaxX), Math.Clamp(offset.Y, 0, scroller.MaxY));
             }
         }
