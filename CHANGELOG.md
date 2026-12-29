@@ -13,6 +13,8 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 
 ## Unreleased
 
+## 1.22.0
+
 ### New features
 
 - **Links in text by keyboard:** Tab reaches each link of a label in turn (HTML links, tappable spans, Markdown links), on both layers. The look's focus ring is drawn around each line of the focused link, Enter opens it, and Space scrolls as on a web page. A link cut off by truncation is skipped, and a long label scrolls to the focused link. A label with a tap of its own is a stop before its links. Narrator and TalkBack, which follow keyboard focus, are told the link. A press on a link makes it the one Tab goes on from.
