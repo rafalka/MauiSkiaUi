@@ -346,4 +346,132 @@ public class ReaderScrollTests
         }
         Assert.True(jumped);
     }
+
+    /// <summary>A list of 32-high rows in a page, both 300 wide: 234 above it, then 120 of list and more page.</summary>
+    private static (SkUiView Root, SkUiScrollController Page, SkUiScrollController List) ListInAPage(bool core, Thickness covered = default)
+    {
+        if (core)
+        {
+            var rows = new SkUiCoreVerticalStackLayout();
+            for (var index = 0; index < 20; index++)
+                rows.Add(new SkUiCoreLabel().SetText($"Row {index}").SetHeight(32));
+            var list = new SkUiCoreScrollView();
+            list.SetContent(rows).SetHeight(120);
+            var around = new SkUiCoreVerticalStackLayout();
+            around.Add(new SkUiCoreBox().SetHeight(234));
+            around.Add(list);
+            around.Add(new SkUiCoreBox().SetHeight(600));
+            var page = new SkUiCoreScrollView().SetViewportInsets(covered);
+            page.SetContent(around);
+            return (new SkUiCoreHost().SetContent(page), ((ISkUiScrollHost)page).Scroller, ((ISkUiScrollHost)list).Scroller);
+        }
+        else
+        {
+            var rows = new SkUiVerticalStackLayout();
+            for (var index = 0; index < 20; index++)
+                rows.Children.Add(new SkUiLabel { Text = $"Row {index}", HeightRequest = 32 });
+            var list = new SkUiScrollView { Content = rows, HeightRequest = 120 };
+            var page = new SkUiScrollView
+            {
+                ViewportInsets = covered,
+                Content = new SkUiVerticalStackLayout { Children = { new SkUiBox { HeightRequest = 234 }, list, new SkUiBox { HeightRequest = 600 } } }
+            };
+            return (new SkUiContentView { Content = page }, ((ISkUiScrollHost)page).Scroller, ((ISkUiScrollHost)list).Scroller);
+        }
+    }
+
+    private static SkUiSemanticsNode ElementOf(SkUiSemanticsOwner owner, SkUiScrollController scroller) =>
+        Assert.Single(owner.Tree.Flatten(), node => ReferenceEquals((node.Source as ISkUiScrollHost)?.Scroller, scroller));
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AReaderThatDoesNotWaitGetsAPageAtOnce(bool core)
+    {
+        // Samsung's reader on Android 10 looks for the next element at the first report of a scroll. On the way there it was not there yet,
+        // so the reader scrolled on, past it.
+        var (root, page, _) = ListInAPage(core);
+        using var surface = new SkUiTestSurface(root, 300, 300);
+        surface.Frame(0);
+        var owner = new SkUiSemanticsOwner(root);
+        var id = ElementOf(owner, page).Id;
+
+        Assert.True(owner.PerformReaderScroll(id, id, forward: true, atOnce: true));
+        Assert.False(page.IsMoving);
+        Assert.Equal(240, page.Y, 0.5); // 80 % of 300
+
+        // Asked for by the reader's action alone: the next one of a reader that waits glides.
+        Assert.True(owner.PerformReaderScroll(id, id, forward: true));
+        Assert.True(page.IsMoving);
+        Settle(surface);
+        Assert.Equal(480, page.Y, 0.5);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void APageOfAListOverTheEdgeIsWhatShowsOfIt(bool core)
+    {
+        // 66 of the list's 120 show at the page's lower edge.
+        var (root, page, list) = ListInAPage(core);
+        using var surface = new SkUiTestSurface(root, 300, 300);
+        surface.Frame(0);
+        var owner = new SkUiSemanticsOwner(root);
+        var element = ElementOf(owner, list);
+        Assert.Equal(66, element.Bounds.Height, 0.5);
+        var last = element.Children[^1]; // the third row, with 2 of its 32
+
+        Assert.True(owner.Perform(element.Id, SkUiSemanticsActions.ScrollForward));
+        Settle(surface);
+        Assert.Equal(66 * 0.8, list.Y, 0.5);
+        Assert.Contains(ElementOf(owner, list).Children, node => node.Id == last.Id); // found on the way, it still shows
+
+        // At the page's upper edge: the list's last 54, back up.
+        _ = page.ScrollToAsync(0, 300, animated: false);
+        Settle(surface);
+        Assert.True(owner.Perform(element.Id, SkUiSemanticsActions.ScrollBackward));
+        Settle(surface);
+        Assert.Equal((66 - 54) * 0.8, list.Y, 0.5);
+
+        // In full view: a page of all of it.
+        _ = page.ScrollToAsync(0, 100, animated: false);
+        Settle(surface);
+        Assert.True(owner.Perform(element.Id, SkUiSemanticsActions.ScrollForward));
+        Settle(surface);
+        Assert.Equal((66 - 54 + 120) * 0.8, list.Y, 0.5);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WhatABarOfThePageCoversOfAListDoesNotShow(bool core)
+    {
+        // The page scrolls under a bar of 40 at the bottom: 26 of the list show above it.
+        var (root, _, list) = ListInAPage(core, new Thickness(0, 0, 0, 40));
+        using var surface = new SkUiTestSurface(root, 300, 300);
+        surface.Frame(0);
+        var owner = new SkUiSemanticsOwner(root);
+
+        Assert.True(owner.Perform(ElementOf(owner, list).Id, SkUiSemanticsActions.ScrollForward));
+        Settle(surface);
+        Assert.Equal(26 * 0.8, list.Y, 0.5);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ACarouselStillGlidesForAReaderThatDoesNotWait(bool core)
+    {
+        // Its next card shows as soon as it moves.
+        var carousel = Make(core, loop: false);
+        using var surface = new SkUiTestSurface(carousel.Root, 300, 200);
+        surface.Frame(0);
+        var owner = new SkUiSemanticsOwner(carousel.Root);
+        var scroller = ScrollerIn(owner);
+
+        Assert.True(owner.PerformReaderScroll(scroller.Children[0].Id, scroller.Id, forward: true, atOnce: true));
+        Assert.True(carousel.Scroller.IsMoving);
+        Settle(surface);
+        Assert.Equal(1, carousel.Position());
+    }
 }

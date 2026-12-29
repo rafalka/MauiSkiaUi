@@ -354,16 +354,28 @@ internal sealed class SkUiSemanticsOwner
 
     /// <summary>
     /// The reader, on element <paramref name="focused"/>, scrolls <paramref name="scroller"/>; returns whether it does. Refused, the note of
-    /// the scroll before stays: that one may still be on its way.
+    /// the scroll before stays: that one may still be on its way. <paramref name="atOnce"/>: a page is not animated
+    /// (<see cref="SkUiScrollController.PagesAtOnce"/>).
     /// </summary>
-    public bool PerformReaderScroll(int focused, int scroller, bool forward)
+    public bool PerformReaderScroll(int focused, int scroller, bool forward, bool atOnce = false)
     {
         if (Tree.Find(scroller) is not { } element)
             return false;
         var before = _readerScroll;
         NoteReaderScroll(focused, scroller, forward); // before it scrolls: one that does not animate is there at once
-        if (Perform(scroller, element.ScrollAction(forward)))
-            return true;
+        var controller = (element.Source as ISkUiScrollHost)?.Scroller;
+        if (controller is not null)
+            controller.PagesAtOnce = atOnce;
+        try
+        {
+            if (Perform(scroller, element.ScrollAction(forward)))
+                return true;
+        }
+        finally
+        {
+            if (controller is not null)
+                controller.PagesAtOnce = false;
+        }
         _readerScroll = before;
         return false;
     }
@@ -638,7 +650,11 @@ internal static class SkUiSemantics
         return null;
     }
 
-    /// <summary>Scrolls a scroller one page (a screen reader's scroll action); returns whether it moved.</summary>
+    /// <summary>
+    /// Scrolls a scroller one page (a screen reader's scroll action); returns whether it moved. A page is most of what shows: of a list
+    /// that hangs over the edge of the page around it, a page of its full height would take what comes next past the part that shows, and a
+    /// reader that found it on the way would lose its place.
+    /// </summary>
     public static bool ScrollPage(SkUiScrollController scroller, bool forward)
     {
         if (scroller.Stepper is { } stepper)
@@ -646,7 +662,11 @@ internal static class SkUiSemantics
         var (dx, dy) = PageDelta(scroller, forward);
         if (!scroller.CanScroll(dx, dy))
             return false;
-        _ = scroller.ScrollToAsync(Math.Clamp(scroller.X + dx, 0, scroller.MaxX), Math.Clamp(scroller.Y + dy, 0, scroller.MaxY), animated: true);
+        if (dx != 0)
+            dx *= scroller.ShownPageLength(vertical: false) / scroller.PageLength(vertical: false);
+        if (dy != 0)
+            dy *= scroller.ShownPageLength(vertical: true) / scroller.PageLength(vertical: true);
+        _ = scroller.ScrollToAsync(Math.Clamp(scroller.X + dx, 0, scroller.MaxX), Math.Clamp(scroller.Y + dy, 0, scroller.MaxY), animated: !scroller.PagesAtOnce);
         return true;
     }
 

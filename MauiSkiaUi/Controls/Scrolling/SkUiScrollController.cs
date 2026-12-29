@@ -375,6 +375,29 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
         return band > 0 ? band : vertical ? Viewport.Height : Viewport.Width;
     }
 
+    /// <summary>
+    /// The part of a page (<see cref="PageLength"/>) that shows between the edges of the drawn scrollers around this one; all of it when
+    /// nothing does.
+    /// </summary>
+    public double ShownPageLength(bool vertical)
+    {
+        var length = PageLength(vertical);
+        var isCovered = vertical ? Band.Height <= 0 : Band.Width <= 0;
+        var start = (vertical ? 0 : ScrollportLeft) + (isCovered ? 0 : vertical ? Cover.Top : Cover.Left);
+        var end = start + length;
+        for (var host = SkUiSemantics.ScrollHostAround(owner); host is not null; host = SkUiSemantics.ScrollHostAround(host))
+        {
+            if (GetContentBounds(host, owner, asPlaced: true) is not { } bounds)
+                continue;
+            // Where the outer scroller's uncovered band is in this one's coordinates.
+            var outer = host.Scroller;
+            var from = vertical ? outer.Y + outer.Cover.Top - bounds.Top : outer.X + outer.Cover.Left - bounds.Left;
+            start = Math.Max(start, from);
+            end = Math.Min(end, from + (vertical ? outer.Band.Height : outer.Band.Width));
+        }
+        return end > start ? end - start : length;
+    }
+
     /// <summary>The scroller's arranged size (scrollport and gutters).</summary>
     public Size Bounds { get; private set; }
 
@@ -475,6 +498,11 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
 
     private bool _dragging;
     private bool _moving;
+
+    /// <summary>
+    /// A page that a screen reader asks for now is not animated (<see cref="SkUiSemantics.ScrollPage"/>). A carousel still glides to its card.
+    /// </summary>
+    internal bool PagesAtOnce { get; set; }
 
     /// <summary>A drag or render-thread motion (fling, animated scroll) is in progress.</summary>
     public bool IsMoving => _moving;
