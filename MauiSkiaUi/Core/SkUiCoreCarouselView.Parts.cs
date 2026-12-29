@@ -107,6 +107,15 @@ public partial class SkUiCoreCarouselView
         /// <summary>Item nodes made by the factory so far (tests).</summary>
         public int Created { get; private set; }
 
+        /// <summary>Whether <paramref name="node"/> is in an item of another round of the loop than the current one.</summary>
+        public bool IsPastWrap(ISkUiRenderable node)
+        {
+            for (var current = node; current is not null; current = current.RenderParent)
+                if (ReferenceEquals(current.RenderParent, this))
+                    return current is ItemCell cell && _engine.IsPastWrap(cell.Slot, _owner._position, LogicalOffset);
+            return false;
+        }
+
         public (int First, int Last) RealizedSlots => _realized.Count == 0 ? (-1, -1) : (_realized[0].Slot, _realized[^1].Slot);
 
         public (double Extent, double Stride, int Slots, int Copies) GeometryInfo => (_engine.Extent, _engine.Stride, _engine.Slots, _engine.Copies);

@@ -510,6 +510,18 @@ internal sealed class SkUiCarouselEngine(ISkUiCarouselEngineHost host)
     }
 
     /// <summary>
+    /// Whether slot <paramref name="slot"/> belongs to another round of the loop than the item at <paramref name="position"/>, where the
+    /// strip is: before the first item or after the last one from there.
+    /// </summary>
+    public bool IsPastWrap(int slot, int position, double logical)
+    {
+        if (!Loops || !HasGeometry)
+            return false;
+        var current = NearestSlotOf(position, logical);
+        return slot - IndexOfSlot(slot) != current - IndexOfSlot(current);
+    }
+
+    /// <summary>
     /// The item at <paramref name="index"/> goes to the snap point. Returns <c>true</c> when the next layout places it (before
     /// the first arrange, or while a placement is pending): lay out again. <c>false</c>: scroll to
     /// <see cref="TargetOffset"/> now.

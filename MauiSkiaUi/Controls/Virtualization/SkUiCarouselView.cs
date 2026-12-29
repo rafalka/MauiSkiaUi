@@ -1667,12 +1667,14 @@ public partial class SkUiCarouselView : SkUiView, ISkUiScrollStepper
     /// <summary>A step towards larger offsets (<paramref name="forward"/>), as the next or previous item in the reading direction.</summary>
     private bool LogicalForward(bool forward) => _horizontal && IsRightToLeft ? !forward : forward;
 
-    bool ISkUiScrollStepper.CanStep(bool forward)
-    {
-        if (PageCount <= 1)
-            return false;
-        return Panel.Loops || (LogicalForward(forward) ? _position < PageStart(ItemCount - 1) : _position > 0);
-    }
+    /// <summary>Whether there is an item on that side of the current one without going round.</summary>
+    private bool HasItemPast(bool forward) => LogicalForward(forward) ? _position < PageStart(ItemCount - 1) : _position > 0;
+
+    bool ISkUiScrollStepper.CanStep(bool forward) => PageCount > 1 && (Panel.Loops || HasItemPast(forward));
+
+    bool ISkUiScrollStepper.WrapsAround(bool forward) => PageCount > 1 && Panel.Loops && !HasItemPast(forward);
+
+    bool ISkUiScrollStepper.IsPastWrap(ISkUiRenderable node) => Panel.IsPastWrap(node);
 
     bool ISkUiScrollStepper.Step(bool forward, bool page)
     {

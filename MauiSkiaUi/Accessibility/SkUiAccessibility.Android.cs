@@ -146,19 +146,19 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
     /// TalkBack scrolls to go on past the last element that shows and waits for this event to look for the next one. Without it, or when it
     /// comes too late, it takes the scroll for failed: it stays where it is for one more swipe, or leaves the scroller.
     /// </summary>
-    private void ReportScrolled(int id, SkUiScrollController scroller, double startX, double startY)
+    private void ReportScrolled(int id, SkUiScrollController scroller, Point start)
     {
         // One report per scroller: another action while it moves only makes the running one go on longer.
         var isReporting = _scrollReports.ContainsKey(scroller);
         _scrollReports[scroller] = System.Environment.TickCount64;
         if (!isReporting)
-            ReportScroll(id, scroller, startX, startY, FirstScrollReportMs);
+            ReportScroll(id, scroller, start, FirstScrollReportMs);
     }
 
     /// <summary>The scrollers whose scroll is being reported, with the time of the reader's last action.</summary>
     private readonly Dictionary<SkUiScrollController, long> _scrollReports = [];
 
-    private void ReportScroll(int id, SkUiScrollController scroller, double lastX, double lastY, int delay) =>
+    private void ReportScroll(int id, SkUiScrollController scroller, Point last, int delay) =>
         _host.PostDelayed(() =>
         {
             if (_owner is null || !_scrollReports.TryGetValue(scroller, out var started))
@@ -167,12 +167,12 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
                 return;
             }
             var isMoving = scroller.IsMoving && System.Environment.TickCount64 - started < ScrollLimitMs;
-            var (x, y) = (scroller.X, scroller.Y);
-            var (deltaX, deltaY) = (Pixels(x - lastX), Pixels(y - lastY));
+            var travelled = scroller.Travelled;
+            var (deltaX, deltaY) = (Pixels(travelled.X - last.X), Pixels(travelled.Y - last.Y));
             var hasMoved = deltaX != 0 || deltaY != 0;
             if (hasMoved)
             {
-                _scrollEvent = (Pixels(x), Pixels(y), Pixels(scroller.MaxX), Pixels(scroller.MaxY), deltaX, deltaY);
+                _scrollEvent = (Pixels(scroller.X), Pixels(scroller.Y), Pixels(scroller.MaxX), Pixels(scroller.MaxY), deltaX, deltaY);
                 try
                 {
                     SendEventForVirtualView(id, (int)EventTypes.ViewScrolled);
@@ -181,12 +181,15 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
                 {
                     _scrollEvent = null;
                 }
-                (lastX, lastY) = (x, y);
+                last = travelled;
             }
             if (isMoving)
-                ReportScroll(id, scroller, lastX, lastY, hasMoved ? ScrollReportMs : FirstScrollReportMs);
+                ReportScroll(id, scroller, last, hasMoved ? ScrollReportMs : FirstScrollReportMs);
             else
+            {
                 _scrollReports.Remove(scroller);
+                _owner.EndReaderScroll(id);
+            }
         }, delay);
 
     private int Pixels(double dips) => (int)Math.Round(dips * Density);
@@ -637,6 +640,8 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
         {
             // A stale id (the element went away): an empty, invisible node.
             node.ContentDescription = string.Empty;
+            if (virtualViewId == ReaderFocusId && _owner?.ScrolledOutPlace(virtualViewId) is { } place)
+                node.SetParent(_host, place.Scroller);
 #pragma warning disable CS0618 // ExploreByTouchHelper requires the parent bounds
             node.SetBoundsInParent(new Android.Graphics.Rect(0, 0, 1, 1));
 #pragma warning restore CS0618
@@ -754,7 +759,7 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
         if (element.ScrollAction(forward: false) != SkUiSemanticsActions.None)
             node.AddAction(AccessibilityNodeInfoCompat.ActionScrollBackward);
         if (element.Role == SkUiSemanticsRole.ScrollView)
-            node.Scrollable = (actions & (SkUiSemanticsActions.ScrollForward | SkUiSemanticsActions.ScrollBackward)) != 0;
+            node.Scrollable = (element.ScrollAction(forward: true) | element.ScrollAction(forward: false)) != SkUiSemanticsActions.None;
         if (element.Range is not null && (actions & SkUiSemanticsActions.Increment) != 0 && OperatingSystem.IsAndroidVersionAtLeast(24))
             node.AddAction(AccessibilityNodeInfoCompat.AccessibilityActionCompat.ActionSetProgress);
         // Named actions (TalkBack's actions menu), with ids of their own past the standard ones.
@@ -767,8 +772,16 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
         // ancestor of the focused node when reading past the visible ones).
         if (element.Parent is { Id: not SkUiSemanticsNode.RootId } parent)
             node.SetParent(_host, parent.Id);
+        var scrolledOut = _owner?.ScrolledOutPlace(ReaderFocusId);
+        var isLosing = scrolledOut?.Scroller == element.Id;
+        if (isLosing && scrolledOut is { Before: true })
+            node.AddChild(_host, ReaderFocusId);
+        var focused = _owner?.Tree.Find(ReaderFocusId);
         foreach (var child in element.Children)
-            AddChild(node, child);
+            if (child.IsListed(focused))
+                AddChild(node, child);
+        if (isLosing && scrolledOut is { Before: false })
+            node.AddChild(_host, ReaderFocusId);
 
         // Bounds: the host's pixels, and the screen's (so nested virtual parents need no offsets).
         var bounds = element.Bounds;
@@ -814,6 +827,10 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
             _owner?.RememberValue(virtualViewId);
         if (element is { Source: { } source } && e.EventType == EventTypes.ViewAccessibilityFocused)
             SkUiSemantics.BringIntoView(source); // focused while partly scrolled out: show it, as native lists do
+        // Whether the scroller lists it depends on the reader being on it (IsListed), and it need not scroll: the reader keeps the list it had.
+        if (e.EventType is EventTypes.ViewAccessibilityFocused or EventTypes.ViewAccessibilityFocusCleared
+            && element?.PastWrap is { Parent: { Id: not SkUiSemanticsNode.RootId and var around } })
+            _host.Post(() => InvalidateVirtualView(around, AccessibilityEventCompat.ContentChangeTypeSubtree));
     }
 
     /// <summary>
@@ -834,7 +851,7 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
             return false;
         bool done;
         var scroller = (element.Source as ISkUiScrollHost)?.Scroller;
-        var (startX, startY) = (scroller?.X ?? 0, scroller?.Y ?? 0);
+        var scrolledFrom = scroller?.Travelled ?? default;
         switch (action)
         {
             case AccessibilityNodeInfoCompat.ActionClick:
@@ -853,11 +870,8 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
             case AccessibilityNodeInfoCompat.ActionDismiss:
                 done = owner.Perform(virtualViewId, SkUiSemanticsActions.Dismiss);
                 break;
-            case AccessibilityNodeInfoCompat.ActionScrollForward:
-                done = owner.Perform(virtualViewId, element.ScrollAction(forward: true));
-                break;
-            case AccessibilityNodeInfoCompat.ActionScrollBackward:
-                done = owner.Perform(virtualViewId, element.ScrollAction(forward: false));
+            case AccessibilityNodeInfoCompat.ActionScrollForward or AccessibilityNodeInfoCompat.ActionScrollBackward:
+                done = owner.PerformReaderScroll(ReaderFocusId, virtualViewId, forward: action == AccessibilityNodeInfoCompat.ActionScrollForward);
                 break;
             case AccessibilityNodeInfoCompat.ActionSetText:
                 done = owner.SetText(virtualViewId, arguments?.GetCharSequence(AccessibilityNodeInfoCompat.ActionArgumentSetTextCharsequence) ?? string.Empty);
@@ -883,7 +897,7 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
             return false;
         if (element.Role == SkUiSemanticsRole.ScrollView && scroller is not null
             && action is AccessibilityNodeInfoCompat.ActionScrollForward or AccessibilityNodeInfoCompat.ActionScrollBackward)
-            ReportScrolled(virtualViewId, scroller, startX, startY);
+            ReportScrolled(virtualViewId, scroller, scrolledFrom);
         if (element.Role == SkUiSemanticsRole.Slider && virtualViewId == ReaderFocusId)
             _owner?.NoteStep(virtualViewId, System.Environment.TickCount64);
         InvalidateVirtualView(virtualViewId);
