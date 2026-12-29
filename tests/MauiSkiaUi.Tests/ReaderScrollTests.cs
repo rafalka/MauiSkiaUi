@@ -641,4 +641,40 @@ public class ReaderScrollTests
         }
         Assert.True(isPast);
     }
+
+    [Fact]
+    public void ARevealInAListPulledPastItsEndLeavesThePageAlone()
+    {
+        // The pull ends as the list scrolls: the row is where the list has it then, which the page shows already.
+        var rows = new SkUiVerticalStackLayout();
+        for (var index = 0; index < 20; index++)
+            rows.Children.Add(new SkUiBox { HeightRequest = 50 });
+        var list = new SkUiScrollView { HeightRequest = 300, Overscroll = SkUiOverscrollMode.Bounce, Content = rows };
+        var page = new SkUiScrollView
+        {
+            Overscroll = SkUiOverscrollMode.None,
+            Content = new SkUiVerticalStackLayout { Children = { new SkUiBox { HeightRequest = 1000 }, list, new SkUiBox { HeightRequest = 300 } } }
+        };
+        var root = new SkUiContentView { Content = page };
+        using var surface = new SkUiTestSurface(root, 300, 600);
+        surface.Frame(0);
+        var (inner, outer) = (((ISkUiScrollHost)list).Scroller, ((ISkUiScrollHost)page).Scroller);
+        outer.SetOffset(0, outer.MaxY); // the list shows from the top of the page
+        inner.SetOffset(0, inner.MaxY);
+        Settle(surface);
+        Assert.Equal(1000, outer.Y);
+
+        const long pointer = 190_001;
+        root.Touch(new(pointer, SkUiTouchAction.Pressed, new Point(150, 280), TimeSpan.Zero));
+        for (var step = 1; step <= 6; step++)
+            root.Touch(new(pointer, SkUiTouchAction.Moved, new Point(150, 280 - step * 40), TimeSpan.FromMilliseconds(step * 100)));
+        Assert.True(inner.OverscrollY > 20, $"pulled by {inner.OverscrollY}");
+
+        var shown = SkUiSemantics.BringIntoView((SkUiView)rows.Children[4]);
+
+        Assert.Equal(200, inner.Y, 0.5);
+        Assert.Equal(0, shown!.Value.Y, 0.5);
+        Settle(surface);
+        Assert.Equal(1000, outer.Y, 0.5);
+    }
 }

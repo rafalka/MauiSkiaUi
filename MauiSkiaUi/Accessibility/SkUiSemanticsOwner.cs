@@ -577,19 +577,19 @@ internal static class SkUiSemantics
             return null;
         var inRoot = PartOf(nodeInRoot, part);
         // Measured before anything scrolls: a scroll can hand the views of a carousel or a virtual list to other items.
-        var hosts = new List<(ISkUiScrollHost Host, Rect Bounds)>();
+        var hosts = new List<(ISkUiScrollHost Host, Rect Bounds, Point Pulled)>();
         for (var host = ScrollHostAround(node); host is not null; host = ScrollHostAround(host))
             if (SkUiScrollController.GetContentBounds(host, node, asPlaced: true) is { } nodeBounds)
-                hosts.Add((host, PartOf(nodeBounds, part)));
+                hosts.Add((host, PartOf(nodeBounds, part), PulledBy(host.Scroller)));
         var moved = Point.Zero; // how far the inner scrollers have moved the node
-        foreach (var (host, measured) in hosts)
+        foreach (var (host, measured, pulled) in hosts)
         {
             var scroller = host.Scroller;
             var isOutermost = ScrollHostAround(host) is null;
             var from = new Point(scroller.X, scroller.Y);
             if (scroller.Revealer?.Reveal(node, animated: isOutermost) is { } revealed)
             {
-                moved = moved.Offset(from.X - revealed.X, from.Y - revealed.Y);
+                moved = moved.Offset(from.X - revealed.X + pulled.X, from.Y - revealed.Y + pulled.Y);
                 continue;
             }
             var bounds = measured.Offset(moved.X, moved.Y);
@@ -607,8 +607,8 @@ internal static class SkUiSemantics
                 (x, y) = VisibleAt(bounds.Offset(correctedX, correctedY));
                 from = from.Offset(correctedX, correctedY);
             }
-            // The node moves against the scroll, for the outer scrollers too.
-            moved = moved.Offset(from.X - x, from.Y - y);
+            // The node moves against the scroll, for the outer scrollers too; a pull past the edge ends with it.
+            moved = moved.Offset(from.X - x + pulled.X, from.Y - y + pulled.Y);
             _ = scroller.ScrollToAsync(x, y, animated: isOutermost);
 
             (double X, double Y) VisibleAt(Rect target)
@@ -618,6 +618,10 @@ internal static class SkUiSemantics
             }
         }
         return inRoot.Offset(moved.X, moved.Y);
+
+        // How far content pulled past an edge is drawn from its offset (a stretch only scales it).
+        static Point PulledBy(SkUiScrollController scroller) =>
+            scroller.EffectiveOverscroll == SkUiOverscrollMode.Bounce ? new Point(scroller.OverscrollX, scroller.OverscrollY) : Point.Zero;
     }
 
     /// <summary><paramref name="part"/> (in the node's coordinates) where the node is at <paramref name="node"/>; the node without one.</summary>
