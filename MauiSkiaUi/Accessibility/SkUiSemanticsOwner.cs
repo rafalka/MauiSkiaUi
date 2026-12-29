@@ -577,12 +577,12 @@ internal static class SkUiSemantics
             return null;
         var inRoot = PartOf(nodeInRoot, part);
         // Measured before anything scrolls: a scroll can hand the views of a carousel or a virtual list to other items.
-        var hosts = new List<(ISkUiScrollHost Host, Rect Bounds, Point Pulled)>();
+        var hosts = new List<(ISkUiScrollHost Host, Rect Bounds, Point Pulled, Point PullToGo)>();
         for (var host = ScrollHostAround(node); host is not null; host = ScrollHostAround(host))
             if (SkUiScrollController.GetContentBounds(host, node, asPlaced: true) is { } nodeBounds)
-                hosts.Add((host, PartOf(nodeBounds, part), PulledBy(host.Scroller)));
+                hosts.Add((host, PartOf(nodeBounds, part), PulledBy(host.Scroller), host.Scroller.PullToGo));
         var moved = Point.Zero; // how far the inner scrollers have moved the node
-        foreach (var (host, measured, pulled) in hosts)
+        foreach (var (host, measured, pulled, pullToGo) in hosts)
         {
             var scroller = host.Scroller;
             var isOutermost = ScrollHostAround(host) is null;
@@ -595,7 +595,11 @@ internal static class SkUiSemantics
             var bounds = measured.Offset(moved.X, moved.Y);
             var (x, y) = VisibleAt(bounds);
             if (Math.Abs(x - from.X) < 0.5 && Math.Abs(y - from.Y) < 0.5)
+            {
+                // It stays, but content pulled past its edge springs back, or to where a refresh holds it.
+                moved = moved.Offset(pullToGo.X, pullToGo.Y);
                 continue;
+            }
             if (scroller.IsMotionRunning)
             {
                 // The motion stops at the frame on screen, which can be ahead of the offset the UI has. A looping strip may go back to its

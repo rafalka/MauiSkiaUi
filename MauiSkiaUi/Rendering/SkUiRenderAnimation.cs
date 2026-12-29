@@ -442,6 +442,9 @@ internal sealed class SkUiRenderOverscrollSettle(float x, float y, float overscr
 {
     private float _offsetX = x, _offsetY = y;
 
+    /// <summary>The overscroll it ends at.</summary>
+    public Point Rest { get; } = new(restX, restY);
+
     /// <summary>The children offset and scale: what scroll motion writes.</summary>
     internal const int ScrollMask =
         (1 << (int)SkUiRenderProperty.ChildrenOffsetX) | (1 << (int)SkUiRenderProperty.ChildrenOffsetY)

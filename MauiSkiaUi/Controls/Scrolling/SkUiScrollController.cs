@@ -1686,6 +1686,29 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
     }
 
     /// <summary>
+    /// How far the content still goes back by itself from where it shows past an edge: all of a pull, or the part past where
+    /// <see cref="EdgeRest"/> holds it (the other way round while it is still on its way out to there). Zero while it rests,
+    /// and in the modes that do not move the content past its edge.
+    /// </summary>
+    public Point PullToGo
+    {
+        get
+        {
+            if (EffectiveOverscroll != SkUiOverscrollMode.Bounce)
+                return Point.Zero;
+            var rest = _motion switch
+            {
+                SkUiRenderOverscrollSettle settle => settle.Rest,
+                // Dragged, or resting. Without a pull nothing takes the content to the rest (a wheel step dropped the overscroll).
+                null when IsOverscrolled => Rest(fromAnySide: false),
+                // A fling's own bounce ends at the edge, also at one that a refresh holds.
+                _ => Point.Zero
+            };
+            return new Point(OverscrollX - rest.X, OverscrollY - rest.Y);
+        }
+    }
+
+    /// <summary>
     /// Sets <see cref="EdgeRest"/> past <paramref name="edge"/> (0: none); with the content at that edge and not dragged it
     /// springs to the new rest on the render thread.
     /// </summary>

@@ -642,39 +642,134 @@ public class ReaderScrollTests
         Assert.True(isPast);
     }
 
-    [Fact]
-    public void ARevealInAListPulledPastItsEndLeavesThePageAlone()
+    [Theory]
+    [InlineData(4, false)] // above what shows: the list scrolls to it
+    [InlineData(4, true)]
+    [InlineData(14, false)] // the first row the list shows at its end: the list stays, and goes back to its edge
+    [InlineData(14, true)]
+    public void ARevealInAListPulledPastItsEndLeavesThePageAlone(int row, bool released)
     {
-        // The pull ends as the list scrolls: the row is where the list has it then, which the page shows already.
-        var rows = new SkUiVerticalStackLayout();
-        for (var index = 0; index < 20; index++)
-            rows.Children.Add(new SkUiBox { HeightRequest = 50 });
-        var list = new SkUiScrollView { HeightRequest = 300, Overscroll = SkUiOverscrollMode.Bounce, Content = rows };
-        var page = new SkUiScrollView
-        {
-            Overscroll = SkUiOverscrollMode.None,
-            Content = new SkUiVerticalStackLayout { Children = { new SkUiBox { HeightRequest = 1000 }, list, new SkUiBox { HeightRequest = 300 } } }
-        };
-        var root = new SkUiContentView { Content = page };
+        // The pull ends, as the list scrolls or springs back: the row is where the list has it then, which the page shows already.
+        var (root, rows, inner, outer) = ListInAPage(below: 300);
         using var surface = new SkUiTestSurface(root, 300, 600);
         surface.Frame(0);
-        var (inner, outer) = (((ISkUiScrollHost)list).Scroller, ((ISkUiScrollHost)page).Scroller);
-        outer.SetOffset(0, outer.MaxY); // the list shows from the top of the page
+        outer.SetOffset(0, outer.MaxY); // 1000: the list shows from the top of the page
         inner.SetOffset(0, inner.MaxY);
         Settle(surface);
-        Assert.Equal(1000, outer.Y);
 
         const long pointer = 190_001;
         root.Touch(new(pointer, SkUiTouchAction.Pressed, new Point(150, 280), TimeSpan.Zero));
         for (var step = 1; step <= 6; step++)
             root.Touch(new(pointer, SkUiTouchAction.Moved, new Point(150, 280 - step * 40), TimeSpan.FromMilliseconds(step * 100)));
+        if (released)
+            Release();
         Assert.True(inner.OverscrollY > 20, $"pulled by {inner.OverscrollY}");
 
-        var shown = SkUiSemantics.BringIntoView((SkUiView)rows.Children[4]);
+        var shown = SkUiSemantics.BringIntoView((SkUiView)rows.Children[row]);
 
-        Assert.Equal(200, inner.Y, 0.5);
+        if (!released)
+            Release();
         Assert.Equal(0, shown!.Value.Y, 0.5);
         Settle(surface);
+        Assert.Equal(row * 50, inner.Y, 0.5);
+        Assert.Equal(0, inner.OverscrollY);
         Assert.Equal(1000, outer.Y, 0.5);
+
+        void Release() => root.Touch(new(pointer, SkUiTouchAction.Released, new Point(150, 40), TimeSpan.FromMilliseconds(900)));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)] // still on its way to where the refresh holds it
+    public void ARevealInAListThatARefreshHoldsPastItsEdgeCountsWhereItIsHeld(bool settled)
+    {
+        var (root, rows, inner, outer) = ListInAPage(below: 900);
+        using var surface = new SkUiTestSurface(root, 300, 600);
+        surface.Frame(0);
+        outer.SetOffset(0, 1150);
+        Settle(surface);
+        inner.SetEdgeRest(new SkUiPullEdge(SkUiRefreshEdge.Top), 80);
+        if (settled)
+            Settle(surface);
+        else
+            for (var frame = 0; frame < 4; frame++)
+                surface.Frame(_time += 16);
+        Assert.InRange(-inner.OverscrollY, settled ? 79.5 : 1, settled ? 80.5 : 79);
+        var row = (SkUiView)rows.Children[2]; // 1100 in the page, 1180 as the refresh holds it: the page shows it there
+
+        var shown = SkUiSemantics.BringIntoView(row);
+
+        Assert.Equal(30, shown!.Value.Y, 0.5);
+        Settle(surface);
+        Assert.Equal(-80, inner.OverscrollY, 0.5);
+        Assert.Equal(1150, outer.Y, 0.5);
+        Assert.Equal(30, SkUiScrollController.GetContentBounds(root, row)!.Value.Y, 0.5);
+    }
+
+    [Fact]
+    public void ARevealInAListThatChangesTheEdgeARefreshHoldsItPastCountsTheNewEdge()
+    {
+        // The rows fit the list, so it is at both edges: it springs from past its end to past its start.
+        var (root, rows, inner, outer) = ListInAPage(below: 900, count: 4);
+        using var surface = new SkUiTestSurface(root, 300, 600);
+        surface.Frame(0);
+        outer.SetOffset(0, 1150);
+        inner.SetEdgeRest(new SkUiPullEdge(SkUiRefreshEdge.Bottom), 80);
+        Settle(surface);
+        Assert.Equal(80, inner.OverscrollY, 0.5);
+        inner.SetEdgeRest(new SkUiPullEdge(SkUiRefreshEdge.Top), 80);
+        for (var frame = 0; frame < 2; frame++)
+            surface.Frame(_time += 16);
+        Assert.InRange(inner.OverscrollY, 1, 79);
+        var row = (SkUiView)rows.Children[2];
+
+        var shown = SkUiSemantics.BringIntoView(row);
+
+        Assert.Equal(30, shown!.Value.Y, 0.5);
+        Settle(surface);
+        Assert.Equal(-80, inner.OverscrollY, 0.5);
+        Assert.Equal(1150, outer.Y, 0.5);
+        Assert.Equal(30, SkUiScrollController.GetContentBounds(root, row)!.Value.Y, 0.5);
+    }
+
+    [Fact]
+    public void ARevealWhileAFlingBouncesAtAnEdgeThatARefreshHoldsCountsTheEdge()
+    {
+        // The refresh holds the start while the list is further down; the bounce of a fling back there ends at the edge.
+        var (root, rows, inner, outer) = ListInAPage(below: 900);
+        using var surface = new SkUiTestSurface(root, 300, 600);
+        surface.Frame(0);
+        outer.SetOffset(0, 1110);
+        inner.SetOffset(0, 200);
+        Settle(surface);
+        inner.SetEdgeRest(new SkUiPullEdge(SkUiRefreshEdge.Top), 80);
+        Assert.True(inner.StartFling(new Point(0, -3000)));
+        for (var frame = 0; frame < 120 && inner.OverscrollY > -5; frame++)
+            surface.Frame(_time += 16);
+        Assert.InRange(inner.OverscrollY, -79, -5);
+        var row = (SkUiView)rows.Children[2]; // 1100 in the page once the bounce ends: the page scrolls to it
+
+        var shown = SkUiSemantics.BringIntoView(row);
+
+        Assert.Equal(0, shown!.Value.Y, 0.5);
+        Settle(surface);
+        Assert.Equal(0, inner.OverscrollY, 0.5);
+        Assert.Equal(1100, outer.Y, 0.5);
+        Assert.Equal(0, SkUiScrollController.GetContentBounds(root, row)!.Value.Y, 0.5);
+    }
+
+    /// <summary>A list of rows (50 high, 300 of them shown, with a bounce) 1000 down a page that does not bounce, <paramref name="below"/> above its end.</summary>
+    private static (SkUiContentView Root, SkUiVerticalStackLayout Rows, SkUiScrollController List, SkUiScrollController Page) ListInAPage(double below, int count = 20)
+    {
+        var rows = new SkUiVerticalStackLayout();
+        for (var index = 0; index < count; index++)
+            rows.Children.Add(new SkUiBox { HeightRequest = 50 });
+        var list = new SkUiScrollView { HeightRequest = 300, Overscroll = SkUiOverscrollMode.Bounce, Content = rows };
+        var page = new SkUiScrollView
+        {
+            Overscroll = SkUiOverscrollMode.None,
+            Content = new SkUiVerticalStackLayout { Children = { new SkUiBox { HeightRequest = 1000 }, list, new SkUiBox { HeightRequest = below } } }
+        };
+        return (new SkUiContentView { Content = page }, rows, ((ISkUiScrollHost)list).Scroller, ((ISkUiScrollHost)page).Scroller);
     }
 }
