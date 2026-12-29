@@ -636,9 +636,11 @@ internal static class SkUiSemantics
     /// to: what is shown over a surface whose root is a scroller (<see cref="SkUiSheet.ShowAsync{TResult}(SkUiView, View, Action{SkUiSheet}?, CancellationToken)"/>,
     /// a dialog, a popup) stays where it is as the page scrolls, so scrolling to it would only move the page behind it.
     /// </summary>
-    internal static ISkUiScrollHost? ScrollHostAround(ISkUiRenderable node)
+    /// <param name="node">The node.</param>
+    /// <param name="asDrawn">Only a scroller that also clips the node: not one around the layout of an open sheet.</param>
+    internal static ISkUiScrollHost? ScrollHostAround(ISkUiRenderable node, bool asDrawn = false)
     {
-        for (var child = node; SkUiScrollController.PlacedParent(child) is { } parent; child = parent)
+        for (var child = node; (asDrawn ? child.RenderParent : SkUiScrollController.PlacedParent(child)) is { } parent; child = parent)
         {
             if (parent is not ISkUiScrollHost host)
                 continue;

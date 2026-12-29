@@ -457,6 +457,60 @@ public class ReaderScrollTests
         Assert.Equal(26 * 0.8, list.Y, 0.5);
     }
 
+    [Fact]
+    public void TheScrollerAroundAnOpenSheetDoesNotCutItsList()
+    {
+        // The sheet is drawn over the page, so what the page's scroller clips still shows of it.
+        var rows = new SkUiVerticalStackLayout();
+        for (var index = 0; index < 20; index++)
+            rows.Children.Add(new SkUiLabel { Text = $"Row {index}", HeightRequest = 32 });
+        var list = new SkUiScrollView { Content = rows };
+        var sheet = new SkUiSheet { IsModal = false, Detents = [SkUiSheetDetent.Fraction(1)], Content = list };
+        var card = new SkUiGrid { HeightRequest = 300, Children = { sheet } };
+        var page = new SkUiScrollView
+        {
+            HeightRequest = 300, VerticalOptions = LayoutOptions.Start,
+            Content = new SkUiVerticalStackLayout { Children = { new SkUiBox { HeightRequest = 250 }, card, new SkUiBox { HeightRequest = 600 } } }
+        };
+        var root = new SkUiGrid { Children = { page } };
+        using var surface = new SkUiTestSurface(root, 400, 800);
+        surface.Frame(0);
+        sheet.IsOpen = true;
+        Settle(surface);
+        var owner = new SkUiSemanticsOwner(root);
+        var scroller = ((ISkUiScrollHost)list).Scroller;
+        var shown = ElementOf(owner, scroller).Bounds.Height;
+        Assert.True(shown > 100, $"{shown} of the list show"); // 50 of the card do
+
+        Assert.Equal(shown, scroller.ShownPageLength(vertical: true), 0.5);
+        Assert.True(owner.Perform(ElementOf(owner, scroller).Id, SkUiSemanticsActions.ScrollForward));
+        Settle(surface);
+        Assert.Equal(shown * 0.8, scroller.Y, 0.5);
+    }
+
+    [Theory]
+    [InlineData(FlowDirection.LeftToRight)]
+    [InlineData(FlowDirection.RightToLeft)]
+    public void ThePagesScrollBarTakesNothingFromAListBesideIt(FlowDirection direction)
+    {
+        var cards = new SkUiHorizontalStackLayout();
+        for (var index = 0; index < 20; index++)
+            cards.Children.Add(new SkUiBox { WidthRequest = 100, HeightRequest = 60 });
+        var list = new SkUiScrollView { Orientation = ScrollOrientation.Horizontal, Content = cards };
+        var page = new SkUiScrollView
+        {
+            VerticalScrollBarVisibility = ScrollBarVisibility.Always,
+            Content = new SkUiVerticalStackLayout { Children = { list, new SkUiBox { HeightRequest = 600 } } }
+        };
+        var root = new SkUiContentView { Content = page, FlowDirection = direction };
+        using var surface = new SkUiTestSurface(root, 300, 300);
+        surface.Frame(0);
+        var scroller = ((ISkUiScrollHost)list).Scroller;
+
+        Assert.True(scroller.PageLength(vertical: false) < 300); // the bar has a gutter
+        Assert.Equal(scroller.PageLength(vertical: false), scroller.ShownPageLength(vertical: false), 0.5);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

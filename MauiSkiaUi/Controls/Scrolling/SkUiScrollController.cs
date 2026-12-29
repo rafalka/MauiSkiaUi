@@ -376,7 +376,7 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
     }
 
     /// <summary>
-    /// The part of a page (<see cref="PageLength"/>) that shows between the edges of the drawn scrollers around this one; all of it when
+    /// The part of a page (<see cref="PageLength"/>) that shows between the edges of the drawn scrollers that clip this one; all of it when
     /// nothing does.
     /// </summary>
     public double ShownPageLength(bool vertical)
@@ -385,13 +385,13 @@ internal sealed class SkUiScrollController(ISkUiRenderable owner, Action<SkUiRen
         var isCovered = vertical ? Band.Height <= 0 : Band.Width <= 0;
         var start = (vertical ? 0 : ScrollportLeft) + (isCovered ? 0 : vertical ? Cover.Top : Cover.Left);
         var end = start + length;
-        for (var host = SkUiSemantics.ScrollHostAround(owner); host is not null; host = SkUiSemantics.ScrollHostAround(host))
+        for (var host = SkUiSemantics.ScrollHostAround(owner, asDrawn: true); host is not null; host = SkUiSemantics.ScrollHostAround(host, asDrawn: true))
         {
-            if (GetContentBounds(host, owner, asPlaced: true) is not { } bounds)
+            if (GetContentBounds(host, owner) is not { } bounds)
                 continue;
             // Where the outer scroller's uncovered band is in this one's coordinates.
             var outer = host.Scroller;
-            var from = vertical ? outer.Y + outer.Cover.Top - bounds.Top : outer.X + outer.Cover.Left - bounds.Left;
+            var from = vertical ? outer.Y + outer.Cover.Top - bounds.Top : outer.X + outer.ScrollportLeft + outer.Cover.Left - bounds.Left;
             start = Math.Max(start, from);
             end = Math.Min(end, from + (vertical ? outer.Band.Height : outer.Band.Width));
         }
