@@ -2,7 +2,7 @@
 
 **Goal:** a label that sits in an empty field and moves up when the user types there, and a count of the characters under the field, on both layers. Step B1 of [1.22](Roadmap.md).
 
-**Status:** built for 1.22 on 15 December 2026. What is not checked on a device yet is in [Checks](#checks).
+**Status:** built on 15 December 2026 and shipped in 1.22.0. What is not checked on a device yet is in [Checks](#checks).
 
 Without it a field has a `Placeholder`, which goes away with the first character, so a filled form no longer says what each field is. Apps add an `SkUiLabel` above each field and a counter label below it, and connect them by hand.
 
@@ -77,4 +77,4 @@ Agreed on 15 December 2026, all as proposed.
 
 Headless (`FieldLabelTests`): the height unchanged as the label moves, and the placement, for each look and style; right-to-left, a leading view, an editor, split number buttons, a height too small, the border's opening; a press on the raised label; semantics on both the shared tree and Android's hint; the count at the limit, with emoji, without a message and while typing to the limit.
 
-On devices: a labeled form on Mac Catalyst at rest, with a label always up, and with a filled and an outlined field focused (15 December 2026). Open, in the [verification backlog](Roadmap.md#verification-backlog): the motion and typing on every platform, iOS, Android and Windows, TalkBack, VoiceOver and Narrator.
+On devices: a labeled form on Mac Catalyst at rest, with a label always up, and with a filled and an outlined field focused (15 December 2026). In the 1.22 device pass: the label's motion, the border's opening, right to left and large text on a Galaxy S9, an iPhone 8 and the Mac, dark on the Mac, and VoiceOver on the Mac. Open: dark on the phones and TalkBack ([verification backlog](Roadmap.md#verification-backlog)), and Windows with Narrator.

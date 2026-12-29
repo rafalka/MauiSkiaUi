@@ -35,6 +35,7 @@ What the next releases bring, and the work after them. What has shipped is in th
 | **1.19.1** | As 1.11.0 | As 1.11.0 | 11.0.100 | As 1.11.0 | `master`, released 3 December 2026 |
 | **1.20.0** | As 1.11.0 | As 1.11.0 | 11.0.100 | As 1.11.0 | `master`, released 10 December 2026 |
 | **1.21.0** | As 1.11.0 | As 1.11.0 | 11.0.100 | As 1.11.0 | `master`, released 14 December 2026 |
+| **1.22.0** | 10.0.130 (net10) and 11.0.20 (net11) | As 1.11.0 | 11.0.100 | As 1.11.0 | `master`, released 29 December 2026 |
 
 SkiaUi up to 1.10 targets MAUI 10.x only; 1.11 adds net11 targets with MAUI 11 next to them ([1.11.0](#1110-net-11-and-maui-11-shipped)). Development happens on `devel`; `master` holds stable releases ([Releasing.md](../Releasing.md#branches-and-versions)).
 
@@ -222,9 +223,9 @@ Additive only. Proposed on 11 December 2026, released 14 December 2026 with ever
 - **Phase T, text:** press feedback on tappable spans (T1 built 14 December 2026); one fitted size for a group of labels (`SkUiTextFitGroup`, T2 built 14 December 2026).
 - **Outside the phases:** a badge by a calendar day's number (`SkUiCalendarDayStyle.Badge`, [issue #204](https://github.com/rafalka/MauiSkiaUi/issues/204), [SkUiCalendar.md](../controls/SkUiCalendar.md)), built 11 December 2026; the gallery's Events month on the phones joins the verification backlog. Month pages sized to their weeks (`FitsMonthWeeks`, [issue #209](https://github.com/rafalka/MauiSkiaUi/issues/209)), built 14 December 2026.
 
-### 1.22.0: text fields, badges, popups and accessibility (planned)
+### 1.22.0: text fields, badges, popups and accessibility (shipped)
 
-Picked on 15 December 2026 from the backlog below; decisions are agreed before each step starts.
+Picked on 15 December 2026 from the backlog, released 29 December 2026 with every item below. The device checks left open are on the [verification backlog](#verification-backlog).
 
 - **Dependencies and CI** (built 15 December 2026): MAUI 11.0.20, SkiaSharp 4.159.0, Community Toolkit 16.0.0 / 18.0.0; the Android device tests keep the emulator's system dialogs away from the window focus ([Testing.md](Testing.md)).
 - **Text fields:** select all on focus and shrink to fit (`SelectsAllOnFocus`, `ShrinkToFit` / `MinimumFontScale`, built 15 December 2026: [SkUiEntry.md](../controls/SkUiEntry.md)); a floating label and a character counter (`Label` / `LabelMode` / `LabelColor`, `ShowsCharacterCount`, built 15 December 2026: [FieldLabel.md](FieldLabel.md)); a number entry's step commands and faster stepping while held, the steppers' too (`IncrementCommand` / `DecrementCommand`, `StepperMinimumRepeatInterval`, built 16 December 2026: [SkUiNumericEntry.md](../controls/SkUiNumericEntry.md)).
@@ -250,17 +251,17 @@ Taken up when a real app needs it, roughly in this order within each area. Items
   - **Lottie** (F8) in an optional `SkiaUi.Maui.Lottie` package on Skottie, drawn by the compositor.
   - **Data grid** (F9): virtualized rows, frozen header and columns, sorting, column resize; builds on the virtual stack's Core twin and horizontal layout (both shipped in 1.20).
   - **Backdrop blur** (F10): shipped in [1.21](#1210-backdrop-blur-and-the-120-follow-ups-shipped); its spike held 58–60 fps on the Galaxy S9 (the bar was 50).
-- **Badges on any drawn view** ([issue #162](https://github.com/rafalka/MauiSkiaUi/issues/162), design: [Badges.md](Badges.md)). A dot, count or short text, later an icon, set with `SkUiBadge` attached properties on any `SkUiView` or with a `SkUiCoreBadge` on any Core node. It is drawn in a new adornment pass outside the view's clips, so it can stick out past corners. The tab view, chip and avatar keep their badges and later share the drawing. Shipped in [1.19](#1190-and-1191-colors-that-follow-the-system-and-badges-shipped) (phase E: text and dot badges, [SkUiBadge.md](../controls/SkUiBadge.md)); icons, counts and motion in [1.22](#1220-text-fields-badges-popups-and-accessibility-planned).
+- **Badges on any drawn view** ([issue #162](https://github.com/rafalka/MauiSkiaUi/issues/162), design: [Badges.md](Badges.md)). A dot, count or short text, later an icon, set with `SkUiBadge` attached properties on any `SkUiView` or with a `SkUiCoreBadge` on any Core node. It is drawn in a new adornment pass outside the view's clips, so it can stick out past corners. The tab view, chip and avatar keep their badges and later share the drawing. Shipped in [1.19](#1190-and-1191-colors-that-follow-the-system-and-badges-shipped) (phase E: text and dot badges, [SkUiBadge.md](../controls/SkUiBadge.md)); icons, counts and motion in [1.22](#1220-text-fields-badges-popups-and-accessibility-shipped).
 
 ### MAUI parity
 
 - **MAUI 11 members:** shipped in [1.19](#1190-and-1191-colors-that-follow-the-system-and-badges-shipped) (step A1): `BoxView.Fill`, `Editor.ReturnCommand` / `ReturnCommandParameter` (both layers, both frameworks), `LongPressGestureRecognizer` on drawn views (net11), `CancellationToken` overloads of the render-thread `AnimateAsync` / `SkUiViewAnimation.RunAsync`, and tests that controls follow `InvalidateStyle` / `InvalidateVisualStates` and a style taken off and put back. The parity test has no MAUI 11 gaps left.
 - **Collection view selection in 1.x** (the [gallery findings](Review-Gallery-2026-11.md#g5-collection-view-selection-types), G5; MAUI's own types are [held for 2.0](#held-for-20)): a public value converter between MAUI's `SelectionMode` and `SkUiSelectionMode` for bindings (their values differ, so a cast is wrong), and the migration checker inserting it. Shipped in [1.21](#1210-backdrop-blur-and-the-120-follow-ups-shipped) (`SkUiSelectionModeConverter`).
 - **An empty optional date or time** (gallery G8): checked for [1.21](#1210-backdrop-blur-and-the-120-follow-ups-shipped) in MAUI's source: MAUI 10 and 11 show an empty field for a `null` `Date` / `Time` on every platform, as SkiaUi (which can add a `Placeholder`); documented in the migration guide. A look on the four platforms is on the verification backlog.
-- **Gesture recognizers on drawn views:** `LongPressGestureRecognizer.NumberOfTouchesRequired` above 1 (reported and not run) and swipes with several fingers; pans with several fingers are in [1.22](#1220-text-fields-badges-popups-and-accessibility-planned).
+- **Gesture recognizers on drawn views:** `LongPressGestureRecognizer.NumberOfTouchesRequired` above 1 (reported and not run) and swipes with several fingers; pans with several fingers are in [1.22](#1220-text-fields-badges-popups-and-accessibility-shipped).
 - **Labels:** HTML images, block indents. (Span press feedback and one fitted size for a group of labels shipped in [1.21](#1210-backdrop-blur-and-the-120-follow-ups-shipped).)
 - **Templates:** button image tint: shipped in [1.21](#1210-backdrop-blur-and-the-120-follow-ups-shipped) (`ImageColor`).
-- **Drawn meanings of platform-specifics,** as SkiaUi members on both layers: search bar chrome (minimal / prominent); swipe view transition modes, the press ripple's color and the refresh pull's direction are in [1.22](#1220-text-fields-badges-popups-and-accessibility-planned).
+- **Drawn meanings of platform-specifics,** as SkiaUi members on both layers: search bar chrome (minimal / prominent); swipe view transition modes, the press ripple's color and the refresh pull's direction are in [1.22](#1220-text-fields-badges-popups-and-accessibility-shipped).
 
 ### Text input
 
