@@ -32,6 +32,8 @@ public sealed class ControlsGalleryPage : ContentPage
     {
         Title = "All controls";
         Background = DemoColors.PageBackground;
+        // The last card clear of Android's navigation bar.
+        SafeAreaEdges = new SafeAreaEdges(SafeAreaRegions.None, SafeAreaRegions.None, SafeAreaRegions.None, SafeAreaRegions.Container);
         var stack = new SkUiVerticalStackLayout { Spacing = 8, Padding = new Thickness(16, 8, 16, 24) };
         foreach (var category in ComponentCategoryInfo.Order)
         {

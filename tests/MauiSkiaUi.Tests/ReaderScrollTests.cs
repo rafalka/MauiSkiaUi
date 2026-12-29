@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using MauiSkiaUi.Core;
+using SkiaSharp;
 using Xunit;
 
 namespace MauiSkiaUi.Tests;
@@ -345,5 +346,335 @@ public class ReaderScrollTests
             Assert.Equal(300, carousel.Scroller.Travelled.X - travelled.X, 0.5);
         }
         Assert.True(jumped);
+    }
+
+    /// <summary>A list of 32-high rows in a page, both 300 wide: 234 above it, then 120 of list and more page.</summary>
+    private static (SkUiView Root, SkUiScrollController Page, SkUiScrollController List) ListInAPage(bool core, Thickness covered = default)
+    {
+        if (core)
+        {
+            var rows = new SkUiCoreVerticalStackLayout();
+            for (var index = 0; index < 20; index++)
+                rows.Add(new SkUiCoreLabel().SetText($"Row {index}").SetHeight(32));
+            var list = new SkUiCoreScrollView();
+            list.SetContent(rows).SetHeight(120);
+            var around = new SkUiCoreVerticalStackLayout();
+            around.Add(new SkUiCoreBox().SetHeight(234));
+            around.Add(list);
+            around.Add(new SkUiCoreBox().SetHeight(600));
+            var page = new SkUiCoreScrollView().SetViewportInsets(covered);
+            page.SetContent(around);
+            return (new SkUiCoreHost().SetContent(page), ((ISkUiScrollHost)page).Scroller, ((ISkUiScrollHost)list).Scroller);
+        }
+        else
+        {
+            var rows = new SkUiVerticalStackLayout();
+            for (var index = 0; index < 20; index++)
+                rows.Children.Add(new SkUiLabel { Text = $"Row {index}", HeightRequest = 32 });
+            var list = new SkUiScrollView { Content = rows, HeightRequest = 120 };
+            var page = new SkUiScrollView
+            {
+                ViewportInsets = covered,
+                Content = new SkUiVerticalStackLayout { Children = { new SkUiBox { HeightRequest = 234 }, list, new SkUiBox { HeightRequest = 600 } } }
+            };
+            return (new SkUiContentView { Content = page }, ((ISkUiScrollHost)page).Scroller, ((ISkUiScrollHost)list).Scroller);
+        }
+    }
+
+    private static SkUiSemanticsNode ElementOf(SkUiSemanticsOwner owner, SkUiScrollController scroller) =>
+        Assert.Single(owner.Tree.Flatten(), node => ReferenceEquals((node.Source as ISkUiScrollHost)?.Scroller, scroller));
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AReaderThatDoesNotWaitGetsAPageAtOnce(bool core)
+    {
+        // Samsung's reader on Android 10 looks for the next element at the first report of a scroll. On the way there it was not there yet,
+        // so the reader scrolled on, past it.
+        var (root, page, _) = ListInAPage(core);
+        using var surface = new SkUiTestSurface(root, 300, 300);
+        surface.Frame(0);
+        var owner = new SkUiSemanticsOwner(root);
+        var id = ElementOf(owner, page).Id;
+
+        Assert.True(owner.PerformReaderScroll(id, id, forward: true, atOnce: true));
+        Assert.False(page.IsMoving);
+        Assert.Equal(240, page.Y, 0.5); // 80 % of 300
+
+        // Asked for by the reader's action alone: the next one of a reader that waits glides.
+        Assert.True(owner.PerformReaderScroll(id, id, forward: true));
+        Assert.True(page.IsMoving);
+        Settle(surface);
+        Assert.Equal(480, page.Y, 0.5);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void APageOfAListOverTheEdgeIsWhatShowsOfIt(bool core)
+    {
+        // 66 of the list's 120 show at the page's lower edge.
+        var (root, page, list) = ListInAPage(core);
+        using var surface = new SkUiTestSurface(root, 300, 300);
+        surface.Frame(0);
+        var owner = new SkUiSemanticsOwner(root);
+        var element = ElementOf(owner, list);
+        Assert.Equal(66, element.Bounds.Height, 0.5);
+        var last = element.Children[^1]; // the third row, with 2 of its 32
+
+        Assert.True(owner.Perform(element.Id, SkUiSemanticsActions.ScrollForward));
+        Settle(surface);
+        Assert.Equal(66 * 0.8, list.Y, 0.5);
+        Assert.Contains(ElementOf(owner, list).Children, node => node.Id == last.Id); // found on the way, it still shows
+
+        // At the page's upper edge: the list's last 54, back up.
+        _ = page.ScrollToAsync(0, 300, animated: false);
+        Settle(surface);
+        Assert.True(owner.Perform(element.Id, SkUiSemanticsActions.ScrollBackward));
+        Settle(surface);
+        Assert.Equal((66 - 54) * 0.8, list.Y, 0.5);
+
+        // In full view: a page of all of it.
+        _ = page.ScrollToAsync(0, 100, animated: false);
+        Settle(surface);
+        Assert.True(owner.Perform(element.Id, SkUiSemanticsActions.ScrollForward));
+        Settle(surface);
+        Assert.Equal((66 - 54 + 120) * 0.8, list.Y, 0.5);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WhatABarOfThePageCoversOfAListDoesNotShow(bool core)
+    {
+        // The page scrolls under a bar of 40 at the bottom: 26 of the list show above it.
+        var (root, _, list) = ListInAPage(core, new Thickness(0, 0, 0, 40));
+        using var surface = new SkUiTestSurface(root, 300, 300);
+        surface.Frame(0);
+        var owner = new SkUiSemanticsOwner(root);
+
+        Assert.True(owner.Perform(ElementOf(owner, list).Id, SkUiSemanticsActions.ScrollForward));
+        Settle(surface);
+        Assert.Equal(26 * 0.8, list.Y, 0.5);
+    }
+
+    [Fact]
+    public void TheScrollerAroundAnOpenSheetDoesNotCutItsList()
+    {
+        // The sheet is drawn over the page, so what the page's scroller clips still shows of it.
+        var rows = new SkUiVerticalStackLayout();
+        for (var index = 0; index < 20; index++)
+            rows.Children.Add(new SkUiLabel { Text = $"Row {index}", HeightRequest = 32 });
+        var list = new SkUiScrollView { Content = rows };
+        var sheet = new SkUiSheet { IsModal = false, Detents = [SkUiSheetDetent.Fraction(1)], Content = list };
+        var card = new SkUiGrid { HeightRequest = 300, Children = { sheet } };
+        var page = new SkUiScrollView
+        {
+            HeightRequest = 300, VerticalOptions = LayoutOptions.Start,
+            Content = new SkUiVerticalStackLayout { Children = { new SkUiBox { HeightRequest = 250 }, card, new SkUiBox { HeightRequest = 600 } } }
+        };
+        var root = new SkUiGrid { Children = { page } };
+        using var surface = new SkUiTestSurface(root, 400, 800);
+        surface.Frame(0);
+        sheet.IsOpen = true;
+        Settle(surface);
+        var owner = new SkUiSemanticsOwner(root);
+        var scroller = ((ISkUiScrollHost)list).Scroller;
+        var shown = ElementOf(owner, scroller).Bounds.Height;
+        Assert.True(shown > 100, $"{shown} of the list show"); // 50 of the card do
+
+        Assert.Equal(shown, scroller.ShownPageLength(vertical: true), 0.5);
+        Assert.True(owner.Perform(ElementOf(owner, scroller).Id, SkUiSemanticsActions.ScrollForward));
+        Settle(surface);
+        Assert.Equal(shown * 0.8, scroller.Y, 0.5);
+    }
+
+    [Theory]
+    [InlineData(FlowDirection.LeftToRight)]
+    [InlineData(FlowDirection.RightToLeft)]
+    public void ThePagesScrollBarTakesNothingFromAListBesideIt(FlowDirection direction)
+    {
+        var cards = new SkUiHorizontalStackLayout();
+        for (var index = 0; index < 20; index++)
+            cards.Children.Add(new SkUiBox { WidthRequest = 100, HeightRequest = 60 });
+        var list = new SkUiScrollView { Orientation = ScrollOrientation.Horizontal, Content = cards };
+        var page = new SkUiScrollView
+        {
+            VerticalScrollBarVisibility = ScrollBarVisibility.Always,
+            Content = new SkUiVerticalStackLayout { Children = { list, new SkUiBox { HeightRequest = 600 } } }
+        };
+        var root = new SkUiContentView { Content = page, FlowDirection = direction };
+        using var surface = new SkUiTestSurface(root, 300, 300);
+        surface.Frame(0);
+        var scroller = ((ISkUiScrollHost)list).Scroller;
+
+        Assert.True(scroller.PageLength(vertical: false) < 300); // the bar has a gutter
+        Assert.Equal(scroller.PageLength(vertical: false), scroller.ShownPageLength(vertical: false), 0.5);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ACarouselStillGlidesForAReaderThatDoesNotWait(bool core)
+    {
+        // Its next card shows as soon as it moves.
+        var carousel = Make(core, loop: false);
+        using var surface = new SkUiTestSurface(carousel.Root, 300, 200);
+        surface.Frame(0);
+        var owner = new SkUiSemanticsOwner(carousel.Root);
+        var scroller = ScrollerIn(owner);
+
+        Assert.True(owner.PerformReaderScroll(scroller.Children[0].Id, scroller.Id, forward: true, atOnce: true));
+        Assert.True(carousel.Scroller.IsMoving);
+        Settle(surface);
+        Assert.Equal(1, carousel.Position());
+    }
+
+    /// <summary>
+    /// The reader's focus reveals a card while the carousel still glides, and the screen is some frames ahead of what the UI has heard: as the
+    /// glide stops the strip can go back to its middle. The card is measured after that, or the strip jumps a whole round and hands its views
+    /// out anew: the reader's card is another one, off to the side, and the page around scrolls away to show it.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ACardTheReaderComesToWhileALoopGoesBackToItsMiddleKeepsItsElement(bool core)
+    {
+        var centered = 0;
+        for (var frames = 1; frames <= 9; frames++)
+            for (var ahead = 8; ahead <= 40; ahead += 8)
+            {
+                var carousel = Make(core, loop: true, count: 5);
+                (carousel.Root.HeightRequest, carousel.Root.WidthRequest) = (72, 300);
+                var page = new SkUiScrollView
+                {
+                    Content = new SkUiVerticalStackLayout { Children = { new SkUiBox { HeightRequest = 1000 }, carousel.Root, new SkUiBox { HeightRequest = 1000 } } }
+                };
+                var root = new SkUiContentView { Content = page };
+                using var surface = new SkUiTestSurface(root, 360, 600);
+                _time = 0;
+                surface.Frame(0);
+                var pageScroller = ((ISkUiScrollHost)page).Scroller;
+                pageScroller.SetOffset(0, 950);
+                Settle(surface);
+                var owner = new SkUiSemanticsOwner(root);
+                var focused = Assert.Single(ElementOf(owner, carousel.Scroller).Children);
+                // To the last card and back to the third: the strip goes back to its middle on the way to the second.
+                foreach (var forward in new[] { true, true, true, true, false, false })
+                {
+                    var list = ElementOf(owner, carousel.Scroller);
+                    Assert.True(owner.PerformReaderScroll(focused.Id, list.Id, forward));
+                    Settle(surface);
+                    owner.EndReaderScroll(list.Id);
+                    focused = Assert.Single(ElementOf(owner, carousel.Scroller).Children);
+                }
+                Assert.Equal("Card 2", focused.Label);
+
+                Assert.True(owner.PerformReaderScroll(focused.Id, ElementOf(owner, carousel.Scroller).Id, forward: false));
+                for (var frame = 0; frame < frames; frame++, _time += 16)
+                    surface.Frame(_time);
+                using (var canvas = new SKCanvas(surface.Bitmap))
+                    surface.Renderer.Render(canvas, surface.Bitmap.Info, TimeSpan.FromMilliseconds(_time - 16 + ahead));
+                if (owner.Tree.Flatten().FirstOrDefault(static node => node.Label == "Card 1") is not { } next)
+                    continue; // does not show yet
+                var before = carousel.Scroller.X;
+                SkUiSemantics.BringIntoView(next.Source!);
+                if (carousel.Scroller.X > before)
+                    centered++;
+
+                Settle(surface);
+                Assert.Equal("Card 1", owner.Tree.Find(next.Id)?.Label);
+                Assert.Equal(1, carousel.Position());
+                Assert.Equal(950, pageScroller.Y, 0.5);
+            }
+        Assert.True(centered > 0);
+    }
+
+    /// <summary>
+    /// The UI is several frames late as the reader comes to a card: when the glide stops, the frame on screen is past it already, and its
+    /// view shows another item. The card asked for is still the one that is shown.
+    /// </summary>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void ACardRevealedByALateUiIsTheOneAskedFor(bool core, bool loop)
+    {
+        var isPast = false;
+        foreach (var ahead in new[] { 32, 64, 96, 120 })
+        {
+            var carousel = Make(core, loop, count: 40);
+            (carousel.Root.HeightRequest, carousel.Root.WidthRequest) = (72, 300);
+            var page = new SkUiScrollView
+            {
+                Content = new SkUiVerticalStackLayout { Children = { new SkUiBox { HeightRequest = 1000 }, carousel.Root, new SkUiBox { HeightRequest = 1000 } } }
+            };
+            var root = new SkUiContentView { Content = page };
+            using var surface = new SkUiTestSurface(root, 360, 600);
+            _time = 0;
+            surface.Frame(0);
+            var pageScroller = ((ISkUiScrollHost)page).Scroller;
+            pageScroller.SetOffset(0, 950);
+            Settle(surface);
+            var owner = new SkUiSemanticsOwner(root);
+            var scroller = carousel.Scroller;
+            _ = scroller.ScrollToAsync(scroller.X + 6 * 300, 0, animated: true);
+            while (scroller.Travelled.X is var travelled && owner.Tree.Flatten().All(static node => node.Label != "Card 1"))
+            {
+                surface.Frame(_time);
+                _time += 16;
+                Assert.True(_time < 5000, $"{travelled}");
+            }
+            using (var canvas = new SKCanvas(surface.Bitmap))
+                surface.Renderer.Render(canvas, surface.Bitmap.Info, TimeSpan.FromMilliseconds(_time - 16 + ahead));
+            var card = owner.Tree.Flatten().First(static node => node.Label == "Card 1");
+
+            var shown = SkUiSemantics.BringIntoView(card.Source!);
+
+            Settle(surface);
+            Assert.Equal("Card 1", Assert.Single(ElementOf(owner, scroller).Children).Label);
+            Assert.Equal(1, carousel.Position());
+            Assert.Equal(950, pageScroller.Y, 0.5);
+            Assert.Equal(new Rect(0, 50, 300, 72), new Rect(Math.Round(shown!.Value.X) - Math.Round(ElementOf(owner, scroller).Bounds.X), Math.Round(shown.Value.Y), 300, 72));
+            isPast |= owner.Tree.Find(card.Id) is null; // its view went to another item on the way
+        }
+        Assert.True(isPast);
+    }
+
+    [Fact]
+    public void ARevealInAListPulledPastItsEndLeavesThePageAlone()
+    {
+        // The pull ends as the list scrolls: the row is where the list has it then, which the page shows already.
+        var rows = new SkUiVerticalStackLayout();
+        for (var index = 0; index < 20; index++)
+            rows.Children.Add(new SkUiBox { HeightRequest = 50 });
+        var list = new SkUiScrollView { HeightRequest = 300, Overscroll = SkUiOverscrollMode.Bounce, Content = rows };
+        var page = new SkUiScrollView
+        {
+            Overscroll = SkUiOverscrollMode.None,
+            Content = new SkUiVerticalStackLayout { Children = { new SkUiBox { HeightRequest = 1000 }, list, new SkUiBox { HeightRequest = 300 } } }
+        };
+        var root = new SkUiContentView { Content = page };
+        using var surface = new SkUiTestSurface(root, 300, 600);
+        surface.Frame(0);
+        var (inner, outer) = (((ISkUiScrollHost)list).Scroller, ((ISkUiScrollHost)page).Scroller);
+        outer.SetOffset(0, outer.MaxY); // the list shows from the top of the page
+        inner.SetOffset(0, inner.MaxY);
+        Settle(surface);
+        Assert.Equal(1000, outer.Y);
+
+        const long pointer = 190_001;
+        root.Touch(new(pointer, SkUiTouchAction.Pressed, new Point(150, 280), TimeSpan.Zero));
+        for (var step = 1; step <= 6; step++)
+            root.Touch(new(pointer, SkUiTouchAction.Moved, new Point(150, 280 - step * 40), TimeSpan.FromMilliseconds(step * 100)));
+        Assert.True(inner.OverscrollY > 20, $"pulled by {inner.OverscrollY}");
+
+        var shown = SkUiSemantics.BringIntoView((SkUiView)rows.Children[4]);
+
+        Assert.Equal(200, inner.Y, 0.5);
+        Assert.Equal(0, shown!.Value.Y, 0.5);
+        Settle(surface);
+        Assert.Equal(1000, outer.Y, 0.5);
     }
 }

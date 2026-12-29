@@ -871,7 +871,9 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
                 done = owner.Perform(virtualViewId, SkUiSemanticsActions.Dismiss);
                 break;
             case AccessibilityNodeInfoCompat.ActionScrollForward or AccessibilityNodeInfoCompat.ActionScrollBackward:
-                done = owner.PerformReaderScroll(ReaderFocusId, virtualViewId, forward: action == AccessibilityNodeInfoCompat.ActionScrollForward);
+                // An old reader looks for the next element at the first report, and scrolls on when it is not there yet: a page at once.
+                done = owner.PerformReaderScroll(ReaderFocusId, virtualViewId, forward: action == AccessibilityNodeInfoCompat.ActionScrollForward,
+                    atOnce: _hasOldReader);
                 break;
             case AccessibilityNodeInfoCompat.ActionSetText:
                 done = owner.SetText(virtualViewId, arguments?.GetCharSequence(AccessibilityNodeInfoCompat.ActionArgumentSetTextCharsequence) ?? string.Empty);

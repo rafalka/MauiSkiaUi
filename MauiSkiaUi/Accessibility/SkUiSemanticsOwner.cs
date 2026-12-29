@@ -354,16 +354,28 @@ internal sealed class SkUiSemanticsOwner
 
     /// <summary>
     /// The reader, on element <paramref name="focused"/>, scrolls <paramref name="scroller"/>; returns whether it does. Refused, the note of
-    /// the scroll before stays: that one may still be on its way.
+    /// the scroll before stays: that one may still be on its way. <paramref name="atOnce"/>: a page is not animated
+    /// (<see cref="SkUiScrollController.PagesAtOnce"/>).
     /// </summary>
-    public bool PerformReaderScroll(int focused, int scroller, bool forward)
+    public bool PerformReaderScroll(int focused, int scroller, bool forward, bool atOnce = false)
     {
         if (Tree.Find(scroller) is not { } element)
             return false;
         var before = _readerScroll;
         NoteReaderScroll(focused, scroller, forward); // before it scrolls: one that does not animate is there at once
-        if (Perform(scroller, element.ScrollAction(forward)))
-            return true;
+        var controller = (element.Source as ISkUiScrollHost)?.Scroller;
+        if (controller is not null)
+            controller.PagesAtOnce = atOnce;
+        try
+        {
+            if (Perform(scroller, element.ScrollAction(forward)))
+                return true;
+        }
+        finally
+        {
+            if (controller is not null)
+                controller.PagesAtOnce = false;
+        }
         _readerScroll = before;
         return false;
     }
@@ -564,28 +576,52 @@ internal static class SkUiSemantics
         if (RootOf(node) is not { } root || SkUiScrollController.GetContentBounds(root, node) is not { } nodeInRoot)
             return null;
         var inRoot = PartOf(nodeInRoot, part);
+        // Measured before anything scrolls: a scroll can hand the views of a carousel or a virtual list to other items.
+        var hosts = new List<(ISkUiScrollHost Host, Rect Bounds, Point Pulled)>();
         for (var host = ScrollHostAround(node); host is not null; host = ScrollHostAround(host))
+            if (SkUiScrollController.GetContentBounds(host, node, asPlaced: true) is { } nodeBounds)
+                hosts.Add((host, PartOf(nodeBounds, part), PulledBy(host.Scroller)));
+        var moved = Point.Zero; // how far the inner scrollers have moved the node
+        foreach (var (host, measured, pulled) in hosts)
         {
             var scroller = host.Scroller;
-            if (SkUiScrollController.GetContentBounds(host, node, asPlaced: true) is not { } nodeBounds)
-                continue;
-            var bounds = PartOf(nodeBounds, part);
+            var isOutermost = ScrollHostAround(host) is null;
             var from = new Point(scroller.X, scroller.Y);
-            if (scroller.Revealer?.Reveal(node, animated: ScrollHostAround(host) is null) is { } revealed)
+            if (scroller.Revealer?.Reveal(node, animated: isOutermost) is { } revealed)
             {
-                inRoot = inRoot.Offset(from.X - revealed.X, from.Y - revealed.Y);
+                moved = moved.Offset(from.X - revealed.X + pulled.X, from.Y - revealed.Y + pulled.Y);
                 continue;
             }
-            var target = scroller.GetOffsetFor(bounds, ScrollToPosition.MakeVisible);
-            var x = Math.Clamp(target.X, 0, scroller.MaxX);
-            var y = Math.Clamp(target.Y, 0, scroller.MaxY);
-            if (Math.Abs(x - scroller.X) < 0.5 && Math.Abs(y - scroller.Y) < 0.5)
+            var bounds = measured.Offset(moved.X, moved.Y);
+            var (x, y) = VisibleAt(bounds);
+            if (Math.Abs(x - from.X) < 0.5 && Math.Abs(y - from.Y) < 0.5)
                 continue;
-            // The node moves against the scroll; outer scrollers then measure it at its new place.
-            inRoot = inRoot.Offset(scroller.X - x, scroller.Y - y);
-            _ = scroller.ScrollToAsync(x, y, animated: ScrollHostAround(host) is null);
+            if (scroller.IsMotionRunning)
+            {
+                // The motion stops at the frame on screen, which can be ahead of the offset the UI has. A looping strip may go back to its
+                // middle there: the node's place in it moves by the same correction, or the target would be a whole round away.
+                var before = scroller.Travelled;
+                scroller.StopForNewScroll();
+                var travelled = scroller.Travelled;
+                var (correctedX, correctedY) = (scroller.X - from.X - (travelled.X - before.X), scroller.Y - from.Y - (travelled.Y - before.Y));
+                (x, y) = VisibleAt(bounds.Offset(correctedX, correctedY));
+                from = from.Offset(correctedX, correctedY);
+            }
+            // The node moves against the scroll, for the outer scrollers too; a pull past the edge ends with it.
+            moved = moved.Offset(from.X - x + pulled.X, from.Y - y + pulled.Y);
+            _ = scroller.ScrollToAsync(x, y, animated: isOutermost);
+
+            (double X, double Y) VisibleAt(Rect target)
+            {
+                var offset = scroller.GetOffsetFor(target, ScrollToPosition.MakeVisible);
+                return (Math.Clamp(offset.X, 0, scroller.MaxX), Math.Clamp(offset.Y, 0, scroller.MaxY));
+            }
         }
-        return inRoot;
+        return inRoot.Offset(moved.X, moved.Y);
+
+        // How far content pulled past an edge is drawn from its offset (a stretch only scales it).
+        static Point PulledBy(SkUiScrollController scroller) =>
+            scroller.EffectiveOverscroll == SkUiOverscrollMode.Bounce ? new Point(scroller.OverscrollX, scroller.OverscrollY) : Point.Zero;
     }
 
     /// <summary><paramref name="part"/> (in the node's coordinates) where the node is at <paramref name="node"/>; the node without one.</summary>
@@ -624,9 +660,11 @@ internal static class SkUiSemantics
     /// to: what is shown over a surface whose root is a scroller (<see cref="SkUiSheet.ShowAsync{TResult}(SkUiView, View, Action{SkUiSheet}?, CancellationToken)"/>,
     /// a dialog, a popup) stays where it is as the page scrolls, so scrolling to it would only move the page behind it.
     /// </summary>
-    internal static ISkUiScrollHost? ScrollHostAround(ISkUiRenderable node)
+    /// <param name="node">The node.</param>
+    /// <param name="asDrawn">Only a scroller that also clips the node: not one around the layout of an open sheet.</param>
+    internal static ISkUiScrollHost? ScrollHostAround(ISkUiRenderable node, bool asDrawn = false)
     {
-        for (var child = node; SkUiScrollController.PlacedParent(child) is { } parent; child = parent)
+        for (var child = node; (asDrawn ? child.RenderParent : SkUiScrollController.PlacedParent(child)) is { } parent; child = parent)
         {
             if (parent is not ISkUiScrollHost host)
                 continue;
@@ -638,7 +676,11 @@ internal static class SkUiSemantics
         return null;
     }
 
-    /// <summary>Scrolls a scroller one page (a screen reader's scroll action); returns whether it moved.</summary>
+    /// <summary>
+    /// Scrolls a scroller one page (a screen reader's scroll action); returns whether it moved. A page is most of what shows: of a list
+    /// that hangs over the edge of the page around it, a page of its full height would take what comes next past the part that shows, and a
+    /// reader that found it on the way would lose its place.
+    /// </summary>
     public static bool ScrollPage(SkUiScrollController scroller, bool forward)
     {
         if (scroller.Stepper is { } stepper)
@@ -646,7 +688,11 @@ internal static class SkUiSemantics
         var (dx, dy) = PageDelta(scroller, forward);
         if (!scroller.CanScroll(dx, dy))
             return false;
-        _ = scroller.ScrollToAsync(Math.Clamp(scroller.X + dx, 0, scroller.MaxX), Math.Clamp(scroller.Y + dy, 0, scroller.MaxY), animated: true);
+        if (dx != 0)
+            dx *= scroller.ShownPageLength(vertical: false) / scroller.PageLength(vertical: false);
+        if (dy != 0)
+            dy *= scroller.ShownPageLength(vertical: true) / scroller.PageLength(vertical: true);
+        _ = scroller.ScrollToAsync(Math.Clamp(scroller.X + dx, 0, scroller.MaxX), Math.Clamp(scroller.Y + dy, 0, scroller.MaxY), animated: !scroller.PagesAtOnce);
         return true;
     }
 
