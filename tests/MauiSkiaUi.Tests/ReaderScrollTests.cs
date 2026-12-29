@@ -589,4 +589,56 @@ public class ReaderScrollTests
             }
         Assert.True(centered > 0);
     }
+
+    /// <summary>
+    /// The UI is several frames late as the reader comes to a card: when the glide stops, the frame on screen is past it already, and its
+    /// view shows another item. The card asked for is still the one that is shown.
+    /// </summary>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void ACardRevealedByALateUiIsTheOneAskedFor(bool core, bool loop)
+    {
+        var isPast = false;
+        foreach (var ahead in new[] { 32, 64, 96, 120 })
+        {
+            var carousel = Make(core, loop, count: 40);
+            (carousel.Root.HeightRequest, carousel.Root.WidthRequest) = (72, 300);
+            var page = new SkUiScrollView
+            {
+                Content = new SkUiVerticalStackLayout { Children = { new SkUiBox { HeightRequest = 1000 }, carousel.Root, new SkUiBox { HeightRequest = 1000 } } }
+            };
+            var root = new SkUiContentView { Content = page };
+            using var surface = new SkUiTestSurface(root, 360, 600);
+            _time = 0;
+            surface.Frame(0);
+            var pageScroller = ((ISkUiScrollHost)page).Scroller;
+            pageScroller.SetOffset(0, 950);
+            Settle(surface);
+            var owner = new SkUiSemanticsOwner(root);
+            var scroller = carousel.Scroller;
+            _ = scroller.ScrollToAsync(scroller.X + 6 * 300, 0, animated: true);
+            while (scroller.Travelled.X is var travelled && owner.Tree.Flatten().All(static node => node.Label != "Card 1"))
+            {
+                surface.Frame(_time);
+                _time += 16;
+                Assert.True(_time < 5000, $"{travelled}");
+            }
+            using (var canvas = new SKCanvas(surface.Bitmap))
+                surface.Renderer.Render(canvas, surface.Bitmap.Info, TimeSpan.FromMilliseconds(_time - 16 + ahead));
+            var card = owner.Tree.Flatten().First(static node => node.Label == "Card 1");
+
+            var shown = SkUiSemantics.BringIntoView(card.Source!);
+
+            Settle(surface);
+            Assert.Equal("Card 1", Assert.Single(ElementOf(owner, scroller).Children).Label);
+            Assert.Equal(1, carousel.Position());
+            Assert.Equal(950, pageScroller.Y, 0.5);
+            Assert.Equal(new Rect(0, 50, 300, 72), new Rect(Math.Round(shown!.Value.X) - Math.Round(ElementOf(owner, scroller).Bounds.X), Math.Round(shown.Value.Y), 300, 72));
+            isPast |= owner.Tree.Find(card.Id) is null; // its view went to another item on the way
+        }
+        Assert.True(isPast);
+    }
 }

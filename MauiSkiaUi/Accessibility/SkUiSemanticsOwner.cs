@@ -576,35 +576,40 @@ internal static class SkUiSemantics
         if (RootOf(node) is not { } root || SkUiScrollController.GetContentBounds(root, node) is not { } nodeInRoot)
             return null;
         var inRoot = PartOf(nodeInRoot, part);
+        // Measured before anything scrolls: a scroll can hand the views of a carousel or a virtual list to other items.
+        var hosts = new List<(ISkUiScrollHost Host, Rect Bounds)>();
         for (var host = ScrollHostAround(node); host is not null; host = ScrollHostAround(host))
+            if (SkUiScrollController.GetContentBounds(host, node, asPlaced: true) is { } nodeBounds)
+                hosts.Add((host, PartOf(nodeBounds, part)));
+        var moved = Point.Zero; // how far the inner scrollers have moved the node
+        foreach (var (host, measured) in hosts)
         {
             var scroller = host.Scroller;
-            if (SkUiScrollController.GetContentBounds(host, node, asPlaced: true) is not { } nodeBounds)
-                continue;
-            var bounds = PartOf(nodeBounds, part);
+            var isOutermost = ScrollHostAround(host) is null;
             var from = new Point(scroller.X, scroller.Y);
-            if (scroller.Revealer?.Reveal(node, animated: ScrollHostAround(host) is null) is { } revealed)
+            if (scroller.Revealer?.Reveal(node, animated: isOutermost) is { } revealed)
             {
-                inRoot = inRoot.Offset(from.X - revealed.X, from.Y - revealed.Y);
+                moved = moved.Offset(from.X - revealed.X, from.Y - revealed.Y);
                 continue;
             }
+            var bounds = measured.Offset(moved.X, moved.Y);
             var (x, y) = VisibleAt(bounds);
             if (Math.Abs(x - from.X) < 0.5 && Math.Abs(y - from.Y) < 0.5)
                 continue;
             if (scroller.IsMotionRunning)
             {
                 // The motion stops at the frame on screen, which can be ahead of the offset the UI has. A looping strip may go back to its
-                // middle there: the node is somewhere else in it then, and at the old target its views would show other items.
-                var travelled = scroller.Travelled;
+                // middle there: the node's place in it moves by the same correction, or the target would be a whole round away.
+                var before = scroller.Travelled;
                 scroller.StopForNewScroll();
-                if (SkUiScrollController.GetContentBounds(host, node, asPlaced: true) is not { } stoppedBounds)
-                    continue;
-                (x, y) = VisibleAt(PartOf(stoppedBounds, part));
-                from = new Point(scroller.X + travelled.X - scroller.Travelled.X, scroller.Y + travelled.Y - scroller.Travelled.Y);
+                var travelled = scroller.Travelled;
+                var (correctedX, correctedY) = (scroller.X - from.X - (travelled.X - before.X), scroller.Y - from.Y - (travelled.Y - before.Y));
+                (x, y) = VisibleAt(bounds.Offset(correctedX, correctedY));
+                from = from.Offset(correctedX, correctedY);
             }
-            // The node moves against the scroll; outer scrollers then measure it at its new place.
-            inRoot = inRoot.Offset(from.X - x, from.Y - y);
-            _ = scroller.ScrollToAsync(x, y, animated: ScrollHostAround(host) is null);
+            // The node moves against the scroll, for the outer scrollers too.
+            moved = moved.Offset(from.X - x, from.Y - y);
+            _ = scroller.ScrollToAsync(x, y, animated: isOutermost);
 
             (double X, double Y) VisibleAt(Rect target)
             {
@@ -612,7 +617,7 @@ internal static class SkUiSemantics
                 return (Math.Clamp(offset.X, 0, scroller.MaxX), Math.Clamp(offset.Y, 0, scroller.MaxY));
             }
         }
-        return inRoot;
+        return inRoot.Offset(moved.X, moved.Y);
     }
 
     /// <summary><paramref name="part"/> (in the node's coordinates) where the node is at <paramref name="node"/>; the node without one.</summary>
