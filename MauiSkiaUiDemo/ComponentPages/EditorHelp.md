@@ -739,6 +739,34 @@ Sets the app's theme. The icons below use `AppThemeBinding` on `Color`, so they 
 
 `Color="{AppThemeBinding Light=Black, Dark=White}"` on a tile whose background follows the theme too.
 
+## ChartDemoPage.Kind
+
+How the three series are drawn: `SkUiChartSeries.Kind`. Bars stand side by side, stacked bars on each other; an area is filled down to zero. A chart can mix the kinds.
+
+## ChartDemoPage.ShowsMarkers
+
+`SkUiChartSeries.ShowsMarkers`: a dot at each point of a line. Left out while there are more points than the plot has room for (see "10,000 days").
+
+## ChartDemoPage.IsSmooth
+
+`SkUiChartSeries.IsSmooth`: a curved line. It never goes above or below two neighboring points, so it shows no value that is not there.
+
+## ChartDemoPage.XAxis.Kind
+
+`SkUiChartAxis.Kind` of the x axis. `DateTime` puts each month at its place in time; `Category` shows a name per month, all equally wide.
+
+## ChartDemoPage.ShowsLegend
+
+`SkUiChart.ShowsLegend`: the names of the series beside their colors. Off by default; show it with two or more series.
+
+## ChartDemoPage.LegendPlacement
+
+`SkUiChart.LegendPlacement`: above, below, before or after the plot. `Start` and `End` change sides in right-to-left layouts.
+
+## ChartDemoPage.10,000 days
+
+Each series gets 10,000 points. A line keeps the lowest and highest one per DIP of its width, so it looks the same and costs little to draw.
+
 ## MarkdownDemoPage.Text
 
 The Markdown the view shows. Edit it to try any part: only the blocks that changed are built again, and anything the view cannot build shows as plain text with a `Warning`.

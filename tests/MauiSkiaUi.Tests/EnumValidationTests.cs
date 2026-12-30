@@ -20,6 +20,7 @@ public class EnumValidationTests
     [
         typeof(SkUiView).Assembly,
         typeof(Markdown.SkUiMarkdownView).Assembly,
+        typeof(Charts.SkUiChart).Assembly,
         typeof(MauiSkiaUi.CommunityToolkit.SkUiDockLayout).Assembly,
         typeof(Markdown.Math.SkUiMarkdownMath).Assembly,
     ];

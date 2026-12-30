@@ -1,0 +1,69 @@
+using MauiSkiaUi;
+using MauiSkiaUi.Charts;
+
+namespace MauiSkiaUiDemo;
+
+/// <summary>The kinds of series of <see cref="SkUiChart"/>, its axes and legend, and a line of 10,000 points.</summary>
+public sealed class ChartDemoPage : ComponentDemoPage
+{
+    private const int LongCount = 10_000;
+    private static readonly string[] Regions = ["North", "South", "East"];
+
+    private readonly SkUiChart _chart;
+    private readonly Random _random = new(23);
+    private bool _isLong;
+
+    private sealed record Month(DateTime Day, double[] Orders);
+
+    public ChartDemoPage() : base(nameof(SkUiChart), new SkUiChart(), widthRange: (160, 720, 360), heightRange: (120, 600, 280))
+    {
+        _chart = (SkUiChart)SkiaControl;
+        _chart.SetShowsLegend(true);
+        _chart.XAxis.SetKind(SkUiChartAxisKind.DateTime);
+        _chart.YAxis.SetTitle("Orders per day");
+        for (var region = 0; region < Regions.Length; region++)
+        {
+            var index = region;
+            _chart.AddSeries(new SkUiChartSeries().SetName(Regions[region])
+                .SetXValue(item => ((Month)item).Day.Ticks).SetXText(item => ((Month)item).Day.ToString("MMM"))
+                .SetYValue(item => ((Month)item).Orders[index]));
+        }
+        ShowNewValues();
+
+        Choice(nameof(SkUiChartSeries.Kind), Enum.GetNames<SkUiChartSeriesKind>(), nameof(SkUiChartSeriesKind.Line),
+            value => ForEachSeries(series => series.Kind = Enum.Parse<SkUiChartSeriesKind>(value)), () => _chart.Series[0].Kind.ToString());
+        Toggle(nameof(SkUiChartSeries.ShowsMarkers), false, value => ForEachSeries(series => series.ShowsMarkers = value), () => _chart.Series[0].ShowsMarkers);
+        Toggle(nameof(SkUiChartSeries.IsSmooth), false, value => ForEachSeries(series => series.IsSmooth = value), () => _chart.Series[0].IsSmooth);
+        Choice("XAxis.Kind", [nameof(SkUiChartAxisKind.DateTime), nameof(SkUiChartAxisKind.Category)], nameof(SkUiChartAxisKind.DateTime),
+            value => _chart.XAxis.Kind = Enum.Parse<SkUiChartAxisKind>(value), () => _chart.XAxis.Kind.ToString());
+        Toggle(nameof(SkUiChart.ShowsLegend), true, value => _chart.ShowsLegend = value, () => _chart.ShowsLegend);
+        Choice(nameof(SkUiChart.LegendPlacement), Enum.GetNames<SkUiChartLegendPlacement>(), nameof(SkUiChartLegendPlacement.Bottom),
+            value => _chart.LegendPlacement = Enum.Parse<SkUiChartLegendPlacement>(value), () => _chart.LegendPlacement.ToString());
+        Toggle("10,000 days", false, value =>
+        {
+            _isLong = value;
+            ShowNewValues();
+        }, () => _isLong);
+        ActionButton("New values", ShowNewValues);
+    }
+
+    private void ForEachSeries(Action<SkUiChartSeries> change)
+    {
+        foreach (var series in _chart.Series)
+            change(series);
+    }
+
+    private void ShowNewValues()
+    {
+        var items = new Month[_isLong ? LongCount : 8];
+        var orders = new double[] { 620, 410, 240 };
+        var start = _isLong ? new DateTime(1999, 1, 1) : new DateTime(2026, 1, 1);
+        for (var index = 0; index < items.Length; index++)
+        {
+            for (var region = 0; region < orders.Length; region++)
+                orders[region] = Math.Max(0, orders[region] + (_random.NextDouble() - 0.5) * (_isLong ? 20 : 260));
+            items[index] = new Month(_isLong ? start.AddDays(index) : start.AddMonths(index), [.. orders]);
+        }
+        ForEachSeries(series => series.ItemsSource = items);
+    }
+}

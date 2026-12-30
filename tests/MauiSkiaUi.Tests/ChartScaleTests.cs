@@ -144,6 +144,8 @@ public class ChartScaleTests
         Assert.Equal(["00:00", "00:15", "00:30", "00:45", "01:00"], Labels(Dates(day.AddHours(24), day.AddHours(25), format: "HH:mm")));
         Assert.Equal(["Jan", "Feb", "Mar", "Apr", "May"], Labels(Dates(new DateTime(2026, 1, 1), new DateTime(2026, 5, 20))));
         Assert.Equal(["Oct 2025", "Jan 2026", "Apr 2026", "Jul 2026"], Labels(Dates(new DateTime(2025, 9, 10), new DateTime(2026, 9, 1), 5)));
+        // Room beside the first bar reaches into the year before, but no label does.
+        Assert.Equal(["Jan", "Feb", "Mar", "Apr", "May"], Labels(Dates(new DateTime(2025, 12, 17), new DateTime(2026, 5, 20))));
         Assert.Equal(["2000", "2005", "2010", "2015", "2020", "2025"], Labels(Dates(new DateTime(1999, 6, 1), new DateTime(2026, 6, 1))));
 
         // The ends stay at the data.

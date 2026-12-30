@@ -16,6 +16,7 @@ public static class Scenarios
         new CoreLabels(),
         new MarkdownDocument(),
         new MarkdownAppend(),
+        new CoreChart10K(),
         new SkUiLabels(),
         new CoreButtons(),
         new SkUiButtons(),

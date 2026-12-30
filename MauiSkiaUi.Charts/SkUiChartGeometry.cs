@@ -59,26 +59,34 @@ internal static class SkUiChartGeometry
     /// The width of one x position on the axis, as a part of it (0 to 1): the smallest distance between two different x values of
     /// the bars. The whole axis with one of them.
     /// </summary>
-    public static double Band(IEnumerable<double> xs, SkUiChartScale xAxis)
+    public static double Band(IEnumerable<double> xs, SkUiChartScale xAxis) => Band(Spacing(xs), xAxis);
+
+    /// <summary><see cref="Band(IEnumerable{double}, SkUiChartScale)"/> with the <see cref="Spacing"/> known.</summary>
+    public static double Band(double spacing, SkUiChartScale xAxis) => Math.Min(1, spacing / (xAxis.Maximum - xAxis.Minimum));
+
+    /// <summary>The smallest distance between two different x values; infinite with fewer than two.</summary>
+    public static double Spacing(IEnumerable<double> xs)
     {
         var sorted = xs.Where(double.IsFinite).Order().ToArray();
-        var band = double.PositiveInfinity;
+        var spacing = double.PositiveInfinity;
         for (var index = 1; index < sorted.Length; index++)
             if (sorted[index] > sorted[index - 1])
-                band = Math.Min(band, xAxis.Fraction(sorted[index]) - xAxis.Fraction(sorted[index - 1]));
-        return Math.Min(1, band);
+                spacing = Math.Min(spacing, sorted[index] - sorted[index - 1]);
+        return spacing;
     }
 
     /// <summary>
     /// The rectangle of a bar. Bars at the same x share <paramref name="band"/> of the axis: this one is <paramref name="slot"/> of
     /// <paramref name="slots"/> side by side, with <paramref name="gap"/> (0 to 1) of the band free between two positions. A bar is
-    /// at least <paramref name="minimumWidth"/> wide, so many of them stay visible. <c>null</c> for a gap in the data.
+    /// at least <paramref name="minimumWidth"/> wide, so many of them stay visible, and at most <paramref name="maximumWidth"/>: the bars of
+    /// a position stay together then. <c>null</c> for a gap in the data.
     /// </summary>
-    public static SKRect? Bar(double x, SkUiChartSpan span, double band, int slot, int slots, double gap, float minimumWidth, SkUiChartScale xAxis, SkUiChartScale yAxis, SKSize plot)
+    public static SKRect? Bar(double x, SkUiChartSpan span, double band, int slot, int slots, double gap, float minimumWidth, SkUiChartScale xAxis, SkUiChartScale yAxis, SKSize plot,
+        double maximumWidth = double.PositiveInfinity)
     {
         if (span.IsEmpty || !double.IsFinite(x))
             return null;
-        var group = band * (1 - gap) * plot.Width;
+        var group = Math.Min(band * (1 - gap) * plot.Width, maximumWidth * slots);
         var width = group / slots;
         var center = Near(xAxis.Fraction(x)) * plot.Width - group / 2 + (slot + 0.5) * width;
         width = Math.Max(width, minimumWidth);

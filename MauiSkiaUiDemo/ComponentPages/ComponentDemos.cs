@@ -34,6 +34,8 @@ public static class ComponentDemos
             () => new VectorIconsDemoPage(), Key: "SkUiVectorIcons", Scenario: "SVG icons at runtime"),
         new(typeof(MauiSkiaUi.Markdown.SkUiMarkdownView), typeof(MarkdownDemoPage), ComponentDemo.SkUiOnlyCounterpart, ComponentCategory.BasicControls, () => new MarkdownDemoPage(),
             ChangedIn: "1.22", Changes: "Links for screen readers (C3): each link in a text is an element of its own, to find and activate. Links by keyboard: Tab reaches each link, with a ring around it, and Enter opens it."),
+        new(typeof(MauiSkiaUi.Charts.SkUiChart), typeof(ChartDemoPage), ComponentDemo.SkUiOnlyCounterpart, ComponentCategory.BasicControls, () => new ChartDemoPage(),
+            ChangedIn: "1.23", Changes: "New package SkiaUi.Maui.Charts (preview): line, area, bar and stacked bar series with axes and a legend."),
         new(typeof(SkUiImageButton), typeof(ImageButtonDemoPage), nameof(ImageButton), ComponentCategory.BasicControls, () => new ImageButtonDemoPage(),
             ChangedIn: "1.22", Changes: "PressEffectColor (B8): the ripple or press tint over the image in a color of your own."),
         new(typeof(SkUiBox), typeof(GestureRecognizersDemoPage), nameof(BoxView), ComponentCategory.BasicControls, () => new GestureRecognizersDemoPage(),

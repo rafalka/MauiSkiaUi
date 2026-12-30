@@ -3,6 +3,7 @@ using CommunityToolkit.Maui.Core;
 using MauiSkiaUi;
 using MauiSkiaUi.CommunityToolkit;
 using MauiSkiaUi.Core;
+using MauiSkiaUi.Charts;
 using MauiSkiaUi.Markdown;
 using Microsoft.Maui.Controls.Shapes;
 using Microsoft.Maui.Layouts;
@@ -171,6 +172,7 @@ public sealed class ControlsGalleryPage : ContentPage
         },
         _ when type == typeof(SkUiButton) => new SkUiButton { Text = "Button" },
         _ when type == typeof(SkUiImage) => new SkUiImage { Source = DemoAssets.DotnetBotImage, WidthRequest = 96, HeightRequest = 60 },
+        _ when type == typeof(SkUiChart) => new SkUiChart { HeightRequest = 140 }.AddSeries(new SkUiChartSeries { Kind = SkUiChartSeriesKind.Bar, ItemsSource = new double[] { 12, 18, 7, 15, 21 } }),
         _ when type == typeof(SkUiMarkdownView) => new SkUiMarkdownView { Text = "**Markdown** with *emphasis*, `code` and a [link](https://dotnet.microsoft.com)." },
         _ when type == typeof(SkUiImageButton) => new SkUiImageButton
         {

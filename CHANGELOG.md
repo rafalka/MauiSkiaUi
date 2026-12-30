@@ -15,6 +15,7 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 
 ### New features
 
+- **Charts (preview):** a new package, `SkiaUi.Maui.Charts`, with `SkUiChart` and `SkUiCoreChart`: line, area, bar and stacked bar series with number, date or category axes and a legend. Data comes from `ItemsSource` with functions or bindings, and 10,000 points a line are fine. Its API can still change in 1.24.
 - **DevFlow package:** the DevFlow extension `dev.skiaui`, which lets [.NET MAUI DevFlow](https://github.com/dotnet/maui-labs) and AI agents list, tap and drag drawn controls, is a package, `SkiaUi.Maui.DevFlow`: reference it in Debug and call `builder.AddMauiDevFlowAgent(options => options.AddSkiaUi())`. It replaces the file apps copied, which can be deleted; the tools are the same. Its version is the version of the DevFlow agent it is built against, and it is released on its own ([DevFlow.md](docs/DevFlow.md#setup)).
 
 ## 1.22.0

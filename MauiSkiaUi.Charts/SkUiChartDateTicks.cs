@@ -103,13 +103,20 @@ internal static class SkUiChartDateTicks
     private static SkUiChartTick[] Months(DateTime from, DateTime to, int step, string? format, CultureInfo culture)
     {
         var calendar = culture.DateTimeFormat.Calendar;
-        var severalYears = calendar.GetYear(from) != calendar.GetYear(to);
-        var pattern = format ?? (severalYears ? "MMM yyyy" : "MMM");
-        var ticks = new List<SkUiChartTick>();
-        for (var year = calendar.GetYear(from); year <= calendar.GetYear(to); year++)
-            for (var month = 1; month <= MonthsIn(calendar, year); month += step)
-                Add(ticks, calendar, year, month, from, to, pattern, culture);
-        return ticks.ToArray();
+        var ticks = MonthsAs(format ?? "MMM");
+        // The years of the labels count, not those of the range: the room beside a bar in January starts in December.
+        return format is null && ticks.Count > 0 && YearOf(ticks[0]) != YearOf(ticks[^1]) ? MonthsAs("MMM yyyy").ToArray() : ticks.ToArray();
+
+        int YearOf(SkUiChartTick tick) => calendar.GetYear(new DateTime((long)tick.Value));
+
+        List<SkUiChartTick> MonthsAs(string pattern)
+        {
+            var ticks = new List<SkUiChartTick>();
+            for (var year = calendar.GetYear(from); year <= calendar.GetYear(to); year++)
+                for (var month = 1; month <= MonthsIn(calendar, year); month += step)
+                    Add(ticks, calendar, year, month, from, to, pattern, culture);
+            return ticks;
+        }
     }
 
     private static SkUiChartTick[] Years(DateTime from, DateTime to, int step, string? format, CultureInfo culture)

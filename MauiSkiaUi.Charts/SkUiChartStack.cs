@@ -1,7 +1,10 @@
 namespace MauiSkiaUi.Charts;
 
 /// <summary>Where a bar starts and ends, in values: a stacked bar starts where the one under it ends.</summary>
-internal readonly record struct SkUiChartSpan(double From, double To)
+/// <param name="From">The end at zero, or at the bar under it.</param>
+/// <param name="To">The other end.</param>
+/// <param name="IsEnd">Whether no other bar is on this end.</param>
+internal readonly record struct SkUiChartSpan(double From, double To, bool IsEnd = false)
 {
     /// <summary>No bar: a gap in the data.</summary>
     public static readonly SkUiChartSpan None = new(double.NaN, double.NaN);
@@ -40,5 +43,19 @@ internal sealed class SkUiChartStack
             Range = Range.Include(to);
         }
         return spans;
+    }
+
+    /// <summary>Once every series is on the stack: marks the bars that are its ends.</summary>
+    public void MarkEnds(ReadOnlySpan<double> xs, Span<SkUiChartSpan> spans)
+    {
+        for (var index = 0; index < spans.Length; index++)
+        {
+            var span = spans[index];
+            if (span.IsEmpty)
+                continue;
+            var (up, down) = _totals[xs[index]];
+            // Exact: the total is the last bar's own end.
+            spans[index] = span with { IsEnd = span.To == (span.To < span.From ? down : up) };
+        }
     }
 }
