@@ -3,10 +3,11 @@ using MauiSkiaUi.Charts;
 
 namespace MauiSkiaUiDemo;
 
-/// <summary>The kinds of series of <see cref="SkUiChart"/>, its axes, legend and tooltip, the point the user chose, and a line of 10,000 points.</summary>
+/// <summary>The kinds of series of <see cref="SkUiChart"/>, its axes, legend, tooltip and goal line, a color per point, the point the user chose, and a line of 10,000 points.</summary>
 public sealed class ChartDemoPage : ComponentDemoPage
 {
     private const int LongCount = 10_000;
+    private const double Goal = 500;
     private static readonly string[] Regions = ["North", "South", "East"];
 
     private readonly SkUiChart _chart;
@@ -36,6 +37,18 @@ public sealed class ChartDemoPage : ComponentDemoPage
         Toggle(nameof(SkUiChartSeries.IsSmooth), false, value => ForEachSeries(series => series.IsSmooth = value), () => _chart.Series[0].IsSmooth);
         Choice("XAxis.Kind", [nameof(SkUiChartAxisKind.DateTime), nameof(SkUiChartAxisKind.Category)], nameof(SkUiChartAxisKind.DateTime),
             value => _chart.XAxis.Kind = Enum.Parse<SkUiChartAxisKind>(value), () => _chart.XAxis.Kind.ToString());
+        Number("XAxis.LabelAngle", -90, 90, 0, value => _chart.XAxis.LabelAngle = value, () => _chart.XAxis.LabelAngle);
+        Choice("YAxis.Step", ["Fitting", "100", "250"], "Fitting", value => _chart.YAxis.Step = value == "Fitting" ? null : double.Parse(value, System.Globalization.CultureInfo.InvariantCulture),
+            () => _chart.YAxis.Step?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "Fitting");
+        var goal = new SkUiChartReferenceLine().SetPosition(Goal).SetText("Goal").SetStrokeDashArray([4, 3]);
+        Toggle("Goal line", false, value =>
+        {
+            _chart.YAxis.Lines.Clear();
+            if (value)
+                _chart.YAxis.AddLine(goal);
+        }, () => _chart.YAxis.Lines.Count > 0);
+        Toggle(nameof(SkUiChartSeries.PointColor), false,
+            value => _chart.Series[0].PointColor = value ? static item => ((Month)item).Orders[0] < Goal ? Colors.IndianRed : Colors.SeaGreen : null, () => _chart.Series[0].PointColor is not null);
         Toggle(nameof(SkUiChart.ShowsLegend), true, value => _chart.ShowsLegend = value, () => _chart.ShowsLegend);
         Choice(nameof(SkUiChart.LegendPlacement), Enum.GetNames<SkUiChartLegendPlacement>(), nameof(SkUiChartLegendPlacement.Bottom),
             value => _chart.LegendPlacement = Enum.Parse<SkUiChartLegendPlacement>(value), () => _chart.LegendPlacement.ToString());
@@ -62,7 +75,7 @@ public sealed class ChartDemoPage : ComponentDemoPage
 
     private void ShowSelection() => Feedback(_chart.SelectedPoint is { } point && point.GetItem() is Month month
         ? $"{point.Series.Name}, {month.Day:d}: {month.Orders[_chart.Series.IndexOf(point.Series)]:N0}"
-        : "Tap or drag along the plot to choose a point");
+        : "Tap a point, or touch and hold, then drag");
 
     private void ShowNewValues()
     {

@@ -218,7 +218,7 @@ public class ChartTests : IDisposable
         Arrange(chart, width, height);
 
         var frames = VisibleLabels(chart).Select(label => (label.Text, label.Frame)).ToArray();
-        Assert.True(frames.Length >= (width > 120 ? 3 : 2), string.Join(" | ", frames));
+        Assert.True(frames.Count(frame => frame.Frame.Width > 0) >= (width > 120 ? 3 : 2), string.Join(" | ", frames));
         for (var index = 0; index < frames.Length; index++)
         {
             var frame = frames[index].Frame;

@@ -346,6 +346,7 @@ public partial class TwinParityTests
     [
         ("Used by the charts of both layers", [
             nameof(Charts.SkUiChartAxis),
+            nameof(Charts.SkUiChartReferenceLine),
             nameof(Charts.SkUiChartSeries),
         ]),
         ("Collections: Core has the virtual stack (SkUiCoreVirtualStackLayout, inside an SkUiCoreScrollView) and the carousel, not the collection view, its scroll view or its row gestures; FR-C1 keeps Core small", [

@@ -436,6 +436,8 @@ public static class LeakScenarios
         private static readonly Charts.SkUiChartStyle Style = Charts.SkUiChartStyle.Default with { LabelFontSize = 11 };
         private Charts.SkUiChart? _chart;
         private Charts.SkUiCoreChart? _core;
+        // The app keeps a line, as a view model may; its axis and chart go.
+        private static readonly Charts.SkUiChartReferenceLine Goal = new Charts.SkUiChartReferenceLine().SetText("Goal").SetPosition(6d);
         private Charts.SkUiSparkline? _sparkline;
         private int _chosen;
 
@@ -449,12 +451,16 @@ public static class LeakScenarios
             _chart = new Charts.SkUiChart { ChartStyle = Style, HeightRequest = 160 }.SetShowsLegend(true)
                 .AddSeries(context.Track(Series(Charts.SkUiChartSeriesKind.Bar))).AddSeries(context.Track(Series(Charts.SkUiChartSeriesKind.Line)));
             _chart.PointSelected += (_, _) => _chosen++;
+            (Goal.Parent as Charts.SkUiChartAxis)?.Lines.Remove(Goal); // the last page's
+            context.Track(_chart.YAxis).AddLine(Goal);
+            _chart.XAxis.SetLabelAngle(-60).AddLine(new Charts.SkUiChartReferenceLine().SetText("Now").SetPosition(1d).SetStrokeDashArray([2, 2]));
             _core = new Charts.SkUiCoreChart().SetChartStyle(Style).AddSeries(context.Track(Series(Charts.SkUiChartSeriesKind.Area))).AddSeries(Series(Charts.SkUiChartSeriesKind.StackedBar));
             _core.SetHeight(160);
             _sparkline = new Charts.SkUiSparkline().SetValues(Values).SetShowsLastPoint(true);
             return new SkUiVerticalStackLayout
             {
-                Children = { _chart, new SkUiCoreHost().SetContent(_core), _sparkline, new SkUiCoreHost().SetContent(new Charts.SkUiCoreSparkline().SetValues(Values).SetKind(Charts.SkUiSparklineKind.Bar)) }
+                Children = { _chart, new SkUiCoreHost().SetContent(_core), _sparkline, new SkUiCoreHost().SetContent(new Charts.SkUiCoreSparkline().SetValues(Values).SetKind(Charts.SkUiSparklineKind.Bar)),
+                    new Charts.SkUiDonutChart { ItemsSource = Values, ChartStyle = Style }, new SkUiCoreHost().SetContent(new Charts.SkUiCoreDonutChart().SetItemsSource(Values).SetChartStyle(Style)) }
             };
         }
 

@@ -755,6 +755,22 @@ How the three series are drawn: `SkUiChartSeries.Kind`. Bars stand side by side,
 
 `SkUiChartAxis.Kind` of the x axis. `DateTime` puts each month at its place in time; `Category` shows a name per month, all equally wide.
 
+## ChartDemoPage.XAxis.LabelAngle
+
+`SkUiChartAxis.LabelAngle`: how far the labels of the x axis are turned when they do not all fit beside each other. At 0 they stay level and some are left out. Make the chart narrow, or set XAxis.Kind to `Category`, to see it.
+
+## ChartDemoPage.YAxis.Step
+
+`SkUiChartAxis.Step`: the distance between two labels. "Fitting" (`null`) takes a round one that suits the height. Where there is no room for every step, every second or third one is shown.
+
+## ChartDemoPage.Goal line
+
+A `SkUiChartReferenceLine` in the y axis's `Lines`, at 500, dashed and with a text. The axis makes room for it. A line in the x axis's `Lines` is upright.
+
+## ChartDemoPage.PointColor
+
+`SkUiChartSeries.PointColor`: a color per item, here for the series North, green from 500 on and red below. Set Kind to `Bar`, or turn on ShowsMarkers: a line itself keeps the color of its series.
+
 ## ChartDemoPage.ShowsLegend
 
 `SkUiChart.ShowsLegend`: the names of the series beside their colors. Off by default; show it with two or more series.
@@ -769,7 +785,23 @@ Each series gets 10,000 points. A line keeps the lowest and highest one per DIP 
 
 ## ChartDemoPage.IsTooltipEnabled
 
-`SkUiChart.IsTooltipEnabled`: the values at a point in a box beside it. Move a mouse over the chart, or choose a point: tap it, drag along the plot, or press Tab and the arrow keys. `SelectedPoint` has it (shown under the chart), bindable both ways; another tap on the point clears it.
+`SkUiChart.IsTooltipEnabled`: the values at a point in a box beside it. Move a mouse over the chart, or choose a point: tap it, touch and hold and then drag, or press Tab and the arrow keys. `SelectedPoint` has it (shown under the chart), bindable both ways; another tap on the point clears it.
+
+## DonutChartDemoPage.InnerRadius
+
+`SkUiDonutChart.InnerRadius`: the hole as a part of the radius; 0 is a pie.
+
+## DonutChartDemoPage.StartAngle
+
+`SkUiDonutChart.StartAngle`: where the first slice starts, clockwise from 3 o'clock. -90 is the top.
+
+## DonutChartDemoPage.SliceColor
+
+`SkUiDonutChart.SliceColor`: a color per item. Without one the slices have the series colors of the chart style.
+
+## DonutChartDemoPage.No values
+
+All values are 0: a faint ring stays, so the place does not look broken.
 
 ## SparklineDemoPage.Kind
 

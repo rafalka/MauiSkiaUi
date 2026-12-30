@@ -82,7 +82,7 @@ Good first candidates:
 - screens that are slow to open, or where adding views to the page shows up in traces;
 - repeated rows inside a `ScrollView`, and `CollectionView` lists (also grouped, grids, horizontal, with multiple selection): `SkUiCollectionView`, or `SkUiVirtualScrollView` for plain lists (see [Lists](#lists-collectionview)).
 
-Leave for later: screens built around third-party controls (data grids, special charts) that would have to sit on top of the drawn surface. Calendars convert to `SkUiCalendar` (SkiaUi 1.13, [below](#calendars)), line, area and bar charts to `SkUiChart` (1.23, [below](#charts)).
+Leave for later: screens built around third-party controls (data grids, special charts) that would have to sit on top of the drawn surface. Calendars convert to `SkUiCalendar` (SkiaUi 1.13, [below](#calendars)), line, area and bar charts to `SkUiChart`, donuts to `SkUiDonutChart` (1.23, [below](#charts)).
 
 ## Setup
 
@@ -621,7 +621,7 @@ Keep an icon as it is when it works: `FontImageSource` and `MauiImage` work on d
 | Drag and drop, context flyouts | Not planned | Keep native |
 | `ListView`, `TableView`, cells, `Frame` | Obsolete in MAUI; not planned | `SkUiCollectionView` (or `SkUiVirtualScrollView` for plain lists), `SkUiBorder` |
 | Shell, pages, navigation | Out of scope | Stay MAUI |
-| Third-party controls (data grids, signature pads, charts beyond lines, areas and bars) | Native | Host in `SkUiMauiContentView`, or keep them outside the surface; calendars → [`SkUiCalendar`](#calendars); line, area and (vertical) bar charts and sparklines → [`SkUiChart`, `SkUiSparkline`](#charts) |
+| Third-party controls (data grids, signature pads, charts beyond lines, areas, bars and donuts) | Native | Host in `SkUiMauiContentView`, or keep them outside the surface; calendars → [`SkUiCalendar`](#calendars); line, area and (vertical) bar charts, donuts and sparklines → [`SkUiChart`, `SkUiDonutChart`, `SkUiSparkline`](#charts) |
 
 ## Calendars
 
@@ -642,16 +642,18 @@ MAUI has no calendar; apps use a component library's. `SkUiCalendar` ([SkUiCalen
 
 ## Charts
 
-MAUI has no chart; apps use a component library's. The package `SkiaUi.Maui.Charts` (SkiaUi 1.23, a preview whose names can change in 1.24) has [`SkUiChart`](controls/SkUiChart.md) and [`SkUiSparkline`](controls/SkUiSparkline.md), and their Core twins. The names are SkiaUi's own:
+MAUI has no chart; apps use a component library's. The package `SkiaUi.Maui.Charts` (SkiaUi 1.23, a preview whose names can change in 1.24) has [`SkUiChart`](controls/SkUiChart.md), [`SkUiDonutChart`](controls/SkUiDonutChart.md) and [`SkUiSparkline`](controls/SkUiSparkline.md), and their Core twins. The names are SkiaUi's own:
 
 - Line, spline, area, column and stacked column series → one `SkUiChartSeries` with a `Kind` (`Line`, `Area`, `Bar`, `StackedBar`); spline → `IsSmooth`; markers → `ShowsMarkers`. The series go directly into the chart.
 - The items and the paths or mappers of x and y → `ItemsSource` with `XBinding` / `YBinding`, or the functions `XValue`, `YValue` and `XText`. A list of numbers needs none of them.
-- Category, date and numeric axes → `XAxis` with `Kind`; title, label format, minimum, maximum, grid lines → `Title`, `LabelFormat`, `Minimum`, `Maximum`, `ShowsGridLines`. Ticks are chosen for the space; there is no interval to set.
-- Legend → `ShowsLegend`, `LegendPlacement`; the palette, fonts and widths → `ChartStyle`; one series's color → `Color`.
-- Tooltip, trackball or crosshair → `IsTooltipEnabled` (the values of all series at an x; no template); a selected point and its event → `SelectedPoint` (two-way) and `PointSelected`.
+- Category, date and numeric axes → `XAxis` with `Kind`; title, label format, minimum, maximum, grid lines → `Title`, `LabelFormat`, `Minimum`, `Maximum`, `ShowsGridLines`. Ticks are chosen for the space, or by an interval → `Step`; a label formatter or label event → `LabelText`; edge labels always shown → `ShowsEndLabels`; a label rotation → `LabelAngle`, used only when the labels do not all fit.
+- Strip lines, plot bands without a width and line annotations → `SkUiChartReferenceLine` in the axis's `Lines`. A filled band is not available.
+- Legend → `ShowsLegend`, `LegendPlacement`; the palette, fonts and widths → `ChartStyle`; one series's color → `Color`; a color per point (a palette over the points, a color mapping) → `PointColor` / `PointColorBinding`.
+- Tooltip, trackball or crosshair → `IsTooltipEnabled` (the values of all series at an x; no template); a selected point and its event → `SelectedPoint` (two-way) and `PointSelected`. A drag chooses only after a touch and hold.
 - An animation when values change → built in (`SkUiChartStyle.TransitionDuration`).
 - A spark chart in a list's row → `SkUiSparkline` with `Values`, `Kind` (`Line`, `Area`, `Bar`) and `ShowsLastPoint`.
-- Horizontal bars, pie, donut, radar, financial and gauge charts, a second y axis, labels on points, zooming and panning → not available: keep that chart native in `SkUiMauiContentView`. A few parts of one whole can also be a [`SkUiStackedBar`](controls/SkUiStackedBar.md).
+- A donut or pie → `SkUiDonutChart` with `ValueBinding`, `NameBinding` and `ColorBinding` (or functions) and `InnerRadius` (0: a pie). Without labels, legend or an exploded slice.
+- Horizontal bars, radar, financial and gauge charts, a second y axis, labels on points, zooming and panning → not available: keep that chart native in `SkUiMauiContentView`. A few parts of one whole can also be a [`SkUiStackedBar`](controls/SkUiStackedBar.md).
 
 ## Platform-specifics
 

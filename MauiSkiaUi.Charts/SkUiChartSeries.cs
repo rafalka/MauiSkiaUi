@@ -99,6 +99,15 @@ public class SkUiChartSeries : Element
     /// <summary>The binding that gives an item's y, e.g. <c>{Binding Sales}</c>.</summary>
     public BindingBase? YBinding { get; set => SetReader(ref field, value); }
 
+    /// <summary>
+    /// Reads the color of an item's point; where it gives <c>null</c>, and without it, <see cref="PointColorBinding"/> does, else the point has the
+    /// series's color. It is the color of a bar, of a line's marker, and in the tooltip; a line itself and the legend keep that of the series.
+    /// </summary>
+    public Func<object, Color?>? PointColor { get; set => SetReader(ref field, value); }
+
+    /// <summary>The binding that gives the color of an item's point, a <see cref="Microsoft.Maui.Graphics.Color"/>, e.g. <c>{Binding StateColor}</c>.</summary>
+    public BindingBase? PointColorBinding { get; set => SetReader(ref field, value); }
+
     /// <summary>Reads the items' values again, after a change that no event tells of.</summary>
     public void RefreshData()
     {
@@ -153,11 +162,17 @@ public class SkUiChartSeries : Element
     /// <summary>Sets <see cref="YBinding"/>.</summary>
     public SkUiChartSeries SetYBinding(BindingBase? value) { YBinding = value; return this; }
 
+    /// <summary>Sets <see cref="PointColor"/>.</summary>
+    public SkUiChartSeries SetPointColor(Func<object, Color?>? value) { PointColor = value; return this; }
+
+    /// <summary>Sets <see cref="PointColorBinding"/>.</summary>
+    public SkUiChartSeries SetPointColorBinding(BindingBase? value) { PointColorBinding = value; return this; }
+
     /// <summary>The items' values, read once; with their names when <paramref name="readsNames"/>.</summary>
     internal SkUiChartData Read(bool readsNames)
     {
         if (_data is null || (readsNames && _data.Names is null))
-            _data = SkUiChartReader.Read(ItemsSource, XValue, XText, XBinding, YValue, YBinding, readsNames);
+            _data = SkUiChartReader.Read(ItemsSource, XValue, XText, XBinding, YValue, YBinding, readsNames, PointColor, PointColorBinding);
         return _data;
     }
 

@@ -110,7 +110,7 @@ Status: **Shipped** (in the current release line), **Partly** (shipped, with ope
 | FR-41 | Badges (a dot, a count, a short text or an icon) on any drawn view, on both layers, drawn outside the view's clips and read with its name | Shipped in 1.19; counts with a maximum, icons and motion in 1.22 (device checks open) | [SkUiBadge](../controls/SkUiBadge.md) |
 | FR-42 | Range slider (two thumbs, a minimum range, steps) and rating (stars or any shape; whole, half or exact values), on both layers | Shipped in 1.20 (device checks open) | [SkUiRangeSlider](../controls/SkUiRangeSlider.md), [SkUiRating](../controls/SkUiRating.md) |
 | FR-43 | Autocomplete: an entry suggesting from a list or an async provider, in a drawn list that keeps the field's focus, on both layers | Shipped in 1.20 (device checks open) | [SkUiAutoComplete](../controls/SkUiAutoComplete.md) |
-| FR-44 | Charts (optional package): line, area, bar and stacked bar series with number, date and category axes, a legend, a tooltip, point selection by touch, keyboard and screen reader, animated changes; sparklines; on both layers | Built for 1.23 as a preview (device checks open) | [SkUiChart](../controls/SkUiChart.md), [SkUiSparkline](../controls/SkUiSparkline.md) |
+| FR-44 | Charts (optional package): line, area, bar and stacked bar series with number, date and category axes, a legend, a tooltip, reference lines, a color per point, point selection by touch, keyboard and screen reader, animated changes; donuts; sparklines; on both layers | Built for 1.23 as a preview (device checks open) | [SkUiChart](../controls/SkUiChart.md), [SkUiDonutChart](../controls/SkUiDonutChart.md), [SkUiSparkline](../controls/SkUiSparkline.md) |
 
 ### Core layer (FR-C)
 

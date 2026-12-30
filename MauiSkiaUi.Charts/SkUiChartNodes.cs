@@ -14,6 +14,9 @@ internal abstract class SkUiChartPlotNode : SkUiCoreNode
         SetInputTransparent(true);
     }
 
+    /// <summary>A color as Skia has it, for the drawing code outside of nodes.</summary>
+    internal static SKColor ToColor(Color color) => ToSkColor(color);
+
     protected SKSize Plot => new((float)Frame.Width, (float)Frame.Height);
 
     public void SetIsMirrored(bool value)
@@ -86,6 +89,58 @@ internal sealed class SkUiChartGridNode : SkUiChartPlotNode
     }
 }
 
+/// <summary>A reference line: where it crosses its axis (a part of it, from the start or the bottom) and how it looks.</summary>
+internal readonly record struct SkUiChartLineMark(bool IsLevel, float Position, SKColor Color, float Width, float[]? Dashes)
+{
+    public bool Equals(SkUiChartLineMark other) =>
+        IsLevel == other.IsLevel && Position.Equals(other.Position) && Color == other.Color && Width.Equals(other.Width) && Dashes.AsSpan().SequenceEqual(other.Dashes);
+
+    public override int GetHashCode() => HashCode.Combine(IsLevel, Position, Color, Width, Dashes?.Length);
+}
+
+/// <summary>The reference lines over the series, and what makes their texts readable there.</summary>
+internal sealed class SkUiChartLinesNode : SkUiChartPlotNode
+{
+    private const float BackingRadius = 2;
+    private const double BackingOpacity = 0.75;
+    private SkUiChartLineMark[] _lines = [];
+    private SKRect[] _backings = [];
+    private SKColor _backing;
+
+    /// <param name="lines">The lines.</param>
+    /// <param name="backings">The boxes behind the texts on the plot.</param>
+    /// <param name="surface">What the chart is on.</param>
+    public void Update(SkUiChartLineMark[] lines, SKRect[] backings, Color surface)
+    {
+        var backing = ToSkColor(surface.MultiplyAlpha((float)BackingOpacity));
+        if (backing == _backing && lines.AsSpan().SequenceEqual(_lines) && backings.AsSpan().SequenceEqual(_backings))
+            return;
+        (_lines, _backings, _backing) = (lines, backings, backing);
+        InvalidatePaint();
+    }
+
+    protected override void PaintPlot(SKCanvas canvas, SKSize plot)
+    {
+        using var paint = new SKPaint { IsAntialias = true, Color = _backing };
+        foreach (var box in _backings)
+            canvas.DrawRoundRect(box, BackingRadius, BackingRadius, paint);
+        paint.Style = SKPaintStyle.Stroke;
+        foreach (var line in _lines)
+        {
+            using var dashes = line.Dashes is { } lengths ? SKPathEffect.CreateDash(lengths, 0) : null;
+            paint.Color = line.Color;
+            paint.StrokeWidth = line.Width;
+            paint.PathEffect = dashes;
+            var (x, y) = (line.Position * plot.Width, (1 - line.Position) * plot.Height);
+            if (line.IsLevel)
+                canvas.DrawLine(0, y, plot.Width, y, paint);
+            else
+                canvas.DrawLine(x, 0, x, plot.Height, paint);
+            paint.PathEffect = null;
+        }
+    }
+}
+
 /// <summary>Draws one series. Recorded again only when what it draws changed.</summary>
 internal sealed class SkUiChartSeriesNode : SkUiChartPlotNode
 {
@@ -108,7 +163,8 @@ internal sealed class SkUiChartSeriesNode : SkUiChartPlotNode
         _model = model;
         var paint = new SkUiChartSeriesPaint(series.Kind, item.Xs, item.Ys, item.Spans, xAxis.Minimum, xAxis.Maximum, yAxis.Minimum, yAxis.Maximum,
             item.HasBars ? SkUiChartGeometry.Band(model.BarSpacing, xAxis) : 0, item.BarSlot, item.HasBars ? model.BarSlots : 0, ToSkColor(color), ToSkColor(surface),
-            (float)series.StrokeWidth, series.ShowsMarkers, series.IsSmooth, style.AreaOpacity, style.MarkerSize, style.BarSpacing, style.MaximumBarWidth, style.BarCornerRadius);
+            (float)series.StrokeWidth, series.ShowsMarkers, series.IsSmooth, style.AreaOpacity, style.MarkerSize, style.BarSpacing, style.MaximumBarWidth, style.BarCornerRadius,
+            PointColors: item.Colors);
         var (previous, previousX, previousY) = (_paint, _xAxis, _yAxis);
         (_xAxis, _yAxis) = (xAxis, yAxis);
         if (paint == previous)

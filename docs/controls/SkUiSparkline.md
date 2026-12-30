@@ -36,4 +36,4 @@ All SkiaUi controls inherit [`SkUiView`](SkUiView.md) behavior: DIP coordinates,
 
 ## Related
 
-[`SkUiChart`](SkUiChart.md) · [`SkUiStackedBar`](SkUiStackedBar.md) · Gallery: `SparklineDemoPage`
+[`SkUiChart`](SkUiChart.md) · [`SkUiDonutChart`](SkUiDonutChart.md) · [`SkUiStackedBar`](SkUiStackedBar.md) · Gallery: `SparklineDemoPage`

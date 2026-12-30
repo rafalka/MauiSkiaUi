@@ -8,7 +8,8 @@ namespace MauiSkiaUi.Charts;
 /// <param name="Ys">The y of each point.</param>
 /// <param name="Spans">The bars, else <c>null</c>.</param>
 /// <param name="BarSlot">Which of the <see cref="SkUiChartModel.BarSlots"/> its bars are in.</param>
-internal sealed record SkUiChartModelItem(SkUiChartSeries Series, double[] Xs, double[] Ys, SkUiChartSpan[]? Spans, int BarSlot)
+/// <param name="Colors">The colors of the points that have their own, else <c>null</c>.</param>
+internal sealed record SkUiChartModelItem(SkUiChartSeries Series, double[] Xs, double[] Ys, SkUiChartSpan[]? Spans, int BarSlot, Color?[]? Colors)
 {
     public bool HasBars => Spans is not null;
 }
@@ -20,10 +21,6 @@ internal sealed record SkUiChartModelItem(SkUiChartSeries Series, double[] Xs, d
 /// </summary>
 internal sealed class SkUiChartModel
 {
-    // Between them a number is written out with up to three decimals, else with four digits and its power of ten.
-    private const double SmallestPlainValue = 0.001;
-    private const double LargestPlainValue = 1e12;
-
     private SkUiChartModel(SkUiChartModelItem[] items, SkUiChartAxis xAxis, SkUiChartAxis yAxis)
     {
         Items = items;
@@ -118,7 +115,7 @@ internal sealed class SkUiChartModel
             if (series[index].Kind == SkUiChartSeriesKind.StackedBar)
                 stack.MarkEnds(xs[index], spans[index]);
             var kept = spans[index] is { } bars ? Kept(bars, previous?.Items.ElementAtOrDefault(index)?.Spans) : null;
-            items[index] = new SkUiChartModelItem(series[index], xs[index], data[index].Ys, kept, slots[index]);
+            items[index] = new SkUiChartModelItem(series[index], xs[index], data[index].Ys, kept, slots[index], data[index].Colors);
         }
         return new SkUiChartModel(items, xAxis, yAxis)
         {
@@ -133,6 +130,8 @@ internal sealed class SkUiChartModel
     /// <summary>An x as text, for the tooltip and screen readers.</summary>
     public string FormatX(double x, CultureInfo culture)
     {
+        if (XAxis.LabelText?.Invoke(x) is { } text)
+            return text;
         switch (XAxis.Kind)
         {
             case SkUiChartAxisKind.Category:
@@ -149,20 +148,29 @@ internal sealed class SkUiChartModel
     public string FormatY(double y, CultureInfo culture) => FormatNumber(y, YAxis, culture);
 
     private static string FormatNumber(double value, SkUiChartAxis axis, CultureInfo culture) =>
-        value.ToString(Usable(axis.LabelFormat, 1d, culture) ?? (Math.Abs(value) is 0 or >= SmallestPlainValue and < LargestPlainValue ? "#,0.###" : "G4"), culture);
+        axis.LabelText?.Invoke(value) ?? value.ToString(Usable(axis.LabelFormat, 1d, culture) ?? SkUiChartScale.FormatOf(value), culture);
 
     public SkUiChartScale CreateXScale(int maximumTicks, CultureInfo culture)
     {
         if (XAxis.Kind == SkUiChartAxisKind.Category)
-            return SkUiChartScale.Category(Categories, maximumTicks);
+            return SkUiChartScale.Category(Categories, maximumTicks).WithTexts(XAxis.LabelText);
         // Room for the outer halves of the first and last bar.
         var range = XRange;
         if (double.IsFinite(BarSpacing))
             range = range.Include(range.Minimum - BarSpacing / 2).Include(range.Maximum + BarSpacing / 2);
-        return CreateScale(XAxis, range, endsAtData: true, maximumTicks, culture);
+        return CreateScale(XAxis, WithLines(range, XAxis), endsAtData: true, maximumTicks, culture);
     }
 
-    public SkUiChartScale CreateYScale(int maximumTicks, CultureInfo culture) => CreateScale(YAxis, YRange, endsAtData: false, maximumTicks, culture);
+    public SkUiChartScale CreateYScale(int maximumTicks, CultureInfo culture) => CreateScale(YAxis, WithLines(YRange, YAxis), endsAtData: false, maximumTicks, culture);
+
+    /// <summary>The reference lines are on the axis too, where the app did not end it before them.</summary>
+    private static SkUiChartRange WithLines(SkUiChartRange range, SkUiChartAxis axis)
+    {
+        foreach (var line in axis.Lines)
+            if (line.Position is { } position)
+                range = range.Include(position);
+        return range;
+    }
 
     /// <param name="axis">The axis.</param>
     /// <param name="range">What it has to cover.</param>
@@ -173,11 +181,13 @@ internal sealed class SkUiChartModel
     {
         var (minimum, maximum) = (axis.Minimum, axis.Maximum);
         if (axis.Kind == SkUiChartAxisKind.DateTime)
-            return SkUiChartScale.Date(range, minimum, maximum, maximumTicks, Usable(axis.LabelFormat, DateTime.UnixEpoch, culture), culture);
+            return SkUiChartScale.Date(range, minimum, maximum, maximumTicks, Usable(axis.LabelFormat, DateTime.UnixEpoch, culture), culture,
+                axis.Step, axis.ShowsEndLabels).WithTexts(axis.LabelText);
         // Not with one value: the axis then makes room around it.
         if (endsAtData && range.Maximum > range.Minimum)
             (minimum, maximum) = (minimum ?? range.Minimum, maximum ?? range.Maximum);
-        return SkUiChartScale.Numeric(range, minimum, maximum, maximumTicks, Usable(axis.LabelFormat, 1d, culture), culture);
+        return SkUiChartScale.Numeric(range, minimum, maximum, maximumTicks, Usable(axis.LabelFormat, 1d, culture), culture, axis.Step, axis.ShowsEndLabels,
+            startsAtData: axis.Minimum is null).WithTexts(axis.LabelText);
     }
 
     /// <summary>The format, or <c>null</c> when such a value has no such format: a typing error must not end the app while it lays out.</summary>

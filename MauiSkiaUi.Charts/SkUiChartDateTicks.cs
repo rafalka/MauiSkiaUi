@@ -24,26 +24,44 @@ internal static class SkUiChartDateTicks
 
     private static readonly int[] MonthSteps = [1, 2, 3, 6];
 
-    public static SkUiChartTick[] Create(double low, double high, int maximumTicks, string? format, CultureInfo culture)
+    /// <summary>Ticks <paramref name="step"/> apart, or a multiple of it, counted from <paramref name="origin"/>, else as days and weeks are.</summary>
+    public static SkUiChartTick[] Create(double low, double high, int maximumTicks, string? format, CultureInfo culture, double step, double? origin, bool showsEnds)
     {
-        var from = new DateTime((long)Math.Ceiling(low));
-        var to = new DateTime(Math.Max(from.Ticks, (long)high));
+        var (from, to) = Range(low, high);
+        culture = CultureFor(from, to, culture);
+        step = Math.Clamp(step, TimeSpan.TicksPerMillisecond, LastTicks);
+        step *= Math.Floor((high - low) / step / maximumTicks) + 1;
+        return Fixed(from, to, (long)Math.Min(step, LastTicks), format, culture, showsEnds, origin is null ? null : from.Ticks);
+    }
+
+    public static SkUiChartTick[] Create(double low, double high, int maximumTicks, string? format, CultureInfo culture, bool showsEnds = false)
+    {
+        var (from, to) = Range(low, high);
         culture = CultureFor(from, to, culture);
         // The first step whose ticks fit. The spans only skip steps that cannot: months and years differ in length.
         var span = high - low;
         foreach (var step in FixedSteps)
             if (span / step < maximumTicks)
-                return Fixed(from, to, step, format, culture);
+                return Fixed(from, to, step, format, culture, showsEnds, null);
         foreach (var months in MonthSteps)
             if (span / (months * DaysPerMonth * TimeSpan.TicksPerDay) <= maximumTicks
                 && Months(from, to, months, format, culture) is var ticks && ticks.Length <= maximumTicks)
-                return ticks;
+                return showsEnds ? WithEnds(ticks, from, to, format ?? Short(culture.DateTimeFormat.MonthDayPattern), culture) : ticks;
         for (var years = 1; years <= LastYear; years = NextYears(years))
             if (span / (years * MonthsPerYear * DaysPerMonth * TimeSpan.TicksPerDay) <= maximumTicks
                 && Years(from, to, years, format, culture) is var ticks && ticks.Length <= maximumTicks)
-                return ticks;
+                return showsEnds ? WithEnds(ticks, from, to, format ?? "MMM yyyy", culture) : ticks;
         return [];
     }
+
+    private static (DateTime From, DateTime To) Range(double low, double high)
+    {
+        var from = new DateTime((long)Math.Ceiling(low));
+        return (from, new DateTime(Math.Max(from.Ticks, (long)high)));
+    }
+
+    private static SkUiChartTick[] WithEnds(SkUiChartTick[] ticks, DateTime from, DateTime to, string format, CultureInfo culture) =>
+        SkUiChartScale.WithEnds(ticks, from.Ticks, to.Ticks, value => new DateTime((long)value).ToString(format, culture));
 
     /// <summary>1, 2, 5, 10, 20, 50, …</summary>
     private static int NextYears(int years)
@@ -70,12 +88,12 @@ internal static class SkUiChartDateTicks
     private static bool Covers(Calendar calendar, DateTime from, DateTime to) =>
         calendar.Eras.Length == 1 && from >= calendar.MinSupportedDateTime && to <= calendar.MaxSupportedDateTime;
 
-    private static SkUiChartTick[] Fixed(DateTime from, DateTime to, long step, string? format, CultureInfo culture)
+    private static SkUiChartTick[] Fixed(DateTime from, DateTime to, long step, string? format, CultureInfo culture, bool showsEnds, long? origin)
     {
         // Weeks start on the culture's first day; 1 January 0001 was a Monday.
-        var offset = step % (7 * TimeSpan.TicksPerDay) == 0
+        var offset = origin % step ?? (step % (7 * TimeSpan.TicksPerDay) == 0
             ? ((int)culture.DateTimeFormat.FirstDayOfWeek + 6) % 7 * TimeSpan.TicksPerDay
-            : 0;
+            : 0);
         var ticks = new List<SkUiChartTick>();
         var first = (from.Ticks - offset + step - 1) / step * step + offset;
         for (var value = first; value <= to.Ticks; value += step)
@@ -85,7 +103,9 @@ internal static class SkUiChartDateTicks
             var date = new DateTime(value);
             ticks.Add(new SkUiChartTick(value, date.ToString(format ?? TimeFormat(date, step, culture), culture)));
         }
-        return ticks.ToArray();
+        return showsEnds
+            ? SkUiChartScale.WithEnds([.. ticks], from.Ticks, to.Ticks, value => new DateTime((long)value) is var date ? date.ToString(format ?? TimeFormat(date, step, culture), culture) : "")
+            : ticks.ToArray();
     }
 
     private static string TimeFormat(DateTime date, long step, CultureInfo culture)

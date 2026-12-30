@@ -36,7 +36,7 @@ public class SkUiCoreChart : SkUiCoreContentView
         _area = new SkUiChartArea(this);
         SetContent(_area);
         Tapped += OnTapped; // which also makes it a stop for Tab
-        AddGestureRecognizer(new SkUiChartScrubber(position => SelectAt(position, clears: false)));
+        AddGestureRecognizer(new SkUiChartScrubber(position => GetPoint(position) is not null, position => SelectAt(position, clears: false)));
         _series.CollectionChanged += OnSeriesChanged;
         _xAxisListener = new SkUiWeakListener<SkUiCoreChart>(this, static (chart, _) => chart._area.Refresh());
         _yAxisListener = new SkUiWeakListener<SkUiCoreChart>(this, static (chart, _) => chart._area.Refresh());
@@ -71,8 +71,8 @@ public class SkUiCoreChart : SkUiCoreContentView
     public bool IsTooltipEnabled { get => _isTooltipEnabled; set => SetIsTooltipEnabled(value); }
 
     /// <summary>
-    /// The chosen point, or <c>null</c>. The user chooses one with a tap (another tap on it clears it), a drag along the x axis, the arrow
-    /// keys, or a screen reader's step up and down. A point that is not in the chart (yet) is kept, and shown once it is. It stays at its
+    /// The chosen point, or <c>null</c>. The user chooses one with a tap (another tap on it clears it), a touch and hold that can go on as a drag, the
+    /// arrow keys, or a screen reader's step up and down. A point that is not in the chart (yet) is kept, and shown once it is. It stays at its
     /// place when items before it come or go, and is cleared when its series leaves the chart.
     /// </summary>
     public SkUiChartPoint? SelectedPoint { get => _selectedPoint; set => SetSelectedPoint(value); }
@@ -173,6 +173,9 @@ public class SkUiCoreChart : SkUiCoreContentView
 
     internal Color GetColor(Entry entry) => entry.Series.Color ?? _style.GetSeriesColor(entry.ColorSlot, EffectiveColorScheme);
 
+    /// <summary>The color of one point: its own, or that of its series.</summary>
+    internal Color GetColor(Entry entry, SkUiChartModelItem item, int index) => item.Colors?.ElementAtOrDefault(index) ?? GetColor(entry);
+
     internal void SetLabelStyle(SkUiCoreLabel label) =>
         label.SetFontFamily(_style.FontFamily).SetFontSize(_style.LabelFontSize).SetTextColor(_style.GetTextColor(EffectiveColorScheme));
 
@@ -217,6 +220,8 @@ public class SkUiCoreChart : SkUiCoreContentView
             (_, { Length: > 0 }) => names,
             _ => DefaultDescription
         };
+        if (_area.DescribeLines() is { Length: > 0 } lines)
+            info.Text = $"{info.Text}, {lines}";
         info.Role = SkUiSemanticsRole.Image;
         if (_area.Places?.Stops is not { Length: > 0 } stops || _area.Model is not { } model)
             return;
@@ -427,7 +432,8 @@ public class SkUiCoreChart : SkUiCoreContentView
                 break;
             // What reads the values raises DataChanged as well; a binding context reaches the chart as the changes it causes.
             case nameof(SkUiChartSeries.ItemsSource) or nameof(SkUiChartSeries.XValue) or nameof(SkUiChartSeries.XText) or nameof(SkUiChartSeries.YValue)
-                or nameof(SkUiChartSeries.XBinding) or nameof(SkUiChartSeries.YBinding) or nameof(BindableObject.BindingContext):
+                or nameof(SkUiChartSeries.XBinding) or nameof(SkUiChartSeries.YBinding)
+                or nameof(SkUiChartSeries.PointColor) or nameof(SkUiChartSeries.PointColorBinding) or nameof(BindableObject.BindingContext):
                 return;
         }
         _area.Refresh(keepsModel: name is not (SkUiChartSeries.DataChanged or nameof(SkUiChartSeries.Kind)));

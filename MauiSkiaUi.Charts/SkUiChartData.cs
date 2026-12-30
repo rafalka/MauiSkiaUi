@@ -7,7 +7,8 @@ namespace MauiSkiaUi.Charts;
 /// <param name="Xs">The x of each point; on a category axis, its place in the source.</param>
 /// <param name="Ys">The y of each point; NaN is a gap.</param>
 /// <param name="Names">The category of each point; <c>null</c> when they were not read.</param>
-internal sealed record SkUiChartData(double[] Xs, double[] Ys, string[]? Names)
+/// <param name="Colors">The color of each point that has its own; <c>null</c> when nothing gives any.</param>
+internal sealed record SkUiChartData(double[] Xs, double[] Ys, string[]? Names, Color?[]? Colors = null)
 {
     public SkUiChartRange XRange { get; } = default(SkUiChartRange).Include(Xs);
 
@@ -18,10 +19,11 @@ internal sealed record SkUiChartData(double[] Xs, double[] Ys, string[]? Names)
 internal static class SkUiChartReader
 {
     public static SkUiChartData Read(IEnumerable? source, Func<object, double>? xValue, Func<object, string?>? xText, BindingBase? xBinding,
-        Func<object, double>? yValue, BindingBase? yBinding, bool readsNames)
+        Func<object, double>? yValue, BindingBase? yBinding, bool readsNames, Func<object, Color?>? color = null, BindingBase? colorBinding = null)
     {
         // Plain numbers, the common case of a long line: no boxing.
-        if (source is ICollection<double> numbers && xValue is null && xText is null && xBinding is null && yValue is null && yBinding is null)
+        if (source is ICollection<double> numbers && xValue is null && xText is null && xBinding is null && yValue is null && yBinding is null
+            && color is null && colorBinding is null)
         {
             var values = new double[numbers.Count];
             numbers.CopyTo(values, 0);
@@ -43,7 +45,19 @@ internal static class SkUiChartReader
                     : PositionName(index);
         }
         xs ??= bound is null ? Positions(items.Length) : Array.ConvertAll(bound, ToNumber);
-        return new SkUiChartData(xs, ys, names);
+        return new SkUiChartData(xs, ys, names, ReadColors(items, color, colorBinding));
+    }
+
+    private static Color?[]? ReadColors(object?[] items, Func<object, Color?>? color, BindingBase? binding)
+    {
+        if (color is null && binding is null)
+            return null;
+        var colors = binding is null ? new Color?[items.Length] : Array.ConvertAll(ReadBinding(items, binding), static value => value as Color);
+        if (color is not null)
+            for (var index = 0; index < items.Length; index++)
+                if (items[index] is { } item && color(item) is { } own)
+                    colors[index] = own;
+        return colors;
     }
 
     /// <summary>A value as a number: a date or time as its ticks, NaN (a gap) for what is none.</summary>

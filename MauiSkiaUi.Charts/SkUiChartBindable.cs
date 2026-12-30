@@ -22,6 +22,15 @@ internal static class SkUiChartBindable
             throw new ArgumentOutOfRangeException(name, value, "The width must be finite and above zero.");
     }
 
+    /// <summary>Whether a value is a place on an axis, or none.</summary>
+    internal static bool IsNumberOrNull(object? value) => value is null || (value is double number && double.IsFinite(number));
+
+    internal static void ThrowIfNotNumberOrNull(double? value, string name)
+    {
+        if (!IsNumberOrNull(value))
+            throw new ArgumentOutOfRangeException(name, value, "A place on an axis must be a finite number.");
+    }
+
     internal static void ThrowIfNotDefined<TEnum>(TEnum value, string name) where TEnum : struct, Enum
     {
         if (!Enum.IsDefined(value))

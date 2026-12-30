@@ -5,7 +5,8 @@ namespace MauiSkiaUi.Charts;
 /// <summary>A series's line on the plot: its points in order, in runs that a gap in the data (NaN, an infinity) separates.</summary>
 /// <param name="Points">The points of all runs.</param>
 /// <param name="RunEnds">For each run, the index after its last point.</param>
-internal readonly record struct SkUiChartLine(SKPoint[] Points, int[] RunEnds);
+/// <param name="Sources">For each point, the place of its value in the data, -1 for one that only keeps the line's course; <c>null</c> when nobody asked.</param>
+internal readonly record struct SkUiChartLine(SKPoint[] Points, int[] RunEnds, int[]? Sources = null);
 
 /// <summary>
 /// Turns values into what is drawn on a plot of a given size: x grows to the right, y down, the plot's top left corner is 0, 0.
@@ -23,13 +24,13 @@ internal static class SkUiChartGeometry
     /// and ascending <paramref name="xs"/>, each column keeps its lowest and highest point: the line looks the same, and its cost
     /// follows the width, not the data. Points beyond the axis are left out, but for the nearest on each side.
     /// </summary>
-    public static SkUiChartLine Line(ReadOnlySpan<double> xs, ReadOnlySpan<double> ys, SkUiChartScale xAxis, SkUiChartScale yAxis, SKSize plot, int columns)
+    public static SkUiChartLine Line(ReadOnlySpan<double> xs, ReadOnlySpan<double> ys, SkUiChartScale xAxis, SkUiChartScale yAxis, SKSize plot, int columns, bool keepsSources = false)
     {
         var count = Math.Min(xs.Length, ys.Length);
         xs = xs[..count];
         ys = ys[..count];
         var ascending = Visible(xs, xAxis, out var from, out var to);
-        var points = new LinePoints(plot, Math.Min(to - from, Math.Max(1, columns) * 2 + 4));
+        var points = new LinePoints(plot, Math.Min(to - from, Math.Max(1, columns) * 2 + 4), keepsSources);
         var runEnds = new List<int>();
         var thin = ascending && columns > 0 && to - from > columns * 2;
         var index = from;
@@ -48,11 +49,11 @@ internal static class SkUiChartGeometry
                 AddColumns(points, xs, ys, index, end, xAxis, yAxis, columns);
             else
                 for (var i = index; i < end; i++)
-                    points.Add(xAxis.Fraction(xs[i]), yAxis.Fraction(ys[i]));
+                    points.Add(xAxis.Fraction(xs[i]), yAxis.Fraction(ys[i]), i);
             runEnds.Add(points.Count);
             index = end;
         }
-        return new SkUiChartLine(points.ToArray(), runEnds.ToArray());
+        return new SkUiChartLine(points.ToArray(), runEnds.ToArray(), points.Sources?.ToArray());
     }
 
     /// <summary>
@@ -187,7 +188,7 @@ internal static class SkUiChartGeometry
 
         double Column(double x) => Math.Floor(xAxis.Fraction(x) * columns);
 
-        void Add(int point, ReadOnlySpan<double> allXs, ReadOnlySpan<double> allYs) => points.Add(xAxis.Fraction(allXs[point]), yAxis.Fraction(allYs[point]));
+        void Add(int point, ReadOnlySpan<double> allXs, ReadOnlySpan<double> allYs) => points.Add(xAxis.Fraction(allXs[point]), yAxis.Fraction(allYs[point]), point);
     }
 
     private static float Y(double value, SkUiChartScale yAxis, SKSize plot) => (float)((1 - Near(yAxis.Fraction(value))) * plot.Height);
@@ -237,22 +238,24 @@ internal static class SkUiChartGeometry
     /// Collects a line's points, given as parts of the plot. Beyond the limits a line runs along them: where it crosses one it gets a
     /// point, so the part inside keeps its course. (Moving a far point to the limit instead would turn the line that leads to it.)
     /// </summary>
-    private sealed class LinePoints(SKSize plot, int capacity)
+    private sealed class LinePoints(SKSize plot, int capacity, bool keepsSources)
     {
         private readonly List<SKPoint> _points = new(capacity);
         private (double X, double Y)? _last;
 
         public int Count => _points.Count;
 
+        public List<int>? Sources { get; } = keepsSources ? new List<int>(capacity) : null;
+
         public void StartRun() => _last = null;
 
-        public void Add(double x, double y)
+        public void Add(double x, double y, int source)
         {
             (x, y) = (Math.Clamp(x, -LargestFraction, LargestFraction), Math.Clamp(y, -LargestFraction, LargestFraction));
             if (_last is { } last && !(IsNear(last.X) && IsNear(last.Y) && IsNear(x) && IsNear(y)))
                 AddCrossings(last, (x, y));
             _last = (x, y);
-            Put(x, y);
+            Put(x, y, source);
         }
 
         public SKPoint[] ToArray() => _points.ToArray();
@@ -271,7 +274,7 @@ internal static class SkUiChartGeometry
                 crossings.Reverse();
             foreach (var at in crossings)
                 if (at is > 0 and < 1)
-                    Put(from.X * (1 - at) + to.X * at, from.Y * (1 - at) + to.Y * at);
+                    Put(from.X * (1 - at) + to.X * at, from.Y * (1 - at) + to.Y * at, -1);
         }
 
         private static double Distance((double X, double Y) point) => Math.Max(Math.Abs(point.X), Math.Abs(point.Y));
@@ -279,6 +282,10 @@ internal static class SkUiChartGeometry
         /// <summary>Where between two values, as a part of the way, <paramref name="limit"/> is; outside 0 to 1 when it is not between them.</summary>
         private static double Crossing(double from, double to, double limit) => from < limit == to < limit ? -1 : (limit - from) / (to - from);
 
-        private void Put(double x, double y) => _points.Add(new SKPoint((float)(Near(x) * plot.Width), (float)((1 - Near(y)) * plot.Height)));
+        private void Put(double x, double y, int source)
+        {
+            _points.Add(new SKPoint((float)(Near(x) * plot.Width), (float)((1 - Near(y)) * plot.Height)));
+            Sources?.Add(source);
+        }
     }
 }

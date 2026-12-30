@@ -21,6 +21,7 @@ public sealed class ChartInputTests : IDisposable
     private readonly bool? _reduceMotion = SkUiMotion.ReduceMotion;
     private readonly IDisposable _font = SkUiTestHelpers.UseBundledFont();
     private readonly IDisposable _dispatcher = SkUiTestHelpers.UseTestDispatcher();
+    private readonly ManualGestureClock _clock = new();
     private long _pointer;
 
     public ChartInputTests()
@@ -33,6 +34,7 @@ public sealed class ChartInputTests : IDisposable
     {
         CultureInfo.CurrentCulture = _culture;
         SkUiMotion.ReduceMotion = _reduceMotion;
+        _clock.Dispose();
         _dispatcher.Dispose();
         _font.Dispose();
     }
@@ -96,6 +98,16 @@ public sealed class ChartInputTests : IDisposable
         for (var step = 1; step <= steps; step++)
             root.Touch(new(id, SkUiTouchAction.Moved, from + by * ((double)step / steps), TimeSpan.FromSeconds(id + step * 0.02)));
         root.Touch(new(id, SkUiTouchAction.Released, from + by, TimeSpan.FromSeconds(id + 0.5)));
+    }
+
+    /// <summary>A touch that rests, then moves.</summary>
+    private void HoldAndDrag(SkUiView root, Point from, Size by)
+    {
+        var id = ++_pointer;
+        root.Touch(new(id, SkUiTouchAction.Pressed, from, TimeSpan.FromSeconds(id)));
+        _clock.Advance(SkUiGestureSettings.LongPressDuration);
+        root.Touch(new(id, SkUiTouchAction.Moved, from + by, TimeSpan.FromSeconds(id + 0.6)));
+        root.Touch(new(id, SkUiTouchAction.Released, from + by, TimeSpan.FromSeconds(id + 0.7)));
     }
 
     private static SkUiSemanticsNode Semantics(SkUiView root) => Assert.Single(SkUiSemanticsTree.Build(root).Flatten());
@@ -174,7 +186,7 @@ public sealed class ChartInputTests : IDisposable
     }
 
     [Fact]
-    public void ADragAlongTheAxisSelectsAndOneAcrossItScrolls()
+    public void AHoldSelectsAndMovesTheChoiceAndADragScrolls()
     {
         var chart = MonthChart();
         chart.HeightRequest = Height;
@@ -190,10 +202,59 @@ public sealed class ChartInputTests : IDisposable
 
         _ = scroll.ScrollToAsync(0, 0, false);
         surface.Frame();
-        Drag(scroll, first, new Size(At(chart.CoreChart, 0, 2).X - first.X, 0));
+        var third = new Size(At(chart.CoreChart, 0, 2).X - first.X, 0);
+        Drag(scroll, first, third); // along the axis too, a drag is for what is around the chart
         surface.Frame();
-        Assert.Equal(0, scroll.ScrollY);
+        Assert.Null(chart.SelectedPoint);
+
+        HoldAndDrag(scroll, first, third + new Size(0, -60));
+        surface.Frame();
+        Assert.Equal(0, scroll.ScrollY); // held, it is the chart's
         Assert.Equal(2, chart.SelectedPoint!.Index);
+        Drag(scroll, first, new Size(0, -100)); // the next one is not
+        surface.Frame();
+        Assert.True(scroll.ScrollY > 50, $"{scroll.ScrollY}");
+        Assert.Equal(2, chart.SelectedPoint!.Index);
+    }
+
+    [Fact]
+    public void AHoldAloneSelectsAndTheReleaseKeepsTheChoice()
+    {
+        var chart = MonthChart();
+        using var surface = new SkUiTestSurface(new SkUiContentView { Content = chart }, Width, Height);
+        surface.Frame();
+        for (var pass = 0; pass < 2; pass++) // on the chosen point as well: only a tap clears it
+        {
+            HoldAndDrag(surface.Root, At(chart.CoreChart, 0, 1), Size.Zero);
+            Assert.Equal(1, chart.SelectedPoint!.Index);
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ASwipeOverAChartTurnsTheCarouselsPage(bool isTooltipEnabled)
+    {
+        var charts = new List<SkUiChart>();
+        var carousel = new SkUiCarouselView
+        {
+            Loop = false, ItemsSource = new[] { 1, 2, 3 },
+            ItemTemplate = new DataTemplate(() =>
+            {
+                var chart = MonthChart();
+                chart.IsTooltipEnabled = isTooltipEnabled;
+                charts.Add(chart);
+                return chart;
+            })
+        };
+        using var surface = new SkUiTestSurface(new SkUiContentView { Content = carousel }, Width, Height);
+        surface.Frame();
+        surface.Frame();
+        Drag(surface.Root, new Point(300, 100), new Size(-250, 0));
+        for (var time = 600; time < 2600; time += 16)
+            surface.Frame(time);
+        Assert.Equal(1, carousel.Position);
+        Assert.All(charts, chart => Assert.Null(chart.SelectedPoint));
     }
 
     [Fact]
@@ -292,7 +353,7 @@ public sealed class ChartInputTests : IDisposable
         }
 
         Hover(0);
-        Drag(surface.Root, At(chart.CoreChart, 0, 0), new Size(At(chart.CoreChart, 0, 2).X - At(chart.CoreChart, 0, 0).X, 0)); // no hover moves while a button is down
+        HoldAndDrag(surface.Root, At(chart.CoreChart, 0, 0), new Size(At(chart.CoreChart, 0, 2).X - At(chart.CoreChart, 0, 0).X, 0)); // no hover moves while a button is down
         surface.Frame();
         Assert.Equal("Mar", tooltip.Texts[0]);
 
