@@ -1,4 +1,5 @@
 using MauiSkiaUi;
+using MauiSkiaUi.Charts;
 using MauiSkiaUi.Core;
 
 namespace MauiSkiaUiDemo;
@@ -6,8 +7,8 @@ namespace MauiSkiaUiDemo;
 /// <summary>
 /// Color schemes per tree (<see cref="SkUiView.ColorScheme"/>, <see cref="SkUiCoreNode.ColorScheme"/>): a dark page holding a
 /// card that follows the app theme (<see cref="SkUiThemeColorScheme"/>) and a Core card, each control taking its colors from the
-/// nearest scheme. The editors pick each part's scheme (the app's clears it), switch the app theme ("Dark app theme", while the page
-/// shows) and change the light scheme's accent in place, which redraws the page with it. Each part's pickers (and the
+/// nearest scheme, a chart its texts, lines and series too. The editors pick each part's scheme (the app's clears it),
+/// switch the app theme ("Dark app theme", while the page shows) and change the light scheme's accent in place, which redraws the page with it. Each part's pickers (and the
 /// autocomplete) open their popup in its scheme, with the app's presenter or in a sheet. The page scrolls in
 /// the preview area, which the splitter sizes. "Follow system theme" turns on <see cref="SkUiColorScheme.FollowSystemTheme"/>
 /// and <see cref="SkUiColorScheme.UseSystemAccent"/> while the page shows, for checking both on devices.
@@ -246,8 +247,24 @@ public sealed class ColorSchemesDemoPage : ComponentDemoPage
             Pickers(),
             new SkUiAutoComplete { Placeholder = "A city, with suggestions", ItemsSource = Cities },
             new SkUiSegmentedControl { SelectedIndex = 1 }.SetSegments("Day", "Week", "Month"),
+            Chart(),
         }
     };
+
+    /// <summary>A chart takes its texts, lines, tooltip and series colors from the part's scheme.</summary>
+    private static SkUiChart Chart()
+    {
+        var chart = new SkUiChart { HeightRequest = 180, ShowsLegend = true };
+        foreach (var series in ChartSeries())
+            chart.AddSeries(series);
+        return chart;
+    }
+
+    private static SkUiChartSeries[] ChartSeries() =>
+    [
+        new() { Name = "Visits", Kind = SkUiChartSeriesKind.Bar, ItemsSource = new double[] { 32, 41, 28, 52, 47, 60 } },
+        new() { Name = "Orders", ItemsSource = new double[] { 12, 18, 15, 26, 22, 31 }, ShowsMarkers = true }
+    ];
 
     private SkUiButton Button(string text)
     {
@@ -271,12 +288,16 @@ public sealed class ColorSchemesDemoPage : ComponentDemoPage
         var city = new SkUiCorePicker { Title = "City", IsSearchEnabled = true }.SetItemsSource(Cities);
         var time = new SkUiCoreTimePicker { Title = "Time", UpdateMode = SkUiPickerUpdateMode.WhenFinished };
         _corePickers.AddRange([city, time]);
+        var chart = new SkUiCoreChart().SetShowsLegend(true);
+        foreach (var series in ChartSeries())
+            chart.AddSeries(series);
         return new SkUiCoreVerticalStackLayout().SetSpacing(8)
             .Add(new SkUiCoreLabel().SetText("A Core card").SetFontAttributes(FontAttributes.Bold))
             .Add(row)
             .Add(new SkUiCoreSlider().SetValue(0.7))
             .Add(new SkUiCoreProgressRing().SetProgress(0.6))
             .Add(city)
-            .Add(time);
+            .Add(time)
+            .Add(chart);
     }
 }
