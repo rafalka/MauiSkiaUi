@@ -27,8 +27,8 @@
 		<Authors>Rafal Kukla</Authors>
 		<Company>Rafal Kukla</Company>
 		<Copyright>Copyright © Rafal Kukla</Copyright>
-		<Description>Drawn charts for SkiaUi.Maui: line, area, bar and stacked bar series with axes, a legend and tooltips, and sparklines for lists.</Description>
-		<PackageTags>maui;skiasharp;skia;ui;chart;charts;graph;sparkline</PackageTags>
+		<Description>Drawn charts for SkiaUi.Maui: line, area, bar and stacked bar series with axes, a legend, tooltips and reference lines, donuts and pies, and sparklines for lists.</Description>
+		<PackageTags>maui;skiasharp;skia;ui;chart;charts;graph;donut;pie;sparkline</PackageTags>
 		<PackageProjectUrl>https://github.com/rafalka/MauiSkiaUi</PackageProjectUrl>
 		<RepositoryUrl>https://github.com/rafalka/MauiSkiaUi</RepositoryUrl>
 		<RepositoryType>git</RepositoryType>
@@ -42,6 +42,11 @@
 		<_ChangelogNotes>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../artifacts/release-notes.txt'))</_ChangelogNotes>
 		<PackageReleaseNotes Condition="Exists('$(_ChangelogNotes)')">$([System.IO.File]::ReadAllText('$(_ChangelogNotes)'))</PackageReleaseNotes>
 		<EmbedUntrackedSources>true</EmbedUntrackedSources>
+
+		<!-- The API is a preview: it is not compared with an earlier release (1.23 is the first with this package, and 1.24 may
+		     still change it). The frameworks of the package are compared with each other as usual (Directory.Build.props).
+		     Remove this once a release with the final API is on nuget.org. -->
+		<PackageValidationBaselineVersion></PackageValidationBaselineVersion>
 	</PropertyGroup>
 
 	<ItemGroup>
