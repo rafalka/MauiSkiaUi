@@ -608,6 +608,21 @@ public class ChartTests : IDisposable
     }
 
     [Fact]
+    public void AStyleKeepsItsColorsWhenTheAppsListChanges()
+    {
+        var colors = new List<Color> { Colors.Red, Colors.Lime };
+        var style = Style with { SeriesColors = colors };
+        var chart = Chart(Series(1, 2), Series(3, 4)).SetChartStyle(style);
+        colors[0] = null!;
+        Draw(chart).Dispose();
+        colors.Clear();
+        Draw(chart).Dispose();
+        Assert.Equal([Colors.Red, Colors.Lime], chart.Entries.Select(chart.GetColor));
+        Assert.Equal([Colors.Red, Colors.Lime], (style with { MarkerSize = 9 }).SeriesColors);
+        Assert.Null((style with { SeriesColors = null }).SeriesColors);
+    }
+
+    [Fact]
     public void SeriesMoveAndGoWithTheirNodes()
     {
         var chart = Chart(Series(1), Series(2), Series(3));

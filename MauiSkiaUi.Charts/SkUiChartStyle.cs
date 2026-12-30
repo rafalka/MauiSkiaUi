@@ -23,9 +23,13 @@ public sealed record SkUiChartStyle
     /// <summary>
     /// Colors of the series that set none, in the order the series were added (a series keeps its color when another one is removed).
     /// <c>null</c>: eight colors that can be told apart with color blindness, for light or dark backgrounds. More series than
-    /// colors start over: give those a <see cref="SkUiChartSeries.Color"/>, or show fewer.
+    /// colors start over: give those a <see cref="SkUiChartSeries.Color"/>, or show fewer. The list is copied.
     /// </summary>
-    public IReadOnlyList<Color>? SeriesColors { get; init; }
+    public IReadOnlyList<Color>? SeriesColors
+    {
+        get;
+        init => field = value is null ? null : [.. value]; // checked once, when the style is set: later changes of the app's list must not reach it
+    }
 
     /// <summary>Font family of all texts; <c>null</c>: the platform's default.</summary>
     public string? FontFamily { get; init; }
