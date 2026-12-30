@@ -6,7 +6,8 @@ namespace MauiSkiaUi.Charts;
 /// <summary>
 /// A drawn chart of lines, areas and bars with axes and a legend: a <see cref="SkUiCoreHost"/> around a <see cref="SkUiCoreChart"/>, the
 /// same chart with bindable properties. In XAML the series are its content, with its binding context. It fills the width it gets and is
-/// 200 DIPs high unless its parent or <see cref="VisualElement.HeightRequest"/> says otherwise.
+/// 200 DIPs high unless its parent or <see cref="VisualElement.HeightRequest"/> says otherwise, 4 of them free on each side for the
+/// focus ring.
 /// </summary>
 /// <example>
 /// <code>

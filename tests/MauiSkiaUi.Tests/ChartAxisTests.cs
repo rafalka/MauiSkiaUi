@@ -207,7 +207,7 @@ public sealed class ChartAxisTests : IDisposable
             Assert.Equal(angle, label.Rotation);
             Assert.True(label.Frame.Width > 30, $"{label.Text} is cut");
             var bounds = Bounds(label);
-            Assert.True(bounds.Left >= -Tolerance && bounds.Right <= Width + Tolerance && bounds.Top > chart.Area.Plot.Bottom && bounds.Bottom <= Height + Tolerance, $"{label.Text} {bounds}");
+            Assert.True(bounds.Left >= -Tolerance && bounds.Right <= chart.Area.Frame.Width + Tolerance && bounds.Top > chart.Area.Plot.Bottom && bounds.Bottom <= chart.Area.Frame.Height + Tolerance, $"{label.Text} {bounds}");
         });
         // The upper end of each text is under its bar.
         var radians = Math.Abs(angle) * Math.PI / 180;
@@ -261,9 +261,10 @@ public sealed class ChartAxisTests : IDisposable
         chart.YAxis.SetMinimum(0d).SetMaximum(20d).AddLine(new SkUiChartReferenceLine().SetPosition(10d).SetColor(Colors.Red).SetStrokeWidth(3).SetText("Goal").SetTextColor(Colors.Green));
         chart.XAxis.AddLine(new SkUiChartReferenceLine().SetPosition(0.5).SetColor(Colors.Black).SetStrokeWidth(2).SetText("Today"));
         using var bitmap = Draw(chart);
+        var drawn = ChartTests.PlotOnChart(chart);
+        Assert.True(IsNear(bitmap.GetPixel((int)(drawn.Left + 20), (int)drawn.Center.Y), Colors.Red));
+        Assert.True(IsNear(bitmap.GetPixel((int)drawn.Center.X, (int)(drawn.Top + 10)), Colors.Black));
         var plot = chart.Area.Plot;
-        Assert.True(IsNear(bitmap.GetPixel((int)(plot.Left + 20), (int)plot.Center.Y), Colors.Red));
-        Assert.True(IsNear(bitmap.GetPixel((int)plot.Center.X, (int)(plot.Top + 10)), Colors.Black));
         var goal = Label(chart, "Goal");
         Assert.Equal(Colors.Green, goal.TextColor);
         Assert.True(goal.Frame.Bottom <= plot.Center.Y && goal.Frame.Right <= plot.Right && goal.Frame.Bottom > plot.Center.Y - 5, $"{goal.Frame}");
@@ -281,7 +282,8 @@ public sealed class ChartAxisTests : IDisposable
         chart.YAxis.SetMinimum(0d).SetMaximum(20d).SetShowsGridLines(false).AddLine(line);
         using (var bitmap = Draw(chart))
         {
-            var (y, left) = ((int)chart.Area.Plot.Center.Y, (int)chart.Area.Plot.Left);
+            var plot = ChartTests.PlotOnChart(chart);
+            var (y, left) = ((int)plot.Center.Y, (int)plot.Left);
             var isDrawn = Enumerable.Range(0, 20).Select(x => bitmap.GetPixel(left + x, y).Green < 200).ToArray();
             Assert.True(isDrawn[4] && !isDrawn[14]); // 10 DIPs each
         }
@@ -428,7 +430,8 @@ public sealed class ChartAxisTests : IDisposable
         foreach (var (index, color) in new[] { (0, Colors.Blue), (2, Colors.Red), (3, Colors.Green) })
         {
             var box = chart.Area.Places!.Box(new SkUiChartPlace(0, index));
-            var pixel = bitmap.GetPixel((int)(chart.Area.Plot.Left + box.MidX), (int)(chart.Area.Plot.Top + box.MidY));
+            var plot = ChartTests.PlotOnChart(chart);
+            var pixel = bitmap.GetPixel((int)(plot.Left + box.MidX), (int)(plot.Top + box.MidY));
             Assert.True(IsNear(pixel, color), $"{index}: {pixel}");
         }
         Assert.Equal(Colors.Red, chart.GetColor(chart.Entries[0], chart.Area.Model!.Items[0], 2));

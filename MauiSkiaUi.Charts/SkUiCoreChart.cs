@@ -6,11 +6,15 @@ namespace MauiSkiaUi.Charts;
 
 /// <summary>
 /// A drawn chart of lines, areas and bars with axes and a legend (Core analogue of <see cref="SkUiChart"/>). It fills the width it
-/// gets and is 200 DIPs high unless its parent or <see cref="SkUiCoreNode.Height"/> says otherwise.
+/// gets and is 200 DIPs high unless its parent or <see cref="SkUiCoreNode.Height"/> says otherwise. Its
+/// <see cref="SkUiCoreContentView.Padding"/> is 4 to begin with, which keeps the focus ring off its texts.
 /// </summary>
 public class SkUiCoreChart : SkUiCoreContentView
 {
     private const string DefaultDescription = "Chart"; // without a name to read; the app's SemanticDescription replaces it
+    private const double DefaultWidth = 300;
+    private const double DefaultHeight = 200;
+    private const double RingSpace = 4; // the look's focus ring is drawn inside the bounds, up to 3 DIPs wide
 
     private readonly SkUiChartArea _area;
     private readonly SeriesCollection _series = [];
@@ -35,6 +39,7 @@ public class SkUiCoreChart : SkUiCoreContentView
     {
         _area = new SkUiChartArea(this);
         SetContent(_area);
+        SetPadding(new Thickness(RingSpace));
         Tapped += OnTapped; // which also makes it a stop for Tab
         AddGestureRecognizer(new SkUiChartScrubber(position => GetPoint(position) is not null, position => SelectAt(position, clears: false)));
         _series.CollectionChanged += OnSeriesChanged;
@@ -266,6 +271,15 @@ public class SkUiCoreChart : SkUiCoreContentView
     {
         InvalidateSemantics();
         DescriptionChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <inheritdoc />
+    protected override Size MeasureContent(double widthConstraint, double heightConstraint)
+    {
+        // With its padding: the space around the content does not make the chart larger.
+        var size = new Size(double.IsInfinity(widthConstraint) ? DefaultWidth : widthConstraint, Math.Min(heightConstraint, DefaultHeight));
+        base.MeasureContent(size.Width, size.Height);
+        return size;
     }
 
     /// <inheritdoc />

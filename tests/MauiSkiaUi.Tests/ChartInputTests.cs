@@ -80,7 +80,8 @@ public sealed class ChartInputTests : IDisposable
     {
         var box = chart.Area.Places!.Box(new SkUiChartPlace(series, index));
         var x = chart.Area.Plot.X + box.MidX;
-        return new Point(isMirrored ? chart.Area.Frame.Width - x : x, chart.Area.Plot.Y + box.MidY);
+        var frame = chart.Area.Frame;
+        return new Point(frame.X + (isMirrored ? frame.Width - x : x), frame.Y + chart.Area.Plot.Y + box.MidY);
     }
 
     private void Tap(SkUiView root, Point at)
@@ -150,7 +151,7 @@ public sealed class ChartInputTests : IDisposable
         var upper = chart.CoreChart.Area.Places!.Box(new SkUiChartPlace(1, 1));
         Assert.True(lower.Height > upper.Height && Math.Abs(lower.Top - upper.Bottom) < 0.01);
 
-        var plot = chart.CoreChart.Area.Plot;
+        var plot = ChartTests.PlotOnChart(chart.CoreChart);
         Tap(surface.Root, new Point(plot.X + lower.MidX, plot.Y + lower.Top + 2)); // nearer to the middle of the bar on it
         Assert.Equal(new SkUiChartPoint(chart.Series[0], 1), chart.SelectedPoint);
         Tap(surface.Root, new Point(plot.X + upper.MidX, plot.Y + upper.Bottom - 2));
@@ -494,7 +495,7 @@ public sealed class ChartInputTests : IDisposable
     {
         surface.Root.AnimationClock.Tick(TimeSpan.FromMilliseconds(milliseconds));
         surface.Frame(milliseconds);
-        var plot = chart.CoreChart.Area.Plot;
+        var plot = ChartTests.PlotOnChart(chart.CoreChart);
         var x = (int)(plot.X + chart.CoreChart.Area.Places!.Box(new SkUiChartPlace(0, index)).MidX);
         return Enumerable.Range(0, Height).Count(y => surface.Bitmap.GetPixel(x, y) == SKColors.Red) / plot.Height;
     }

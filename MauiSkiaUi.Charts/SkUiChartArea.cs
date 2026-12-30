@@ -10,8 +10,6 @@ namespace MauiSkiaUi.Charts;
 /// </summary>
 internal sealed class SkUiChartArea : SkUiCorePanel
 {
-    private const double DefaultWidth = 300;
-    private const double DefaultHeight = 200;
     private const double LabelSpacing = 8; // between two labels, and between them and the plot
     private const double RowSpacing = 4;
     private const double LegendSpacing = 12;
@@ -121,7 +119,7 @@ internal sealed class SkUiChartArea : SkUiCorePanel
     }
 
     protected override Size MeasureContent(double widthConstraint, double heightConstraint) =>
-        new(double.IsInfinity(widthConstraint) ? DefaultWidth : widthConstraint, Math.Min(heightConstraint, DefaultHeight));
+        new(widthConstraint, heightConstraint); // the chart's, which is never without an end
 
     protected override void ArrangeContent(Size size)
     {
