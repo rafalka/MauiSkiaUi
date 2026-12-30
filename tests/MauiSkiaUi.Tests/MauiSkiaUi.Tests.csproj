@@ -48,6 +48,8 @@
     <!-- SkiaUi.Maui.Markdown and its math package. -->
     <ProjectReference Include="../../MauiSkiaUi.Markdown/MauiSkiaUi.Markdown.csproj" AdditionalProperties="SKUI_ENABLE_DIAGNOSTICS=true" />
     <ProjectReference Include="../../MauiSkiaUi.Markdown.Math/MauiSkiaUi.Markdown.Math.csproj" AdditionalProperties="SKUI_ENABLE_DIAGNOSTICS=true" />
+    <!-- SkiaUi.Maui.Charts. -->
+    <ProjectReference Include="../../MauiSkiaUi.Charts/MauiSkiaUi.Charts.csproj" AdditionalProperties="SKUI_ENABLE_DIAGNOSTICS=true" />
     <!-- SkiaUi.Maui.DevFlow. -->
     <ProjectReference Include="../../MauiSkiaUi.DevFlow/MauiSkiaUi.DevFlow.csproj" AdditionalProperties="SKUI_ENABLE_DIAGNOSTICS=true" />
   </ItemGroup>

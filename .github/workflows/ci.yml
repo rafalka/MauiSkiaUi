@@ -148,6 +148,13 @@ jobs:
           -p:SkUiPlatforms=ios+maccatalyst
           -p:ContinuousIntegrationBuild=true
 
+      - name: Build SkiaUi.Maui.Charts (Apple TFMs)
+        run: >
+          dotnet build MauiSkiaUi.Charts/MauiSkiaUi.Charts.csproj
+          -c Release
+          -p:SkUiPlatforms=ios+maccatalyst
+          -p:ContinuousIntegrationBuild=true
+
       - name: Build SkiaUi.Maui.CommunityToolkit (Apple TFMs)
         run: >
           dotnet build MauiSkiaUi.CommunityToolkit/MauiSkiaUi.CommunityToolkit.csproj
@@ -292,6 +299,14 @@ jobs:
           -p:TargetFrameworks=${{ env.TFM }}
           -p:ContinuousIntegrationBuild=true
 
+      - name: Build SkiaUi.Maui.Charts for Android
+        run: >
+          dotnet build MauiSkiaUi.Charts/MauiSkiaUi.Charts.csproj
+          -c Release
+          -f ${{ env.TFM }}
+          -p:TargetFrameworks=${{ env.TFM }}
+          -p:ContinuousIntegrationBuild=true
+
       - name: Build Android TFM (newest Xamarin.AndroidX.Core)
         run: >
           dotnet build MauiSkiaUi/MauiSkiaUi.csproj
@@ -319,6 +334,13 @@ jobs:
       - name: Build SkiaUi.Maui, SkiaUi.Maui.Markdown and its math package (Windows TFMs)
         run: >
           dotnet build MauiSkiaUi.Markdown.Math/MauiSkiaUi.Markdown.Math.csproj
+          -c Release
+          -p:SkUiPlatforms=windows
+          -p:ContinuousIntegrationBuild=true
+
+      - name: Build SkiaUi.Maui.Charts (Windows TFMs)
+        run: >
+          dotnet build MauiSkiaUi.Charts/MauiSkiaUi.Charts.csproj
           -c Release
           -p:SkUiPlatforms=windows
           -p:ContinuousIntegrationBuild=true
