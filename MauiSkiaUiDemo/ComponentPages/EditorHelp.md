@@ -739,6 +739,86 @@ Sets the app's theme. The icons below use `AppThemeBinding` on `Color`, so they 
 
 `Color="{AppThemeBinding Light=Black, Dark=White}"` on a tile whose background follows the theme too.
 
+## ChartDemoPage.Kind
+
+How the three series are drawn: `SkUiChartSeries.Kind`. Bars stand side by side, stacked bars on each other; an area is filled down to zero. A chart can mix the kinds.
+
+## ChartDemoPage.ShowsMarkers
+
+`SkUiChartSeries.ShowsMarkers`: a dot at each point of a line. Left out while there are more points than the plot has room for (see "10,000 days").
+
+## ChartDemoPage.IsSmooth
+
+`SkUiChartSeries.IsSmooth`: a curved line. It never goes above or below two neighboring points, so it shows no value that is not there.
+
+## ChartDemoPage.XAxis.Kind
+
+`SkUiChartAxis.Kind` of the x axis. `DateTime` puts each month at its place in time; `Category` shows a name per month, all equally wide.
+
+## ChartDemoPage.XAxis.LabelAngle
+
+`SkUiChartAxis.LabelAngle`: how far the labels of the x axis are turned when they do not all fit beside each other. At 0 they stay level and some are left out. Make the chart narrow, or set XAxis.Kind to `Category`, to see it.
+
+## ChartDemoPage.YAxis.Step
+
+`SkUiChartAxis.Step`: the distance between two labels. "Fitting" (`null`) takes a round one that suits the height. Where there is no room for every step, every second or third one is shown.
+
+## ChartDemoPage.Goal line
+
+A `SkUiChartReferenceLine` in the y axis's `Lines`, at 500, dashed and with a text. The axis makes room for it. A line in the x axis's `Lines` is upright.
+
+## ChartDemoPage.PointColor
+
+`SkUiChartSeries.PointColor`: a color per item, here for the series North, green from 500 on and red below. Set Kind to `Bar`, or turn on ShowsMarkers: a line itself keeps the color of its series.
+
+## ChartDemoPage.ShowsLegend
+
+`SkUiChart.ShowsLegend`: the names of the series beside their colors. Off by default; show it with two or more series.
+
+## ChartDemoPage.LegendPlacement
+
+`SkUiChart.LegendPlacement`: above, below, before or after the plot. `Start` and `End` change sides in right-to-left layouts.
+
+## ChartDemoPage.10,000 days
+
+Each series gets 10,000 points. A line keeps the lowest and highest one per DIP of its width, so it looks the same and costs little to draw.
+
+## ChartDemoPage.IsTooltipEnabled
+
+`SkUiChart.IsTooltipEnabled`: the values at a point in a box beside it. Move a mouse over the chart, or choose a point: tap it, touch and hold and then drag, or press Tab and the arrow keys. `SelectedPoint` has it (shown under the chart), bindable both ways; another tap on the point clears it.
+
+## DonutChartDemoPage.InnerRadius
+
+`SkUiDonutChart.InnerRadius`: the hole as a part of the radius; 0 is a pie.
+
+## DonutChartDemoPage.StartAngle
+
+`SkUiDonutChart.StartAngle`: where the first slice starts, clockwise from 3 o'clock. -90 is the top.
+
+## DonutChartDemoPage.SliceColor
+
+`SkUiDonutChart.SliceColor`: a color per item. Without one the slices have the series colors of the chart style.
+
+## DonutChartDemoPage.No values
+
+All values are 0: a faint ring stays, so the place does not look broken.
+
+## SparklineDemoPage.Kind
+
+`SkUiSparkline.Kind`. A line uses the whole height from its lowest to its highest value; an area and bars start from zero.
+
+## SparklineDemoPage.ShowsLastPoint
+
+`SkUiSparkline.ShowsLastPoint`: a dot at the last value of a line or an area.
+
+## SparklineDemoPage.StrokeWidth
+
+`SkUiSparkline.StrokeWidth`: the width of the line. The dot of the last value grows with it.
+
+## SparklineDemoPage.Color
+
+`SkUiSparkline.Color`. Without one it is the first series color of a chart, for the light or dark color scheme.
+
 ## MarkdownDemoPage.Text
 
 The Markdown the view shows. Edit it to try any part: only the blocks that changed are built again, and anything the view cannot build shows as plain text with a `Warning`.

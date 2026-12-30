@@ -36,7 +36,7 @@ ring.SetContent(new SkUiCoreLabel().SetText("40 %").SetHorizontalTextAlignment(T
 
 ## Not included
 
-A ring of several coloured parts, a donut chart and gauges belong to the charts package (F4); a bar of several parts is [`SkUiStackedBar`](SkUiStackedBar.md).
+A ring of several coloured parts is [`SkUiDonutChart`](SkUiDonutChart.md) of the charts package, which may get gauges later (F4); a bar of several parts is [`SkUiStackedBar`](SkUiStackedBar.md).
 
 ## Related
 

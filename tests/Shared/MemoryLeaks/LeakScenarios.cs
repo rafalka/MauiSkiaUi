@@ -32,6 +32,7 @@ public static class LeakScenarios
         new("LabelsReshaped", Controls, "Wrapped, truncated, RTL, Arabic, emoji and Simple / Shaped labels; text and width changed repeatedly; formatted text (drawn and Core) with tappable spans bound to a long-lived command, tapped, restyled and replaced; HTML text with links (both layers), tapped and changed.", () => new LabelsRun()),
         new("TextFitGroupShared", Controls, "Labels, a button and a Core label that shrink to fit, sharing a long-lived SkUiTextFitGroup (as an app-wide resource): texts lengthened and shortened so the group rescales, a member hidden, one leaving the group and joining again, the button's text changed.", () => new TextFitGroupRun()),
         new("MarkdownRebuilt", Controls, "Markdown views (drawn and Core) with tappable links, images and code buttons bound to a long-lived command, a link tapped, the text streamed and the style changed; they listen to the app-wide color scheme.", () => new MarkdownRun()),
+        new("ChartsUpdated", Controls, "Charts (drawn and Core) and sparklines on long-lived collections and a long-lived style, listening to the app-wide color scheme: points tapped and dragged over, values and axes changed, series removed, new values on their way at close.", () => new ChartsRun()),
         new("ShapesRestyled", Controls, "Every shape (drawn and Core) and borders shaped by them, painted with long-lived shared brushes, dash arrays and a stroke shape; brushes, gradient stops, points, path data and stroke shapes changed; a border tapped.", () => new ShapesRun()),
         new("EffectsRestyled", Controls, "Gradient backgrounds, shadows (outline and content shadows, on both layers) and clips from long-lived shared brushes, geometries and Core shadows; brushes, gradient stops, shadows and clips changed while shown; shadowed cards scrolled and animated.", () => new EffectsRun()),
         new("ContentTemplated", Controls, "Buttons with images (a long-lived shared icon, edited while shown; stream images; content layouts changed) on both layers; radio buttons with text and view content, bordered, and with a long-lived shared ControlTemplate whose presenters show the content; tapped, content swapped, the template removed and applied again; Core radio buttons in their own rows grouped by `SkUiCoreRadioButtons.Group` with a long-lived callback, tapped.", () => new ContentRun()),
@@ -426,6 +427,65 @@ public static class LeakScenarios
                 return true;
             return ((IVisualTreeElement)node).GetVisualChildren().OfType<ISkUiCoreNode>().Any(HasInlineFormula);
         }
+    }
+
+    private sealed class ChartsRun : LeakScenarioRun
+    {
+        // An app's data: it outlives the page, and tells of its changes.
+        private static readonly ObservableCollection<double> Values = [];
+        private static readonly Charts.SkUiChartStyle Style = Charts.SkUiChartStyle.Default with { LabelFontSize = 11 };
+        private Charts.SkUiChart? _chart;
+        private Charts.SkUiCoreChart? _core;
+        // The app keeps a line, as a view model may; its axis and chart go.
+        private static readonly Charts.SkUiChartReferenceLine Goal = new Charts.SkUiChartReferenceLine().SetText("Goal").SetPosition(6d);
+        private Charts.SkUiSparkline? _sparkline;
+        private int _chosen;
+
+        private static Charts.SkUiChartSeries Series(Charts.SkUiChartSeriesKind kind) => new Charts.SkUiChartSeries().SetKind(kind).SetName(kind.ToString()).SetItemsSource(Values);
+
+        public override View Build(LeakScenarioContext context)
+        {
+            Values.Clear();
+            foreach (var value in new[] { 3d, 7, 2, 9, 5 })
+                Values.Add(value);
+            _chart = new Charts.SkUiChart { ChartStyle = Style, HeightRequest = 160 }.SetShowsLegend(true)
+                .AddSeries(context.Track(Series(Charts.SkUiChartSeriesKind.Bar))).AddSeries(context.Track(Series(Charts.SkUiChartSeriesKind.Line)));
+            _chart.PointSelected += (_, _) => _chosen++;
+            (Goal.Parent as Charts.SkUiChartAxis)?.Lines.Remove(Goal); // the last page's
+            context.Track(_chart.YAxis).AddLine(Goal);
+            _chart.XAxis.SetLabelAngle(-60).AddLine(new Charts.SkUiChartReferenceLine().SetText("Now").SetPosition(1d).SetStrokeDashArray([2, 2]));
+            _core = new Charts.SkUiCoreChart().SetChartStyle(Style).AddSeries(context.Track(Series(Charts.SkUiChartSeriesKind.Area))).AddSeries(Series(Charts.SkUiChartSeriesKind.StackedBar));
+            _core.SetHeight(160);
+            _sparkline = new Charts.SkUiSparkline().SetValues(Values).SetShowsLastPoint(true);
+            return new SkUiVerticalStackLayout
+            {
+                Children = { _chart, new SkUiCoreHost().SetContent(_core), _sparkline, new SkUiCoreHost().SetContent(new Charts.SkUiCoreSparkline().SetValues(Values).SetKind(Charts.SkUiSparklineKind.Bar)),
+                    new Charts.SkUiDonutChart { ItemsSource = Values, ChartStyle = Style }, new SkUiCoreHost().SetContent(new Charts.SkUiCoreDonutChart().SetItemsSource(Values).SetChartStyle(Style)) }
+            };
+        }
+
+        public override async Task InteractAsync(LeakScenarioContext context)
+        {
+            await context.TapAsync(_chart!);
+            await context.DragAsync(_chart!, 60, 0);
+            _chart!.XAxis = new Charts.SkUiChartAxis { Kind = Charts.SkUiChartAxisKind.Category };
+            Values.Add(4);
+            await context.WaitAsync(100);
+            RemoveSeries(context);
+            await context.WaitAsync(400);
+            Values[0] = 8; // on its way when the page closes
+            await context.SettleAsync();
+        }
+
+        private void RemoveSeries(LeakScenarioContext context)
+        {
+            context.TrackDetached(_chart!.Series[0]);
+            context.TrackDetached(_core!.Series[1]);
+            _chart.Series.RemoveAt(0);
+            _core.Series.RemoveAt(1);
+        }
+
+        public override string? CheckInteraction() => _chosen > 0 ? null : "No point was chosen.";
     }
 
     private sealed class ShapesRun : LeakScenarioRun
