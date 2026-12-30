@@ -98,4 +98,4 @@ Horizontal bars, gauges, a second y axis, pan and zoom, labels on points, gradie
 
 ## Related
 
-[`SkUiDonutChart`](SkUiDonutChart.md) · [`SkUiSparkline`](SkUiSparkline.md) · [`SkUiStackedBar`](SkUiStackedBar.md) · Gallery: `ChartDemoPage`
+[`SkUiDonutChart`](SkUiDonutChart.md) · [`SkUiSparkline`](SkUiSparkline.md) · [`SkUiStackedBar`](SkUiStackedBar.md) · Gallery: `ChartDemoPage` · Samples app: *Sales dashboard* (`samples/MauiSkiaUiSamples/Samples/Controls/Dashboard/SalesDashboardSample.cs`: a headline that follows the chosen point, a comparison with the period before, tiles with sparklines, a limit line, a donut with its total)
