@@ -1,7 +1,9 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using System.Text.Json;
 using MauiSkiaUi.Core;
 using MauiSkiaUi.DevFlow;
+using MauiSkiaUi.Markdown;
 using Microsoft.Maui.DevFlow.Agent.Core;
 using Xunit;
 
@@ -175,6 +177,25 @@ public sealed class DevFlowExtensionTests : IDisposable
         var element = Assert.Single(JsonSerializer.SerializeToElement(SkUiDevFlowExtension.Tree()).EnumerateArray(),
             element => element.GetProperty("automationId").GetString() == "WriteOnly");
         Assert.Equal(JsonValueKind.Null, element.GetProperty("text").ValueKind);
+    }
+
+    /// <summary>
+    /// The Markdown controls' text is read by reflection. The trimmer kept the view's getter (its bindable property roots it) and
+    /// removed the Core one's, which its constructor now names.
+    /// </summary>
+    [Fact]
+    public void MarkdownControlsReportTheirText()
+    {
+        Show(Page(new SkUiMarkdownView { Text = "# View", HeightRequest = 40 },
+            new SkUiCoreHost { HeightRequest = 40 }.SetContent(new SkUiCoreMarkdown().SetText("# Core"))));
+
+        var texts = JsonSerializer.SerializeToElement(SkUiDevFlowExtension.Tree()).EnumerateArray()
+            .Select(element => (element.GetProperty("type").GetString(), element.GetProperty("text").GetString())).ToList();
+        Assert.Contains((nameof(SkUiMarkdownView), "# View"), texts);
+        Assert.Contains((nameof(SkUiCoreMarkdown), "# Core"), texts);
+
+        var rooted = typeof(SkUiCoreMarkdown).GetConstructor([])!.GetCustomAttributes<DynamicDependencyAttribute>();
+        Assert.Contains(rooted, dependency => dependency.MemberSignature == nameof(SkUiCoreMarkdown.Text));
     }
 
     private sealed class WriteOnlyText : SkUiGrid

@@ -99,7 +99,7 @@ Release it when its tools change, or when a newer agent breaks it; not for every
 
 1. **Version:** move `MauiDevFlowAgentVersion` to the newer agent and clear `SkUiDevFlowRevision` in the project. For another release for the same agent, raise `SkUiDevFlowRevision` instead (`1` gives `0.1.0-preview.17.26612.1.1`). A tool that needs new SkiaUi API waits for the SkiaUi release that has it, then raises `SkUiDevFlowSkiaUiVersion`.
 2. Check it locally with `scripts/devflow_pack.sh`, and in the demo.
-3. Run the workflow on `devel` or `master`; it refuses other branches. It pushes the package, then creates the tag and prerelease `devflow-v<version>`. A run that failed after the push can be started again.
+3. Run the workflow on `devel` or `master`; it refuses other branches. It pushes the package, then creates the tag and prerelease `devflow-v<version>`. A run that failed after the push can be started again on the same commit, once nuget.org lists the version (a few minutes); from another commit it needs a new version.
 
 Its changes are listed in the changelog of the SkiaUi release they come before. The first publish needs a nuget.org Trusted Publishing policy for `devflow-package.yml` (a policy names one workflow file).
 

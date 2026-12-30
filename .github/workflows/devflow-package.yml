@@ -124,11 +124,31 @@ jobs:
         env:
           NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
           VERSION: ${{ needs.pack.outputs.version }}
-        run: >
-          dotnet nuget push "artifacts/devflow/SkiaUi.Maui.DevFlow.$VERSION.nupkg"
-          --api-key "$NUGET_API_KEY"
-          --source https://api.nuget.org/v3/index.json
-          --skip-duplicate
+        shell: bash
+        run: |
+          set -euo pipefail
+          package="artifacts/devflow/SkiaUi.Maui.DevFlow.$VERSION.nupkg"
+          feed="https://api.nuget.org/v3-flatcontainer/skiaui.maui.devflow/${VERSION,,}"
+          status="$(curl -sS -o "$RUNNER_TEMP/published.nuspec" -w '%{http_code}' "$feed/skiaui.maui.devflow.nuspec")"
+          case "$status" in
+            404)
+              # No --skip-duplicate: a version that is there already, but not listed yet, must not pass as this build.
+              dotnet nuget push "$package" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json ;;
+            200)
+              # An earlier run pushed it and failed before the release: go on only if that was this commit, with its package.
+              commit="$(sed -n 's/.*<repository [^>]*commit="\([0-9a-f]*\)".*/\1/p' "$RUNNER_TEMP/published.nuspec")"
+              if [[ "$commit" != "$GITHUB_SHA" ]]; then
+                echo "::error::$VERSION is on nuget.org, built from ${commit:-an unknown commit}, not from $GITHUB_SHA: release a new version (SkUiDevFlowRevision)."
+                exit 1
+              fi
+              echo "$VERSION is on nuget.org already, built from this commit."
+              # The symbols go up after the package: the earlier run may have failed between the two.
+              dotnet nuget push "${package%.nupkg}.snupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
+              curl -fsS -o "$package" "$feed/skiaui.maui.devflow.${VERSION,,}.nupkg" ;;
+            *)
+              echo "::error::nuget.org answered $status for $VERSION."
+              exit 1 ;;
+          esac
 
       - name: GitHub release
         env:

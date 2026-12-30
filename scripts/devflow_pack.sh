@@ -45,18 +45,19 @@ fi
 
 VERSION="$(dotnet msbuild "$PROJECT" -getProperty:Version)"
 work="$(mktemp -d)"
-# NuGet's copy of this version: the check restores the new package into it. Removed before the check, where an earlier pack
-# would hide the new one, and at the end, where this local build would hide the published package from apps on this machine.
-cached="${NUGET_PACKAGES:-$HOME/.nuget/packages}/skiaui.maui.devflow/$VERSION"
-trap 'rm -rf "$work" "$cached"' EXIT
+trap 'rm -rf "$work"' EXIT
 
 rm -f "$OUT"/SkiaUi.Maui.DevFlow.*nupkg
 # Folders of its own for obj and bin: a normal build's restore (this checkout's SkiaUi) stays as it is.
+# PathMap keeps their random path out of the assemblies: packing a commit again gives the same ones, so the symbols match too.
 dotnet pack "$PROJECT" -c Release -o "$OUT" -v q -nologo -p:SkUiDevFlowPack=true -p:ContinuousIntegrationBuild=true \
-    -p:BaseIntermediateOutputPath="$work/obj/" -p:BaseOutputPath="$work/bin/"
+    -p:BaseIntermediateOutputPath="$work/obj/" -p:BaseOutputPath="$work/bin/" \
+    "-p:PathMap=$work/=/_devflow/"
 echo "Packed SkiaUi.Maui.DevFlow $VERSION"
 
-# Checks run outside the repository (no Directory.Build.props) and take only this package from the folder it was packed to.
+# Checks run outside the repository (no Directory.Build.props), take only this package from the folder it was packed to, and
+# restore into a package cache of their own: in the shared one a published package of this version would hide the new one, or
+# this local build would hide the published one from other apps.
 for net in 10 11; do
     app="$work/net$net"
     mkdir -p "$app"
@@ -125,7 +126,7 @@ check() {
     dotnet bin/Debug/net"$1".0/Check.dll
 }
 echo "Checking with agent $AGENT"
-rm -rf "$cached"
+export NUGET_PACKAGES="$work/packages"
 check 10 & first=$!
 check 11 & second=$!
 status=0

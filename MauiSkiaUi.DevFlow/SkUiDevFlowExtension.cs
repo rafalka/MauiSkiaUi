@@ -277,7 +277,8 @@ public static class SkUiDevFlowExtension
     };
 
     // Other drawn controls (the app's, SkiaUi.Maui.Markdown's) by reflection. GetType carries no trim annotations: a type whose Text
-    // property, or only its getter, was trimmed away reports no text.
+    // property, or only its getter, was trimmed away reports no text. A bindable property keeps the getter (BindableProperty.Create
+    // roots its declaring type's public members); SkUiCoreMarkdown roots its own.
     [UnconditionalSuppressMessage("Trimming", "IL2070", Justification = "Debug-only diagnostics; a trimmed Text property reports no text.")]
     private static PropertyInfo? TextProperty(Type type) =>
         type.GetProperty("Text", BindingFlags.Instance | BindingFlags.Public) is { CanRead: true, PropertyType: var t } property && t == typeof(string) ? property : null;
