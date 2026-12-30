@@ -55,11 +55,30 @@ public class SkUiChart : SkUiCoreHost
         validateValue: static (_, value) => value is SkUiChartStyle style && style.FindInvalidValue() is null,
         propertyChanged: static (view, _, value) => ((SkUiChart)view)._chart.SetChartStyle((SkUiChartStyle)value));
 
+    /// <summary>Bindable <see cref="IsTooltipEnabled"/>.</summary>
+    public static readonly BindableProperty IsTooltipEnabledProperty = BindableProperty.Create(nameof(IsTooltipEnabled), typeof(bool), BindableDeclaringType, true,
+        propertyChanged: static (view, _, value) => ((SkUiChart)view)._chart.SetIsTooltipEnabled((bool)value));
+
+    /// <summary>Bindable <see cref="SelectedPoint"/>.</summary>
+    public static readonly BindableProperty SelectedPointProperty = BindableProperty.Create(nameof(SelectedPoint), typeof(SkUiChartPoint), BindableDeclaringType, null,
+        BindingMode.TwoWay, propertyChanged: static (view, _, value) => ((SkUiChart)view)._chart.SetSelectedPoint((SkUiChartPoint?)value));
+
+    private bool _isActivating;
+
     /// <summary>Creates a chart without series.</summary>
     public SkUiChart()
     {
         SetContent(_chart);
+        _chart.LeaveInputToHost();
         _chart.SeriesChanged += (_, _) => AttachChildren();
+        _chart.PropertyChanged += OnChartPropertyChanged;
+        _chart.PointSelected += (_, args) => PointSelected?.Invoke(this, args);
+        _chart.DescriptionChanged += (_, _) => InvalidateSemantics();
+        Tapped += OnChartTapped; // which also makes it a stop for Tab
+        var pointer = new PointerGestureRecognizer(); // it moves without a button only: a touch is no hover
+        pointer.PointerMoved += (_, args) => _chart.Hover(args.GetPosition(this) is { } position ? OnChart(position) : null);
+        pointer.PointerExited += (_, _) => _chart.Hover(null);
+        GestureRecognizers.Add(pointer);
         // The defaults are created by the first read: the chart must draw with the axes an app gets and changes.
         _chart.SetXAxis(XAxis);
         _chart.SetYAxis(YAxis);
@@ -83,6 +102,15 @@ public class SkUiChart : SkUiCoreHost
 
     /// <inheritdoc cref="SkUiCoreChart.ChartStyle" />
     public SkUiChartStyle ChartStyle { get => (SkUiChartStyle)GetValue(ChartStyleProperty); set => SetValue(ChartStyleProperty, value); }
+
+    /// <inheritdoc cref="SkUiCoreChart.IsTooltipEnabled" />
+    public bool IsTooltipEnabled { get => (bool)GetValue(IsTooltipEnabledProperty); set => SetValue(IsTooltipEnabledProperty, value); }
+
+    /// <inheritdoc cref="SkUiCoreChart.SelectedPoint" />
+    public SkUiChartPoint? SelectedPoint { get => (SkUiChartPoint?)GetValue(SelectedPointProperty); set => SetValue(SelectedPointProperty, value); }
+
+    /// <inheritdoc cref="SkUiCoreChart.PointSelected" />
+    public event EventHandler<SkUiChartPointEventArgs>? PointSelected;
 
     /// <summary>The drawn chart, for tests.</summary>
     internal SkUiCoreChart CoreChart => _chart;
@@ -116,6 +144,61 @@ public class SkUiChart : SkUiCoreHost
             throw new ArgumentException($"{invalid} is out of range.", nameof(value));
         ChartStyle = value;
         return this;
+    }
+
+    /// <summary>Sets <see cref="IsTooltipEnabled"/>.</summary>
+    public SkUiChart SetIsTooltipEnabled(bool value) { IsTooltipEnabled = value; return this; }
+
+    /// <summary>Sets <see cref="SelectedPoint"/>.</summary>
+    public SkUiChart SetSelectedPoint(SkUiChartPoint? value) { SelectedPoint = value; return this; }
+
+    /// <inheritdoc />
+    protected override void OnPopulateSemantics(SkUiSemanticsInfo info)
+    {
+        base.OnPopulateSemantics(info);
+        _chart.Describe(info);
+    }
+
+    /// <inheritdoc />
+    protected override bool OnSemanticsAction(SkUiSemanticsActions action)
+    {
+        switch (action)
+        {
+            case SkUiSemanticsActions.Increment or SkUiSemanticsActions.Decrement:
+                return _chart.Step(action == SkUiSemanticsActions.Increment);
+            case SkUiSemanticsActions.Activate:
+                _isActivating = true; // it comes back as a tap in the middle, which the app may listen to
+                try
+                {
+                    return base.OnSemanticsAction(action);
+                }
+                finally
+                {
+                    _isActivating = false;
+                }
+            default:
+                return base.OnSemanticsAction(action);
+        }
+    }
+
+    /// <inheritdoc />
+    protected override bool OnSemanticsSetValue(double value) => _chart.StepTo(value);
+
+    private void OnChartTapped(object? sender, SkUiTappedEventArgs args)
+    {
+        if (_isActivating)
+            _chart.Activate();
+        else
+            _chart.SelectAt(OnChart(args.Position), clears: true);
+    }
+
+    private Point OnChart(Point position) => new(position.X - _chart.Frame.X, position.Y - _chart.Frame.Y);
+
+    private void OnChartPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
+    {
+        // As MAUI's controls write what the user did: a two-way binding gets it, and a one-way binding goes on working.
+        if (args.PropertyName == nameof(SkUiCoreChart.SelectedPoint) && !Equals(SelectedPoint, _chart.SelectedPoint))
+            SetValueFromRenderer(SelectedPointProperty, _chart.SelectedPoint);
     }
 
     /// <inheritdoc />

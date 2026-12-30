@@ -22,11 +22,16 @@ internal sealed class SkUiChartArea : SkUiCorePanel
     private const int MinimumTicks = 3;
     private const double LargestLegend = 0.4; // of the chart's width, beside the plot
     private const double LargestYAxis = 0.5; // of the chart's width: numbers cannot be cut, so beyond it there are none
+    private const double TooltipSpacing = 12; // between the tooltip and the point
+    private const double BandPadding = 4; // on each side of the bars
+    private const double Reach = 24; // how far beside the plot a tap still means a point
     private const double Tolerance = 0.01;
 
     private readonly SkUiChartGridNode _grid = new();
     private readonly SkUiCoreBox _direction = new();
     private readonly SkUiChartLegendNode _legend = new();
+    private readonly SkUiChartSelectionNode _selection = new();
+    private readonly SkUiChartTooltipNode _tooltip = new();
     private readonly SkUiCoreLabel _xTitle = CreateLabel();
     private readonly SkUiCoreLabel _yTitle = CreateLabel();
     private readonly List<SkUiCoreLabel> _xLabels = [];
@@ -37,6 +42,8 @@ internal sealed class SkUiChartArea : SkUiCorePanel
     private SkUiChartScale _xScale = SkUiChartScale.Category([], 1);
     private SkUiChartScale _yScale = SkUiChartScale.Category([], 1);
     private Layout? _layout;
+    private (SkUiChartModel? Model, Layout? Layout, SkUiChartStyle? Style) _placesOf;
+    private bool _isMirrored;
 
     /// <summary>A chosen layout: what it was made for, and where everything is.</summary>
     private sealed record Layout(Size Size, CultureInfo Culture, Rect Plot, List<Placed> Items);
@@ -52,6 +59,9 @@ internal sealed class SkUiChartArea : SkUiCorePanel
         Add(_yTitle);
         Add(_legend);
         Add(_direction);
+        Add(_selection);
+        Add(_tooltip); // over everything
+        SetExcludedWithChildren(true); // the chart is one element, which tells what the labels do
     }
 
     /// <summary>How many times the axes were laid out, for tests.</summary>
@@ -59,6 +69,34 @@ internal sealed class SkUiChartArea : SkUiCorePanel
 
     /// <summary>The plot, in the coordinates of a left to right layout.</summary>
     internal Rect Plot => _layout?.Plot ?? Rect.Zero;
+
+    /// <summary>Where the points are; <c>null</c> before the first layout.</summary>
+    internal SkUiChartPlaces? Places { get; private set; }
+
+    internal SkUiChartModel? Model => _model;
+
+    internal SkUiChartTooltipNode Tooltip => _tooltip;
+
+    internal SkUiChartSelectionNode Selection => _selection;
+
+    /// <summary>The point at a pointer's position in this node; <c>null</c> beside the plot or without points.</summary>
+    public SkUiChartPoint? GetPoint(Point position)
+    {
+        if (_layout is null || Places is null || _model is null)
+            return null;
+        var x = (_isMirrored ? _layout.Size.Width - position.X : position.X) - _layout.Plot.X;
+        var y = position.Y - _layout.Plot.Y;
+        if (x < -Reach || y < -Reach || x > _layout.Plot.Width + Reach || y > _layout.Plot.Height + Reach)
+            return null;
+        return Places.Nearest(new SkiaSharp.SKPoint((float)x, (float)y)) is { } place ? new SkUiChartPoint(_model.Items[place.Item].Series, place.Index) : null;
+    }
+
+    /// <summary>The tooltip is about another point, or gone.</summary>
+    public void RefreshSelection()
+    {
+        if (_layout is not null)
+            InvalidateMeasure();
+    }
 
     /// <summary>Puts a series's node at <paramref name="index"/> of the series; later ones are drawn over earlier ones.</summary>
     public void InsertSeries(int index, SkUiChartSeriesNode node) => Insert(1 + index, node); // after the grid
@@ -274,13 +312,13 @@ internal sealed class SkUiChartArea : SkUiCorePanel
         // An empty box at the left edge: a right-to-left layout puts it at the right one.
         _direction.Measure(0, 0);
         _direction.Arrange(Rect.Zero);
-        var isMirrored = _direction.Frame.X > 0;
+        _isMirrored = _direction.Frame.X > 0;
 
         var style = _chart.ChartStyle;
         var scheme = EffectiveColorScheme;
         _grid.Measure(layout.Plot.Width, layout.Plot.Height);
         _grid.Arrange(layout.Plot);
-        _grid.SetIsMirrored(isMirrored);
+        _grid.SetIsMirrored(_isMirrored);
         _grid.Update(GetLines(_chart.YAxis.ShowsGridLines ?? true, _yScale), GetLines(_chart.XAxis.ShowsGridLines ?? false, _xScale),
             (float)_yScale.Fraction(Math.Clamp(0, _yScale.Minimum, _yScale.Maximum)), style.GetGridLineColor(scheme), style.GetAxisLineColor(scheme));
 
@@ -289,9 +327,74 @@ internal sealed class SkUiChartArea : SkUiCorePanel
             var node = _chart.Entries[index].Node;
             node.Measure(layout.Plot.Width, layout.Plot.Height);
             node.Arrange(layout.Plot);
-            node.SetIsMirrored(isMirrored);
+            node.SetIsMirrored(_isMirrored);
             node.Update(_model!.Items[index], _model, _xScale, _yScale, _chart.GetColor(_chart.Entries[index]), style.GetSurfaceColor(scheme), style);
         }
+        PlaceTooltip(layout, _model!, style, scheme);
+    }
+
+    /// <summary>Marks the x of the active point and shows the values there beside it.</summary>
+    private void PlaceTooltip(Layout layout, SkUiChartModel model, SkUiChartStyle style, SkUiColorScheme scheme)
+    {
+        if (!ReferenceEquals(_placesOf.Model, model) || !ReferenceEquals(_placesOf.Layout, layout) || !ReferenceEquals(_placesOf.Style, style) || Places is null)
+        {
+            _placesOf = (model, layout, style);
+            Places = new SkUiChartPlaces(model, _xScale, _yScale, new SkiaSharp.SKSize((float)layout.Plot.Width, (float)layout.Plot.Height), style.BarSpacing, style.MaximumBarWidth);
+            _chart.OnPlacesChanged();
+        }
+        var active = Places.Find(_chart.HoveredPoint) ?? Places.Find(_chart.SelectedPoint);
+        _selection.SetIsVisible(active is not null);
+        _tooltip.SetIsVisible(active is not null && _chart.IsTooltipEnabled);
+        if (active is not { } place)
+            return;
+
+        var plot = layout.Plot;
+        var x = model.Items[place.Item].Xs[place.Index];
+        var places = Places.At(x);
+        // Two points of a series at one x: the one that is meant.
+        var own = places.FindIndex(other => other.Item == place.Item);
+        if (own >= 0)
+            places[own] = place;
+        var hasBars = places.Exists(other => model.Items[other.Item].HasBars);
+        var dots = places.Where(other => !model.Items[other.Item].HasBars && Places.IsOnPlot(other))
+            .Select(other => new SkUiChartDot(Places.Box(other).Location, ToSkColor(_chart.GetColor(_chart.Entries[other.Item])))).ToArray();
+        _selection.Measure(plot.Width, plot.Height);
+        _selection.Arrange(plot);
+        _selection.SetIsMirrored(_isMirrored);
+        _selection.Update(Places.X(x), hasBars ? Places.BarGroupWidth + 2 * BandPadding : 0, (float)plot.Height, dots,
+            hasBars ? SkUiChartStyle.GetBandColor(scheme) : style.GetAxisLineColor(scheme), style.GetSurfaceColor(scheme), style.MarkerSize);
+        if (!_chart.IsTooltipEnabled)
+            return;
+
+        var culture = layout.Culture;
+        _tooltip.Update(model.FormatX(x, culture), [.. places.Select(other => new SkUiChartTooltipRow(model.Items[other.Item].Series.Name,
+                model.FormatY(model.Items[other.Item].Ys[other.Index], culture), _chart.GetColor(_chart.Entries[other.Item]),
+                model.Items[other.Item].Series.Kind == SkUiChartSeriesKind.Line))],
+            style.GetTooltipColor(scheme), style.GetAxisLineColor(scheme), _chart.SetLabelStyle);
+        _tooltip.SetDirections(GetDirection(model.XAxis, culture), GetDirection(model.YAxis, culture));
+        var size = _tooltip.Measure(layout.Size.Width, double.PositiveInfinity);
+        var half = hasBars ? Places.BarGroupWidth / 2 : 0;
+        var center = plot.Left + Places.X(x);
+        var left = center + half + TooltipSpacing;
+        if (left + size.Width > layout.Size.Width)
+            left = center - half - TooltipSpacing - size.Width;
+        if (left < 0) // no room on either side: over the point
+            left = Math.Clamp(center - size.Width / 2, 0, Math.Max(0, layout.Size.Width - size.Width));
+        var top = Math.Clamp(plot.Top + Places.Box(place).Top - size.Height / 2, 0, Math.Max(0, layout.Size.Height - size.Height));
+        _tooltip.Arrange(new Rect(left, top, size.Width, size.Height));
+    }
+
+    /// <summary>Numbers go left to right also in a right-to-left layout, unless the culture's do not: "-3" must not become "3-".</summary>
+    private static SkUiTextDirection GetDirection(SkUiChartAxis axis, CultureInfo culture) =>
+        axis.Kind == SkUiChartAxisKind.Numeric && !culture.TextInfo.IsRightToLeft ? SkUiTextDirection.LeftToRight : SkUiTextDirection.Auto;
+
+    /// <summary>The points at an x as text: "Mar: North 12, South 7".</summary>
+    public string Describe(double x)
+    {
+        if (_model is null || Places is null || _layout is null)
+            return "";
+        var values = Places.At(x).Select(place => $"{_model.Items[place.Item].Series.Name} {_model.FormatY(_model.Items[place.Item].Ys[place.Index], _layout.Culture)}".Trim());
+        return $"{_model.FormatX(x, _layout.Culture)}: {string.Join(", ", values)}";
     }
 
     private static float[] GetLines(bool isShown, SkUiChartScale scale) => isShown ? [.. scale.Ticks.Select(tick => (float)scale.Fraction(tick.Value))] : [];
@@ -302,7 +405,7 @@ internal sealed class SkUiChartArea : SkUiCorePanel
         {
             var label = CreateLabel();
             pool.Add(label);
-            Add(label);
+            Insert(1 + _chart.Entries.Count, label); // under the tooltip
         }
         pool[index].SetIsVisible(true);
         _chart.SetLabelStyle(pool[index]);
@@ -316,7 +419,7 @@ internal sealed class SkUiChartArea : SkUiCorePanel
     private static void SetText(SkUiCoreLabel label, string text, SkUiChartAxis axis, CultureInfo culture)
     {
         label.SetText(text);
-        label.SetTextDirection(axis.Kind == SkUiChartAxisKind.Numeric && !culture.TextInfo.IsRightToLeft ? SkUiTextDirection.LeftToRight : SkUiTextDirection.Auto);
+        label.SetTextDirection(GetDirection(axis, culture));
     }
 
     private static void HideFrom(List<SkUiCoreLabel> pool, int index)

@@ -767,6 +767,10 @@ How the three series are drawn: `SkUiChartSeries.Kind`. Bars stand side by side,
 
 Each series gets 10,000 points. A line keeps the lowest and highest one per DIP of its width, so it looks the same and costs little to draw.
 
+## ChartDemoPage.IsTooltipEnabled
+
+`SkUiChart.IsTooltipEnabled`: the values at a point in a box beside it. Move a mouse over the chart, or choose a point: tap it, drag along the plot, or press Tab and the arrow keys. `SelectedPoint` has it (shown under the chart), bindable both ways; another tap on the point clears it.
+
 ## MarkdownDemoPage.Text
 
 The Markdown the view shows. Edit it to try any part: only the blocks that changed are built again, and anything the view cannot build shows as plain text with a `Warning`.

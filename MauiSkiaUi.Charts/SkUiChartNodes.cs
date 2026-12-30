@@ -93,6 +93,10 @@ internal sealed class SkUiChartSeriesNode : SkUiChartPlotNode
     private SkUiChartSeriesPaint _paint;
     private SkUiChartScale? _xAxis;
     private SkUiChartScale? _yAxis;
+    private SkUiChartValues _shown = new([], [], null);
+    private IDisposable? _transition;
+    private SkUiAnimationClock? _transitionClock;
+    private SkUiChartModel? _model;
 
     /// <summary>How many times the series was drawn, for tests.</summary>
     internal int PaintCount { get; private set; }
@@ -100,13 +104,81 @@ internal sealed class SkUiChartSeriesNode : SkUiChartPlotNode
     public void Update(SkUiChartModelItem item, SkUiChartModel model, SkUiChartScale xAxis, SkUiChartScale yAxis, Color color, Color surface, SkUiChartStyle style)
     {
         var series = item.Series;
+        // Not for a new size, which can change the axis too, nor for another kind of axis: a place on dates is none on names.
+        var canMove = _model is not null && !ReferenceEquals(model, _model) && model.XAxisKind == _model.XAxisKind;
+        _model = model;
         var paint = new SkUiChartSeriesPaint(series.Kind, item.Xs, item.Ys, item.Spans, xAxis.Minimum, xAxis.Maximum, yAxis.Minimum, yAxis.Maximum,
             item.HasBars ? SkUiChartGeometry.Band(model.BarSpacing, xAxis) : 0, item.BarSlot, item.HasBars ? model.BarSlots : 0, ToSkColor(color), ToSkColor(surface),
             (float)series.StrokeWidth, series.ShowsMarkers, series.IsSmooth, style.AreaOpacity, style.MarkerSize, style.BarSpacing, style.MaximumBarWidth, style.BarCornerRadius);
+        var (previous, previousX, previousY) = (_paint, _xAxis, _yAxis);
         (_xAxis, _yAxis) = (xAxis, yAxis);
-        if (paint == _paint)
+        if (paint == previous)
             return;
         _paint = paint;
+        InvalidatePaint();
+        var isSamePlace = paint.Xs == previous.Xs && paint.Ys == previous.Ys && paint.Spans == previous.Spans
+            && paint.XStart.Equals(previous.XStart) && paint.XEnd.Equals(previous.XEnd) && paint.YStart.Equals(previous.YStart) && paint.YEnd.Equals(previous.YEnd);
+        if (isSamePlace)
+            return; // a color: on the way as well
+        StopTransition();
+        var values = new SkUiChartValues(paint.Xs, paint.Ys, paint.Spans);
+        var moves = PaintCount > 0 && style.TransitionDuration > TimeSpan.Zero && !SkUiMotion.IsMotionReduced && canMove && IsInView()
+            && _shown.Xs.Length > 0 && Math.Max(_shown.Xs.Length, values.Xs.Length) <= Frame.Width;
+        if (!moves)
+        {
+            _shown = values;
+            return;
+        }
+        var transition = SkUiChartTransition.Create(_shown, previousX!, previousY!, values, xAxis, yAxis);
+        _transitionClock = AnimationClock;
+        _transition = _transitionClock.Start(progress =>
+        {
+            _shown = transition.At(progress);
+            if (progress >= 1)
+                StopTransition();
+            InvalidatePaint();
+        }, style.TransitionDuration, Easing.CubicOut);
+        _transitionClock.RunningChanged += OnClockRunningChanged;
+    }
+
+    /// <inheritdoc />
+    protected override void OnAnimationRootChanged(bool subtreeDetached = false)
+    {
+        base.OnAnimationRootChanged(subtreeDetached);
+        FinishTransition();
+    }
+
+    private void StopTransition()
+    {
+        if (_transitionClock is not null)
+            _transitionClock.RunningChanged -= OnClockRunningChanged;
+        _transitionClock = null;
+        _transition?.Dispose();
+        _transition = null;
+    }
+
+    /// <summary>The clock was stopped halfway, as when the surface goes away: there is no next step.</summary>
+    private void OnClockRunningChanged(object? sender, EventArgs e)
+    {
+        if (_transitionClock is { IsRunning: false })
+            FinishTransition();
+    }
+
+    /// <summary>Whether a view draws it, whose clock runs: that of a Core chart drawn by itself does not.</summary>
+    private bool IsInView()
+    {
+        for (IVisualTreeElement? element = this; element is not null; element = element.GetVisualParent())
+            if (element is SkUiView)
+                return true;
+        return false;
+    }
+
+    private void FinishTransition()
+    {
+        if (_transition is null)
+            return;
+        StopTransition();
+        _shown = new SkUiChartValues(_paint.Xs, _paint.Ys, _paint.Spans);
         InvalidatePaint();
     }
 
@@ -115,7 +187,7 @@ internal sealed class SkUiChartSeriesNode : SkUiChartPlotNode
         PaintCount++;
         if (_xAxis is null || _yAxis is null)
             return;
-        if (_paint.Spans is { } spans)
+        if (_shown.Spans is { } spans)
             PaintBars(canvas, plot, spans, _xAxis, _yAxis);
         else
             PaintLine(canvas, plot, _xAxis, _yAxis);
@@ -125,7 +197,7 @@ internal sealed class SkUiChartSeriesNode : SkUiChartPlotNode
     {
         // A column per DIP: finer ones cannot be seen in a line of this width, and cost with every frame a page scrolls.
         var columns = Math.Max(1, (int)plot.Width);
-        var line = SkUiChartGeometry.Line(_paint.Xs, _paint.Ys, xAxis, yAxis, plot, columns);
+        var line = SkUiChartGeometry.Line(_shown.Xs, _shown.Ys, xAxis, yAxis, plot, columns);
         var isDense = line.Points.Length > columns;
         var isSmooth = _paint.IsSmooth && !isDense;
         var count = canvas.Save();
@@ -186,7 +258,7 @@ internal sealed class SkUiChartSeriesNode : SkUiChartPlotNode
         for (var index = 0; index < spans.Length; index++)
         {
             var span = spans[index];
-            if (SkUiChartGeometry.Bar(_paint.Xs[index], span, _paint.Band, _paint.Slot, _paint.Slots, _paint.BarSpacing, SmallestBar, xAxis, yAxis, plot, _paint.MaximumBarWidth) is not { } bar
+            if (SkUiChartGeometry.Bar(_shown.Xs[index], span, _paint.Band, _paint.Slot, _paint.Slots, _paint.BarSpacing, SmallestBar, xAxis, yAxis, plot, _paint.MaximumBarWidth) is not { } bar
                 || bar.Right < 0 || bar.Left > plot.Width || bar.Height <= 0)
                 continue;
             var goesDown = span.To < span.From;

@@ -20,11 +20,16 @@ internal sealed record SkUiChartModelItem(SkUiChartSeries Series, double[] Xs, d
 /// </summary>
 internal sealed class SkUiChartModel
 {
+    // Between them a number is written out with up to three decimals, else with four digits and its power of ten.
+    private const double SmallestPlainValue = 0.001;
+    private const double LargestPlainValue = 1e12;
+
     private SkUiChartModel(SkUiChartModelItem[] items, SkUiChartAxis xAxis, SkUiChartAxis yAxis)
     {
         Items = items;
         XAxis = xAxis;
         YAxis = yAxis;
+        XAxisKind = xAxis.Kind;
     }
 
     public SkUiChartModelItem[] Items { get; }
@@ -32,6 +37,9 @@ internal sealed class SkUiChartModel
     public SkUiChartAxis XAxis { get; }
 
     public SkUiChartAxis YAxis { get; }
+
+    /// <summary>The kind the x axis had when the values were put together.</summary>
+    public SkUiChartAxisKind XAxisKind { get; }
 
     /// <summary>The names on a category axis, else empty.</summary>
     public IReadOnlyList<string> Categories { get; private init; } = [];
@@ -121,6 +129,27 @@ internal sealed class SkUiChartModel
             YRange = yRange
         };
     }
+
+    /// <summary>An x as text, for the tooltip and screen readers.</summary>
+    public string FormatX(double x, CultureInfo culture)
+    {
+        switch (XAxis.Kind)
+        {
+            case SkUiChartAxisKind.Category:
+                return (int)x is var index && index >= 0 && index < Categories.Count ? Categories[index] : "";
+            case SkUiChartAxisKind.DateTime:
+                var date = new DateTime((long)Math.Clamp(x, DateTime.MinValue.Ticks, SkUiChartDateTicks.LastTicks));
+                return date.ToString(Usable(XAxis.LabelFormat, DateTime.UnixEpoch, culture) ?? (date.TimeOfDay == TimeSpan.Zero ? "d" : "g"), culture);
+            default:
+                return FormatNumber(x, XAxis, culture);
+        }
+    }
+
+    /// <summary>A y as text.</summary>
+    public string FormatY(double y, CultureInfo culture) => FormatNumber(y, YAxis, culture);
+
+    private static string FormatNumber(double value, SkUiChartAxis axis, CultureInfo culture) =>
+        value.ToString(Usable(axis.LabelFormat, 1d, culture) ?? (Math.Abs(value) is 0 or >= SmallestPlainValue and < LargestPlainValue ? "#,0.###" : "G4"), culture);
 
     public SkUiChartScale CreateXScale(int maximumTicks, CultureInfo culture)
     {

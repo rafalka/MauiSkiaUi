@@ -3,7 +3,7 @@ using MauiSkiaUi.Charts;
 
 namespace MauiSkiaUiDemo;
 
-/// <summary>The kinds of series of <see cref="SkUiChart"/>, its axes and legend, and a line of 10,000 points.</summary>
+/// <summary>The kinds of series of <see cref="SkUiChart"/>, its axes, legend and tooltip, the point the user chose, and a line of 10,000 points.</summary>
 public sealed class ChartDemoPage : ComponentDemoPage
 {
     private const int LongCount = 10_000;
@@ -44,6 +44,13 @@ public sealed class ChartDemoPage : ComponentDemoPage
             _isLong = value;
             ShowNewValues();
         }, () => _isLong);
+        Toggle(nameof(SkUiChart.IsTooltipEnabled), true, value => _chart.IsTooltipEnabled = value, () => _chart.IsTooltipEnabled);
+        _chart.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(SkUiChart.SelectedPoint))
+                ShowSelection();
+        };
+        ShowSelection();
         ActionButton("New values", ShowNewValues);
     }
 
@@ -52,6 +59,10 @@ public sealed class ChartDemoPage : ComponentDemoPage
         foreach (var series in _chart.Series)
             change(series);
     }
+
+    private void ShowSelection() => Feedback(_chart.SelectedPoint is { } point && point.GetItem() is Month month
+        ? $"{point.Series.Name}, {month.Day:d}: {month.Orders[_chart.Series.IndexOf(point.Series)]:N0}"
+        : "Tap or drag along the plot to choose a point");
 
     private void ShowNewValues()
     {
@@ -65,5 +76,6 @@ public sealed class ChartDemoPage : ComponentDemoPage
             items[index] = new Month(_isLong ? start.AddDays(index) : start.AddMonths(index), [.. orders]);
         }
         ForEachSeries(series => series.ItemsSource = items);
+        ShowSelection();
     }
 }

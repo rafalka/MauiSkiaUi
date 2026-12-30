@@ -14,6 +14,7 @@ public sealed record SkUiChartStyle
     private const float TextOpacity = 0.7f;
     private const float GridLineOpacity = 0.12f;
     private const float AxisLineOpacity = 0.35f;
+    private const float BandOpacity = 0.08f;
     private const float DarkLuminosity = 0.5f;
 
     /// <summary>The default style: colors from the scheme.</summary>
@@ -59,6 +60,15 @@ public sealed record SkUiChartStyle
     /// <summary>Radius of the corners at the end of a bar, in DIPs.</summary>
     public double BarCornerRadius { get; init; } = 4;
 
+    /// <summary>Background of the tooltip; <c>null</c>: <see cref="SurfaceColor"/>, or the scheme's background.</summary>
+    public Color? TooltipColor { get; init; }
+
+    /// <summary>
+    /// How long the series take to move to new values; zero: they are there at once, as always while the system reduces motion
+    /// (<see cref="SkUiMotion"/>) and for series with more points than the plot has DIPs.
+    /// </summary>
+    public TimeSpan TransitionDuration { get; init; } = TimeSpan.FromMilliseconds(250);
+
     /// <summary>The first property whose value cannot be drawn with, or <c>null</c>.</summary>
     internal string? FindInvalidValue()
     {
@@ -72,6 +82,7 @@ public sealed record SkUiChartStyle
         if (BarSpacing is not (>= 0 and < 1)) return nameof(BarSpacing);
         if (!IsSize(MaximumBarWidth)) return nameof(MaximumBarWidth);
         if (!IsLength(BarCornerRadius)) return nameof(BarCornerRadius);
+        if (TransitionDuration < TimeSpan.Zero) return nameof(TransitionDuration);
         return null;
     }
 
@@ -86,6 +97,11 @@ public sealed record SkUiChartStyle
     internal Color GetGridLineColor(SkUiColorScheme scheme) => GridLineColor ?? scheme.DefaultForeground.MultiplyAlpha(GridLineOpacity);
 
     internal Color GetAxisLineColor(SkUiColorScheme scheme) => AxisLineColor ?? scheme.DefaultForeground.MultiplyAlpha(AxisLineOpacity);
+
+    /// <summary>The band behind the bars the tooltip is about.</summary>
+    internal static Color GetBandColor(SkUiColorScheme scheme) => scheme.DefaultForeground.MultiplyAlpha(BandOpacity);
+
+    internal Color GetTooltipColor(SkUiColorScheme scheme) => TooltipColor ?? GetSurfaceColor(scheme);
 
     internal Color GetSurfaceColor(SkUiColorScheme scheme) => SurfaceColor ?? scheme.DefaultBackground;
 
