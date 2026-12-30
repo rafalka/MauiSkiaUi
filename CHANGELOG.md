@@ -18,6 +18,10 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 - **Charts (preview):** a new package, `SkiaUi.Maui.Charts`, with [`SkUiChart` and `SkUiCoreChart`](docs/controls/SkUiChart.md): line, area, bar and stacked bar series with number, date or category axes, a legend and a tooltip. A point is chosen by tap, touch and hold (which can go on as a drag), keyboard or screen reader (`SelectedPoint`, `PointSelected`), and new values are animated. An axis takes a step, texts and an angle for its labels and reference lines for goals and limits (`SkUiChartReferenceLine`); a series takes a color per item (`PointColor`). Data comes from `ItemsSource` with functions or bindings, and 10,000 points a line are fine. [`SkUiSparkline` and `SkUiCoreSparkline`](docs/controls/SkUiSparkline.md) are small lines, areas or bars for the rows of a list, [`SkUiDonutChart` and `SkUiCoreDonutChart`](docs/controls/SkUiDonutChart.md) a ring or pie for the parts of a whole. The package's API can still change in 1.24.
 - **DevFlow package:** the DevFlow extension `dev.skiaui`, which lets [.NET MAUI DevFlow](https://github.com/dotnet/maui-labs) and AI agents list, tap and drag drawn controls, is a package, `SkiaUi.Maui.DevFlow`: reference it in Debug and call `builder.AddMauiDevFlowAgent(options => options.AddSkiaUi())`. It replaces the file apps copied, which can be deleted; the tools are the same. Its version is the version of the DevFlow agent it is built against, and it is released on its own ([DevFlow.md](docs/DevFlow.md#setup)).
 
+### Other
+
+- **Samples app: Sales dashboard:** an example with the charts of `SkiaUi.Maui.Charts`: a coffee shop's revenue against the period before, with a large number that follows the finger, tiles with sparklines, the busy hours with a limit line, and a donut of what sold; the period is chosen in a segmented control.
+
 ## 1.22.0
 
 ### New features

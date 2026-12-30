@@ -80,6 +80,9 @@ public class ChartTests : IDisposable
         return bitmap;
     }
 
+    /// <summary>The plot as drawn: the chart keeps some space around its content.</summary>
+    internal static Rect PlotOnChart(SkUiCoreChart chart) => chart.Area.Plot.Offset(chart.Area.Frame.X, chart.Area.Frame.Y);
+
     private static SkUiCoreLabel[] VisibleLabels(SkUiCoreChart chart) => [.. chart.Area.Children.OfType<SkUiCoreLabel>().Where(label => label.IsVisible && !string.IsNullOrEmpty(label.Text))];
 
     private static string[] XLabels(SkUiCoreChart chart) =>
@@ -186,7 +189,7 @@ public class ChartTests : IDisposable
     {
         var chart = Chart(Axis(kind), SalesSeries(SkUiChartSeriesKind.Bar));
         using var bitmap = Draw(chart);
-        var plot = chart.Area.Plot;
+        var plot = PlotOnChart(chart);
         var color = new SKColor(0x25, 0x7D, 0xE0);
         var y = (int)(plot.Top + plot.Height * 0.62); // in the first bar, over zero
         var columns = Enumerable.Range(0, Width).Where(x => bitmap.GetPixel(x, y) == color).ToArray();
@@ -222,7 +225,7 @@ public class ChartTests : IDisposable
         for (var index = 0; index < frames.Length; index++)
         {
             var frame = frames[index].Frame;
-            Assert.True(frame.Left >= -0.01 && frame.Right <= width + 0.01 && frame.Top >= -0.01 && frame.Bottom <= height + 0.01, frames[index].ToString());
+            Assert.True(frame.Left >= -0.01 && frame.Right <= chart.Area.Frame.Width + 0.01 && frame.Top >= -0.01 && frame.Bottom <= chart.Area.Frame.Height + 0.01, frames[index].ToString());
             for (var other = index + 1; other < frames.Length; other++)
                 Assert.False(frame.Inflate(-0.01, -0.01).IntersectsWith(frames[other].Frame), $"{frames[index]} and {frames[other]}");
         }
@@ -252,6 +255,55 @@ public class ChartTests : IDisposable
     {
         Assert.Equal(new Size(Width, 200), Chart().Measure(Width, double.PositiveInfinity));
         Assert.Equal(new Size(300, 100), Chart().Measure(double.PositiveInfinity, 100));
+        var chart = Chart();
+        chart.SetPadding(new Thickness(20)); // is part of it
+        Assert.Equal(new Size(300, 200), chart.Measure(double.PositiveInfinity, double.PositiveInfinity));
+    }
+
+    public static TheoryData<SkUiChartLegendPlacement, bool, bool> Rings()
+    {
+        var data = new TheoryData<SkUiChartLegendPlacement, bool, bool>();
+        foreach (var placement in Enum.GetValues<SkUiChartLegendPlacement>())
+            foreach (var isMirrored in new[] { false, true })
+                foreach (var isCore in new[] { false, true })
+                    data.Add(placement, isMirrored, isCore);
+        return data;
+    }
+
+    [Theory]
+    [MemberData(nameof(Rings))]
+    public void TheFocusRingCoversNothingOfTheChart(SkUiChartLegendPlacement placement, bool isMirrored, bool isCore)
+    {
+        // The default look's ring is two lines, the Mac's one.
+        var ring = (int)Math.Ceiling(Math.Max(new DefaultSkUiLook().FocusRingThickness + 1, new MacSkUiLook().FocusRingThickness));
+        var line = new SkUiChartReferenceLine().SetPosition(6).SetText("A goal");
+        var chart = Chart(Axis(SkUiChartAxisKind.Category).SetTitle("Month"), SalesSeries(SkUiChartSeriesKind.Bar).SetName("North"), SalesSeries(SkUiChartSeriesKind.Line).SetName("South"))
+            .SetShowsLegend(true).SetLegendPlacement(placement);
+        chart.YAxis.SetTitle("Orders");
+        chart.YAxis.Lines.Add(line);
+        SkUiView view = new SkUiCoreHost().SetContent(chart);
+        if (!isCore)
+        {
+            var wrapper = new SkUiChart { ShowsLegend = true, LegendPlacement = placement, ChartStyle = Style, ColorScheme = new LightSkUiColorScheme(), XAxis = chart.XAxis };
+            foreach (var series in chart.Series.ToArray())
+            {
+                chart.Series.Remove(series);
+                wrapper.AddSeries(series);
+            }
+            chart.YAxis.Lines.Remove(line);
+            wrapper.YAxis.SetTitle("Orders").Lines.Add(line);
+            view = wrapper;
+        }
+        view.FlowDirection = isMirrored ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+        using var surface = new SkUiTestSurface(new SkUiContentView { Content = view }, Width, Height);
+        var bitmap = surface.Frame();
+
+        var inside = new SKRectI(ring, ring, Width - ring, Height - ring);
+        var background = bitmap.GetPixel(0, 0);
+        var covered = Enumerable.Range(0, Width * Height).Select(index => new SKPointI(index % Width, index / Width))
+            .Where(at => !inside.Contains(at.X, at.Y) && bitmap.GetPixel(at.X, at.Y) != background).ToArray();
+        Assert.True(covered.Length == 0, $"{covered.Length} pixels, the first at {covered.FirstOrDefault()}");
+        Assert.Contains(bitmap.Pixels, pixel => pixel != background);
     }
 
     [Theory]
@@ -337,12 +389,13 @@ public class ChartTests : IDisposable
         using var rightBitmap = Draw(right);
         var color = new SKColor(0x25, 0x7D, 0xE0);
 
-        var y = (int)(left.Area.Plot.Top + left.Area.Plot.Height * 0.5);
+        var plot = PlotOnChart(left);
+        var y = (int)(plot.Top + plot.Height * 0.5);
         Assert.Equal(Enumerable.Range(0, Width).Where(x => leftBitmap.GetPixel(x, y) == color),
             Enumerable.Range(0, Width).Where(x => rightBitmap.GetPixel(Width - 1 - x, y) == color));
         Assert.True(VisibleLabels(left).Single(label => label.Text == "-10").Frame.Right < left.Area.Plot.Left);
         var minus = VisibleLabels(right).Single(label => label.Text == "-10");
-        Assert.True(minus.Frame.Left > Width - left.Area.Plot.Left);
+        Assert.True(minus.Frame.Left > right.Area.Frame.Width - left.Area.Plot.Left);
         Assert.Equal(SkUiTextDirection.LeftToRight, minus.TextDirection); // or the minus sign would be behind the number
     }
 
@@ -410,7 +463,7 @@ public class ChartTests : IDisposable
         chart.XAxis.SetMinimum(0.5).SetMaximum(3.5);
         chart.YAxis.SetMinimum(0d).SetMaximum(10d);
         using var bitmap = Draw(chart);
-        var plot = chart.Area.Plot.Inflate(2, 2);
+        var plot = PlotOnChart(chart).Inflate(2, 2);
         var color = new SKColor(0x25, 0x7D, 0xE0);
 
         for (var x = 0; x < Width; x++)

@@ -73,7 +73,7 @@ A `SkUiChartReferenceLine` in an axis's `Lines` (its content in XAML) crosses th
 `SelectedPoint` (two-way) is a `SkUiChartPoint`: the series and the item's `Index`; `GetItem()` returns the item. `PointSelected` is raised when the user chose one.
 
 - **Touch and mouse:** a tap chooses the point nearest along the x axis; another tap on it clears the choice. Touch and hold chooses one too, and a drag from there moves the choice. A drag without the hold belongs to what is around the chart, so a page scrolls and a carousel with a chart on each page turns.
-- **Keyboard:** Tab reaches the chart, the arrows step from one x to the next, Home and End go to the ends, Enter starts or clears.
+- **Keyboard:** Tab reaches the chart, the arrows step from one x to the next, Home and End go to the ends, Enter starts or clears. The chart keeps 4 DIPs free on each side, so the focus ring does not cover its texts (on `SkUiCoreChart` that is its `Padding`, which can be changed).
 - **Tooltip:** `IsTooltipEnabled` (default `true`) shows the values of all series at the chosen point in a box beside it, on `SkUiChart` also under a resting mouse. A `SkUiCoreChart` in a host of its own has no hover tooltip.
 - A point that is not in the data yet is kept and shown once it is. The choice goes with its series.
 
@@ -98,4 +98,4 @@ Horizontal bars, gauges, a second y axis, pan and zoom, labels on points, gradie
 
 ## Related
 
-[`SkUiDonutChart`](SkUiDonutChart.md) · [`SkUiSparkline`](SkUiSparkline.md) · [`SkUiStackedBar`](SkUiStackedBar.md) · Gallery: `ChartDemoPage`
+[`SkUiDonutChart`](SkUiDonutChart.md) · [`SkUiSparkline`](SkUiSparkline.md) · [`SkUiStackedBar`](SkUiStackedBar.md) · Gallery: `ChartDemoPage` · Samples app: *Sales dashboard* (`samples/MauiSkiaUiSamples/Samples/Controls/Dashboard/SalesDashboardSample.cs`: a headline that follows the chosen point, a comparison with the period before, tiles with sparklines, a limit line, a donut with its total)
