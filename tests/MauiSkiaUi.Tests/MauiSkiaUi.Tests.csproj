@@ -48,6 +48,8 @@
     <!-- SkiaUi.Maui.Markdown and its math package. -->
     <ProjectReference Include="../../MauiSkiaUi.Markdown/MauiSkiaUi.Markdown.csproj" AdditionalProperties="SKUI_ENABLE_DIAGNOSTICS=true" />
     <ProjectReference Include="../../MauiSkiaUi.Markdown.Math/MauiSkiaUi.Markdown.Math.csproj" AdditionalProperties="SKUI_ENABLE_DIAGNOSTICS=true" />
+    <!-- SkiaUi.Maui.DevFlow. -->
+    <ProjectReference Include="../../MauiSkiaUi.DevFlow/MauiSkiaUi.DevFlow.csproj" AdditionalProperties="SKUI_ENABLE_DIAGNOSTICS=true" />
   </ItemGroup>
   <!-- The component pages' editor help (EditorHelp.md, SkiaUi's and MAUI's XML documentation), embedded as in the demo. -->
   <Import Project="../../MauiSkiaUiDemo/EditorHelp.targets" />

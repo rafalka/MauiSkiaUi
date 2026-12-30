@@ -425,7 +425,7 @@ Fall back to manual verification via [`scripts/device_verify.sh`](../../scripts/
 
 ### Drawn elements (`dev.skiaui` extension)
 
-DevFlow's own tree lists `SkUi*` views with parent-relative frames and Core nodes without bounds, and `ui tap` can't tap either (neither has a platform view). The demo registers the Debug-only `dev.skiaui` agent extension that apps copy ([SkiaUiDevFlowExtension.cs](../../plugins/skiaui-devflow/skills/skiaui-devflow/assets/SkiaUiDevFlowExtension.cs), compiled into the demo through a link). Its tools, results and errors are covered in [DevFlow.md](../DevFlow.md):
+DevFlow's own tree lists `SkUi*` views with parent-relative frames and Core nodes without bounds, and `ui tap` can't tap either (neither has a platform view). The demo registers the Debug-only `dev.skiaui` agent extension of the package SkiaUi.Maui.DevFlow ([MauiSkiaUi.DevFlow](../../MauiSkiaUi.DevFlow/README.md), referenced as a project). Its tools, results and errors are covered in [DevFlow.md](../DevFlow.md):
 
 ```bash
 maui devflow extensions call dev.skiaui tree                                    # drawn elements: type, automationId, text, window bounds

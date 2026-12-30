@@ -4,7 +4,7 @@ An agent skill that makes an app using SkiaUi controllable by [.NET MAUI DevFlow
 
 | Skill | What it does |
 | --- | --- |
-| `skiaui-devflow` | Copies [the extension](skills/skiaui-devflow/assets/SkiaUiDevFlowExtension.cs) into the app, matches its compile symbol to the app's DevFlow setup, registers it with `AddMauiDevFlowAgent`, builds and checks it; explains the tools and how to read a tap's result |
+| `skiaui-devflow` | Adds the [SkiaUi.Maui.DevFlow](../../MauiSkiaUi.DevFlow/README.md) package in the version that matches the app's DevFlow agent (and removes a copied extension file of the earlier setup), registers it with `AddMauiDevFlowAgent`, builds and checks it; explains the tools and how to read a tap's result |
 
 ## Install in Claude Code
 

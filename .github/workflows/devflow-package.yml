@@ -1,0 +1,144 @@
+name: DevFlow package
+
+# SkiaUi.Maui.DevFlow is released apart from the other packages: its version is the DevFlow agent's it is built against
+# (docs/Releasing.md#skiauimauidevflow).
+# - Every Monday: packs it, checks the package and runs its tests with the newest agent on nuget.org, so an agent that
+#   breaks it is noticed here first. Publishes nothing.
+# - By hand: the same, then publishes the version of the project (Trusted Publishing, environment "nuget.org") unless it
+#   is a dry run, and creates the GitHub release devflow-v<version>, which is never the repository's latest release.
+
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Pack and check only; no push to nuget.org, tag or GitHub release
+        required: false
+        type: boolean
+        default: true
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+
+permissions:
+  contents: read
+
+jobs:
+  pack:
+    name: Pack and check
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+      agent: ${{ steps.ver.outputs.agent }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # The test project builds SkiaUi.Maui, which needs the workload; the package itself does not.
+      - name: Setup .NET MAUI
+        uses: ./.github/actions/setup-dotnet-maui
+        with:
+          workloads: maui-android
+          java-version: "17"
+
+      - name: Resolve versions
+        id: ver
+        env:
+          PUBLISH: ${{ github.event_name == 'workflow_dispatch' && !inputs.dry_run }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="$(dotnet msbuild MauiSkiaUi.DevFlow/MauiSkiaUi.DevFlow.csproj -getProperty:Version)"
+          AGENT="$(curl -fsS https://api.nuget.org/v3-flatcontainer/microsoft.maui.devflow.agent.core/index.json \
+            | python3 -c 'import json,sys; print(json.load(sys.stdin)["versions"][-1])')"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "agent=$AGENT" >> "$GITHUB_OUTPUT"
+          echo "SkiaUi.Maui.DevFlow $VERSION, newest agent $AGENT" | tee -a "$GITHUB_STEP_SUMMARY"
+          # A version on nuget.org cannot be replaced: only merged code is published.
+          if [[ "$PUBLISH" == true && "$GITHUB_REF" != refs/heads/devel && "$GITHUB_REF" != refs/heads/master ]]; then
+            echo "::error::Publish from devel or master, not from $GITHUB_REF."
+            exit 1
+          fi
+          # The tag is the last step of a release, so a run that failed after the push to nuget.org can be started again.
+          if [[ "$PUBLISH" == true ]] && git ls-remote --exit-code --tags origin "refs/tags/devflow-v$VERSION" >/dev/null; then
+            echo "::error::$VERSION is released already: raise SkUiDevFlowRevision in MauiSkiaUi.DevFlow.csproj, or move to a newer agent."
+            exit 1
+          fi
+
+      - name: Pack and check the package
+        env:
+          AGENT: ${{ steps.ver.outputs.agent }}
+        run: scripts/devflow_pack.sh --agent "$AGENT"
+
+      - name: Run its tests with the newest agent
+        env:
+          AGENT: ${{ steps.ver.outputs.agent }}
+        run: >
+          dotnet test tests/MauiSkiaUi.Tests/MauiSkiaUi.Tests.csproj
+          -c Release
+          -f net11.0
+          -p:MauiDevFlowAgentVersion="$AGENT"
+          --filter "FullyQualifiedName~DevFlowExtensionTests"
+
+      - name: Upload the package
+        uses: actions/upload-artifact@v7
+        with:
+          name: devflow-package
+          path: artifacts/devflow/*.*nupkg
+          if-no-files-found: error
+
+  publish:
+    name: Publish
+    needs: pack
+    if: github.event_name == 'workflow_dispatch' && !inputs.dry_run
+    runs-on: ubuntu-24.04
+    environment: nuget.org
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Download the package
+        uses: actions/download-artifact@v8
+        with:
+          name: devflow-package
+          path: artifacts/devflow
+
+      - name: NuGet login (OIDC → temporary API key)
+        uses: NuGet/login@v1
+        id: nuget-login
+        with:
+          user: ${{ secrets.NUGET_USER }}
+
+      - name: Push to nuget.org
+        env:
+          NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
+          VERSION: ${{ needs.pack.outputs.version }}
+        run: >
+          dotnet nuget push "artifacts/devflow/SkiaUi.Maui.DevFlow.$VERSION.nupkg"
+          --api-key "$NUGET_API_KEY"
+          --source https://api.nuget.org/v3/index.json
+          --skip-duplicate
+
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.pack.outputs.version }}
+          AGENT: ${{ needs.pack.outputs.agent }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release create "devflow-v$VERSION" --target "$GITHUB_SHA" --prerelease --latest=false \
+            --title "SkiaUi.Maui.DevFlow $VERSION" \
+            --notes "SkiaUi's tools for the .NET MAUI DevFlow agent, checked with agent $AGENT. Setup and tools: https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/docs/DevFlow.md" \
+            artifacts/devflow/*.nupkg

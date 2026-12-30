@@ -6,33 +6,35 @@
 - **Core nodes:** listed (they are visual tree elements), but with no bounds or text.
 - **Taps:** `ui tap` fails for both, since neither has a platform view to tap.
 
-SkiaUi provides a DevFlow agent extension, `dev.skiaui`, built on [`SkUiDiagnostics`](controls/SkUiCore.md). It gives a tree of drawn elements with window bounds, taps delivered through the surface like a real touch, and hit-testing. The extension is one source file that the app copies: [SkiaUiDevFlowExtension.cs](../plugins/skiaui-devflow/skills/skiaui-devflow/assets/SkiaUiDevFlowExtension.cs). The DevFlow agent is a preview package with a changing API, so SkiaUi doesn't ship the extension as a NuGet package. The app owns its copy and its DevFlow version. The demo and samples apps compile the same file, so the copy in each SkiaUi release builds against that release.
+SkiaUi provides a DevFlow agent extension, `dev.skiaui`, built on [`SkUiDiagnostics`](controls/SkUiCore.md). It gives a tree of drawn elements with window bounds, taps delivered through the surface like a real touch, and hit-testing. It comes in the package [SkiaUi.Maui.DevFlow](https://www.nuget.org/packages/SkiaUi.Maui.DevFlow/).
 
 For AI coding agents, the **[skiaui-devflow skill](../plugins/skiaui-devflow/README.md)** does the setup below and knows how to read the tools' results (Claude Code: `/plugin marketplace add rafalka/MauiSkiaUi`, then `/plugin install skiaui-devflow@skiaui`).
 
 ## Setup
 
-Requires SkiaUi.Maui 1.10.2 or later, and DevFlow already set up in the app (`Microsoft.Maui.DevFlow.Agent` referenced and `builder.AddMauiDevFlowAgent()` called, e.g. by `maui devflow init`).
+Requires SkiaUi.Maui 1.11 or later, and DevFlow already set up in the app (`Microsoft.Maui.DevFlow.Agent` referenced and `builder.AddMauiDevFlowAgent()` called, e.g. by `maui devflow init`).
 
-1. Copy `SkiaUiDevFlowExtension.cs` into the app project, e.g. as `Diagnostics/SkiaUiDevFlowExtension.cs`. You can change its namespace (`SkiaUiDevFlow`); leave the rest as it is, and copy the file again when you upgrade SkiaUi.
-2. The file is wrapped in `#if MAUI_DEVFLOW`. Define that symbol in the configuration that references the agent (Debug; DevFlow opens a port into the app, so never Release):
+1. Reference the package next to the agent, with the agent's version ([Versions](#versions)), in the configuration that references the agent (Debug; DevFlow opens a port into the app, so never Release):
    ```xml
-   <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
-     <DefineConstants>$(DefineConstants);MAUI_DEVFLOW</DefineConstants>
-   </PropertyGroup>
    <ItemGroup Condition="'$(Configuration)' == 'Debug'">
-     <PackageReference Include="Microsoft.Maui.DevFlow.Agent" Version="…" />
+     <PackageReference Include="Microsoft.Maui.DevFlow.Agent" Version="0.1.0-preview.17.26612.1" />
+     <PackageReference Include="SkiaUi.Maui.DevFlow" Version="0.1.0-preview.17.26612.1" />
    </ItemGroup>
    ```
-   Or change the file's `#if` to the symbol the app already guards DevFlow with.
-3. Register it where the agent is added, in `MauiProgram.cs`:
+2. Add the tools where the agent is added, in `MauiProgram.cs`, with `using MauiSkiaUi.DevFlow;`, under the condition the app has around its DevFlow code:
    ```csharp
-   #if MAUI_DEVFLOW
-   builder.AddMauiDevFlowAgent(SkiaUiDevFlowExtension.Register);
+   #if DEBUG
+   builder.AddMauiDevFlowAgent(options => options.AddSkiaUi());
    #endif
    ```
-   With an options callback of your own: `builder.AddMauiDevFlowAgent(options => { …; SkiaUiDevFlowExtension.Register(options); })`.
-4. Run the app in Debug and check it on a page with drawn controls: `maui devflow extensions call dev.skiaui tree`.
+   With an options callback of your own, call `options.AddSkiaUi()` in it.
+3. Run the app in Debug and check it on a page with drawn controls: `maui devflow extensions call dev.skiaui tree`.
+
+**An app with the copied file** (`SkiaUiDevFlowExtension.cs`, the setup up to SkiaUi 1.22): delete the file and its `SkiaUiDevFlowExtension.Register` call, then follow the steps above. With both, `dev.skiaui` is registered twice. The tools are the same.
+
+### Versions
+
+The package has the version of the DevFlow agent it is built against, and is released apart from SkiaUi. A number after it (`….26612.1.1`) is a later release for the same agent. Not every agent gets a package: with a newer agent, use the newest package that is not above it. That works until DevFlow, a preview, changes the API the tools use; a weekly check of the newest agent tells us when it does. Don't use a package above the app's agent: it brings a newer `Microsoft.Maui.DevFlow.Agent.Core` than the agent was built with.
 
 ## Tools
 
@@ -81,7 +83,7 @@ A tap is a press delivered through the surface root (hit-testing, the gesture ar
 
 ## In this repository
 
-The demo (`MauiSkiaUiDemo`) and samples (`samples/MauiSkiaUiSamples`) apps reference the agent and register `dev.skiaui` in Debug, with the agent version pinned once as `MauiDevFlowAgentVersion` in `Directory.Build.props`. The benchmark and device-test apps don't reference it (they build Release by default): an agent would skew the timings and hold references the leak checks look for.
+The demo (`MauiSkiaUiDemo`) and samples (`samples/MauiSkiaUiSamples`) apps reference the agent and the project of SkiaUi.Maui.DevFlow (`MauiSkiaUi.DevFlow`) in Debug, with the agent version pinned once as `MauiDevFlowAgentVersion` in `Directory.Build.props`; it is the package's version too ([Releasing.md](Releasing.md#skiauimauidevflow)). The benchmark and device-test apps don't reference it (they build Release by default): an agent would skew the timings and hold references the leak checks look for.
 
 - **Ports:** the demo's agent listens on 9223 (DevFlow's default) and the samples app's on 9224 (`samples/MauiSkiaUiSamples/.mauidevflow`), so both run on one Mac (iOS simulators share the host's ports).
 - **Android:** forward a free host port to the app's port and pass it to the CLI, e.g. `adb -s <serial> reverse tcp:19223 tcp:19223` (the broker), `adb -s <serial> forward tcp:9333 tcp:9223` (`tcp:9224` for the samples app), then `maui devflow --agent-host localhost --agent-port 9333 …`. A host port already used by another agent (a demo on an iOS simulator) answers for that app instead.

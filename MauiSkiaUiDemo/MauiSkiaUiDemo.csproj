@@ -131,14 +131,17 @@
 		<ProjectReference Include="..\MauiSkiaUi.Markdown.Math\MauiSkiaUi.Markdown.Math.csproj" />
 	</ItemGroup>
 
+	<ItemGroup Condition="'$(Configuration)' == 'Debug'">
+		<!-- SkiaUi.Maui.DevFlow: the agent's tools for drawn controls (docs/DevFlow.md). -->
+		<ProjectReference Include="..\MauiSkiaUi.DevFlow\MauiSkiaUi.DevFlow.csproj" />
+	</ItemGroup>
+
 	<!-- The component pages' (?) popups: EditorHelp.md and the XML documentation of SkiaUi and MAUI's controls. -->
 	<Import Project="EditorHelp.targets" />
 
 	<!-- SKUI_TOUR=1: opens every page and logs exceptions (scripts/page_tour.sh). -->
 	<ItemGroup>
 		<Compile Include="../tests/Shared/PageTour/PageTour.cs" Link="Diagnostics/PageTour.cs" />
-		<!-- The DevFlow extension apps copy (skiaui-devflow skill, docs/DevFlow.md): compiled here so it keeps building. -->
-		<Compile Include="../plugins/skiaui-devflow/skills/skiaui-devflow/assets/SkiaUiDevFlowExtension.cs" Link="Diagnostics/SkiaUiDevFlowExtension.cs" />
 	</ItemGroup>
 
 </Project>

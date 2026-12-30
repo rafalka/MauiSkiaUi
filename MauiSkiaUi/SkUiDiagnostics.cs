@@ -270,6 +270,11 @@ public static class SkUiDiagnostics
         return props;
     }
 
+#if !(IOS || MACCATALYST || ANDROID || WINDOWS)
+    /// <summary>Headless tests: where a surface root is in the window (there is no platform view to ask).</summary>
+    internal static Func<SkUiView, Point?>? HeadlessWindowOrigin { get; set; }
+#endif
+
     /// <summary>Window position (DIPs) of the root's platform view, or <c>null</c> without one.</summary>
     internal static Point? GetWindowOrigin(SkUiView root)
     {
@@ -294,6 +299,10 @@ public static class SkUiDiagnostics
             return new Point(point.X, point.Y);
         }
 #endif
+#if IOS || MACCATALYST || ANDROID || WINDOWS
         return null;
+#else
+        return HeadlessWindowOrigin?.Invoke(root);
+#endif
     }
 }

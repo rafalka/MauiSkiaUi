@@ -1,0 +1,79 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<!-- Trim / AOT analysis as in the other packages: Debug builds of apps run the analyzers too. -->
+	<Import Project="../MauiSkiaUi/TrimAnalysis.props" />
+
+	<PropertyGroup>
+		<!-- No platform code: apps of every platform use these two. No UseMaui either: MAUI comes with SkiaUi.Maui, so the
+		     package asks for no MAUI version of its own. -->
+		<TargetFrameworks>$(SkUiHeadlessTfms)</TargetFrameworks>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<Nullable>enable</Nullable>
+		<GenerateDocumentationFile>true</GenerateDocumentationFile>
+		<RootNamespace>MauiSkiaUi.DevFlow</RootNamespace>
+		<IsAotCompatible>true</IsAotCompatible>
+		<!-- Kept whole in apps: the Apple builds trim in Debug too, and the responses' properties are read only by the JSON serializer
+		     (trimmed, every response is "{}"). The analyzers stay on. -->
+		<IsTrimmable>false</IsTrimmable>
+		<EnableTrimAnalyzer>true</EnableTrimAnalyzer>
+		<!-- devflow_pack.sh builds in artifacts/: without this the sources generated in obj/ by a normal build would be compiled too. -->
+		<DefaultItemExcludes>$(DefaultItemExcludes);obj/**;bin/**</DefaultItemExcludes>
+
+		<!--
+		  Not the product version: the version of the DevFlow agent it is built against (Directory.Build.props), so an app picks the
+		  package of its agent. A second release for the same agent sets the revision (1, 2, ...): 0.1.0-preview.17.26612.1.1 sorts
+		  after 0.1.0-preview.17.26612.1 and before the agent's next build. Clear it when MauiDevFlowAgentVersion changes.
+		-->
+		<SkUiDevFlowRevision></SkUiDevFlowRevision>
+		<Version>$(MauiDevFlowAgentVersion)</Version>
+		<Version Condition="'$(SkUiDevFlowRevision)' != ''">$(MauiDevFlowAgentVersion).$(SkUiDevFlowRevision)</Version>
+		<InformationalVersion>$(Version)</InformationalVersion>
+
+		<!-- The oldest SkiaUi.Maui the code works with, the packed dependency. It must be a released version. -->
+		<SkUiDevFlowSkiaUiVersion>1.11.0</SkUiDevFlowSkiaUiVersion>
+
+		<!-- NuGet: released on its own (scripts/devflow_pack.sh, .github/workflows/devflow-package.yml, docs/Releasing.md). -->
+		<IsPackable>true</IsPackable>
+		<PackageId>SkiaUi.Maui.DevFlow</PackageId>
+		<Authors>Rafal Kukla</Authors>
+		<Company>Rafal Kukla</Company>
+		<Copyright>Copyright © Rafal Kukla</Copyright>
+		<Description>Lets .NET MAUI DevFlow, and AI agents through it, drive SkiaUi's drawn controls: a tree of drawn elements with window bounds, taps that report what took them, drags and hit-testing. For Debug builds. Its version is the version of the DevFlow agent it is built against.</Description>
+		<PackageTags>maui;skiasharp;skia;ui;devflow;testing;automation;ai</PackageTags>
+		<PackageProjectUrl>https://github.com/rafalka/MauiSkiaUi</PackageProjectUrl>
+		<RepositoryUrl>https://github.com/rafalka/MauiSkiaUi</RepositoryUrl>
+		<RepositoryType>git</RepositoryType>
+		<PackageReadmeFile>README.md</PackageReadmeFile>
+		<PackageIcon>nuget-icon.png</PackageIcon>
+		<PackageLicenseExpression>MIT</PackageLicenseExpression>
+		<GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+		<IncludeSymbols>true</IncludeSymbols>
+		<SymbolPackageFormat>snupkg</SymbolPackageFormat>
+		<PublishRepositoryUrl>true</PublishRepositoryUrl>
+		<EmbedUntrackedSources>true</EmbedUntrackedSources>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<None Include="README.md" Pack="true" PackagePath="\" />
+		<None Include="..\Resources\nuget-icon.png" Pack="true" PackagePath="\" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<InternalsVisibleTo Include="MauiSkiaUi.Tests" />
+		<!-- The agent's core only: the app references the agent itself (Microsoft.Maui.DevFlow.Agent), which has the platform code. -->
+		<PackageReference Include="Microsoft.Maui.DevFlow.Agent.Core" Version="$(MauiDevFlowAgentVersion)" />
+	</ItemGroup>
+
+	<!-- In the repository: this SkiaUi. Packed (-p:SkUiDevFlowPack=true): the oldest supported release, so the pack proves that it builds. -->
+	<ItemGroup Condition="'$(SkUiDevFlowPack)' != 'true'">
+		<ProjectReference Include="..\MauiSkiaUi\MauiSkiaUi.csproj" />
+	</ItemGroup>
+	<ItemGroup Condition="'$(SkUiDevFlowPack)' == 'true'">
+		<PackageReference Include="SkiaUi.Maui" Version="$(SkUiDevFlowSkiaUiVersion)" />
+	</ItemGroup>
+
+	<Target Name="CheckDevFlowPack" BeforeTargets="GenerateNuspec" Condition="'$(SkUiDevFlowPack)' != 'true'">
+		<Error Text="Pack with scripts/devflow_pack.sh (-p:SkUiDevFlowPack=true): this pack would depend on the unreleased SkiaUi.Maui of this checkout." />
+	</Target>
+
+</Project>
