@@ -10,6 +10,7 @@ Internal guide for working **on** SkiaUi (library + demo + tests). Library **use
 | `MauiSkiaUi.CommunityToolkit` | .NET MAUI class library (same TFMs) | CommunityToolkit.Maui integration on SkiaUi's public API: the popup presenter (`SkUiToolkitPopupPresenter`, `UseSkiaUiCommunityToolkit()`) and drawn layouts on the toolkit's layout managers (`SkUiDockLayout`, `SkUiUniformItemsLayout`). NuGet package id **`SkiaUi.Maui.CommunityToolkit`**, released with `SkiaUi.Maui` (same version) |
 | `MauiSkiaUi.Markdown` | .NET MAUI class library (same TFMs) | The drawn Markdown view on SkiaUi's public API and [Markdig](https://github.com/xoofx/markdig): `SkUiMarkdownView`, `SkUiCoreMarkdown`. NuGet package id **`SkiaUi.Maui.Markdown`**, released with `SkiaUi.Maui` (same version) |
 | `MauiSkiaUi.Markdown.Math` | .NET MAUI class library (same TFMs) | Formulas for the Markdown view on CSharpMath, with the guard that keeps hostile LaTeX from it. NuGet package id **`SkiaUi.Maui.Markdown.Math`**, released with `SkiaUi.Maui` (same version) |
+| `MauiSkiaUi.DevFlow` | Class library (`net11.0` and `net10.0`, no platform code) | The DevFlow agent extension `dev.skiaui`, which lists and taps drawn controls; the demo and samples apps use it in Debug. NuGet package id **`SkiaUi.Maui.DevFlow`**, released on its own with the DevFlow agent's version ([docs/Releasing.md](docs/Releasing.md#skiauimauidevflow)) |
 | `MauiSkiaUiDemo` | .NET MAUI application (`net11.0-*` and `net10.0-*`) | Sample host used to develop and verify controls; **in-repo only** (not published). Its own UI (editors, galleries, flyout, page chrome) is drawn with SkiaUi; only pages, Shell, toolbars and the native comparison controls are MAUI |
 | `samples/MauiSkiaUiSamples` | .NET MAUI application (`net11.0-*` and `net10.0-*`) | Usage examples, one page per example in sections, each with its in-app description and source ([samples/README.md](samples/README.md)); built headlessly by `SamplesTests` |
 | `tests/MauiSkiaUi.Tests` | Headless xUnit tests (`net11.0` and `net10.0`) | Real MAUI nodes and offscreen Skia painting; no device required |
@@ -17,7 +18,7 @@ Internal guide for working **on** SkiaUi (library + demo + tests). Library **use
 | `tests/Maestro` | [Maestro](https://maestro.dev) flows | UI-test driver checks of the installed demo on an emulator or simulator (`maestro --device … test tests/Maestro/…`) |
 | `benchmarks/MauiSkiaUi.Benchmarks` | Console app (`net11.0` and `net10.0`) | Headless benchmark runner (layout / text / recording / compositing) |
 | `benchmarks/MauiSkiaUiBench` | .NET MAUI application (`net11.0-*` and `net10.0-*`) | On-device benchmark app (Release); shares `benchmarks/Scenarios` with the headless runner |
-| `plugins/skiaui-devflow` | Claude Code plugin (Agent Skill) | `skiaui-devflow`: adds the DevFlow `dev.skiaui` extension to an app. Its `assets/SkiaUiDevFlowExtension.cs` is the extension's only copy; the demo and samples apps compile it (linked, Debug), so CI builds it ([README](plugins/skiaui-devflow/README.md), [docs/DevFlow.md](docs/DevFlow.md)) |
+| `plugins/skiaui-devflow` | Claude Code plugin (Agent Skill) | `skiaui-devflow`: adds the `SkiaUi.Maui.DevFlow` package to an app and drives drawn controls with it ([README](plugins/skiaui-devflow/README.md), [docs/DevFlow.md](docs/DevFlow.md)) |
 | `plugins/skiaui-migration` | Claude Code plugin (Agent Skills) | Migration skills for app developers (`skiaui-audit`, `skiaui-migrate`) with their Python checkers; listed by the repo marketplace `.claude-plugin/marketplace.json` ([README](plugins/skiaui-migration/README.md)) |
 
 Solution file: `SkiaUi.slnx`
@@ -65,13 +66,14 @@ Workflows live under [`.github/workflows/`](.github/workflows/). Shared setup: [
 | [nuget-pack.yml](.github/workflows/nuget-pack.yml) | Manual, or tag `v*` | `dotnet pack` on macOS + Windows; merge multi-TFM `.nupkg` / `.snupkg` artifacts |
 | [nuget-publish.yml](.github/workflows/nuget-publish.yml) | Manual: version bump (+ dry run), from `master` or `devel` | Bumps the version and changelog, commits and tags the release, packs it, pushes to [nuget.org](https://www.nuget.org/) via [Trusted Publishing](https://learn.microsoft.com/en-us/nuget/nuget-org/trusted-publishing) (OIDC; Environment `nuget.org`), creates the GitHub release. A stable release from `devel` also fast-forwards `master` to it. See [docs/Releasing.md](docs/Releasing.md) |
 | [back-merge.yml](.github/workflows/back-merge.yml) | Push to `master`, or manual | Merges `master` into `devel` when `devel` lacks some of it (after a hotfix), resolving the changelog and version with [`scripts/merge_release_files.py`](scripts/merge_release_files.py); other conflicts fail the run. See [docs/Releasing.md](docs/Releasing.md#hotfixes) |
+| [devflow-package.yml](.github/workflows/devflow-package.yml) | Every Monday; manual (publishes with `dry_run` off) | Packs `SkiaUi.Maui.DevFlow` and checks it with the newest DevFlow agent; a manual run can publish it, apart from the other packages ([docs/Releasing.md](docs/Releasing.md#skiauimauidevflow)) |
 | [demo-publish.yml](.github/workflows/demo-publish.yml) | Manual (app and platform choice, optional release tag), tag `demo-v*`, or called by `nuget-publish.yml` after a release | Publish the demo and/or samples app: Android APK (`android-arm64`) and/or an unsigned universal Mac Catalyst `.app` in a zip, as artifacts; with a release tag, built from it and attached to that GitHub release. A `demo-v*` tag publishes both Android APKs |
 
 ### Secrets and environments
 
 | Name | Used by | Purpose |
 | --- | --- | --- |
-| `NUGET_USER` | nuget-publish | Your [nuget.org](https://www.nuget.org/) **profile username** (not email) for `NuGet/login` |
+| `NUGET_USER` | nuget-publish, devflow-package | Your [nuget.org](https://www.nuget.org/) **profile username** (not email) for `NuGet/login` |
 | `RELEASE_DEPLOY_KEY` | nuget-publish (environment `nuget.org`) | Private half of a write deploy key; pushes the release commit and tag (and `master`, for a stable release from `devel`) past the `master` ruleset ([docs/Releasing.md](docs/Releasing.md#setup)) |
 | `ANDROID_KEYSTORE_BASE64` | demo-publish (optional) | Base64-encoded `.jks` / `.keystore` for signed Release APKs |
 | `ANDROID_KEYSTORE_PASSWORD` | demo-publish (optional) | Keystore password |
@@ -87,6 +89,7 @@ Workflows live under [`.github/workflows/`](.github/workflows/). Shared setup: [
    - **Repository:** `MauiSkiaUi`
    - **Workflow File:** `nuget-publish.yml` (file name only — no `.github/workflows/` path)
    - **Environment:** `nuget.org` (must match the workflow `environment:`)
+   A policy names one workflow: add a second one for `devflow-package.yml` (SkiaUi.Maui.DevFlow), otherwise the same.
 4. Push this workflow to GitHub, then publish once within any temporary 7-day activation window so the policy becomes permanently active.
 
 Docs: [Trusted Publishing](https://learn.microsoft.com/en-us/nuget/nuget-org/trusted-publishing).

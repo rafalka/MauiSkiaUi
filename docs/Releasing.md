@@ -1,6 +1,6 @@
 # Releasing SkiaUi.Maui
 
-Every release publishes all of the repository's packages with one version: **SkiaUi.Maui**, **SkiaUi.Maui.CommunityToolkit** and **SkiaUi.Maui.Markdown** (which depend on SkiaUi.Maui of the same version), and **SkiaUi.Maui.Markdown.Math** (which depends on SkiaUi.Maui.Markdown of the same version). One changelog covers them all. A new package added to the release loop of the pack and publish workflows needs, the first time, a nuget.org Trusted Publishing policy that covers it (or the push of its first version fails).
+Every release publishes the repository's packages with one version, all but [SkiaUi.Maui.DevFlow](#skiauimauidevflow): **SkiaUi.Maui**, **SkiaUi.Maui.CommunityToolkit** and **SkiaUi.Maui.Markdown** (which depend on SkiaUi.Maui of the same version), and **SkiaUi.Maui.Markdown.Math** (which depends on SkiaUi.Maui.Markdown of the same version). One changelog covers them all. A new package added to the release loop of the pack and publish workflows needs, the first time, a nuget.org Trusted Publishing policy that covers it (or the push of its first version fails).
 
 ## Branches and versions
 
@@ -90,6 +90,18 @@ git config merge.skiaui-version.driver "python3 scripts/merge_release_files.py v
 ```
 
 Without it, git merges these files by lines, as before.
+
+## SkiaUi.Maui.DevFlow
+
+Released on its own, because it follows the DevFlow agent, a preview with a changing API: its version is the version of the agent it is built against, `MauiDevFlowAgentVersion` in [Directory.Build.props](../Directory.Build.props). The dependencies are minimums: that agent's core, and the oldest SkiaUi.Maui the code works with (`SkUiDevFlowSkiaUiVersion` in [its project](../MauiSkiaUi.DevFlow/MauiSkiaUi.DevFlow.csproj)), which must be a released version.
+
+Release it when its tools change, or when a newer agent breaks it; not for every agent. [devflow-package.yml](../.github/workflows/devflow-package.yml) packs it and checks it with the newest agent every Monday, and publishes it when started by hand with `dry_run` off:
+
+1. **Version:** move `MauiDevFlowAgentVersion` to the newer agent and clear `SkUiDevFlowRevision` in the project. For another release for the same agent, raise `SkUiDevFlowRevision` instead (`1` gives `0.1.0-preview.17.26612.1.1`). A tool that needs new SkiaUi API waits for the SkiaUi release that has it, then raises `SkUiDevFlowSkiaUiVersion`.
+2. Check it locally with `scripts/devflow_pack.sh`, and in the demo.
+3. Run the workflow on `devel` or `master`; it refuses other branches. It pushes the package, then creates the tag and prerelease `devflow-v<version>`. A run that failed after the push can be started again on the same commit, once nuget.org lists the version (a few minutes); from another commit it needs a new version.
+
+Its changes are listed in the changelog of the SkiaUi release they come before. The first publish needs a nuget.org Trusted Publishing policy for `devflow-package.yml` (a policy names one workflow file).
 
 ## Setup
 

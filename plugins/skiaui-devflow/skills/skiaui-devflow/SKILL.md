@@ -1,42 +1,39 @@
 ---
 name: skiaui-devflow
-description: Adds SkiaUi support to .NET MAUI DevFlow in an app that uses SkiaUi (SkiaUi.Maui, SkUi* controls), so DevFlow and AI agents can find, tap and hit-test drawn controls, which have no platform views and are invisible or untappable through DevFlow's own tree. Copies the dev.skiaui agent extension into the app, registers it with AddMauiDevFlowAgent, builds and checks it with the maui devflow CLI. Also explains how to drive drawn UI with it (tree, tap, tapAt, hit) and how to read a tap's result. Use when asked to make a SkiaUi app controllable by DevFlow, when DevFlow cannot see or tap SkUi* controls, or when automating or debugging a SkiaUi app with DevFlow.
+description: Adds SkiaUi support to .NET MAUI DevFlow in an app that uses SkiaUi (SkiaUi.Maui, SkUi* controls), so DevFlow and AI agents can find, tap and hit-test drawn controls, which have no platform views and are invisible or untappable through DevFlow's own tree. Adds the SkiaUi.Maui.DevFlow package (the dev.skiaui agent extension), registers it with AddMauiDevFlowAgent, builds and checks it with the maui devflow CLI. Also explains how to drive drawn UI with it (tree, tap, tapAt, hit) and how to read a tap's result. Use when asked to make a SkiaUi app controllable by DevFlow, when DevFlow cannot see or tap SkUi* controls, or when automating or debugging a SkiaUi app with DevFlow.
 argument-hint: "[app project path]"
 ---
 
 # Drive SkiaUi's drawn controls with DevFlow
 
-SkiaUi draws a whole page (or a part of it) on one surface: `SkUi*` views and Core nodes have no platform views. DevFlow's own tree therefore reports them with parent-relative frames, has no bounds for Core nodes, and its tap reaches only the surface. The `dev.skiaui` extension in this skill fixes that through `SkUiDiagnostics`: a tree of drawn elements with window bounds, taps delivered through the surface like a real touch, and hit-testing.
+SkiaUi draws a whole page (or a part of it) on one surface: `SkUi*` views and Core nodes have no platform views. DevFlow's own tree therefore reports them with parent-relative frames, has no bounds for Core nodes, and its tap reaches only the surface. The `dev.skiaui` extension (package `SkiaUi.Maui.DevFlow`) fixes that through `SkUiDiagnostics`: a tree of drawn elements with window bounds, taps delivered through the surface like a real touch, and hit-testing.
 
-The extension is one source file, [assets/SkiaUiDevFlowExtension.cs](assets/SkiaUiDevFlowExtension.cs). The app owns the copy and the DevFlow version (the DevFlow agent is a preview package, so SkiaUi does not ship it in a NuGet package). The SkiaUi demo and samples apps compile the same file, so it builds against the SkiaUi release it came with.
+The extension is in the NuGet package `SkiaUi.Maui.DevFlow`, whose version is the version of the DevFlow agent it is built against. Up to SkiaUi 1.22 it was a file the app copied (`SkiaUiDevFlowExtension.cs`).
 
 ## Rules
 
 1. **Debug only.** DevFlow opens a network port into the app. The agent package reference, the compile symbol and the registration stay limited to Debug (or whatever configuration the app already uses for DevFlow), never Release.
-2. **Don't fork the logic.** Copy the file as it is. Change only its namespace (optional) and, if the app guards DevFlow with another symbol, the `#if` line. Re-copy it when SkiaUi is upgraded.
-3. **Needs SkiaUi.Maui 1.10.2 or later** (`SkUiDiagnostics.SimulateTapAt`, `SkUiSimulatedTap`). On an older SkiaUi, upgrade it; don't rewrite the taps.
+2. **Match the versions.** The package's version is the app's `Microsoft.Maui.DevFlow.Agent` version or, when there is no package for that one, the newest package below it. Never one above it. List them with `curl -s https://api.nuget.org/v3-flatcontainer/skiaui.maui.devflow/index.json`.
+3. **Needs SkiaUi.Maui 1.11 or later.** On an older SkiaUi, upgrade it; don't rewrite the tools.
 
 ## Add it to the app
 
-1. **Find the app project and check its references.** It references `SkiaUi.Maui` (or a project reference to `MauiSkiaUi`) and, for DevFlow, `Microsoft.Maui.DevFlow.Agent` with `builder.AddMauiDevFlowAgent(...)` in `MauiProgram.cs`. If DevFlow isn't set up yet, set it up first (`maui devflow init`, or DevFlow's onboarding skill), then come back.
-2. **Copy the file** `${CLAUDE_SKILL_DIR}/assets/SkiaUiDevFlowExtension.cs` into the app project, e.g. `Diagnostics/SkiaUiDevFlowExtension.cs`. SDK-style MAUI projects compile it without a csproj change. Optionally change `namespace SkiaUiDevFlow;` to the app's namespace.
-3. **Make the compile symbol match.** The file is wrapped in `#if MAUI_DEVFLOW`. Check how the app guards its DevFlow code:
-   - If it already defines `MAUI_DEVFLOW`, there's nothing to do.
-   - Otherwise, define the symbol in the configuration that references the agent, next to that reference:
-     ```xml
-     <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
-       <DefineConstants>$(DefineConstants);MAUI_DEVFLOW</DefineConstants>
-     </PropertyGroup>
-     ```
-   - Or, if the app guards DevFlow with `#if DEBUG` and the agent is referenced in every Debug build, change the file's `#if` line to the same guard.
-4. **Register the extension** where the agent is added:
-   ```csharp
-   #if MAUI_DEVFLOW
-   builder.AddMauiDevFlowAgent(SkiaUiDevFlowExtension.Register);
-   #endif
+1. **Find the app project and check its references.** It references `SkiaUi.Maui` (or a project reference to `MauiSkiaUi`) and, for DevFlow, `Microsoft.Maui.DevFlow.Agent` with `builder.AddMauiDevFlowAgent(...)` in `MauiProgram.cs`. If DevFlow isn't set up yet, set it up first (`maui devflow init`, or DevFlow's onboarding skill), then come back. If every package is above the app's agent, upgrade the agent (ask first).
+2. **Remove an old copy.** If the app has `SkiaUiDevFlowExtension.cs`, delete the file, its `using` and the `SkiaUiDevFlowExtension.Register` call. If the app changed the file (more than its namespace and `#if`), show the changes and ask first. With both, `dev.skiaui` is registered twice.
+3. **Reference the package** in the same conditional group as the agent:
+   ```xml
+   <ItemGroup Condition="'$(Configuration)' == 'Debug'">
+     <PackageReference Include="Microsoft.Maui.DevFlow.Agent" Version="<agent version>" />
+     <PackageReference Include="SkiaUi.Maui.DevFlow" Version="<matching version>" />
+   </ItemGroup>
    ```
-   If the app already passes its own options callback, call it from there: `builder.AddMauiDevFlowAgent(options => { /* app's own setup */ SkiaUiDevFlowExtension.Register(options); });`. Add `using SkiaUiDevFlow;` (or the namespace you chose).
-5. **Build** the app for one platform in Debug, e.g. `dotnet build <app>.csproj -f net10.0-android`. Fix compile errors only in the app's wiring, not in the file (a `SimulateTapAt` / `SkUiSimulatedTap` error means SkiaUi is older than 1.10.2).
+   With central package management the versions go into `Directory.Packages.props`.
+4. **Register the tools** where the agent is added, inside the app's own `#if` for DevFlow, with `using MauiSkiaUi.DevFlow;`:
+   ```csharp
+   builder.AddMauiDevFlowAgent(options => options.AddSkiaUi());
+   ```
+   If the app already passes an options callback, call `options.AddSkiaUi()` in it.
+5. **Build** the app for one platform in Debug, e.g. `dotnet build <app>.csproj -f net10.0-android`, and once in Release, which must not contain DevFlow.
 6. **Check it on a running app** (DevFlow's usual launch and connect flow), on a page with drawn controls:
    ```bash
    maui devflow extensions call dev.skiaui tree

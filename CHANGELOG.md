@@ -13,6 +13,10 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 
 ## Unreleased
 
+### New features
+
+- **DevFlow package:** the DevFlow extension `dev.skiaui`, which lets [.NET MAUI DevFlow](https://github.com/dotnet/maui-labs) and AI agents list, tap and drag drawn controls, is a package, `SkiaUi.Maui.DevFlow`: reference it in Debug and call `builder.AddMauiDevFlowAgent(options => options.AddSkiaUi())`. It replaces the file apps copied, which can be deleted; the tools are the same. Its version is the version of the DevFlow agent it is built against, and it is released on its own ([DevFlow.md](docs/DevFlow.md#setup)).
+
 ## 1.22.0
 
 ### New features

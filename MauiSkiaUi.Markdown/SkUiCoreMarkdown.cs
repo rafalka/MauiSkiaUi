@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Windows.Input;
 using Markdig.Extensions.Footnotes;
 using Markdig.Syntax;
@@ -48,6 +49,9 @@ public class SkUiCoreMarkdown : SkUiCoreContentView
         List<Action> UiActions, List<string> Warnings);
 
     /// <summary>Creates a view with no document.</summary>
+    // SkiaUi.Maui.DevFlow reads Text by reflection (it does not reference this package), and nothing else may: Apple's Debug
+    // builds trimmed it. SkUiMarkdownView's is kept by its bindable property.
+    [DynamicDependency(nameof(Text))]
     public SkUiCoreMarkdown()
     {
         _stack.SetSpacing(_style.BlockSpacing);

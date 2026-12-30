@@ -6,7 +6,7 @@ using MauiSkiaUi.CommunityToolkit;
 using MauiSkiaUiTour;
 #if MAUI_DEVFLOW
 using Microsoft.Maui.DevFlow.Agent;
-using SkiaUiDevFlow;
+using MauiSkiaUi.DevFlow;
 #endif
 
 namespace MauiSkiaUiDemo;
@@ -36,7 +36,7 @@ public static class MauiProgram
 			});
 
 #if MAUI_DEVFLOW
-		builder.AddMauiDevFlowAgent(SkiaUiDevFlowExtension.Register);
+		builder.AddMauiDevFlowAgent(options => options.AddSkiaUi());
 #endif
 
 #if DEBUG

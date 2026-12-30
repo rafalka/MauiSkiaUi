@@ -1,20 +1,8 @@
-// SkiaUi DevFlow extension: copy this file into a .NET MAUI app that uses SkiaUi (SkiaUi.Maui) and the DevFlow agent
-// (Microsoft.Maui.DevFlow.Agent), then register it: builder.AddMauiDevFlowAgent(SkiaUiDevFlowExtension.Register).
-// Setup and tool reference: https://github.com/rafalka/MauiSkiaUi/blob/master/docs/DevFlow.md
-// The SkiaUi demo and samples apps compile this same file, so it builds against the current SkiaUi and DevFlow versions.
-#if MAUI_DEVFLOW
-#nullable enable
-using System;
 using System.Collections.Concurrent;
-using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
-using System.Linq;
 using System.Reflection;
 using System.Text.Json;
-using System.Threading;
-using System.Threading.Tasks;
-using MauiSkiaUi;
 using MauiSkiaUi.Core;
 using Microsoft.Maui;
 using Microsoft.Maui.ApplicationModel;
@@ -22,12 +10,12 @@ using Microsoft.Maui.Controls;
 using Microsoft.Maui.DevFlow.Agent.Core;
 using Microsoft.Maui.Graphics;
 
-namespace SkiaUiDevFlow;
+namespace MauiSkiaUi.DevFlow;
 
 /// <summary>
-/// DevFlow agent extension <c>dev.skiaui</c> (Debug builds). Drawn elements (<c>SkUi*</c> views and Core nodes) have no
+/// The DevFlow agent extension <c>dev.skiaui</c>, for Debug builds. Drawn elements (<c>SkUi*</c> views and Core nodes) have no
 /// platform views, so the agent's own tree reports parent-relative frames for them, has no bounds for Core nodes and
-/// cannot tap them; these tools use <see cref="SkUiDiagnostics"/> instead:
+/// cannot tap them; the extension's tools use <see cref="SkUiDiagnostics"/> instead:
 /// <code>
 /// maui devflow extensions call dev.skiaui tree
 /// maui devflow extensions call dev.skiaui tap '{"automationId":"SaveButton"}'
@@ -40,18 +28,25 @@ namespace SkiaUiDevFlow;
 /// it is cancelled, so a missed tap has no side effects, and the response says what happened (<c>taken</c>, <c>winner</c>,
 /// <c>passedToNative</c>). Pass <c>"force": true</c> to release it anyway.
 /// </summary>
-internal static class SkiaUiDevFlowExtension
+public static class SkUiDevFlowExtension
 {
     private const string ExtensionId = "dev.skiaui";
 
     /// <summary>Pointer ids of drags, apart from the platform's and SkUiDiagnostics' synthetic taps.</summary>
     private static long _dragId = 1L << 40;
 
-    public static void Register(AgentOptions options)
+    /// <summary>
+    /// Adds SkiaUi's tools to the DevFlow agent:
+    /// <c>builder.AddMauiDevFlowAgent(options =&gt; options.AddSkiaUi())</c>. Call it once, in Debug builds only: the agent
+    /// opens a port into the app.
+    /// </summary>
+    /// <returns>The same options, for chaining.</returns>
+    public static AgentOptions AddSkiaUi(this AgentOptions options)
     {
-        var extension = options.RegisterExtension(ExtensionId, "SkiaUi drawn elements (SkUi* and Core): tree with window bounds, tap, hit-test");
+        ArgumentNullException.ThrowIfNull(options);
+        var extension = options.RegisterExtension(ExtensionId, "SkiaUi drawn elements (SkUi* and Core): tree with window bounds, tap, drag, hit-test");
         extension.MapTool("tree", "Drawn SkiaUi elements of the page on screen with window bounds (DIPs), text and automationId.",
-            "GET", "/tree", request => OnUi(() => HttpResponse.Json(DrawnElements().Select(Describe).ToList())));
+            "GET", "/tree", request => OnUi(() => HttpResponse.Json(Tree())));
         extension.MapTool("tap", "Tap a drawn element at its center. Released only when a drawn tap recognizer takes it, else cancelled (force: true releases anyway). "
                 + "Reports taken, winner, passedToNative, released. Parameters: automationId, text, type, index (nth match), force.",
             "POST", "/tap", request => OnUi(() => Tap(Parameters(request))));
@@ -63,9 +58,12 @@ internal static class SkiaUiDevFlowExtension
                 + "point (x, y), move by dx, dy (DIPs) over durationMs (default 300) in steps (default 12), then release. "
                 + "A short fast drag flings a scroller. Reports the element pressed.",
             "POST", "/drag", request => Drag(Parameters(request)));
+        return options;
     }
 
-    private static HttpResponse Tap(Dictionary<string, string> parameters)
+    internal static List<object> Tree() => DrawnElements().Select(Describe).ToList();
+
+    internal static HttpResponse Tap(Dictionary<string, string> parameters)
     {
         var matches = DrawnElements().Where(element => Matches(element, parameters)).ToList();
         var index = parameters.TryGetValue("index", out var value) && int.TryParse(value, out var parsed) ? parsed : 0;
@@ -81,7 +79,7 @@ internal static class SkiaUiDevFlowExtension
             : TapResponse(target, result);
     }
 
-    private static HttpResponse TapAt(Dictionary<string, string> parameters)
+    internal static HttpResponse TapAt(Dictionary<string, string> parameters)
     {
         if (!TryPoint(parameters, out var point))
             return HttpResponse.Error("x and y are required.");
@@ -181,7 +179,7 @@ internal static class SkiaUiDevFlowExtension
             passedToNative = result.PassedToNative
         });
 
-    private static HttpResponse Hit(Dictionary<string, string> parameters)
+    internal static HttpResponse Hit(Dictionary<string, string> parameters)
     {
         if (!TryPoint(parameters, out var point))
             return HttpResponse.Error("x and y are required.");
@@ -266,13 +264,24 @@ internal static class SkiaUiDevFlowExtension
 
     private static readonly ConcurrentDictionary<Type, PropertyInfo?> TextProperties = new();
 
-    private static string? Text(IVisualTreeElement element) => TextProperties.GetOrAdd(element.GetType(), TextProperty)?.GetValue(element) as string;
+    // SkiaUi's own controls are read directly, so the trimmer keeps their getters (Apple's Debug builds trim SkiaUi.Maui).
+    private static string? Text(IVisualTreeElement element) => element switch
+    {
+        SkUiLabel label => label.Text,
+        SkUiInputView input => input.Text,
+        SkUiAvatarView avatar => avatar.Text,
+        SkUiCoreLabel label => label.Text,
+        SkUiCoreInputView input => input.Text,
+        SkUiCoreAvatar avatar => avatar.Text,
+        _ => TextProperties.GetOrAdd(element.GetType(), TextProperty)?.GetValue(element) as string
+    };
 
-    // The element's runtime type (GetType) carries no trim annotations. The extension runs in Debug builds only (DevFlow), where
-    // nothing is trimmed, and a type whose Text property was trimmed away just reports no text.
+    // Other drawn controls (the app's, SkiaUi.Maui.Markdown's) by reflection. GetType carries no trim annotations: a type whose Text
+    // property, or only its getter, was trimmed away reports no text. A bindable property keeps the getter (BindableProperty.Create
+    // roots its declaring type's public members); SkUiCoreMarkdown roots its own.
     [UnconditionalSuppressMessage("Trimming", "IL2070", Justification = "Debug-only diagnostics; a trimmed Text property reports no text.")]
     private static PropertyInfo? TextProperty(Type type) =>
-        type.GetProperty("Text", BindingFlags.Instance | BindingFlags.Public) is { PropertyType: var t } property && t == typeof(string) ? property : null;
+        type.GetProperty("Text", BindingFlags.Instance | BindingFlags.Public) is { CanRead: true, PropertyType: var t } property && t == typeof(string) ? property : null;
 
     private static Dictionary<string, string> Parameters(HttpRequest request)
     {
@@ -289,4 +298,3 @@ internal static class SkiaUiDevFlowExtension
 
     private static Task<HttpResponse> OnUi(Func<HttpResponse> action) => MainThread.InvokeOnMainThreadAsync(action);
 }
-#endif

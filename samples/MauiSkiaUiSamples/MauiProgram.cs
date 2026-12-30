@@ -5,7 +5,7 @@ using MauiSkiaUi.Markdown.Math;
 using MauiSkiaUiTour;
 #if MAUI_DEVFLOW
 using Microsoft.Maui.DevFlow.Agent;
-using SkiaUiDevFlow;
+using MauiSkiaUi.DevFlow;
 #endif
 
 namespace MauiSkiaUiSamples;
@@ -34,7 +34,7 @@ public static class MauiProgram
             });
 #if MAUI_DEVFLOW
         // Debug: DevFlow drives the app; SkiaUi's extension lists and taps the drawn controls (docs/DevFlow.md).
-        builder.AddMauiDevFlowAgent(SkiaUiDevFlowExtension.Register);
+        builder.AddMauiDevFlowAgent(options => options.AddSkiaUi());
 #endif
         return builder.Build();
     }
