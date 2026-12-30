@@ -771,6 +771,22 @@ Each series gets 10,000 points. A line keeps the lowest and highest one per DIP 
 
 `SkUiChart.IsTooltipEnabled`: the values at a point in a box beside it. Move a mouse over the chart, or choose a point: tap it, drag along the plot, or press Tab and the arrow keys. `SelectedPoint` has it (shown under the chart), bindable both ways; another tap on the point clears it.
 
+## SparklineDemoPage.Kind
+
+`SkUiSparkline.Kind`. A line uses the whole height from its lowest to its highest value; an area and bars start from zero.
+
+## SparklineDemoPage.ShowsLastPoint
+
+`SkUiSparkline.ShowsLastPoint`: a dot at the last value of a line or an area.
+
+## SparklineDemoPage.StrokeWidth
+
+`SkUiSparkline.StrokeWidth`: the width of the line. The dot of the last value grows with it.
+
+## SparklineDemoPage.Color
+
+`SkUiSparkline.Color`. Without one it is the first series color of a chart, for the light or dark color scheme.
+
 ## MarkdownDemoPage.Text
 
 The Markdown the view shows. Edit it to try any part: only the blocks that changed are built again, and anything the view cannot build shows as plain text with a `Warning`.

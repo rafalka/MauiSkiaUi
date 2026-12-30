@@ -36,6 +36,8 @@ public static class ComponentDemos
             ChangedIn: "1.22", Changes: "Links for screen readers (C3): each link in a text is an element of its own, to find and activate. Links by keyboard: Tab reaches each link, with a ring around it, and Enter opens it."),
         new(typeof(MauiSkiaUi.Charts.SkUiChart), typeof(ChartDemoPage), ComponentDemo.SkUiOnlyCounterpart, ComponentCategory.BasicControls, () => new ChartDemoPage(),
             ChangedIn: "1.23", Changes: "New package SkiaUi.Maui.Charts (preview): line, area, bar and stacked bar series with axes, a legend and a tooltip; choose a point by tap, drag, keys or screen reader."),
+        new(typeof(MauiSkiaUi.Charts.SkUiSparkline), typeof(SparklineDemoPage), ComponentDemo.SkUiOnlyCounterpart, ComponentCategory.BasicControls, () => new SparklineDemoPage(),
+            ChangedIn: "1.23", Changes: "Part of the new package SkiaUi.Maui.Charts (preview): a small line, area or bars beside a number."),
         new(typeof(SkUiImageButton), typeof(ImageButtonDemoPage), nameof(ImageButton), ComponentCategory.BasicControls, () => new ImageButtonDemoPage(),
             ChangedIn: "1.22", Changes: "PressEffectColor (B8): the ripple or press tint over the image in a color of your own."),
         new(typeof(SkUiBox), typeof(GestureRecognizersDemoPage), nameof(BoxView), ComponentCategory.BasicControls, () => new GestureRecognizersDemoPage(),

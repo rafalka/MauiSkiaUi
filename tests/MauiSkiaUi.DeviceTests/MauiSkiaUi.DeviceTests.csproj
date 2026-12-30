@@ -31,5 +31,6 @@
     <ProjectReference Include="../../MauiSkiaUi/MauiSkiaUi.csproj" />
     <!-- The Markdown scenario, formulas included: the math engine's only check under trimming and Native AOT. -->
     <ProjectReference Include="../../MauiSkiaUi.Markdown.Math/MauiSkiaUi.Markdown.Math.csproj" />
+    <ProjectReference Include="../../MauiSkiaUi.Charts/MauiSkiaUi.Charts.csproj" />
   </ItemGroup>
 </Project>

@@ -55,7 +55,7 @@ public class SkUiChartSeries : Element
 
     /// <summary>Bindable property for <see cref="StrokeWidth"/>.</summary>
     public static readonly BindableProperty StrokeWidthProperty = BindableProperty.Create(nameof(StrokeWidth), typeof(double), BindableDeclaringType, 2d,
-        validateValue: static (_, value) => value is double width && IsStrokeWidth(width));
+        validateValue: static (_, value) => SkUiChartBindable.IsSize(value));
 
     /// <summary>Bindable property for <see cref="ShowsMarkers"/>.</summary>
     public static readonly BindableProperty ShowsMarkersProperty = BindableProperty.Create(nameof(ShowsMarkers), typeof(bool), BindableDeclaringType, false);
@@ -127,8 +127,7 @@ public class SkUiChartSeries : Element
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="value"/> is not a finite number above zero.</exception>
     public SkUiChartSeries SetStrokeWidth(double value)
     {
-        if (!IsStrokeWidth(value))
-            throw new ArgumentOutOfRangeException(nameof(value), value, "The width must be finite and above zero.");
+        SkUiChartBindable.ThrowIfNotSize(value, nameof(value));
         StrokeWidth = value;
         return this;
     }
@@ -161,8 +160,6 @@ public class SkUiChartSeries : Element
             _data = SkUiChartReader.Read(ItemsSource, XValue, XText, XBinding, YValue, YBinding, readsNames);
         return _data;
     }
-
-    private static bool IsStrokeWidth(double value) => double.IsFinite(value) && value > 0;
 
     private void OnItemsSourceChanged(object? value)
     {

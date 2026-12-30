@@ -28,7 +28,7 @@ internal sealed class SkUiChartArea : SkUiCorePanel
     private const double Tolerance = 0.01;
 
     private readonly SkUiChartGridNode _grid = new();
-    private readonly SkUiCoreBox _direction = new();
+    private readonly SkUiChartDirectionNode _direction = new();
     private readonly SkUiChartLegendNode _legend = new();
     private readonly SkUiChartSelectionNode _selection = new();
     private readonly SkUiChartTooltipNode _tooltip = new();
@@ -310,9 +310,7 @@ internal sealed class SkUiChartArea : SkUiCorePanel
             placed.Node.Arrange(placed.Frame);
 
         // An empty box at the left edge: a right-to-left layout puts it at the right one.
-        _direction.Measure(0, 0);
-        _direction.Arrange(Rect.Zero);
-        _isMirrored = _direction.Frame.X > 0;
+        _isMirrored = _direction.IsRightToLeft();
 
         var style = _chart.ChartStyle;
         var scheme = EffectiveColorScheme;

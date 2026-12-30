@@ -32,6 +32,8 @@ Shared pipelines: [Architecture.md](../design/Architecture.md) · [LayoutSystem.
 | `SkUiImage` | [SkUiImage.md](SkUiImage.md) | Image |
 | `SkUiImageButton` | [SkUiImageButton.md](SkUiImageButton.md) | ImageButton |
 | `SkUiMarkdownView` / `SkUiCoreMarkdown` | [SkUiMarkdownView.md](SkUiMarkdownView.md) | — (package `SkiaUi.Maui.Markdown`) |
+| `SkUiChart` / `SkUiCoreChart` | [SkUiChart.md](SkUiChart.md) | — (package `SkiaUi.Maui.Charts`, preview): lines, areas and bars with axes, a legend and a tooltip |
+| `SkUiSparkline` / `SkUiCoreSparkline` | [SkUiSparkline.md](SkUiSparkline.md) | — (package `SkiaUi.Maui.Charts`, preview): a small line, area or bars beside a number |
 | `SkUiBadge` (attached) / `SkUiCoreBadge` | [SkUiBadge.md](SkUiBadge.md) | None (1.19; Core twin included): a dot, a count, a short text or an icon on any drawn view, drawn outside its clips |
 | `SkUiAvatarView` / `SkUiCoreAvatar` | [SkUiAvatarView.md](SkUiAvatarView.md) | Community Toolkit `AvatarView` (plus initials of the text, colors by the text, a status badge) |
 | `SkUiActivityIndicator` | [SkUiActivityIndicator.md](SkUiActivityIndicator.md) | ActivityIndicator |

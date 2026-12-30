@@ -13,6 +13,15 @@ internal static class SkUiChartBindable
 
     internal static BindableProperty.ValidateValueDelegate Defined<TEnum>() where TEnum : struct, Enum => static (_, value) => value is TEnum item && Enum.IsDefined(item);
 
+    /// <summary>Whether a value is a width or size to draw with.</summary>
+    internal static bool IsSize(object? value) => value is double size && double.IsFinite(size) && size > 0;
+
+    internal static void ThrowIfNotSize(double value, string name)
+    {
+        if (!IsSize(value))
+            throw new ArgumentOutOfRangeException(name, value, "The width must be finite and above zero.");
+    }
+
     internal static void ThrowIfNotDefined<TEnum>(TEnum value, string name) where TEnum : struct, Enum
     {
         if (!Enum.IsDefined(value))

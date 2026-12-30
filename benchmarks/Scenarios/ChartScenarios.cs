@@ -65,3 +65,59 @@ public sealed class CoreChart10K : BenchScenario
         return values;
     }
 }
+
+/// <summary>A sparkline beside a text in every row, created by name, so a baseline commit older than the package still builds.</summary>
+public sealed class SkUiSparklines : BenchScenario
+{
+    private const string SparklineType = "MauiSkiaUi.Charts.SkUiSparkline, MauiSkiaUi.Charts";
+    private const int Rows = 200;
+    private const int Points = 30;
+
+    private readonly double[][] _values = [.. Enumerable.Range(0, Rows + 1).Select(CreateValues)];
+    private readonly List<SkUiView> _sparklines = [];
+    private int _round;
+
+    public override string Name => "skui-sparklines";
+    public override string Description => $"{Rows} rows of a SkUiLabel and a SkUiSparkline with {Points} points; update = new values in every row; motion = scrolled to the end";
+    public override TimeSpan MotionDuration => TimeSpan.FromSeconds(3);
+
+    public override View Build()
+    {
+        _sparklines.Clear();
+        var type = Type.GetType(SparklineType);
+        var stack = new SkUiVerticalStackLayout();
+        for (var row = 0; row < Rows; row++)
+        {
+            stack.Children.Add(new SkUiLabel { Text = "Stock " + row });
+            var sparkline = type is null ? new SkUiBox() : (SkUiView)Activator.CreateInstance(type)!;
+            sparkline.HeightRequest = 32;
+            TrySetOption(sparkline, "Values", _values[row]);
+            _sparklines.Add(sparkline);
+            stack.Children.Add(sparkline);
+        }
+        return Scenarios.Scroll(stack);
+    }
+
+    public override Func<View, IDisposable?>? Motion => root => typeof(SkUiScrollView)
+        .GetMethod("AnimateScrollTo", [typeof(double), typeof(double), typeof(TimeSpan)])?
+        .Invoke(root, [0d, ((SkUiScrollView)root).ContentSize.Height, MotionDuration + TimeSpan.FromSeconds(0.5)]) as IDisposable;
+
+    public override Action<View>? Update => _ =>
+    {
+        _round++;
+        for (var row = 0; row < _sparklines.Count; row++)
+            if (_sparklines[row] is SkUiBox box) // without the package something still changes
+                box.Opacity = _round % 2 == 0 ? 1 : 0.99;
+            else
+                TrySetOption(_sparklines[row], "Values", _values[(row + _round) % _values.Length]);
+    };
+
+    private static double[] CreateValues(int seed)
+    {
+        var random = new Random(seed);
+        var values = new double[Points];
+        for (var index = 1; index < values.Length; index++)
+            values[index] = values[index - 1] + random.NextDouble() - 0.5;
+        return values;
+    }
+}

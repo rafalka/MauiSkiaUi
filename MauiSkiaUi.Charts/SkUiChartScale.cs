@@ -46,6 +46,13 @@ internal sealed class SkUiChartScale
     /// <summary>The value at <paramref name="fraction"/> of the axis.</summary>
     public double Value(double fraction) => Minimum * (1 - fraction) + Maximum * fraction;
 
+    /// <summary>An axis from one value to another without ticks; with room around it when they are the same.</summary>
+    public static SkUiChartScale Between(double from, double to)
+    {
+        var (low, high) = Ends(default(SkUiChartRange).Include(from).Include(to), null, null);
+        return new SkUiChartScale(low, high, []);
+    }
+
     /// <summary>
     /// A numeric axis over <paramref name="data"/> with at most <paramref name="maximumTicks"/> ticks (three or more) at 1, 2 or
     /// 5 times a power of ten. A <paramref name="minimum"/> or <paramref name="maximum"/> set by the app stays exact; an end taken from the data
