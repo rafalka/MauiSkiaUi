@@ -151,24 +151,14 @@ internal sealed class SkUiColumnsPopup : SkUiContentView, ISkUiKeyHandler, ISkUi
     }
 
     /// <summary>
-    /// The OK button of a popup that applies each choice at once (<see cref="SkUiPickerPopupChrome.ShowsOkAlone"/>). It closes the popup: accepting
-    /// would apply the wheels' items again, which rounds a value finer than they are (its seconds). Only columns with nothing chosen yet take
-    /// the items they show, which are what a screen reader read.
+    /// The OK button of a popup that applies each choice at once (<see cref="SkUiPickerPopupChrome.ShowsOkAlone"/>): what the wheels show, also in
+    /// columns with nothing chosen yet, as their items are what a screen reader read.
     /// </summary>
     private void AcceptShown()
     {
-        if (Request is not SkUiSelectionPopupRequest selection || selection.CloseRequested.IsCancellationRequested)
-        {
-            Request?.Accept();
-            return;
-        }
-        if (!selection.SelectedIndices.Contains(-1))
-        {
-            selection.Cancel();
-            return;
-        }
-        selection.Refresh(_wheels.Shown(selection.SelectedIndices));
-        selection.Accept();
+        if (Request is SkUiSelectionPopupRequest selection && !selection.CloseRequested.IsCancellationRequested)
+            selection.Refresh(_wheels.Shown(selection.SelectedIndices));
+        Request?.Accept();
     }
 
     /// <summary>

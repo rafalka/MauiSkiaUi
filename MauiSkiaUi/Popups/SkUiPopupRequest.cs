@@ -510,6 +510,7 @@ public abstract class SkUiSelectionPopupRequest : SkUiPopupRequest<IReadOnlyList
 {
     private int[] _selected;
     private Action<IReadOnlyList<int>>? _apply;
+    private DateTime? _completing;
 
     internal SkUiSelectionPopupRequest(View anchor, View? platformAnchor, View? content, in SkUiPopupLayout layout, IReadOnlyList<int> selected,
         Action<IReadOnlyList<int>> apply)
@@ -534,8 +535,16 @@ public abstract class SkUiSelectionPopupRequest : SkUiPopupRequest<IReadOnlyList
     public bool SetSelection(IReadOnlyList<int> indices)
     {
         ArgumentNullException.ThrowIfNull(indices);
+        return Select(indices, null);
+    }
+
+    /// <summary><see cref="SetSelection"/>, for the items of the moment <paramref name="named"/> when a date or time request was given one.</summary>
+    private protected bool Select(IReadOnlyList<int> indices, DateTime? named)
+    {
         if (IsCompleted || CloseRequested.IsCancellationRequested || _apply is not { } apply || !IsValidSelection(indices))
             return false;
+        if (named is not null || !indices.SequenceEqual(_selected))
+            NoteChoice(named);
         _selected = [.. indices];
         if (!RequiresAccept)
             apply(_selected);
@@ -552,7 +561,31 @@ public abstract class SkUiSelectionPopupRequest : SkUiPopupRequest<IReadOnlyList
     private protected abstract IReadOnlyList<int> EmptySelection { get; }
 
     /// <summary>The app changed the selection while the popup is open: <see cref="SelectedIndices"/> follows (the control already has it).</summary>
-    internal void Refresh(IReadOnlyList<int> indices) => _selected = [.. indices];
+    internal void Refresh(IReadOnlyList<int> indices)
+    {
+        _selected = [.. indices];
+        ForgetChoice();
+    }
+
+    /// <summary>Completes with the items of the moment <paramref name="named"/>.</summary>
+    private protected bool CompleteNamed(IReadOnlyList<int> indices, DateTime named)
+    {
+        _completing = named;
+        try
+        {
+            return Complete(indices);
+        }
+        finally
+        {
+            _completing = null;
+        }
+    }
+
+    /// <summary>Something was chosen that is not applied yet: the moment <paramref name="named"/>, or items (<c>null</c>).</summary>
+    private protected virtual void NoteChoice(DateTime? named) { }
+
+    /// <summary>The selection is the control's again.</summary>
+    private protected virtual void ForgetChoice() { }
 
     /// <summary>Whether <paramref name="indices"/> is a selection of this request's items.</summary>
     private protected abstract bool IsValidSelection(IReadOnlyList<int> indices);
@@ -564,6 +597,8 @@ public abstract class SkUiSelectionPopupRequest : SkUiPopupRequest<IReadOnlyList
     private protected sealed override void OnCompleting(IReadOnlyList<int> result)
     {
         // The final selection: applied now (again, unchanged, when each change already was).
+        if (_completing is not null || !result.SequenceEqual(_selected))
+            NoteChoice(_completing);
         _selected = [.. result];
         _apply?.Invoke(_selected);
     }
@@ -713,17 +748,17 @@ public class SkUiColumnsPopupRequest : SkUiSelectionPopupRequest
     }
 
     /// <summary>Chooses <paramref name="indices"/> after taking <paramref name="rules"/>' item states for them (a day the old month lacked).</summary>
-    private protected bool Choose(ISkUiColumnsRules rules, int[] indices)
+    private protected bool Choose(ISkUiColumnsRules rules, int[] indices, DateTime named)
     {
         TakeStates(rules, indices);
-        return SetSelection(indices);
+        return Select(indices, named);
     }
 
     /// <summary>Completes with <paramref name="indices"/> after taking <paramref name="rules"/>' item states for them.</summary>
-    private protected bool CompleteWith(ISkUiColumnsRules rules, int[] indices)
+    private protected bool CompleteWith(ISkUiColumnsRules rules, int[] indices, DateTime named)
     {
         TakeStates(rules, indices);
-        return Complete(indices);
+        return CompleteNamed(indices, named);
     }
 
     private void TakeStates(ISkUiColumnsRules rules, int[] indices)

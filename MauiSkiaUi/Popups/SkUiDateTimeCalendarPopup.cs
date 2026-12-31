@@ -214,7 +214,7 @@ internal sealed class SkUiDateTimeCalendarPopup : SkUiContentView, ISkUiKeyHandl
     {
         if (_showing || _calendar.SelectedDate is not { } day)
             return;
-        Show(day.Date + _draft.TimeOfDay);
+        Show(day.Date + (_time.ValueOf(_timeIndices) ?? _draft).TimeOfDay); // the time as the wheels show it: a choice is on their grid
         Commit();
     }
 
@@ -231,20 +231,13 @@ internal sealed class SkUiDateTimeCalendarPopup : SkUiContentView, ISkUiKeyHandl
         Commit();
     }
 
-    /// <summary>
-    /// The OK button of a popup that applies each choice at once: it closes the popup (accepting would round a value finer than the wheels), and
-    /// chooses the moment it shows only when nothing is chosen yet.
-    /// </summary>
+    /// <summary>The OK button of a popup that applies each choice at once: with nothing chosen yet, it chooses the moment the popup shows.</summary>
     private void AcceptShown()
     {
         if (Request is not { CloseRequested.IsCancellationRequested: false } request)
             return;
-        if (_current() is not null)
-        {
-            request.Cancel();
-            return;
-        }
-        request.Refresh(_wheels.IndicesOf(_draft));
+        if (_current() is null)
+            request.Refresh(_wheels.IndicesOf(_draft));
         request.Accept();
     }
 
@@ -267,7 +260,20 @@ internal sealed class SkUiDateTimeCalendarPopup : SkUiContentView, ISkUiKeyHandl
         }
         // A moment the request will not take (the app's rule changed while open) goes back to the request's.
         if (!taken && request.CurrentDate is { } kept)
+        {
             Show(kept);
+            return;
+        }
+        // The app put another moment in place of the chosen one (its change handler): the request follows now, so that OK keeps it, and the
+        // popup once the wheel has left its handler.
+        if (request.RequiresAccept || _wheels.IndicesOf(_current()).SequenceEqual(request.SelectedIndices))
+            return;
+        request.Refresh(_wheels.IndicesOf(_current()));
+        Dispatcher.Dispatch(() =>
+        {
+            if (Request is { CloseRequested.IsCancellationRequested: false })
+                SelectionChanged(0);
+        });
     }
 
     /// <inheritdoc />

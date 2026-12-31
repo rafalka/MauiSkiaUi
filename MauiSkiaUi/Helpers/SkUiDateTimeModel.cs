@@ -141,6 +141,14 @@ internal sealed class SkUiDateTimeModel
         }
     }
 
+    /// <summary>The popup ended with, or changed to, the items at <paramref name="indices"/> (a value nothing was chosen instead of stays whole).</summary>
+    private void Choose(SkUiDateTimeWheels wheels, IReadOnlyList<int> indices)
+    {
+        var chosen = wheels.Chosen(indices, Value);
+        wheels.ForgetChoice();
+        _choose(chosen);
+    }
+
     private ISkUiPickerPopupContent CreateContent(SkUiPickerPopupSetup context)
     {
         var settings = new SkUiDateTimeSettings(Kind, WheelFormat, Minimum, Maximum, Value, Highlighted, HourInterval, MinuteInterval,
@@ -153,14 +161,14 @@ internal sealed class SkUiDateTimeModel
                 indices =>
                 {
                     if (weak.TryGetTarget(out var model))
-                        model._choose(wheels.ValueOf(indices));
+                        model.Choose(wheels, indices);
                 });
         if (ShowsCalendar)
             return new SkUiCalendarPopup(wheels, context, CalendarStyle, () => weak.TryGetTarget(out var model) ? model.Value : null,
                 indices =>
                 {
                     if (weak.TryGetTarget(out var model))
-                        model._choose(wheels.ValueOf(indices));
+                        model.Choose(wheels, indices);
                 });
         var columns = wheels.Texts.Length;
         var widths = new double[columns];
@@ -171,7 +179,7 @@ internal sealed class SkUiDateTimeModel
             indices =>
             {
                 if (weak.TryGetTarget(out var model))
-                    model._choose(wheels.ValueOf(indices));
+                    model.Choose(wheels, indices);
             },
             () => weak.TryGetTarget(out var model) ? wheels.IndicesOf(model.Value) : [], parts: parts, extras: context.Extras, rules: wheels,
             positions: wheels.IndicesOf(wheels.Highlighted));

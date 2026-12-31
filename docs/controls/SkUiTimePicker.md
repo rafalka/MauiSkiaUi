@@ -21,7 +21,7 @@ A drawn time picker with **MAUI's `TimePicker` API**: change the XAML prefix of 
 
 ## Your own time UI
 
-The typed request is **`SkUiTimePopupRequest`** (a `SkUiColumnsPopupRequest`): `Time`, `DefaultHighlightedTime`, `MinimumTime`, `MaximumTime` (on the steps), `Is24Hour`, `IncludesSeconds`, `HourInterval`, `MinuteInterval`, `SecondInterval`, `CurrentTime` (the draft with `RequiresAccept`); `SetTime(time)` and `CompleteTime(time)` (rounded down to the steps; `false` outside the range), `Clear()`, `Cancel()`, `Accept()`.
+The typed request is **`SkUiTimePopupRequest`** (a `SkUiColumnsPopupRequest`): `Time`, `DefaultHighlightedTime`, `MinimumTime`, `MaximumTime` (on the steps), `Is24Hour`, `IncludesSeconds`, `HourInterval`, `MinuteInterval`, `SecondInterval`, `CurrentTime` (the draft with `RequiresAccept`); `SetTime(time)` and `CompleteTime(time)` (rounded down to the steps, except the picker's own `Time`, which stays whole; `false` outside the range), `Clear()`, `Cancel()`, `Accept()`.
 
 ## How to use
 
