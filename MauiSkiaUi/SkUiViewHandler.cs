@@ -2082,8 +2082,8 @@ internal sealed class SkUiOverlayContainer : MauiView
 #endif
 
     /// <summary>
-    /// VoiceOver's escape (two-finger scrub) reaching the surface (from a hosted native view, or an element that did not take it): the
-    /// topmost modal pane closes (an open modal sheet).
+    /// VoiceOver's escape (two-finger scrub) reaching the surface (from a hosted native view, or an element that did not take it): an
+    /// open suggestion list closes, else the topmost modal pane (an open modal sheet).
     /// </summary>
     public override bool AccessibilityPerformEscape() => Accessibility?.Escape(null) == true || base.AccessibilityPerformEscape();
 

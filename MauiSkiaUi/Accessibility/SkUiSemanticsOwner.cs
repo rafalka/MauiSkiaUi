@@ -420,12 +420,15 @@ internal sealed class SkUiSemanticsOwner
 
     /// <summary>
     /// The screen reader's escape (VoiceOver's two-finger scrub) from element <paramref name="id"/> (<c>null</c>: the surface or a
-    /// native view in it): the element or the nearest ancestor that can be dismissed (<see cref="SkUiSemanticsActions.Dismiss"/>: a pane
-    /// such as an open sheet, or a control of the app's) is, else the topmost modal pane; returns whether one was.
+    /// native view in it): what shows over the surface without being modal (an autocomplete's list) is closed first, as with the Escape
+    /// key; else the element or the nearest ancestor that can be dismissed (<see cref="SkUiSemanticsActions.Dismiss"/>: a pane such as an
+    /// open sheet, or a control of the app's), else the topmost modal pane; returns whether one was.
     /// </summary>
     public bool Escape(int? id)
     {
         var tree = Tree;
+        if (_root.OverlayIfAny is { HasViews: true } overlay && overlay.Escape(id is { } on ? tree.Find(on)?.Source : null))
+            return true;
         for (var node = id is { } from ? tree.Find(from) : null; node is not null; node = node.Parent)
             if ((node.EnabledActions & SkUiSemanticsActions.Dismiss) != 0)
                 return Perform(node.Id, SkUiSemanticsActions.Dismiss);

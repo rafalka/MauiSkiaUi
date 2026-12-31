@@ -56,6 +56,8 @@ internal sealed class SkUiAutoCompleteDropdown(ISkUiAutoCompleteOwner owner)
     /// <summary>The list while it shows (tests).</summary>
     internal SkUiAutoCompletePopup? Popup => _popup;
 
+    private ISkUiRenderable Field => owner.Node;
+
     /// <summary>The highlighted suggestion's index (-1: none, or not shown).</summary>
     public int Highlighted => _popup?.Highlighted ?? -1;
 
@@ -90,7 +92,7 @@ internal sealed class SkUiAutoCompleteDropdown(ISkUiAutoCompleteOwner owner)
         Watch(root, anchor, follows: presenter is null);
         if (presenter is null)
         {
-            _layer = new Layer();
+            _layer = new Layer(this);
             _layer.Children.Add(popup);
             root.SurfaceOverlay.Add(_layer);
             _overlay!.Arranged += Place;
@@ -355,8 +357,27 @@ internal sealed class SkUiAutoCompleteDropdown(ISkUiAutoCompleteOwner owner)
     }
 
     /// <summary>The overlay layer's view the list sits in: the whole surface, letting pointers through outside the list.</summary>
-    internal sealed class Layer : SkUiAbsoluteLayout
+    internal sealed class Layer(SkUiAutoCompleteDropdown dropdown) : SkUiAbsoluteLayout, ISkUiControlOverlay
     {
+        /// <inheritdoc />
+        ISkUiRenderable ISkUiControlOverlay.Control => dropdown.Field;
+
+        /// <inheritdoc />
+        /// <remarks>A reader on a suggestion goes back to the field, as the suggestion is gone.</remarks>
+        bool ISkUiControlOverlay.Escape(ISkUiRenderable? from)
+        {
+            if (!dropdown.IsShown)
+                return false;
+            var wasInside = false;
+            for (var node = from; node is not null && !wasInside; node = node.RenderParent)
+                wasInside = ReferenceEquals(node, this);
+            var field = dropdown.Field;
+            dropdown.Dismiss();
+            if (wasInside && field is ISkUiAccessibleNode accessible)
+                SkUiSemantics.SetSemanticFocus(accessible);
+            return true;
+        }
+
         internal override bool HitsSelfAt(Point local) => false;
 
         /// <inheritdoc />

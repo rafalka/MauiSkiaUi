@@ -153,6 +153,20 @@ public partial class SkUiView
     }
 }
 
+/// <summary>
+/// A view on the overlay layer that belongs to a control and is not modal (an autocomplete's list): the screen reader's escape closes it
+/// (<see cref="SkUiSurfaceOverlay.Escape"/>), and it is read with the control, also while a modal pane is open around that.
+/// </summary>
+internal interface ISkUiControlOverlay
+{
+    /// <summary>The control's drawn node.</summary>
+    ISkUiRenderable Control { get; }
+
+    /// <summary>Closes it; returns whether it was open.</summary>
+    /// <param name="from">The node the reader is on, when known.</param>
+    bool Escape(ISkUiRenderable? from);
+}
+
 /// <summary>A press on a surface (<see cref="SkUiSurfaceOverlay.SurfacePressed"/>).</summary>
 /// <param name="Leaf">The deepest drawn node it hit; <c>null</c>: none.</param>
 /// <param name="Position">Where, in the surface's coordinates.</param>
@@ -208,6 +222,39 @@ internal sealed class SkUiSurfaceOverlay : SkUiView
 
     /// <summary>The root arranged this layer after its content.</summary>
     internal void OnArranged() => Arranged?.Invoke();
+
+    /// <summary>
+    /// The screen reader's escape: closes the topmost view shown here that is not modal and can be closed (an autocomplete's list), as the
+    /// Escape key does; returns whether one was. Not one under an open modal sheet, or
+    /// under an open sheet the reader is in: that one comes first (one on its way out has nothing left to close).
+    /// </summary>
+    /// <param name="from">The node the reader is on, when known.</param>
+    internal bool Escape(ISkUiRenderable? from)
+    {
+        var modal = (SkiaParent as SkUiView)?.FocusPane;
+        for (var index = _shown.Count - 1; index >= 0; index--)
+        {
+            var view = _shown[index];
+            if (view is ISkUiControlOverlay list)
+                return list.Escape(from);
+            if (IsInOpenSheet(modal, view) || IsInOpenSheet(from, view))
+                return false;
+        }
+        return false;
+
+        // Whether node is in view, and in a sheet there that can still be closed (view itself, or the Core sheet it hosts).
+        static bool IsInOpenSheet(ISkUiRenderable? node, SkUiView view)
+        {
+            var isOpen = false;
+            for (; node is not null; node = node.RenderParent)
+            {
+                isOpen |= node is ISkUiSheetPane { SheetController.CanDismiss: true };
+                if (ReferenceEquals(node, view))
+                    return isOpen;
+            }
+            return false;
+        }
+    }
 
     /// <summary>Places <paramref name="view"/> on top of the layer, as its own child.</summary>
     public void Add(SkUiView view)

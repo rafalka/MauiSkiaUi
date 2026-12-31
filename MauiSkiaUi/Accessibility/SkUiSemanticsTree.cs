@@ -400,16 +400,33 @@ internal sealed class SkUiSemanticsTree
         // The topmost modal pane (an open modal sheet) and its ancestors up to the root: only the pane's own subtree is visited, so the
         // rest of the surface leaves the tree (screen readers read and announce nothing behind the pane). Null without one.
         private readonly ISkUiRenderable? _modal = root.ModalPane;
-        private readonly HashSet<ISkUiRenderable>? _modalPath = ModalPath(root.ModalPane);
+        private readonly HashSet<ISkUiRenderable>? _modalPath = ModalPath(root);
 
-        private static HashSet<ISkUiRenderable>? ModalPath(ISkUiRenderable? modal)
+        private static HashSet<ISkUiRenderable>? ModalPath(SkUiView root)
         {
-            if (modal is null)
+            if (root.ModalPane is not { } modal)
                 return null;
             var path = new HashSet<ISkUiRenderable>(ReferenceEqualityComparer.Instance);
             for (var current = modal.RenderParent; current is not null; current = current.RenderParent)
                 path.Add(current);
+            // What a control in the pane shows over the surface (an autocomplete's list) is drawn beside the pane, and read with it.
+            if (root.OverlayIfAny is { } overlay)
+                foreach (var view in overlay.Shown)
+                    if (BelongsTo(view, modal))
+                        for (var current = ((ISkUiRenderable)view).RenderParent; current is not null; current = current.RenderParent)
+                            path.Add(current);
             return path;
+        }
+
+        /// <summary>Whether <paramref name="node"/> is what a control in <paramref name="pane"/> shows over the surface.</summary>
+        private static bool BelongsTo(ISkUiRenderable node, ISkUiRenderable pane)
+        {
+            if (node is not ISkUiControlOverlay { Control: var control })
+                return false;
+            for (ISkUiRenderable? current = control; current is not null; current = current.RenderParent)
+                if (ReferenceEquals(current, pane))
+                    return true;
+            return false;
         }
 
         /// <summary>
@@ -550,14 +567,14 @@ internal sealed class SkUiSemanticsTree
             var start = _children.Count;
             node.GetRenderChildren(_children);
             var end = _children.Count;
-            // Above the modal pane, only the way down to it.
+            // Above the modal pane, only the way down to it (and to what a control in it shows over the surface).
             var onModalPath = _modalPath is not null && _modalPath.Contains(node);
             try
             {
                 for (var index = start; index < end; index++)
                 {
                     var child = _children[index];
-                    if (onModalPath && !ReferenceEquals(child, _modal) && !_modalPath!.Contains(child))
+                    if (onModalPath && !ReferenceEquals(child, _modal) && !_modalPath!.Contains(child) && !BelongsTo(child, _modal!))
                         continue;
                     var childProps = GetProps(child);
                     if (childProps.Pinned)

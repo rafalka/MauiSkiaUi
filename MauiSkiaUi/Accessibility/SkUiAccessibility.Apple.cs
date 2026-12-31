@@ -123,7 +123,7 @@ internal sealed partial class SkUiAccessibilityBridge
 
     private void OnModalChanged(bool structureChanged, IReadOnlyList<int> changed) => ApplyModal(Tree);
 
-    /// <summary>VoiceOver's escape (two-finger scrub) on element <paramref name="id"/> or the surface (<c>null</c>): closes the pane around it.</summary>
+    /// <summary>VoiceOver's escape (two-finger scrub) on element <paramref name="id"/> or the surface (<c>null</c>): closes an open suggestion list, else the pane around it.</summary>
     public bool Escape(int? id) => _owner?.Escape(id) == true;
 
     /// <summary>Stops keeping the tree (the handler disconnects).</summary>
@@ -581,7 +581,7 @@ internal class SkUiAccessibilityElement : UIAccessibilityElement
 
     public override void AccessibilityElementDidBecomeFocused() => Bridge?.OnFocused(Id);
 
-    /// <summary>VoiceOver's escape (two-finger scrub): the pane around the element (an open sheet) closes, as with Escape and Back.</summary>
+    /// <summary>VoiceOver's escape (two-finger scrub): an open suggestion list, else the pane around the element (an open sheet) closes, as with Escape and Back.</summary>
     public override bool AccessibilityPerformEscape() => Bridge?.Escape(Id) == true;
 
     /// <summary>
