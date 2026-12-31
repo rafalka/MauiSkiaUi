@@ -543,6 +543,7 @@ public partial class SkUiSheet : SkUiView, ISkUiKeyHandler, ISkUiSheetOwner, ISk
             root.SurfaceOverlay.Remove(sheet);
             done.TrySetResult();
         };
+        sheet.Sheet.OnShowing(); // configure may have set it open
         root.SurfaceOverlay.Add(sheet);
         sheet.IsOpen = true;
         // Registered once open: a token cancelled meanwhile closes it right here (a dismiss of a closed sheet would do nothing).
@@ -625,7 +626,7 @@ public partial class SkUiSheet : SkUiView, ISkUiKeyHandler, ISkUiSheetOwner, ISk
             IsShownChanged += OnShownChanged;
         // Over every sheet opened before it, wherever it is placed (opened again while closing: back on top).
         if (!Hoist() && SurfaceOverlayShowing is { } overlay)
-            overlay.BringToFront(this);
+            overlay.UpdateOrder();
     }
 
     void ISkUiSheetOwner.OnClosed()

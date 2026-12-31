@@ -349,6 +349,20 @@ internal sealed class SkUiSemanticsOwner
         return true;
     }
 
+    /// <summary>
+    /// Expands or collapses element <paramref name="id"/> (UI Automation's ExpandCollapse, TalkBack's expand and collapse); returns whether it
+    /// was done: not on an element that does not expand, or is so already. A combo box opens and closes as it is activated; what is
+    /// activated for something else does it itself (<see cref="ISkUiExpandable"/>).
+    /// </summary>
+    public bool SetExpanded(int id, bool expanded)
+    {
+        if (Tree.Find(id) is not { IsExpanded: { } isExpanded } node)
+            return false;
+        if (node is { PartIndex: < 0, Source: ISkUiExpandable expandable })
+            return (node.EnabledActions & SkUiSemanticsActions.Activate) != 0 && IsInputLive(node.Source) && expandable.SetExpanded(expanded);
+        return isExpanded != expanded && Perform(id, SkUiSemanticsActions.Activate);
+    }
+
     /// <summary>Where the reader was when it last scrolled: its element, the scroller around it and the way it went.</summary>
     private (int Id, int Scroller, bool Forward)? _readerScroll;
 

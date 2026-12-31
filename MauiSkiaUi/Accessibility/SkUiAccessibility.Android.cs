@@ -860,7 +860,7 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
                     SendEventForVirtualView(virtualViewId, (int)EventTypes.ViewClicked);
                 break;
             case AccessibilityNodeInfoCompat.ActionExpand or AccessibilityNodeInfoCompat.ActionCollapse:
-                done = element.IsExpanded == (action == AccessibilityNodeInfoCompat.ActionCollapse) && owner.Perform(virtualViewId, SkUiSemanticsActions.Activate);
+                done = owner.SetExpanded(virtualViewId, action == AccessibilityNodeInfoCompat.ActionExpand);
                 break;
             case AccessibilityNodeInfoCompat.ActionLongClick:
                 done = owner.Perform(virtualViewId, SkUiSemanticsActions.LongPress);

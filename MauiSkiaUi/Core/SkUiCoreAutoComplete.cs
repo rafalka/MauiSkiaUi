@@ -319,5 +319,7 @@ public class SkUiCoreAutoComplete : SkUiCoreEntry, ISkUiAutoCompleteControl
 
     void ISkUiAutoCompleteControl.InvalidateSemantics() => InvalidateSemantics();
 
+    bool ISkUiExpandable.SetExpanded(bool expanded) => Controller.SetExpanded(expanded);
+
     #endregion
 }

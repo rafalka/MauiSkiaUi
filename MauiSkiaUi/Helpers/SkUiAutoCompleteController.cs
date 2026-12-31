@@ -3,7 +3,7 @@ using System.Globalization;
 namespace MauiSkiaUi;
 
 /// <summary>What the shared autocomplete logic (<see cref="SkUiAutoCompleteController"/>) needs from its control, on either layer.</summary>
-internal interface ISkUiAutoCompleteControl : ISkUiAutoCompleteOwner
+internal interface ISkUiAutoCompleteControl : ISkUiAutoCompleteOwner, ISkUiExpandable
 {
     /// <summary>The field's text.</summary>
     string? Text { get; }
@@ -61,8 +61,6 @@ internal interface ISkUiAutoCompleteControl : ISkUiAutoCompleteOwner
 internal sealed class SkUiAutoCompleteController
 {
     private readonly ISkUiAutoCompleteControl _control;
-    // Whether suggestions that arrive show (the user typed, Down, the app opened the list); a close forgets it.
-    private bool _wantsOpen;
     // Writing IsOpen ourselves: its change callback is ours, not the app's.
     private bool _writingIsOpen;
     // The count last announced while the list shows (-1: none yet).
@@ -89,6 +87,21 @@ internal sealed class SkUiAutoCompleteController
     /// <summary>How the list's plain rows draw their text: the field's font and text color.</summary>
     public static SkUiPickerRowStyle RowStyleOf(SkUiTextFieldModel field) =>
         new(field.FontFamily, field.EffectiveFontSize, field.FontAttributes, field.FontAutoScalingEnabled, field.CharacterSpacing, field.TextColor);
+
+    /// <summary>
+    /// Whether suggestions that arrive show (the user typed, Down, the app opened the list); a close forgets it. The list's place among the
+    /// sheets is from when it turns true.
+    /// </summary>
+    private bool WantsOpen
+    {
+        get;
+        set
+        {
+            if (value && !field)
+                Dropdown.OpenedAfter = SkUiSheetController.LastOpenedAt;
+            field = value;
+        }
+    }
 
     /// <summary>What is suggested (the control copies its properties into it).</summary>
     public SkUiAutoCompleteModel Model { get; }
@@ -146,7 +159,7 @@ internal sealed class SkUiAutoCompleteController
         }
         if (!Sheet.Open(_control.Text, _control.Field, fromFocus: hadFocus))
             return;
-        _wantsOpen = true;
+        WantsOpen = true;
         _typing = !force;
         _forced = force;
         SetIsOpen(true);
@@ -158,7 +171,7 @@ internal sealed class SkUiAutoCompleteController
     {
         _typing = true;
         _forced = false;
-        _wantsOpen = true;
+        WantsOpen = true;
         Model.Query(text);
     }
 
@@ -236,7 +249,7 @@ internal sealed class SkUiAutoCompleteController
     /// </summary>
     public void MinimumPrefixLengthChanged()
     {
-        if (_forced || !(_typing || _wantsOpen) || !_control.CanOpen)
+        if (_forced || !(_typing || WantsOpen) || !_control.CanOpen)
             return;
         QueryTyped();
     }
@@ -247,9 +260,9 @@ internal sealed class SkUiAutoCompleteController
     /// </summary>
     private void QueryTyped()
     {
-        _wantsOpen = true;
+        WantsOpen = true;
         Model.Query(QueryText);
-        if (_wantsOpen && Model.IsQuerying)
+        if (WantsOpen && Model.IsQuerying)
             SetIsOpen(true);
     }
 
@@ -269,16 +282,39 @@ internal sealed class SkUiAutoCompleteController
                 OpenSheet(force: true);
             return;
         }
-        _wantsOpen = true;
+        WantsOpen = true;
         _forced = true;
         SetIsOpen(true);
         Model.Query(_control.Text, force: true);
     }
 
+    /// <summary>
+    /// A screen reader's expand or collapse: the field takes the focus (the list closes as it loses it) and the list opens as with Down,
+    /// or it closes, also while a provider is still asked; returns whether it was done (not with nothing to suggest, or when it is so already).
+    /// </summary>
+    public bool SetExpanded(bool expanded)
+    {
+        if (expanded == (WantsOpen || IsShown))
+            return false;
+        if (!expanded)
+        {
+            Close();
+            return true;
+        }
+        if (!_control.CanOpen)
+            return false;
+        _control.Field.Activate();
+        // The app may have moved the focus on: the list closes as the field loses it, so it does not open without it (a sheet took it itself).
+        if (!_control.HasFocus && !Sheet.IsShown)
+            return false;
+        Open();
+        return _control.IsOpen;
+    }
+
     /// <summary>Closes the list and drops a pending answer.</summary>
     public void Close()
     {
-        _wantsOpen = false;
+        WantsOpen = false;
         _typing = false;
         _forced = false;
         _announced = -1;
@@ -291,7 +327,7 @@ internal sealed class SkUiAutoCompleteController
     /// <summary>The control's <c>IsOpen</c> changed: the app's change opens or closes the list.</summary>
     public void IsOpenChanged(bool open)
     {
-        if (_writingIsOpen || open == (_wantsOpen || IsShown))
+        if (_writingIsOpen || open == (WantsOpen || IsShown))
             return;
         if (open)
             Open();
@@ -302,7 +338,7 @@ internal sealed class SkUiAutoCompleteController
     /// <summary>The list's options changed while it shows (the items, the filter): the current text is asked for again.</summary>
     public void Refresh()
     {
-        if (_wantsOpen)
+        if (WantsOpen)
             Model.Query(QueryText, force: true);
     }
 
@@ -392,7 +428,7 @@ internal sealed class SkUiAutoCompleteController
             Choose(highlighted);
             return true;
         }
-        if (_wantsOpen || Dropdown.IsShown)
+        if (WantsOpen || Dropdown.IsShown)
             Close();
         return false;
     }
@@ -415,7 +451,7 @@ internal sealed class SkUiAutoCompleteController
                 return MoveHighlight(Dropdown.PageRows);
             case SkUiKey.PageUp:
                 return MoveHighlight(-Dropdown.PageRows);
-            case SkUiKey.Escape when _wantsOpen || Dropdown.IsShown:
+            case SkUiKey.Escape when WantsOpen || Dropdown.IsShown:
                 Close();
                 return true;
             default:
@@ -452,7 +488,7 @@ internal sealed class SkUiAutoCompleteController
             Announce(Model.Suggestions.Count);
             return;
         }
-        if (_wantsOpen)
+        if (WantsOpen)
             Show(Model.Suggestions);
     }
 
@@ -462,7 +498,7 @@ internal sealed class SkUiAutoCompleteController
         if (!shown)
         {
             Dropdown.Close();
-            _wantsOpen = false;
+            WantsOpen = false;
             _announced = -1;
             SetIsOpen(false);
             return;

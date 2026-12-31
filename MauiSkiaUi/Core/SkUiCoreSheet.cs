@@ -398,6 +398,7 @@ public partial class SkUiCoreSheet : SkUiCoreNode, ISkUiKeyHandler, ISkUiSheetOw
         _shown = shown;
         var host = new SkUiCoreSheetHost(this);
         _host = host;
+        Sheet.OnShowing();
         root.SurfaceOverlay.Add(host);
         SetIsOpen(true); // set open before it showed: already opening, it starts once it is laid out on the surface
         // Registered once open: a token cancelled meanwhile closes it right here (a dismiss of a closed sheet would do nothing).
@@ -578,8 +579,8 @@ public partial class SkUiCoreSheet : SkUiCoreNode, ISkUiKeyHandler, ISkUiSheetOw
     void ISkUiSheetOwner.OnOpening(bool wasClosed)
     {
         // Opened again while closing: back on top of every sheet opened before it.
-        if (_host is { } host && host.Parent is SkUiSurfaceOverlay overlay)
-            overlay.BringToFront(host);
+        if (_host?.Parent is SkUiSurfaceOverlay overlay)
+            overlay.UpdateOrder();
     }
 
     void ISkUiSheetOwner.OnClosed() => TakeOffSurface();

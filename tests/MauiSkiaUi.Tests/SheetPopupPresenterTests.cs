@@ -45,6 +45,25 @@ public sealed class SheetPopupPresenterTests : IDisposable
         return (new SkUiVerticalStackLayout { Children = { picker } }, picker);
     }
 
+    /// <summary>What has no expanding of its own (an autocomplete does) opens as it is activated.</summary>
+    [Fact]
+    public void AScreenReaderExpandsAPicker()
+    {
+        var (root, picker) = Page();
+        using var surface = new SkUiTestSurface(root, 400, 800);
+        var time = 0d;
+        surface.Frame(time);
+        var owner = new SkUiSemanticsOwner(root);
+        Assert.True(owner.SetExpanded(owner.Tree.Find(picker)!.Id, true));
+        _ui.RunPending();
+        Settle(surface, ref time);
+        Assert.True(picker.IsOpen);
+        picker.IsOpen = false;
+        _ui.RunPending();
+        Settle(surface, ref time);
+        _ui.RunPending(); // xUnit waits for what is still posted
+    }
+
     [Fact]
     public void APickerOpensInASheetAndCommitsThroughIt()
     {
