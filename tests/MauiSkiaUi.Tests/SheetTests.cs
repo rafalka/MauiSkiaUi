@@ -1107,10 +1107,14 @@ public class SheetTests
         }
     };
 
-    private static void RunFrames(SkUiTestSurface surface, ref double time)
+    /// <summary>Draws 90 frames; with <paramref name="ui"/>, what awaited a scroll or an animation goes on between them.</summary>
+    private static void RunFrames(SkUiTestSurface surface, ref double time, TestUiContext? ui = null)
     {
         for (var frame = 0; frame < 90; frame++)
+        {
             surface.Frame(time += 16);
+            ui?.RunPending();
+        }
     }
 
     /// <summary>All of <paramref name="node"/> shows in a surface <see cref="Height"/> high.</summary>
@@ -1282,6 +1286,8 @@ public class SheetTests
     [Fact]
     public void TheKeyboardMovesAPlacedSheetsFieldAboveItWithThePage()
     {
+        // The page scrolls once the sheet's own scroller has: on another thread, that could come after the last frame.
+        using var ui = TestUiContext.Install();
         using var dispatcher = SkUiTestHelpers.UseTestDispatcher();
         using var font = SkUiTestHelpers.UseBundledFont();
         var field = new SkUiEntry { FontFamily = SkUiTestHelpers.BundledFontFamily, HeightRequest = 40 };
@@ -1295,7 +1301,7 @@ public class SheetTests
         RunFrames(surface, ref time);
         Assert.True(field.Focus());
         page.FocusManager.SetKeyboardTop(500);
-        RunFrames(surface, ref time);
+        RunFrames(surface, ref time, ui);
         Assert.Equal(300, page.KeyboardInset, 1);
         AssertShows(field, bottom: 500);
     }
