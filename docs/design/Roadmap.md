@@ -283,7 +283,7 @@ Taken up when a real app needs it, roughly in this order within each area. Items
 
 ### Accessibility
 
-- Custom actions on refresh (swipe view items and live regions: [1.18](#1180-the-sheet-chips-tab-headers-and-the-time-clock-screen-set-shipped); reorderable items have theirs), a radio button's position in its group for screen readers, a platform expanded / collapsed state for the expander.
+- Custom actions on refresh (swipe view items and live regions: [1.18](#1180-the-sheet-chips-tab-headers-and-the-time-clock-screen-set-shipped); reorderable items have theirs).
 - iPad keyboard navigation, Windows' non-linear text scale, font images following a later text size change.
 
 ### Architecture and performance
@@ -331,6 +331,7 @@ The last pass was 1.22's, 22 to 27 December 2026: Mac Catalyst (macOS 26.7) with
 
 - **VoiceOver on an iPhone:** not run. **Narrator:** not run. **Windows:** a real mouse and a touch screen, and the system's own dark mode and text size.
 - **TalkBack on the Galaxy S9, by ear:** links, calendar, picker wheels, range slider, rating, password reveal, chips, running a swipe row's action, Move up / Move down, a sheet's Dismiss. Their nodes were read there and are right, apart from the last three (not seen); TalkBack 17 on an emulator reads the wheels, range slider and rating as expected.
+- **1.23, by ear:** a radio button's place in its group and an expander's state. Checked on 31 December 2026 on the Galaxy S9 with Samsung's TalkBack, which got both in words of ours (it read only "in list" and no new state before). Still open: a current TalkBack, VoiceOver and Narrator. The platforms' own objects have them ([Accessibility.md](Accessibility.md#verification)).
 - **iPad:** a trackpad and a hardware keyboard.
 
 Entry by entry:
@@ -360,7 +361,7 @@ Entry by entry:
 - **1.18 phase S, the sheet:** checked by hand on both phones (drags, flings, the scrim, a field above the keyboard, Android's Back) and with TalkBack on the S9 and VoiceOver on the Mac (the page behind not read, the title first; the grabber moving the sheet on the S9). Still open: the hand-off from a long list inside under a finger (a form's was checked on the iPhone 8), and frame times while it moves.
 - **1.20 phase R, range slider and rating:** checked by hand on both phones, right to left on both, by keyboard on the Mac, with VoiceOver on the Mac and TalkBack 17 on an emulator. Still open: the keys on Windows (only the focus ring was checked).
 - **1.20 phase U, autocomplete:** checked on the S9 (also with a keyboard and TalkBack), the iPhone 8 and the Mac (also with VoiceOver): the list with the soft keyboard up, choosing, a tap outside, the slow provider, the keys. Still open: the list following a scroll (the gallery page has no scroller around the field); TalkBack's count; the keys on Windows.
-- **1.20 phase S1, the sheet's pane title:** TalkBack on the S9 reads the title once as the sheet opens. Still open: VoiceOver's two-finger scrub closing the topmost sheet, from a drawn element and from a hosted native view in it; Narrator reading a modal sheet as a dialog and reaching it by landmark navigation. Headless: `SheetPaneTests`.
+- **1.20 phase S1, the sheet's pane title:** TalkBack on the S9 reads the title once as the sheet opens. VoiceOver's two-finger scrub from a drawn element closes the sheet (by hand on an iPad, 31 December 2026). Still open: the scrub from a hosted native view in the sheet; Narrator reading a modal sheet as a dialog and reaching it by landmark navigation. Headless: `SheetPaneTests`.
 - **1.20 phase T, picker tokens:** checked on the S9 and the iPhone 8 (the × under a finger, right to left, the token template) and, on 9 December 2026, on the Mac. Still open: Windows.
 - **1.20 phase S2, overlay masks:** checked on the S9, the iPhone 8 (by hand: no flash, the keyboard goes), the Mac and Windows: the sheet and the panel over the editor and the web view. Still open: a map under a sheet (Android captures a `SurfaceView` / `TextureView` map: a snapshot or, failing that, hidden); no gallery page has one.
 - **1.20 phase L4, scroll modes:** checked on the S9, the iPhone 8 (hard flings by hand) and the Mac (also snapping in a loop): `Loop` in both directions and `InfiniteFeed`. Still open: snapping in a loop on the phones; frame times of a looping 10,000-card strip against the normal mode (no bench scenario has one).

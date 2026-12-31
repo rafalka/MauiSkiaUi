@@ -250,6 +250,11 @@ internal sealed partial class SkUiAccessibilityBridge
         element.Lines = node.Lines;
         var traits = UIAccessibilityTrait.None;
         string? value = node.DisplayValue;
+        // Expanded or collapsed in VoiceOver's own words since iOS 18, else in ours. Not a combo box, read as UIKit's pop-up button.
+        if (OperatingSystem.IsIOSVersionAtLeast(18) || OperatingSystem.IsMacCatalystVersionAtLeast(18))
+            element.SetExpanded(node.ExpansionText is null ? null : node.IsExpanded);
+        else
+            value = node.ValueWithExpansion;
         switch (node.Role)
         {
             case SkUiSemanticsRole.Text:
@@ -279,6 +284,9 @@ internal sealed partial class SkUiAccessibilityBridge
                 traits |= UIAccessibilityTrait.Button;
                 if (node.CheckState == SkUiCheckState.Checked)
                     traits |= UIAccessibilityTrait.Selected;
+                // UIKit has no place in a set: said as a segment's is.
+                if (node.PlaceText is { } place)
+                    value = string.IsNullOrEmpty(value) ? place : $"{value}, {place}";
                 break;
             case SkUiSemanticsRole.Slider:
                 traits |= UIAccessibilityTrait.Adjustable;
@@ -563,6 +571,30 @@ internal class SkUiAccessibilityElement : UIAccessibilityElement
             path.AppendPath(UIBezierPath.FromRect(new CGRect(line.X, line.Y, line.Width, line.Height)));
         return UIAccessibility.ConvertPathToScreenCoordinates(path, container);
     }
+
+    /// <summary>
+    /// Tells UIKit (iOS and Mac Catalyst 18 and later) that the element is expanded or collapsed; <c>null</c>: neither. With the setter of
+    /// <c>accessibilityExpandedStatus</c>, which the bindings have only on UIKit's own views: the Mac's accessibility does not ask an
+    /// overridden getter.
+    /// </summary>
+    internal void SetExpanded(bool? isExpanded)
+    {
+        if (isExpanded == _isExpanded)
+            return;
+        _isExpanded = isExpanded;
+        objc_msgSend(Handle, SetExpandedStatus, isExpanded switch
+        {
+            null => 0, // UIAccessibilityExpandedStatusUnsupported, …Expanded, …Collapsed
+            true => 1,
+            false => 2
+        });
+    }
+
+    private bool? _isExpanded;
+    private static readonly IntPtr SetExpandedStatus = ObjCRuntime.Selector.GetHandle("setAccessibilityExpandedStatus:");
+
+    [System.Runtime.InteropServices.DllImport(ObjCRuntime.Constants.ObjectiveCLibrary)]
+    private static extern void objc_msgSend(IntPtr receiver, IntPtr selector, nint argument);
 
     /// <summary>The bridge, while the surface is there.</summary>
     internal SkUiAccessibilityBridge? Bridge => _bridge.TryGetTarget(out var bridge) ? bridge : null;

@@ -316,7 +316,7 @@ public class SkUiCoreExpander : SkUiCoreNode, ISkUiPadded
         public void InvalidateTransition() => owner.OnRevealChanged();
     }
 
-    /// <summary>Hosts the header and toggles the expander when tapped; read as a button with an expanded / collapsed value.</summary>
+    /// <summary>Hosts the header and toggles the expander when tapped; read as a button that is expanded or collapsed.</summary>
     private sealed class HeaderPart(SkUiCoreExpander owner) : SkUiCoreContentView
     {
         internal override bool HasIntrinsicTap => Content is not null;
@@ -334,7 +334,7 @@ public class SkUiCoreExpander : SkUiCoreNode, ISkUiPadded
                 return;
             info.AutomationIdRoot = Content; // the app's header carries the id
             info.Role = SkUiSemanticsRole.Button;
-            info.Value = SkUiStrings.Current.ExpansionStateText(owner.IsExpanded);
+            info.IsExpanded = owner.IsExpanded;
         }
     }
 }

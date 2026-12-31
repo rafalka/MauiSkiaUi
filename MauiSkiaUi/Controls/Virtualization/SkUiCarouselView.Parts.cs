@@ -82,7 +82,7 @@ public partial class SkUiCarouselView
     /// Where the items go, looping included (the strip of copies and moving back to its middle copy by whole cycles), is the
     /// <see cref="SkUiCarouselEngine"/>'s; the panel realizes, recycles and places the views and drives the scroller.
     /// </summary>
-    private sealed class ItemsPanel : SkUiView, ISkUiSnapPointSource, ISkUiScrollListener, ISkUiCarouselEngineHost
+    private sealed class ItemsPanel : SkUiView, ISkUiVirtualizedItems, ISkUiSnapPointSource, ISkUiScrollListener, ISkUiCarouselEngineHost
     {
         private readonly SkUiCarouselView _owner;
         private readonly SkUiCarouselEngine _engine;

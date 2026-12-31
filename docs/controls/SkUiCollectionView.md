@@ -41,7 +41,7 @@ Swipe actions on rows: put an [`SkUiSwipeView`](SkUiSwipeView.md) in the item te
   ```
 
   Screen readers offer "Move up" and "Move down" on each item that can move ("Move left" / "Move right" where one place is sideways: a horizontal list, a vertical grid; `SkUiStrings.MoveUpText`…), on TalkBack and VoiceOver; Narrator has no custom actions.
-- **Accessibility.** Tappable items are actionable elements (double tap, Enter / Space); a selected item reads `SkUiStrings.SelectedStateText` ("Selected") as its value; collapsible group headers are buttons that read "Expanded" / "Collapsed" (`SkUiStrings.ExpandedStateText` / `CollapsedStateText`; [Localization.md](../design/Localization.md)).
+- **Accessibility.** Tappable items are actionable elements (double tap, Enter / Space); a selected item reads `SkUiStrings.SelectedStateText` ("Selected") as its value; collapsible group headers are buttons that are expanded or collapsed in the platform's own terms, as an [expander's header](../design/Accessibility.md#expanded-and-collapsed-123).
 
 ## How to use
 

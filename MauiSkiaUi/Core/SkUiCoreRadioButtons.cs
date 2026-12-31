@@ -54,8 +54,9 @@ public static class SkUiCoreRadioButtons
         return new Subscription(members, onChecked);
     }
 
-    private sealed class Subscription : IDisposable
+    private sealed class Subscription : IDisposable, ISkUiRadioList
     {
+        public IReadOnlyList<SkUiCoreRadioButton> Radios => _members;
         private readonly SkUiCoreRadioButton[] _members;
         private readonly Action<SkUiCoreRadioButton>? _onChecked;
         private bool _disposed;

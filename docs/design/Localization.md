@@ -17,10 +17,10 @@ SkiaUi shows or reads out only a few texts of its own; everything else (labels, 
 | `DayText`, `MonthText`, `YearText` | "Day", "Month", "Year" | The headers of a date picker's wheels (`AreColumnHeadersVisible`), and what screen readers call the wheels, headers shown or not |
 | `HourText`, `MinuteText`, `SecondText` | "Hour", "Minute", "Second" | The headers of a time picker's wheels, and what screen readers call them |
 | `WheelPositionFormat` | "{0} of {1}" | What screen readers read after the item in a picker wheel's middle row: its place (from 1) as `{0}`, the wheel's item count as `{1}` |
-| `ItemPositionFormat` | "{0} of {1}" | What screen readers read after a segment of a segmented control (1.17; tabs too): its place (from 1) as `{0}`, the count as `{1}` |
+| `ItemPositionFormat` | "{0} of {1}" | What screen readers read after a segment of a segmented control (1.17; tabs too), and VoiceOver and old TalkBacks after a radio button in a group (1.23): its place (from 1) as `{0}`, the count as `{1}` |
 | `LoadMoreText` | "Load more" | The default load-more button of `SkUiCollectionView` (`LoadMoreMode="Manual"`) |
 | `SelectedStateText` | "Selected" | What screen readers read as the value of a selected collection view item (also a chosen row of a picker with several choices) |
-| `ExpandedStateText` / `CollapsedStateText` | "Expanded" / "Collapsed" | What screen readers read after the header of an `SkUiExpander` or a collapsible collection view group |
+| `ExpandedStateText` / `CollapsedStateText` | "Expanded" / "Collapsed" | What screen readers read after the header of an `SkUiExpander` or a collapsible collection view group where the platform has no such state (since 1.23: before iOS and Mac Catalyst 18, and on Android while it is disabled or with an old TalkBack); elsewhere the screen reader says it in its own words |
 | `MoveUpText`, `MoveDownText`, `MoveLeftText`, `MoveRightText` | "Move up", "Move down", "Move left", "Move right" | The screen-reader actions that move an item of a reorderable collection view (`CanReorderItems`) one place, named by the way one place goes on screen |
 | `OneSuggestionText` / `SuggestionsCountFormat` | "1 suggestion" / "{0} suggestions" | What screen readers announce when an autocomplete's list opens or its count changes (1.20), the count as `{0}` |
 | `CharacterCountFormat` | "{0} / {1}" | A text field's character counter with a `MaxLength` (`ShowsCharacterCount`, 1.22): the count as `{0}`, the limit as `{1}`; without a limit the number alone |

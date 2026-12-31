@@ -485,7 +485,7 @@ public partial class SkUiCollectionView
             if (!owner.AllowGroupExpandCollapse || Content is null)
                 return;
             info.Role = SkUiSemanticsRole.Button;
-            info.Value = SkUiStrings.Current.ExpansionStateText(_expanded);
+            info.IsExpanded = _expanded;
         }
     }
 
