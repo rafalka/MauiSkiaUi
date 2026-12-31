@@ -168,6 +168,20 @@ public partial class SkUiView
     }
 }
 
+/// <summary>
+/// A view on the overlay layer that belongs to a control and is not modal (an autocomplete's list): the screen reader's escape closes it
+/// (<see cref="SkUiSurfaceOverlay.Escape"/>), and it is read with the control, also while a modal pane is open around that.
+/// </summary>
+internal interface ISkUiControlOverlay
+{
+    /// <summary>The control's drawn node.</summary>
+    ISkUiRenderable Control { get; }
+
+    /// <summary>Closes it; returns whether it was open.</summary>
+    /// <param name="from">The node the reader is on, when known.</param>
+    bool Escape(ISkUiRenderable? from);
+}
+
 /// <summary>A press on a surface (<see cref="SkUiSurfaceOverlay.SurfacePressed"/>).</summary>
 /// <param name="Leaf">The deepest drawn node it hit; <c>null</c>: none.</param>
 /// <param name="Position">Where, in the surface's coordinates.</param>
@@ -233,6 +247,58 @@ internal sealed class SkUiSurfaceOverlay : SkUiView
 
     /// <summary>The root arranged this layer after its content.</summary>
     internal void OnArranged() => Arranged?.Invoke();
+
+    /// <summary>
+    /// The screen reader's escape: closes the topmost list a control shows here (an autocomplete's), as the Escape key does; returns whether
+    /// one was. Not one the reader cannot reach, behind an open modal sheet, nor one an open sheet is drawn over, unless the reader is on
+    /// the list or its control: the sheet closes from inside it (<see cref="SkUiSemanticsOwner.Escape"/>). A sheet on its way out has nothing
+    /// left to close and holds nothing back.
+    /// </summary>
+    /// <param name="from">The node the reader is on, when known.</param>
+    internal bool Escape(ISkUiRenderable? from)
+    {
+        var root = SkiaParent as SkUiView;
+        // A sheet flung away holds no focus any more, but is still the one to close.
+        var modal = root?.ModalPane is ISkUiSheetPane { SheetController.CanDismiss: true } ? root.ModalPane : root?.FocusPane;
+        return CloseTopList(from, modal);
+    }
+
+    /// <summary>
+    /// Android's Back: closes the topmost list a control shows here, by what is drawn on top, as the user sees it (a list is under the modal
+    /// sheets its control is behind); returns whether one was. Not one an open sheet is drawn over, unless its control has the focus.
+    /// </summary>
+    /// <param name="focused">The node with keyboard focus, if any.</param>
+    internal bool GoBack(ISkUiRenderable? focused) => CloseTopList(focused, readPane: null);
+
+    /// <param name="from">Where the user is.</param>
+    /// <param name="readPane">The modal pane, when only the lists of its controls count: it alone is read, so sheets that are not modal cover none.</param>
+    private bool CloseTopList(ISkUiRenderable? from, ISkUiRenderable? readPane)
+    {
+        var isCovered = false;
+        for (var index = _shown.Count - 1; index >= 0; index--)
+        {
+            var view = _shown[index];
+            if (view is ISkUiControlOverlay list)
+            {
+                if (readPane is not null && !IsInside(list.Control, readPane))
+                    continue;
+                if (isCovered && !IsInside(from, view) && !IsInside(from, list.Control))
+                    continue; // the user can be on another list under the sheet
+                return list.Escape(from);
+            }
+            isCovered |= readPane is null && view is ISkUiSheetPane { SheetController.CanDismiss: true };
+        }
+        return false;
+    }
+
+    /// <summary>Whether <paramref name="node"/> is <paramref name="ancestor"/> or drawn inside it.</summary>
+    internal static bool IsInside(ISkUiRenderable? node, ISkUiRenderable ancestor)
+    {
+        for (; node is not null; node = node.RenderParent)
+            if (ReferenceEquals(node, ancestor))
+                return true;
+        return false;
+    }
 
     /// <summary>Places <paramref name="view"/> on top of the layer, as its own child; what is no sheet: under the sheets it does not go above.</summary>
     public void Add(SkUiView view)

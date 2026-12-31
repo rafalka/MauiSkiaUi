@@ -1,4 +1,5 @@
 using System.Globalization;
+using MauiSkiaUi.Core;
 using Xunit;
 
 namespace MauiSkiaUi.Tests;
@@ -703,8 +704,9 @@ public sealed class AutoCompleteTests : IDisposable
         inSheet.IsOpen = true;
         AssertShown(root, sheet, LayerOf(inSheet));
         sheet.IsOpen = false;
+        Assert.False(inSheet.IsOpen); // closes with its sheet
         surface.Frame(1016);
-        Assert.True(inSheet.IsOpen);
+        inSheet.IsOpen = true;
         sheet.IsOpen = true; // caught before it closed
         surface.Frame(1032);
         Assert.True(inSheet.IsOpen);
@@ -776,11 +778,11 @@ public sealed class AutoCompleteTests : IDisposable
         AssertShown(root, sheet, LayerOf(onPage));
     }
 
-    /// <summary>The sheet a field is in closed (the list was opened without the focus): the modal sheet below it is over the list again.</summary>
+    /// <summary>The sheet a field is in closed (the list was opened without the focus): its list goes too, and the modal sheet below is on top again.</summary>
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void AListWhoseSheetClosedGoesUnderTheModalSheetItsFieldIsBehind(bool isModal)
+    public void AListWhoseSheetClosedLeavesTheModalSheetBelowOnTop(bool isModal)
     {
         var (root, _, inSheet, sheet, surface) = PageWithSheet();
         using var __ = surface;
@@ -798,8 +800,8 @@ public sealed class AutoCompleteTests : IDisposable
         for (; time < 3000; time += 16)
             surface.Frame(time);
         Assert.Same(other, root.ModalPane);
-        Assert.True(inSheet.IsOpen);
-        AssertShown(root, LayerOf(inSheet), other);
+        Assert.False(inSheet.IsOpen);
+        AssertShown(root, other);
     }
 
     /// <summary>The app moves the focus on from the field: the list, which closes as its field loses the focus, does not open without it.</summary>
@@ -905,6 +907,525 @@ public sealed class AutoCompleteTests : IDisposable
         Assert.Equal("1 suggestion", read[^1]);
         Key(root, SkUiKey.Escape);
         Assert.False(SkUiSemanticsTree.Build(root).Find(field)!.IsExpanded);
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void AReadersEscapeClosesTheListNotThePageOrTheSheetAroundTheField(bool core, bool inSheet)
+    {
+        // VoiceOver's scrub went past the list: to the page, which navigated back, or to the sheet the field is in.
+        var field = Field();
+        var twin = new SkUiCoreAutoComplete().SetItemsSource(Cities);
+        twin.SetFontFamily(SkUiTestHelpers.BundledFontFamily);
+        SkUiView control = core ? new SkUiCoreHost().SetContent(twin) : field;
+        var other = new SkUiButton { Text = "Other" };
+        var content = new SkUiVerticalStackLayout { Children = { control, other } };
+        var sheet = new SkUiSheet();
+        var root = new SkUiGrid();
+        if (inSheet)
+            sheet.Content = content;
+        else
+            root.Children.Add(content);
+        root.Children.Add(sheet);
+        using var surface = new SkUiTestSurface(root, 400, 600);
+        surface.Frame(0);
+        sheet.IsOpen = inSheet;
+        for (var ms = 0; ms < 1000; ms += 16)
+            surface.Frame(ms);
+        var owner = new SkUiSemanticsOwner(root);
+        var sentTo = new List<int>();
+        root.SemanticFocusRequested = sentTo.Add;
+        ISkUiAccessibleNode node = core ? twin : field;
+        bool IsOpen() => core ? twin.IsOpen : field.IsOpen;
+
+        // From the field, from beside it, from the surface (a native view) and from a suggestion.
+        for (var from = 0; from < 4; from++)
+        {
+            Assert.True(core ? twin.Focus() : field.Focus());
+            if (core)
+                twin.SetIsOpen(true);
+            else
+                field.IsOpen = true;
+            surface.Frame(2000 + from * 100);
+            Assert.True(IsOpen());
+            int? id = from switch
+            {
+                0 => owner.Tree.Find(node)!.Id,
+                1 => owner.Tree.Find(other)!.Id,
+                2 => null,
+                _ => owner.Tree.Flatten().First(static element => element.Label == "Bern").Id
+            };
+            Assert.True(owner.Escape(id));
+            Assert.False(IsOpen());
+            Assert.Equal(inSheet, sheet.IsOpen);
+            Assert.Same(node, root.FocusManager.Focused); // the field keeps the keyboard, as with the key
+        }
+        // Only the reader that was on a suggestion moves: back to the field.
+        Assert.Equal([owner.Tree.Find(node)!.Id], sentTo);
+
+        // The next one is the page's (the system navigates back), or the sheet's.
+        Assert.Equal(inSheet, owner.Escape(null));
+        Assert.False(sheet.IsOpen);
+    }
+
+    /// <summary>A page with a button and a field whose list is open (without the focus), then a sheet of either layer, placed or shown over it.</summary>
+    private static (SkUiGrid Root, SkUiAutoComplete Field, SkUiTestSurface Surface, Func<bool> IsSheetOpen) ListThenSheet(bool shown, bool core, bool isModal)
+    {
+        var field = Field();
+        var anchor = new SkUiCoreBox();
+        var root = new SkUiGrid
+        {
+            Children = { new SkUiVerticalStackLayout { Children = { field, new SkUiButton { Text = "Page" }, new SkUiCoreHost().SetContent(anchor) } } }
+        };
+        var surface = new SkUiTestSurface(root, 400, 600);
+        surface.Frame(0);
+        field.IsOpen = true;
+        Func<bool> isOpen = static () => false;
+        if (core)
+        {
+            _ = SkUiCoreSheet.ShowAsync<string>(anchor, new SkUiCoreLabel().SetText("Sheet"), sheet =>
+            {
+                sheet.SetIsModal(isModal);
+                isOpen = () => sheet.IsOpen;
+            });
+        }
+        else if (shown)
+        {
+            _ = SkUiSheet.ShowAsync<string>(root, new SkUiLabel { Text = "Sheet" }, sheet =>
+            {
+                sheet.IsModal = isModal;
+                isOpen = () => sheet.IsOpen;
+            });
+        }
+        else
+        {
+            var sheet = new SkUiSheet { Content = new SkUiLabel { Text = "Sheet" }, IsModal = isModal };
+            root.Children.Add(sheet);
+            sheet.IsOpen = true;
+            isOpen = () => sheet.IsOpen;
+        }
+        Frames(surface, 0);
+        Assert.True(field.IsOpen);
+        Assert.True(isOpen());
+        return (root, field, surface, isOpen);
+    }
+
+    private static void Frames(SkUiTestSurface surface, double fromMs)
+    {
+        for (var ms = fromMs; ms < fromMs + 1000; ms += 16)
+            surface.Frame(ms);
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void AReadersEscapeClosesAModalSheetBeforeTheListOfAFieldBehindIt(bool shown, bool core)
+    {
+        // A sheet placed in a layout is drawn under the list, one shown over the page above it: the reader reaches only the sheet.
+        var (root, field, surface, isSheetOpen) = ListThenSheet(shown, core, isModal: true);
+        using var _ = surface;
+        var owner = new SkUiSemanticsOwner(root);
+        Assert.DoesNotContain(owner.Tree.Flatten(), static element => element.Label == "Bern");
+        Assert.True(owner.Escape(null));
+        Assert.Equal((true, false), (field.IsOpen, isSheetOpen()));
+        Frames(surface, 1000);
+        Assert.True(owner.Escape(null));
+        Assert.False(field.IsOpen);
+        Frames(surface, 2000);
+        _ui.RunPending(); // the shown sheet's task ends
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AReadersEscapeLeavesAListUnderASheetThatIsNotModalAlone(bool core)
+    {
+        var (root, field, surface, isSheetOpen) = ListThenSheet(shown: true, core, isModal: false);
+        using var _ = surface;
+        var owner = new SkUiSemanticsOwner(root);
+        int IdOf(string label) => owner.Tree.Flatten().First(element => element.Label == label).Id;
+
+        // From the surface and the page: neither the covered list nor, as without a list, the sheet.
+        Assert.False(owner.Escape(null));
+        Assert.False(owner.Escape(IdOf("Page")));
+        Assert.Equal((true, true), (field.IsOpen, isSheetOpen()));
+        // On the list or its field, the list is what the reader means (the page would navigate back).
+        Assert.True(owner.Escape(IdOf("Bern")));
+        Assert.Equal((false, true), (field.IsOpen, isSheetOpen()));
+        field.IsOpen = true;
+        surface.Frame(1000);
+        Assert.True(owner.Escape(owner.Tree.Find(field)!.Id));
+        Assert.Equal((false, true), (field.IsOpen, isSheetOpen()));
+        field.IsOpen = true;
+        surface.Frame(1016);
+        // Opened again, the list is drawn over the sheet and closes first.
+        Assert.True(owner.Escape(IdOf("Sheet")));
+        Assert.Equal((false, true), (field.IsOpen, isSheetOpen()));
+        Assert.True(owner.Escape(IdOf("Sheet")));
+        Assert.False(isSheetOpen());
+        Frames(surface, 1100);
+        _ui.RunPending(); // the sheet's task ends
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void AReadersEscapeUnderASheetThatIsNotModalClosesTheListTheReaderIsOn(int on)
+    {
+        // Two lists the app opened, both under the sheet: the reader's one closes, whichever is on top.
+        SkUiAutoComplete[] fields = [Field(), Field()];
+        var root = new SkUiGrid { Children = { new SkUiVerticalStackLayout { Spacing = 200, Children = { fields[0], fields[1] } } } };
+        using var surface = new SkUiTestSurface(root, 400, 600);
+        surface.Frame(0);
+        fields[0].IsOpen = true;
+        fields[1].IsOpen = true;
+        SkUiSheet? sheet = null;
+        _ = SkUiSheet.ShowAsync<string>(root, new SkUiLabel { Text = "Sheet" }, shown =>
+        {
+            sheet = shown;
+            shown.IsModal = false;
+        });
+        Frames(surface, 0);
+        Assert.True(fields[0].IsOpen && fields[1].IsOpen);
+        var owner = new SkUiSemanticsOwner(root);
+        Assert.False(owner.Escape(null));
+        Assert.True(owner.Escape(owner.Tree.Find(fields[on])!.Id));
+        Assert.Equal((on != 0, on != 1), (fields[0].IsOpen, fields[1].IsOpen));
+        sheet!.IsOpen = false;
+        Frames(surface, 1000);
+        _ui.RunPending(); // the sheet's task ends
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void AListOpenedFromCodeClosesWithTheSheetAroundItsField(bool core, bool dismissed)
+    {
+        // Without the focus in the field, whose loss closes the list otherwise.
+        var (dropdown, sheet, surface) = ListInSheet(core);
+        using var _ = surface;
+        if (dismissed)
+            sheet.Dismiss();
+        else
+            sheet.Close(null, hasResult: true);
+        Assert.False(dropdown.IsShown); // at once, not when the sheet is gone
+        Frames(surface, 2000);
+        Assert.True(sheet.IsClosed);
+        Assert.False(dropdown.IsShown);
+        _ui.RunPending(); // the shown sheet's task ends
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void BackClosesTheListThenTheSheetAroundItsField(bool core, bool sheetFirst)
+    {
+        // The last to register for Back is asked first: the list, or the sheet when the list opened before the sheet was laid out.
+        var (dropdown, sheet, surface) = ListInSheet(core);
+        using var _ = surface;
+        Assert.True(sheetFirst ? sheet.OnBackPressed() : dropdown.OnBackPressed());
+        Assert.False(dropdown.IsShown);
+        Assert.True(sheet.IsOpenOrOpening);
+        Assert.False(dropdown.OnBackPressed());
+        Assert.True(sheet.OnBackPressed());
+        Frames(surface, 2000);
+        Assert.True(sheet.IsClosed);
+        _ui.RunPending(); // the shown sheet's task ends
+    }
+
+    [Fact]
+    public void ALateAnswerDoesNotOpenTheListOfAFieldWhoseSheetClosed()
+    {
+        var answer = new TaskCompletionSource<IReadOnlyList<object>>();
+        var field = new SkUiAutoComplete { DebounceMilliseconds = 0, SuggestionsProvider = (_, _) => answer.Task };
+        var sheet = new SkUiSheet { Content = new SkUiVerticalStackLayout { Children = { field } } };
+        var root = new SkUiGrid { Children = { sheet } };
+        using var surface = new SkUiTestSurface(root, 400, 600);
+        surface.Frame(0);
+        sheet.IsOpen = true;
+        Frames(surface, 0);
+        field.IsOpen = true; // from code, without the focus
+        Assert.True(field.IsOpen);
+        Assert.False(field.Dropdown.IsShown); // awaiting the answer
+        sheet.IsOpen = false;
+        Assert.False(field.IsOpen);
+        Frames(surface, 1000);
+        answer.SetResult(["Paris"]);
+        _ui.RunPending();
+        surface.Frame(2000);
+        Assert.False(field.Dropdown.IsShown);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ASheetOpenedAgainAsItsListClosesStaysOpen(bool core)
+    {
+        SkUiSheet? sheet = null;
+        SkUiCoreSheet? coreSheet = null;
+        var (dropdown, controller, surface) = ListInSheet(core, onListClosed: () =>
+        {
+            if (sheet is not null)
+                sheet.IsOpen = true;
+            coreSheet?.SetIsOpen(true);
+        }, shown => (sheet, coreSheet) = (shown as SkUiSheet, shown as SkUiCoreSheet));
+        using var _ = surface;
+        if (core)
+            coreSheet!.SetIsOpen(false);
+        else
+            sheet!.IsOpen = false;
+        Frames(surface, 2000);
+        Assert.False(dropdown.IsShown);
+        Assert.True(controller.IsOpenOrOpening);
+        Assert.True(core ? coreSheet!.IsOpen : sheet!.IsOpen);
+        controller.Dismiss();
+        Frames(surface, 3000);
+        _ui.RunPending(); // the shown sheet's task ends
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void BackLeavesAListOutOfReachAlone(bool isModal)
+    {
+        var (root, field, surface, isSheetOpen) = ListThenSheet(shown: true, core: false, isModal);
+        using var _ = surface;
+        Assert.False(field.Dropdown.OnBackPressed());
+        Assert.Equal((true, true), (field.IsOpen, isSheetOpen()));
+        root.SurfaceOverlay.Shown.OfType<ISkUiSheetPane>().Single().SheetController.Dismiss();
+        Frames(surface, 1000);
+        Assert.True(field.Dropdown.OnBackPressed()); // in reach again
+        Assert.False(field.IsOpen);
+        _ui.RunPending(); // the sheet's task ends
+    }
+
+    /// <summary>
+    /// Over a modal sheet, a sheet that is not modal: Back closes what is on top, whichever of the two has the list. A screen reader reads
+    /// the modal sheet only, so its escape closes the list there.
+    /// </summary>
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public void BackClosesWhatIsOnTopOfAModalSheet(bool listInUpper, bool sheetFirst)
+    {
+        var (root, _, field, sheet, surface) = PageWithSheet();
+        using var __ = surface;
+        var other = new SkUiSheet();
+        root.Children.Add(other);
+        var (modal, upper) = listInUpper ? (other, sheet) : (sheet, other);
+        upper.IsModal = false;
+        modal.IsOpen = true;
+        if (listInUpper)
+            upper.IsOpen = true;
+        Frames(surface, 0);
+        field.IsOpen = true;
+        upper.IsOpen = true;
+        Frames(surface, 1000);
+        var list = LayerOf(field);
+        AssertShown(root, listInUpper ? [modal, upper, list] : [modal, list, upper]);
+
+        Back();
+        Assert.Equal((!listInUpper, listInUpper, true), (field.IsOpen, upper.IsOpen, modal.IsOpen));
+        Frames(surface, 2000);
+        Back();
+        Assert.Equal((false, false, true), (field.IsOpen, upper.IsOpen, modal.IsOpen));
+        Frames(surface, 3000);
+        Back();
+        Assert.False(modal.IsOpen);
+
+        // The last to register for Back is asked first, and the next one when it does not take it.
+        void Back()
+        {
+            var controller = ((ISkUiSheetPane)modal).SheetController;
+            Assert.True(sheetFirst ? controller.OnBackPressed() || field.Dropdown.OnBackPressed() : field.Dropdown.OnBackPressed() || controller.OnBackPressed());
+        }
+    }
+
+    [Fact]
+    public void AReadersEscapeClosesTheListOfTheModalSheetUnderASheetThatIsNotModal()
+    {
+        var (root, _, field, sheet, surface) = PageWithSheet();
+        using var __ = surface;
+        var upper = new SkUiSheet { IsModal = false };
+        root.Children.Add(upper);
+        sheet.IsOpen = true;
+        Frames(surface, 0);
+        field.IsOpen = true;
+        upper.IsOpen = true;
+        Frames(surface, 1000);
+        Assert.True(new SkUiSemanticsOwner(root).Escape(null));
+        Assert.Equal((false, true, true), (field.IsOpen, upper.IsOpen, sheet.IsOpen));
+    }
+
+    /// <summary>A field in an open modal sheet of either layer, its list opened from code without the focus.</summary>
+    private static (SkUiAutoCompleteDropdown Dropdown, SkUiSheetController Sheet, SkUiTestSurface Surface) ListInSheet(bool core, Action? onListClosed = null, Action<object>? onSheet = null)
+    {
+        var anchor = new SkUiCoreBox();
+        var root = new SkUiGrid { Children = { new SkUiCoreHost().SetContent(anchor) } };
+        var surface = new SkUiTestSurface(root, 400, 600);
+        surface.Frame(0);
+        SkUiAutoCompleteDropdown dropdown;
+        SkUiSheetController controller = null!;
+        Action open;
+        if (core)
+        {
+            var field = new SkUiCoreAutoComplete().SetItemsSource(new[] { "Basel", "Bern" });
+            dropdown = field.Dropdown;
+            open = () => field.SetIsOpen(true);
+            field.PropertyChanged += (_, args) => RunOnClosed(args.PropertyName, field.IsOpen);
+            _ = SkUiCoreSheet.ShowAsync<string>(anchor, field, sheet =>
+            {
+                controller = ((ISkUiSheetPane)sheet).SheetController;
+                onSheet?.Invoke(sheet);
+            });
+        }
+        else
+        {
+            var field = Field();
+            dropdown = field.Dropdown;
+            open = () => field.IsOpen = true;
+            var sheet = new SkUiSheet { Content = new SkUiVerticalStackLayout { Children = { field } } };
+            field.PropertyChanged += (_, args) => RunOnClosed(args.PropertyName, field.IsOpen);
+            controller = ((ISkUiSheetPane)sheet).SheetController;
+            onSheet?.Invoke(sheet);
+            root.Children.Add(sheet);
+            sheet.IsOpen = true;
+        }
+        Frames(surface, 0);
+        open();
+        surface.Frame(1000);
+        Assert.True(dropdown.IsShown);
+        return (dropdown, controller, surface);
+
+        void RunOnClosed(string? property, bool isOpen)
+        {
+            if (property == nameof(SkUiAutoComplete.IsOpen) && !isOpen)
+                onListClosed?.Invoke();
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AReadersEscapeInASheetThatIsNotModalClosesItBeforeTheListUnderIt(bool core)
+    {
+        var (root, field, surface, isSheetOpen) = ListThenSheet(shown: true, core, isModal: false);
+        using var _ = surface;
+        var owner = new SkUiSemanticsOwner(root);
+        Assert.True(owner.Escape(owner.Tree.Flatten().First(static element => element.Label == "Sheet").Id));
+        Assert.Equal((true, false), (field.IsOpen, isSheetOpen()));
+        Frames(surface, 1000);
+        Assert.True(owner.Escape(null)); // nothing covers the list now
+        Assert.False(field.IsOpen);
+        _ui.RunPending(); // the sheet's task ends
+    }
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    public void AReadersEscapeAgainWhileTheSheetAboveSlidesAwayClosesTheList(bool core, bool isModal)
+    {
+        var field = Field();
+        var anchor = new SkUiCoreBox();
+        var root = new SkUiGrid { Children = { new SkUiVerticalStackLayout { Children = { field, new SkUiCoreHost().SetContent(anchor) } } } };
+        using var surface = new SkUiTestSurface(root, 400, 600);
+        surface.Frame(0);
+        field.IsOpen = true;
+        if (core)
+            _ = SkUiCoreSheet.ShowAsync<string>(anchor, new SkUiCoreLabel().SetText("Shown"), shown => shown.SetIsModal(isModal));
+        else
+            _ = SkUiSheet.ShowAsync<string>(root, new SkUiLabel { Text = "Shown" }, shown => shown.IsModal = isModal);
+        for (var ms = 0; ms < 1000; ms += 16)
+            surface.Frame(ms);
+        var owner = new SkUiSemanticsOwner(root);
+        var inside = owner.Tree.Flatten().First(static element => element.Label == "Shown").Id;
+        Assert.True(owner.Escape(inside));
+        Assert.True(field.IsOpen); // the sheet above it first
+        surface.Frame(1016);
+        surface.Frame(1032);
+        Assert.NotNull(owner.Tree.Find(inside)); // the reader is still on it
+        Assert.True(owner.Escape(inside)); // not left to the page, which would navigate back
+        Assert.False(field.IsOpen);
+        for (var ms = 1048; ms < 2000; ms += 16)
+            surface.Frame(ms);
+        _ui.RunPending(); // the sheet's task ends
+        Assert.False(root.SurfaceOverlay.HasViews);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SuggestionsOfAFieldInAModalSheetAreReadWithTheSheet(bool core)
+    {
+        // The list is drawn beside the sheet, on the overlay: readers, who read only the topmost modal sheet, found no suggestions.
+        var field = Field();
+        var twin = new SkUiCoreAutoComplete().SetItemsSource(Cities);
+        twin.SetFontFamily(SkUiTestHelpers.BundledFontFamily);
+        var anchor = new SkUiCoreBox();
+        var root = new SkUiGrid { Children = { new SkUiButton { Text = "Page" }, new SkUiCoreHost().SetContent(anchor) } };
+        using var surface = new SkUiTestSurface(root, 400, 600);
+        surface.Frame(0);
+        if (core)
+            _ = SkUiCoreSheet.ShowAsync<string>(anchor, twin, static sheet => sheet.SetTitle("Form"));
+        else
+            _ = SkUiSheet.ShowAsync<string>(root, field, static sheet => sheet.Title = "Form");
+        for (var ms = 0; ms < 1000; ms += 16)
+            surface.Frame(ms);
+        var owner = new SkUiSemanticsOwner(root);
+        Assert.True(core ? twin.Focus() : field.Focus());
+        Assert.DoesNotContain(owner.Tree.Flatten(), static element => element.Label == "Bern");
+        Type(root, "b");
+        surface.Frame(1100);
+
+        var read = owner.Tree.Flatten().Select(static element => element.Label).ToList();
+        Assert.Contains("Form", read);
+        Assert.Contains("Basel", read);
+        Assert.DoesNotContain("Page", read); // the page stays out
+        // Found under a finger, and chosen.
+        var bern = owner.Tree.Flatten().First(static element => element.Label == "Bern");
+        Assert.Equal(bern.Id, owner.Tree.HitTest(bern.Bounds.Center)!.Id);
+        Assert.True(owner.Perform(bern.Id, SkUiSemanticsActions.Activate));
+        Assert.Equal("Bern", core ? twin.Text : field.Text);
+        Assert.DoesNotContain(owner.Tree.Flatten(), static element => element.Label == "Basel");
+        Assert.True(owner.Tree.HasModalPane);
+
+        Assert.True(owner.Escape(null));
+        for (var ms = 1200; ms < 2200; ms += 16)
+            surface.Frame(ms);
+        _ui.RunPending(); // the sheet's task ends
+        Assert.Contains(owner.Tree.Flatten(), static element => element.Label == "Page");
+    }
+
+    [Fact]
+    public void SuggestionsOfAFieldBehindAModalSheetAreNotReadWithIt()
+    {
+        var field = Field();
+        var sheet = new SkUiSheet { Content = new SkUiLabel { Text = "Sheet" } };
+        var root = new SkUiGrid { Children = { new SkUiVerticalStackLayout { Children = { field } }, sheet } };
+        using var surface = new SkUiTestSurface(root, 400, 600);
+        surface.Frame(0);
+        field.IsOpen = true;
+        surface.Frame(16);
+        var owner = new SkUiSemanticsOwner(root);
+        Assert.Contains(owner.Tree.Flatten(), static element => element.Label == "Bern");
+        sheet.IsOpen = true;
+        for (var ms = 32; ms < 1000; ms += 16)
+            surface.Frame(ms);
+        Assert.True(field.IsOpen);
+        Assert.Contains(owner.Tree.Flatten(), static element => element.Label == "Sheet");
+        Assert.DoesNotContain(owner.Tree.Flatten(), static element => element.Label == "Bern");
     }
 
     [Fact]

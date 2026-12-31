@@ -93,7 +93,9 @@ public sealed class CoreAutoCompleteTests : IDisposable
         field.IsOpen = true;
         Assert.Equal(["Layer", "SkUiCoreSheetHost", "Layer"], Kinds());
         sheet!.SetIsOpen(false);
+        Assert.False(field.IsOpen); // closes with its sheet
         surface.Frame(1016);
+        field.IsOpen = true;
         sheet.SetIsOpen(true); // caught before it closed
         surface.Frame(1032);
         Assert.True(field.IsOpen);

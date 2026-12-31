@@ -28,6 +28,11 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 - **Segmented control with a `SelectionColor` of your own:** without a `SelectedTextColor`, the selected text is white or near black, whichever reads on that color; before, it kept the look's color for its own marker. A look of your own can change it (`SkUiLook.SegmentedSelectedTextColor`).
 - **Unchecked check boxes in a dark color scheme** are an outline, also in the lists of pickers with several choices; before, they were filled white and looked checked. `SkUiLook.CheckBoxBackgroundColor` sets the fill.
 - **Reordering a list:** the lifted item is no longer clipped by the list, so a full-width item keeps its sides and shadow.
+- **VoiceOver's escape gesture with an autocomplete's list open** (the two-finger scrub) closes the list, as the Escape key does. Before, it went past the list: to the page, which could navigate back, or to the sheet the field is in.
+- **Suggestions of an autocomplete in a modal sheet** can be read and chosen with a screen reader, on every platform. Before, only the sheet itself was read, and the list, drawn over it, was left out.
+- **VoiceOver after a modal sheet closes over an open autocomplete list:** when the list covers the element VoiceOver was on before, it goes to the list's field. Before, iOS sent it to the first element on the screen, such as the navigation bar's Back button, where the next escape gesture left the page.
+- **Android's Back with an autocomplete's list open** closes the list first. Before, it closed the sheet the field is in together with the list, or left the page.
+- **A list opened from code (`IsOpen`) in a sheet** closes with the sheet, also when its field does not have the focus. Before, it stayed over the page.
 - **VoiceOver and wrapped links:** a link on several lines gives VoiceOver the outline of its lines instead of one rectangle around them, which covered most of the label.
 
 ### Other

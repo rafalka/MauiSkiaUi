@@ -1,10 +1,10 @@
 namespace MauiSkiaUi;
 
 /// <summary>
-/// Takes the platform's Back for an open modal sheet (on either layer, through <see cref="ISkUiBackTarget"/>) while it is the topmost
-/// modal pane of its surface: Android's back button and
-/// gesture through the activity's back dispatcher (ahead of MAUI's navigation, which registered first). Elsewhere there is no Back to
-/// take: Escape reaches the sheet through keyboard focus.
+/// Takes the platform's Back for what is open over the page (through <see cref="ISkUiBackTarget"/>; the last opened is asked first): a
+/// modal sheet on either layer while it is the topmost modal pane of its surface, and an autocomplete's list. Android's back button and
+/// gesture, through the activity's back dispatcher (ahead of MAUI's navigation, which registered first). Elsewhere there is no Back to
+/// take: Escape reaches them through keyboard focus.
 /// </summary>
 internal static partial class SkUiSheetBackHandler
 {
@@ -24,14 +24,15 @@ internal static partial class SkUiSheetBackHandler
     private sealed class Callback(ISkUiBackTarget target, AndroidX.Activity.OnBackPressedDispatcher dispatcher)
         : AndroidX.Activity.OnBackPressedCallback(true), IDisposable
     {
-        // Weak: the dispatcher lives as long as the activity, and a sheet that went without closing must not stay with it.
+        // Weak: the dispatcher lives as long as the activity, and a sheet or list that went without closing must not stay with it.
         private readonly WeakReference<ISkUiBackTarget> _target = new(target);
+        private bool _isDisposed;
 
         public override void HandleOnBackPressed()
         {
             if (_target.TryGetTarget(out var current) && current.OnBackPressed())
                 return;
-            // Not the topmost sheet (or gone): the press goes on to whoever registered before.
+            // Not the topmost sheet, a list out of reach (or gone): the press goes on to whoever registered before.
             Enabled = false;
             try
             {
@@ -39,12 +40,15 @@ internal static partial class SkUiSheetBackHandler
             }
             finally
             {
-                Enabled = _target.TryGetTarget(out _);
+                // Whoever took the press may have closed this one's target, which disposed this.
+                if (!_isDisposed)
+                    Enabled = _target.TryGetTarget(out _);
             }
         }
 
         void IDisposable.Dispose()
         {
+            _isDisposed = true;
             Remove();
             base.Dispose();
         }

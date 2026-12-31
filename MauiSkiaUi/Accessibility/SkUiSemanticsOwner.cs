@@ -434,12 +434,15 @@ internal sealed class SkUiSemanticsOwner
 
     /// <summary>
     /// The screen reader's escape (VoiceOver's two-finger scrub) from element <paramref name="id"/> (<c>null</c>: the surface or a
-    /// native view in it): the element or the nearest ancestor that can be dismissed (<see cref="SkUiSemanticsActions.Dismiss"/>: a pane
-    /// such as an open sheet, or a control of the app's) is, else the topmost modal pane; returns whether one was.
+    /// native view in it): what shows over the surface without being modal (an autocomplete's list) is closed first, as with the Escape
+    /// key (which one, and when none: <see cref="SkUiSurfaceOverlay.Escape"/>); else the element or the nearest ancestor that can be dismissed (<see cref="SkUiSemanticsActions.Dismiss"/>: a pane such as an
+    /// open sheet, or a control of the app's), else the topmost modal pane; returns whether one was.
     /// </summary>
     public bool Escape(int? id)
     {
         var tree = Tree;
+        if (_root.OverlayIfAny is { HasViews: true } overlay && overlay.Escape(id is { } on ? tree.Find(on)?.Source : null))
+            return true;
         for (var node = id is { } from ? tree.Find(from) : null; node is not null; node = node.Parent)
             if ((node.EnabledActions & SkUiSemanticsActions.Dismiss) != 0)
                 return Perform(node.Id, SkUiSemanticsActions.Dismiss);
@@ -576,6 +579,23 @@ internal static class SkUiSemantics
     public static bool CanTakeSemanticFocus(ISkUiAccessibleNode node) =>
         RootOf(node) is { SemanticsOwner: { } owner } && owner.Tree.Find(node) is { IsIdOnly: false } element
         && !string.IsNullOrWhiteSpace(element.SpokenText);
+
+    /// <summary>
+    /// Where to send the screen reader for element <paramref name="id"/> of <paramref name="root"/>'s surface: there, or while a list that
+    /// a control shows over the surface (an autocomplete's) covers its middle, to that control. VoiceOver on iOS goes to no covered element:
+    /// it would leave the surface for the first element on the screen (a navigation bar's Back). From the control its escape closes the list.
+    /// </summary>
+    public static int ElementInReach(SkUiView root, int id)
+    {
+        if (root.OverlayIfAny is not { HasViews: true } overlay || root.SemanticsOwner?.Tree is not { } tree
+            || tree.Find(id) is not { Source: { } source } element || tree.HitTest(element.Bounds.Center)?.Source is not { } front)
+            return id;
+        foreach (var view in overlay.Shown)
+            if (view is ISkUiControlOverlay { Control: ISkUiAccessibleNode control } && SkUiSurfaceOverlay.IsInside(front, view)
+                && !SkUiSurfaceOverlay.IsInside(source, view) && CanTakeSemanticFocus(control) && tree.Find(control) is { } field)
+                return field.Id;
+        return id;
+    }
 
     /// <summary>
     /// How much of a node (DIPs) may lie outside a scroller that need not scroll to it. Its place comes from drawn offsets (floats), so a

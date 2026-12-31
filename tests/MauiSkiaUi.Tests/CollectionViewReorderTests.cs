@@ -161,6 +161,7 @@ public class CollectionViewReorderTests
     public void ALiftedItemShowsItsSidesPastTheListWhileTheOtherItemsStayClipped(bool listClips)
     {
         // A full-width item lost its sides and shadow as it lifted (1.22 device pass).
+        using var ui = TestUiContext.Install(); // the drop ends after its animations: here, not on a pool thread that may be late
         var list = List(Rows(20));
         list.ItemTemplate = new DataTemplate(() => new RowView { Color = Colors.Red });
         list.ClipToBounds = listClips;
@@ -186,6 +187,7 @@ public class CollectionViewReorderTests
         for (var ms = 2000d; ms < 3500; ms += 16)
         {
             surface.Root.AnimationClock.Tick(TimeSpan.FromMilliseconds(ms));
+            ui.RunPending();
             surface.Frame(ms);
         }
         Assert.Null(list.ReorderProxy);

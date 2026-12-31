@@ -36,6 +36,61 @@ public class SheetReaderReturnTests
     }
 
     /// <summary>
+    /// VoiceOver goes to no element that an autocomplete's open list covers, but to the navigation bar, where the next escape leaves the
+    /// page: the reader goes to the list's field instead, and that escape closes the list.
+    /// </summary>
+    [Theory]
+    [InlineData(false, true, false)]
+    [InlineData(true, true, false)]
+    [InlineData(false, false, false)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, true)] // the app focuses the opener while the sheet closes
+    [InlineData(true, true, true)]
+    public void ClosingPutsTheReaderOnTheFieldOfAListThatCoversTheOpener(bool core, bool covered, bool focused)
+    {
+        using var page = new ReaderPage(core);
+        var cities = new[] { "Basel", "Bern", "Zug" };
+        Action open;
+        Func<bool> isOpen;
+        if (core)
+        {
+            var field = new SkUiCoreAutoComplete().SetItemsSource(cities);
+            field.SetPlaceholder("City");
+            ((SkUiCoreVerticalStackLayout)((SkUiCoreNode)page.Opener).Parent!).Insert(0, field);
+            (open, isOpen) = (() => field.SetIsOpen(true), () => field.IsOpen);
+        }
+        else
+        {
+            var field = new SkUiAutoComplete { ItemsSource = cities, Placeholder = "City" };
+            ((SkUiVerticalStackLayout)((SkUiView)page.Opener).Parent).Children.Insert(0, field);
+            (open, isOpen) = (() => field.IsOpen = true, () => field.IsOpen);
+        }
+        var far = new SkUiButton { Text = "Far", VerticalOptions = LayoutOptions.End };
+        page.Root.Children.Add(far);
+        page.Frames(2);
+        page.ReadFrom(covered ? page.Opener : far);
+        open();
+        page.Frames(2);
+        var sheet = page.Show(page.Opener, "Breaks");
+        page.Frames();
+        page.ReadFrom(sheet.Inside);
+        sheet.Close();
+        if (focused)
+        {
+            page.Frames(2);
+            Assert.True(page.Focus.Focus(page.Opener));
+        }
+        page.Frames();
+
+        Assert.True(isOpen());
+        if (focused)
+            Assert.Same(page.Opener, page.Focus.Focused);
+        Assert.Equal(covered ? "City" : "Far", page.ReaderIsOn);
+        Assert.True(page.Semantics.Escape(page.Reader));
+        Assert.False(isOpen());
+    }
+
+    /// <summary>
     /// Platforms drop the reader's focus, or look for another place for it, once told that its element is gone: while the sheet closes they
     /// are told nothing, then of the sheet going and the page coming back at once.
     /// </summary>

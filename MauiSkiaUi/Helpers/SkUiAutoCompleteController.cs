@@ -261,6 +261,7 @@ internal sealed class SkUiAutoCompleteController
     private void QueryTyped()
     {
         WantsOpen = true;
+        Dropdown.FollowSheets();
         Model.Query(QueryText);
         if (WantsOpen && Model.IsQuerying)
             SetIsOpen(true);
@@ -284,6 +285,7 @@ internal sealed class SkUiAutoCompleteController
         }
         WantsOpen = true;
         _forced = true;
+        Dropdown.FollowSheets();
         SetIsOpen(true);
         Model.Query(_control.Text, force: true);
     }
