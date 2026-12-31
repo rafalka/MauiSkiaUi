@@ -69,7 +69,7 @@ namespace MauiSkiaUi;
 /// }
 /// </code>
 /// </remarks>
-public abstract partial class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiPadded, ISkUiVirtualStackHost<ISkUiView>, ISkUiScrollBarSource
+public abstract partial class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISkUiPadded, ISkUiVirtualizedItems, ISkUiVirtualStackHost<ISkUiView>, ISkUiScrollBarSource
 {
     /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiBindable.DeclaringTypeMembers"/>).</summary>
     [DynamicallyAccessedMembers(SkUiBindable.DeclaringTypeMembers)]

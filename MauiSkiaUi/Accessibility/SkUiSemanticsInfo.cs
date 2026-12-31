@@ -176,7 +176,12 @@ public sealed class SkUiSemanticsInfo
     /// <summary>Whether a scrolling element moves horizontally (its page actions scroll left / right).</summary>
     public bool IsHorizontal { get; set; }
 
-    /// <summary>Whether a combo box's list is open; <c>null</c> when the element does not expand.</summary>
+    /// <summary>
+    /// Whether the element is expanded: a combo box's list is open, the content under a header shows. <c>null</c> (default): it does not
+    /// expand. Except for a combo box and a text field it is read after the name, by the screen reader's own words where the platform has
+    /// such a state, else as <see cref="SkUiStrings.ExpandedStateText"/> or <see cref="SkUiStrings.CollapsedStateText"/>: do not add it to
+    /// <see cref="Value"/>. A screen reader's expand and collapse activate the element (<see cref="SkUiSemanticsActions.Activate"/>).
+    /// </summary>
     public bool? IsExpanded { get; set; }
 
     /// <summary>An editable text field's state (<see cref="SkUiSemanticsRole.TextField"/>): screen readers edit and select its text.</summary>

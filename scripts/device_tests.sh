@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Run the on-device tests (tests/MauiSkiaUi.DeviceTests: a render check, the hosted-control, surface-state, password reveal, input connection, keyboard place, shared-services and GPU surface release checks and memory leak
+# Run the on-device tests (tests/MauiSkiaUi.DeviceTests: a render check, the hosted-control, surface-state, password reveal, input connection, keyboard place, screen reader state, shared-services and GPU surface release checks and memory leak
 # scenarios with real handlers and platform views) and report the results. Builds the app (Release by default), installs it, launches it with --autorun --exit,
 # collects its "SKUILEAK" console lines and exits non-zero when anything failed.
 # Results: artifacts/device-tests/<timestamp>/{<target>.log,build.log} (Android: also logcat.log, the device's whole log).
@@ -318,7 +318,7 @@ log "running on $TARGET${DEVICE:+ ($DEVICE)}"
 python3 - "$LOG" <<'PY'
 import json, sys
 lines = open(sys.argv[1]).read().splitlines()
-results, detector, render, hosted, surface, reveal, input_check, keyboard, services, gpu, done, errors = [], None, None, None, None, None, None, None, None, None, None, []
+results, detector, render, hosted, surface, reveal, input_check, keyboard, reader, services, gpu, done, errors = [], None, None, None, None, None, None, None, None, None, None, None, []
 for line in lines:
     tag, _, payload = line.partition(" ")
     if tag == "SKUILEAK":
@@ -337,6 +337,8 @@ for line in lines:
         input_check = json.loads(payload)
     elif tag == "SKUILEAK_KEYBOARD":
         keyboard = json.loads(payload)
+    elif tag == "SKUILEAK_READER":
+        reader = json.loads(payload)
     elif tag == "SKUILEAK_SERVICES":
         services = json.loads(payload)
     elif tag == "SKUILEAK_GPU":
@@ -347,7 +349,7 @@ for line in lines:
         print(payload)
     elif tag == "SKUILEAK_ERROR":
         errors.append(payload)
-for check, name in ((render, "rendering"), (hosted, "hosted"), (surface, "surface"), (reveal, "reveal"), (input_check, "input"), (keyboard, "keyboard"), (services, "services"), (gpu, "gpu"), (detector, "detector")):
+for check, name in ((render, "rendering"), (hosted, "hosted"), (surface, "surface"), (reveal, "reveal"), (input_check, "input"), (keyboard, "keyboard"), (reader, "reader"), (services, "services"), (gpu, "gpu"), (detector, "detector")):
     if check:
         print(f"{name:9} {check['Status']:4}  {check['Details']}")
 for r in results:

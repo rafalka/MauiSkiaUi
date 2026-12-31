@@ -34,7 +34,7 @@ namespace MauiSkiaUi.Core;
 /// var scroller = new SkUiCoreScrollView().SetContent(list);
 /// </code>
 /// </remarks>
-public class SkUiCoreVirtualStackLayout : SkUiCoreNode, ISkUiPadded, ISkUiVirtualStackHost<SkUiCoreNode>, ISkUiScrollBarSource
+public class SkUiCoreVirtualStackLayout : SkUiCoreNode, ISkUiPadded, ISkUiVirtualizedItems, ISkUiVirtualStackHost<SkUiCoreNode>, ISkUiScrollBarSource
 {
     /// <summary>The recycle key of the default labels (items without an item factory).</summary>
     private static readonly object LabelKey = new();

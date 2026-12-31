@@ -514,11 +514,11 @@ public class ExpanderTests
         var header = owner.Tree.Find(expander.HeaderHost)!;
         Assert.Equal(SkUiSemanticsRole.Button, header.Role);
         Assert.Equal("Details", header.Label);
-        Assert.Equal("Collapsed", header.Value);
+        Assert.Equal("Collapsed", header.ExpansionText);
 
         Assert.True(owner.Perform(header.Id, SkUiSemanticsActions.Activate));
         Assert.True(expander.IsExpanded);
-        Assert.Equal("Expanded", SkUiSemanticsTree.Build(root).Find(expander.HeaderHost)!.Value);
+        Assert.Equal("Expanded", SkUiSemanticsTree.Build(root).Find(expander.HeaderHost)!.ExpansionText);
     }
 }
 

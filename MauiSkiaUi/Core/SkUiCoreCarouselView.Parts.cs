@@ -66,7 +66,7 @@ public partial class SkUiCoreCarouselView
     /// The strip of items inside the scroller (as <see cref="SkUiCarouselView"/>'s panel): item nodes exist for the slots near
     /// the viewport only, recycled per key. Where the items go is the <see cref="SkUiCarouselEngine"/>'s.
     /// </summary>
-    private sealed class ItemsPanel : SkUiCoreNode, ISkUiSnapPointSource, ISkUiCarouselEngineHost
+    private sealed class ItemsPanel : SkUiCoreNode, ISkUiVirtualizedItems, ISkUiSnapPointSource, ISkUiCarouselEngineHost
     {
         private readonly SkUiCoreCarouselView _owner;
         private readonly SkUiCarouselEngine _engine;

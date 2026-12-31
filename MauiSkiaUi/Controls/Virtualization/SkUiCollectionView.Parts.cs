@@ -351,7 +351,7 @@ public partial class SkUiCollectionView
     /// item. Recycled as a whole; its cells are kept while their template fits the item they show next, else swapped with
     /// the list's cell pool.
     /// </summary>
-    private sealed class GridRowPart : SkUiView
+    private sealed class GridRowPart : SkUiView, ISkUiVirtualizedItems
     {
         private readonly SkUiCollectionView _owner;
         private readonly List<ItemHost> _cells = [];
@@ -485,7 +485,7 @@ public partial class SkUiCollectionView
             if (!owner.AllowGroupExpandCollapse || Content is null)
                 return;
             info.Role = SkUiSemanticsRole.Button;
-            info.Value = SkUiStrings.Current.ExpansionStateText(_expanded);
+            info.IsExpanded = _expanded;
         }
     }
 

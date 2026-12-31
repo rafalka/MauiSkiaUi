@@ -636,7 +636,7 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
             return;
         }
         var density = Density;
-        if (Tree?.Find(virtualViewId) is not { } element || element.Source is null)
+        if (Tree?.Find(virtualViewId) is not { } element || element is { Source: null, GroupCount: 0 })
         {
             // A stale id (the element went away): an empty, invisible node.
             node.ContentDescription = string.Empty;
@@ -719,6 +719,15 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
                     info.Checked = state == SkUiCheckState.Checked;
             }
         }
+        // A place is read only with a collection around the item, so the group is one, as Android's RadioGroup: a column, however it is laid out.
+        if (element.GroupCount > 0)
+            node.SetCollectionInfo(AccessibilityNodeInfoCompat.CollectionInfoCompat.Obtain(
+                element.GroupCount, 1, false, AccessibilityNodeInfoCompat.CollectionInfoCompat.SelectionModeSingle));
+        if (element.Position is { } position)
+            node.SetCollectionItemInfo(AccessibilityNodeInfoCompat.CollectionItemInfoCompat.Obtain(
+                position.Place - 1, 1, 0, 1, false, element.CheckState == SkUiCheckState.Checked));
+        if (element.IsExpanded is { } isExpanded && OperatingSystem.IsAndroidVersionAtLeast(36) && node.Unwrap() is AccessibilityNodeInfo platformNode)
+            platformNode.ExpandedState = isExpanded ? ExpandedState.Full : ExpandedState.Collapsed;
         if (element.Range is { } range)
             node.RangeInfo = AccessibilityNodeInfoCompat.RangeInfoCompat.Obtain(
                 AccessibilityNodeInfoCompat.RangeInfoCompat.RangeTypeFloat, (float)range.Minimum, (float)range.Maximum, (float)range.Value);
@@ -727,7 +736,7 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
             // Before Android 16's partial state a mixed check box would be read as unchecked: say it (unless the control does).
             // A combo box's value is its name (SpokenName), not a state. A range without a value text is a percentage, as a native one:
             // current TalkBacks would read its number (0.35).
-            if (element.DisplayValue is { } value && element.Role is not (SkUiSemanticsRole.ComboBox or SkUiSemanticsRole.TextField))
+            if ((ReadsExpansion(element) ? element.DisplayValue : element.ValueWithExpansion) is { } value && element.Role is not (SkUiSemanticsRole.ComboBox or SkUiSemanticsRole.TextField))
                 node.StateDescription = value;
             else if (element.CheckState == SkUiCheckState.Indeterminate && !OperatingSystem.IsAndroidVersionAtLeast(36))
                 node.StateDescription = MixedStateDescription;
@@ -750,7 +759,8 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
             node.Dismissable = true;
             node.AddAction(AccessibilityNodeInfoCompat.ActionDismiss);
         }
-        // A combo box opens and closes its list with the click; TalkBack also offers expand / collapse.
+        // A combo box opens and closes its list with the click, an expander its content; TalkBack also offers expand / collapse, and reads
+        // the state from which of them there is (ReadsExpansion).
         if (element.IsExpanded is { } expanded && (actions & SkUiSemanticsActions.Activate) != 0)
             node.AddAction(expanded ? AccessibilityNodeInfoCompat.ActionCollapse : AccessibilityNodeInfoCompat.ActionExpand);
         // Sliders step and scrollers page with the scroll actions, as Android's SeekBar and ScrollView do.
@@ -930,9 +940,11 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
     /// What TalkBack reads as the element's name: its label; for a combo box (a spinner) the selection, as native spinners,
     /// else its label (the title); before Android 11, for all but text fields, its label and the value text.
     /// </summary>
-    private static string SpokenName(SkUiSemanticsNode node) => node switch
+    private string SpokenName(SkUiSemanticsNode node) => node switch
     {
         { Role: SkUiSemanticsRole.ComboBox } => node.Value ?? node.Label ?? string.Empty,
+        // A state the reader does not know, before Android 11's state descriptions: read with the name, as a value is.
+        { ExpansionText: not null } when !OperatingSystem.IsAndroidVersionAtLeast(30) && !ReadsExpansion(node) => node.SpokenText ?? string.Empty,
         // Before Android 11 there is no state description: the value text (a picker wheel's item, a segmented control's selection)
         // is read with the name; without one the TalkBacks of that time read a range as a percentage.
         { Role: not SkUiSemanticsRole.TextField, Value: { } value } when !OperatingSystem.IsAndroidVersionAtLeast(30) =>
@@ -940,12 +952,19 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
         _ => node.Label ?? string.Empty
     };
 
+    /// <summary>
+    /// Whether the reader says itself that <paramref name="node"/> is expanded or collapsed: TalkBack does from the action offered, so not
+    /// while the element is disabled and offers none, and an old reader is not relied on to.
+    /// </summary>
+    private bool ReadsExpansion(SkUiSemanticsNode node) =>
+        node.IsExpanded is not null && (node.EnabledActions & SkUiSemanticsActions.Activate) != 0 && !_hasOldReader;
+
     /// <summary>The element's hint; a combo box read by its selection adds its label (the title) in front.</summary>
     private static string? Hint(SkUiSemanticsNode node) =>
         node is { Role: SkUiSemanticsRole.ComboBox, Value: not null, Label: { } title } ? node.Hint is { } hint ? $"{title}, {hint}" : title : node.Hint;
 
     /// <summary>The framework class whose behavior TalkBack announces for a role.</summary>
-    private static string ClassName(SkUiSemanticsNode node) => node.Role switch
+    private static string ClassName(SkUiSemanticsNode node) => node.GroupCount > 0 ? "android.widget.RadioGroup" : node.Role switch
     {
         SkUiSemanticsRole.Text => "android.widget.TextView",
         SkUiSemanticsRole.Image => "android.widget.ImageView",

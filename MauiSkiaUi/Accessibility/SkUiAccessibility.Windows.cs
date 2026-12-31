@@ -418,6 +418,13 @@ internal sealed partial class SkUiElementAutomationPeer(SkUiAccessibilityBridge 
     };
 
     /// <inheritdoc />
+    /// <remarks>A radio button's place in its group ("2 of 4"); -1, the base's answer, for what has none.</remarks>
+    protected override int GetPositionInSetCore() => Node?.Position?.Place ?? base.GetPositionInSetCore();
+
+    /// <inheritdoc />
+    protected override int GetSizeOfSetCore() => Node?.Position?.Count ?? base.GetSizeOfSetCore();
+
+    /// <inheritdoc />
     protected override AutomationPeer GetPeerFromPointCore(WinPoint point)
     {
         if (Node is { } node && bridge.Tree.HitTest(bridge.FromWindow(point)) is { IsNative: false } hit)
@@ -438,10 +445,10 @@ internal sealed partial class SkUiElementAutomationPeer(SkUiAccessibilityBridge 
             PatternInterface.Toggle when node.CheckState is not null && node.Role != SkUiSemanticsRole.RadioButton => this,
             PatternInterface.SelectionItem when node.Role == SkUiSemanticsRole.RadioButton => this,
             PatternInterface.RangeValue when node.Range is not null => this,
-            // A combo box opens through ExpandCollapse (as WinUI's), not Invoke.
+            // A combo box opens through ExpandCollapse (as WinUI's), not Invoke; an expander's header is a button, so it has both.
             PatternInterface.ExpandCollapse when node.IsExpanded is not null => this,
             PatternInterface.Value when node.Role == SkUiSemanticsRole.TextField || HasValueText(node) => this,
-            PatternInterface.Invoke when node.CheckState is null && node.IsExpanded is null && node.TextField is null
+            PatternInterface.Invoke when node.CheckState is null && node.Role != SkUiSemanticsRole.ComboBox && node.TextField is null
                                          && (actions & SkUiSemanticsActions.Activate) != 0 => this,
             _ => null
         };

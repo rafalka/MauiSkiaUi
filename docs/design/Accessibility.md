@@ -18,7 +18,7 @@ Built by `SkUiSemanticsTree.Build(root)` from the unified render tree (`ISkUiRen
 | `PerformSemanticsAction` / `SetSemanticsValue` | `OnSemanticsAction` (Activate runs `OnTapped`: `Tapped`, `TappedCommand`, a control's own action), `OnSemanticsSetValue` | `OnSemanticsAction` (Activate runs the `Tapped` handlers and the intrinsic tap) |
 | Focus | `IsTabStop` / `TabIndex` (SkiaUi's own bindables: MAUI 10 has none), MAUI's `IsFocused` | `IsTabStop` / `TabIndex` / `IsFocused`, `Focused` / `Unfocused` |
 
-`OnPopulateSemantics` / `OnSemanticsAction` / `OnSemanticsSetValue` / `OnSemanticsCustomAction` are `protected virtual`, so app controls describe themselves the same way (`SkUiSemanticsInfo`: `Role`, `Text`, `Value`, `CheckState`, `Range`, `IsEnabled`, `Actions`, `IsHorizontal`).
+`OnPopulateSemantics` / `OnSemanticsAction` / `OnSemanticsSetValue` / `OnSemanticsCustomAction` are `protected virtual`, so app controls describe themselves the same way (`SkUiSemanticsInfo`: `Role`, `Text`, `Value`, `CheckState`, `Range`, `IsEnabled`, `Actions`, `IsHorizontal`, `IsExpanded`).
 
 **Which nodes are elements** (`Builder.IsElement`), after native platforms:
 
@@ -92,6 +92,38 @@ Each link drawn is a Tab stop, on both layers: the label is one node in the [tab
 Tests: `LinkKeyboardTests` (both layers: the tab order, Enter and Space, HTML and Markdown, the ring per line right to left too, truncation, scrolling to a link, changed text, a label's own tap, `IsTabStop`, cards, what readers are told, a press). Checked on 21 December 2026 on Mac Catalyst with a hardware keyboard (macOS Keyboard navigation on): the Label page (FormattedText: Links) and the Markdown page, Tab from the toolbar into the drawn preview to each link, a ring on each line of a wrapped link, Enter opening it, Space not, Shift+Tab back and Tab on past the last link. Not yet run: Narrator and TalkBack with a keyboard on devices (the Windows bridge is compiled, on .NET 10 and 11, not run).
 
 Tests: `LinkSemanticsTests`. Checked on 18 December 2026 in the demo: on Mac Catalyst through the macOS accessibility API (roles, names, frames, hit-testing, activation; spans, HTML and Markdown) and with TalkBack 17 on an Android 17 emulator (the Markdown page: order and activation, by the focus box, not the speech). Not yet run: VoiceOver, Narrator, phones.
+
+## Radio groups (1.23)
+
+A radio button reads its place in its group ("2 of 4"), on both layers (`SkUiSemanticsNode.Position`, `SkUiSemanticsTree.RadioGroups.cs`). A group is counted as the arrow keys go through it: its radio buttons on this surface in drawn order, whether they are enabled or scrolled out of view. Hidden ones and ones taken out of the accessible tree are not counted. The drawn tree is walked for it once per build, only when the tree has a radio button in a group.
+
+| | A place is |
+| --- | --- |
+| TalkBack | The node's `CollectionItemInfo`. TalkBack reads it only inside a node with a `CollectionInfo`, so on Android a `RadioGroup` element without a name is put around each group, from its first radio button to its last with what lies between them (`SkUiSemanticsNode.GroupCount`). It is no stop and is not hit; TalkBack says "in list, 4 items" on entering it |
+| Narrator | UI Automation's `PositionInSet` / `SizeOfSet` |
+| VoiceOver | Said after the value, as a segment's: UIKit has no such state (`SkUiStrings.ItemPositionFormat`) |
+
+No place is read:
+
+- for a radio button that is alone in its group;
+- for a group over several rows of a virtualized list or pages of a carousel (`ISkUiVirtualizedItems`): only those near the viewport exist, so the count would change while scrolling. A group inside one row has places;
+- on Android, for a group that is mixed with another one, inside it or around it: the first keeps its places.
+
+Headless: `RadioPositionTests`.
+
+## Expanded and collapsed (1.23)
+
+An element with `SkUiSemanticsInfo.IsExpanded` is told to the platform as expanded or collapsed: an expander's header (both layers), a collapsible group header of the collection view, a combo box, an autocomplete, and an app's own control that sets it.
+
+| | The state is | Changed by |
+| --- | --- | --- |
+| Android | Read by TalkBack from the action offered (expand or collapse), also after a double tap; on Android 16+ `ExpandedState` too | Expand / collapse, and the click |
+| Windows | The ExpandCollapse pattern | The pattern; a button (not a combo box) keeps Invoke |
+| iOS / Mac Catalyst 18+ | `accessibilityExpandedStatus`, not on a combo box or a text field (UIKit's pop-up button has none) | Activating it |
+
+Where the platform does not say it, the element reads `SkUiStrings.ExpandedStateText` / `CollapsedStateText` after its value (`SkUiSemanticsNode.ExpansionText`; not a combo box or a text field): before iOS / Mac Catalyst 18, on Android while the element is disabled (it offers no action then) and with an old screen reader (one that targets less than Android 11). Elsewhere it is left out, or it would be heard twice, so a control must not put the state in `Value` itself.
+
+Headless: `ExpandedStateTests`.
 
 ## Drawn parts: clear buttons (M7)
 
@@ -200,7 +232,7 @@ An open modal sheet ([SkUiSheet.md](../controls/SkUiSheet.md)) is its surface ro
 | Host | `SkUiAccessibilityHelper : ExploreByTouchHelper` on the surface container (`SkUiOverlayContainer`); the surface view is not important for accessibility. The helper builds the container's own node (`HostNodeProvider`): with a node provider, Android's `ViewGroup` lists no real children, so hosted native views would be unreachable (and `ExploreByTouchHelper`'s host node refuses real and virtual children together). Hosted native views are added as real children where the tree has them, at any depth, each by the view that clips it ([below](#hosted-native-views-on-android-122)); checked with `uiautomator dump` on an emulator 2026-10-04 (the demo's Entry is read between the drawn controls around it). Before Android 10 see [below](#hosted-native-views-before-android-10) | the container exports `accessibilityElements`: `SkUiAccessibilityElement : UIAccessibilityElement` per element (frames in container space), hosted native views in their place | the container's `SkUiSurfaceAutomationPeer` returns one `SkUiElementAutomationPeer` per element, hosted native views' peers where the tree has them (any depth), then native peers the tree does not place (a hosted panel without a peer: its children's); the surface panel is `AccessibilityView.Raw` |
 | Structure | virtual views with virtual parents (`SetParent` / `AddChild`): TalkBack scrolls the scrollable ancestor of the focused node | flat, in reading order (a scroller without a name is not an element); explore by touch: the container overrides UIKit's private `_accessibilityHitTest:withEvent:` (asked of each view from the window down, in the view's coordinates; added by UIKit's accessibility runtime while a client runs) and answers with the tree's hit test over drawn elements, UIKit's own answer elsewhere (hosted native views, through `objc_msgSendSuper`); elements answer it too (screen coordinates), as Flutter's iOS engine overrides it. UIKit alone picks among the overlapping frames of the flat array (the top-left one), so a part inside its control or an action inside a described group was never found by touch | peers nest like the tree; `GetPeerFromPointCore` hit-tests |
 | Roles | framework class names (`android.widget.Button`, `CheckBox`, `Switch`, `SeekBar`, `Spinner` for a combo box, …), checkable / checked (set on the platform `AccessibilityNodeInfo`, not the compat node, whose `Checked` binding changed type in `Xamarin.AndroidX.Core` 1.19; `CheckedState` on 36+, so a mixed check box is `Partial`, else `Checked` and the state description "partially checked"), `RangeInfo`, heading, hint (26+), `StateDescription` for values (30+) | traits: `Button`, `StaticText`, `Image`, `Header`, `Adjustable`, `NotEnabled`, `Selected` (checked radio); check box and switch borrow `UISwitch`'s traits with a `1` / `0` value, as MAUI's check box (`mixed` for an indeterminate one, as AppKit); a combo box is a button with its selection as the value (UIKit's pop-up button) | `AutomationControlType` (`ComboBox` for a picker), heading level, help text, automation id; Toggle `Indeterminate` for a mixed check box |
-| Actions | click, long click, expand / collapse (a combo box: the click; an autocomplete opens or closes its list, `ISkUiExpandable`), scroll forward / backward (sliders step, scrollers page), set progress (24+), keyboard focus | `accessibilityActivate` (exported: informal protocol), increment / decrement, `accessibilityScroll:` (pages the innermost scrollable ancestor; vertical directions are the scroll bar's: Down = forward, as Flutter maps them) | Invoke, Toggle, SelectionItem (radio buttons), RangeValue, ExpandCollapse (as Android's) and a read-only Value (a combo box), `SetFocusCore` |
+| Actions | click, long click, expand / collapse (a combo box, an [expander](#expanded-and-collapsed-123): the click; an autocomplete opens or closes its list, `ISkUiExpandable`), scroll forward / backward (sliders step, scrollers page), set progress (24+), keyboard focus | `accessibilityActivate` (exported: informal protocol), increment / decrement, `accessibilityScroll:` (pages the innermost scrollable ancestor; vertical directions are the scroll bar's: Down = forward, as Flutter maps them) | Invoke, Toggle, SelectionItem (radio buttons), RangeValue, ExpandCollapse (as Android's) and a read-only Value (a combo box), `SetFocusCore` |
 | Updates | `InvalidateRoot` on structure changes, `InvalidateVirtualView` per changed element; the helper's keyboard focus follows the drawn focus (focused state and focus actions on the nodes) | layout-changed notification on structure changes; elements updated in place | `StructureChanged` / property-changed events (name, toggle state, value), `AutomationFocusChanged` for keyboard focus |
 | Scroll into view | when an element gets accessibility focus | `accessibilityElementDidBecomeFocused` | — |
 | `SetSemanticFocus` | `ACTION_ACCESSIBILITY_FOCUS` on the virtual view | layout-changed notification with the element; on the Mac the [focused element](#voiceover-on-the-mac-122) | `AutomationFocusChanged` |
@@ -314,8 +346,8 @@ Checked on 27 December 2026 with `uiautomator dump` on an Android 9 emulator, be
 ## Left open
 
 - Custom actions on refresh views ("Refresh"), and a visible menu of an element's actions for the keyboard.
-- XY (spatial) focus navigation, and a radio button's position in its group for screen readers ("2 of 5").
-- A picker's popup takes keyboard focus when shown and gives it back to the field when it closes (as a native combo box); not yet checked with hardware keyboards on devices. Android has no expanded state on its nodes before API 36 (the expand / collapse actions stand for it).
+- XY (spatial) focus navigation.
+- A picker's popup takes keyboard focus when shown and gives it back to the field when it closes (as a native combo box); not yet checked with hardware keyboards on devices.
 - iPad keyboard navigation (implemented through the same focus-system path as Mac Catalyst) is not verified yet.
 - Windows' text scaling is applied linearly; WinUI grows large text less.
 - Font images keep the text size of when their source was created.

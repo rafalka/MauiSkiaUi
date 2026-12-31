@@ -13,7 +13,15 @@ public class SkUiCoreRadioButton : SkUiCoreToggleControl, ISkUiFocusGroupMember,
     private Color? _color;
 
     /// <summary>The <see cref="SkUiCoreRadioButtons.Group"/> it is in, the latest one (its subscription sets and clears it); <c>null</c>: none.</summary>
-    internal object? Group { get; set; }
+    internal object? Group
+    {
+        get;
+        set
+        {
+            field = value;
+            InvalidateSemantics(); // its place in the group is read, and nothing is drawn again
+        }
+    }
 
     SkUiFocusGroupKey? ISkUiFocusGroupMember.FocusGroup => Group is { } group ? new SkUiFocusGroupKey(group, null) : null;
 

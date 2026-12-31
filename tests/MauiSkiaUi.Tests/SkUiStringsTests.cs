@@ -59,10 +59,10 @@ public sealed class SkUiStringsTests : IDisposable
         SkUiTestHelpers.Arrange(root, 200, 300);
         var tree = SkUiSemanticsTree.Build(root);
 
-        Assert.Equal("Zwinięte", tree.Find(expander.HeaderHost)!.Value);
+        Assert.Equal("Zwinięte", tree.Find(expander.HeaderHost)!.ExpansionText);
         Assert.Contains(tree.Flatten(), element => element.Value == "Zaznaczone");
         expander.IsExpanded = true;
-        Assert.Equal("Rozwinięte", SkUiSemanticsTree.Build(root).Find(expander.HeaderHost)!.Value);
+        Assert.Equal("Rozwinięte", SkUiSemanticsTree.Build(root).Find(expander.HeaderHost)!.ExpansionText);
     }
 
     [Fact]

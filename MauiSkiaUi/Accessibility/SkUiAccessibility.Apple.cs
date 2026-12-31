@@ -1,4 +1,5 @@
 #if IOS || MACCATALYST
+using System.Globalization;
 using CoreGraphics;
 using Foundation;
 using UIKit;
@@ -250,6 +251,11 @@ internal sealed partial class SkUiAccessibilityBridge
         element.Lines = node.Lines;
         var traits = UIAccessibilityTrait.None;
         string? value = node.DisplayValue;
+        // Expanded or collapsed in VoiceOver's own words since iOS 18, else in ours. Not a combo box, read as UIKit's pop-up button.
+        if (OperatingSystem.IsIOSVersionAtLeast(18) || OperatingSystem.IsMacCatalystVersionAtLeast(18))
+            element.IsExpanded = node.ExpansionText is null ? null : node.IsExpanded;
+        else
+            value = node.ValueWithExpansion;
         switch (node.Role)
         {
             case SkUiSemanticsRole.Text:
@@ -279,6 +285,12 @@ internal sealed partial class SkUiAccessibilityBridge
                 traits |= UIAccessibilityTrait.Button;
                 if (node.CheckState == SkUiCheckState.Checked)
                     traits |= UIAccessibilityTrait.Selected;
+                // UIKit has no place in a set: said as a segment's is.
+                if (node.Position is { } position)
+                {
+                    var place = string.Format(CultureInfo.CurrentCulture, SkUiStrings.Current.ItemPositionFormat, position.Place, position.Count);
+                    value = string.IsNullOrEmpty(value) ? place : $"{value}, {place}";
+                }
                 break;
             case SkUiSemanticsRole.Slider:
                 traits |= UIAccessibilityTrait.Adjustable;
@@ -563,6 +575,21 @@ internal class SkUiAccessibilityElement : UIAccessibilityElement
             path.AppendPath(UIBezierPath.FromRect(new CGRect(line.X, line.Y, line.Width, line.Height)));
         return UIAccessibility.ConvertPathToScreenCoordinates(path, container);
     }
+
+    /// <summary>Whether the element reads as expanded or collapsed (iOS 18 and later ask); <c>null</c>: neither.</summary>
+    internal bool? IsExpanded { get; set; }
+
+    /// <summary>
+    /// <c>UIAccessibilityExpandedStatus</c>: unsupported, expanded or collapsed. By its numbers, as the bindings have the property only on
+    /// UIKit's own views and the type only from iOS 18.
+    /// </summary>
+    [Export("accessibilityExpandedStatus")]
+    public nint AccessibilityExpandedStatus() => IsExpanded switch
+    {
+        null => 0,
+        true => 1,
+        false => 2
+    };
 
     /// <summary>The bridge, while the surface is there.</summary>
     internal SkUiAccessibilityBridge? Bridge => _bridge.TryGetTarget(out var bridge) ? bridge : null;

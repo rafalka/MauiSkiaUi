@@ -194,6 +194,7 @@ public class SkUiRadioButton : SkUiToggleControl, ISkUiFontElement, ISkUiTemplat
         if (old == value) return;
         _groupName = value;
         SkUiRadioGroups.OnGroupNameChanged(this, old);
+        InvalidateSemantics(); // its place in the group is read, and nothing is drawn again
     }
 
     /// <summary>Sets <see cref="Value"/> (same as the property setter).</summary>

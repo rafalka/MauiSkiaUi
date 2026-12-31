@@ -20,6 +20,8 @@ Unchecked radio buttons are written back to their bindable properties, so bindin
 
 **Keyboard (1.22).** Up / Left move the focus to the previous radio button of the group and Down / Right to the next (Left / Right swapped right to left), and check it as a tap does. At the ends the focus stays; with Ctrl, Alt or Command, or with one button only, the keys do what they do elsewhere (scroll). Disabled and hidden buttons and ones with `IsTabStop="False"` are passed over. A group is one tab stop: the checked button, else the first (Shift+Tab: the last), and Tab from any button leaves the group. A named group's buttons on another drawn surface of the page are still excluded, but the keys do not reach them.
 
+**Screen readers (1.23).** A radio button in a group reads its place ("2 of 4"), counted as the arrow keys go through the group, with disabled buttons and ones scrolled out of view. A group over several rows of a virtualized list has no places, as only the rows near the viewport exist ([Accessibility.md](../design/Accessibility.md#radio-groups-123)). `SkUiCoreRadioButton`s have places once grouped with `SkUiCoreRadioButtons.Group`.
+
 `SkUiCoreRadioButton` is simpler: it does not group itself (no `GroupName`, `Value` or group layout), so checking it leaves other radio buttons alone. Group them where your composition needs it with the `SkUiCoreRadioButtons` helpers:
 
 ```csharp

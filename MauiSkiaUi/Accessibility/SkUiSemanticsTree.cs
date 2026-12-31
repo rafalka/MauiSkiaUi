@@ -79,8 +79,20 @@ internal sealed class SkUiSemanticsNode
     /// <summary>In a looping carousel, next to its last (or first) item, but from the other end (<see cref="IsListed"/>).</summary>
     public bool IsPastWrap;
     public bool IsHorizontal;
-    /// <summary>Whether a combo box's list is open; <c>null</c> when the element does not expand.</summary>
+    /// <summary>Whether the element is expanded (a combo box: its list is open); <c>null</c> when it does not expand.</summary>
     public bool? IsExpanded;
+    /// <summary>
+    /// <see cref="IsExpanded"/> in words, for platforms and readers that have no such state of their own; <c>null</c> for what does not expand,
+    /// and for combo boxes and text fields, whose list is not read as a state.
+    /// </summary>
+    public string? ExpansionText;
+    /// <summary>A radio button's place in its group; <c>null</c>: not in one, or it cannot be told.</summary>
+    public SkUiSemanticsPosition? Position;
+    /// <summary>
+    /// The element is the one around a radio group, and how many radio buttons the group has; 0: not one. Only Android has them
+    /// (<see cref="SkUiSemanticsTree.Build"/>): a reader does not stop there, and hit-testing passes through it.
+    /// </summary>
+    public int GroupCount;
     /// <summary>The element's named actions (<see cref="SkUiSemanticsInfo.CustomActions"/>), or <c>null</c>.</summary>
     public string[]? CustomActions;
     /// <summary>
@@ -167,7 +179,8 @@ internal sealed class SkUiSemanticsNode
     public bool ContentEquals(SkUiSemanticsNode other) =>
         Id == other.Id && ReferenceEquals(Source, other.Source) && Bounds == other.Bounds && Role == other.Role && Label == other.Label
         && Hint == other.Hint && Value == other.Value && CheckState == other.CheckState && Range == other.Range && IsEnabled == other.IsEnabled
-        && Actions == other.Actions && WrappingActions == other.WrappingActions && IsPastWrap == other.IsPastWrap && IsHorizontal == other.IsHorizontal && IsExpanded == other.IsExpanded && TextField == other.TextField
+        && Actions == other.Actions && WrappingActions == other.WrappingActions && IsPastWrap == other.IsPastWrap && IsHorizontal == other.IsHorizontal && IsExpanded == other.IsExpanded && ExpansionText == other.ExpansionText
+        && Position == other.Position && GroupCount == other.GroupCount && TextField == other.TextField
         && Pane == other.Pane && HeadingLevel == other.HeadingLevel
         && AutomationId == other.AutomationId && IsFocusable == other.IsFocusable && IsFocused == other.IsFocused && IsNative == other.IsNative
         && IsIdOnly == other.IsIdOnly && IsDescribed == other.IsDescribed && PartIndex == other.PartIndex && LiveRegion == other.LiveRegion && UpdatesFrequently == other.UpdatesFrequently
@@ -178,8 +191,16 @@ internal sealed class SkUiSemanticsNode
     /// <summary>The value read for a range element without an explicit one: a percentage (as native sliders).</summary>
     public string? DisplayValue => Value ?? (Range is { } range ? range.Fraction.ToString("P0", System.Globalization.CultureInfo.CurrentCulture) : null);
 
+    /// <summary><see cref="DisplayValue"/> and <see cref="ExpansionText"/>, for a reader that is told of no expanded state.</summary>
+    public string? ValueWithExpansion => (DisplayValue, ExpansionText) switch
+    {
+        ({ Length: > 0 } value, { } expansion) => $"{value}, {expansion}",
+        (var value, null) => value,
+        (_, var expansion) => expansion
+    };
+
     /// <summary>What a live region reads: the name and the value, or <c>null</c> when both are empty.</summary>
-    public string? SpokenText => (Label, DisplayValue) switch
+    public string? SpokenText => (Label, ValueWithExpansion) switch
     {
         ({ Length: > 0 } label, { Length: > 0 } value) => $"{label}, {value}",
         ({ Length: > 0 } label, _) => label,
@@ -208,7 +229,7 @@ internal sealed class SkUiSemanticsNode
 /// or hidden nodes with an id become id-only elements (<see cref="SkUiSemanticsNode.IsIdOnly"/>), so UI tests find them.</item>
 /// </list>
 /// </summary>
-internal sealed class SkUiSemanticsTree
+internal sealed partial class SkUiSemanticsTree
 {
     private static int _nextId;
     private readonly Dictionary<int, SkUiSemanticsNode> _byId = [];
@@ -305,7 +326,7 @@ internal sealed class SkUiSemanticsTree
             // A child that does not clip may hold elements outside its own bounds.
             if (HitTest(child, point) is { } inner)
                 return inner;
-            if (child.Contains(point) && !child.IsIdOnly)
+            if (child.Contains(point) && child is { IsIdOnly: false, GroupCount: 0 })
                 return child;
         }
         return null;
@@ -364,8 +385,10 @@ internal sealed class SkUiSemanticsTree
     /// <summary>
     /// Builds the tree of the surface rooted at <paramref name="root"/> (UI thread). <paramref name="exposeAutomationIds"/>:
     /// whether absorbed and hidden nodes with an id become id-only elements; <c>null</c>: <see cref="SkUiAccessibility.ExposeAutomationIds"/>.
+    /// <paramref name="addRadioGroups"/>: whether each radio group gets an element around it (<see cref="SkUiSemanticsNode.GroupCount"/>);
+    /// <c>null</c>: on Android, where a reader reads an item's place only in a collection.
     /// </summary>
-    public static SkUiSemanticsTree Build(SkUiView root, SkUiFocusManager? focus = null, bool? exposeAutomationIds = null)
+    public static SkUiSemanticsTree Build(SkUiView root, SkUiFocusManager? focus = null, bool? exposeAutomationIds = null, bool? addRadioGroups = null)
     {
         var props = GetProps(root);
         var rootNode = new SkUiSemanticsNode
@@ -381,6 +404,8 @@ internal sealed class SkUiSemanticsTree
         var builder = new Builder(tree, focus, root, exposeAutomationIds ?? SkUiAccessibility.ExposeAutomationIds);
         builder.Visit(root, props, SKMatrix.Identity, new SKRect(0, 0, props.Width, props.Height), rootNode, absorber: null, enabled: true,
             live: SkUiLiveRegion.None);
+        if (builder.Radios is { } radios)
+            tree.PlaceRadioButtons(radios, root.ModalPane ?? root, addRadioGroups ?? OperatingSystem.IsAndroid());
         return tree;
     }
 
@@ -407,6 +432,10 @@ internal sealed class SkUiSemanticsTree
     {
         private readonly SkUiSemanticsInfo _info = new();
         private readonly List<ISkUiRenderable> _children = [];
+
+        /// <summary>The tree's radio buttons that are in a group, in reading order; <c>null</c>: none.</summary>
+        public List<(SkUiSemanticsNode Node, SkUiFocusGroupKey Group)>? Radios { get; private set; }
+
         // The topmost modal pane (an open modal sheet) and its ancestors up to the root: only the pane's own subtree is visited, so the
         // rest of the surface leaves the tree (screen readers read and announce nothing behind the pane). Null without one.
         private readonly ISkUiRenderable? _modal = root.ModalPane;
@@ -527,6 +556,8 @@ internal sealed class SkUiSemanticsTree
                         Add(parent, element);
                         if (element.Pane is not null)
                             (tree._panes ??= []).Add(element);
+                        if (element.Role == SkUiSemanticsRole.RadioButton && node is ISkUiFocusGroupMember { FocusGroup: { } group })
+                            (Radios ??= []).Add((element, group));
                         if (live != SkUiLiveRegion.None)
                             SetLive(element, live);
                         parts = NewPartNodes(accessible, toRoot, visible);
@@ -720,6 +751,9 @@ internal sealed class SkUiSemanticsTree
                 WrappingActions = info.WrappingActions,
                 IsHorizontal = info.IsHorizontal,
                 IsExpanded = info.IsExpanded,
+                ExpansionText = info is { IsExpanded: { } expanded, Role: not (SkUiSemanticsRole.ComboBox or SkUiSemanticsRole.TextField) }
+                    ? SkUiStrings.Current.ExpansionStateText(expanded)
+                    : null,
                 CustomActions = info.HasCustomActions ? info.CustomActions!.ToArray() : null,
                 TextField = info.TextField,
                 Pane = info.Pane,

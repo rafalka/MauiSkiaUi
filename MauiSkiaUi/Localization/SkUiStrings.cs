@@ -161,7 +161,7 @@ public class SkUiStrings
     public virtual string WheelPositionFormat { get; set => Set(ref field, value); } = "{0} of {1}";
 
     /// <summary>
-    /// What screen readers read after a segment of a segmented control (or a tab): its place among the others, a
+    /// What screen readers read after a segment of a segmented control (or a tab), and VoiceOver after a radio button in a group (1.23): its place among the others, a
     /// <c>string.Format</c> format with the place (from 1) as <c>{0}</c> and the count as <c>{1}</c>. Default "{0} of {1}".
     /// </summary>
     public virtual string ItemPositionFormat { get; set => Set(ref field, value); } = "{0} of {1}";
@@ -241,10 +241,13 @@ public class SkUiStrings
     /// <summary>A calendar's button to the next page, as screen readers read it. Default "Next".</summary>
     public virtual string NextText { get; set => Set(ref field, value); } = "Next";
 
-    /// <summary>What screen readers read after the header of an expanded expander or collection view group. Default "Expanded".</summary>
+    /// <summary>
+    /// What screen readers read after the header of an expanded expander or collection view group, where the platform has no such state
+    /// (since 1.23: before iOS 18, and on Android while the header is disabled). Default "Expanded".
+    /// </summary>
     public virtual string ExpandedStateText { get; set => Set(ref field, value); } = "Expanded";
 
-    /// <summary>What screen readers read after the header of a collapsed expander or collection view group. Default "Collapsed".</summary>
+    /// <summary>What screen readers read after the header of a collapsed expander or collection view group, as <see cref="ExpandedStateText"/>. Default "Collapsed".</summary>
     public virtual string CollapsedStateText { get; set => Set(ref field, value); } = "Collapsed";
 
     /// <summary>What screen readers read for a loading shimmer instead of its skeleton. Default "Loading".</summary>

@@ -283,7 +283,7 @@ Taken up when a real app needs it, roughly in this order within each area. Items
 
 ### Accessibility
 
-- Custom actions on refresh (swipe view items and live regions: [1.18](#1180-the-sheet-chips-tab-headers-and-the-time-clock-screen-set-shipped); reorderable items have theirs), a radio button's position in its group for screen readers, a platform expanded / collapsed state for the expander.
+- Custom actions on refresh (swipe view items and live regions: [1.18](#1180-the-sheet-chips-tab-headers-and-the-time-clock-screen-set-shipped); reorderable items have theirs).
 - iPad keyboard navigation, Windows' non-linear text scale, font images following a later text size change.
 
 ### Architecture and performance
