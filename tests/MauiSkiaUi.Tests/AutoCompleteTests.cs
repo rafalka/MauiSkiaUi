@@ -1207,6 +1207,66 @@ public sealed class AutoCompleteTests : IDisposable
         _ui.RunPending(); // the sheet's task ends
     }
 
+    /// <summary>
+    /// Over a modal sheet, a sheet that is not modal: Back closes what is on top, whichever of the two has the list. A screen reader reads
+    /// the modal sheet only, so its escape closes the list there.
+    /// </summary>
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public void BackClosesWhatIsOnTopOfAModalSheet(bool listInUpper, bool sheetFirst)
+    {
+        var (root, _, field, sheet, surface) = PageWithSheet();
+        using var __ = surface;
+        var other = new SkUiSheet();
+        root.Children.Add(other);
+        var (modal, upper) = listInUpper ? (other, sheet) : (sheet, other);
+        upper.IsModal = false;
+        modal.IsOpen = true;
+        if (listInUpper)
+            upper.IsOpen = true;
+        Frames(surface, 0);
+        field.IsOpen = true;
+        upper.IsOpen = true;
+        Frames(surface, 1000);
+        var list = LayerOf(field);
+        AssertShown(root, listInUpper ? [modal, upper, list] : [modal, list, upper]);
+
+        Back();
+        Assert.Equal((!listInUpper, listInUpper, true), (field.IsOpen, upper.IsOpen, modal.IsOpen));
+        Frames(surface, 2000);
+        Back();
+        Assert.Equal((false, false, true), (field.IsOpen, upper.IsOpen, modal.IsOpen));
+        Frames(surface, 3000);
+        Back();
+        Assert.False(modal.IsOpen);
+
+        // The last to register for Back is asked first, and the next one when it does not take it.
+        void Back()
+        {
+            var controller = ((ISkUiSheetPane)modal).SheetController;
+            Assert.True(sheetFirst ? controller.OnBackPressed() || field.Dropdown.OnBackPressed() : field.Dropdown.OnBackPressed() || controller.OnBackPressed());
+        }
+    }
+
+    [Fact]
+    public void AReadersEscapeClosesTheListOfTheModalSheetUnderASheetThatIsNotModal()
+    {
+        var (root, _, field, sheet, surface) = PageWithSheet();
+        using var __ = surface;
+        var upper = new SkUiSheet { IsModal = false };
+        root.Children.Add(upper);
+        sheet.IsOpen = true;
+        Frames(surface, 0);
+        field.IsOpen = true;
+        upper.IsOpen = true;
+        Frames(surface, 1000);
+        Assert.True(new SkUiSemanticsOwner(root).Escape(null));
+        Assert.Equal((false, true, true), (field.IsOpen, upper.IsOpen, sheet.IsOpen));
+    }
+
     /// <summary>A field in an open modal sheet of either layer, its list opened from code without the focus.</summary>
     private static (SkUiAutoCompleteDropdown Dropdown, SkUiSheetController Sheet, SkUiTestSurface Surface) ListInSheet(bool core, Action? onListClosed = null, Action<object>? onSheet = null)
     {

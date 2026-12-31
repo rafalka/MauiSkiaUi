@@ -249,31 +249,44 @@ internal sealed class SkUiSurfaceOverlay : SkUiView
     internal void OnArranged() => Arranged?.Invoke();
 
     /// <summary>
-    /// The screen reader's escape and Android's Back: closes the topmost list a control shows here (an autocomplete's), as the Escape key does; returns
-    /// whether one was. Not one the reader cannot reach, behind an open modal sheet, nor one an open sheet is drawn over, unless the
-    /// reader is on the list or its control: the sheet closes from inside it (<see cref="SkUiSemanticsOwner.Escape"/>). A sheet on its
-    /// way out has nothing left to close and holds nothing back.
+    /// The screen reader's escape: closes the topmost list a control shows here (an autocomplete's), as the Escape key does; returns whether
+    /// one was. Not one the reader cannot reach, behind an open modal sheet, nor one an open sheet is drawn over, unless the reader is on
+    /// the list or its control: the sheet closes from inside it (<see cref="SkUiSemanticsOwner.Escape"/>). A sheet on its way out has nothing
+    /// left to close and holds nothing back.
     /// </summary>
-    /// <param name="from">The node the reader is on (Back: the one with keyboard focus), when known.</param>
+    /// <param name="from">The node the reader is on, when known.</param>
     internal bool Escape(ISkUiRenderable? from)
     {
         var root = SkiaParent as SkUiView;
         // A sheet flung away holds no focus any more, but is still the one to close.
         var modal = root?.ModalPane is ISkUiSheetPane { SheetController.CanDismiss: true } ? root.ModalPane : root?.FocusPane;
+        return CloseTopList(from, modal);
+    }
+
+    /// <summary>
+    /// Android's Back: closes the topmost list a control shows here, by what is drawn on top, as the user sees it (a list is under the modal
+    /// sheets its control is behind); returns whether one was. Not one an open sheet is drawn over, unless its control has the focus.
+    /// </summary>
+    /// <param name="focused">The node with keyboard focus, if any.</param>
+    internal bool GoBack(ISkUiRenderable? focused) => CloseTopList(focused, readPane: null);
+
+    /// <param name="from">Where the user is.</param>
+    /// <param name="readPane">The modal pane, when only the lists of its controls count: it alone is read, so sheets that are not modal cover none.</param>
+    private bool CloseTopList(ISkUiRenderable? from, ISkUiRenderable? readPane)
+    {
         var isCovered = false;
         for (var index = _shown.Count - 1; index >= 0; index--)
         {
             var view = _shown[index];
             if (view is ISkUiControlOverlay list)
             {
-                if (modal is not null && !IsInside(list.Control, modal))
+                if (readPane is not null && !IsInside(list.Control, readPane))
                     continue;
                 if (isCovered && !IsInside(from, view) && !IsInside(from, list.Control))
-                    continue; // the reader can be on another list under the sheet
+                    continue; // the user can be on another list under the sheet
                 return list.Escape(from);
             }
-            // With a modal pane open only that is read, with the lists of its controls: a sheet that is not modal covers none of them.
-            isCovered |= modal is null && view is ISkUiSheetPane { SheetController.CanDismiss: true };
+            isCovered |= readPane is null && view is ISkUiSheetPane { SheetController.CanDismiss: true };
         }
         return false;
     }

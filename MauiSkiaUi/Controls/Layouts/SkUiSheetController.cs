@@ -1139,7 +1139,7 @@ internal sealed class SkUiSheetController : ISkUiBackTarget
         if (!CanDismiss || _modalRoot is not { } root || !ReferenceEquals(root.ModalPane, _owner.Node))
             return false;
         // An open list first. It asks for Back itself, but after this sheet when it opened before the sheet was laid out.
-        if (root.OverlayIfAny?.Escape(root.FocusManagerIfCreated?.Focused) == true)
+        if (root.OverlayIfAny?.GoBack(root.FocusManagerIfCreated?.Focused) == true)
             return true;
         DismissTopmost();
         return true;

@@ -337,10 +337,10 @@ internal sealed class SkUiAutoCompleteDropdown(ISkUiAutoCompleteOwner owner) : I
     }
 
     /// <summary>
-    /// Back was pressed with the list open: it closes, as with the screen reader's escape (not behind an open modal sheet, nor under
-    /// another open sheet unless the field has the focus). Returns whether it did.
+    /// Back was pressed with the list open: it closes, when it is the topmost thing open (not under an open sheet, unless the
+    /// field has the focus). Returns whether it did.
     /// </summary>
-    public bool OnBackPressed() => _overlay?.Escape(_root?.FocusManagerIfCreated?.Focused) == true;
+    public bool OnBackPressed() => _overlay?.GoBack(_root?.FocusManagerIfCreated?.Focused) == true;
 
     /// <summary>
     /// A press on a surface of the window, the field's or another: outside the list and the field, the list closes (the press goes on to
