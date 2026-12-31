@@ -14,6 +14,12 @@ internal static class SkUiScreenReader
     /// <summary>Whether a screen reader is running.</summary>
     public static bool IsRunning => Override ?? IsSystemRunning();
 
+    /// <summary>
+    /// Whether VoiceOver or TalkBack is running. Not Windows' Narrator: its user has a keyboard, and any UI Automation client that listens for
+    /// focus changes counts as one there.
+    /// </summary>
+    public static bool IsTouchReaderRunning => Override ?? (!OperatingSystem.IsWindows() && IsSystemRunning());
+
 #if ANDROID
     private static Android.Views.Accessibility.AccessibilityManager? _manager;
 #endif

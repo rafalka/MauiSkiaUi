@@ -89,7 +89,7 @@ internal sealed class SkUiDateTimeCalendarPopup : SkUiContentView, ISkUiKeyHandl
         body.Children.Add(_calendar);
         body.Children.Add(_timeHost);
         _title = setup.Title is null || setup.Chrome.IsToolbar ? null : SkUiPopupParts.Title(setup.Title, _style);
-        _footer = SkUiPopupParts.Buttons(setup.Chrome, _style, setup.Title, () => Request, () => Request?.Clear(), out _restyleButtons);
+        _footer = SkUiPopupParts.Buttons(setup.Chrome.StayingOpen(), _style, setup.Title, () => Request, () => Request?.Clear(), out _restyleButtons, AcceptShown);
         _appHeader = setup.Extras.CreateHeader();
         _appFooter = setup.Extras.CreateFooter();
         Content = SkUiPopupParts.Compose(_title, _appHeader, body, _appFooter, _footer, setup.Chrome.IsToolbar);
@@ -112,6 +112,9 @@ internal sealed class SkUiDateTimeCalendarPopup : SkUiContentView, ISkUiKeyHandl
 
     /// <inheritdoc />
     public SkUiContentView Surface => this;
+
+    /// <inheritdoc />
+    SkUiPopupRequest? ISkUiPickerPopupContent.OpenRequest => Request;
 
     /// <summary>
     /// The time columns of <paramref name="wheels"/>, in their order, as a wheel format: the 12- or 24-hour hour, minutes,
@@ -226,6 +229,23 @@ internal sealed class SkUiDateTimeCalendarPopup : SkUiContentView, ISkUiKeyHandl
         if (!coerced.AsSpan().SequenceEqual(indices))
             _timeView?.ShowChoice(coerced);
         Commit();
+    }
+
+    /// <summary>
+    /// The OK button of a popup that applies each choice at once: it closes the popup (accepting would round a value finer than the wheels), and
+    /// chooses the moment it shows only when nothing is chosen yet.
+    /// </summary>
+    private void AcceptShown()
+    {
+        if (Request is not { CloseRequested.IsCancellationRequested: false } request)
+            return;
+        if (_current() is not null)
+        {
+            request.Cancel();
+            return;
+        }
+        request.Refresh(_wheels.IndicesOf(_draft));
+        request.Accept();
     }
 
     /// <summary>The draft goes to the request: applied at once, or kept for OK.</summary>

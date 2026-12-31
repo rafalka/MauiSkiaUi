@@ -127,6 +127,10 @@ internal sealed class SkUiDateRangePopupContent(SkUiDateRangeRules rules) : SkUi
     }
 
     /// <inheritdoc />
+    /// <remarks>The range's second day ends the popup.</remarks>
+    internal override bool StaysOpen => false;
+
+    /// <inheritdoc />
     /// <remarks>Waiting for OK, Clear empties the draft and the calendar; the popup stays open for another range (OK applies none).</remarks>
     internal override bool ClearsDraftCore => true;
 
