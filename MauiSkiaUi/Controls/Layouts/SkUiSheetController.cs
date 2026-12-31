@@ -1016,10 +1016,11 @@ internal sealed class SkUiSheetController : ISkUiBackTarget
         var element = FindReaderBefore(root);
         // Focus the app moved on while the sheet closed wins, for the reader too: its change was reported when its element was not in the
         // tree yet (the sheet was the modal pane still). Not while a dialog above it is about to send the reader to its title.
-        if (root.FocusManagerIfCreated is { IsQuiet: false, Focused: { } moved } && IsReaderLeftBehind(root) && SkUiSemantics.CanTakeSemanticFocus(moved))
+        if (root.FocusManagerIfCreated is { IsQuiet: false, Focused: { } moved } && IsReaderLeftBehind(root) && SkUiSemantics.CanTakeSemanticFocus(moved)
+            && root.SemanticsOwner?.Tree.Find(moved) is { } movedElement)
         {
             _focusBefore = null;
-            SkUiSemantics.SetSemanticFocus(moved);
+            SkUiSemantics.SetSemanticFocus(root, SkUiSemantics.ElementInReach(root, movedElement.Id));
             return;
         }
         if (_focusBefore is { } before && before.TryGetTarget(out var node) && root.FocusManagerIfCreated is { } manager && manager.Focused is null)
@@ -1060,7 +1061,7 @@ internal sealed class SkUiSheetController : ISkUiBackTarget
             return null;
         foreach (var id in _readerBefore)
             if (SkUiSemantics.CanTakeSemanticFocus(root, id))
-                return id;
+                return SkUiSemantics.ElementInReach(root, id);
         return null;
     }
 

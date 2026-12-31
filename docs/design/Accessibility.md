@@ -211,6 +211,8 @@ MAUI's `Semantics` mapping of the root view is replaced (`SkUiViewHandler` mappe
 
 **Stepped values (1.22).** VoiceOver reads an adjustable element's value as `accessibilityIncrement` / `accessibilityDecrement` returns, before the frame that would report the change. `SkUiSemanticsOwner.Perform` therefore marks the tree out of date after a step, and the Apple bridge puts the new value on the element before it returns.
 
+**An element under an open list (1.23).** On iOS (checked on an iPad on 31 December 2026) VoiceOver goes to no element whose middle an autocomplete's list covers: asked to, it stays where it is, and when that is gone too it takes the first element on the screen, outside the surface. A closing sheet sends it to the list's field instead (`SkUiSemantics.ElementInReach`; test `SheetReaderReturnTests.ClosingPutsTheReaderOnTheFieldOfAListThatCoversTheOpener`).
+
 ### VoiceOver on the Mac (1.22)
 
 VoiceOver on the Mac is a client of the macOS accessibility API, and UIKit's accessibility is translated to it. These differ from iOS (`SkUiAccessibility.MacCatalyst.cs`):
