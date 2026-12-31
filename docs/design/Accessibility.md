@@ -117,7 +117,7 @@ An element with `SkUiSemanticsInfo.IsExpanded` is told to the platform as expand
 
 | | The state is | Changed by |
 | --- | --- | --- |
-| Android | Read by TalkBack from the action offered (expand or collapse), also after a double tap; on Android 16+ `ExpandedState` too | Expand / collapse, and the click |
+| Android | Read by TalkBack from the action offered (expand or collapse), also after a double tap; on Android 16+ `ExpandedState` too, unless the text below says it | Expand / collapse, and the click |
 | Windows | The ExpandCollapse pattern | The pattern; a button (not a combo box) keeps Invoke |
 | iOS / Mac Catalyst 18+ | `accessibilityExpandedStatus`, not on a combo box or a text field (UIKit's pop-up button has none) | Activating it |
 

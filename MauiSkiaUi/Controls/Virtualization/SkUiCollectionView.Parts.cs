@@ -351,7 +351,7 @@ public partial class SkUiCollectionView
     /// item. Recycled as a whole; its cells are kept while their template fits the item they show next, else swapped with
     /// the list's cell pool.
     /// </summary>
-    private sealed class GridRowPart : SkUiView, ISkUiVirtualizedItems
+    private sealed class GridRowPart : SkUiView
     {
         private readonly SkUiCollectionView _owner;
         private readonly List<ItemHost> _cells = [];
@@ -363,8 +363,6 @@ public partial class SkUiCollectionView
         }
 
         public IReadOnlyList<ItemHost> Cells => _cells;
-
-        bool ISkUiVirtualizedItems.HasAllItems => true;
 
         public int IndexOf(ItemHost cell) => _cells.IndexOf(cell);
 

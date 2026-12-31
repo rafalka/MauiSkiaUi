@@ -143,6 +143,9 @@ internal static class ScreenReaderStateCheck
         var text = OperatingSystem.IsAndroidVersionAtLeast(30) ? node?.StateDescription : node?.Text + node?.ContentDescription;
         if (text?.Contains(SkUiStrings.Current.CollapsedStateText, StringComparison.Ordinal) != true)
             problems.Add($"disabled expander: read as \"{text}\"");
+        // The words say it, so the platform's state must not too.
+        if (OperatingSystem.IsAndroidVersionAtLeast(36) && node?.ExpandedState != Android.Views.Accessibility.ExpandedState.Undefined)
+            problems.Add($"disabled expander: read twice, also as {node?.ExpandedState}");
     }
 #elif IOS || MACCATALYST
     private static SkUiOverlayContainer? ContainerOf(SkUiView root)

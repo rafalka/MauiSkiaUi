@@ -165,6 +165,29 @@ public class RadioPositionTests
         GC.KeepAlive(page);
     }
 
+    /// <summary>A grid row has all its cells, so a group over them is complete as one inside a list's row is.</summary>
+    [Fact]
+    public void AGroupOverTheCellsOfOneGridRowHasPlaces()
+    {
+        var radios = new List<SkUiRadioButton>();
+        var list = new SkUiCollectionView
+        {
+            Span = 2, ItemsSource = Enumerable.Range(0, 4).ToList(),
+            ItemTemplate = new DataTemplate(() =>
+            {
+                var radio = Radio(radios.Count < 2 ? Plan : Size);
+                radios.Add(radio);
+                return radio;
+            })
+        };
+        var root = new SkUiContentView { Content = list };
+        var page = new ContentPage { Content = root };
+        SkUiTestHelpers.Arrange(root, 300, 300);
+        var tree = Build(root);
+        Assert.Equal("1/2 2/2 1/2 2/2", Places(tree, [.. radios.Where(radio => tree.Find(radio) is not null)]));
+        GC.KeepAlive(page);
+    }
+
     /// <summary>A grid row is complete, so a cell alone in the last one is not the only item while there are other rows.</summary>
     [Theory]
     [InlineData(3, "1/2 1/2 1/2")]

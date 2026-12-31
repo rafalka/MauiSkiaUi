@@ -726,7 +726,9 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
         if (element.Position is { } position)
             node.SetCollectionItemInfo(AccessibilityNodeInfoCompat.CollectionItemInfoCompat.Obtain(
                 position.Place - 1, 1, 0, 1, false, element.CheckState == SkUiCheckState.Checked));
-        if (element.IsExpanded is { } isExpanded && OperatingSystem.IsAndroidVersionAtLeast(36) && node.Unwrap() is AccessibilityNodeInfo platformNode)
+        // Not where the text says it (a disabled expander, an old reader): a reader of both would say it twice.
+        if (element.IsExpanded is { } isExpanded && (element.ExpansionText is null || ReadsExpansion(element))
+            && OperatingSystem.IsAndroidVersionAtLeast(36) && node.Unwrap() is AccessibilityNodeInfo platformNode)
             platformNode.ExpandedState = isExpanded ? ExpandedState.Full : ExpandedState.Collapsed;
         if (element.Range is { } range)
             node.RangeInfo = AccessibilityNodeInfoCompat.RangeInfoCompat.Obtain(
