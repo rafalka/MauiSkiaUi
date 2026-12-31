@@ -13,7 +13,11 @@ internal readonly record struct SkUiSemanticsPosition(int Place, int Count);
 /// The children of the node are the items of a virtualized list, a row of them or a carousel's pages: only those near the viewport exist, so
 /// radio buttons in more than one of them cannot be counted.
 /// </summary>
-internal interface ISkUiVirtualizedItems : ISkUiRenderable;
+internal interface ISkUiVirtualizedItems : ISkUiRenderable
+{
+    /// <summary>All its items exist, as the cells of a grid's row do: it is the rows around that may not.</summary>
+    bool HasAllItems => false;
+}
 
 /// <summary>What a Core radio group is of (<see cref="SkUiFocusGroupKey.Scope"/>): the radio buttons it was made of.</summary>
 internal interface ISkUiRadioList
@@ -160,12 +164,12 @@ internal sealed partial class SkUiSemanticsTree
             var start = _children.Count;
             node.GetRenderChildren(_children);
             var end = _children.Count;
-            var areItems = node is ISkUiVirtualizedItems;
-            var isOnly = areItems && CountShown(start, end) == 1;
+            var items = node as ISkUiVirtualizedItems;
+            var isOnly = items is not null && CountShown(start, end) == 1 && (!items.HasAllItems || item.IsOnly);
             for (var index = start; index < end; index++)
             {
                 var child = _children[index];
-                Count(child, areItems ? new VirtualizedItem(child, isOnly) : item);
+                Count(child, items is not null ? new VirtualizedItem(child, isOnly) : item);
             }
             _children.RemoveRange(start, _children.Count - start);
         }

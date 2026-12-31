@@ -364,6 +364,8 @@ public partial class SkUiCollectionView
 
         public IReadOnlyList<ItemHost> Cells => _cells;
 
+        bool ISkUiVirtualizedItems.HasAllItems => true;
+
         public int IndexOf(ItemHost cell) => _cells.IndexOf(cell);
 
         public ItemHost? CellAt(int slot) => (uint)slot < (uint)_cells.Count ? _cells[slot] : null;

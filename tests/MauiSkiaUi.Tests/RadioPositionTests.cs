@@ -165,6 +165,32 @@ public class RadioPositionTests
         GC.KeepAlive(page);
     }
 
+    /// <summary>A grid row is complete, so a cell alone in the last one is not the only item while there are other rows.</summary>
+    [Theory]
+    [InlineData(3, "1/2 1/2 1/2")]
+    [InlineData(1, "-")]
+    public void ACellAloneInAGridsLastRowIsNotTheOnlyItem(int count, string places)
+    {
+        var firsts = new List<SkUiRadioButton>();
+        var list = new SkUiCollectionView
+        {
+            Span = 2, ItemsSource = Enumerable.Range(0, count).ToList(),
+            ItemTemplate = new DataTemplate(() =>
+            {
+                var name = $"item {firsts.Count}"; // a group of its own by name, as in a list of questions
+                SkUiRadioButton a = Radio(name), b = Radio(name);
+                firsts.Add(a);
+                return Stack(a, b);
+            })
+        };
+        var root = new SkUiContentView { Content = list };
+        var page = new ContentPage { Content = root };
+        SkUiTestHelpers.Arrange(root, 300, 300);
+        var tree = Build(root);
+        Assert.Equal(places, Places(tree, [.. firsts.Where(radio => tree.Find(radio) is not null)]));
+        GC.KeepAlive(page);
+    }
+
     [Theory]
     [InlineData(false, "- -")]
     [InlineData(true, "1/2 2/2")]

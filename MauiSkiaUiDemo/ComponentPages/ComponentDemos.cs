@@ -167,7 +167,7 @@ public static class ComponentDemos
             ChangedIn: "1.22", Changes: "ItemPressEffectColor (B8): the pressed item in a color of your own (turn ShowsItemPressEffect on). RefreshEdge (B9): pulled at the bottom too, where the new orders then arrive (turn Load more off)."),
         new(typeof(SkUiCollectionView), typeof(CollectionViewLayoutsDemoPage), nameof(CollectionView), ComponentCategory.ScrollingAndCollections,
             () => new CollectionViewLayoutsDemoPage(), Key: "SkUiCollectionViewLayouts", Scenario: "groups, grid, horizontal",
-            ChangedIn: "1.22", Changes: "RefreshEdge (B9): pull-to-refresh at either end of the list, or at a side of the horizontal layout (turn IsPullToRefreshEnabled on; with a mouse IsMousePullEnabled too)."),
+            ChangedIn: "1.23", Changes: "Screen readers are told that a group's header is expanded or collapsed, and can expand and collapse it."),
         new(typeof(SkUiCollectionView), typeof(ItemsLayoutDemoPage), nameof(CollectionView), ComponentCategory.ScrollingAndCollections,
             () => new ItemsLayoutDemoPage(), Key: "SkUiCollectionViewItemsLayout", Scenario: "items layouts and snap points"),
         new(typeof(SkUiCollectionView), typeof(ReorderDemoPage), nameof(CollectionView), ComponentCategory.ScrollingAndCollections,
