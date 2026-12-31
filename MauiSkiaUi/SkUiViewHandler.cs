@@ -45,6 +45,12 @@ public sealed class SkUiViewHandler : ViewHandler<SkUiView, PlatformView>
     private SkUiMetalView? _gpu;
 #endif
 
+#if ANDROID || IOS || MACCATALYST
+    /// <summary>MAUI's properties that take a view, or a view with all in it, out of the accessibility tree. Before the mapper, which is made from it.</summary>
+    private static readonly string[] AutomationInTreeProperties =
+        [AutomationProperties.IsInAccessibleTreeProperty.PropertyName, AutomationProperties.ExcludedWithChildrenProperty.PropertyName];
+#endif
+
     private static readonly IPropertyMapper<SkUiView, SkUiViewHandler> SkiaMapper = CreateMapper();
 
     /// <summary>Creates a handler using normal MAUI sizing and Skia-owned drawing properties.</summary>
@@ -146,6 +152,19 @@ public sealed class SkUiViewHandler : ViewHandler<SkUiView, PlatformView>
                 ViewHandler.MapSemantics(handler, view);
         };
         mapper[nameof(SkUiView.IsAccessibilityEnabled)] = static (handler, _) => handler.UpdateAccessibility();
+#if ANDROID || IOS || MACCATALYST
+        // "In the accessible tree" is said of the root alone (the tree reads it), while MAUI says it of the native container. On Android one
+        // that is not important sends services no event of what it draws (TalkBack could not go to a popup's rows); on Apple a container
+        // that is an element hides the drawn ones.
+        foreach (var property in AutomationInTreeProperties)
+            mapper[property] = (handler, view) =>
+            {
+                if (handler.IsAccessibilityActive)
+                    handler.UpdateContainerInTree(view);
+                else
+                    ViewMapper.GetProperty(property)?.Invoke(handler, view);
+            };
+#endif
 #if IOS || MACCATALYST || WINDOWS
         // The surface shows the root's tooltip as any drawn view's (where no drawn view with its own is under the pointer);
         // on the native container it would cover the drawn views' tooltips.
@@ -165,6 +184,22 @@ public sealed class SkUiViewHandler : ViewHandler<SkUiView, PlatformView>
 #endif
         return mapper;
     }
+
+#if ANDROID || IOS || MACCATALYST
+    /// <summary>Hides the container from services only when the root is hidden with all in it.</summary>
+    private void UpdateContainerInTree(SkUiView view)
+    {
+        if (_container is not { } container)
+            return;
+        var isExcluded = AutomationProperties.GetExcludedWithChildren(view) == true;
+#if ANDROID
+        container.ImportantForAccessibility = isExcluded ? Android.Views.ImportantForAccessibility.NoHideDescendants : Android.Views.ImportantForAccessibility.Auto;
+#else
+        container.IsAccessibilityElement = false;
+        container.AccessibilityElementsHidden = isExcluded;
+#endif
+    }
+#endif
 
     /// <summary>Diagnostics (device tests): the MAUI SkiaSharp view drawing this root, or <c>null</c> with a GPU surface.</summary>
     internal View? MauiSurface => _mauiSurface;
@@ -580,6 +615,10 @@ public sealed class SkUiViewHandler : ViewHandler<SkUiView, PlatformView>
         }
         // The root's own semantics: part of the drawn tree while on, mapped onto the native view while off.
         UpdateValue(nameof(IView.Semantics));
+#if ANDROID || IOS || MACCATALYST
+        foreach (var property in AutomationInTreeProperties)
+            UpdateValue(property);
+#endif
         // Clients cache the container's children: tell them they changed.
 #if ANDROID
         if (container.Accessibility is { } helper)
