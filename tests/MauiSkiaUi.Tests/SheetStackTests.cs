@@ -103,8 +103,7 @@ public class SheetStackTests
 
         Assert.True(root.FocusManager.KeyDown(SkUiKey.Escape) || shown.OnBackPressed());
         Settle(surface, ref time);
-        Assert.True(task.IsCompleted);
-        Assert.Null(await task);
+        Assert.Null(await task.WaitAsync(TimeSpan.FromSeconds(5))); // closed, it completes on another thread
         Assert.Null(shown.Parent); // off the layer once closed
         Assert.Empty(root.SurfaceOverlay.Views);
         Assert.Equal([xamlSheet], root.SurfaceOverlay.Shown);

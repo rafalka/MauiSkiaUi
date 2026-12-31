@@ -963,17 +963,10 @@ public static class LeakScenarios
     /// <summary>An app-level icon resource: it outlives every screen, and the views that use it listen to it weakly.</summary>
     private static readonly SkUiVectorImageSource SharedVectorIcon = new()
     {
-        Source = WriteVectorIcon(),
+        Source = LeakImages.TempFile("vector-icon.svg", static () => System.Text.Encoding.UTF8.GetBytes(VectorIconText)),
         Color = LeakColors.Accent,
         Size = 24
     };
-
-    private static string WriteVectorIcon()
-    {
-        var path = Path.Combine(Path.GetTempPath(), "skui-leak-vector-icon.svg");
-        File.WriteAllText(path, VectorIconText);
-        return path;
-    }
 
     private sealed class VectorIconsRun : LeakScenarioRun
     {
@@ -5617,13 +5610,35 @@ public static class LeakImages
     public static ImageSource Cached(SKColor color) => ImageSource.FromFile(CachedPath(color));
 
     /// <summary>The PNG file <see cref="Cached"/> loads, written on first use.</summary>
-    public static string CachedPath(SKColor color)
+    public static string CachedPath(SKColor color) => TempFile($"{(uint)color:X8}.png", () => Png(color));
+
+    // A folder of this process alone: test runs side by side (net10.0 and net11.0) must not write, or lock, each other's files.
+    private static readonly Lazy<string> TempFolder = new(static () =>
     {
-        var path = Path.Combine(Path.GetTempPath(), $"skiaui-leak-{(uint)color:X8}.png");
-        if (!File.Exists(path))
-            File.WriteAllBytes(path, Png(color));
+        var folder = Directory.CreateTempSubdirectory("skui-leak-").FullName;
+        AppDomain.CurrentDomain.ProcessExit += (_, _) =>
+        {
+            try
+            {
+                Directory.Delete(folder, recursive: true);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // Still read by a load: the system clears the temporary folder.
+            }
+        };
+        return folder;
+    });
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Lazy<string>> TempFiles = new();
+
+    /// <summary>The path of a file named <paramref name="name"/> with <paramref name="content"/>, written once per process, whole before anyone gets its path.</summary>
+    internal static string TempFile(string name, Func<byte[]> content) => TempFiles.GetOrAdd(name, _ => new Lazy<string>(() =>
+    {
+        var path = Path.Combine(TempFolder.Value, name);
+        File.WriteAllBytes(path, content());
         return path;
-    }
+    })).Value;
 
     /// <summary>A looping 1×1 GIF of two frames (red, blue), 100 ms each.</summary>
     public static byte[] AnimatedGif()
