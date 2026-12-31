@@ -86,7 +86,7 @@ executable() {
 }
 
 # Known exceptions, not failures. A block (one logged exception with its stack) matching one of these is skipped.
-#   DevFlow's agent (Debug demo and samples) retrying its broker on localhost:19223 when no broker runs.
+#   DevFlow's agent (Debug demo and samples) retrying its broker on localhost:19223 (or that address by number) when no broker runs.
 #   Cancellations: image loads of views scrolled away or pages left, timers stopped.
 #   MAUI's packaged-app probe (Package.Current) in an unpackaged app.
 #   SkUiColumnsModel.Compose: a Format naming columns not added yet, caught (columns are added one by one).
@@ -94,7 +94,7 @@ summarize() {
     awk -v all="$ALL" '
         function known(block, header) {
             if (header !~ /\[Tour\] first-chance/) return ""
-            if (block ~ /Microsoft\.Maui\.DevFlow|localhost:19223/) return "DevFlow broker"
+            if (block ~ /Microsoft\.Maui\.DevFlow|(localhost|127\.0\.0\.1|\[::1\]):19223/) return "DevFlow broker"
             if (header ~ /(SocketException|WebSocketException): (No connection could be made|Unable to connect)/ && block !~ /MauiSkiaUi/) return "DevFlow broker"
             if (header ~ /(OperationCanceledException|TaskCanceledException)/) return "cancellation"
             if (block ~ /AppInfoUtils\.get_IsPackagedApp/) return "MAUI packaged-app probe"
