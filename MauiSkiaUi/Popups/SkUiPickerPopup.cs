@@ -174,7 +174,7 @@ internal sealed class SkUiPickerPopup : SkUiContentView, ISkUiKeyHandler, ISkUiP
         _list.SelectionChanging += OnListSelectionChanging;
         // A bottom pane's title is in its toolbar.
         _title = title is null || chrome.IsToolbar ? null : SkUiPopupParts.Title(title, style);
-        _footer = SkUiPopupParts.Buttons(chrome, style, title, () => Request, ClearChoice, out _restyleButtons);
+        _footer = SkUiPopupParts.Buttons(_multiple && !closesOnToggle ? chrome.StayingOpen() : chrome, style, title, () => Request, ClearChoice, out _restyleButtons);
         _appHeader = extras.CreateHeader();
         _appFooter = extras.CreateFooter();
         // Several choices: a "Select all" row above the rows (with the app's header, under it).
@@ -209,6 +209,9 @@ internal sealed class SkUiPickerPopup : SkUiContentView, ISkUiKeyHandler, ISkUiP
 
     /// <inheritdoc />
     public SkUiContentView Surface => this;
+
+    /// <inheritdoc />
+    SkUiPopupRequest? ISkUiPickerPopupContent.OpenRequest => Request;
 
     /// <inheritdoc />
     public SkUiPopupRequest CreateRequest(View anchor, View? platformAnchor, in SkUiPopupLayout layout, in SkUiPopupRequestOptions options)

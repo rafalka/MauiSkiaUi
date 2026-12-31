@@ -436,7 +436,8 @@ internal sealed class SkUiSemanticsOwner
     /// The screen reader's escape (VoiceOver's two-finger scrub) from element <paramref name="id"/> (<c>null</c>: the surface or a
     /// native view in it): what shows over the surface without being modal (an autocomplete's list) is closed first, as with the Escape
     /// key (which one, and when none: <see cref="SkUiSurfaceOverlay.Escape"/>); else the element or the nearest ancestor that can be dismissed (<see cref="SkUiSemanticsActions.Dismiss"/>: a pane such as an
-    /// open sheet, or a control of the app's), else the topmost modal pane; returns whether one was.
+    /// open sheet, or a control of the app's), else the topmost modal pane, else the picker's popup the surface shows (<see cref="DismissPopup"/>);
+    /// returns whether one was.
     /// </summary>
     public bool Escape(int? id)
     {
@@ -450,7 +451,31 @@ internal sealed class SkUiSemanticsOwner
         for (var index = panes.Count - 1; index >= 0; index--)
             if (panes[index] is { Pane.IsModal: true } pane && (pane.EnabledActions & SkUiSemanticsActions.Dismiss) != 0)
                 return Perform(pane.Id, SkUiSemanticsActions.Dismiss);
-        return false;
+        return DismissPopup(id is { } inPopup ? tree.Find(inPopup)?.Source : null);
+    }
+
+    /// <summary>Whether the surface is a picker's popup that the user may close without a choice.</summary>
+    public bool CanDismissPopup => PopupAround(null) is not null;
+
+    /// <summary>
+    /// Closes the picker's popup around <paramref name="from"/> (<c>null</c>: the surface itself), as Escape and a tap outside do; returns whether
+    /// there was one.
+    /// </summary>
+    public bool DismissPopup(ISkUiRenderable? from)
+    {
+        if (PopupAround(from) is not { } request)
+            return false;
+        request.Cancel();
+        return true;
+    }
+
+    /// <summary>The open request of the popup around a node: the surface's root, or in what a presenter of the app's draws around it.</summary>
+    private SkUiPopupRequest? PopupAround(ISkUiRenderable? from)
+    {
+        for (var node = from ?? _root; node is not null; node = node.RenderParent)
+            if (node is ISkUiPickerPopupContent popup)
+                return popup.OpenRequest is { IsDismissible: true, CloseRequested.IsCancellationRequested: false } request ? request : null;
+        return null;
     }
 
     /// <summary>

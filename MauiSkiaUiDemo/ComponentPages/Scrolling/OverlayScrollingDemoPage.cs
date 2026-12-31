@@ -7,7 +7,7 @@ namespace MauiSkiaUiDemo;
 /// <list type="bullet">
 /// <item>Clipping — scrolled overlays never cover the header / footer and cannot be touched outside the viewport.</item>
 /// <item>Snapshot while scrolling (<see cref="SkUiMauiContentView.ScrollMode"/>) — overlays are frozen as bitmaps that
-/// move exactly with the drawn content (try a fling, then the "Stall 2s" toolbar item); Live repositions the native
+/// move exactly with the drawn content (try a fling, then "Stall 2s" in the page's menu); Live repositions the native
 /// views instead. "HighlightSnapshots" outlines frozen overlays in red.</item>
 /// <item>A focused Entry stays live; an Entry inside a nested horizontal scroller follows both scrollers.</item>
 /// <item>An Entry in a collapsed expander is hidden; the WebView scrolls its own content first (scroll nesting).</item>

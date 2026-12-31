@@ -184,6 +184,12 @@ public abstract class SkUiPickerPopupContent
             CancelText = options.Chrome.CancelText
         };
 
+    /// <summary>
+    /// Whether the popup may stay open after a choice: with VoiceOver or TalkBack it then has an OK button. An app's content is taken to, as it
+    /// need not close.
+    /// </summary>
+    internal virtual bool StaysOpen => true;
+
     internal void RaiseAccepted() => OnAccepted();
 
     internal void RaiseCleared()
@@ -296,7 +302,7 @@ internal sealed class SkUiCustomPopup : SkUiContentView, ISkUiKeyHandler, ISkUiP
         FlowDirection = setup.RightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
         BackgroundColor = SkUiColors.DefaultBackground;
         var body = content.BuildBody(context);
-        var chrome = setup.Chrome;
+        var chrome = content.StaysOpen ? setup.Chrome.StayingOpen() : setup.Chrome;
         // A bottom pane's title is in its toolbar.
         _title = setup.Title is null || chrome.IsToolbar ? null : SkUiPopupParts.Title(setup.Title, setup.RowStyle);
         _footer = SkUiPopupParts.Buttons(chrome, setup.RowStyle, setup.Title, () => _request, () => _request?.Clear(), out _restyleButtons);
@@ -310,6 +316,9 @@ internal sealed class SkUiCustomPopup : SkUiContentView, ISkUiKeyHandler, ISkUiP
 
     /// <inheritdoc />
     public SkUiContentView Surface => this;
+
+    /// <inheritdoc />
+    SkUiPopupRequest? ISkUiPickerPopupContent.OpenRequest => _request;
 
     /// <inheritdoc />
     public SkUiPopupRequest CreateRequest(View anchor, View? platformAnchor, in SkUiPopupLayout layout, in SkUiPopupRequestOptions options)

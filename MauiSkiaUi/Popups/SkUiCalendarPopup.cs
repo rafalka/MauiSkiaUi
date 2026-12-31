@@ -81,6 +81,9 @@ internal sealed class SkUiCalendarPopup : SkUiContentView, ISkUiKeyHandler, ISkU
     public SkUiContentView Surface => this;
 
     /// <inheritdoc />
+    SkUiPopupRequest? ISkUiPickerPopupContent.OpenRequest => Request;
+
+    /// <inheritdoc />
     public SkUiPopupRequest CreateRequest(View anchor, View? platformAnchor, in SkUiPopupLayout layout, in SkUiPopupRequestOptions options)
     {
         var request = (SkUiDatePopupRequest)_wheels.CreateRequest(anchor, platformAnchor, this, layout, options, _wheels.IndicesOf(_wheels.Value), _apply);

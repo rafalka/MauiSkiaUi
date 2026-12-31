@@ -52,7 +52,7 @@ Several columns of wheels (hours and minutes, an amount and a unit) are a contro
 
 `UpdateMode` (on every picker, `SkUiPickerBase`; MAUI's iOS-only `Picker.UpdateMode`, here on every platform):
 
-- **`Immediately`** (default): a tap on a row chooses it and closes the list; with several choices each toggled row, and on [wheels](SkUiMultiColumnPicker.md) each move, applies at once. Dismissing keeps what was chosen.
+- **`Immediately`** (default): a tap on a row chooses it and closes the list; with several choices each toggled row, and on [wheels](SkUiMultiColumnPicker.md) each move, applies at once. Dismissing keeps what was chosen. While VoiceOver or TalkBack runs, a popup that stays open after a choice (several choices, wheels, a calendar with a time, a picker of your own) has an **OK** button (`AcceptText`), as a screen reader finds nothing else that closes it (1.23): it closes the popup and keeps the choice; wheels with nothing chosen yet choose their middle rows. A popup that opens before the reader starts gets it at its next opening. A bottom pane has its close button always. VoiceOver's two-finger scrub closes every picker's popup, as Escape does.
 - **`WhenFinished`:** what is chosen in the popup is a draft. A tap only highlights a row (one choice), toggles a check box or moves a wheel, and the field and the selection properties stay as they were. **OK** (also Enter; Space on wheels) applies the draft: the selection events follow, then the popup closes (`Closed`). **Cancel**, Escape or a dismissal (the presenter's tap outside, Back) discard it. The OK and Cancel buttons sit below the list or wheels, at the end side (mirrored right to left), Cancel first; they apply from the next opening.
 
 **The buttons' texts** are localizable in two places:

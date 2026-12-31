@@ -468,6 +468,9 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
     /// </summary>
     internal AccessibilityNodeInfoCompat CreateHostNodeForProvider() => CreateHostNode();
 
+    /// <summary>A service closes the picker's popup this surface shows.</summary>
+    internal bool DismissPopup() => _owner?.DismissPopup(null) == true;
+
     private AccessibilityNodeInfoCompat CreateHostNode()
     {
 #pragma warning disable CS0618 // Obtain / OnInitializeAccessibilityNodeInfo: what ExploreByTouchHelper itself does for the host
@@ -493,6 +496,12 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
             AddChild(info, node);
         if (_announcement is not null)
             info.AddChild(_host, AnnouncerId);
+        // A picker's popup: its surface is no element, so the container offers to close it.
+        if (_owner?.CanDismissPopup == true)
+        {
+            info.Dismissable = true;
+            info.AddAction(AccessibilityNodeInfoCompat.ActionDismiss);
+        }
         return info;
     }
 
@@ -1019,6 +1028,7 @@ internal sealed class HostNodeProvider(SkUiAccessibilityHelper helper, Accessibi
     public override bool PerformAction(int virtualViewId, int action, Bundle? arguments) =>
         action switch
         {
+            AccessibilityNodeInfoCompat.ActionDismiss when virtualViewId == ExploreByTouchHelper.HostId => helper.DismissPopup(),
             // An old reader focuses what says it is focusable; the helper would take the focus from the field or view that has it.
             AccessibilityNodeInfoCompat.ActionFocus when helper.IsFocusableForReaderOnly(virtualViewId) => false,
             AccessibilityNodeInfoCompat.ActionClearFocus when virtualViewId == helper.FocusedId => helper.SetKeyboardFocus(virtualViewId, focused: false),
