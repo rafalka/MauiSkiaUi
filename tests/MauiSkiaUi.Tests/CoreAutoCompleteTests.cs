@@ -66,6 +66,20 @@ public sealed class CoreAutoCompleteTests : IDisposable
     }
 
     [Fact]
+    public void AScreenReaderExpandsAndCollapsesTheList()
+    {
+        var (root, field, surface) = Page();
+        using var _ = surface;
+        var owner = new SkUiSemanticsOwner(root);
+        var id = owner.Tree.Find(field)!.Id;
+        Assert.True(owner.SetExpanded(id, true));
+        Assert.NotEmpty(Shown(field));
+        Assert.True(field.IsOpen);
+        Assert.True(owner.SetExpanded(id, false));
+        Assert.False(field.IsOpen);
+    }
+
+    [Fact]
     public void IsOpenIsTrueWhileTheProviderIsAsked()
     {
         var answer = new TaskCompletionSource<IReadOnlyList<object>>();

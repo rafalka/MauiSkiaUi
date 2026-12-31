@@ -40,6 +40,16 @@ internal interface ISkUiAccessibleNode : ISkUiRenderable
     void SetKeyboardFocus(bool focused, bool ringVisible);
 }
 
+/// <summary>
+/// An element that reads as expanded or collapsed (<see cref="SkUiSemanticsInfo.IsExpanded"/>) and whose activation does something else
+/// (an autocomplete's edits its text). Others open and close as they are activated (a combo box).
+/// </summary>
+internal interface ISkUiExpandable
+{
+    /// <summary>A screen reader's expand or collapse; returns whether it was done.</summary>
+    bool SetExpanded(bool expanded);
+}
+
 /// <summary>One element of a surface's semantics tree; positions are in surface (root) DIPs.</summary>
 internal sealed class SkUiSemanticsNode
 {

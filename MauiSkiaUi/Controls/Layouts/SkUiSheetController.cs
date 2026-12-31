@@ -135,6 +135,9 @@ internal sealed class SkUiSheetController : ISkUiBackTarget
     /// <summary>Sheets opened on this thread so far, on both layers: the next one's <see cref="OpenedAt"/>.</summary>
     [ThreadStatic] private static long _openCount;
 
+    /// <summary>The <see cref="OpenedAt"/> of the sheet opened last on this thread (0: none yet).</summary>
+    internal static long LastOpenedAt => _openCount;
+
     private readonly ISkUiSheetOwner _owner;
     private readonly SkUiSheetEngine _engine = new();
     private SheetState _state;

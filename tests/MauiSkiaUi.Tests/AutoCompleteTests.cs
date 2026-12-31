@@ -585,6 +585,148 @@ public sealed class AutoCompleteTests : IDisposable
         Assert.DoesNotContain(Descendants(field.Dropdown.Popup!).OfType<SkUiLabel>(), static label => label.FormattedText is not null);
     }
 
+    /// <summary>A page with a field of its own and a placed sheet with another.</summary>
+    private static (SkUiGrid Root, SkUiAutoComplete OnPage, SkUiAutoComplete InSheet, SkUiSheet Sheet, SkUiTestSurface Surface) PageWithSheet()
+    {
+        var (onPage, inSheet) = (Field(), Field());
+        var sheet = new SkUiSheet { Content = new SkUiVerticalStackLayout { Children = { inSheet } } };
+        var root = new SkUiGrid { Children = { new SkUiVerticalStackLayout { Children = { onPage } }, sheet } };
+        var surface = new SkUiTestSurface(root, 400, 600);
+        surface.Frame();
+        return (root, onPage, inSheet, sheet, surface);
+    }
+
+    private static SkUiView LayerOf(SkUiAutoComplete field) => (SkUiView)field.Dropdown.Popup!.Parent;
+
+    /// <summary>What the overlay shows, back to front, by reference: xUnit compares (and prints) layouts as the collections they are.</summary>
+    private static void AssertShown(SkUiView root, params SkUiView[] expected) =>
+        Assert.True(expected.SequenceEqual(root.SurfaceOverlay.Shown, ReferenceEqualityComparer.Instance),
+            string.Join(", ", root.SurfaceOverlay.Shown.Select(static view => view.GetType().Name)));
+
+    /// <summary>A list opened from code has no focus to lose, so it stays open: the sheet opened after it goes over it.</summary>
+    [Fact]
+    public void ASheetOpenedAfterAListIsDrawnOverIt()
+    {
+        var (root, onPage, inSheet, sheet, surface) = PageWithSheet();
+        using var _ = surface;
+        onPage.IsOpen = true;
+        sheet.IsOpen = true;
+        surface.Frame();
+        Assert.True(onPage.IsOpen);
+        AssertShown(root, LayerOf(onPage), sheet);
+        inSheet.IsOpen = true;
+        AssertShown(root, LayerOf(onPage), sheet, LayerOf(inSheet));
+    }
+
+    /// <summary>The list of a field behind an open modal sheet shows late (a provider's answer, a changed look): not over the sheet.</summary>
+    [Fact]
+    public void AListOpenedBehindAModalSheetStaysBehindIt()
+    {
+        var (root, onPage, _, sheet, surface) = PageWithSheet();
+        using var __ = surface;
+        sheet.IsOpen = true;
+        surface.Frame();
+        onPage.IsOpen = true;
+        AssertShown(root, LayerOf(onPage), sheet);
+        onPage.HighlightsMatch = false; // shows the list again
+        AssertShown(root, LayerOf(onPage), sheet);
+    }
+
+    [Fact]
+    public void AListOpenedBehindSeveralModalSheetsStaysBehindThoseItsFieldIsBehind()
+    {
+        var (root, onPage, inSheet, sheet, surface) = PageWithSheet();
+        using var _ = surface;
+        var upper = new SkUiSheet();
+        root.Children.Add(upper);
+        sheet.IsOpen = true;
+        upper.IsOpen = true;
+        surface.Frame();
+        onPage.IsOpen = true;
+        inSheet.IsOpen = true;
+        AssertShown(root, LayerOf(onPage), sheet, LayerOf(inSheet), upper);
+    }
+
+    [Fact]
+    public void AListOpenedAfterASheetThatIsNotModalIsDrawnOverIt()
+    {
+        var (root, onPage, _, sheet, surface) = PageWithSheet();
+        using var __ = surface;
+        sheet.IsModal = false;
+        sheet.IsOpen = true;
+        surface.Frame();
+        onPage.IsOpen = true;
+        AssertShown(root, sheet, LayerOf(onPage));
+        // Hidden and shown again, the sheet goes back under the list opened after it.
+        sheet.IsVisible = false;
+        surface.Frame();
+        sheet.IsVisible = true;
+        surface.Frame();
+        AssertShown(root, sheet, LayerOf(onPage));
+    }
+
+    [Fact]
+    public void AListOpenedBeforeTheSheetItsFieldIsInStaysOverThatSheet()
+    {
+        var (root, _, inSheet, sheet, surface) = PageWithSheet();
+        using var __ = surface;
+        inSheet.IsOpen = true;
+        sheet.IsOpen = true;
+        surface.Frame();
+        Assert.True(inSheet.IsOpen);
+        AssertShown(root, sheet, LayerOf(inSheet));
+    }
+
+    /// <summary>UI Automation's Expand and Collapse, TalkBack's expand and collapse actions.</summary>
+    [Fact]
+    public void AScreenReaderExpandsAndCollapsesTheList()
+    {
+        var (root, field, surface) = Page();
+        using var _ = surface;
+        var owner = new SkUiSemanticsOwner(root);
+        var id = owner.Tree.Find(field)!.Id;
+        Assert.False(owner.SetExpanded(id, false)); // closed already
+        Assert.True(owner.SetExpanded(id, true));
+        Assert.Equal(Cities, Shown(field)); // at any length, as Down
+        Assert.True(field.IsOpen);
+        Assert.True(field.IsFocused);
+        Assert.False(owner.SetExpanded(id, true)); // open already
+        Assert.True(owner.SetExpanded(id, false));
+        Assert.False(field.IsOpen);
+        Assert.True(field.IsFocused);
+        // The double tap still edits the text: it opens nothing.
+        Assert.True(owner.Perform(id, SkUiSemanticsActions.Activate));
+        Assert.False(field.IsOpen);
+        // Nothing to suggest, or not to be changed: not done.
+        field.Text = "q";
+        Assert.False(owner.SetExpanded(id, true));
+        field.Text = "";
+        field.IsReadOnly = true;
+        Assert.False(owner.SetExpanded(id, true));
+        Assert.False(field.IsOpen);
+    }
+
+    [Fact]
+    public void AScreenReaderExpandsAFieldThatSuggestsInASheet()
+    {
+        var (root, field, surface) = Page(new SkUiAutoComplete { SuggestionsPresentation = SkUiAutoCompletePresentation.Sheet });
+        using var _ = surface;
+        var owner = new SkUiSemanticsOwner(root);
+        Assert.True(owner.SetExpanded(owner.Tree.Find(field)!.Id, true));
+        surface.Frame();
+        Assert.True(field.Sheet.IsShown);
+        Assert.Single(root.SurfaceOverlay.Shown);
+    }
+
+    [Fact]
+    public void WhatDoesNotExpandIsNotExpanded()
+    {
+        var (root, _, surface) = Page();
+        using var __ = surface;
+        var owner = new SkUiSemanticsOwner(root);
+        Assert.False(owner.SetExpanded(owner.Tree.Find((SkUiButton)root.Children[1])!.Id, true));
+    }
+
     [Fact]
     public void ScreenReadersHearTheCountAndTheExpandedState()
     {

@@ -3,7 +3,7 @@ using System.Globalization;
 namespace MauiSkiaUi;
 
 /// <summary>What the shared autocomplete logic (<see cref="SkUiAutoCompleteController"/>) needs from its control, on either layer.</summary>
-internal interface ISkUiAutoCompleteControl : ISkUiAutoCompleteOwner
+internal interface ISkUiAutoCompleteControl : ISkUiAutoCompleteOwner, ISkUiExpandable
 {
     /// <summary>The field's text.</summary>
     string? Text { get; }
@@ -273,6 +273,24 @@ internal sealed class SkUiAutoCompleteController
         _forced = true;
         SetIsOpen(true);
         Model.Query(_control.Text, force: true);
+    }
+
+    /// <summary>
+    /// A screen reader's expand or collapse: the field takes the focus (the list closes as it loses it) and the list opens as with Down,
+    /// or it closes; returns whether it was done (not with nothing to suggest).
+    /// </summary>
+    public bool SetExpanded(bool expanded)
+    {
+        if (!expanded)
+        {
+            Close();
+            return true;
+        }
+        if (!_control.CanOpen)
+            return false;
+        _control.Field.Activate();
+        Open();
+        return _control.IsOpen;
     }
 
     /// <summary>Closes the list and drops a pending answer.</summary>

@@ -23,7 +23,9 @@ public sealed class SegmentIconTests : IDisposable
     {
         SkUiImageCache.ClearMemoryCache();
         SkUiImageCache.MemoryCacheMaxBytes = _memoryBudget;
-        Directory.Delete(_directory, recursive: true);
+        // A test that only checks contexts does not wait for its icon: a load still reading the file keeps it from being deleted on Windows.
+        try { Directory.Delete(_directory, recursive: true); }
+        catch (IOException) { }
     }
 
     private SkUiVectorImageSource Icon(Color color)

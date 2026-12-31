@@ -489,17 +489,9 @@ internal sealed partial class SkUiElementAutomationPeer(SkUiAccessibilityBridge 
     // ExpandCollapse
     public ExpandCollapseState ExpandCollapseState => _expandCollapse = ToExpandCollapseState(Node?.IsExpanded);
 
-    public void Expand()
-    {
-        if (Node?.IsExpanded == false)
-            Perform(SkUiSemanticsActions.Activate);
-    }
+    public void Expand() => bridge.Owner?.SetExpanded(id, true);
 
-    public void Collapse()
-    {
-        if (Node?.IsExpanded == true)
-            Perform(SkUiSemanticsActions.Activate);
-    }
+    public void Collapse() => bridge.Owner?.SetExpanded(id, false);
 
     /// <summary>
     /// Whether the element reads a value text through the (read-only) Value pattern: a combo box's selection, and a slider's own

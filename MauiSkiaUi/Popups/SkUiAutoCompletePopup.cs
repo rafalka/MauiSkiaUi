@@ -90,7 +90,7 @@ internal sealed class SkUiAutoCompleteDropdown(ISkUiAutoCompleteOwner owner)
         Watch(root, anchor, follows: presenter is null);
         if (presenter is null)
         {
-            _layer = new Layer();
+            _layer = new Layer(owner.Node, root);
             _layer.Children.Add(popup);
             root.SurfaceOverlay.Add(_layer);
             _overlay!.Arranged += Place;
@@ -355,8 +355,33 @@ internal sealed class SkUiAutoCompleteDropdown(ISkUiAutoCompleteOwner owner)
     }
 
     /// <summary>The overlay layer's view the list sits in: the whole surface, letting pointers through outside the list.</summary>
-    internal sealed class Layer : SkUiAbsoluteLayout
+    internal sealed class Layer : SkUiAbsoluteLayout, ISkUiAboveSheet
     {
+        private readonly ISkUiRenderable _field;
+        private readonly long _aboveSheet;
+
+        /// <summary>The layer of the list of <paramref name="field"/>, opened now on <paramref name="root"/>.</summary>
+        public Layer(ISkUiRenderable field, SkUiView root)
+        {
+            _field = field;
+            // Over the sheets that are open, but not over a modal one the field is behind (a provider's answer that comes after it opened).
+            _aboveSheet = root.ModalPaneOver(field) is ISkUiSheetPane pane ? pane.SheetController.OpenedAt - 1 : SkUiSheetController.LastOpenedAt;
+        }
+
+        /// <inheritdoc />
+        /// <remarks>Always over the sheets the field is in, also one that opened after the list.</remarks>
+        long ISkUiAboveSheet.AboveSheet
+        {
+            get
+            {
+                var above = _aboveSheet;
+                for (var node = _field.RenderParent; node is not null; node = node.RenderParent)
+                    if (node is ISkUiSheetPane pane)
+                        above = Math.Max(above, pane.SheetController.OpenedAt);
+                return above;
+            }
+        }
+
         internal override bool HitsSelfAt(Point local) => false;
 
         /// <inheritdoc />
