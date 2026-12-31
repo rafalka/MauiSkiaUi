@@ -80,6 +80,34 @@ public sealed class CoreAutoCompleteTests : IDisposable
     }
 
     [Fact]
+    public void ACoreSheetOpenedAgainWhileItClosesStaysUnderTheListOfAFieldInIt()
+    {
+        var (root, onPage, surface) = Page();
+        using var __ = surface;
+        var field = new SkUiCoreAutoComplete().SetItemsSource(Cities);
+        SkUiCoreSheet? sheet = null;
+        _ = SkUiCoreSheet.ShowAsync<string>(onPage, field, shown => sheet = shown);
+        for (var time = 0; time < 1000; time += 16)
+            surface.Frame(time);
+        onPage.IsOpen = true;
+        field.IsOpen = true;
+        Assert.Equal(["Layer", "SkUiCoreSheetHost", "Layer"], Kinds());
+        sheet!.SetIsOpen(false);
+        surface.Frame(1016);
+        sheet.SetIsOpen(true); // caught before it closed
+        surface.Frame(1032);
+        Assert.True(field.IsOpen);
+        Assert.Equal(["Layer", "SkUiCoreSheetHost", "Layer"], Kinds());
+        Assert.True(ReferenceEquals(field.Dropdown.Popup!.Parent, root.SurfaceOverlay.Shown[^1])); // Assert.Same prints layouts without end
+        sheet.SetIsOpen(false);
+        for (var time = 1048; time < 2000; time += 16)
+            surface.Frame(time);
+        _ui.RunPending(); // xUnit waits for what is still posted
+
+        IEnumerable<string> Kinds() => root.SurfaceOverlay.Shown.Select(static view => view.GetType().Name);
+    }
+
+    [Fact]
     public void IsOpenIsTrueWhileTheProviderIsAsked()
     {
         var answer = new TaskCompletionSource<IReadOnlyList<object>>();

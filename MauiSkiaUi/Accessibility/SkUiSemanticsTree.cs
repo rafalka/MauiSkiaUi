@@ -46,7 +46,7 @@ internal interface ISkUiAccessibleNode : ISkUiRenderable
 /// </summary>
 internal interface ISkUiExpandable
 {
-    /// <summary>A screen reader's expand or collapse; returns whether it was done.</summary>
+    /// <summary>A screen reader's expand or collapse; returns whether it was done (not when it is so already).</summary>
     bool SetExpanded(bool expanded);
 }
 

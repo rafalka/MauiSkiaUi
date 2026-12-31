@@ -356,11 +356,11 @@ internal sealed class SkUiSemanticsOwner
     /// </summary>
     public bool SetExpanded(int id, bool expanded)
     {
-        if (Tree.Find(id) is not { IsExpanded: { } isExpanded } node || isExpanded == expanded)
+        if (Tree.Find(id) is not { IsExpanded: { } isExpanded } node)
             return false;
-        return node is { PartIndex: < 0, Source: ISkUiExpandable expandable } && (node.EnabledActions & SkUiSemanticsActions.Activate) != 0
-            ? IsInputLive(node.Source) && expandable.SetExpanded(expanded)
-            : Perform(id, SkUiSemanticsActions.Activate);
+        if (node is { PartIndex: < 0, Source: ISkUiExpandable expandable })
+            return (node.EnabledActions & SkUiSemanticsActions.Activate) != 0 && IsInputLive(node.Source) && expandable.SetExpanded(expanded);
+        return isExpanded != expanded && Perform(id, SkUiSemanticsActions.Activate);
     }
 
     /// <summary>Where the reader was when it last scrolled: its element, the scroller around it and the way it went.</summary>

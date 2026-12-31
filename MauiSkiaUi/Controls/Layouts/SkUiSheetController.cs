@@ -283,6 +283,13 @@ internal sealed class SkUiSheetController : ISkUiBackTarget
             _ = Close(null, hasResult: false);
     }
 
+    /// <summary>The sheet is about to be shown on a surface: one that was set open before that opens now, over the sheets opened meanwhile.</summary>
+    public void OnShowing()
+    {
+        if (_state != SheetState.Closed)
+            OpenedAt = ++_openCount;
+    }
+
     /// <summary>The sheet's <c>IsOpen</c> changed.</summary>
     public void OnIsOpenChanged(bool value)
     {

@@ -53,6 +53,12 @@ internal sealed class SkUiAutoCompleteDropdown(ISkUiAutoCompleteOwner owner)
     /// <summary>Whether the list shows.</summary>
     public bool IsShown => _popup is not null;
 
+    /// <summary>
+    /// The <see cref="SkUiSheetController.OpenedAt"/> of the last sheet open as the list was asked to open: over that one, under those opened later,
+    /// also when the list shows late (a provider's answer) or again (a changed look). The control sets it.
+    /// </summary>
+    public long OpenedAfter { get; set; }
+
     /// <summary>The list while it shows (tests).</summary>
     internal SkUiAutoCompletePopup? Popup => _popup;
 
@@ -90,7 +96,7 @@ internal sealed class SkUiAutoCompleteDropdown(ISkUiAutoCompleteOwner owner)
         Watch(root, anchor, follows: presenter is null);
         if (presenter is null)
         {
-            _layer = new Layer(owner.Node, root);
+            _layer = new Layer(owner.Node, root, OpenedAfter);
             _layer.Children.Add(popup);
             root.SurfaceOverlay.Add(_layer);
             _overlay!.Arranged += Place;
@@ -355,30 +361,25 @@ internal sealed class SkUiAutoCompleteDropdown(ISkUiAutoCompleteOwner owner)
     }
 
     /// <summary>The overlay layer's view the list sits in: the whole surface, letting pointers through outside the list.</summary>
-    internal sealed class Layer : SkUiAbsoluteLayout, ISkUiAboveSheet
+    /// <param name="control">The control (its field) whose list it is.</param>
+    /// <param name="root">The surface it shows on.</param>
+    /// <param name="openedAfter"><see cref="OpenedAfter"/>.</param>
+    internal sealed class Layer(ISkUiRenderable control, SkUiView root, long openedAfter) : SkUiAbsoluteLayout, ISkUiAboveSheet
     {
-        private readonly ISkUiRenderable _field;
-        private readonly long _aboveSheet;
-
-        /// <summary>The layer of the list of <paramref name="field"/>, opened now on <paramref name="root"/>.</summary>
-        public Layer(ISkUiRenderable field, SkUiView root)
-        {
-            _field = field;
-            // Over the sheets that are open, but not over a modal one the field is behind (a provider's answer that comes after it opened).
-            _aboveSheet = root.ModalPaneOver(field) is ISkUiSheetPane pane ? pane.SheetController.OpenedAt - 1 : SkUiSheetController.LastOpenedAt;
-        }
-
         /// <inheritdoc />
-        /// <remarks>Always over the sheets the field is in, also one that opened after the list.</remarks>
+        /// <remarks>
+        /// Always over the open sheets the field is in, also one that opened after the list; never over a modal one opened over those, which
+        /// the field is behind.
+        /// </remarks>
         long ISkUiAboveSheet.AboveSheet
         {
             get
             {
-                var above = _aboveSheet;
-                for (var node = _field.RenderParent; node is not null; node = node.RenderParent)
-                    if (node is ISkUiSheetPane pane)
-                        above = Math.Max(above, pane.SheetController.OpenedAt);
-                return above;
+                var own = 0L;
+                for (var node = control.RenderParent; node is not null; node = node.RenderParent)
+                    if (node is ISkUiSheetPane { SheetController: { IsClosed: false } sheet })
+                        own = Math.Max(own, sheet.OpenedAt);
+                return Math.Min(Math.Max(openedAfter, own), root.FirstModalOpenedAfter(own) - 1);
             }
         }
 

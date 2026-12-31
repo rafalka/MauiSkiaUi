@@ -677,6 +677,167 @@ public sealed class AutoCompleteTests : IDisposable
         AssertShown(root, sheet, LayerOf(inSheet));
     }
 
+    [Fact]
+    public void AnotherSheetInBetweenLeavesAListOverTheSheetItsFieldIsIn()
+    {
+        var (root, _, inSheet, sheet, surface) = PageWithSheet();
+        using var __ = surface;
+        var other = new SkUiSheet();
+        root.Children.Add(other);
+        inSheet.IsOpen = true;
+        other.IsOpen = true;
+        AssertShown(root, LayerOf(inSheet), other); // its own sheet is closed: behind the modal one
+        sheet.IsOpen = true;
+        surface.Frame();
+        AssertShown(root, other, sheet, LayerOf(inSheet));
+    }
+
+    [Fact]
+    public void ASheetOpenedAgainWhileItClosesStaysUnderTheListOfAFieldInIt()
+    {
+        var (root, _, inSheet, sheet, surface) = PageWithSheet();
+        using var __ = surface;
+        sheet.IsOpen = true;
+        for (var time = 0; time < 1000; time += 16)
+            surface.Frame(time);
+        inSheet.IsOpen = true;
+        AssertShown(root, sheet, LayerOf(inSheet));
+        sheet.IsOpen = false;
+        surface.Frame(1016);
+        Assert.True(inSheet.IsOpen);
+        sheet.IsOpen = true; // caught before it closed
+        surface.Frame(1032);
+        Assert.True(inSheet.IsOpen);
+        AssertShown(root, sheet, LayerOf(inSheet));
+    }
+
+    /// <summary>A sheet that is not modal, over a modal one: a field in it is not behind the modal one.</summary>
+    [Fact]
+    public void AListOpensOverTheSheetsOpenedAfterItsOwnThatAreNotModal()
+    {
+        var (root, _, inSheet, sheet, surface) = PageWithSheet();
+        using var __ = surface;
+        var (modal, later) = (new SkUiSheet(), new SkUiSheet { IsModal = false });
+        root.Children.Add(modal);
+        root.Children.Add(later);
+        sheet.IsModal = false;
+        modal.IsOpen = true;
+        sheet.IsOpen = true;
+        later.IsOpen = true;
+        surface.Frame();
+        inSheet.IsOpen = true;
+        AssertShown(root, modal, sheet, later, LayerOf(inSheet));
+    }
+
+    [Fact]
+    public void AModalSheetHiddenWhileAListOpensCoversItWhenItShowsAgain()
+    {
+        var (root, onPage, _, sheet, surface) = PageWithSheet();
+        using var __ = surface;
+        sheet.IsOpen = true;
+        surface.Frame();
+        sheet.IsVisible = false;
+        surface.Frame();
+        onPage.IsOpen = true;
+        sheet.IsVisible = true;
+        surface.Frame();
+        Assert.Same(sheet, root.ModalPane);
+        Assert.True(onPage.IsOpen);
+        AssertShown(root, LayerOf(onPage), sheet);
+    }
+
+    /// <summary>The list's place is from when it opened: not from when its look changed, or a provider answered.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AnOpenListKeepsItsPlaceUnderASheetOpenedLater(bool answersLate)
+    {
+        var (root, onPage, _, sheet, surface) = PageWithSheet();
+        using var __ = surface;
+        var answer = new TaskCompletionSource<IReadOnlyList<object>>();
+        if (answersLate)
+            (onPage.DebounceMilliseconds, onPage.SuggestionsProvider) = (0, (_, _) => answer.Task);
+        sheet.IsModal = false;
+        onPage.IsOpen = true;
+        sheet.IsOpen = true;
+        surface.Frame();
+        if (answersLate)
+        {
+            answer.SetResult(["Bern"]);
+            _ui.RunPending();
+        }
+        else
+            onPage.HighlightsMatch = false; // shows the list again
+        AssertShown(root, LayerOf(onPage), sheet);
+        // Closed and opened again, it is over the sheet.
+        onPage.IsOpen = false;
+        onPage.SuggestionsProvider = null;
+        onPage.IsOpen = true;
+        AssertShown(root, sheet, LayerOf(onPage));
+    }
+
+    /// <summary>The sheet a field is in closed (the list was opened without the focus): the modal sheet below it is over the list again.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AListWhoseSheetClosedGoesUnderTheModalSheetItsFieldIsBehind(bool isModal)
+    {
+        var (root, _, inSheet, sheet, surface) = PageWithSheet();
+        using var __ = surface;
+        var other = new SkUiSheet();
+        root.Children.Add(other);
+        sheet.IsModal = isModal;
+        other.IsOpen = true;
+        sheet.IsOpen = true;
+        var time = 0;
+        for (; time < 1000; time += 16)
+            surface.Frame(time);
+        inSheet.IsOpen = true;
+        AssertShown(root, other, sheet, LayerOf(inSheet));
+        sheet.IsOpen = false;
+        for (; time < 3000; time += 16)
+            surface.Frame(time);
+        Assert.Same(other, root.ModalPane);
+        Assert.True(inSheet.IsOpen);
+        AssertShown(root, LayerOf(inSheet), other);
+    }
+
+    /// <summary>The app moves the focus on from the field: the list, which closes as its field loses the focus, does not open without it.</summary>
+    [Fact]
+    public void ExpandingAFieldThatGivesItsFocusAwayOpensNothing()
+    {
+        var (root, field, surface) = Page();
+        using var _ = surface;
+        var next = Field();
+        root.Children.Add(next);
+        surface.Frame();
+        field.Focused += (_, _) => next.Focus();
+        var owner = new SkUiSemanticsOwner(root);
+        Assert.False(owner.SetExpanded(owner.Tree.Find(field)!.Id, true));
+        Assert.False(field.IsOpen);
+        Assert.True(next.IsFocused);
+    }
+
+    /// <summary>A client that expands and collapses at once: the answer that comes after opens nothing.</summary>
+    [Fact]
+    public void CollapsingWhileAProviderIsAskedCancelsTheList()
+    {
+        var answer = new TaskCompletionSource<IReadOnlyList<object>>();
+        var (root, field, surface) = Page(new SkUiAutoComplete { DebounceMilliseconds = 0, SuggestionsProvider = (_, _) => answer.Task });
+        using var _ = surface;
+        var owner = new SkUiSemanticsOwner(root);
+        var id = owner.Tree.Find(field)!.Id;
+        Assert.True(owner.SetExpanded(id, true));
+        Assert.True(field.IsOpen);
+        Assert.Null(field.Dropdown.Popup); // not answered yet
+        Assert.True(owner.SetExpanded(id, false));
+        Assert.False(field.IsOpen);
+        answer.SetResult(["Bern"]);
+        _ui.RunPending();
+        Assert.Null(field.Dropdown.Popup);
+        Assert.False(field.IsOpen);
+    }
+
     /// <summary>UI Automation's Expand and Collapse, TalkBack's expand and collapse actions.</summary>
     [Fact]
     public void AScreenReaderExpandsAndCollapsesTheList()
