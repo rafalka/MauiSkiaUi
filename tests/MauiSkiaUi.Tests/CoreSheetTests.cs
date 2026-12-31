@@ -186,6 +186,28 @@ public class CoreSheetTests
         Assert.Equal(0, shown.Position, 1);
     }
 
+    /// <summary>A sheet set open before it is shown opens as it is shown: over the sheets opened in between.</summary>
+    [Fact]
+    public void ASheetSetOpenBeforeItIsShownGoesOverTheOnesOpenedMeanwhile()
+    {
+        var root = Page(out _, out var anchor);
+        var placed = new SkUiSheet();
+        root.Children.Add(placed);
+        using var surface = new SkUiTestSurface(root, Width, Height);
+        var time = 0d;
+        surface.Frame(time);
+        var sheet = new SkUiCoreSheet();
+        sheet.SetIsOpen(true);
+        placed.IsOpen = true;
+        Settle(surface, ref time);
+        _ = sheet.ShowAsync<string>(anchor);
+        Settle(surface, ref time);
+        Assert.Equal(["SkUiSheet", "SkUiCoreSheetHost"], root.SurfaceOverlay.Shown.Select(static view => view.GetType().Name));
+        Assert.True(ReferenceEquals(sheet, root.ModalPane));
+        sheet.SetIsOpen(false);
+        Settle(surface, ref time);
+    }
+
     /// <summary>Released on its way to closed, the sheet holds no focus back any more.</summary>
     [Fact]
     public void DraggedAwayItLetsFocusGoToThePage()

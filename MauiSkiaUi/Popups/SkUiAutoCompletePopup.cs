@@ -56,6 +56,12 @@ internal sealed class SkUiAutoCompleteDropdown(ISkUiAutoCompleteOwner owner) : I
     /// <summary>Whether the list shows.</summary>
     public bool IsShown => _popup is not null;
 
+    /// <summary>
+    /// The <see cref="SkUiSheetController.OpenedAt"/> of the last sheet open as the list was asked to open: over that one, under those opened later,
+    /// also when the list shows late (a provider's answer) or again (a changed look). The control sets it.
+    /// </summary>
+    public long OpenedAfter { get; set; }
+
     /// <summary>The list while it shows (tests).</summary>
     internal SkUiAutoCompletePopup? Popup => _popup;
 
@@ -95,7 +101,7 @@ internal sealed class SkUiAutoCompleteDropdown(ISkUiAutoCompleteOwner owner) : I
         Watch(root, anchor, follows: presenter is null);
         if (presenter is null)
         {
-            _layer = new Layer(this);
+            _layer = new Layer(this, root, OpenedAfter);
             _layer.Children.Add(popup);
             root.SurfaceOverlay.Add(_layer);
             _overlay!.Arranged += Place;
@@ -397,7 +403,10 @@ internal sealed class SkUiAutoCompleteDropdown(ISkUiAutoCompleteOwner owner) : I
     }
 
     /// <summary>The overlay layer's view the list sits in: the whole surface, letting pointers through outside the list.</summary>
-    internal sealed class Layer(SkUiAutoCompleteDropdown dropdown) : SkUiAbsoluteLayout, ISkUiControlOverlay
+    /// <param name="dropdown">The list's dropdown.</param>
+    /// <param name="root">The surface it shows on.</param>
+    /// <param name="openedAfter"><see cref="OpenedAfter"/>.</param>
+    internal sealed class Layer(SkUiAutoCompleteDropdown dropdown, SkUiView root, long openedAfter) : SkUiAbsoluteLayout, ISkUiControlOverlay, ISkUiAboveSheet
     {
         /// <inheritdoc />
         ISkUiRenderable ISkUiControlOverlay.Control => dropdown.Field;
@@ -414,6 +423,23 @@ internal sealed class SkUiAutoCompleteDropdown(ISkUiAutoCompleteOwner owner) : I
             if (wasInside && field is ISkUiAccessibleNode accessible)
                 SkUiSemantics.SetSemanticFocus(accessible);
             return true;
+        }
+
+        /// <inheritdoc />
+        /// <remarks>
+        /// Always over the open sheets the field is in, also one that opened after the list; never over a modal one opened over those, which
+        /// the field is behind.
+        /// </remarks>
+        long ISkUiAboveSheet.AboveSheet
+        {
+            get
+            {
+                var own = 0L;
+                for (var node = dropdown.Field.RenderParent; node is not null; node = node.RenderParent)
+                    if (node is ISkUiSheetPane { SheetController: { IsClosed: false } sheet })
+                        own = Math.Max(own, sheet.OpenedAt);
+                return Math.Min(Math.Max(openedAfter, own), root.FirstModalOpenedAfter(own) - 1);
+            }
         }
 
         internal override bool HitsSelfAt(Point local) => false;

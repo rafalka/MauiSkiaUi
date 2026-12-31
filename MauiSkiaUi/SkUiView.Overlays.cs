@@ -124,6 +124,19 @@ public partial class SkUiView
         ModalPaneList is { } panes && panes.IndexOf(pane) is >= 0 and var index && index + 1 < panes.Count ? panes[index + 1] : null;
 
     /// <summary>
+    /// The <see cref="SkUiSheetController.OpenedAt"/> of the first modal sheet of this surface root that opened after <paramref name="openedAt"/>
+    /// (<see cref="long.MaxValue"/>: none).
+    /// </summary>
+    internal long FirstModalOpenedAfter(long openedAt)
+    {
+        if (ModalPaneList is { } panes)
+            foreach (var pane in panes)
+                if (pane is ISkUiSheetPane { SheetController.OpenedAt: var opened } && opened > openedAt)
+                    return opened;
+        return long.MaxValue;
+    }
+
+    /// <summary>
     /// Makes <paramref name="pane"/> this surface root's topmost modal pane (again, when it was one below); the keyboard focus goes straight
     /// to <paramref name="focus"/> in it, when given.
     /// </summary>
@@ -132,7 +145,8 @@ public partial class SkUiView
         var state = _surfaceRoot ??= new SurfaceRootState();
         var panes = state.ModalPanes ??= [];
         panes.Remove(pane);
-        panes.Insert(SkUiSurfaceOverlay.IndexByOpenOrder(panes, pane), pane);
+        panes.Add(pane);
+        SkUiSurfaceOverlay.SortByOpenOrder(panes); // last, unless it was hidden and is shown again under later sheets
         if (focus is not null)
             _focusManager?.Focus(focus);
         OnModalPanesChanged();
@@ -149,6 +163,7 @@ public partial class SkUiView
     {
         // Focus outside the new topmost pane is let go of (it moves in where the pane asks); the tree is built again.
         _focusManager?.OnPanesChanged();
+        OverlayIfAny?.UpdateOrder(); // a control's list is under the modal sheets its control is behind
         SemanticsOwner?.Invalidate();
     }
 }
@@ -171,6 +186,16 @@ internal interface ISkUiControlOverlay
 /// <param name="Leaf">The deepest drawn node it hit; <c>null</c>: none.</param>
 /// <param name="Position">Where, in the surface's coordinates.</param>
 internal readonly record struct SkUiSurfacePress(Rendering.ISkUiRenderable? Leaf, Point Position);
+
+/// <summary>A view on the overlay layer that is no sheet but has its place among them (an autocomplete's list).</summary>
+internal interface ISkUiAboveSheet
+{
+    /// <summary>
+    /// The <see cref="SkUiSheetController.OpenedAt"/> of the sheet it goes right above now: over that one and those before it, under the later
+    /// ones. It may change as sheets open and close (<see cref="SkUiSurfaceOverlay.UpdateOrder"/>).
+    /// </summary>
+    long AboveSheet { get; }
+}
 
 /// <summary>
 /// A surface root's overlay layer (<see cref="SkUiView.SurfaceOverlay"/>): views placed over the whole surface, last opened on top. It
@@ -262,12 +287,15 @@ internal sealed class SkUiSurfaceOverlay : SkUiView
         return false;
     }
 
-    /// <summary>Places <paramref name="view"/> on top of the layer, as its own child.</summary>
+    /// <summary>Places <paramref name="view"/> on top of the layer, as its own child; what is no sheet: under the sheets it does not go above.</summary>
     public void Add(SkUiView view)
     {
         ValidateChild(view);
         _views.Add(view);
         _shown.Add(view);
+        // A sheet is added right before it opens: it takes its place then (UpdateOrder).
+        if (view is ISkUiAboveSheet)
+            SortByOpenOrder(_shown);
         AttachChild(view);
         // The root lists the layer among its drawn children only while it shows views.
         SkiaParent?.InvalidateRender(SkUiRenderDirty.Children);
@@ -292,7 +320,8 @@ internal sealed class SkUiSurfaceOverlay : SkUiView
     public void Hoist(SkUiView sheet)
     {
         var parent = sheet.SkiaParent;
-        _shown.Insert(IndexByOpenOrder(_shown, sheet), sheet); // last, unless it was hidden and is shown again under later sheets
+        _shown.Add(sheet);
+        SortByOpenOrder(_shown); // last, unless it was hidden and is shown again under later sheets, or a field in it has its list open
         HoistedCount++;
         Rendering.SkUiRenderInvalidation.ResetSubtree(sheet);
         parent?.InvalidateRender(SkUiRenderDirty.Children);
@@ -313,27 +342,43 @@ internal sealed class SkUiSurfaceOverlay : SkUiView
     }
 
     /// <summary>
-    /// Where <paramref name="item"/> goes in <paramref name="list"/>, kept in the order sheets opened on either layer
-    /// (<see cref="SkUiSheetController.OpenedAt"/>):
-    /// above every sheet opened before it; what is not a sheet counts as opened last.
+    /// Puts <paramref name="list"/> in the order sheets opened on either layer (<see cref="SkUiSheetController.OpenedAt"/>), a control's list
+    /// between them (<see cref="ISkUiAboveSheet"/>); anything else counts as opened last, and equals keep their order. Returns whether it changed.
     /// </summary>
-    internal static int IndexByOpenOrder<T>(List<T> list, T item) where T : class
+    internal static bool SortByOpenOrder<T>(List<T> list) where T : class
     {
-        var order = OpenOrderOf(item);
-        var index = list.Count;
-        while (index > 0 && OpenOrderOf(list[index - 1]) > order)
-            index--;
-        return index;
+        var changed = false;
+        for (var i = 1; i < list.Count; i++)
+        {
+            var item = list[i];
+            var order = OpenOrderOf(item);
+            var index = i;
+            for (; index > 0 && OpenOrderOf(list[index - 1]) > order; index--)
+                list[index] = list[index - 1];
+            if (index == i)
+                continue;
+            list[index] = item;
+            changed = true;
+        }
+        return changed;
     }
 
-    private static long OpenOrderOf(object item) => item is ISkUiSheetPane pane ? pane.SheetController.OpenedAt : long.MaxValue;
-
-    /// <summary>Moves <paramref name="view"/>, shown here, on top of every other (a sheet opened again while it was closing).</summary>
-    public void BringToFront(SkUiView view)
+    // Doubled: a list has a place of its own between the sheet it goes above and the next one.
+    private static long OpenOrderOf(object item) => item switch
     {
-        if (_shown.Count == 0 || ReferenceEquals(_shown[^1], view) || !_shown.Remove(view))
+        ISkUiSheetPane pane => pane.SheetController.OpenedAt * 2,
+        ISkUiAboveSheet above => above.AboveSheet * 2 + 1,
+        _ => long.MaxValue
+    };
+
+    /// <summary>
+    /// Puts what is shown here back in order: a sheet opened (again while it was closing: on top of every other, under the lists of the fields
+    /// in it), or a modal one came or went.
+    /// </summary>
+    public void UpdateOrder()
+    {
+        if (!SortByOpenOrder(_shown))
             return;
-        _shown.Add(view);
         InvalidateRender(SkUiRenderDirty.Children);
         UpdateCoverage();
     }
@@ -344,6 +389,7 @@ internal sealed class SkUiSurfaceOverlay : SkUiView
         // when it shows the next view (else that view would sync into a node nothing draws).
         if (!HasViews)
             Rendering.SkUiRenderInvalidation.ResetSubtree(this);
+        SortByOpenOrder(_shown); // the list of a field in the sheet that closed
         InvalidateRender(SkUiRenderDirty.Children);
         SkiaParent?.InvalidateRender(SkUiRenderDirty.Children);
         UpdateCoverage();
