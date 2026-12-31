@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using MauiSkiaUi.Core;
 using MauiSkiaUi.Rendering;
 
 namespace MauiSkiaUi;
@@ -13,6 +14,12 @@ internal readonly record struct SkUiSemanticsPosition(int Place, int Count);
 /// radio buttons in more than one of them cannot be counted.
 /// </summary>
 internal interface ISkUiVirtualizedItems : ISkUiRenderable;
+
+/// <summary>What a Core radio group is of (<see cref="SkUiFocusGroupKey.Scope"/>): the radio buttons it was made of.</summary>
+internal interface ISkUiRadioList
+{
+    IReadOnlyList<SkUiCoreRadioButton> Radios { get; }
+}
 
 /// <summary>Radio groups: each radio button's place, and for Android the element around a group.</summary>
 /// <remarks>
@@ -40,7 +47,7 @@ internal sealed partial class SkUiSemanticsTree
     private void PlaceRadioButtons(List<(SkUiSemanticsNode Node, SkUiFocusGroupKey Group)> radios, ISkUiRenderable scope, bool addGroups)
     {
         var counter = new RadioCounter();
-        counter.Count(scope, item: null);
+        counter.Count(scope, item: default);
         foreach (var (node, _) in radios)
             node.Position = counter.PositionOf(node.Source!);
         if (!addGroups)
@@ -80,6 +87,13 @@ internal sealed partial class SkUiSemanticsTree
             element.Children.Add(child);
             element.Bounds = element.Bounds.IsEmpty ? child.Bounds : element.Bounds.Union(child.Bounds);
         }
+        // A page from the other end of a looping carousel: the group is what the scroller has now, listed as the page would be.
+        if (children.TrueForAll(static child => child.IsPastWrap))
+        {
+            element.IsPastWrap = true;
+            foreach (var child in children)
+                child.IsPastWrap = false;
+        }
         parent.Children.RemoveRange(first, children.Count);
         parent.Children.Insert(first, element);
         _byId[id] = element;
@@ -104,12 +118,20 @@ internal sealed partial class SkUiSemanticsTree
         private readonly Dictionary<SkUiFocusGroupKey, Members> _groups = [];
         private readonly Dictionary<ISkUiRenderable, (Members Group, int Place)> _places = new(ReferenceEqualityComparer.Instance);
 
+        /// <summary>An item of virtualized ones (the innermost); default: not in one.</summary>
+        /// <param name="Node">The item.</param>
+        /// <param name="IsOnly">No other item exists now.</param>
+        internal readonly record struct VirtualizedItem(ISkUiRenderable? Node, bool IsOnly);
+
         private sealed class Members(ISkUiRenderable? item)
         {
             /// <summary>The virtualized item all of them are in; <c>null</c>: none is in one.</summary>
             public ISkUiRenderable? Item { get; } = item;
             public int Count;
-            /// <summary>They are in different items (or some in none): items that do not exist now may have more.</summary>
+            /// <summary>
+            /// They are in different items (or some in none), or in the only one that exists while the group is not the item's own: items
+            /// that do not exist now may have more.
+            /// </summary>
             public bool IsUncertain;
         }
 
@@ -119,11 +141,10 @@ internal sealed partial class SkUiSemanticsTree
                 ? new SkUiSemanticsPosition(found.Place, count)
                 : null;
 
-        public void Count(ISkUiRenderable node, ISkUiRenderable? item)
+        public void Count(ISkUiRenderable node, VirtualizedItem item)
         {
             // Hidden as in the tree itself (Builder.Visit), but not by being scrolled or clipped away.
-            var props = GetProps(node);
-            if (props.IsSkipped || (props.Links is not null && props.LinkValues.Opacity <= 0))
+            if (IsHidden(node))
                 return;
             if (node is ISkUiAccessibleNode accessible)
             {
@@ -139,20 +160,49 @@ internal sealed partial class SkUiSemanticsTree
             var start = _children.Count;
             node.GetRenderChildren(_children);
             var end = _children.Count;
+            var areItems = node is ISkUiVirtualizedItems;
+            var isOnly = areItems && CountShown(start, end) == 1;
             for (var index = start; index < end; index++)
             {
                 var child = _children[index];
-                Count(child, node is ISkUiVirtualizedItems ? child : item);
+                Count(child, areItems ? new VirtualizedItem(child, isOnly) : item);
             }
             _children.RemoveRange(start, _children.Count - start);
         }
 
-        private void Add(ISkUiRenderable radio, SkUiFocusGroupKey group, ISkUiRenderable? item)
+        private static bool IsHidden(ISkUiRenderable node)
+        {
+            var props = GetProps(node);
+            return props.IsSkipped || (props.Links is not null && props.LinkValues.Opacity <= 0);
+        }
+
+        private int CountShown(int start, int end)
+        {
+            var count = 0;
+            for (var index = start; index < end; index++)
+                if (!IsHidden(_children[index]))
+                    count++;
+            return count;
+        }
+
+        private void Add(ISkUiRenderable radio, SkUiFocusGroupKey group, VirtualizedItem item)
         {
             if (!_groups.TryGetValue(group, out var members))
-                _groups[group] = members = new Members(item);
-            members.IsUncertain |= !ReferenceEquals(members.Item, item);
+                _groups[group] = members = new Members(item.Node) { IsUncertain = item.IsOnly && !IsOwn(group.Scope, item.Node!) };
+            members.IsUncertain |= !ReferenceEquals(members.Item, item.Node);
             _places[radio] = (members, ++members.Count);
+        }
+
+        /// <summary>Whether a group is the item's own: what it is of is inside, or (a Core group, made of a list) all it has.</summary>
+        private static bool IsOwn(object scope, ISkUiRenderable item) =>
+            scope is ISkUiRadioList list ? list.Radios.All(member => IsUnder(member, item)) : IsUnder(scope as ISkUiRenderable, item);
+
+        private static bool IsUnder(ISkUiRenderable? node, object ancestor)
+        {
+            for (; node is not null; node = node.RenderParent)
+                if (ReferenceEquals(node, ancestor))
+                    return true;
+            return false;
         }
     }
 }

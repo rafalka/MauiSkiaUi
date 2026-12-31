@@ -142,6 +142,73 @@ public class RadioPositionTests
         Assert.Equal("- -", Places(Build(root), radios[0], radios[1]));
     }
 
+    /// <summary>Rows taller than the viewport: with one of them there is nothing to tell a page's group in it from one that goes on.</summary>
+    [Fact]
+    public void InTheOnlyRowThatExistsOnlyAGroupOfItsOwnHasPlaces()
+    {
+        var rows = new List<SkUiRadioButton[]>();
+        var list = new SkUiVirtualScrollView
+        {
+            ItemExtent = 900,
+            ItemFactoryCount = 5,
+            ItemFactory = _ =>
+            {
+                SkUiRadioButton[] row = [Radio(Plan), Radio(Plan), Radio(), Radio()];
+                rows.Add(row);
+                return Stack(row);
+            }
+        };
+        var root = new SkUiContentView { Content = list };
+        var page = new ContentPage { Content = root };
+        SkUiTestHelpers.Arrange(root, 300, 200);
+        Assert.Equal("- - 1/2 2/2", Places(Build(root), Assert.Single(rows)));
+        GC.KeepAlive(page);
+    }
+
+    [Theory]
+    [InlineData(false, "- -")]
+    [InlineData(true, "1/2 2/2")]
+    public void InTheOnlyRowThatExistsACoreGroupHasPlacesIfAllOfItIsThere(bool ofTheRow, string places)
+    {
+        SkUiCoreRadioButton a = CoreRadio(), b = CoreRadio(), elsewhere = CoreRadio();
+        using var group = SkUiCoreRadioButtons.Group(ofTheRow ? [a, b] : [a, b, elsewhere]);
+        var row = new SkUiCoreVerticalStackLayout();
+        row.Add(a);
+        row.Add(b);
+        row.Add(new SkUiCoreBox().SetHeight(900));
+        var list = new SkUiCoreVirtualStackLayout { ItemFactory = index => index == 0 ? row : new SkUiCoreBox().SetHeight(900), ItemFactoryCount = 5, ItemExtent = 960 };
+        var root = new SkUiContentView { Content = new SkUiCoreHost().SetContent(new SkUiCoreScrollView { Content = list }) };
+        SkUiTestHelpers.Arrange(root, 300, 200);
+        Assert.Equal(places, Places(Build(root), a, b));
+    }
+
+    /// <summary>TalkBack is not told of what a looping carousel shows from its other end: with a group element that is the element.</summary>
+    [Fact]
+    public void AGroupElementOnAPageFromTheOtherEndIsPastTheWrap()
+    {
+        var carousel = new SkUiCarouselView
+        {
+            Loop = true, PeekAreaInsets = new Thickness(40, 0), ItemsSource = Enumerable.Range(0, 5).ToList(),
+            ItemTemplate = new DataTemplate(() =>
+            {
+                SkUiRadioButton a = Radio(), b = Radio();
+                a.HorizontalOptions = b.HorizontalOptions = LayoutOptions.Start; // the next page's reach into the inset
+                return Stack(a, b);
+            }),
+            Position = 4
+        };
+        using var surface = new SkUiTestSurface(carousel, 300, 200);
+        surface.Frame(0);
+        var tree = Build(carousel, addRadioGroups: true);
+        var groups = tree.Flatten().Where(static node => node.GroupCount > 0).ToList();
+        var wrapped = Assert.Single(groups, static node => node.IsPastWrap);
+        Assert.True(groups.Count > 1);
+        Assert.All(wrapped.Children, child => Assert.Same(wrapped, child.PastWrap));
+        Assert.All(wrapped.Children, child => Assert.True(child.IsListed(null))); // hidden with their group, not in it
+        Assert.False(wrapped.IsListed(null));
+        Assert.True(wrapped.IsListed(wrapped.Children[0]));
+    }
+
     [Fact]
     public void AChangedPlaceIsReported()
     {

@@ -106,7 +106,7 @@ A radio button reads its place in its group ("2 of 4"), on both layers (`SkUiSem
 No place is read:
 
 - for a radio button that is alone in its group;
-- for a group over several rows of a virtualized list or pages of a carousel (`ISkUiVirtualizedItems`): only those near the viewport exist, so the count would change while scrolling. A group inside one row has places;
+- for a group over several rows of a virtualized list or pages of a carousel (`ISkUiVirtualizedItems`): only those near the viewport exist, so the count would change while scrolling. A group inside one row has places, but while that row is the only one there is, only a group of its own does (without a name, or a Core group of buttons in it): a page's named group may go on in the next row;
 - on Android, for a group that is mixed with another one, inside it or around it: the first keeps its places.
 
 Headless: `RadioPositionTests`.
