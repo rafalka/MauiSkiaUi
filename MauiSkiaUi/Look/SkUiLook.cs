@@ -557,10 +557,10 @@ public partial class SkUiLook
     public virtual Color CheckBoxBorderColor => SkUiColors.Muted;
 
     /// <summary>
-    /// The fill of an unchecked check box, passed to the painter as <see cref="SkUiCheckBoxPaint.Background"/> (default white);
-    /// a disabled check box draws it at half its alpha.
+    /// The fill of an unchecked check box, passed to the painter as <see cref="SkUiCheckBoxPaint.Background"/> (default white, and
+    /// none in a dark color scheme); a disabled check box draws it at half its alpha.
     /// </summary>
-    public virtual Color CheckBoxBackgroundColor => Colors.White;
+    public virtual Color CheckBoxBackgroundColor => SkUiColorScheme.Current.IsDark ? Colors.Transparent : Colors.White;
 
     #endregion
 

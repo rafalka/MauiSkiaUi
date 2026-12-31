@@ -84,7 +84,7 @@ public partial class SkUiCoreTabView : SkUiCoreNode, ISkUiFontElement, ISkUiKeyH
     /// <summary>Whether the strip sits above the panes (<see cref="SkUiTabStripPlacement.Top"/>, default) or below them.</summary>
     public SkUiTabStripPlacement TabStripPlacement { get => _placement; set => SetTabStripPlacement(value); }
 
-    /// <summary>How the headers share the strip: equally (default), or by their content in a strip that scrolls when they do not fit.</summary>
+    /// <summary>How the headers share the strip: equally while each fits its share (default), or by their content in a strip that scrolls when they do not fit.</summary>
     public SkUiSegmentWidthMode TabWidthMode { get => _widthMode; set => SetTabWidthMode(value); }
 
     /// <summary>How the selected tab is marked: an underline (default), a pill behind its header, or none.</summary>

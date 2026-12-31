@@ -133,6 +133,7 @@ public class SkUiLook
     public virtual SkUiSegmentedMetrics SegmentedMetrics => new(36, 2, 0, 12, 8, 18, 6, 0); // height, inset, spacing, padding,
                                                            // corner radius, icon size and gap, check size
     public virtual SkUiSegmentedColors GetSegmentedColors(SkUiColorScheme scheme); // track, selection, text, selected text, border
+    public virtual SKColor SegmentedSelectedTextColor(SKColor selection, SKColor selectedText); // on the app's own SelectionColor (1.23): white or near black
     public virtual float GetSegmentSelection(in SkUiSegmentedPaint paint, int index); // marker overlap, or the fade's progress
     public virtual SKColor GetSegmentTextColor(in SkUiSegmentedPaint paint, int index);  // and GetSegmentLeadingWidth (the check)
     // DefaultSkUiLook.TabStripStyle: HeaderUnderline (default, iOS, Mac), LabelUnderline (Material 3), Filled (Material 2),
@@ -289,7 +290,7 @@ Look methods are the **shared Content/Background chrome implementations**. Contr
 - Property state (`CheckState`, colors, `IsEnabled` alpha) and the transition state they pass to the look.
 - Interaction / commands.
 
-Looks do **not** replace `PaintBackground` / `OnPaintContent` hooks; they are what those hooks call for stock geometry. Looks do **not** own the palette — that is **FR-19**. Where a part has no control property, the look names the scheme color it draws with, as an overridable default that follows the scheme: `CheckBoxBorderColor` and `RadioButtonRingColor` (the scheme's `Muted`) and `CheckBoxBackgroundColor` (white) on `SkUiLook`, which the toggles dim while disabled before calling the painter.
+Looks do **not** replace `PaintBackground` / `OnPaintContent` hooks; they are what those hooks call for stock geometry. Looks do **not** own the palette — that is **FR-19**. Where a part has no control property, the look names the scheme color it draws with, as an overridable default that follows the scheme: `CheckBoxBorderColor` and `RadioButtonRingColor` (the scheme's `Muted`) and `CheckBoxBackgroundColor` (white; transparent in a dark scheme since 1.23) on `SkUiLook`, which the toggles dim while disabled before calling the painter.
 
 ## Built-in looks
 

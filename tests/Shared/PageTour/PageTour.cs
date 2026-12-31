@@ -20,8 +20,26 @@ internal static class PageTour
     [ThreadStatic] private static bool _inLog;
     private static string _page = "startup";
     private static bool _started;
+    private static bool _hooked;
 
-    public static bool Requested { get; } = Environment.GetEnvironmentVariable("SKUI_TOUR") == "1";
+#if ANDROID
+    /// <summary>
+    /// Scripted runs: string extras named <c>SKUI_*</c> become environment variables, e.g.
+    /// <c>adb shell am start -n …/crc….MainActivity -e SKUI_TOUR 1</c> (environment variables cannot be set for an Android app from
+    /// outside). Call it first thing in the main activity's <c>OnCreate</c>, before the shell is created.
+    /// </summary>
+    public static void ReadExtras(Android.Content.Intent? intent)
+    {
+        if (intent?.Extras is { } extras)
+            foreach (var key in extras.KeySet() ?? [])
+                if (key.StartsWith("SKUI_", StringComparison.Ordinal) && extras.GetString(key) is { } value)
+                    Environment.SetEnvironmentVariable(key, value);
+        HookExceptionsIfRequested();
+    }
+#endif
+
+    /// <summary>Read each time: on Android the variable is set when the activity starts, after the app's <c>CreateMauiApp</c>.</summary>
+    public static bool Requested => Environment.GetEnvironmentVariable("SKUI_TOUR") == "1";
 
     /// <summary>One page: <paramref name="Open"/> navigates to it, <paramref name="Close"/> (optional) back.</summary>
     public sealed record Step(string Name, Func<Task> Open, Func<Task>? Close = null);
@@ -29,7 +47,8 @@ internal static class PageTour
     /// <summary>Logs exceptions from now on; call first thing in <c>CreateMauiApp</c>, so startup is covered too.</summary>
     public static void HookExceptionsIfRequested()
     {
-        if (!Requested) return;
+        if (!Requested || _hooked) return;
+        _hooked = true;
         AppDomain.CurrentDomain.FirstChanceException += (_, e) => Log(FirstChance, e.Exception);
         AppDomain.CurrentDomain.UnhandledException += (_, e) => Log("UNHANDLED", e.ExceptionObject as Exception);
         TaskScheduler.UnobservedTaskException += (_, e) =>

@@ -247,6 +247,7 @@ internal sealed partial class SkUiAccessibilityBridge
         element.AccessibilityIdentifier = node.AutomationId;
         var bounds = node.Bounds;
         element.AccessibilityFrameInContainerSpace = new CGRect(bounds.X, bounds.Y, bounds.Width, bounds.Height);
+        element.Lines = node.Lines;
         var traits = UIAccessibilityTrait.None;
         string? value = node.DisplayValue;
         switch (node.Role)
@@ -544,6 +545,24 @@ internal class SkUiAccessibilityElement : UIAccessibilityElement
 
     /// <summary>A text field's error as last applied (announced once when it appears while VoiceOver is on the field).</summary>
     internal string? AnnouncedError { get; set; }
+
+    /// <summary>The boxes of an element over several lines (a wrapped link), in the container's coordinates; <c>null</c>: its frame.</summary>
+    internal IReadOnlyList<Rect>? Lines { get; set; }
+
+    /// <summary>
+    /// What VoiceOver outlines instead of the frame, in screen coordinates: a wrapped link's box on each line, as the frame around them is
+    /// almost the whole label. Asked for each time, as the surface can move on the screen.
+    /// </summary>
+    [Export("accessibilityPath")]
+    public UIBezierPath? AccessibilityOutline()
+    {
+        if (Lines is not { Count: > 1 } lines || AccessibilityContainer is not UIView container)
+            return null;
+        var path = new UIBezierPath();
+        foreach (var line in lines)
+            path.AppendPath(UIBezierPath.FromRect(new CGRect(line.X, line.Y, line.Width, line.Height)));
+        return UIAccessibility.ConvertPathToScreenCoordinates(path, container);
+    }
 
     /// <summary>The bridge, while the surface is there.</summary>
     internal SkUiAccessibilityBridge? Bridge => _bridge.TryGetTarget(out var bridge) ? bridge : null;

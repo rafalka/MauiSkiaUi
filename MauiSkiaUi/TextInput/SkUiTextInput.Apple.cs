@@ -497,6 +497,32 @@ internal sealed class SkUiTextInputView : UIView, IUITextInput
     [Export("isSingleLineDocument")]
     public bool IsSingleLineDocument => Client is { Options.IsMultiline: false };
 
+#if MACCATALYST
+    private static readonly Selector EscapeAction = new("skuiEscape:");
+    private UIKeyCommand[]? _keyCommands;
+
+    /// <summary>
+    /// Escape, ahead of UIKit's text input, which gives up first responder on it whatever the drawn tree does with the key: closing an
+    /// autocomplete's list or reverting a number would take the focus from the field too. With the command UIKit hands the press to
+    /// <see cref="PressesBegan"/> first, and runs the command only for a press nothing used.
+    /// </summary>
+    public override UIKeyCommand[] KeyCommands
+    {
+        get
+        {
+            if (_keyCommands is not null)
+                return _keyCommands;
+            var escape = UIKeyCommand.Create(UIKeyCommand.Escape, 0, EscapeAction);
+            escape.WantsPriorityOverSystemBehavior = true;
+            return _keyCommands = [escape];
+        }
+    }
+
+    /// <summary>An Escape nothing used leaves the field, as in UIKit's own fields.</summary>
+    [Export("skuiEscape:")]
+    private void OnEscape(NSObject sender) => ResignFirstResponder();
+#endif
+
     /// <summary>Set while the container hands first responder to this view (its own resignation is not a focus loss).</summary>
     internal bool Becoming { get; set; }
 
@@ -592,6 +618,10 @@ internal sealed class SkUiTextInputView : UIView, IUITextInput
     // The edit menu's actions (the system menu, the Mac's Edit menu): the field's.
     public override bool CanPerform(Selector action, NSObject? withSender)
     {
+#if MACCATALYST
+        if (action.Handle == EscapeAction.Handle)
+            return Client is { Editor.HasComposition: false }; // else it is the input method's
+#endif
         if (Client is { } client && EditAction(action) is { } edit)
             return client.CanPerformEditAction(edit);
         return base.CanPerform(action, withSender);

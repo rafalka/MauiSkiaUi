@@ -727,7 +727,9 @@ public partial class DefaultSkUiLook : SkUiLook
         var visual = box.Visual;
         var on = 1 - visual.Weight(SkUiCheckState.Unchecked);
         var bounds = new SKRect(0, 0, size, size);
-        DrawRoundedBox(canvas, bounds, GetCheckBoxCornerRadius(size), Mix(box.Background, box.Color, on), Mix(box.Border, box.Color, on), CheckBoxBorderWidth);
+        // No fill fades in as the check color itself, not from what color the transparent one has.
+        var background = box.Background.Alpha == 0 ? box.Color.WithAlpha(0) : box.Background;
+        DrawRoundedBox(canvas, bounds, GetCheckBoxCornerRadius(size), Mix(background, box.Color, on), Mix(box.Border, box.Color, on), CheckBoxBorderWidth);
         var check = visual.Weight(SkUiCheckState.Checked);
         var dash = visual.Weight(SkUiCheckState.Indeterminate);
         if (check <= 0 && dash <= 0) return;

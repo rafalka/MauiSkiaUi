@@ -35,7 +35,7 @@ internal interface ISkUiAutoCompleteOwner
 /// An autocomplete's list of suggestions: drawn as a non-modal dropdown on the field's surface overlay (the field keeps keyboard
 /// focus), placed under the field or above it and kept above the soft keyboard, following the field as scrollers around it scroll;
 /// or, with the control's own presenter, handed to it as an anchored <see cref="SkUiPopupRequest"/>. It closes on a press outside the
-/// list and the field (which goes on to its target) and when the window resizes; the control closes it on everything else.
+/// list and the field, on any surface of the window (which goes on to its target) and when the window resizes; the control closes it on everything else.
 /// </summary>
 internal sealed class SkUiAutoCompleteDropdown(ISkUiAutoCompleteOwner owner)
 {
@@ -260,7 +260,7 @@ internal sealed class SkUiAutoCompleteDropdown(ISkUiAutoCompleteOwner owner)
                     _nativeScrollers.Add(scrollView);
                 }
         _overlay = root.SurfaceOverlay;
-        _overlay.SurfacePressed += OnSurfacePressed;
+        SkUiSurfaceOverlay.SurfacePressed += OnSurfacePressed;
         if (follows && root.FocusManagerIfCreated is { } focus)
         {
             _focus = focus;
@@ -285,24 +285,52 @@ internal sealed class SkUiAutoCompleteDropdown(ISkUiAutoCompleteOwner owner)
         foreach (var scrollView in _nativeScrollers)
             scrollView.Scrolled -= OnNativeScrolled;
         _nativeScrollers.Clear();
+        SkUiSurfaceOverlay.SurfacePressed -= OnSurfacePressed;
         if (_overlay is not null)
-        {
-            _overlay.SurfacePressed -= OnSurfacePressed;
             _overlay.Arranged -= Place;
-        }
         if (_focus is not null)
             _focus.KeyboardTopChanged -= Place;
         _focus = null;
         _windowListener?.Listen(null);
     }
 
-    /// <summary>A press on the surface: outside the list and the field, the list closes (the press goes on to what it hit).</summary>
-    private void OnSurfacePressed(ISkUiRenderable? leaf)
+    /// <summary>
+    /// A press on a surface of the window, the field's or another: outside the list and the field, the list closes (the press goes on to
+    /// what it hit).
+    /// </summary>
+    private void OnSurfacePressed(object? sender, SkUiSurfacePress press)
     {
-        for (var current = leaf; current is not null; current = current.RenderParent)
-            if (ReferenceEquals(current, _popup) || ReferenceEquals(current, owner.Node))
+        if (sender is not SkUiView pressed || _root is not { } root)
+            return;
+        if (IsInside(press.Leaf))
+            return;
+        if (!ReferenceEquals(pressed, root))
+        {
+            if (!ReferenceEquals(pressed.Window, root.Window))
                 return;
+            // A surface in a native view that the list or the field hosts.
+            for (var around = pressed.Parent; around is not null; around = around.Parent)
+                if (IsInside(around as ISkUiRenderable))
+                    return;
+            // A surface around the field's (which a native view hosted there holds) can see a press on it too, as one on what holds it.
+            for (var around = root.Parent; around is not null; around = around.Parent)
+                if (around is SkUiMauiContentView host && ReferenceEquals(SkUiDiagnostics.GetSurfaceRoot(host), pressed))
+                {
+                    if (SkUiDiagnostics.GetRootBounds(host) is { } bounds && bounds.Contains(press.Position))
+                        return;
+                    break;
+                }
+        }
         Dismiss();
+    }
+
+    /// <summary>Whether <paramref name="node"/> is the list, the field or something drawn in them.</summary>
+    private bool IsInside(ISkUiRenderable? node)
+    {
+        for (var current = node; current is not null; current = current.RenderParent)
+            if (ReferenceEquals(current, _popup) || ReferenceEquals(current, owner.Node))
+                return true;
+        return false;
     }
 
     private void OnNativeScrolled(object? sender, ScrolledEventArgs args) => Dismiss();

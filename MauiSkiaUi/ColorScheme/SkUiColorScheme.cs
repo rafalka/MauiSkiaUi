@@ -136,6 +136,9 @@ public partial class SkUiColorScheme
         set => SetToken(ref _defaultBackground, value);
     }
 
+    /// <summary>Whether the scheme is a dark one: its <see cref="DefaultBackground"/> is darker than middle gray.</summary>
+    internal bool IsDark => DefaultBackground.GetLuminosity() < 0.5f;
+
     /// <summary>Default text and icon foreground.</summary>
     public virtual Color DefaultForeground
     {

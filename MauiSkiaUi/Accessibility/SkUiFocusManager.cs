@@ -188,6 +188,15 @@ internal sealed class SkUiFocusManager(SkUiView root)
     public Action? ReleaseNativeFocus { get; set; }
 
     /// <summary>
+    /// Set by the platform handler where a press gives a surface no keyboard focus (the Mac): the surface gets the window's keys without a
+    /// focused node, unless something else in the window has them; returns whether it does (<see cref="OnPanesChanged"/>).
+    /// </summary>
+    public Func<bool>? RequestNativeKeys { get; set; }
+
+    // The surface has the keys for a modal pane only: given up as the pane goes, unless a node took the focus meanwhile.
+    private bool _hasKeysForPane;
+
+    /// <summary>
     /// Set by the platform handler: native scrollers around the surface show this rectangle of it (surface DIPs: the newly
     /// focused node, where drawn scrollers move it), as they do for a focused native control.
     /// </summary>
@@ -372,6 +381,8 @@ internal sealed class SkUiFocusManager(SkUiView root)
         TextInput = null;
         RequestNativeFocus = null;
         ReleaseNativeFocus = null;
+        RequestNativeKeys = null;
+        _hasKeysForPane = false;
         RequestNativeReveal = null;
         _hasNativeFocus = true;
     }
@@ -835,6 +846,30 @@ internal sealed class SkUiFocusManager(SkUiView root)
         if (_focused is { } focused && !CanFocus(focused))
             SetFocused(null, ring: false);
     }
+
+    /// <summary>
+    /// The surface's modal panes changed: focus outside the topmost is let go of, and Escape must reach a sheet opened with the mouse, when
+    /// nothing has the focus. The surface then takes the keys alone: no node is focused and no ring shows, as after any press.
+    /// </summary>
+    public void OnPanesChanged()
+    {
+        Validate();
+        if (HasPane)
+        {
+            // Asked whatever _hasNativeFocus says: a field that had the focus on the page has given its input view up without a report.
+            if (_focused is null && RequestNativeKeys?.Invoke() == true)
+                _hasKeysForPane = true;
+        }
+        else if (_hasKeysForPane)
+        {
+            _hasKeysForPane = false;
+            if (_focused is null)
+                ReleaseNativeFocus?.Invoke();
+        }
+    }
+
+    /// <summary>Whether a modal pane (an open modal sheet) holds the keyboard focus: it takes keys, such as Escape, also with nothing focused.</summary>
+    public bool HasPane => root.FocusPane is not null;
 
     /// <summary>The drawn tree changed (a subtree detached, a node hidden or disabled): every surface of this UI thread re-checks its focused node.</summary>
     internal static void ValidateAll()

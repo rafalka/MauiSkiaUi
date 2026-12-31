@@ -2083,9 +2083,23 @@ internal sealed partial class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTe
     // The word a long press selected: a drag after it extends the selection by words from it.
     private (int Start, int End) _pressedWord;
 
-    /// <summary>A finger moving after a long press: the selection grows by words from the pressed word, as native fields.</summary>
+    /// <summary>
+    /// Whether press and hold places the caret and moves it with the finger, as native fields on iOS, instead of selecting the word under
+    /// it, as they do elsewhere. A read-only field, which has no caret to place, selects the word either way.
+    /// </summary>
+    internal bool LongPressMovesCaret { get; set; } = OperatingSystem.IsIOS();
+
+    /// <summary>
+    /// A finger moving after a long press: the caret follows it (<see cref="LongPressMovesCaret"/>), or the selection grows by words from
+    /// the pressed word, as in the platform's native fields.
+    /// </summary>
     internal void TouchDragged(Point local)
     {
+        if (_draggedHandle == CaretHandle)
+        {
+            DragHandle(local);
+            return;
+        }
         var (start, end) = SkUiTextBoundaries.WordAt(Editor.Text, CharacterAt(local));
         SelectByTouch(() =>
         {
@@ -2097,24 +2111,42 @@ internal sealed partial class SkUiTextFieldModel : ISkUiTextInputClient, ISkUiTe
         ShowMagnifier();
     }
 
-    /// <summary>A long press (touch): selects the word under it.</summary>
+    /// <summary>A long press (touch): places the caret under it (<see cref="LongPressMovesCaret"/>), or selects the word there.</summary>
     internal void LongPressed(Point local)
     {
+        if (LongPressMovesCaret && !Editor.IsReadOnly)
+        {
+            var (index, upstream) = CaretBeforeFocus(local) ?? CaretAt(local);
+            Focus();
+            HideEditMenu();
+            Editor.Select(index, index, upstream);
+            // From here a drag of the caret, right under the finger.
+            _draggedHandle = CaretHandle;
+            _dragOffset = Point.Zero;
+            ShowMagnifier();
+            return;
+        }
         Focus();
         SelectByTouch(() => SelectUnitAt(local, 2));
         _pressedWord = (Editor.SelectionStart, Editor.SelectionEnd);
         ShowMagnifier();
     }
 
-    /// <summary>The finger lifted after a long press: the edit menu opens at the selection.</summary>
+    /// <summary>The finger lifted after a long press: the edit menu opens at the selection or the caret.</summary>
     internal void LongPressEnded()
     {
-        HideMagnifier();
+        CancelLongPress();
         ShowEditMenuAtSelection();
     }
 
-    /// <summary>A long press was cancelled (the system took the touch): the magnifier goes, the selection stays, no menu.</summary>
-    internal void CancelLongPress() => HideMagnifier();
+    /// <summary>A long press was cancelled (the system took the touch): the magnifier goes, the selection or caret stays, no menu.</summary>
+    internal void CancelLongPress()
+    {
+        if (_draggedHandle == CaretHandle)
+            EndHandleDrag(moved: true);
+        else
+            HideMagnifier();
+    }
 
     private void SelectUnitAt(Point local, int unit)
     {
@@ -2708,7 +2740,7 @@ internal sealed class SkUiCaretDrawable(SKRect rect, SKRect clip, SKColor color)
 /// A text field's pointer input. A mouse or pen press claims the gesture at once: it focuses and places the caret (a double
 /// click selects a word, a triple click a paragraph) and dragging selects. A touch competes like a tap, so a drag scrolls the
 /// field's scroller: a tap focuses (showing the keyboard) and places the caret, a double tap selects a word, a long press
-/// selects the word under it.
+/// selects the word under it, or on iOS places the caret there and moves it with the finger.
 /// </summary>
 internal sealed class SkUiTextFieldGestures(SkUiTextFieldModel model) : SkUiGestureRecognizer
 {
@@ -2829,7 +2861,7 @@ internal sealed class SkUiTextFieldGestures(SkUiTextFieldModel model) : SkUiGest
         }
         if (_longPressed)
         {
-            // After a long press, the finger moves the caret (the loupe's drag).
+            // After a long press, the finger moves the caret or the end of the selection (the loupe's drag).
             model.TouchDragged(pointer.GetPosition(owner));
             return;
         }

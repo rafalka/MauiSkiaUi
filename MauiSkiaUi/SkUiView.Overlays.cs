@@ -148,10 +148,15 @@ public partial class SkUiView
     private void OnModalPanesChanged()
     {
         // Focus outside the new topmost pane is let go of (it moves in where the pane asks); the tree is built again.
-        _focusManager?.Validate();
+        _focusManager?.OnPanesChanged();
         SemanticsOwner?.Invalidate();
     }
 }
+
+/// <summary>A press on a surface (<see cref="SkUiSurfaceOverlay.SurfacePressed"/>).</summary>
+/// <param name="Leaf">The deepest drawn node it hit; <c>null</c>: none.</param>
+/// <param name="Position">Where, in the surface's coordinates.</param>
+internal readonly record struct SkUiSurfacePress(Rendering.ISkUiRenderable? Leaf, Point Position);
 
 /// <summary>
 /// A surface root's overlay layer (<see cref="SkUiView.SurfaceOverlay"/>): views placed over the whole surface, last opened on top. It
@@ -177,14 +182,23 @@ internal sealed class SkUiSurfaceOverlay : SkUiView
     /// <summary>What the layer shows, back to front: its own views and the sheets drawn here, in the order they were opened.</summary>
     public IReadOnlyList<SkUiView> Shown => _shown;
 
-    /// <summary>
-    /// Raised on each press on the surface, with the deepest drawn node it hit (<c>null</c>: nothing), before any gesture sees it: a
-    /// view shown here that is not modal (an autocomplete's list) closes on a press outside it and the view it belongs to.
-    /// </summary>
-    public event Action<Rendering.ISkUiRenderable?>? SurfacePressed;
+    // Per UI thread, made with the first listener: a press on a surface costs nothing before that.
+    [ThreadStatic] private static SkUiWeakEvent<SkUiSurfacePress>? _surfacePressed;
 
-    /// <summary>A press on the surface hit <paramref name="leaf"/> (the pointer router).</summary>
-    internal void OnSurfacePressed(Rendering.ISkUiRenderable? leaf) => SurfacePressed?.Invoke(leaf);
+    /// <summary>
+    /// Raised on each press on any surface of this UI thread (the sender: its root), before any gesture sees it: a view shown over a
+    /// surface that is not modal (an autocomplete's list) closes on a press outside it and the view it belongs to, also one on another
+    /// surface of the page. Its listeners are held weakly.
+    /// </summary>
+    public static event EventHandler<SkUiSurfacePress>? SurfacePressed
+    {
+        add => (_surfacePressed ??= new SkUiWeakEvent<SkUiSurfacePress>()).Add(value);
+        remove => _surfacePressed?.Remove(value);
+    }
+
+    /// <summary>A press on the surface <paramref name="root"/> hit <paramref name="leaf"/> (the pointer router).</summary>
+    internal static void OnSurfacePressed(SkUiView root, Rendering.ISkUiRenderable? leaf, Point position) =>
+        _surfacePressed?.Raise(root, new SkUiSurfacePress(leaf, position));
 
     /// <summary>
     /// Raised after the root laid out its content and this layer (an autocomplete's list re-places itself by its field, which a layout

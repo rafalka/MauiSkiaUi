@@ -383,7 +383,10 @@ internal sealed class SkUiSegmentedModel
             Track = ToSk(TrackColor ?? colors.Track),
             SelectionColor = ToSk(SelectionColor ?? colors.Selection),
             Text = ToSk(TextColor ?? colors.Text),
-            SelectedText = ToSk(SelectedTextColor ?? colors.SelectedText),
+            // The look's text color was chosen for the look's selection: on the app's own, the look says what reads.
+            SelectedText = SelectedTextColor is null && SelectionColor is { } own
+                ? look.SegmentedSelectedTextColor(ToSk(own), ToSk(colors.SelectedText))
+                : ToSk(SelectedTextColor ?? colors.SelectedText),
             Border = ToSk(colors.Border),
             Accent = ToSk(SkUiColors.Accent),
             CornerRadius = (float)(CornerRadius >= 0 ? CornerRadius : metrics.CornerRadius),

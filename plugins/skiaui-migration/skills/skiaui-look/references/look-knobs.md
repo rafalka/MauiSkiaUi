@@ -45,7 +45,7 @@ Override these in a `DefaultSkUiLook` subclass (or a stock platform look's). Siz
 | `CheckBoxInset` | Space around the box inside the control [0 / 0 / 7 / 7 / 6] |
 | `GetCheckBoxCornerRadius(size)`, `CheckBoxBorderWidth` | Box shape; half the size draws a circle (iOS) |
 | `CheckMarkStrokeFraction`, `CheckMarkScale` | The check mark's width (fraction of the box) and size [0.12, 1 / … / Windows: 0.065, 0.8] |
-| `CheckBoxBorderColor`, `CheckBoxBackgroundColor` (base) | The unchecked box's outline and fill; dimmed while disabled [the scheme's `Muted`, white] |
+| `CheckBoxBorderColor`, `CheckBoxBackgroundColor` (base) | The unchecked box's outline and fill; dimmed while disabled [the scheme's `Muted`; white, transparent in a dark scheme since 1.23] |
 | `DefaultRadioButtonSize` (base) | The circle's slot [21 / 21 / 32 / 32 / 20] |
 | `RadioButtonInset` | Space around the ring inside the slot [0 / 0 / 6 / 6 / 0] |
 | `RadioButtonStyle` | `Dot` (a dot of the ring's color) or `Filled` (Fluent: the ring fills around a white dot) |
@@ -102,6 +102,7 @@ Nothing native to match in MAUI (iOS's `UISegmentedControl` and the platforms' o
 | `TabStripStyle` | `HeaderUnderline` (default), `LabelUnderline`, `Filled`, `ShortBar` [HeaderUnderline / HeaderUnderline / Filled / LabelUnderline / ShortBar] |
 | `TabStripMetrics` (base) | Height, height with icons, header padding, indicator thickness, icon size and spacing, icon above the text [44, 56 / 32, 48 / 48, 72 / 48, 64 / 40, 52] |
 | `GetSegmentedColors`, `GetTabStripColors`, `GetTabIndicatorBounds` (base) | Colors from the scheme; where the indicator sits under a header |
+| `SegmentedSelectedTextColor` (base, 1.23) | The selected segment's text on the app's own `SelectionColor` without a `SelectedTextColor` [white or near black] |
 
 ## Scrolling, focus, popups and motion
 

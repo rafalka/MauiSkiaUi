@@ -287,4 +287,31 @@ public sealed class FontScalingTests : IDisposable
         foreach (var size in sizes)
             Assert.Equal(size * 2, SkUiFontScaling.ScaleFontSize(size));
     }
+
+    [Fact]
+    public void ATabHeaderGrowsWithItsBadge()
+    {
+        // The badge grows from the header's end over the text: at a large text size it covered it (1.22 device pass).
+        static double Width(string? badge, double factor)
+        {
+            SkUiFontScaling.Factor = factor;
+            var tabs = new SkUiTabView { FontFamily = SkUiTestHelpers.BundledFontFamily, FontSize = 14, TabWidthMode = SkUiSegmentWidthMode.Content };
+            tabs.AddTab(new SkUiTabItem("Media", new SkUiBox()) { BadgeText = badge });
+            tabs.AddTab(new SkUiTabItem("Posts", new SkUiBox()));
+            using var surface = new SkUiTestSurface(tabs, 100, 300); // too narrow: each header keeps its content width
+            surface.Frame(0);
+            return tabs.HeaderBounds(0).Width;
+        }
+
+        static double Badge(double factor)
+        {
+            SkUiFontScaling.Factor = factor;
+            return new SkUiBadgeState { Text = "12" }.Measure(SkUiLook.Current).Width;
+        }
+
+        Assert.Equal(Width(null, 1), Width("12", 1));
+        Assert.Equal(Width(null, 2.5), Width("", 2.5)); // a dot does not grow
+        Assert.True(Badge(2.5) > Badge(1));
+        Assert.Equal(Width(null, 2.5) + 2 * (Badge(2.5) - Badge(1)), Width("12", 2.5), 3);
+    }
 }

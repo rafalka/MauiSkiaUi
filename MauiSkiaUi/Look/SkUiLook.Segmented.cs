@@ -26,6 +26,14 @@ public partial class SkUiLook
         return new SkUiSegmentedColors(scheme.TrackOff, scheme.Accent, scheme.DefaultForeground, Colors.White, scheme.Muted);
     }
 
+    /// <summary>
+    /// The color of the selected segment's text, icon and check when the app sets a <c>SelectionColor</c> but no <c>SelectedTextColor</c>
+    /// (1.23). <paramref name="selection"/> is the app's color, <paramref name="selectedText"/> the look's own
+    /// (<see cref="SkUiSegmentedColors.SelectedText"/>), which was chosen for the look's selection. Default: white or near black, whichever
+    /// reads on the app's color.
+    /// </summary>
+    public virtual SKColor SegmentedSelectedTextColor(SKColor selection, SKColor selectedText) => CalendarContrast(selection);
+
     /// <summary>Optional segmented control painter; when set, replaces <see cref="DrawSegmentedCore"/>.</summary>
     public Action<SKCanvas, SkUiSegmentedPaint>? SegmentedPainter { get; set; }
 

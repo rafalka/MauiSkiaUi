@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using SkiaSharp;
 using Xunit;
 
 namespace MauiSkiaUi.Tests;
@@ -152,6 +153,51 @@ public class CollectionViewReorderTests
             Assert.Equal(1, Host(list, index).Opacity);
             Assert.Same(rows[index], ((BindableObject)list.GetRealizedView(index)!).BindingContext);
         }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ALiftedItemShowsItsSidesPastTheListWhileTheOtherItemsStayClipped(bool listClips)
+    {
+        // A full-width item lost its sides and shadow as it lifted (1.22 device pass).
+        var list = List(Rows(20));
+        list.ItemTemplate = new DataTemplate(() => new RowView { Color = Colors.Red });
+        list.ClipToBounds = listClips;
+        list.Margin = new Thickness(40);
+        using var surface = new SkUiTestSurface(new SkUiContentView { Content = list, Background = Colors.White, Look = new LiftLook() }, 300, 300);
+        surface.Frame(0);
+        Assert.Equal(SKColors.White, surface.Bitmap.GetPixel(37, 95));
+
+        var from = new Point(150, 65);
+        var to = new Point(150, 95);
+        var id = MouseDrag(surface.Root, from, to, release: false);
+        for (var ms = 700d; ms < 1700; ms += 16)
+            surface.Frame(ms);
+
+        // 220 wide at 1.1: 11 past each side.
+        Assert.Equal(SKColors.Red, surface.Bitmap.GetPixel(32, 95));
+        Assert.Equal(SKColors.Red, surface.Bitmap.GetPixel(267, 95));
+        Assert.Equal(SKColors.White, surface.Bitmap.GetPixel(27, 95));
+        // The rows scrolled out below stay clipped: by the list, or by its scroller.
+        Assert.Equal(SKColors.White, surface.Bitmap.GetPixel(150, 265));
+
+        Release(surface.Root, id, to, SkUiPointerDevice.Mouse);
+        for (var ms = 2000d; ms < 3500; ms += 16)
+        {
+            surface.Root.AnimationClock.Tick(TimeSpan.FromMilliseconds(ms));
+            surface.Frame(ms);
+        }
+        Assert.Null(list.ReorderProxy);
+        Assert.Equal(SKColors.White, surface.Bitmap.GetPixel(32, 95));
+    }
+
+    /// <summary>Lifts at once to a scale that shows clearly, without a shadow.</summary>
+    private sealed class LiftLook : DefaultSkUiLook
+    {
+        public override double ReorderLiftScale => 1.1;
+
+        public override Shadow? GetReorderLiftShadow() => null;
     }
 
     [Fact]
