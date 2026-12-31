@@ -41,6 +41,27 @@ public class ComponentDemoTests
     }
 
     [Fact]
+    public void PageMenuItemsHaveNoIconSource()
+    {
+        // iOS Shell loads the icon of every item in the "three dots" menu while it builds the toolbar, and an image source
+        // without a file crashes there: new ToolbarItem(text, null, ...) creates one, as null is converted from a string.
+        var page = new ButtonDemoPage();
+        Assert.Equal(["Reset", "Check properties", "Stall 2s"], page.ToolbarItems.Select(item => item.Text));
+        Assert.All(page.ToolbarItems, item =>
+        {
+            Assert.Equal(ToolbarItemOrder.Secondary, item.Order);
+            Assert.Null(item.IconImageSource);
+        });
+
+        // The items run their actions.
+        var result = page.Content.GetVisualTreeDescendants().OfType<VisualElement>().Single(element => element.AutomationId == "PropertyCheckResult");
+        ((IMenuItemController)page.ToolbarItems[1]).Activate();
+        Assert.True(result.IsVisible);
+        ((IMenuItemController)page.ToolbarItems[0]).Activate();
+        Assert.False(result.IsVisible);
+    }
+
+    [Fact]
     public void EveryDemoBelongsToADisplayedCategory()
     {
         foreach (var demo in ComponentDemos.All)
