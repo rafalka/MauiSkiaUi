@@ -13,6 +13,9 @@ internal static class ScreenReaderStateCheck
     private const string Name = "ScreenReaderState";
     private const int RadioCount = 3;
 
+    /// <summary>What the run could not check, for the result; empty: nothing.</summary>
+    private static string _note = "";
+
     public static async Task<LeakResult> RunAsync()
     {
         var navigation = Shell.Current?.Navigation ?? Application.Current?.Windows.FirstOrDefault()?.Page?.Navigation;
@@ -24,6 +27,7 @@ internal static class ScreenReaderStateCheck
 #endif
         var watch = System.Diagnostics.Stopwatch.StartNew();
         var problems = new List<string>();
+        _note = "";
         ContentPage? page = null;
         try
         {
@@ -72,7 +76,7 @@ internal static class ScreenReaderStateCheck
                 await navigation.PopAsync(animated: false);
         }
         return new LeakResult(Name, problems.Count == 0 ? LeakStatus.Pass : LeakStatus.Fail,
-            problems.Count == 0 ? "radio buttons have their places and expanders their state in the platform's accessibility objects" : string.Join(" · ", problems.Take(8)),
+            problems.Count == 0 ? "radio buttons have their places and expanders their state in the platform's accessibility objects" + _note : string.Join(" · ", problems.Take(8)),
             watch.Elapsed.TotalSeconds);
     }
 
@@ -120,11 +124,31 @@ internal static class ScreenReaderStateCheck
             return;
         }
         Expect(expanded: false);
-        if (container.AccessibilityNodeProvider?.PerformAction(id, Android.Views.Accessibility.Action.Expand, null) != true || !isExpanded())
-            problems.Add($"{name}: did not expand");
-        Expect(expanded: true); // at once: TalkBack reads it right after the action
-        await Task.Delay(300);
+        // The new state is reported only for the element the reader is on, and Android gives that focus only while TalkBack runs.
+        var isReaderOn = container.AccessibilityNodeProvider?.PerformAction(id, Android.Views.Accessibility.Action.AccessibilityFocus, null) == true;
+        var parent = container.Parent as Android.Views.ViewGroup;
+        using var events = new ExpandedEvents();
+        parent?.SetAccessibilityDelegate(events);
+        try
+        {
+            if (container.AccessibilityNodeProvider?.PerformAction(id, Android.Views.Accessibility.Action.Expand, null) != true || !isExpanded())
+                problems.Add($"{name}: did not expand");
+            Expect(expanded: true); // at once: TalkBack reads it right after the action
+            // Reported once the tree is quiet, later on a loaded emulator; then a little longer, for one too many.
+            for (var waited = 0; isReaderOn && OperatingSystem.IsAndroidVersionAtLeast(36) && events.Count == 0 && waited < 2000; waited += 50)
+                await Task.Delay(50);
+            await Task.Delay(300);
+        }
+        finally
+        {
+            parent?.SetAccessibilityDelegate(null);
+        }
         Expect(expanded: true);
+        // TalkBack 17 says the new state on this event alone.
+        if (!isReaderOn && OperatingSystem.IsAndroidVersionAtLeast(36))
+            _note = "; the event for a new state NOT CHECKED (the reader's focus was refused: TalkBack is off?)";
+        else if (OperatingSystem.IsAndroidVersionAtLeast(36) && events.Count != 1)
+            problems.Add($"{name}: {events.Count} events for the new state (parent {parent?.GetType().Name ?? "none"})");
 
         void Expect(bool expanded)
         {
@@ -137,6 +161,20 @@ internal static class ScreenReaderStateCheck
             if (OperatingSystem.IsAndroidVersionAtLeast(36)
                 && node?.ExpandedState != (expanded ? Android.Views.Accessibility.ExpandedState.Full : Android.Views.Accessibility.ExpandedState.Collapsed))
                 problems.Add($"{name}: state {node?.ExpandedState} while {(expanded ? "expanded" : "collapsed")}");
+        }
+    }
+
+    /// <summary>Counts the changes of an expanded state (Android 16) that the surface sends up through its parent.</summary>
+    private sealed class ExpandedEvents : Android.Views.View.AccessibilityDelegate
+    {
+        public int Count { get; private set; }
+
+        public override bool OnRequestSendAccessibilityEvent(Android.Views.ViewGroup host, Android.Views.View child, Android.Views.Accessibility.AccessibilityEvent e)
+        {
+            if (OperatingSystem.IsAndroidVersionAtLeast(36) && e.EventType == Android.Views.Accessibility.EventTypes.WindowContentChanged
+                && (e.ContentChangeTypes & Android.Views.Accessibility.ContentChangeTypes.Expanded) != 0)
+                Count++;
+            return base.OnRequestSendAccessibilityEvent(host, child, e);
         }
     }
 

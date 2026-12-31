@@ -44,7 +44,7 @@ internal sealed class SkUiSemanticsOwner
     private (int Id, string? Text, double? Value)? _readValue;
 
     /// <summary>The element the screen reader is on, and what was last read of its expanded state (<see cref="SkUiSemanticsNode.ExpansionText"/>).</summary>
-    private (int Id, string? Text)? _readExpansion;
+    private (int Id, bool? IsExpanded)? _readExpansion;
 
     /// <summary>How long after the reader's own step a change of the value counts as its result.</summary>
     internal const int StepMs = 1000;
@@ -145,20 +145,23 @@ internal sealed class SkUiSemanticsOwner
     {
         var element = Tree.Find(id);
         _readValue = element is { Role: SkUiSemanticsRole.Slider } ? ReadValue(element) : null;
-        _readExpansion = (id, element?.ExpansionText);
+        _readExpansion = (id, ReadExpansion(element));
     }
 
+    /// <summary>The state itself, not its words: an app can leave those out or change the language.</summary>
+    private static bool? ReadExpansion(SkUiSemanticsNode? element) => element?.ExpansionText is null ? null : element.IsExpanded;
+
     /// <summary>
-    /// The expanded state in words of the element <paramref name="id"/> the screen reader is on, when it is another than was last read;
-    /// <c>null</c>: nothing to read. A live region reads its own changes.
+    /// The expanded state in words of the element <paramref name="id"/> the screen reader is on, when the state is another than was last read;
+    /// <c>null</c>: nothing new. Not of a combo box or a text field, which have no words for it, and a live region reads its own changes.
     /// </summary>
     public string? TakeNewExpansion(int id)
     {
         var element = Tree.Find(id);
-        var text = element?.ExpansionText;
-        var isNew = text is not null && _readExpansion is { } read && read.Id == id && read.Text is not null && read.Text != text;
-        _readExpansion = (id, text);
-        return isNew && element!.LiveRegion == SkUiLiveRegion.None ? text : null;
+        var state = ReadExpansion(element);
+        var isNew = state is not null && _readExpansion is { IsExpanded: { } read } last && last.Id == id && read != state;
+        _readExpansion = (id, state);
+        return isNew && element!.LiveRegion == SkUiLiveRegion.None ? element.ExpansionText : null;
     }
 
     private static (int Id, string? Text, double? Value) ReadValue(SkUiSemanticsNode element) => (element.Id, element.DisplayValue, element.Range?.Value);
