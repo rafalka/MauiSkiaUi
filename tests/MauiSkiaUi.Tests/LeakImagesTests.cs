@@ -14,8 +14,8 @@ public class LeakImagesTests
     {
         var folder = Path.GetDirectoryName(LeakImages.CachedPath(SKColors.Teal))!;
         Assert.Equal(folder, Path.GetDirectoryName(LeakImages.CachedPath(SKColors.Purple)));
-        Assert.StartsWith("skui-leak-", Path.GetFileName(folder));
-        Assert.NotEqual("skui-leak-", Path.GetFileName(folder)); // the rest is this run's
+        Assert.Equal(folder, Path.GetDirectoryName(LeakScenarios.SharedVectorIcon.Source));
+        Assert.StartsWith("skui-leak-", Path.GetFileName(folder)); // the rest of the name is random
     }
 
     [Fact]

@@ -961,7 +961,7 @@ public static class LeakScenarios
     private const string VectorIconRejected = """<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><linearGradient id="a"/></svg>""";
 
     /// <summary>An app-level icon resource: it outlives every screen, and the views that use it listen to it weakly.</summary>
-    private static readonly SkUiVectorImageSource SharedVectorIcon = new()
+    internal static readonly SkUiVectorImageSource SharedVectorIcon = new()
     {
         Source = LeakImages.TempFile("vector-icon.svg", static () => System.Text.Encoding.UTF8.GetBytes(VectorIconText)),
         Color = LeakColors.Accent,
