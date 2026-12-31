@@ -243,7 +243,7 @@ public class SkUiStrings
 
     /// <summary>
     /// What screen readers read after the header of an expanded expander or collection view group, where the platform has no such state
-    /// (since 1.23: before iOS 18, and on Android while the header is disabled). Default "Expanded".
+    /// (since 1.23: before iOS 18, and on Android while the header is disabled or with an old TalkBack). Default "Expanded".
     /// </summary>
     public virtual string ExpandedStateText { get; set => Set(ref field, value); } = "Expanded";
 

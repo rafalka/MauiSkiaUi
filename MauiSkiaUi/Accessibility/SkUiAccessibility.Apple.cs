@@ -1,5 +1,4 @@
 #if IOS || MACCATALYST
-using System.Globalization;
 using CoreGraphics;
 using Foundation;
 using UIKit;

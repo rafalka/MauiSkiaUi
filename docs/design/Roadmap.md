@@ -331,7 +331,7 @@ The last pass was 1.22's, 22 to 27 December 2026: Mac Catalyst (macOS 26.7) with
 
 - **VoiceOver on an iPhone:** not run. **Narrator:** not run. **Windows:** a real mouse and a touch screen, and the system's own dark mode and text size.
 - **TalkBack on the Galaxy S9, by ear:** links, calendar, picker wheels, range slider, rating, password reveal, chips, running a swipe row's action, Move up / Move down, a sheet's Dismiss. Their nodes were read there and are right, apart from the last three (not seen); TalkBack 17 on an emulator reads the wheels, range slider and rating as expected.
-- **1.23, by ear:** a radio button's place in its group and an expander's state, with TalkBack (the Galaxy S9 above all, whose older TalkBack may not say the state) and VoiceOver, and with Narrator. The platforms' own objects have them ([Accessibility.md](Accessibility.md#verification)).
+- **1.23, by ear:** a radio button's place in its group and an expander's state. Checked on 31 December 2026 on the Galaxy S9 with Samsung's TalkBack, which got both in words of ours (it read only "in list" and no new state before). Still open: a current TalkBack, VoiceOver and Narrator. The platforms' own objects have them ([Accessibility.md](Accessibility.md#verification)).
 - **iPad:** a trackpad and a hardware keyboard.
 
 Entry by entry:
