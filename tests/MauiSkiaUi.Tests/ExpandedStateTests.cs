@@ -100,7 +100,7 @@ public class ExpandedStateTests
         Assert.False(owner.Tree.Find(header.Id)!.IsExpanded);
     }
 
-    /// <summary>What an old TalkBack is told while it is on the header: each new state once, and nothing that it read as it came.</summary>
+    /// <summary>What TalkBack is told while it is on the header (an old one in these words, from Android 16 as an event): each new state once, and nothing that it read as it came.</summary>
     [Fact]
     public void ANewStateIsReadOnceWhileTheReaderIsOnTheHeader()
     {

@@ -116,4 +116,26 @@ public sealed class SkUiStringsTests : IDisposable
                 foreach (var descendant in Descendants(child))
                     yield return descendant;
     }
+
+    /// <summary>TalkBack is told of a new expanded state by the state (1.23): also without words for it, and not when only the words change.</summary>
+    [Fact]
+    public void ANewExpandedStateDoesNotDependOnItsWords()
+    {
+        SkUiStrings.Current = new SkUiStrings { ExpandedStateText = "", CollapsedStateText = "" };
+        var expander = new SkUiExpander { Header = new SkUiLabel { Text = "Details", WidthRequest = 80, HeightRequest = 20 }, Content = new SkUiBox { HeightRequest = 30 } };
+        var root = new SkUiContentView { Content = expander };
+        SkUiTestHelpers.Arrange(root, 200, 300);
+        var owner = new SkUiSemanticsOwner(root);
+        var id = owner.Tree.Find(expander.HeaderHost)!.Id;
+        owner.RememberValue(id);
+        Assert.True(owner.SetExpanded(id, true));
+        Assert.Equal("", owner.TakeNewExpansion(id));
+        Assert.Null(owner.TakeNewExpansion(id));
+
+        SkUiStrings.Current = new SkUiStrings { ExpandedStateText = "Rozwinięte", CollapsedStateText = "Zwinięte" };
+        owner.Invalidate();
+        Assert.Null(owner.TakeNewExpansion(id));
+        Assert.True(owner.SetExpanded(id, false));
+        Assert.Equal("Zwinięte", owner.TakeNewExpansion(id));
+    }
 }

@@ -139,13 +139,22 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
     private string? _expansionEvent;
 
     /// <summary>
-    /// The element an old reader is on was expanded or collapsed: reported as a new description, the change such a reader reads aloud as it is
-    /// sent, so it is the state alone. Later ones say the state themselves after the click.
+    /// The element the reader is on was expanded or collapsed. An old reader: reported as a new description, the change such a reader reads
+    /// aloud as it is sent, so it is the state alone. From Android 16: the change of the expanded state, which goes with
+    /// <c>ExpandedState</c>; TalkBack 17 says the new state only then. Before, TalkBack says it itself after the click.
     /// </summary>
     private void ReportNewExpansion(int id)
     {
-        if (_owner?.TakeNewExpansion(id) is not { } text || !_hasOldReader)
+        if (_owner?.TakeNewExpansion(id) is not { } text)
             return;
+        if (!_hasOldReader)
+        {
+            if (OperatingSystem.IsAndroidVersionAtLeast(36))
+                InvalidateVirtualView(id, (int)ContentChangeTypes.Expanded);
+            return;
+        }
+        if (text.Length == 0)
+            return; // the app left the words out
         _expansionEvent = text;
         try
         {
