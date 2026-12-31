@@ -100,6 +100,7 @@ A radio button reads its place in its group ("2 of 4"), on both layers (`SkUiSem
 | | A place is |
 | --- | --- |
 | TalkBack | The node's `CollectionItemInfo`. TalkBack reads it only inside a node with a `CollectionInfo`, so on Android a `RadioGroup` element without a name is put around each group, from its first radio button to its last with what lies between them (`SkUiSemanticsNode.GroupCount`). It is no stop and is not hit; TalkBack says "in list, 4 items" on entering it |
+| An old TalkBack (one that targets less than Android 11) | Said after the name (`SkUiSemanticsNode.PlaceText`): it reads no place in a collection, only "in list" and "not in list", so there is no element around the group (`SkUiSemanticsOwner.AddsRadioGroups`) |
 | Narrator | UI Automation's `PositionInSet` / `SizeOfSet` |
 | VoiceOver | Said after the value, as a segment's: UIKit has no such state (`SkUiStrings.ItemPositionFormat`) |
 
@@ -107,7 +108,7 @@ No place is read:
 
 - for a radio button that is alone in its group;
 - for a group over several rows of a virtualized list or pages of a carousel (`ISkUiVirtualizedItems`): only those near the viewport exist, so the count would change while scrolling. A group inside one row has places, but while that row is the only one there is, only a group of its own does (without a name, or a Core group of buttons in it): a page's named group may go on in the next row;
-- on Android, for a group that is mixed with another one, inside it or around it: the first keeps its places.
+- on Android (not with an old TalkBack), for a group that is mixed with another one, inside it or around it: the first keeps its places.
 
 Headless: `RadioPositionTests`.
 
@@ -121,7 +122,7 @@ An element with `SkUiSemanticsInfo.IsExpanded` is told to the platform as expand
 | Windows | The ExpandCollapse pattern | The pattern; a button (not a combo box) keeps Invoke |
 | iOS / Mac Catalyst 18+ | `accessibilityExpandedStatus`, not on a combo box or a text field (UIKit's pop-up button has none) | Activating it |
 
-Where the platform does not say it, the element reads `SkUiStrings.ExpandedStateText` / `CollapsedStateText` after its value (`SkUiSemanticsNode.ExpansionText`; not a combo box or a text field): before iOS / Mac Catalyst 18, on Android while the element is disabled (it offers no action then) and with an old screen reader (one that targets less than Android 11). Elsewhere it is left out, or it would be heard twice, so a control must not put the state in `Value` itself.
+Where the platform does not say it, the element reads `SkUiStrings.ExpandedStateText` / `CollapsedStateText` after its value (`SkUiSemanticsNode.ExpansionText`; not a combo box or a text field): before iOS / Mac Catalyst 18, on Android while the element is disabled (it offers no action then) and with an old screen reader (one that targets less than Android 11). An old screen reader on the element is also told a new state, as a changed description (`SkUiSemanticsOwner.TakeNewExpansion`): it says nothing after a double tap otherwise. Elsewhere the text is left out, or it would be heard twice, so a control must not put the state in `Value` itself.
 
 Headless: `ExpandedStateTests`.
 

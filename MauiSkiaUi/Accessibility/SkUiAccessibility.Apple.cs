@@ -286,11 +286,8 @@ internal sealed partial class SkUiAccessibilityBridge
                 if (node.CheckState == SkUiCheckState.Checked)
                     traits |= UIAccessibilityTrait.Selected;
                 // UIKit has no place in a set: said as a segment's is.
-                if (node.Position is { } position)
-                {
-                    var place = string.Format(CultureInfo.CurrentCulture, SkUiStrings.Current.ItemPositionFormat, position.Place, position.Count);
+                if (node.PlaceText is { } place)
                     value = string.IsNullOrEmpty(value) ? place : $"{value}, {place}";
-                }
                 break;
             case SkUiSemanticsRole.Slider:
                 traits |= UIAccessibilityTrait.Adjustable;

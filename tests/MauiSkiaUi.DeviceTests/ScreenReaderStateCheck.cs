@@ -57,6 +57,9 @@ internal static class ScreenReaderStateCheck
                 await CheckExpander("SkUiExpander", container, root, expander.HeaderHost, () => expander.IsExpanded, problems);
                 await CheckExpander("SkUiCoreExpander", container, root, coreExpander.HeaderHost, () => coreExpander.IsExpanded, problems);
                 CheckDisabled(container, root, disabled.HeaderHost, problems);
+#if ANDROID
+                CheckOldReader(container, root, radios, expander.HeaderHost, problems);
+#endif
             }
         }
         catch (Exception exception)
@@ -146,6 +149,36 @@ internal static class ScreenReaderStateCheck
         // The words say it, so the platform's state must not too.
         if (OperatingSystem.IsAndroidVersionAtLeast(36) && node?.ExpandedState != Android.Views.Accessibility.ExpandedState.Undefined)
             problems.Add($"disabled expander: read twice, also as {node?.ExpandedState}");
+    }
+
+    /// <summary>An old TalkBack reads no place in a collection and not the expanded state: both are in the words, with no list around the group.</summary>
+    private static void CheckOldReader(SkUiOverlayContainer container, SkUiView root, IReadOnlyList<ISkUiAccessibleNode> radios, ISkUiAccessibleNode header, List<string> problems)
+    {
+        SkUiScreenReader.Override = SkUiScreenReader.OverrideOld = true;
+        try
+        {
+            var tree = Tree(container, root);
+            if (tree.Flatten().Any(static element => element.GroupCount > 0))
+                problems.Add("old reader: a list around the radio buttons");
+            for (var index = 0; index < radios.Count; index++)
+            {
+                var node = tree.Find(radios[index]) is { } element ? Node(container, element.Id) : null;
+                var place = string.Format(System.Globalization.CultureInfo.CurrentCulture, SkUiStrings.Current.ItemPositionFormat, index + 1, radios.Count);
+                if (node?.ContentDescription?.EndsWith(place, StringComparison.Ordinal) != true || node.GetCollectionItemInfo() is not null)
+                    problems.Add($"old reader: radio button {index + 1} read as \"{node?.ContentDescription}\"");
+            }
+            var expander = tree.Find(header) is { } found ? Node(container, found.Id) : null;
+            var text = (OperatingSystem.IsAndroidVersionAtLeast(30) ? expander?.StateDescription : null) + expander?.ContentDescription;
+            if (!text.Contains(SkUiStrings.Current.CollapsedStateText, StringComparison.Ordinal) && !text.Contains(SkUiStrings.Current.ExpandedStateText, StringComparison.Ordinal))
+                problems.Add($"old reader: expander read as \"{text}\"");
+        }
+        finally
+        {
+            SkUiScreenReader.Override = null;
+            SkUiScreenReader.OverrideOld = false;
+        }
+        if (!Tree(container, root).Flatten().Any(static element => element.GroupCount > 0))
+            problems.Add("no list around the radio buttons after the old reader");
     }
 #elif IOS || MACCATALYST
     private static SkUiOverlayContainer? ContainerOf(SkUiView root)

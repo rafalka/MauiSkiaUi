@@ -42,7 +42,7 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 
 ### Other
 
-- **The texts "Expanded" and "Collapsed"** (`SkUiStrings.ExpandedStateText` / `CollapsedStateText`) are read only where the platform has no such state: before iOS and Mac Catalyst 18, and on Android while the header is disabled. Elsewhere the screen reader says it in its own words. UI tests that look for the text in an expander header's value or state description read the platform's state instead; an own control that sets `SkUiSemanticsInfo.IsExpanded` must not add the state to its `Value`.
+- **The texts "Expanded" and "Collapsed"** (`SkUiStrings.ExpandedStateText` / `CollapsedStateText`) are read only where the platform has no such state: before iOS and Mac Catalyst 18, and on Android while the header is disabled or with an old TalkBack (Samsung's on Android 10), which now also hears it change. Elsewhere the screen reader says it in its own words. UI tests that look for the text in an expander header's value or state description read the platform's state instead; an own control that sets `SkUiSemanticsInfo.IsExpanded` must not add the state to its `Value`.
 - **Press and hold in a text field (iOS)** places the caret, which follows the finger under the loupe, and the edit menu opens on release, as in native fields. Before, it selected the word; a double tap still does.
 - **Demo and samples apps on Android:** connecting a hardware keyboard no longer restarts them, and `SKUI_TOUR` (`-e SKUI_TOUR 1`) starts the page tour. The demo's pages stay clear of the navigation bar in landscape.
 - **Demo app:** the component pages' **Reset**, **Check properties** and **Stall 2s** are in the page's "three dots" menu instead of always in the title bar.

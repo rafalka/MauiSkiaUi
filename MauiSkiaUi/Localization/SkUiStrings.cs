@@ -161,7 +161,7 @@ public class SkUiStrings
     public virtual string WheelPositionFormat { get; set => Set(ref field, value); } = "{0} of {1}";
 
     /// <summary>
-    /// What screen readers read after a segment of a segmented control (or a tab), and VoiceOver after a radio button in a group (1.23): its place among the others, a
+    /// What screen readers read after a segment of a segmented control (or a tab), and VoiceOver and old TalkBacks after a radio button in a group (1.23): its place among the others, a
     /// <c>string.Format</c> format with the place (from 1) as <c>{0}</c> and the count as <c>{1}</c>. Default "{0} of {1}".
     /// </summary>
     public virtual string ItemPositionFormat { get; set => Set(ref field, value); } = "{0} of {1}";

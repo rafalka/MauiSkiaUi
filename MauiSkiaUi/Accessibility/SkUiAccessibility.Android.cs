@@ -47,7 +47,7 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
             {
                 if (Manager is not { IsEnabled: true })
                     return null;
-                _owner = new SkUiSemanticsOwner(_root);
+                _owner = new SkUiSemanticsOwner(_root) { AddsRadioGroups = !_hasOldReader };
                 _owner.Changed += OnSemanticsChanged;
                 _owner.Announcement += OnAnnouncement;
                 _owner.PaneChanged += OnPaneChanged;
@@ -115,6 +115,8 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
     private void ReportNewValue()
     {
         var id = ReaderFocusId;
+        if (id != InvalidId)
+            ReportNewExpansion(id);
         if (id == InvalidId || _owner?.TakeNewValue(id, System.Environment.TickCount64) is not { } element)
             return;
         if (OperatingSystem.IsAndroidVersionAtLeast(30))
@@ -130,6 +132,28 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
         finally
         {
             _valueEvent = null;
+        }
+    }
+
+    /// <summary>The expanded state being reported (<see cref="ReportNewExpansion"/>), filled in by <see cref="OnPopulateEventForVirtualView"/>.</summary>
+    private string? _expansionEvent;
+
+    /// <summary>
+    /// The element an old reader is on was expanded or collapsed: reported as a new description, the change such a reader reads aloud as it is
+    /// sent, so it is the state alone. Later ones say the state themselves after the click.
+    /// </summary>
+    private void ReportNewExpansion(int id)
+    {
+        if (_owner?.TakeNewExpansion(id) is not { } text || !_hasOldReader)
+            return;
+        _expansionEvent = text;
+        try
+        {
+            InvalidateVirtualView(id, AccessibilityEventCompat.ContentChangeTypeContentDescription);
+        }
+        finally
+        {
+            _expansionEvent = null;
         }
     }
 
@@ -202,7 +226,7 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
 
     /// <summary>
     /// Whether the running screen reader may not know <c>ScreenReaderFocusable</c> (Samsung's TalkBack 5.1 on Android 10): it stops at what is
-    /// focusable. Asked for each host node (<see cref="FindReader"/>).
+    /// focusable. Such a reader reads no place in a list either, only that there is one. Asked for each host node (<see cref="FindReader"/>).
     /// </summary>
     private bool _hasOldReader;
 
@@ -215,8 +239,15 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
     /// <summary>Asks which screen reader runs: a reader that starts reads the host's node first, so it is asked again for each one.</summary>
     internal void FindReader()
     {
+        AskForReader();
+        if (_owner is { } owner)
+            owner.AddsRadioGroups = !_hasOldReader;
+    }
+
+    private void AskForReader()
+    {
         _hasReader = SkUiScreenReader.Override ?? false;
-        _hasOldReader = false;
+        _hasOldReader = SkUiScreenReader.Override == true && SkUiScreenReader.OverrideOld;
         if (SkUiScreenReader.Override is not null)
             return;
         if (Manager?.GetEnabledAccessibilityServiceList(Android.AccessibilityServices.FeedbackFlags.Spoken) is not { } services)
@@ -478,9 +509,9 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
         ViewCompat.OnInitializeAccessibilityNodeInfo(_host, info);
 #pragma warning restore CS0618
         ApplyRootAutomationId(info);
+        FindReader(); // first: the tree depends on it
         if (Tree is not { } tree)
             return info;
-        FindReader();
         if (_hasOldReader)
         {
             // The container is focusable for the keyboard, which an old reader takes for a stop when nothing in it is one (an image without a
@@ -551,9 +582,11 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
     internal void PlaceHostedNode(SkUiOverlayClip clip, AccessibilityNodeInfo info)
     {
         // A reader may come here first, before the surface's node: an event of a hosted view leads it to the view and on to its parents.
-        if (clip.Owner is not { } owner || Tree?.Find(owner) is not { } element)
+        if (clip.Owner is not { } owner)
             return;
-        FindReader();
+        FindReader(); // first: the tree depends on it
+        if (Tree?.Find(owner) is not { } element)
+            return;
         if (element.Parent is { Id: not SkUiSemanticsNode.RootId } parent)
             info.SetParent(_host, parent.Id);
         if (!_hasReader)
@@ -732,7 +765,7 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
         if (element.GroupCount > 0)
             node.SetCollectionInfo(AccessibilityNodeInfoCompat.CollectionInfoCompat.Obtain(
                 element.GroupCount, 1, false, AccessibilityNodeInfoCompat.CollectionInfoCompat.SelectionModeSingle));
-        if (element.Position is { } position)
+        if (element.Position is { } position && !_hasOldReader) // an old reader has it in the name (SpokenName)
             node.SetCollectionItemInfo(AccessibilityNodeInfoCompat.CollectionItemInfoCompat.Obtain(
                 position.Place - 1, 1, 0, 1, false, element.CheckState == SkUiCheckState.Checked));
         // Not where the text says it (a disabled expander, an old reader): a reader of both would say it twice.
@@ -823,7 +856,7 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
         if (e is null)
             return;
         var element = _owner?.Tree.Find(virtualViewId);
-        e.ContentDescription = element is null ? string.Empty : SpokenName(element);
+        e.ContentDescription = element is null ? string.Empty : _expansionEvent ?? SpokenName(element);
         e.ClassName = element is null ? "android.view.View" : ClassName(element);
         if (_paneEvent is { } pane && e.EventType == EventTypes.WindowStateChanged && OperatingSystem.IsAndroidVersionAtLeast(28))
         {
@@ -954,6 +987,8 @@ internal sealed class SkUiAccessibilityHelper : ExploreByTouchHelper
     private string SpokenName(SkUiSemanticsNode node) => node switch
     {
         { Role: SkUiSemanticsRole.ComboBox } => node.Value ?? node.Label ?? string.Empty,
+        // An old reader reads no place in a collection.
+        { PlaceText: { } place } when _hasOldReader => node.SpokenText is { } text ? $"{text}, {place}" : place,
         // A state the reader does not know, before Android 11's state descriptions: read with the name, as a value is.
         { ExpansionText: not null } when !OperatingSystem.IsAndroidVersionAtLeast(30) && !ReadsExpansion(node) => node.SpokenText ?? string.Empty,
         // Before Android 11 there is no state description: the value text (a picker wheel's item, a segmented control's selection)

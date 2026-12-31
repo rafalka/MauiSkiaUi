@@ -296,6 +296,24 @@ public class RadioPositionTests
         Assert.False(Build(root, addRadioGroups: true).Diff(tree).StructureChanged);
     }
 
+    /// <summary>An old TalkBack reads "in list" for the element around a group and no place: none for it, and the place in words.</summary>
+    [Fact]
+    public void AnOldReaderHasThePlaceInWordsAndNoGroupElement()
+    {
+        SkUiRadioButton a = Radio(Plan), b = Radio(Plan), alone = Radio("alone");
+        var root = Stack(a, b, alone);
+        SkUiTestHelpers.Arrange(root, 300, 400);
+        var owner = new SkUiSemanticsOwner(root) { AddsRadioGroups = true };
+        Assert.Equal(2, owner.Tree.Root.Children[0].GroupCount);
+
+        owner.AddsRadioGroups = false; // the reader turned out to be an old one
+        Assert.DoesNotContain(owner.Tree.Flatten(), static node => node.GroupCount > 0);
+        Assert.Equal(["1 of 2", "2 of 2", null], new[] { a, b, alone }.Select(radio => owner.Tree.Find(radio)!.PlaceText));
+        var tree = owner.Tree;
+        owner.AddsRadioGroups = false;
+        Assert.Same(tree, owner.Tree);
+    }
+
     [Fact]
     public void AGroupElementSpansRowsAndIsInsideTheScroller()
     {

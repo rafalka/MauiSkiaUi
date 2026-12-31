@@ -43,6 +43,9 @@ internal sealed class SkUiSemanticsOwner
     /// <summary>The adjustable element whose value was last read, and that value as text and in its range.</summary>
     private (int Id, string? Text, double? Value)? _readValue;
 
+    /// <summary>The element the screen reader is on, and what was last read of its expanded state (<see cref="SkUiSemanticsNode.ExpansionText"/>).</summary>
+    private (int Id, string? Text)? _readExpansion;
+
     /// <summary>How long after the reader's own step a change of the value counts as its result.</summary>
     internal const int StepMs = 1000;
 
@@ -76,7 +79,7 @@ internal sealed class SkUiSemanticsOwner
             if (_dirty || _tree is null || _builtExposingIds != SkUiAccessibility.ExposeAutomationIds)
             {
                 _builtExposingIds = SkUiAccessibility.ExposeAutomationIds;
-                _tree = SkUiSemanticsTree.Build(_root, _root.FocusManagerIfCreated, _builtExposingIds);
+                _tree = SkUiSemanticsTree.Build(_root, _root.FocusManagerIfCreated, _builtExposingIds, AddsRadioGroups);
                 _dirty = false;
                 Version++;
             }
@@ -85,6 +88,22 @@ internal sealed class SkUiSemanticsOwner
     }
 
     private bool _builtExposingIds;
+
+    /// <summary>
+    /// Whether each radio group gets an element around it, for the readers that read a place only in a collection: on Android, unless the
+    /// reader is an old one, which would say "in list" and no place.
+    /// </summary>
+    public bool AddsRadioGroups
+    {
+        get;
+        set
+        {
+            if (field == value)
+                return;
+            field = value;
+            Invalidate();
+        }
+    } = OperatingSystem.IsAndroid();
 
     /// <summary>Increments with every rebuild: bridges compare it instead of keeping a tree (which holds its nodes).</summary>
     public int Version { get; private set; }
@@ -118,9 +137,29 @@ internal sealed class SkUiSemanticsOwner
         }
     }
 
-    /// <summary>The screen reader went to <paramref name="id"/>, so its value is read: only another one is new (<see cref="TakeNewValue"/>).</summary>
-    public void RememberValue(int id) =>
-        _readValue = Tree.Find(id) is { Role: SkUiSemanticsRole.Slider } element ? ReadValue(element) : null;
+    /// <summary>
+    /// The screen reader went to <paramref name="id"/>, so its value and expanded state are read: only another one is new
+    /// (<see cref="TakeNewValue"/>, <see cref="TakeNewExpansion"/>).
+    /// </summary>
+    public void RememberValue(int id)
+    {
+        var element = Tree.Find(id);
+        _readValue = element is { Role: SkUiSemanticsRole.Slider } ? ReadValue(element) : null;
+        _readExpansion = (id, element?.ExpansionText);
+    }
+
+    /// <summary>
+    /// The expanded state in words of the element <paramref name="id"/> the screen reader is on, when it is another than was last read;
+    /// <c>null</c>: nothing to read. A live region reads its own changes.
+    /// </summary>
+    public string? TakeNewExpansion(int id)
+    {
+        var element = Tree.Find(id);
+        var text = element?.ExpansionText;
+        var isNew = text is not null && _readExpansion is { } read && read.Id == id && read.Text is not null && read.Text != text;
+        _readExpansion = (id, text);
+        return isNew && element!.LiveRegion == SkUiLiveRegion.None ? text : null;
+    }
 
     private static (int Id, string? Text, double? Value) ReadValue(SkUiSemanticsNode element) => (element.Id, element.DisplayValue, element.Range?.Value);
 

@@ -100,6 +100,32 @@ public class ExpandedStateTests
         Assert.False(owner.Tree.Find(header.Id)!.IsExpanded);
     }
 
+    /// <summary>What an old TalkBack is told while it is on the header: each new state once, and nothing that it read as it came.</summary>
+    [Fact]
+    public void ANewStateIsReadOnceWhileTheReaderIsOnTheHeader()
+    {
+        var expander = new SkUiExpander { Header = new SkUiLabel { Text = "Details", WidthRequest = 80, HeightRequest = 20 }, Content = new SkUiBox { HeightRequest = 30 } };
+        var other = new SkUiExpander { Header = new SkUiLabel { Text = "More", WidthRequest = 80, HeightRequest = 20 }, Content = new SkUiBox { HeightRequest = 30 } };
+        var owner = Owner(new SkUiVerticalStackLayout { Children = { expander, other } });
+        var (id, otherId) = (owner.Tree.Find(expander.HeaderHost)!.Id, owner.Tree.Find(other.HeaderHost)!.Id);
+
+        Assert.Null(owner.TakeNewExpansion(id)); // nothing read yet
+        owner.RememberValue(id);
+        Assert.Null(owner.TakeNewExpansion(id));
+        Assert.True(owner.Perform(id, SkUiSemanticsActions.Activate));
+        Assert.Equal("Expanded", owner.TakeNewExpansion(id));
+        Assert.Null(owner.TakeNewExpansion(id));
+        expander.IsExpanded = false;
+        owner.Invalidate();
+        Assert.Equal("Collapsed", owner.TakeNewExpansion(id));
+
+        other.IsExpanded = true;
+        owner.Invalidate();
+        Assert.Null(owner.TakeNewExpansion(id));
+        owner.RememberValue(otherId);
+        Assert.Null(owner.TakeNewExpansion(otherId)); // read as the reader came to it
+    }
+
     [Fact]
     public void AnAppsOwnControlHasTheStateAfterItsValueAndAPickerNone()
     {

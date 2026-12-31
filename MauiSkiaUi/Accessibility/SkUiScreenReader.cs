@@ -11,6 +11,10 @@ internal static class SkUiScreenReader
     [ThreadStatic]
     internal static bool? Override;
 
+    /// <summary>With <see cref="Override"/>, for tests (per thread): on Android the reader is an old one, which knows less of what a node says.</summary>
+    [ThreadStatic]
+    internal static bool OverrideOld;
+
     /// <summary>Whether a screen reader is running.</summary>
     public static bool IsRunning => Override ?? IsSystemRunning();
 

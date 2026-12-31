@@ -199,6 +199,11 @@ internal sealed class SkUiSemanticsNode
         (_, var expansion) => expansion
     };
 
+    /// <summary><see cref="Position"/> in words, for platforms and readers that have no places of their own; <c>null</c>: no place.</summary>
+    public string? PlaceText => Position is { } position
+        ? string.Format(System.Globalization.CultureInfo.CurrentCulture, SkUiStrings.Current.ItemPositionFormat, position.Place, position.Count)
+        : null;
+
     /// <summary>What a live region reads: the name and the value, or <c>null</c> when both are empty.</summary>
     public string? SpokenText => (Label, ValueWithExpansion) switch
     {
@@ -386,7 +391,7 @@ internal sealed partial class SkUiSemanticsTree
     /// Builds the tree of the surface rooted at <paramref name="root"/> (UI thread). <paramref name="exposeAutomationIds"/>:
     /// whether absorbed and hidden nodes with an id become id-only elements; <c>null</c>: <see cref="SkUiAccessibility.ExposeAutomationIds"/>.
     /// <paramref name="addRadioGroups"/>: whether each radio group gets an element around it (<see cref="SkUiSemanticsNode.GroupCount"/>);
-    /// <c>null</c>: on Android, where a reader reads an item's place only in a collection.
+    /// <c>null</c>: on Android, where a reader reads an item's place only in a collection (<see cref="SkUiSemanticsOwner.AddsRadioGroups"/>).
     /// </summary>
     public static SkUiSemanticsTree Build(SkUiView root, SkUiFocusManager? focus = null, bool? exposeAutomationIds = null, bool? addRadioGroups = null)
     {
