@@ -35,9 +35,10 @@ internal interface ISkUiAutoCompleteOwner
 /// An autocomplete's list of suggestions: drawn as a non-modal dropdown on the field's surface overlay (the field keeps keyboard
 /// focus), placed under the field or above it and kept above the soft keyboard, following the field as scrollers around it scroll;
 /// or, with the control's own presenter, handed to it as an anchored <see cref="SkUiPopupRequest"/>. It closes on a press outside the
-/// list and the field, on any surface of the window (which goes on to its target) and when the window resizes; the control closes it on everything else.
+/// list and the field, on any surface of the window (which goes on to its target), when the window resizes, when a sheet the field is in
+/// closes and, drawn on the overlay, on Android's Back; the control closes it on everything else.
 /// </summary>
-internal sealed class SkUiAutoCompleteDropdown(ISkUiAutoCompleteOwner owner)
+internal sealed class SkUiAutoCompleteDropdown(ISkUiAutoCompleteOwner owner) : ISkUiBackTarget
 {
     private SkUiAutoCompletePopup? _popup;
     private SkUiView? _root;
@@ -49,6 +50,8 @@ internal sealed class SkUiAutoCompleteDropdown(ISkUiAutoCompleteOwner owner)
     private SkUiWeakListener<SkUiAutoCompleteDropdown>? _windowListener;
     private readonly List<SkUiScrollController> _scrollers = [];
     private readonly List<ScrollView> _nativeScrollers = [];
+    private readonly List<SkUiSheetController> _sheets = []; // around the field
+    private IDisposable? _backHandler;
 
     /// <summary>Whether the list shows.</summary>
     public bool IsShown => _popup is not null;
@@ -131,9 +134,10 @@ internal sealed class SkUiAutoCompleteDropdown(ISkUiAutoCompleteOwner owner)
     /// <summary>How many rows Page Up / Page Down move: the rows that show (at the height the list was placed at), less one.</summary>
     public int PageRows => _popup is { HeightRequest: > 0 } popup ? Math.Max(1, (int)(popup.HeightRequest / popup.EffectiveLook.PopupItemHeight) - 1) : 1;
 
-    /// <summary>Closes the list (the control's call: it updates <c>IsOpen</c> itself).</summary>
+    /// <summary>Closes the list, or stops waiting for it (the control's call: it updates <c>IsOpen</c> itself).</summary>
     public void Close()
     {
+        UnfollowSheets();
         if (_popup is not { } popup)
             return;
         _popup = null;
@@ -248,6 +252,7 @@ internal sealed class SkUiAutoCompleteDropdown(ISkUiAutoCompleteOwner owner)
     /// </summary>
     private void Watch(SkUiView root, View anchor, bool follows)
     {
+        FollowSheets();
         for (var current = owner.Node.RenderParent; current is not null; current = current.RenderParent)
             if (current is ISkUiScrollHost host)
             {
@@ -263,6 +268,8 @@ internal sealed class SkUiAutoCompleteDropdown(ISkUiAutoCompleteOwner owner)
                 }
         _overlay = root.SurfaceOverlay;
         SkUiSurfaceOverlay.SurfacePressed += OnSurfacePressed;
+        if (follows) // a presenter's popup takes Back itself
+            _backHandler = SkUiSheetBackHandler.Register(this);
         if (follows && root.FocusManagerIfCreated is { } focus)
         {
             _focus = focus;
@@ -276,6 +283,31 @@ internal sealed class SkUiAutoCompleteDropdown(ISkUiAutoCompleteOwner owner)
             })).Listen(window);
     }
 
+    /// <summary>
+    /// The list is wanted (it shows, or a provider is asked for it): it closes when a sheet around the field does, so an answer that comes
+    /// later does not open it over the page. Until <see cref="Close"/>.
+    /// </summary>
+    public void FollowSheets()
+    {
+        UnfollowSheets();
+        for (var current = owner.Node.RenderParent; current is not null; current = current.RenderParent)
+            // A Core sheet and its host have the same controller.
+            if (current is ISkUiSheetPane { SheetController: var sheet } && !_sheets.Contains(sheet))
+            {
+                sheet.Leaves += OnSheetLeaves;
+                _sheets.Add(sheet);
+            }
+    }
+
+    private void UnfollowSheets()
+    {
+        foreach (var sheet in _sheets)
+            sheet.Leaves -= OnSheetLeaves;
+        _sheets.Clear();
+    }
+
+    private void OnSheetLeaves() => owner.DropdownClosed();
+
     private void StopWatching()
     {
         foreach (var scroller in _scrollers)
@@ -284,6 +316,8 @@ internal sealed class SkUiAutoCompleteDropdown(ISkUiAutoCompleteOwner owner)
             scroller.Scrolled -= Dismiss;
         }
         _scrollers.Clear();
+        _backHandler?.Dispose();
+        _backHandler = null;
         foreach (var scrollView in _nativeScrollers)
             scrollView.Scrolled -= OnNativeScrolled;
         _nativeScrollers.Clear();
@@ -295,6 +329,12 @@ internal sealed class SkUiAutoCompleteDropdown(ISkUiAutoCompleteOwner owner)
         _focus = null;
         _windowListener?.Listen(null);
     }
+
+    /// <summary>
+    /// Back was pressed with the list open: it closes, as with the screen reader's escape (not behind an open modal sheet, nor under
+    /// another open sheet unless the field has the focus). Returns whether it did.
+    /// </summary>
+    public bool OnBackPressed() => _overlay?.Escape(_root?.FocusManagerIfCreated?.Focused) == true;
 
     /// <summary>
     /// A press on a surface of the window, the field's or another: outside the list and the field, the list closes (the press goes on to

@@ -224,12 +224,12 @@ internal sealed class SkUiSurfaceOverlay : SkUiView
     internal void OnArranged() => Arranged?.Invoke();
 
     /// <summary>
-    /// The screen reader's escape: closes the topmost list a control shows here (an autocomplete's), as the Escape key does; returns
+    /// The screen reader's escape and Android's Back: closes the topmost list a control shows here (an autocomplete's), as the Escape key does; returns
     /// whether one was. Not one the reader cannot reach, behind an open modal sheet, nor one an open sheet is drawn over, unless the
     /// reader is on the list or its control: the sheet closes from inside it (<see cref="SkUiSemanticsOwner.Escape"/>). A sheet on its
     /// way out has nothing left to close and holds nothing back.
     /// </summary>
-    /// <param name="from">The node the reader is on, when known.</param>
+    /// <param name="from">The node the reader is on (Back: the one with keyboard focus), when known.</param>
     internal bool Escape(ISkUiRenderable? from)
     {
         var root = SkiaParent as SkUiView;

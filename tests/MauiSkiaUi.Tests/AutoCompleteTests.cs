@@ -797,6 +797,160 @@ public sealed class AutoCompleteTests : IDisposable
     }
 
     [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void AListOpenedFromCodeClosesWithTheSheetAroundItsField(bool core, bool dismissed)
+    {
+        // Without the focus in the field, whose loss closes the list otherwise.
+        var (dropdown, sheet, surface) = ListInSheet(core);
+        using var _ = surface;
+        if (dismissed)
+            sheet.Dismiss();
+        else
+            sheet.Close(null, hasResult: true);
+        Assert.False(dropdown.IsShown); // at once, not when the sheet is gone
+        Frames(surface, 2000);
+        Assert.True(sheet.IsClosed);
+        Assert.False(dropdown.IsShown);
+        _ui.RunPending(); // the shown sheet's task ends
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void BackClosesTheListThenTheSheetAroundItsField(bool core, bool sheetFirst)
+    {
+        // The last to register for Back is asked first: the list, or the sheet when the list opened before the sheet was laid out.
+        var (dropdown, sheet, surface) = ListInSheet(core);
+        using var _ = surface;
+        Assert.True(sheetFirst ? sheet.OnBackPressed() : dropdown.OnBackPressed());
+        Assert.False(dropdown.IsShown);
+        Assert.True(sheet.IsOpenOrOpening);
+        Assert.False(dropdown.OnBackPressed());
+        Assert.True(sheet.OnBackPressed());
+        Frames(surface, 2000);
+        Assert.True(sheet.IsClosed);
+        _ui.RunPending(); // the shown sheet's task ends
+    }
+
+    [Fact]
+    public void ALateAnswerDoesNotOpenTheListOfAFieldWhoseSheetClosed()
+    {
+        var answer = new TaskCompletionSource<IReadOnlyList<object>>();
+        var field = new SkUiAutoComplete { DebounceMilliseconds = 0, SuggestionsProvider = (_, _) => answer.Task };
+        var sheet = new SkUiSheet { Content = new SkUiVerticalStackLayout { Children = { field } } };
+        var root = new SkUiGrid { Children = { sheet } };
+        using var surface = new SkUiTestSurface(root, 400, 600);
+        surface.Frame(0);
+        sheet.IsOpen = true;
+        Frames(surface, 0);
+        field.IsOpen = true; // from code, without the focus
+        Assert.True(field.IsOpen);
+        Assert.False(field.Dropdown.IsShown); // awaiting the answer
+        sheet.IsOpen = false;
+        Assert.False(field.IsOpen);
+        Frames(surface, 1000);
+        answer.SetResult(["Paris"]);
+        _ui.RunPending();
+        surface.Frame(2000);
+        Assert.False(field.Dropdown.IsShown);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ASheetOpenedAgainAsItsListClosesStaysOpen(bool core)
+    {
+        SkUiSheet? sheet = null;
+        SkUiCoreSheet? coreSheet = null;
+        var (dropdown, controller, surface) = ListInSheet(core, onListClosed: () =>
+        {
+            if (sheet is not null)
+                sheet.IsOpen = true;
+            coreSheet?.SetIsOpen(true);
+        }, shown => (sheet, coreSheet) = (shown as SkUiSheet, shown as SkUiCoreSheet));
+        using var _ = surface;
+        if (core)
+            coreSheet!.SetIsOpen(false);
+        else
+            sheet!.IsOpen = false;
+        Frames(surface, 2000);
+        Assert.False(dropdown.IsShown);
+        Assert.True(controller.IsOpenOrOpening);
+        Assert.True(core ? coreSheet!.IsOpen : sheet!.IsOpen);
+        controller.Dismiss();
+        Frames(surface, 3000);
+        _ui.RunPending(); // the shown sheet's task ends
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void BackLeavesAListOutOfReachAlone(bool isModal)
+    {
+        var (root, field, surface, isSheetOpen) = ListThenSheet(shown: true, core: false, isModal);
+        using var _ = surface;
+        Assert.False(field.Dropdown.OnBackPressed());
+        Assert.Equal((true, true), (field.IsOpen, isSheetOpen()));
+        root.SurfaceOverlay.Shown.OfType<ISkUiSheetPane>().Single().SheetController.Dismiss();
+        Frames(surface, 1000);
+        Assert.True(field.Dropdown.OnBackPressed()); // in reach again
+        Assert.False(field.IsOpen);
+        _ui.RunPending(); // the sheet's task ends
+    }
+
+    /// <summary>A field in an open modal sheet of either layer, its list opened from code without the focus.</summary>
+    private static (SkUiAutoCompleteDropdown Dropdown, SkUiSheetController Sheet, SkUiTestSurface Surface) ListInSheet(bool core, Action? onListClosed = null, Action<object>? onSheet = null)
+    {
+        var anchor = new SkUiCoreBox();
+        var root = new SkUiGrid { Children = { new SkUiCoreHost().SetContent(anchor) } };
+        var surface = new SkUiTestSurface(root, 400, 600);
+        surface.Frame(0);
+        SkUiAutoCompleteDropdown dropdown;
+        SkUiSheetController controller = null!;
+        Action open;
+        if (core)
+        {
+            var field = new SkUiCoreAutoComplete().SetItemsSource(new[] { "Basel", "Bern" });
+            dropdown = field.Dropdown;
+            open = () => field.SetIsOpen(true);
+            field.PropertyChanged += (_, args) => RunOnClosed(args.PropertyName, field.IsOpen);
+            _ = SkUiCoreSheet.ShowAsync<string>(anchor, field, sheet =>
+            {
+                controller = ((ISkUiSheetPane)sheet).SheetController;
+                onSheet?.Invoke(sheet);
+            });
+        }
+        else
+        {
+            var field = Field();
+            dropdown = field.Dropdown;
+            open = () => field.IsOpen = true;
+            var sheet = new SkUiSheet { Content = new SkUiVerticalStackLayout { Children = { field } } };
+            field.PropertyChanged += (_, args) => RunOnClosed(args.PropertyName, field.IsOpen);
+            controller = ((ISkUiSheetPane)sheet).SheetController;
+            onSheet?.Invoke(sheet);
+            root.Children.Add(sheet);
+            sheet.IsOpen = true;
+        }
+        Frames(surface, 0);
+        open();
+        surface.Frame(1000);
+        Assert.True(dropdown.IsShown);
+        return (dropdown, controller, surface);
+
+        void RunOnClosed(string? property, bool isOpen)
+        {
+            if (property == nameof(SkUiAutoComplete.IsOpen) && !isOpen)
+                onListClosed?.Invoke();
+        }
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public void AReadersEscapeInASheetThatIsNotModalClosesItBeforeTheListUnderIt(bool core)
