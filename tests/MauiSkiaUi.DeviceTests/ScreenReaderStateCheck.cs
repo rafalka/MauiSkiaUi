@@ -178,10 +178,7 @@ internal static class ScreenReaderStateCheck
     /// <summary>Whether the system has an expanded status (the bridge says it in words before).</summary>
     private static bool HasStatus => OperatingSystem.IsIOSVersionAtLeast(18) || OperatingSystem.IsMacCatalystVersionAtLeast(18);
 
-    private static readonly ObjCRuntime.Selector ExpandedStatus = new("accessibilityExpandedStatus");
-
-    [System.Runtime.InteropServices.DllImport(ObjCRuntime.Constants.ObjectiveCLibrary)]
-    private static extern nint objc_msgSend(IntPtr receiver, IntPtr selector);
+    private static readonly Foundation.NSString ExpandedStatus = new("accessibilityExpandedStatus");
 
     private static async Task CheckExpander(string name, SkUiOverlayContainer container, SkUiView root, ISkUiAccessibleNode header, Func<bool> isExpanded, List<string> problems)
     {
@@ -198,8 +195,9 @@ internal static class ScreenReaderStateCheck
     private static void Expect(string name, SkUiOverlayContainer container, SkUiView root, ISkUiAccessibleNode header, bool expanded, List<string> problems)
     {
         var element = ElementOf(container, root, header);
-        // As UIKit asks: by the selector (UIAccessibilityExpandedStatus: 1 expanded, 2 collapsed; -1: not answered).
-        var status = element?.RespondsToSelector(ExpandedStatus) == true ? (int)objc_msgSend(element.Handle, ExpandedStatus.Handle) : -1;
+        // By its key, not the selector: that also answers with an exported getter, which the Mac's accessibility does not ask
+        // (UIAccessibilityExpandedStatus: 1 expanded, 2 collapsed).
+        var status = HasStatus ? (element?.ValueForKey(ExpandedStatus) as Foundation.NSNumber)?.Int32Value : 0;
         var text = expanded ? SkUiStrings.Current.ExpandedStateText : SkUiStrings.Current.CollapsedStateText;
         if (status != (!HasStatus ? 0 : expanded ? 1 : 2) || element?.AccessibilityValue != (HasStatus ? null : text))
             problems.Add($"{name}: status {status}, value \"{element?.AccessibilityValue}\" while {text}");
