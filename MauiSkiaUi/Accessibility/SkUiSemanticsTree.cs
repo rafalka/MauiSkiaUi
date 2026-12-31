@@ -419,15 +419,8 @@ internal sealed class SkUiSemanticsTree
         }
 
         /// <summary>Whether <paramref name="node"/> is what a control in <paramref name="pane"/> shows over the surface.</summary>
-        private static bool BelongsTo(ISkUiRenderable node, ISkUiRenderable pane)
-        {
-            if (node is not ISkUiControlOverlay { Control: var control })
-                return false;
-            for (ISkUiRenderable? current = control; current is not null; current = current.RenderParent)
-                if (ReferenceEquals(current, pane))
-                    return true;
-            return false;
-        }
+        private static bool BelongsTo(ISkUiRenderable node, ISkUiRenderable pane) =>
+            node is ISkUiControlOverlay { Control: var control } && SkUiSurfaceOverlay.IsInside(control, pane);
 
         /// <summary>
         /// An element that reads its descendants' text as its name: <see cref="Merged"/> collects the text, or (with a

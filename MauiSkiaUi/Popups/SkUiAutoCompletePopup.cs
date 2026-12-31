@@ -368,9 +368,7 @@ internal sealed class SkUiAutoCompleteDropdown(ISkUiAutoCompleteOwner owner)
         {
             if (!dropdown.IsShown)
                 return false;
-            var wasInside = false;
-            for (var node = from; node is not null && !wasInside; node = node.RenderParent)
-                wasInside = ReferenceEquals(node, this);
+            var wasInside = SkUiSurfaceOverlay.IsInside(from, this);
             var field = dropdown.Field;
             dropdown.Dismiss();
             if (wasInside && field is ISkUiAccessibleNode accessible)

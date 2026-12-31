@@ -224,36 +224,42 @@ internal sealed class SkUiSurfaceOverlay : SkUiView
     internal void OnArranged() => Arranged?.Invoke();
 
     /// <summary>
-    /// The screen reader's escape: closes the topmost view shown here that is not modal and can be closed (an autocomplete's list), as the
-    /// Escape key does; returns whether one was. Not one under an open modal sheet, or
-    /// under an open sheet the reader is in: that one comes first (one on its way out has nothing left to close).
+    /// The screen reader's escape: closes the topmost list a control shows here (an autocomplete's), as the Escape key does; returns
+    /// whether one was. Not one the reader cannot reach, behind an open modal sheet, nor one an open sheet is drawn over, unless the
+    /// reader is on the list or its control: the sheet closes from inside it (<see cref="SkUiSemanticsOwner.Escape"/>). A sheet on its
+    /// way out has nothing left to close and holds nothing back.
     /// </summary>
     /// <param name="from">The node the reader is on, when known.</param>
     internal bool Escape(ISkUiRenderable? from)
     {
-        var modal = (SkiaParent as SkUiView)?.FocusPane;
+        var root = SkiaParent as SkUiView;
+        // A sheet flung away holds no focus any more, but is still the one to close.
+        var modal = root?.ModalPane is ISkUiSheetPane { SheetController.CanDismiss: true } ? root.ModalPane : root?.FocusPane;
+        var isCovered = false;
         for (var index = _shown.Count - 1; index >= 0; index--)
         {
             var view = _shown[index];
             if (view is ISkUiControlOverlay list)
+            {
+                if (modal is not null && !IsInside(list.Control, modal))
+                    continue;
+                if (isCovered && !IsInside(from, view) && !IsInside(from, list.Control))
+                    continue; // the reader can be on another list under the sheet
                 return list.Escape(from);
-            if (IsInOpenSheet(modal, view) || IsInOpenSheet(from, view))
-                return false;
+            }
+            // With a modal pane open only that is read, with the lists of its controls: a sheet that is not modal covers none of them.
+            isCovered |= modal is null && view is ISkUiSheetPane { SheetController.CanDismiss: true };
         }
         return false;
+    }
 
-        // Whether node is in view, and in a sheet there that can still be closed (view itself, or the Core sheet it hosts).
-        static bool IsInOpenSheet(ISkUiRenderable? node, SkUiView view)
-        {
-            var isOpen = false;
-            for (; node is not null; node = node.RenderParent)
-            {
-                isOpen |= node is ISkUiSheetPane { SheetController.CanDismiss: true };
-                if (ReferenceEquals(node, view))
-                    return isOpen;
-            }
-            return false;
-        }
+    /// <summary>Whether <paramref name="node"/> is <paramref name="ancestor"/> or drawn inside it.</summary>
+    internal static bool IsInside(ISkUiRenderable? node, ISkUiRenderable ancestor)
+    {
+        for (; node is not null; node = node.RenderParent)
+            if (ReferenceEquals(node, ancestor))
+                return true;
+        return false;
     }
 
     /// <summary>Places <paramref name="view"/> on top of the layer, as its own child.</summary>

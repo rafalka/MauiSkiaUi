@@ -421,7 +421,7 @@ internal sealed class SkUiSemanticsOwner
     /// <summary>
     /// The screen reader's escape (VoiceOver's two-finger scrub) from element <paramref name="id"/> (<c>null</c>: the surface or a
     /// native view in it): what shows over the surface without being modal (an autocomplete's list) is closed first, as with the Escape
-    /// key; else the element or the nearest ancestor that can be dismissed (<see cref="SkUiSemanticsActions.Dismiss"/>: a pane such as an
+    /// key (which one, and when none: <see cref="SkUiSurfaceOverlay.Escape"/>); else the element or the nearest ancestor that can be dismissed (<see cref="SkUiSemanticsActions.Dismiss"/>: a pane such as an
     /// open sheet, or a control of the app's), else the topmost modal pane; returns whether one was.
     /// </summary>
     public bool Escape(int? id)
