@@ -152,13 +152,12 @@ public abstract class ComponentDemoPage : ContentPage
         root.Add(CreateSplitter(), 0, 1);
         root.Add(editorsArea, 0, 2);
         Content = root;
-        ToolbarItems.Add(new ToolbarItem("Reset", null, ResetProperties));
-        ToolbarItems.Add(new ToolbarItem("Check properties", null, () => CheckProperties()));
+        // Rarely used, so in the page's "three dots" menu.
+        ToolbarItems.Add(MenuItem("Reset", ResetProperties));
+        ToolbarItems.Add(MenuItem("Check properties", () => CheckProperties()));
         // Blocks the UI thread to demonstrate that HW surfaces keep compositing, spinning and flinging on the
-        // render thread (start a fling or watch a spinner, then tap this).
-        // Primary order: iOS Shell turns Secondary items into UIMenu actions that require an icon
-        // (a null IconImageSource crashes in UIImage.FromBundle).
-        ToolbarItems.Add(new ToolbarItem("Stall 2s", null, () => Thread.Sleep(2000)) { AutomationId = "StallUi" });
+        // render thread (start a fling or watch a spinner, then choose this).
+        ToolbarItems.Add(MenuItem("Stall 2s", () => Thread.Sleep(2000), "StallUi"));
         SizeChanged += (_, _) =>
         {
             UpdateComparisonLayout(Width);
@@ -226,6 +225,17 @@ public abstract class ComponentDemoPage : ContentPage
             value => { _skiaPanel.FlowDirection = value; if (_nativePanel is not null) _nativePanel.FlowDirection = value; },
             () => _skiaPanel.FlowDirection, _nativePanel is null ? null : () => _nativePanel.FlowDirection);
         _addingCommonEditors = false;
+    }
+
+    /// <summary>
+    /// An item of the page's "three dots" menu. Not made with the constructor that takes an icon: it turns a <c>null</c>
+    /// icon into an image source without a file, which crashes iOS Shell (<c>UIImage.FromBundle(null)</c>) for menu items.
+    /// </summary>
+    private static ToolbarItem MenuItem(string text, Action action, string? automationId = null)
+    {
+        var item = new ToolbarItem { Text = text, Order = ToolbarItemOrder.Secondary, AutomationId = automationId };
+        item.Clicked += (_, _) => action();
+        return item;
     }
 
     /// <summary>

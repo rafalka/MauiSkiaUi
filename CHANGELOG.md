@@ -39,6 +39,7 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 
 - **Press and hold in a text field (iOS)** places the caret, which follows the finger under the loupe, and the edit menu opens on release, as in native fields. Before, it selected the word; a double tap still does.
 - **Demo and samples apps on Android:** connecting a hardware keyboard no longer restarts them, and `SKUI_TOUR` (`-e SKUI_TOUR 1`) starts the page tour. The demo's pages stay clear of the navigation bar in landscape.
+- **Demo app:** the component pages' **Reset**, **Check properties** and **Stall 2s** are in the page's "three dots" menu instead of always in the title bar.
 - **Samples app: Sales dashboard:** an example with the charts of `SkiaUi.Maui.Charts`: a coffee shop's revenue against the period before, with a large number that follows the finger, tiles with sparklines, the busy hours with a limit line, and a donut of what sold; the period is chosen in a segmented control.
 
 ## 1.22.0
