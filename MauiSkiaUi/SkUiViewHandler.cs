@@ -727,6 +727,9 @@ public sealed class SkUiViewHandler : ViewHandler<SkUiView, PlatformView>
         focus.RequestNativeFocus = RequestNativeFocus;
         focus.ReleaseNativeFocus = ReleaseNativeFocus;
         focus.RequestNativeReveal = RequestNativeReveal;
+#if MACCATALYST
+        focus.RequestNativeKeys = () => _container?.TakeKeys() == true;
+#endif
         // As WinUI's controls: a click focuses the drawn control it hits (without the ring). Not on Apple or Android, where a
         // click or tap does not move keyboard focus.
         focus.PointerPressFocuses = OperatingSystem.IsWindows();
@@ -2133,7 +2136,7 @@ internal sealed class SkUiOverlayContainer : MauiView
     public override bool CanBecomeFirstResponder =>
         KeyboardFocus is { } focus && (focus.Focused is not null || focus.HasFocusableNodes)
 #if MACCATALYST
-        || Accessibility is { HasReaderTarget: true }
+        || Accessibility is { HasReaderTarget: true } || KeyboardFocus is { HasPane: true }
 #endif
         ;
 
@@ -2202,6 +2205,14 @@ internal sealed class SkUiOverlayContainer : MauiView
             // First responder too, so Space / Enter and the other keys reach PressesBegan.
             if (!IsFirstResponder)
                 BecomeFirstResponder();
+#if MACCATALYST
+            if (_takingKeys)
+            {
+                _takingKeys = false;
+                focus.OnNativeFocusChanged(true);
+                return;
+            }
+#endif
             focus.OnNativeFocusChanged(true, EntersForward(context));
         }
         else if (ReferenceEquals(context.PreviouslyFocusedView, this))
@@ -2250,11 +2261,46 @@ internal sealed class SkUiOverlayContainer : MauiView
     public override bool ResignFirstResponder()
     {
         var resigned = base.ResignFirstResponder();
+#if MACCATALYST
+        _takingKeys = false;
+#endif
         // Handing first responder to the focused field's text input view keeps the drawn focus.
         if (resigned && !_handingTextInput)
             KeyboardFocus?.OnNativeFocusChanged(false);
         return resigned;
     }
+
+#if MACCATALYST
+    /// <summary>
+    /// Takes first responder for a sheet opened with the mouse, so Escape closes it: a click gives the surface no focus on the Mac. Not from
+    /// what the user types into or another surface's focused control. No node is focused (<see cref="DidUpdateFocus"/>).
+    /// </summary>
+    internal bool TakeKeys()
+    {
+        // It may have them already (the keyboard focus was on the page): nothing to take, or to give back later.
+        if (IsFirstResponder || Window is not { } window || FirstResponderIn(window) is { } current
+            && !(current is SkUiOverlayContainer { KeyboardFocus.Focused: null }))
+            return false;
+        _takingKeys = true; // before the call: UIKit's focus may follow during it
+        if (BecomeFirstResponder())
+            return true;
+        _takingKeys = false;
+        return false;
+    }
+
+    // UIKit's focus follows a new first responder, a moment later: that is no Tab into the surface.
+    private bool _takingKeys;
+
+    private static UIKit.UIView? FirstResponderIn(UIKit.UIView view)
+    {
+        if (view.IsFirstResponder)
+            return view;
+        foreach (var child in view.Subviews)
+            if (FirstResponderIn(child) is { } found)
+                return found;
+        return null;
+    }
+#endif
 
     private bool _handingTextInput;
 

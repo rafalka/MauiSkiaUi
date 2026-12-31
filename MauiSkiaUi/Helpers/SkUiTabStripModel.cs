@@ -283,6 +283,23 @@ internal sealed class SkUiTabStripModel(ISkUiTabStripOwner owner, ISkUiTransitio
         return metrics.IconAbove ? Math.Max(text, metrics.IconSize) : text + metrics.IconSize + (text > 0 ? metrics.IconSpacing : 0);
     }
 
+    /// <summary>
+    /// How much wider the user's text size makes a header's badge, which sits over the header's end and grows towards the text: the header
+    /// grows by it on both sides (the text is centered), so the badge covers no more of the text than at the normal size.
+    /// </summary>
+    private double BadgeGrowth(int index)
+    {
+        if (!owner.FontAutoScalingEnabled || owner.BadgeOf(index) is not { Length: > 0 } text)
+            return 0;
+        var look = SkUiLook.Current;
+        var badge = _headers[index].Badge ??= new SkUiBadgeState();
+        badge.Text = text;
+        badge.FontAutoScalingEnabled = false;
+        var normal = badge.Measure(look).Width;
+        badge.FontAutoScalingEnabled = true;
+        return Math.Max(0, badge.Measure(look).Width - normal);
+    }
+
     private void Prepare()
     {
         var style = TextStyle;
@@ -290,6 +307,9 @@ internal sealed class SkUiTabStripModel(ISkUiTabStripOwner owner, ISkUiTransitio
         var count = _headers.Count;
         if (_widths.Length < count)
             _widths = new double[count];
+        // Equal headers give way to content widths, in a strip that scrolls, once a text would be cut (a large text size). Not for a
+        // header view of the app's, which can wrap in its share.
+        var widest = 0d;
         for (var index = 0; index < count; index++)
         {
             var header = _headers[index];
@@ -300,10 +320,12 @@ internal sealed class SkUiTabStripModel(ISkUiTabStripOwner owner, ISkUiTransitio
                 _widths[index] = header.CustomWidth;
                 continue;
             }
-            _widths[index] = ContentWidth(index, style, metrics) + 2 * metrics.HeaderPadding;
+            _widths[index] = ContentWidth(index, style, metrics) + 2 * (metrics.HeaderPadding + BadgeGrowth(index));
+            widest = Math.Max(widest, _widths[index]);
         }
         _engine.Mode = owner.TabWidthMode;
-        _engine.Overflows = owner.TabWidthMode == SkUiSegmentWidthMode.Content;
+        _engine.MinimumEqualShare = widest;
+        _engine.Overflows = true;
         _engine.Mirrored = owner.IsRightToLeft;
         _engine.SetContentWidths(_widths.AsSpan(0, count));
         _prepared = true;

@@ -18,8 +18,20 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 - **Charts (preview):** a new package, `SkiaUi.Maui.Charts`, with [`SkUiChart` and `SkUiCoreChart`](docs/controls/SkUiChart.md): line, area, bar and stacked bar series with number, date or category axes, a legend and a tooltip. A point is chosen by tap, touch and hold (which can go on as a drag), keyboard or screen reader (`SelectedPoint`, `PointSelected`), and new values are animated. An axis takes a step, texts and an angle for its labels and reference lines for goals and limits (`SkUiChartReferenceLine`); a series takes a color per item (`PointColor`). Data comes from `ItemsSource` with functions or bindings, and 10,000 points a line are fine. [`SkUiSparkline` and `SkUiCoreSparkline`](docs/controls/SkUiSparkline.md) are small lines, areas or bars for the rows of a list, [`SkUiDonutChart` and `SkUiCoreDonutChart`](docs/controls/SkUiDonutChart.md) a ring or pie for the parts of a whole. The package's API can still change in 1.24.
 - **DevFlow package:** the DevFlow extension `dev.skiaui`, which lets [.NET MAUI DevFlow](https://github.com/dotnet/maui-labs) and AI agents list, tap and drag drawn controls, is a package, `SkiaUi.Maui.DevFlow`: reference it in Debug and call `builder.AddMauiDevFlowAgent(options => options.AddSkiaUi())`. It replaces the file apps copied, which can be deleted; the tools are the same. Its version is the version of the DevFlow agent it is built against, and it is released on its own ([DevFlow.md](docs/DevFlow.md#setup)).
 
+### Fixes
+
+- **Escape on the Mac:** it closes a modal sheet or dialog that was opened with the mouse; before, only once the keyboard focus was in the sheet. In an autocomplete it closes the list and the field keeps the focus, and in a numeric entry it reverts the typed text and keeps it too; before, the field lost it.
+- **Autocomplete on a page with several surfaces:** a press on another SkiaUi surface of the window closes the list. Before, the list stayed open unless the press moved the focus.
+- **Tab headers with a large text size:** with `TabWidthMode="Equal"`, headers that no longer fit their equal share take the width of their text and the strip scrolls, as with `Content`; before, they were cut to a letter or two. A header grows with its badge, which covered the text at large sizes. Header views of your own do not cause it: they can wrap in their share.
+- **Segmented control with a `SelectionColor` of your own:** without a `SelectedTextColor`, the selected text is white or near black, whichever reads on that color; before, it kept the look's color for its own marker. A look of your own can change it (`SkUiLook.SegmentedSelectedTextColor`).
+- **Unchecked check boxes in a dark color scheme** are an outline, also in the lists of pickers with several choices; before, they were filled white and looked checked. `SkUiLook.CheckBoxBackgroundColor` sets the fill.
+- **Reordering a list:** the lifted item is no longer clipped by the list, so a full-width item keeps its sides and shadow.
+- **VoiceOver and wrapped links:** a link on several lines gives VoiceOver the outline of its lines instead of one rectangle around them, which covered most of the label.
+
 ### Other
 
+- **Press and hold in a text field (iOS)** places the caret, which follows the finger under the loupe, and the edit menu opens on release, as in native fields. Before, it selected the word; a double tap still does.
+- **Demo and samples apps on Android:** connecting a hardware keyboard no longer restarts them, and `SKUI_TOUR` (`-e SKUI_TOUR 1`) starts the page tour. The demo's pages stay clear of the navigation bar in landscape.
 - **Samples app: Sales dashboard:** an example with the charts of `SkiaUi.Maui.Charts`: a coffee shop's revenue against the period before, with a large number that follows the finger, tiles with sparklines, the busy hours with a limit line, and a donut of what sold; the period is chosen in a segmented control.
 
 ## 1.22.0

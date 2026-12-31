@@ -122,7 +122,9 @@ public partial class SkUiTabView : SkUiView, ISkUiFontElement, ISkUiKeyHandler, 
     public SkUiTabStripPlacement TabStripPlacement { get => (SkUiTabStripPlacement)GetValue(TabStripPlacementProperty); set => SetValue(TabStripPlacementProperty, value); }
 
     /// <summary>
-    /// How the headers share the strip: <see cref="SkUiSegmentWidthMode.Equal"/> (default) splits it equally;
+    /// How the headers share the strip: <see cref="SkUiSegmentWidthMode.Equal"/> (default) splits it equally while
+    /// every text fits its share, and goes over to the other mode when one would be cut (a large text size, many tabs; since 1.23; a
+    /// header view of the app's does not cause it, as it can wrap);
     /// <see cref="SkUiSegmentWidthMode.Content"/> sizes each to its content and makes the strip scroll when they do not fit.
     /// </summary>
     public SkUiSegmentWidthMode TabWidthMode { get => (SkUiSegmentWidthMode)GetValue(TabWidthModeProperty); set => SetValue(TabWidthModeProperty, value); }

@@ -278,6 +278,82 @@ public sealed class AutoCompleteTests : IDisposable
     }
 
     [Fact]
+    public void APressOnAnotherSurfaceOfThePageClosesIt()
+    {
+        var (root, field, surface) = Page();
+        using var _ = surface;
+        var other = new SkUiContentView { Content = new SkUiBox { Color = Colors.Red } };
+        using var otherSurface = new SkUiTestSurface(other, 100, 100);
+        otherSurface.Frame(0);
+        field.Focus();
+        Type(root, "b");
+        Assert.True(field.IsOpen);
+
+        Tap(other, new Point(50, 50));
+        Assert.False(field.IsOpen);
+        Assert.False(root.SurfaceOverlay.HasViews);
+        Assert.True(field.IsFocused); // the press moved no focus
+    }
+
+    [Fact]
+    public void APressASurfaceAroundTheFieldsSeesTooLeavesItOpen()
+    {
+        // The field's surface sits in a native view hosted on another surface, which can be told of the press as one on what holds it.
+        var (root, field, surface) = Page();
+        using var _ = surface;
+        var outer = new SkUiContentView { Content = new SkUiMauiContentView { Content = new ContentView { Content = root } } };
+        using var outerSurface = new SkUiTestSurface(outer, 400, 600);
+        outerSurface.Frame(0);
+        field.Focus();
+        Type(root, "b");
+        Assert.True(field.IsOpen);
+
+        Tap(outer, new Point(390, 590));
+        Assert.True(field.IsOpen);
+    }
+
+    [Fact]
+    public void APressOnTheSurfaceAroundTheFieldsBesideItClosesIt()
+    {
+        var (root, field, surface) = Page();
+        using var _ = surface;
+        var outer = new SkUiGrid { Children = { new SkUiMauiContentView
+        {
+            Content = new ContentView { Content = root },
+            HeightRequest = 300, VerticalOptions = LayoutOptions.Start
+        } } };
+        using var outerSurface = new SkUiTestSurface(outer, 400, 600);
+        outerSurface.Frame(0);
+        field.Focus();
+        Type(root, "b");
+        Tap(outer, new Point(200, 200));
+        Assert.True(field.IsOpen); // on the view that holds the field's surface
+        Tap(outer, new Point(200, 500));
+        Assert.False(field.IsOpen);
+    }
+
+    [Fact]
+    public void APressOnASurfaceHostedInARowLeavesTheListOpen()
+    {
+        var nested = new SkUiContentView { Content = new SkUiBox { Color = Colors.Red } };
+        var (root, field, surface) = Page(new SkUiAutoComplete
+        {
+            ItemTemplate = new DataTemplate(() => new SkUiMauiContentView { HeightRequest = 40 })
+        });
+        using var _ = surface;
+        field.Focus();
+        Type(root, "b");
+        surface.Frame();
+        Assert.True(field.IsOpen);
+        var row = Descendants(field.Dropdown.Popup!).OfType<SkUiMauiContentView>().First();
+        row.Content = new ContentView { Content = nested };
+        using var nestedSurface = new SkUiTestSurface(nested, 100, 40);
+        nestedSurface.Frame(0);
+        Tap(nested, new Point(50, 20));
+        Assert.True(field.IsOpen);
+    }
+
+    [Fact]
     public void LeavingTheFieldClosesTheListAndKeepsOnlyAnItemWithoutFreeText()
     {
         var (root, field, surface) = Page(new SkUiAutoComplete { AllowsFreeText = false });

@@ -24,7 +24,7 @@ public partial class DefaultSkUiLook
         var foreground = scheme.DefaultForeground;
         return SegmentedStyle switch
         {
-            SkUiSegmentedStyle.Thumb => new SkUiSegmentedColors(scheme.TrackOff, IsDark(scheme) ? Lighter(scheme.DefaultBackground, foreground) : Colors.White,
+            SkUiSegmentedStyle.Thumb => new SkUiSegmentedColors(scheme.TrackOff, scheme.IsDark ? Lighter(scheme.DefaultBackground, foreground) : Colors.White,
                 foreground, foreground, scheme.Muted),
             SkUiSegmentedStyle.Outlined => new SkUiSegmentedColors(Colors.Transparent, scheme.Accent.WithAlpha(0.24f), foreground, foreground, scheme.Muted),
             SkUiSegmentedStyle.Tinted => new SkUiSegmentedColors(Colors.Transparent, scheme.Accent.WithAlpha(0.12f), foreground, scheme.Accent, scheme.Muted),
@@ -33,7 +33,13 @@ public partial class DefaultSkUiLook
         };
     }
 
-    private static bool IsDark(SkUiColorScheme scheme) => scheme.DefaultBackground.GetLuminosity() < 0.5f;
+    /// <inheritdoc />
+    /// <remarks>
+    /// A color the text is not on (<see cref="SkUiSegmentedStyle.Bar"/>), or a light tint that shows what is behind it, leaves the
+    /// look's color.
+    /// </remarks>
+    public override SKColor SegmentedSelectedTextColor(SKColor selection, SKColor selectedText) =>
+        SegmentedStyle == SkUiSegmentedStyle.Bar || selection.Alpha < 128 ? selectedText : base.SegmentedSelectedTextColor(selection, selectedText);
 
     private static Color Lighter(Color background, Color foreground) =>
         new(background.Red + (foreground.Red - background.Red) * 0.3f, background.Green + (foreground.Green - background.Green) * 0.3f,

@@ -87,24 +87,30 @@ public sealed class LooksSideBySidePage : ContentPage
         return section;
     }
 
-    private static Border NativeSection(string title) => new()
+    /// <summary>The native controls follow the system's light or dark mode, and so does what is behind them (the page stays light).</summary>
+    private static Border NativeSection(string title)
     {
-        Padding = 12,
-        StrokeThickness = 1,
-        Content = new VerticalStackLayout
+        var section = new Border
         {
-            Spacing = 8,
-            Children =
+            Padding = 12,
+            StrokeThickness = 1,
+            Content = new VerticalStackLayout
             {
-                new Label { Text = title, FontAttributes = FontAttributes.Bold },
-                new Button { Text = "Button", HorizontalOptions = LayoutOptions.Start },
-                new Switch { IsToggled = true, HorizontalOptions = LayoutOptions.Start },
-                new CheckBox { IsChecked = true, HorizontalOptions = LayoutOptions.Start },
-                new RadioButton { Content = "Radio button", IsChecked = true },
-                new Slider { Value = 0.4, Maximum = 1 },
-                new ProgressBar { Progress = 0.6 },
-                new ActivityIndicator { IsRunning = true, HorizontalOptions = LayoutOptions.Start }
+                Spacing = 8,
+                Children =
+                {
+                    new Label { Text = title, FontAttributes = FontAttributes.Bold },
+                    new Button { Text = "Button", HorizontalOptions = LayoutOptions.Start },
+                    new Switch { IsToggled = true, HorizontalOptions = LayoutOptions.Start },
+                    new CheckBox { IsChecked = true, HorizontalOptions = LayoutOptions.Start },
+                    new RadioButton { Content = "Radio button", IsChecked = true },
+                    new Slider { Value = 0.4, Maximum = 1 },
+                    new ProgressBar { Progress = 0.6 },
+                    new ActivityIndicator { IsRunning = true, HorizontalOptions = LayoutOptions.Start }
+                }
             }
-        }
-    };
+        };
+        section.SetAppThemeColor(VisualElement.BackgroundColorProperty, Colors.White, Color.FromArgb("#1F1F1F"));
+        return section;
+    }
 }

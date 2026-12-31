@@ -786,6 +786,56 @@ public class EntryTests
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WhereTheCaretFollowsAHeldFingerPressAndHoldPlacesAndMovesIt(bool focusedBefore)
+    {
+        // As a native field on iOS (1.22 device pass); elsewhere it selects the word (TouchSelectionShowsHandlesAndTheEditMenu).
+        using var _ = SkUiTestHelpers.UseBundledFont();
+        using var dispatcher = SkUiTestHelpers.UseTestDispatcher();
+        var proxy = new TestProxy(receivesCharacters: true);
+        var (root, entry) = Field(new SkUiEntry { Text = "one two three" }, proxy);
+        var model = entry.Model;
+        model.LongPressMovesCaret = true;
+        model.Measure(300, 200);
+        var padding = SkUiLook.Current.TextFieldPadding.Left;
+        var advance = model.Layout.Width / 13;
+        Point At(double character) => new(padding + advance * character, entry.Height / 2);
+        if (focusedBefore)
+            entry.Focus();
+        proxy.Calls.Clear();
+
+        root.Touch(new SkUiTouchEvent(1, SkUiTouchAction.Pressed, At(5.1), TimeSpan.Zero));
+        TestDispatcherProvider.RunDelayed();
+        Assert.True(entry.IsFocused);
+        Assert.Equal((5, 5), (model.Editor.SelectionStart, model.Editor.SelectionEnd));
+        Assert.Contains("magnifier", proxy.Calls);
+        root.Touch(new SkUiTouchEvent(1, SkUiTouchAction.Moved, At(9.1), TimeSpan.FromSeconds(1)));
+        Assert.Equal((9, 9), (model.Editor.SelectionStart, model.Editor.SelectionEnd));
+        Assert.DoesNotContain("menu", proxy.Calls);
+        root.Touch(new SkUiTouchEvent(1, SkUiTouchAction.Released, At(9.1), TimeSpan.FromSeconds(1.1)));
+        Assert.Contains("hide magnifier", proxy.Calls);
+        Assert.True(model.IsEditMenuShown);
+        Assert.False(model.Editor.HasSelection);
+
+        // Cancelled by the system: the caret stays, no menu.
+        proxy.Calls.Clear();
+        root.Touch(new SkUiTouchEvent(2, SkUiTouchAction.Pressed, At(2.1), TimeSpan.FromSeconds(3)));
+        TestDispatcherProvider.RunDelayed();
+        root.Touch(new SkUiTouchEvent(2, SkUiTouchAction.Cancelled, At(2.1), TimeSpan.FromSeconds(4)));
+        Assert.Equal((2, 2), (model.Editor.SelectionStart, model.Editor.SelectionEnd));
+        Assert.Contains("hide magnifier", proxy.Calls);
+        Assert.DoesNotContain("menu", proxy.Calls);
+
+        // Nothing to place in a read-only field: the word, as before.
+        entry.IsReadOnly = true;
+        root.Touch(new SkUiTouchEvent(3, SkUiTouchAction.Pressed, At(5.1), TimeSpan.FromSeconds(6)));
+        TestDispatcherProvider.RunDelayed();
+        root.Touch(new SkUiTouchEvent(3, SkUiTouchAction.Released, At(5.1), TimeSpan.FromSeconds(7)));
+        Assert.Equal("two", model.Editor.SelectedText);
+    }
+
+    [Theory]
     [InlineData(8.6, "three")] // after the selected word, by its end handle
     [InlineData(2.4, "one")] // before it, by its start handle
     public void ADoubleTapOnAWordBesideASelectionHandleSelectsThatWord(double character, string expected)

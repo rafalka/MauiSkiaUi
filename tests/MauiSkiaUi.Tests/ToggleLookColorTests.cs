@@ -7,7 +7,7 @@ namespace MauiSkiaUi.Tests;
 /// <summary>
 /// The look's colors for unchecked check boxes and radio buttons (issue #90): <see cref="SkUiLook.CheckBoxBorderColor"/>,
 /// <see cref="SkUiLook.CheckBoxBackgroundColor"/> and <see cref="SkUiLook.RadioButtonRingColor"/> reach the painter on both
-/// layers, dimmed while disabled; the defaults stay the scheme's muted color and white.
+/// layers, dimmed while disabled; the defaults stay the scheme's muted color and white (none in a dark scheme).
 /// </summary>
 [Collection(GlobalStateCollection.Name)]
 public class ToggleLookColorTests
@@ -136,5 +136,17 @@ public class ToggleLookColorTests
         Assert.Equal(SkUiColors.Muted, look.CheckBoxBorderColor);
         Assert.Equal(Colors.White, look.CheckBoxBackgroundColor);
         Assert.Equal(SkUiColors.Muted, look.RadioButtonRingColor);
+    }
+
+    [Fact]
+    public void AnUncheckedCheckBoxIsNotFilledInADarkScheme()
+    {
+        // A white box looked checked, a solid disc in a dark popup with the iOS look (1.22 device pass).
+        foreach (var look in new[] { DefaultSkUiLook.Instance, IosSkUiLook.Instance, AndroidMaterial3SkUiLook.Instance, WindowsSkUiLook.Instance })
+            foreach (var (scheme, alpha) in new (SkUiColorScheme, byte)[] { (DarkSkUiColorScheme.Instance, 0), (LightSkUiColorScheme.Instance, 255) })
+            {
+                using var bitmap = RenderBoth(new SkUiCheckBox { Look = look, ColorScheme = scheme }, new SkUiCoreCheckBox { Look = look, ColorScheme = scheme });
+                Assert.Equal(alpha, bitmap.GetPixel(Size / 2, Size / 2).Alpha);
+            }
     }
 }

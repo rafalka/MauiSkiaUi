@@ -612,4 +612,88 @@ public class KeyboardFocusTests
         b.Unfocus();
         Assert.Equal(1, releases);
     }
+
+    [Fact]
+    public void ASheetOpenedWithTheMouseGetsTheKeysWithoutFocusSoEscapeClosesIt()
+    {
+        // A click gives a surface no keyboard focus on the Mac: Escape went nowhere until the focus was in the sheet (1.22 device pass).
+        using var ui = TestUiContext.Install();
+        var inside = new SkUiButton { Text = "Inside" };
+        var sheet = new SkUiSheet { Content = inside };
+        var root = new SkUiGrid { Children = { new SkUiButton { Text = "Open" }, sheet } };
+        using var surface = new SkUiTestSurface(root, 300, 400);
+        surface.Frame(0);
+        var focus = root.FocusManager;
+        var (keys, releases) = (0, 0);
+        var refuses = false;
+        focus.RequestNativeKeys = () =>
+        {
+            keys++;
+            if (!refuses)
+                focus.OnNativeFocusChanged(true);
+            return !refuses;
+        };
+        focus.ReleaseNativeFocus = () =>
+        {
+            releases++;
+            focus.OnNativeFocusChanged(false);
+        };
+        focus.Connect();
+
+        sheet.IsOpen = true;
+        Settle(surface, 0);
+        Assert.Equal(1, keys);
+        Assert.Null(focus.Focused); // nothing is focused and no ring shows
+        Assert.True(focus.KeyDown(SkUiKey.Escape));
+        Assert.False(sheet.IsOpen);
+        Settle(surface, 2000);
+        Assert.Equal(1, releases); // the keys go back
+
+        // Something else has them (a native field the user types into): the sheet opens without.
+        refuses = true;
+        sheet.IsOpen = true;
+        Settle(surface, 4000);
+        Assert.Equal(2, keys);
+        sheet.IsOpen = false;
+        Settle(surface, 6000);
+        Assert.Equal(1, releases);
+    }
+
+    [Fact]
+    public void ASheetOpenedWithTheMouseWhileAFieldHasTheFocusTakesTheKeysToo()
+    {
+        // A click moves no focus on the Mac: a field on the page still has it, and its input view gives the keys up without a report.
+        using var ui = TestUiContext.Install();
+        var field = new SkUiEntry { Text = "one" };
+        var sheet = new SkUiSheet { Content = new SkUiLabel { Text = "Nothing to focus" } };
+        var root = new SkUiGrid { Children = { field, sheet } };
+        using var surface = new SkUiTestSurface(root, 300, 400);
+        surface.Frame(0);
+        var focus = root.FocusManager;
+        var keys = 0;
+        focus.RequestNativeFocus = () =>
+        {
+            focus.OnNativeFocusChanged(true);
+            return true;
+        };
+        focus.RequestNativeKeys = () => ++keys > 0;
+        focus.Connect();
+        field.Focus();
+        Assert.True(field.IsFocused);
+
+        sheet.IsOpen = true;
+        Settle(surface, 0);
+        Assert.Equal(1, keys);
+        Assert.True(focus.KeyDown(SkUiKey.Escape));
+        Assert.False(sheet.IsOpen);
+    }
+
+    private static void Settle(SkUiTestSurface surface, double fromMs)
+    {
+        for (var ms = fromMs; ms < fromMs + 1500; ms += 16)
+        {
+            surface.Root.AnimationClock.Tick(TimeSpan.FromMilliseconds(ms));
+            surface.Frame(ms);
+        }
+    }
 }

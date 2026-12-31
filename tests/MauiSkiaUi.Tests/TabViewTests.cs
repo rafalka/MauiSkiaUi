@@ -1,3 +1,4 @@
+using MauiSkiaUi.Core;
 using MauiSkiaUi.Rendering;
 using SkiaSharp;
 using Xunit;
@@ -48,6 +49,52 @@ public class TabViewTests
         var id = ++_pointer;
         root.Touch(new(id, SkUiTouchAction.Pressed, at, TimeSpan.FromMilliseconds(ms)));
         root.Touch(new(id, SkUiTouchAction.Released, at, TimeSpan.FromMilliseconds(ms + 40)));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void EqualHeadersThatNoLongerFitKeepTheirTextAndTheStripScrolls(bool core)
+    {
+        // A large text size cut equal headers to a letter or two (1.22 device pass).
+        using var _ = SkUiTestHelpers.UseBundledFont();
+        string[] headers = ["Details", "Reviews", "Shipping"];
+        SkUiTabView? tabs = null;
+        SkUiCoreTabView? node = null;
+        if (core)
+            node = new SkUiCoreTabView().SetFontFamily(SkUiTestHelpers.BundledFontFamily).SetFontSize(14);
+        else
+            tabs = new SkUiTabView { FontFamily = SkUiTestHelpers.BundledFontFamily, FontSize = 14 };
+        foreach (var header in headers)
+        {
+            tabs?.AddTab(new SkUiTabItem(header, new SkUiBox()));
+            node?.AddTab(new SkUiCoreTabItem(header, new SkUiCoreBox()));
+        }
+        Rect Header(int index) => tabs?.HeaderBounds(index) ?? node!.HeaderBounds(index);
+        using var surface = new SkUiTestSurface(tabs ?? (SkUiView)new SkUiCoreHost().SetContent(node!), 330, 300);
+        surface.Frame(0);
+        Assert.All(Enumerable.Range(0, 3), index => Assert.Equal(110, Header(index).Width, 3));
+
+        if (tabs is not null)
+            tabs.FontSize = 30;
+        else
+            node!.SetFontSize(30);
+        surface.Frame(16);
+        Assert.True(Header(2).Right > 330, "the strip is longer than the tab view");
+        Assert.True(Header(2).Width > Header(1).Width, "each header is as wide as its text");
+
+        // The last tab is selected: the strip scrolls to its header.
+        if (tabs is not null)
+            tabs.SelectedIndex = 2;
+        else
+            node!.SetSelectedIndex(2);
+        for (var ms = 32d; ms < 1500; ms += 16)
+        {
+            surface.Root.AnimationClock.Tick(TimeSpan.FromMilliseconds(ms));
+            surface.Frame(ms);
+        }
+        var scrolled = tabs?.StripScrollViewForTests.ScrollX ?? node!.StripScrollViewForTests.ScrollX;
+        Assert.Equal(Header(2).Right - 330, scrolled, 1);
     }
 
     [Fact]

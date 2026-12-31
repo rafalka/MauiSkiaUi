@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Specialized;
+using MauiSkiaUi.Rendering;
 
 namespace MauiSkiaUi;
 
@@ -159,6 +160,7 @@ public partial class SkUiCollectionView
         drag.HomeAcross = _horizontal ? inList.Y - drag.Grab.Y : inList.X - drag.Grab.X;
         _drag = drag;
         (_dragHost ??= Adopt(new DragHost())).Show(proxy, size);
+        InvalidateRender(SkUiRenderDirty.Props); // its clip leaves the lifted item out
         host.Opacity = 0;
         var look = SkUiLookScope.Resolve(this);
         if (look.GetReorderLiftShadow() is { } shadow)
@@ -167,6 +169,20 @@ public partial class SkUiCollectionView
         MoveProxy(drag);
         UpdateTarget(drag); // a mouse lifts it already moved
         return true;
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// While an item is lifted, the list's clip is its children's only: the lifted item, pinned over them, shows its sides and shadow
+    /// past the list's edges, also a full-width one. Clips around the list, and one the app sets on it, still apply.
+    /// </remarks>
+    internal override void OnGetRenderProps(ref SkUiRenderProps props)
+    {
+        base.OnGetRenderProps(ref props);
+        if (_drag is null || !props.ClipToBounds)
+            return;
+        props.ClipToBounds = false;
+        props.ChildrenClipRect = props.Bounds;
     }
 
     /// <summary>The pointer moved the lifted item.</summary>
@@ -681,6 +697,7 @@ public partial class SkUiCollectionView
             return;
         StopAutoScroll();
         _drag = null;
+        InvalidateRender(SkUiRenderDirty.Props);
         RestAll();
         _dragHost?.Show(null, Size.Zero);
         var proxy = drag.Proxy;
@@ -1035,6 +1052,7 @@ public partial class SkUiCollectionView
         public DragHost()
         {
             InputTransparent = true;
+            ClipToBounds = false; // the lifted item grows past the list's sides, and its shadow falls there
             AutomationProperties.SetExcludedWithChildren(this, true);
         }
 
@@ -1069,6 +1087,12 @@ public partial class SkUiCollectionView
         }
 
         protected override void ArrangeContent(Size size) => ((IView?)_proxy)?.Arrange(new Rect(Point.Zero, _size));
+
+        internal override void OnGetRenderProps(ref SkUiRenderProps props)
+        {
+            base.OnGetRenderProps(ref props);
+            props.Pinned = true; // outside the list's children clip
+        }
     }
 
     #endregion

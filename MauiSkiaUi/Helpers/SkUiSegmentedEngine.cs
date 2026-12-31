@@ -11,11 +11,15 @@ namespace MauiSkiaUi;
 /// The row is laid out inside <see cref="Inset"/> on every side (a track's padding), with <see cref="Spacing"/> between
 /// segments. Segments are narrower than their content when the row is (in proportion to their content in
 /// <see cref="SkUiSegmentWidthMode.Content"/> mode), unless <see cref="Overflows"/>: then they keep their content widths and
-/// the row is longer than the arranged width (a strip that scrolls). Arrays are reused: laying out again allocates nothing
+/// the row is longer than the arranged width (a strip that scrolls); so they do in place of equal shares narrower than
+/// <see cref="MinimumEqualShare"/>. Arrays are reused: laying out again allocates nothing
 /// while the count stays the same.
 /// </remarks>
 internal sealed class SkUiSegmentedEngine
 {
+    /// <summary>How much narrower than <see cref="MinimumEqualShare"/> a share may be (rounding), in DIPs.</summary>
+    private const double ShareTolerance = 0.5;
+
     private double[] _content = [];
     private double[] _x = [];
     private double[] _width = [];
@@ -36,6 +40,12 @@ internal sealed class SkUiSegmentedEngine
 
     /// <summary>Whether segments keep their content widths when the row is narrower, the row then being longer than its arranged width.</summary>
     public bool Overflows { get; set; }
+
+    /// <summary>
+    /// The narrowest share <see cref="SkUiSegmentWidthMode.Equal"/> gives a segment: in a row too short for it, the segments take their
+    /// content widths, as in <see cref="SkUiSegmentWidthMode.Content"/> mode. 0 (default): any.
+    /// </summary>
+    public double MinimumEqualShare { get; set; }
 
     /// <summary>Whether the row runs from the right (the first segment at the right end).</summary>
     public bool Mirrored { get; set; }
@@ -96,14 +106,15 @@ internal sealed class SkUiSegmentedEngine
         var total = 0d;
         for (var index = 0; index < _count; index++)
             total += _content[index];
-        if (Overflows && total > inner)
+        var equal = Mode == SkUiSegmentWidthMode.Equal && inner / _count + ShareTolerance >= MinimumEqualShare;
+        if (Overflows && !equal && total > inner)
         {
             // Too long for the row: each keeps its content width, and the row grows (it scrolls).
             for (var index = 0; index < _count; index++)
                 _width[index] = _content[index];
             Length = total + 2 * Inset + (_count - 1) * Spacing;
         }
-        else if (Mode == SkUiSegmentWidthMode.Equal || total <= 0)
+        else if (equal || total <= 0)
         {
             for (var index = 0; index < _count; index++)
                 _width[index] = inner / _count;

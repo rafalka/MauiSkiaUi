@@ -307,27 +307,20 @@ Ideas from the MAUI Gallery side-by-side spike ([gallery findings](Review-Galler
 
 ### Found in the 1.22 device pass
 
-Not fixed in 1.22. Behavior to decide:
+Most were fixed in 1.23: Escape on the Mac (sheets opened with the mouse, autocomplete), an autocomplete's list with several surfaces on a page, press and hold on iOS, the lifted item of a reorderable list, unchecked boxes in a dark scheme, the outline of wrapped links, the selected text on a `SelectionColor`, equal tab headers with a large text size, and the demo's faults. The 19 DIPs that native layouts moved by in landscape are MAUI's own: a native layout hosted under the navigation bar pads itself clear of it at its next layout pass (`SafeAreaEdges`, `Container` by default); keep the drawn root clear of the bar, as the demo's pages now do, or set `SafeAreaEdges="None"` on the hosted layout.
 
-- **Escape on Mac Catalyst:** it does not close a sheet opened with the mouse until the keyboard focus is in the sheet, and in an autocomplete it closes the list and also takes the focus from the field.
+Still open, behavior to decide:
+
 - **An open modal sheet in a part of a page** (a card in a scroller) covers only its layout, but takes the whole surface from screen readers and Tab, also while it is scrolled out of sight. The demo's All controls page did this and could not be read; its sample is no longer modal. Whether such a sheet should hold back only what it covers is open.
-- **Autocomplete:** a tap outside closes the list only on the field's own surface. On a page with several surfaces, a tap on another one leaves it open unless it takes the focus.
-- **Press and hold in a text field (iOS)** selects the word, and a drag after it extends by words; a native field moves the caret.
 - **Native views in `Live` scroll mode (iOS)** wave slightly against the drawn list as it scrolls; `Snapshot` does not. Not measured.
-- **A dragged item of a reorderable list** is clipped by the list, so a full-width item loses its sides and shadow as it lifts.
-- **Unchecked boxes in a picker with several choices** look like solid white discs in a dark scheme (seen in the demo's own look).
-- **VoiceOver's box around a wrapped link** is one rectangle over all its lines, almost the whole label. An outline along the lines may be possible (`accessibilityPath`).
-- **A segmented control with a `SelectionColor` of its own** keeps the look's `SelectedTextColor`, which can be hard to read on it.
-- **Equal tab headers with a large text size** are cut to a letter or two, and a count badge covers what is left.
 
 Faults and leads:
 
 - **Tab views with TalkBack:** reading on past the end of a tab's content selects the next tab and goes on there (seen on 28 December 2026). Whether the reader should leave the tab view instead, as Android's pagers do, is open.
 - **Horizontal scrollers right to left with TalkBack:** its scroll forward goes towards larger offsets, which is back in the reading order, so reading on in a right-to-left carousel goes to the previous card. Found in the code, not tried with TalkBack or against Android's own views.
 - **An open sheet that is not modal is read after the whole page**, not where it is placed: at the end of what shows, TalkBack goes to the sheet's handle and the page's title before it scrolls on.
-- **Native layouts on Android in landscape** move by 19 DIPs on the first scroll of "Looks side by side", clear of the navigation bar, and stay there. Cause not looked for.
-- **Expanders on the Galaxy S9** have single frames of 40 to 79 ms, the same in 1.21.
-- **Demo:** connecting a hardware keyboard restarts the demo and samples activity on Android (`ConfigurationChanges` lacks `Keyboard` and `KeyboardHidden`); pages with a drawn root run under the navigation bar in landscape; "Looks side by side" shows white native text on white in dark mode; `SKUI_TOUR` does not start the page tour on Android.
+- **VoiceOver's escape (the two-finger scrub) with an autocomplete's list open** goes past the list to the page, which can navigate back: only modal panes and elements with a dismiss action take it. Seen on the Mac on 31 December 2026 through the accessibility API; the Escape key closes the list.
+- **Expanders on the Galaxy S9** have single frames of 40 to 79 ms, the same in 1.21. The time goes to the render thread, not to layout (31 December 2026, Release, median of 5: the UI thread's slowest frame is 5.6 ms; the render thread's is 46 ms with the cards' shadow, 29 ms without it and 19 ms without the borders too). A card that grows needs its shadow blurred again at each size.
 
 Not SkiaUi's: after Android recreates the activity, a theme change can throw a `TargetInvocationException` from the closed window's Shell. MAUI fixed it on 18 December 2026 ([dotnet/maui#41978](https://github.com/dotnet/maui/pull/41978)); 11.0.20 does not have the fix.
 

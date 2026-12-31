@@ -96,6 +96,28 @@ public class SegmentedEngineTests
     }
 
     [Fact]
+    public void EqualSharesOfAStripGiveWayToContentWidthsWhereTheyAreTooNarrow()
+    {
+        var engine = Engine(SkUiSegmentWidthMode.Equal, 60, 90, 150);
+        engine.Overflows = true;
+        engine.MinimumEqualShare = 150;
+
+        engine.Arrange(450, 48); // the widest just fits its share
+        Assert.Equal(150, engine.Segment(0).Width, Tolerance);
+        engine.Arrange(400, 48); // it does not, but the row holds them all
+        Assert.Equal(400, engine.Length, Tolerance);
+        Assert.Equal(400 * 60 / 300d, engine.Segment(0).Width, Tolerance);
+        engine.Arrange(200, 48); // nor does the row: it scrolls
+        Assert.Equal(300, engine.Length, Tolerance);
+        Assert.Equal(60, engine.Segment(0).Width, Tolerance);
+
+        engine.MinimumEqualShare = 0; // a segmented control, or header views that wrap: equal all the same
+        engine.Arrange(200, 48);
+        Assert.Equal(200, engine.Length, Tolerance);
+        Assert.Equal(200 / 3d, engine.Segment(2).Width, Tolerance);
+    }
+
+    [Fact]
     public void AStripThatOverflowsKeepsTheContentWidthsAndGrowsLongerThanTheRow()
     {
         var engine = Engine(SkUiSegmentWidthMode.Content, 120, 90, 150);
