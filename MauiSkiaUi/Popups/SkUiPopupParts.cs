@@ -101,9 +101,11 @@ internal static class SkUiPopupParts
     /// <paramref name="clear"/>), and Cancel and OK at the end side (<see cref="SkUiPickerPopupChrome.RequiresAccept"/>; ordered by the
     /// look's <see cref="SkUiLook.PopupAcceptButtonFirst"/>, mirrored right to left), in the picker's font, styled by the look's
     /// <see cref="SkUiLook.StylePopupButton"/>; they cancel or accept the request <paramref name="request"/> returns (the content's, once it
-    /// has one). <paramref name="restyle"/> takes their colors again (<see cref="Restyle"/>).
+    /// has one). <paramref name="restyle"/> takes their colors again (<see cref="Restyle"/>). With <see cref="SkUiPickerPopupChrome.ShowsOkAlone"/>,
+    /// OK without Cancel; it runs <paramref name="accept"/> when the content gives one.
     /// </summary>
-    public static SkUiGrid Buttons(in SkUiPickerPopupChrome chrome, in SkUiPickerRowStyle style, Func<SkUiPopupRequest?> request, Action clear, out Action? restyle)
+    public static SkUiGrid Buttons(in SkUiPickerPopupChrome chrome, in SkUiPickerRowStyle style, Func<SkUiPopupRequest?> request, Action clear, out Action? restyle,
+        Action? accept = null)
     {
         restyle = null;
         var padding = SkUiLook.Current.PopupItemPadding;
@@ -118,23 +120,36 @@ internal static class SkUiPopupParts
             clearButton.Clicked += (_, _) => clear();
             footer.Children.Add(clearButton);
         }
+        if (chrome.ShowsOkAlone)
+        {
+            var ok = Button(chrome.AcceptText, style, SkUiPopupButton.Accept, ref restyle);
+            ok.Clicked += (_, _) =>
+            {
+                if (accept is not null)
+                    accept();
+                else
+                    request()?.Accept();
+            };
+            footer.Children.Add(ok);
+            Grid.SetColumn(ok, 2);
+        }
         if (chrome.RequiresAccept)
         {
             var cancel = Button(chrome.CancelText, style, SkUiPopupButton.Cancel, ref restyle);
-            var accept = Button(chrome.AcceptText, style, SkUiPopupButton.Accept, ref restyle);
+            var okButton = Button(chrome.AcceptText, style, SkUiPopupButton.Accept, ref restyle);
             cancel.Clicked += (_, _) => request()?.Cancel();
-            accept.Clicked += (_, _) => request()?.Accept();
+            okButton.Clicked += (_, _) => request()?.Accept();
             var end = new SkUiHorizontalStackLayout { Spacing = ButtonSpacing };
             // The look orders them (Windows: OK first).
             if (SkUiLook.Current.PopupAcceptButtonFirst)
             {
-                end.Children.Add(accept);
+                end.Children.Add(okButton);
                 end.Children.Add(cancel);
             }
             else
             {
                 end.Children.Add(cancel);
-                end.Children.Add(accept);
+                end.Children.Add(okButton);
             }
             footer.Children.Add(end);
             Grid.SetColumn(end, 2);
@@ -148,12 +163,12 @@ internal static class SkUiPopupParts
     /// through <see cref="Restyle"/> when its look or color scheme changes.
     /// </summary>
     public static SkUiView? Buttons(in SkUiPickerPopupChrome chrome, in SkUiPickerRowStyle style, string? title, Func<SkUiPopupRequest?> request, Action clear,
-        out Action? restyle)
+        out Action? restyle, Action? accept = null)
     {
         if (chrome.IsToolbar)
             return Toolbar(chrome, style, title, request, clear, out restyle);
         if (chrome.HasButtons)
-            return Buttons(chrome, style, request, clear, out restyle);
+            return Buttons(chrome, style, request, clear, out restyle, accept);
         restyle = null;
         return null;
     }

@@ -160,6 +160,31 @@ internal sealed class SkUiDateTimeWheels : ISkUiColumnsRules
     /// <summary>The value the popup opened with.</summary>
     public DateTime? Value { get; }
 
+    private DateTime? _named;
+    private bool _isChosen;
+
+    /// <summary>
+    /// The popup chose: the moment <paramref name="named"/> (the request's <c>SetDate</c>, <c>CompleteTime</c>…), or items (<c>null</c>). Holds until
+    /// <see cref="ForgetChoice"/> (it was applied, or the picker's value changed).
+    /// </summary>
+    public void NoteChoice(DateTime? named)
+    {
+        _named = named;
+        _isChosen = true;
+    }
+
+    /// <summary>Nothing is chosen in the popup that the picker does not have.</summary>
+    public void ForgetChoice() => _isChosen = false;
+
+    /// <summary>
+    /// The value to apply for the items at <paramref name="indices"/>. While they are the rows that show <paramref name="value"/> and nothing else
+    /// was chosen, that is <paramref name="value"/> itself, with what the wheels do not show (its seconds, minutes between their steps).
+    /// </summary>
+    public DateTime? Chosen(IReadOnlyList<int> indices, DateTime? value) =>
+        ValueOf(indices) is { } chosen
+            ? value is not null && (!_isChosen || _named == value) && IndicesOf(value).SequenceEqual(indices) ? value : chosen
+            : null;
+
     /// <summary>The least value the wheels can choose (the range's start on the grid).</summary>
     public DateTime Minimum { get; }
 

@@ -61,7 +61,7 @@ The wheels open on the picker's presenter (`PopupPresenter`, else `SkUiPopups.Pr
 | `CompleteDate(date)` | Chooses it and closes; `null` chooses none |
 | `Clear()`, `Cancel()`, `Accept()` | As every request |
 
-Dates are rounded down to the wheels' grid (a time between two steps to the earlier); a date whose parts without a wheel differ from the kept ones is refused.
+Dates are rounded down to the wheels' grid (a time between two steps to the earlier), except the picker's own value: a popup in which nothing was chosen keeps it whole, with its seconds (1.23); a date whose parts without a wheel differ from the kept ones is refused.
 
 ## How to use
 

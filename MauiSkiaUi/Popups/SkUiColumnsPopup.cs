@@ -57,7 +57,7 @@ internal sealed class SkUiColumnsPopup : SkUiContentView, ISkUiKeyHandler, ISkUi
             (column, columnStates) => (Request as SkUiColumnsPopupRequest)?.SetItemStates(column, columnStates));
         // A bottom pane's title is in its toolbar.
         _title = title is null || chrome.IsToolbar ? null : SkUiPopupParts.Title(title, style);
-        _footer = SkUiPopupParts.Buttons(chrome, style, title, () => Request, ClearChoice, out _restyleButtons);
+        _footer = SkUiPopupParts.Buttons(chrome.StayingOpen(), style, title, () => Request, ClearChoice, out _restyleButtons, AcceptShown);
         _appHeader = extras.CreateHeader();
         _appFooter = extras.CreateFooter();
         Content = SkUiPopupParts.Compose(_title, _appHeader, _wheels, _appFooter, _footer, chrome.IsToolbar);
@@ -74,6 +74,9 @@ internal sealed class SkUiColumnsPopup : SkUiContentView, ISkUiKeyHandler, ISkUi
 
     /// <inheritdoc />
     public SkUiContentView Surface => this;
+
+    /// <inheritdoc />
+    SkUiPopupRequest? ISkUiPickerPopupContent.OpenRequest => Request;
 
     /// <inheritdoc />
     public SkUiPopupRequest CreateRequest(View anchor, View? platformAnchor, in SkUiPopupLayout layout, in SkUiPopupRequestOptions options)
@@ -145,6 +148,17 @@ internal sealed class SkUiColumnsPopup : SkUiContentView, ISkUiKeyHandler, ISkUi
             selection.SetSelection(indices);
         else if (Request is SkUiListPopupRequest list && indices.Length == 1)
             list.SetSelectedIndex(indices[0]);
+    }
+
+    /// <summary>
+    /// The OK button of a popup that applies each choice at once (<see cref="SkUiPickerPopupChrome.ShowsOkAlone"/>): what the wheels show, also in
+    /// columns with nothing chosen yet, as their items are what a screen reader read.
+    /// </summary>
+    private void AcceptShown()
+    {
+        if (Request is SkUiSelectionPopupRequest selection && !selection.CloseRequested.IsCancellationRequested)
+            selection.Refresh(_wheels.Shown(selection.SelectedIndices));
+        Request?.Accept();
     }
 
     /// <summary>

@@ -89,7 +89,7 @@ internal sealed class SkUiDateTimeCalendarPopup : SkUiContentView, ISkUiKeyHandl
         body.Children.Add(_calendar);
         body.Children.Add(_timeHost);
         _title = setup.Title is null || setup.Chrome.IsToolbar ? null : SkUiPopupParts.Title(setup.Title, _style);
-        _footer = SkUiPopupParts.Buttons(setup.Chrome, _style, setup.Title, () => Request, () => Request?.Clear(), out _restyleButtons);
+        _footer = SkUiPopupParts.Buttons(setup.Chrome.StayingOpen(), _style, setup.Title, () => Request, () => Request?.Clear(), out _restyleButtons, AcceptShown);
         _appHeader = setup.Extras.CreateHeader();
         _appFooter = setup.Extras.CreateFooter();
         Content = SkUiPopupParts.Compose(_title, _appHeader, body, _appFooter, _footer, setup.Chrome.IsToolbar);
@@ -112,6 +112,9 @@ internal sealed class SkUiDateTimeCalendarPopup : SkUiContentView, ISkUiKeyHandl
 
     /// <inheritdoc />
     public SkUiContentView Surface => this;
+
+    /// <inheritdoc />
+    SkUiPopupRequest? ISkUiPickerPopupContent.OpenRequest => Request;
 
     /// <summary>
     /// The time columns of <paramref name="wheels"/>, in their order, as a wheel format: the 12- or 24-hour hour, minutes,
@@ -211,7 +214,7 @@ internal sealed class SkUiDateTimeCalendarPopup : SkUiContentView, ISkUiKeyHandl
     {
         if (_showing || _calendar.SelectedDate is not { } day)
             return;
-        Show(day.Date + _draft.TimeOfDay);
+        Show(day.Date + (_time.ValueOf(_timeIndices) ?? _draft).TimeOfDay); // the time as the wheels show it: a choice is on their grid
         Commit();
     }
 
@@ -226,6 +229,16 @@ internal sealed class SkUiDateTimeCalendarPopup : SkUiContentView, ISkUiKeyHandl
         if (!coerced.AsSpan().SequenceEqual(indices))
             _timeView?.ShowChoice(coerced);
         Commit();
+    }
+
+    /// <summary>The OK button of a popup that applies each choice at once: with nothing chosen yet, it chooses the moment the popup shows.</summary>
+    private void AcceptShown()
+    {
+        if (Request is not { CloseRequested.IsCancellationRequested: false } request)
+            return;
+        if (_current() is null)
+            request.Refresh(_wheels.IndicesOf(_draft));
+        request.Accept();
     }
 
     /// <summary>The draft goes to the request: applied at once, or kept for OK.</summary>
@@ -247,7 +260,20 @@ internal sealed class SkUiDateTimeCalendarPopup : SkUiContentView, ISkUiKeyHandl
         }
         // A moment the request will not take (the app's rule changed while open) goes back to the request's.
         if (!taken && request.CurrentDate is { } kept)
+        {
             Show(kept);
+            return;
+        }
+        // The app put another moment in place of the chosen one (its change handler): the request follows now, so that OK keeps it, and the
+        // popup once the wheel has left its handler.
+        if (request.RequiresAccept || _wheels.IndicesOf(_current()).SequenceEqual(request.SelectedIndices))
+            return;
+        request.Refresh(_wheels.IndicesOf(_current()));
+        Dispatcher.Dispatch(() =>
+        {
+            if (Request is { CloseRequested.IsCancellationRequested: false })
+                SelectionChanged(0);
+        });
     }
 
     /// <inheritdoc />

@@ -13,7 +13,7 @@ namespace MauiSkiaUi.DeviceTests;
 /// Steps: first layout, instant scrolls of both scrollers, an animated scroll (snapshots on Android / Windows, live on
 /// Apple) and the restore after it, a focused Entry staying live while scrolling, expanding and collapsing, replacing
 /// a hosted control, and resizing a clipping ancestor and the scroller without an offset change. On Android also that a screen reader
-/// can reach what each native view holds. On Apple also that a wheel, a
+/// can reach what each native view holds, there and on Apple that it can read a surface whose root is no element itself. On Apple also that a wheel, a
 /// trackpad scroll and a pinch over each native view reach the drawn tree's recognizers, on a GPU and a software surface. What it cannot see
 /// (the soft keyboard, IME composition, touch nesting in a WebView)
 /// is on the manual checklist in docs/design/Testing.md. The comparison is
@@ -198,10 +198,15 @@ internal static class HostedControlsCheck
             await Task.Delay(300);
             Check("scroller resized");
 
-#if IOS || MACCATALYST
-            // A software surface has the same container but recognizers of its own.
+#if ANDROID || IOS || MACCATALYST
+            steps++;
             page = null;
             await navigation.PopAsync(animated: false);
+            problems.AddRange((await FindHiddenSurfacesAsync(navigation)).Select(problem => $"screen reader: {problem}"));
+#endif
+
+#if IOS || MACCATALYST
+            // A software surface has the same container but recognizers of its own.
             form = new Form();
             form.Root.HwAccelerated = false;
             page = new ContentPage { Title = "Hosted controls", BackgroundColor = Colors.White, Content = form.Root };
@@ -298,6 +303,70 @@ internal static class HostedControlsCheck
             && (container.GestureRecognizers ?? []).Any(input => rule.ShouldBeRequiredToFailBy(gate, input)))
             ? "the wheel, trackpad and pinch recognizers wait while a touch is held on the surface"
             : null;
+    }
+#endif
+
+#if ANDROID || IOS || MACCATALYST
+    /// <summary>
+    /// Surfaces a screen reader could not read though it should, and the other way round, by MAUI's automation properties of the root: "not
+    /// an element" is said of the root alone (the popups of the pickers say it), "excluded with children" of all it draws. Set before the
+    /// surface shows, as the popups do, then later.
+    /// </summary>
+    private static async Task<List<string>> FindHiddenSurfacesAsync(INavigation navigation)
+    {
+        var problems = new List<string>();
+        (bool? InTree, bool? Excluded)[] cases = [(false, null), (true, null), (null, true), (false, false)];
+        foreach (var (inTree, excluded) in cases)
+        {
+            var root = new SkUiContentView { Content = new SkUiButton { Text = "Choice" } };
+            Set(inTree, excluded);
+            await navigation.PushAsync(new ContentPage { Title = "Surface", Content = root }, animated: false);
+            await Task.Delay(300);
+            Check("shown with");
+            Set(null, null);
+            Check("reset from");
+            Set(inTree, excluded);
+            Check("changed to");
+            root.IsAccessibilityEnabled = false;
+            CheckOff();
+            root.IsAccessibilityEnabled = true;
+            Check("switched off and on with");
+            await navigation.PopAsync(animated: false);
+
+            void Set(bool? isInTree, bool? isExcluded)
+            {
+                AutomationProperties.SetIsInAccessibleTree(root, isInTree);
+                AutomationProperties.SetExcludedWithChildren(root, isExcluded);
+            }
+
+            void Check(string step)
+            {
+                var isHidden = AutomationProperties.GetExcludedWithChildren(root) == true;
+#if ANDROID
+                var isRead = root.Handler?.PlatformView is SkUiOverlayContainer { IsImportantForAccessibility: true };
+#else
+                var isRead = root.Handler?.PlatformView is UIKit.UIView { IsAccessibilityElement: false, AccessibilityElementsHidden: false };
+#endif
+                if (isRead == isHidden)
+                    problems.Add($"a surface {step} IsInAccessibleTree={inTree}, ExcludedWithChildren={excluded} is {(isHidden ? "read" : "not read")}");
+            }
+
+            // With accessibility off for the surface, the native view gets what MAUI gives any view.
+            void CheckOff()
+            {
+#if ANDROID
+                var expected = excluded == true ? Android.Views.ImportantForAccessibility.NoHideDescendants
+                    : inTree == true ? Android.Views.ImportantForAccessibility.Yes : Android.Views.ImportantForAccessibility.No;
+                var isMapped = root.Handler?.PlatformView is SkUiOverlayContainer container && container.ImportantForAccessibility == expected;
+#else
+                var isMapped = root.Handler?.PlatformView is UIKit.UIView container
+                    && (inTree is null || container.IsAccessibilityElement == inTree) && (excluded is null || container.AccessibilityElementsHidden == excluded);
+#endif
+                if (!isMapped)
+                    problems.Add($"a surface with accessibility off does not have MAUI's values for IsInAccessibleTree={inTree}, ExcludedWithChildren={excluded}");
+            }
+        }
+        return problems;
     }
 #endif
 

@@ -9,12 +9,20 @@ namespace MauiSkiaUi;
 /// Whether a popup's choice waits to be accepted (<see cref="SkUiPickerUpdateMode.WhenFinished"/>): then its content shows the OK
 /// and Cancel buttons, with these texts; whether it shows a Clear button (the picker's <c>IsPopupClearButtonVisible</c>); and
 /// whether the buttons are a toolbar on top (a <see cref="SkUiPopupPlacement.BottomPane"/>: always with a close button, read as the accept text).
+/// With a screen reader (<paramref name="HasReader"/>), a popup that stays open after a choice has an OK button alone
+/// (<see cref="StayingOpen"/>): the reader finds nothing else that closes it, neither the tap outside nor, on iOS, a Back button.
 /// </summary>
 internal readonly record struct SkUiPickerPopupChrome(bool RequiresAccept, string AcceptText, string CancelText, bool ShowsClear = false,
-    string? ClearText = null, bool IsToolbar = false)
+    string? ClearText = null, bool IsToolbar = false, bool HasReader = false)
 {
+    /// <summary>Whether the footer has an OK button though each choice applied at once.</summary>
+    public bool ShowsOkAlone { get; private init; }
+
     /// <summary>Whether the content has a footer of buttons, or a toolbar.</summary>
-    public bool HasButtons => IsToolbar || RequiresAccept || ShowsClear;
+    public bool HasButtons => IsToolbar || RequiresAccept || ShowsClear || ShowsOkAlone;
+
+    /// <summary>For a content that no choice closes (wheels, a list of several choices).</summary>
+    public SkUiPickerPopupChrome StayingOpen() => this with { ShowsOkAlone = HasReader && !RequiresAccept && !IsToolbar };
 }
 
 /// <summary>The app's views around a popup's list or wheels: a header and a footer (created per opening, bound to <see cref="BindingContext"/>).</summary>
@@ -50,6 +58,9 @@ internal interface ISkUiPickerPopupContent
 {
     /// <summary>The surface handed to the presenter.</summary>
     SkUiContentView Surface { get; }
+
+    /// <summary>The request that carries the content, while the popup is open.</summary>
+    SkUiPopupRequest? OpenRequest { get; }
 
     /// <summary>
     /// The size the content wants (at least <paramref name="minimumWidth"/>, at most <paramref name="maximumWidth"/> wide); taller
@@ -1207,7 +1218,8 @@ internal sealed class SkUiPickerModel
             // The texts are read at each opening, so a culture switch applies to the next popup.
             var strings = SkUiStrings.Current;
             var chrome = new SkUiPickerPopupChrome(requiresAccept, model.AcceptText ?? (pane ? strings.DoneText : strings.AcceptText),
-                model.CancelText ?? strings.CancelText, model.ShowsPopupClearButton, model.ClearText ?? strings.ClearText, IsToolbar: pane);
+                model.CancelText ?? strings.CancelText, model.ShowsPopupClearButton, model.ClearText ?? strings.ClearText, IsToolbar: pane,
+                HasReader: SkUiScreenReader.IsTouchReaderRunning);
             var extras = new SkUiPopupExtras(model.PopupHeaderTemplate, model.PopupFooterTemplate, model._owner.PopupBindingContext);
             var context = new SkUiPickerPopupSetup(placement, placement == SkUiPopupPlacement.Anchored ? null : model.Title, rightToLeft, rowStyle, chrome, extras);
             // A picker of the app's own content first (SkUiPickerBase.CreatePopupContent), then the derived picker's, then the list.

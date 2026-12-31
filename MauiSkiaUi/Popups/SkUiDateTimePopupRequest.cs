@@ -73,7 +73,7 @@ public sealed class SkUiDatePopupRequest : SkUiColumnsPopupRequest
             return false;
         if (date is not { } value)
             return SetSelection(EmptySelection);
-        return wheels.IndicesOfChoice(value) is { } indices && Choose(wheels, indices);
+        return wheels.IndicesOfChoice(value) is { } indices && Choose(wheels, indices, value);
     }
 
     /// <summary>
@@ -87,8 +87,14 @@ public sealed class SkUiDatePopupRequest : SkUiColumnsPopupRequest
             return false;
         if (date is not { } value)
             return Complete(EmptySelection);
-        return wheels.IndicesOfChoice(value) is { } indices && CompleteWith(wheels, indices);
+        return wheels.IndicesOfChoice(value) is { } indices && CompleteWith(wheels, indices, value);
     }
+
+    /// <inheritdoc />
+    private protected override void NoteChoice(DateTime? named) => _wheels?.NoteChoice(named);
+
+    /// <inheritdoc />
+    private protected override void ForgetChoice() => _wheels?.ForgetChoice();
 
     /// <inheritdoc />
     private protected override void OnCompleted()
@@ -166,7 +172,7 @@ public sealed class SkUiTimePopupRequest : SkUiColumnsPopupRequest
             return false;
         if (time is not { } value)
             return SetSelection(EmptySelection);
-        return IsTimeOfDay(value) && wheels.IndicesOfChoice(SkUiDateTimeWheels.TimeDate + value) is { } indices && Choose(wheels, indices);
+        return IsTimeOfDay(value) && wheels.IndicesOfChoice(SkUiDateTimeWheels.TimeDate + value) is { } indices && Choose(wheels, indices, SkUiDateTimeWheels.TimeDate + value);
     }
 
     /// <summary>Chooses <paramref name="time"/> (rounded as <see cref="SetTime"/>; <c>null</c>: none) and closes the popup. Returns <c>false</c> for a time that cannot be chosen, or when the request already has a result, was closed or completed.</summary>
@@ -176,10 +182,16 @@ public sealed class SkUiTimePopupRequest : SkUiColumnsPopupRequest
             return false;
         if (time is not { } value)
             return Complete(EmptySelection);
-        return IsTimeOfDay(value) && wheels.IndicesOfChoice(SkUiDateTimeWheels.TimeDate + value) is { } indices && CompleteWith(wheels, indices);
+        return IsTimeOfDay(value) && wheels.IndicesOfChoice(SkUiDateTimeWheels.TimeDate + value) is { } indices && CompleteWith(wheels, indices, SkUiDateTimeWheels.TimeDate + value);
     }
 
     private static bool IsTimeOfDay(TimeSpan time) => time >= TimeSpan.Zero && time < TimeSpan.FromDays(1);
+
+    /// <inheritdoc />
+    private protected override void NoteChoice(DateTime? named) => _wheels?.NoteChoice(named);
+
+    /// <inheritdoc />
+    private protected override void ForgetChoice() => _wheels?.ForgetChoice();
 
     /// <inheritdoc />
     private protected override void OnCompleted()
