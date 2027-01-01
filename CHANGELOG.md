@@ -13,6 +13,10 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 
 ## Unreleased
 
+### Fixes
+
+- **Right-click recognizers and the keyboard:** a drawn view whose only tap recognizer takes the secondary button (`TapGestureRecognizer` with `Buttons="Secondary"`) is no longer a tab stop, and screen readers no longer offer to activate it: neither Enter / Space nor a screen reader's double tap is a right click, so nothing happened. Right clicks work as before, and a recognizer that takes the primary button too is still activated. Changing the `Buttons` or `NumberOfTapsRequired` of a recognizer updates both at once.
+
 ### Other
 
 - **Smoother virtualized lists on Android:** a surface draws one frame per display refresh while a fling or an animated scroll runs. Before, the changes the app made meanwhile (a list bringing in rows) got a second frame in the same refresh, and only one of the two was shown. On a Galaxy S9 a fling of a virtual list shows 58 frames per second instead of 51, one of a virtual stack layout 46 instead of 27, with about half and a third less allocated. While something on a surface moves, a spinner too, a change is drawn with the next refresh.

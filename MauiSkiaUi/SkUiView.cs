@@ -38,6 +38,7 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
 #endif
     private SkUiGestureSet? _gestures;
     private SkUiMauiGestures? _mauiGestures;
+    private SkUiMauiTapWatch? _mauiTapWatch;
     private SkUiPointerRouter? _router;
     private SkUiTapGestureRecognizer? _tap;
     private bool _mauiGesturesReported;
@@ -2234,6 +2235,26 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
     }
 
     private bool WantsSingleTap => HasOwnSingleTap || HasMauiTaps(1);
+
+    /// <summary>
+    /// Whether the keyboard and screen readers can tap the view: as <see cref="WantsSingleTap"/>, without MAUI recognizers
+    /// that only take the secondary button, as neither Enter / Space nor a reader's double tap is a right click.
+    /// </summary>
+    private bool WantsActivation => HasOwnSingleTap || (GestureRecognizers.Count > 0 && RunsMauiTaps && SkUiMauiTaps.HasPrimaryTap(GestureRecognizers));
+
+    /// <summary>
+    /// Has screen readers and keyboard focus follow <see cref="WantsActivation"/> as the MAUI tap recognizers change, from when
+    /// either depends on it: views without recognizers, and those nobody asked, have no watch.
+    /// </summary>
+    private void WatchMauiTaps()
+    {
+        if (_mauiTapWatch is null && GestureRecognizers.Count > 0 && RunsMauiTaps)
+            _mauiTapWatch = new SkUiMauiTapWatch(GestureRecognizers, () =>
+            {
+                InvalidateSemantics();
+                RevalidateFocus();
+            });
+    }
 
     private bool HasOwnSingleTap => Tapped is not null || HandlesTap || (RunsTappedCommand && (_tappedCommand?.CanExecute(TappedCommandParameter) ?? false));
 
