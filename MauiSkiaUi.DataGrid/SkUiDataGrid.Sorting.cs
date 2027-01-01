@@ -146,9 +146,13 @@ public partial class SkUiDataGrid
         var index = Body.Layout.ColumnAtPoint(position.X);
         if (index < 0 || position.Y < Body.Header.TopOf(index)) // on a group's header
             return;
-        var column = Body.Layout.Columns[index];
-        if (!IsSortable(column))
-            return;
+        if (IsSortable(Body.Layout.Columns[index]))
+            SortBy(Body.Layout.Columns[index]);
+    }
+
+    /// <summary>What a tap on the column's header does.</summary>
+    internal void SortBy(SkUiDataGridColumn column)
+    {
         var direction = column.SortDirection switch
         {
             SkUiDataGridSortDirection.None => SkUiDataGridSortDirection.Ascending,

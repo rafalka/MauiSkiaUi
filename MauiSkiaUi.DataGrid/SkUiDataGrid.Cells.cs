@@ -12,7 +12,7 @@ public partial class SkUiDataGrid
     private EventHandler<SkUiDataGridCellEventArgs>? _cellSecondaryTapped;
 
     // One set for all rows, there only while someone listens: a tap nobody wants goes to what is around the grid.
-    private SkUiTapGestureRecognizer? _tap;
+    private SkUiDataGridTap? _tap;
     private bool _wantsDoubleTap;
     private SkUiLongPressGestureRecognizer? _longPress;
     private TapGestureRecognizer? _secondaryTap;
@@ -173,7 +173,7 @@ public partial class SkUiDataGrid
     private void UpdateGestures()
     {
         var wantsDoubleTap = _cellDoubleTapped is not null;
-        if (Needs(_tap, _cellTapped is not null || CellTappedCommand is not null || wantsDoubleTap, Body.Rows.Gestures, CreateTap, out _tap))
+        if (Needs(_tap, TakesCellTaps || wantsDoubleTap, Body.Rows.Gestures, CreateTap, out _tap))
             _wantsDoubleTap = false;
         if (_tap is not null && wantsDoubleTap != _wantsDoubleTap)
         {
@@ -203,9 +203,9 @@ public partial class SkUiDataGrid
         return true;
     }
 
-    private SkUiTapGestureRecognizer CreateTap()
+    private SkUiDataGridTap CreateTap()
     {
-        var tap = new SkUiTapGestureRecognizer();
+        var tap = new SkUiDataGridTap(OnClick);
         tap.Tapped += OnTap;
         return tap;
     }
@@ -228,23 +228,19 @@ public partial class SkUiDataGrid
         return tap;
     }
 
-    private void OnTap(object? sender, SkUiTappedEventArgs args)
+    /// <summary>Raises an event for the cell at a point of the rows, if there is one.</summary>
+    private void Raise(EventHandler<SkUiDataGridCellEventArgs>? handler, Point inRows)
     {
-        if (Raise(_cellTapped, args.Position) is { } cell && CellTappedCommand is { } command && command.CanExecute(cell))
-            command.Execute(cell);
+        if (CellAtRows(inRows, out var position) is { } cell)
+            handler?.Invoke(this, new SkUiDataGridCellEventArgs(cell, position));
     }
 
-    private void OnDoubleTap(object? sender, SkUiTappedEventArgs args) => Raise(_cellDoubleTapped, args.Position);
+    private SkUiDataGridCell? CellAtRows(Point inRows, out Point inGrid) => GetCellAt(inGrid = PositionInGrid(inRows));
 
-    /// <summary>Raises an event for the cell at a point of the rows; returns the cell, if there is one.</summary>
-    private SkUiDataGridCell? Raise(EventHandler<SkUiDataGridCellEventArgs>? handler, Point inRows)
+    private Point PositionInGrid(Point inRows)
     {
         var origin = Body.RowsOrigin;
-        var position = new Point(origin.X + inRows.X - Body.Scroller.ScrollX, origin.Y + inRows.Y - Body.Scroller.ScrollY);
-        if (GetCellAt(position) is not { } cell)
-            return null;
-        handler?.Invoke(this, new SkUiDataGridCellEventArgs(cell, position));
-        return cell;
+        return new Point(origin.X + inRows.X - Body.Scroller.ScrollX, origin.Y + inRows.Y - Body.Scroller.ScrollY);
     }
 
     /// <summary>A scroll to a row, a column or both.</summary>

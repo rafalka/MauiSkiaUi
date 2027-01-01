@@ -79,6 +79,42 @@ If a server sorts, set `SortsItems="False"`: the headers show and change the sor
 
 With `CanResizeColumns="True"` the edges of the headers can be dragged, between the column's `MinimumWidth` and `MaximumWidth`. The new size is the column's `Width`, so a two-way binding can keep it. `CanResize="False"` leaves a column out.
 
+## Selection
+
+`SelectionMode` lets taps select rows: one (`Single`, `SingleDeselect`) or several (`Multiple`), as in `SkUiCollectionView`. `SelectedItem` binds two-way; `SelectedItems` is a list, the grid's own or one of yours. It is the item that is selected, so sorting and filtering keep it.
+
+```xml
+<grid:SkUiDataGrid ItemsSource="{Binding Orders}" SelectionMode="Single" SelectedItem="{Binding Current}" />
+```
+
+With `IsExtendedSelectionEnabled="True"`, `Multiple` works as in desktop apps: a click selects only its row, Ctrl+click (Command on Apple's) adds or removes one, Shift+click selects the rows up to it. `SelectAll()`, `ClearSelection()` and `UpdateSelectedItems(items)` change many rows as one change.
+
+`SelectionChanging` comes before a change by the user and can cancel it; `SelectionChanged` and `SelectionChangedCommand` tell of every change. `SelectedRowColor` and `SelectedTextColor` of the `GridStyle` are the look.
+
+## Keyboard
+
+The grid is one tab stop, with the focus ring on its `CurrentCell`.
+
+| Key | Does |
+| --- | --- |
+| Up, Down | The row above or below |
+| Page Up, Page Down | As many rows as show |
+| Home, End | The first or last row |
+| Left, Right | The column beside; with Ctrl or Command the first or last one |
+| Space | Selects the row; without a `SelectionMode` the same as Enter |
+| Enter | What a tap on the cell does: `CellTapped`, and with it the selection |
+| Shift with a key that moves between rows | Extended selection: takes the rows along |
+| Insert | Extended selection: adds or removes the row and moves on |
+| Ctrl+A, Command+A | Extended selection: all rows |
+
+In an extended selection Enter leaves the selection alone. At an end a key goes on to what is around the grid. From a focused button in a cell the keys that move go on from that cell. Headers are not reached by keys yet, so sort from code there. On Apple's systems a held arrow key moves once.
+
+## Screen readers
+
+A cell is read with the name of its column ("Total, 120.00") and, in a selected row, as selected; each row is read from its first column to its last. A double tap does what a tap does. A header that sorts is a button and says how it sorts. In a cell with a template the texts are read together when the cell can be tapped, and buttons by themselves. The words for the states are in `SkUiStrings`.
+
+Give the grid itself a name with `SemanticProperties.Description`.
+
 ## Cells
 
 `CellTapped`, `CellDoubleTapped`, `CellLongPressed` and `CellSecondaryTapped` (the right mouse button) give the cell (`RowIndex`, `Item`, `Column`) and the position in the grid; `CellTappedCommand` gets the cell. A button in a template keeps its own taps. `GetCellAt(point)` and `GetCellBounds(rowIndex, column)` help to place a menu or an editor.

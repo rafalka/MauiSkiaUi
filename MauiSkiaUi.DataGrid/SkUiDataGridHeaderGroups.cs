@@ -55,7 +55,8 @@ internal sealed class SkUiDataGridHeaderGroups(SkUiDataGridHeader header, SkUiSc
 
     private Band CreateBand()
     {
-        var label = SkUiDataGridCells.CreateCell();
+        var label = SkUiDataGridCells.CreateCell(header);
+        label.SetIsInAccessibleTree(false); // read with each of its columns
         var stay = SkUiDataGridLinks.Link(SkUiScrollEffectProperty.TranslationX, scroller);
         label.AddScrollEffect(stay);
         Add(label);

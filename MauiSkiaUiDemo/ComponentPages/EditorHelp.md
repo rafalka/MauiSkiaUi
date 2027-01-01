@@ -775,6 +775,14 @@ How many columns the grid has. Only those near the viewport have cells, so 60 co
 
 `SkUiDataGrid.Filter`: a function that says which items have a row. The list itself stays as it is.
 
+## DataGridDemoPage.SelectionMode
+
+`SkUiDataGrid.SelectionMode`: whether taps select rows, one or several. An item stays selected when the rows are sorted and while the filter hides it. With a keyboard, Tab goes to the grid, the arrows move the ring from cell to cell, and Space selects the row.
+
+## DataGridDemoPage.IsExtendedSelectionEnabled
+
+`SkUiDataGrid.IsExtendedSelectionEnabled`, with `SelectionMode` Multiple: a click selects only its row, Ctrl+click (Command on a Mac) adds one and Shift+click the rows up to it. Shift with the arrows takes rows along, Ctrl+A selects all. A finger still adds and removes.
+
 ## DataGridDemoPage.CanResizeColumns
 
 `SkUiDataGrid.CanResizeColumns`: the edges of the headers show a grip and can be dragged, between the column's `MinimumWidth` and `MaximumWidth`.

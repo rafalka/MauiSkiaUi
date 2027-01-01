@@ -279,9 +279,10 @@ public sealed class DataGridStyleTests : IDisposable
                     if (column > 0 && ((column + 1) * ColumnWidth - offset <= ColumnWidth || column * ColumnWidth - offset >= Width))
                         continue;
                     var cell = view.Row.FrozenCells.CellOf(column) ?? view.Row.ScrollingCells.CellOf(column)!;
-                    var label = Assert.IsType<SkUiLabel>(view.FrozenViews!.ViewOf(column) ?? view.ScrollingViews!.ViewOf(column));
+                    var host = view.FrozenViews!.HostOf(column) ?? view.ScrollingViews!.HostOf(column);
+                    var label = Assert.IsType<SkUiLabel>(host!.View);
                     Assert.Equal((orders[index].Number.ToString(), true), (label.Text, label.IsVisible));
-                    Assert.Equal(cell.Frame, label.Frame);
+                    Assert.Equal((cell.Frame, new Rect(Point.Zero, cell.Frame.Size)), (host.Frame, label.Frame));
                     Assert.Equal(string.Empty, cell.Text);
                 }
             }

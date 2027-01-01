@@ -60,11 +60,11 @@ public sealed class DataGridTests : IDisposable
             var left = layout.StartOf(column) - (isFrozen ? 0 : offset);
             if (left >= Width || (!isFrozen && left + layout.WidthOf(column) <= layout.FrozenWidth))
                 continue;
-            var header = Assert.IsType<SkUiCoreLabel>(Cell(grid.Header, column));
+            var header = Assert.IsAssignableFrom<SkUiCoreLabel>(Cell(grid.Header, column));
             Assert.Equal(layout.Columns[column].Header, header.Text);
             for (var index = Math.Max(0, grid.Rows.FirstVisibleIndex); index <= grid.Rows.LastVisibleIndex; index++)
             {
-                var cell = Assert.IsType<SkUiCoreLabel>(Cell(Row(grid, index)!, column));
+                var cell = Assert.IsAssignableFrom<SkUiCoreLabel>(Cell(Row(grid, index)!, column));
                 Assert.Equal(layout.Columns[column].GetText(orders[index]), cell.Text);
                 Assert.True(cell.IsVisible);
                 Assert.Equal(header.Frame.X, cell.Frame.X);

@@ -190,6 +190,12 @@ public class SkUiStrings
     /// <summary>What screen readers read as the value of a selected collection view item (or a chosen row of a picker with several choices). Default "Selected".</summary>
     public virtual string SelectedStateText { get; set => Set(ref field, value); } = "Selected";
 
+    /// <summary>What screen readers read after the header of a data grid's column that the rows are sorted by, the smallest value first. Default "Sorted ascending".</summary>
+    public virtual string SortedAscendingText { get; set => Set(ref field, value); } = "Sorted ascending";
+
+    /// <summary>As <see cref="SortedAscendingText"/>, the largest value first. Default "Sorted descending".</summary>
+    public virtual string SortedDescendingText { get; set => Set(ref field, value); } = "Sorted descending";
+
     /// <summary>A calendar's week number with the first letter of "week" (<c>SkUiCalendarWeekNumberFormat.FirstLetter</c>), a <c>string.Format</c> format of the number. Default "W{0}".</summary>
     public virtual string WeekNumberLetterFormat { get; set => Set(ref field, value); } = "W{0}";
 

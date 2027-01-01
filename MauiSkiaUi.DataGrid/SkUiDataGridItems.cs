@@ -49,6 +49,12 @@ internal sealed class SkUiDataGridItems(ISkUiDataGridItemsHost host)
     /// <summary>The row that shows an item, or -1.</summary>
     public int IndexOf(object? item) => _source.IndexOf(item) is >= 0 and var index ? _rows is null ? index : RowOf(index) : -1;
 
+    /// <summary>The app's items, those without a row included.</summary>
+    public IEnumerable Source => _source;
+
+    /// <summary>Whether an item is one of the app's, with a row or without.</summary>
+    public bool Has(object item) => _source.Contains(item);
+
     public void SetSource(IList source)
     {
         _source = source;

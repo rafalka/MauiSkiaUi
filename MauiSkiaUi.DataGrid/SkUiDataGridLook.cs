@@ -9,6 +9,7 @@ internal sealed class SkUiDataGridLook
     public Color TextColor { get; private set; } = Colors.Black;
     public Color HeaderTextColor { get; private set; } = Colors.Black;
     public Color? AlternateRowColor { get; private set; }
+    public Color SelectedRowColor { get; private set; } = Colors.Transparent;
     public Color GridLineColor { get; private set; } = Colors.Transparent;
     public Color FrozenLineColor { get; private set; } = Colors.Transparent;
 
@@ -24,6 +25,7 @@ internal sealed class SkUiDataGridLook
         TextColor = style.GetTextColor(scheme);
         HeaderTextColor = style.GetHeaderTextColor(scheme);
         AlternateRowColor = style.GetAlternateRowColor(scheme);
+        SelectedRowColor = style.GetSelectedRowColor(scheme);
         GridLineColor = style.GetGridLineColor(scheme);
         FrozenLineColor = style.GetFrozenLineColor(scheme);
     }

@@ -21,6 +21,22 @@ internal sealed class SkUiDataGridRows(SkUiDataGrid grid, SkUiDataGridLayout lay
 
     internal int IndexOf(object? item) => Items.IndexOf(item);
 
+    /// <summary>The grid takes the focus, also for the taps its rows take for it.</summary>
+    protected override bool TakesKeyboardFocus => false;
+
+    /// <summary>Nor are the rows as a whole something to tap for a screen reader: each cell is.</summary>
+    protected override void OnPopulateSemantics(SkUiSemanticsInfo info)
+    {
+        base.OnPopulateSemantics(info);
+        info.Actions = SkUiSemanticsActions.None;
+    }
+
+    /// <summary>The app's items, those without a row included.</summary>
+    internal IEnumerable SourceItems => Items.Source;
+
+    /// <summary>Whether an item is one of the app's, with a row or without.</summary>
+    internal bool HasItem(object item) => Items.Has(item);
+
     /// <summary>The first items, whose cells give columns as wide as their content their first width.</summary>
     internal IEnumerable<object?> FirstItems(int count) => Enumerable.Range(0, Math.Min(count, Items.Count)).Select(index => Items[index]);
 
@@ -29,6 +45,7 @@ internal sealed class SkUiDataGridRows(SkUiDataGrid grid, SkUiDataGridLayout lay
         _source = source;
         (_listener ??= new CollectionListener(this)).Listen(source as INotifyCollectionChanged);
         Reset();
+        grid.OnItemsChanged(removed: null, isReset: true);
     }
 
     /// <summary>Gives the rows the cells of the columns that are near the viewport now.</summary>
@@ -45,12 +62,31 @@ internal sealed class SkUiDataGridRows(SkUiDataGrid grid, SkUiDataGridLayout lay
             row.Rebind();
     }
 
-    public void SetFilter(Func<object, bool>? filter) => Items.SetFilter(filter);
+    /// <summary>Shows which rows are selected now.</summary>
+    public void UpdateSelection()
+    {
+        foreach (var row in _bound)
+            row.UpdateSelection();
+    }
 
-    public void SetSorts(SkUiDataGridSortDescription[] sorts) => Items.SetSorts(sorts);
+    public void SetFilter(Func<object, bool>? filter)
+    {
+        Items.SetFilter(filter);
+        grid.OnRowsChanged();
+    }
+
+    public void SetSorts(SkUiDataGridSortDescription[] sorts)
+    {
+        Items.SetSorts(sorts);
+        grid.OnRowsChanged();
+    }
 
     /// <summary>Sorts and filters the items again.</summary>
-    public void RefreshItems() => Items.Refresh();
+    public void RefreshItems()
+    {
+        Items.Refresh();
+        grid.OnRowsChanged();
+    }
 
     /// <summary>Reads everything again: which items there are, their order, and what the rows show of them.</summary>
     public void Refresh()
@@ -60,6 +96,7 @@ internal sealed class SkUiDataGridRows(SkUiDataGrid grid, SkUiDataGridLayout lay
         else if (!Items.Refresh())
             foreach (var row in _bound)
                 row.Bind(Items[row.Index], row.Index); // a list without changes can have another item there
+        grid.OnItemsChanged(removed: null, isReset: true);
     }
 
     private void Reset()
@@ -76,13 +113,20 @@ internal sealed class SkUiDataGridRows(SkUiDataGrid grid, SkUiDataGridLayout lay
             Items.Apply(change);
         else
             Reset(); // a copy: read again
+        grid.OnItemsChanged(change.OldItems, isReset: !_isOwnList || change.Action == NotifyCollectionChangedAction.Reset);
     }
 
-    void ISkUiDataGridItemsHost.OnRowsReset() => ResetItems(Items.Count);
+    void ISkUiDataGridItemsHost.OnRowsReset()
+    {
+        ResetItems(Items.Count);
+        foreach (var place in grid.Places)
+            place.OnReset(Items.Count);
+    }
 
     void ISkUiDataGridItemsHost.OnRowsInserted(int index, int count)
     {
         MoveRows(row => row >= index ? row + count : row);
+        MovePlaces(row => row >= index ? row + count : row);
         InsertItems(index, count);
     }
 
@@ -90,13 +134,21 @@ internal sealed class SkUiDataGridRows(SkUiDataGrid grid, SkUiDataGridLayout lay
     {
         MoveRows(row => row >= index + count ? row - count : row);
         RemoveItems(index, count);
+        foreach (var place in grid.Places)
+            place.OnRemoved(index, count, Items.Count, goesOn: ReferenceEquals(place, grid.Current));
     }
 
-    void ISkUiDataGridItemsHost.OnRowsReplaced(int index, int count) => ReplaceItems(index, count);
+    void ISkUiDataGridItemsHost.OnRowsReplaced(int index, int count)
+    {
+        ReplaceItems(index, count);
+        foreach (var place in grid.Places)
+            place.OnReplaced(index, count);
+    }
 
     void ISkUiDataGridItemsHost.OnRowsMoved(int index, int count, int newIndex)
     {
         MoveRows(row => SkUiDataGridItems.IndexAfterMove(row, index, count, newIndex));
+        MovePlaces(row => SkUiDataGridItems.IndexAfterMove(row, index, count, newIndex));
         MoveItems(index, count, newIndex);
     }
 
@@ -105,6 +157,12 @@ internal sealed class SkUiDataGridRows(SkUiDataGrid grid, SkUiDataGridLayout lay
     {
         foreach (var row in _bound)
             row.Index = indexOf(row.Index);
+    }
+
+    private void MovePlaces(Func<int, int> indexOf)
+    {
+        foreach (var place in grid.Places)
+            place.OnMoved(indexOf);
     }
 
     protected override object? GetRecycleKey(int index) => RowKey;

@@ -27,6 +27,7 @@ public sealed record SkUiDataGridStyle
     private const float GridLineOpacity = 0.12f;
     private const float FrozenLineOpacity = 0.35f;
     private const float AlternateRowOpacity = 0.04f;
+    private const float SelectedRowOpacity = 0.12f;
 
     /// <summary>The default style: horizontal lines, colors from the scheme.</summary>
     public static SkUiDataGridStyle Default { get; } = new();
@@ -54,6 +55,18 @@ public sealed record SkUiDataGridStyle
 
     /// <summary>What is behind every second row with <see cref="ShowsAlternateRows"/>; <c>null</c>: a hint of the scheme's foreground.</summary>
     public Color? AlternateRowColor { get; init; }
+
+    /// <summary>
+    /// What is drawn over a selected row's own color, below its texts; <c>null</c>: a hint of the scheme's accent. Cells with a color of
+    /// their own (<see cref="SkUiDataGridColumn.CellStyle"/>) keep it.
+    /// </summary>
+    public Color? SelectedRowColor { get; init; }
+
+    /// <summary>
+    /// Color of a selected row's texts, for a strong <see cref="SelectedRowColor"/>; <c>null</c>: as in the other rows. Cells with a color
+    /// of their own behind them keep their text's too.
+    /// </summary>
+    public Color? SelectedTextColor { get; init; }
 
     /// <summary>Which lines are drawn (default: the horizontal ones).</summary>
     public SkUiDataGridLines GridLines { get; init; } = SkUiDataGridLines.Horizontal;
@@ -92,6 +105,8 @@ public sealed record SkUiDataGridStyle
 
     internal Color? GetAlternateRowColor(SkUiColorScheme scheme) =>
         ShowsAlternateRows ? AlternateRowColor ?? scheme.DefaultForeground.MultiplyAlpha(AlternateRowOpacity) : null;
+
+    internal Color GetSelectedRowColor(SkUiColorScheme scheme) => SelectedRowColor ?? scheme.Accent.MultiplyAlpha(SelectedRowOpacity);
 
     internal Color GetGridLineColor(SkUiColorScheme scheme) => GridLineColor ?? scheme.DefaultForeground.MultiplyAlpha(GridLineOpacity);
 

@@ -5,7 +5,7 @@ using MauiSkiaUi.DataGrid;
 
 namespace MauiSkiaUiDemo;
 
-/// <summary><see cref="SkUiDataGrid"/>: 10,000 orders in up to 60 columns, frozen columns, headers over groups of columns, lines, styles from the data, templates, sorting, filters, columns resized by dragging, taps on cells, scrolling to one, columns changed while shown, a grid as tall as its rows on a page, right to left.</summary>
+/// <summary><see cref="SkUiDataGrid"/>: 10,000 orders in up to 60 columns, frozen columns, headers over groups of columns, lines, styles from the data, templates, sorting, filters, columns resized by dragging, taps on cells, scrolling to one, rows selected by taps and keys, columns changed while shown, a grid as tall as its rows on a page, right to left.</summary>
 public sealed class DataGridDemoPage : ComponentDemoPage
 {
     private const int RowCount = 10_000;
@@ -53,6 +53,8 @@ public sealed class DataGridDemoPage : ComponentDemoPage
         Toggle(nameof(SkUiDataGridColumn.HeaderGroup), false, value => { _hasGroups = value; ApplyGroups(); }, () => _hasGroups);
         Choice(nameof(SkUiDataGrid.SortMode), Enum.GetValues<SkUiDataGridSortMode>(), SkUiDataGridSortMode.Single, value => _grid.SortMode = value, () => _grid.SortMode);
         Choice(nameof(SkUiDataGrid.Filter), [AllOrders, FabrikamOrders, HighTotals], AllOrders, ApplyFilter, () => _filter);
+        Choice(nameof(SkUiDataGrid.SelectionMode), Enum.GetValues<SkUiSelectionMode>(), SkUiSelectionMode.None, value => _grid.SelectionMode = value, () => _grid.SelectionMode);
+        Toggle(nameof(SkUiDataGrid.IsExtendedSelectionEnabled), false, value => _grid.IsExtendedSelectionEnabled = value, () => _grid.IsExtendedSelectionEnabled);
         Toggle(nameof(SkUiDataGrid.CanResizeColumns), false, value => _grid.CanResizeColumns = value, () => _grid.CanResizeColumns);
         Number(nameof(SkUiDataGrid.FrozenColumnCount), 0, 3, 1, value => _grid.FrozenColumnCount = (int)value, () => _grid.FrozenColumnCount, whole: true);
         Number(nameof(SkUiDataGrid.RowHeight), 24, 80, DefaultHeight, value => _grid.RowHeight = value, () => _grid.RowHeight);
@@ -60,6 +62,8 @@ public sealed class DataGridDemoPage : ComponentDemoPage
         Number(nameof(SkUiDataGrid.HeaderGroupHeight), 20, 60, 32, value => _grid.HeaderGroupHeight = value, () => _grid.HeaderGroupHeight);
         ActionButton("Scroll to order 5,000, last column", ScrollToTarget);
         ActionButton("Back to the first cell", () => _ = _grid.ScrollToAsync(0, _grid.Columns[_grid.FrozenColumnCount]));
+        ActionButton("Select all", _grid.SelectAll);
+        ActionButton("Clear the selection", _grid.ClearSelection);
         ActionButton("Show a grid on a page", () => _ = Navigation.PushAsync(CreatePage()));
         ActionButton("Change the totals", ChangeTotals);
         ActionButton("Add an order", AddOrder);
@@ -68,7 +72,12 @@ public sealed class DataGridDemoPage : ComponentDemoPage
 
         _grid.SortChanged += (_, _) => Feedback(_grid.SortDescriptions.Count == 0 ? "Not sorted"
             : $"Sorted by {string.Join(", ", _grid.SortDescriptions.Select(static sort => $"{sort.Column.Header} {(sort.IsDescending ? "down" : "up")}"))}");
-        _grid.CellTapped += (_, args) => Say("Tapped", args);
+        _grid.SelectionChanged += (_, args) => Feedback(args.CurrentSelection.Count == 1 ? $"Selected: order {((Order)args.CurrentSelection[0]).Number}" : $"Selected: {args.CurrentSelection.Count:N0} orders");
+        _grid.CellTapped += (_, args) =>
+        {
+            if (_grid.SelectionMode == SkUiSelectionMode.None) // else the selection is told
+                Say("Tapped", args);
+        };
         _grid.CellLongPressed += (_, args) => Say("Held", args);
         _grid.CellSecondaryTapped += (_, args) => Say("Right-clicked", args);
     }

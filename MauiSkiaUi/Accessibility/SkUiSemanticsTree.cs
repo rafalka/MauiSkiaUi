@@ -515,6 +515,7 @@ internal sealed partial class SkUiSemanticsTree
             var childrenHidden = false;
             string? badge = null; // the element's badge, read after its name and what it merged
             List<SkUiSemanticsNode>? parts = null;
+            var isCellRow = false;
             if (node is ISkUiAccessibleNode accessible)
             {
                 _info.Reset();
@@ -523,6 +524,9 @@ internal sealed partial class SkUiSemanticsTree
                 if (_info.ExcludedWithChildren)
                     return;
                 childrenHidden = _info.ChildrenHidden;
+                isCellRow = _info.IsCellRow;
+                if (isCellRow)
+                    childAbsorber = null;
                 if (_info.LiveRegion != SkUiLiveRegion.None)
                     live = _info.LiveRegion;
                 if (_info.IsNative)
@@ -606,6 +610,7 @@ internal sealed partial class SkUiSemanticsTree
             var childrenToRoot = toRoot.PreConcat(props.ChildrenMatrix);
             // A disabled node (pointers and keys blocked) disables its subtree for screen readers too.
             var childrenEnabled = enabled && node is not ISkUiInputNode { IsInputEnabled: false };
+            var firstElement = element.Children.Count;
             var start = _children.Count;
             node.GetRenderChildren(_children);
             var end = _children.Count;
@@ -629,6 +634,8 @@ internal sealed partial class SkUiSemanticsTree
             {
                 _children.RemoveRange(start, _children.Count - start);
             }
+            if (isCellRow)
+                SortFromLeadingSide(element.Children, firstElement, node is SkUiView { IsRightToLeft: true } or Core.SkUiCoreNode { IsRightToLeft: true });
 
             if (!ReferenceEquals(element, parent) && childAbsorber is { Merged: { Count: > 0 } merged } && ReferenceEquals(childAbsorber.Element, element))
                 element.Label = element.Label is { } own ? own + ", " + string.Join(", ", merged) : string.Join(", ", merged);
@@ -641,6 +648,23 @@ internal sealed partial class SkUiSemanticsTree
             if (parts is not null)
                 foreach (var part in parts)
                     Add(element, part);
+        }
+
+        /// <summary>Puts the elements of a row of cells (<see cref="SkUiSemanticsInfo.IsCellRow"/>), from <paramref name="first"/> on, in the order of their places.</summary>
+        private static void SortFromLeadingSide(List<SkUiSemanticsNode> elements, int first, bool isRightToLeft)
+        {
+            // An insertion sort: few elements, mostly in order, and those at the same place stay as drawn.
+            for (var index = first + 1; index < elements.Count; index++)
+            {
+                var element = elements[index];
+                var place = index;
+                for (; place > first && IsBefore(element, elements[place - 1]); place--)
+                    elements[place] = elements[place - 1];
+                elements[place] = element;
+            }
+
+            bool IsBefore(SkUiSemanticsNode element, SkUiSemanticsNode other) =>
+                isRightToLeft ? element.Bounds.Right > other.Bounds.Right : element.Bounds.Left < other.Bounds.Left;
         }
 
         /// <summary>
@@ -810,10 +834,13 @@ internal sealed partial class SkUiSemanticsTree
         private static string? WithMessage(string? hint, string? message) =>
             string.IsNullOrWhiteSpace(message) ? hint : string.IsNullOrWhiteSpace(hint) ? message : $"{message.Trim()}, {hint.Trim()}";
 
+        /// <summary>Less than this (DIPs) does not show: a scroll link's rounding leaves slivers of what is just outside.</summary>
+        private const float SmallestShown = 0.01f;
+
         private static SKRect Intersect(SKRect a, SKRect b)
         {
             var result = SKRect.Intersect(a, b);
-            return result.Width <= 0 || result.Height <= 0 ? SKRect.Empty : result;
+            return result.Width < SmallestShown || result.Height < SmallestShown ? SKRect.Empty : result;
         }
     }
 }

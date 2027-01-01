@@ -56,6 +56,13 @@ internal sealed class SkUiDataGridRowView : SkUiLayout
         _scrolling!.Update(layout.First, layout.End, reconfigure, rebind);
     }
 
+    /// <summary>The texts and the template's views are in groups by how they scroll; they are read by column.</summary>
+    protected override void OnPopulateSemantics(SkUiSemanticsInfo info)
+    {
+        base.OnPopulateSemantics(info);
+        info.IsCellRow = true;
+    }
+
     private bool HasTemplate(SkUiDataGridColumn column) => Row.GetTemplate(column) is not null;
 
     protected override Size MeasureContent(double widthConstraint, double heightConstraint)
@@ -86,13 +93,19 @@ internal sealed class SkUiDataGridRowView : SkUiLayout
 /// </summary>
 internal sealed class SkUiDataGridViews(SkUiDataGrid grid, SkUiDataGridRowBase row) : SkUiLayout
 {
-    private readonly record struct Slot(int Index, SkUiDataGridColumn Column, DataTemplate Template, View View);
+    private readonly record struct Slot(int Index, SkUiDataGridColumn Column, DataTemplate Template, SkUiDataGridCellHost Host)
+    {
+        public View View => Host.View;
+    }
 
     private readonly List<Slot> _slots = [];
-    private readonly Dictionary<DataTemplate, Stack<View>> _spare = [];
+    private readonly Dictionary<DataTemplate, Stack<SkUiDataGridCellHost>> _spare = [];
 
     /// <summary>The view of a column's cell, or <c>null</c> when it has none now.</summary>
-    internal View? ViewOf(int column) => _slots.Find(slot => slot.Index == column).View;
+    internal View? ViewOf(int column) => HostOf(column)?.View;
+
+    /// <summary>What is around it.</summary>
+    internal SkUiDataGridCellHost? HostOf(int column) => _slots.Find(slot => slot.Index == column).Host;
 
     /// <summary>As <see cref="SkUiDataGridCells.Update"/>. A column keeps its view while the template stays, also when the columns around it change.</summary>
     public void Update(int first, int end, bool reconfigure, bool rebind)
@@ -141,21 +154,24 @@ internal sealed class SkUiDataGridViews(SkUiDataGrid grid, SkUiDataGridRowBase r
 
     private Slot Take(int index, SkUiDataGridColumn column, DataTemplate template)
     {
-        if (_spare.TryGetValue(template, out var spare) && spare.TryPop(out var view))
+        if (_spare.TryGetValue(template, out var spare) && spare.TryPop(out var host))
         {
-            view.BindingContext = row.GetContext(column);
-            view.IsVisible = true;
+            host.View.BindingContext = row.GetContext(column);
+            host.IsVisible = true;
         }
         else
         {
-            if (!TryCreate(template, out view))
+            if (!TryCreate(template, out var view))
                 throw new InvalidOperationException($"A template of {nameof(SkUiDataGridColumn)} must create drawn (SkUi*) views; put native views inside an SkUiMauiContentView.");
             if (!view.IsSet(ClipToBoundsProperty))
                 ((SkUiView)view).ClipToBounds = true; // a layout's content does not run into the next cell
             view.BindingContext = row.GetContext(column); // before it is added: it would bind to the grid's first
-            Add(view);
+            host = new SkUiDataGridCellHost(row, view) { ClipToBounds = false }; // the view clips itself
+            host.Add(view);
+            Add(host);
         }
-        return new Slot(index, column, template, view);
+        host.Column = column;
+        return new Slot(index, column, template, host);
     }
 
     private static bool TryCreate(DataTemplate template, [NotNullWhen(true)] out View? view) =>
@@ -163,18 +179,19 @@ internal sealed class SkUiDataGridViews(SkUiDataGrid grid, SkUiDataGridRowBase r
 
     private void Release(in Slot slot)
     {
-        slot.View.IsVisible = false;
+        slot.Host.IsVisible = false;
+        slot.Host.Column = null;
         if (!_spare.TryGetValue(slot.Template, out var spare))
-            _spare[slot.Template] = spare = new Stack<View>();
-        spare.Push(slot.View);
+            _spare[slot.Template] = spare = new Stack<SkUiDataGridCellHost>();
+        spare.Push(slot.Host);
     }
 
     /// <summary>Lets go of the views that wait: with other columns their templates may be gone.</summary>
     private void RemoveSpare()
     {
         foreach (var spare in _spare.Values)
-            foreach (var view in spare)
-                Remove(view);
+            foreach (var host in spare)
+                Remove(host);
         _spare.Clear();
     }
 
@@ -184,8 +201,8 @@ internal sealed class SkUiDataGridViews(SkUiDataGrid grid, SkUiDataGridRowBase r
         foreach (var slot in _slots)
         {
             if (layout.IsSizedByContent(slot.Index))
-                layout.ReportContent(slot.Index, ((IView)slot.View).Measure(double.PositiveInfinity, CellHeight(slot.Index)).Width);
-            ((IView)slot.View).Measure(CellWidth(slot.Index), CellHeight(slot.Index));
+                layout.ReportContent(slot.Index, ((IView)slot.Host).Measure(double.PositiveInfinity, CellHeight(slot.Index)).Width);
+            ((IView)slot.Host).Measure(CellWidth(slot.Index), CellHeight(slot.Index));
         }
         return Size.Zero; // the row gives the size
     }
@@ -194,7 +211,7 @@ internal sealed class SkUiDataGridViews(SkUiDataGrid grid, SkUiDataGridRowBase r
     {
         var layout = row.ColumnLayout;
         foreach (var slot in _slots)
-            ((IView)slot.View).Arrange(new Rect(layout.StartOf(slot.Index) - (slot.Index < layout.FrozenCount ? 0 : layout.FrozenWidth), row.TopOf(slot.Index), CellWidth(slot.Index), CellHeight(slot.Index)));
+            ((IView)slot.Host).Arrange(new Rect(layout.StartOf(slot.Index) - (slot.Index < layout.FrozenCount ? 0 : layout.FrozenWidth), row.TopOf(slot.Index), CellWidth(slot.Index), CellHeight(slot.Index)));
     }
 
     private double CellWidth(int column) => Math.Max(0, row.ColumnLayout.WidthOf(column) - row.ColumnLayout.LineOf(column));

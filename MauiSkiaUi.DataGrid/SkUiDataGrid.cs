@@ -306,6 +306,7 @@ public partial class SkUiDataGrid : SkUiContentView
     private void OnColumnsChanged()
     {
         _columnsChanged = true;
+        KeepCurrentColumn();
         Body.HeaderHost.HeightRequest = HeaderHeight + (Columns?.Any(static column => column is { IsVisible: true, HeaderGroup: not null }) == true ? HeaderGroupHeight : 0); // no columns yet in the base constructor
         ((IView)Body.Root).InvalidateMeasure();
     }
@@ -330,6 +331,7 @@ public partial class SkUiDataGrid : SkUiContentView
         UpdateColumns(size.Width);
         Body.RestoreOffset();
         RunScrollRequest();
+        UpdateRing(); // the viewport can be another one
         OnContentGrown();
     }
 
@@ -485,6 +487,7 @@ public partial class SkUiDataGrid : SkUiContentView
         {
             Header.Update(rebind: false);
             Rows.UpdateRows();
+            _grid.UpdateRing();
         }
     }
 }

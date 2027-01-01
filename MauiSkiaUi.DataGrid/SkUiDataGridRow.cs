@@ -14,6 +14,7 @@ internal abstract class SkUiDataGridRowBase : SkUiCorePanel
     private readonly SkUiDataGridCells _frozen;
     private readonly SkUiDataGridLinks _links;
     private Color? _fill;
+    private Color? _overlay;
     private (Color Color, double Thickness) _line = (Colors.Transparent, 0);
     private int _version = -1;
     private int _widthVersion = -1;
@@ -59,6 +60,9 @@ internal abstract class SkUiDataGridRowBase : SkUiCorePanel
 
     /// <summary>What is drawn behind the cells, or <c>null</c>.</summary>
     internal Color? Fill => _fill;
+
+    /// <summary>What is drawn over that, or <c>null</c>.</summary>
+    internal Color? Overlay => _overlay;
 
     /// <summary>Gives the columns near the viewport their cells, and the links the scroller's range; <paramref name="rebind"/>: reads the texts of the others again too.</summary>
     /// <remarks>
@@ -124,12 +128,15 @@ internal abstract class SkUiDataGridRowBase : SkUiCorePanel
     /// <summary>What is behind the cells now.</summary>
     protected abstract Color? GetFill();
 
+    /// <summary>What goes over it now.</summary>
+    protected virtual Color? GetOverlay() => null;
+
     protected void UpdateFill()
     {
-        var fill = GetFill();
-        if (Equals(fill, _fill))
+        var (fill, overlay) = (GetFill(), GetOverlay());
+        if (Equals(fill, _fill) && Equals(overlay, _overlay))
             return;
-        _fill = fill;
+        (_fill, _overlay) = (fill, overlay);
         InvalidatePaint();
     }
 
@@ -139,6 +146,15 @@ internal abstract class SkUiDataGridRowBase : SkUiCorePanel
         var style = GridLook.Style;
         cell.SetFontFamily(style.FontFamily).SetFontSize(style.FontSize).SetPadding(style.CellPadding).SetHorizontalTextAlignment(column.HorizontalTextAlignment);
     }
+
+    /// <summary>What screen readers read for a column's cell, and what they can do with it.</summary>
+    public abstract void Describe(SkUiSemanticsInfo info, SkUiDataGridColumn column);
+
+    /// <summary>Does for a screen reader what a finger does; returns whether there was something to do.</summary>
+    public abstract bool Act(SkUiSemanticsActions action, SkUiDataGridColumn column);
+
+    /// <summary>A key that the focused view in a column's cell leaves; returns whether the grid took it.</summary>
+    public virtual bool UseKey(SkUiKeyEventArgs args, SkUiDataGridColumn column) => false;
 
     /// <summary>Gives a cell the text of its column, and what depends on the item.</summary>
     public abstract void Show(SkUiCoreLabel cell, SkUiDataGridColumn column);
@@ -156,23 +172,28 @@ internal abstract class SkUiDataGridRowBase : SkUiCorePanel
         _frozen.Arrange(new Rect(0, 0, ColumnLayout.FrozenWidth, size.Height));
     }
 
-    /// <summary>The row's color and the line below it, as wide as the row: beyond the last column too.</summary>
+    /// <summary>The row's colors and the line below it, as wide as the row: beyond the last column too.</summary>
     protected override void OnPaintContent(SKCanvas canvas)
     {
         base.OnPaintContent(canvas);
-        if (_fill is null && _line.Thickness <= 0)
+        if (_fill is null && _overlay is null && _line.Thickness <= 0)
             return;
         var size = Frame.Size;
         using var paint = CreatePaint();
-        if (_fill is not null)
-        {
-            paint.Color = ToSkColor(_fill);
-            canvas.DrawRect(0, 0, (float)size.Width, (float)size.Height, paint);
-        }
+        Fill(_fill);
+        Fill(_overlay);
         if (_line.Thickness > 0)
         {
             paint.Color = ToSkColor(_line.Color);
             canvas.DrawRect(0, (float)(size.Height - _line.Thickness), (float)size.Width, (float)_line.Thickness, paint);
+        }
+
+        void Fill(Color? color)
+        {
+            if (color is null)
+                return;
+            paint.Color = ToSkColor(color);
+            canvas.DrawRect(0, 0, (float)size.Width, (float)size.Height, paint);
         }
     }
 
@@ -187,6 +208,7 @@ internal sealed class SkUiDataGridRow : SkUiDataGridRowBase
     private SkUiDataGridCellStyle? _style;
     private object? _item;
     private int _index;
+    private bool _isSelected;
 
     public SkUiDataGridRow(SkUiDataGrid grid, SkUiDataGridLayout layout, SkUiDataGridLook look, SkUiScrollView scroller) : base(grid, layout, look, scroller, isHeader: false) =>
         _listener = new SkUiWeakListener<SkUiDataGridRow>(this, static (row, change) => row.OnItemChanged(change));
@@ -222,7 +244,24 @@ internal sealed class SkUiDataGridRow : SkUiDataGridRowBase
     /// <summary>Reads the item again.</summary>
     public void Rebind() => Update(rebind: true);
 
-    protected override void OnRebinding() => _style = _item is null ? null : Grid.RowStyle?.Invoke(_item);
+    protected override void OnRebinding()
+    {
+        _style = _item is null ? null : Grid.RowStyle?.Invoke(_item);
+        _isSelected = Grid.IsSelected(_item);
+    }
+
+    /// <summary>Shows whether the item is selected now.</summary>
+    public void UpdateSelection()
+    {
+        if (_isSelected == Grid.IsSelected(_item))
+            return;
+        _isSelected = !_isSelected;
+        InvalidateSemantics();
+        if (GridLook.Style.SelectedTextColor is null)
+            UpdateFill();
+        else
+            Rebind();
+    }
 
     /// <summary>The row waits for another item: it keeps its texts, not the item.</summary>
     public void Unbind()
@@ -233,19 +272,42 @@ internal sealed class SkUiDataGridRow : SkUiDataGridRowBase
 
     protected override Color? GetFill() => _style?.BackgroundColor ?? (_index % 2 == 1 ? GridLook.AlternateRowColor : null);
 
-    public override void Show(SkUiCoreLabel cell, SkUiDataGridColumn column) => Show(cell, column, _item, _style, GridLook);
+    protected override Color? GetOverlay() => _isSelected ? GridLook.SelectedRowColor : null;
+
+    public override void Show(SkUiCoreLabel cell, SkUiDataGridColumn column) => Show(cell, column, _item, _style, GridLook, _isSelected);
 
     /// <summary>Gives a cell the text and the style of an item, with what its row's style says where its own says nothing.</summary>
-    internal static void Show(SkUiCoreLabel cell, SkUiDataGridColumn column, object? item, SkUiDataGridCellStyle? rowStyle, SkUiDataGridLook look)
+    internal static void Show(SkUiCoreLabel cell, SkUiDataGridColumn column, object? item, SkUiDataGridCellStyle? rowStyle, SkUiDataGridLook look, bool isSelected = false)
     {
         var style = item is null ? null : column.CellStyle?.Invoke(item);
-        cell.SetFontAttributes(style?.FontAttributes ?? rowStyle?.FontAttributes ?? FontAttributes.None).SetTextColor(style?.TextColor ?? rowStyle?.TextColor ?? look.TextColor);
+        var selected = isSelected && style?.BackgroundColor is null ? look.Style.SelectedTextColor : null; // not on a cell with a color of its own
+        cell.SetFontAttributes(style?.FontAttributes ?? rowStyle?.FontAttributes ?? FontAttributes.None).SetTextColor(selected ?? style?.TextColor ?? rowStyle?.TextColor ?? look.TextColor);
         if (style?.BackgroundColor is { } background)
             cell.SetBackground(background);
         else
             cell.SetBackground((Paint?)null);
         cell.SetText(column.CellTemplate is null ? column.GetText(item) : string.Empty); // under a template's view: the cell's background
     }
+
+    public override void Describe(SkUiSemanticsInfo info, SkUiDataGridColumn column)
+    {
+        info.Role = SkUiSemanticsRole.Text;
+        info.Text = SkUiDataGrid.DescribeCell(column, column.CellTemplate is null ? column.GetText(_item) : string.Empty); // a template's own texts come after it
+        info.Value = _isSelected ? SkUiStrings.Current.SelectedStateText : null;
+        if (Grid.TakesCellTaps)
+            info.Actions |= SkUiSemanticsActions.Activate;
+        if (Grid.TakesLongPresses)
+            info.Actions |= SkUiSemanticsActions.LongPress;
+    }
+
+    public override bool Act(SkUiSemanticsActions action, SkUiDataGridColumn column) => action switch
+    {
+        SkUiSemanticsActions.Activate => Grid.TapCell(_index, column),
+        SkUiSemanticsActions.LongPress => Grid.LongPressCell(_index, column),
+        _ => false
+    };
+
+    public override bool UseKey(SkUiKeyEventArgs args, SkUiDataGridColumn column) => Grid.UseKeyFromCell(_index, column, args);
 
     /// <summary>An item changed: on the thread that changed it.</summary>
     private void OnItemChanged(SkUiChange change)
@@ -368,6 +430,32 @@ internal sealed class SkUiDataGridHeader : SkUiDataGridRowBase
         cell.SetPadding(padding).SetText(column.HeaderTemplate is null ? column.Header ?? string.Empty : string.Empty);
     }
 
+    /// <summary>A header is read with the one over its columns, and with the sort. One that sorts is a button.</summary>
+    public override void Describe(SkUiSemanticsInfo info, SkUiDataGridColumn column)
+    {
+        info.Role = SkUiSemanticsRole.Text;
+        // The view of a template shows the header's text itself.
+        info.Text = string.Join(", ", new[] { column.HeaderGroup, column.HeaderTemplate is null ? column.Header : null }.Where(static text => !string.IsNullOrWhiteSpace(text)));
+        info.Value = column.SortDirection switch
+        {
+            SkUiDataGridSortDirection.Ascending => SkUiStrings.Current.SortedAscendingText,
+            SkUiDataGridSortDirection.Descending => SkUiStrings.Current.SortedDescendingText,
+            _ => null
+        };
+        if (!Grid.IsSortable(column))
+            return;
+        info.Role = SkUiSemanticsRole.Button;
+        info.Actions |= SkUiSemanticsActions.Activate;
+    }
+
+    public override bool Act(SkUiSemanticsActions action, SkUiDataGridColumn column)
+    {
+        if (action != SkUiSemanticsActions.Activate || !Grid.IsSortable(column))
+            return false;
+        Grid.SortBy(column);
+        return true;
+    }
+
     /// <summary>Measures what a column as wide as its content needs for its header and some items, without cells for them.</summary>
     public void MeasureContentWidth(SkUiDataGridColumn column, IEnumerable<object?> items)
     {
@@ -376,8 +464,8 @@ internal sealed class SkUiDataGridHeader : SkUiDataGridRowBase
             // In the tree, where they measure with the grid's look, in a group that is never shown.
             var probes = new ProbeGroup();
             probes.SetIsVisible(false);
-            probes.Add(_headerProbe = SkUiDataGridCells.CreateCell());
-            probes.Add(_cellProbe = SkUiDataGridCells.CreateCell());
+            probes.Add(_headerProbe = SkUiDataGridCells.CreateCell(this));
+            probes.Add(_cellProbe = SkUiDataGridCells.CreateCell(this));
             Add(probes);
         }
         Configure(_headerProbe, column);
@@ -410,8 +498,8 @@ internal sealed class SkUiDataGridCells(SkUiDataGridRowBase row) : SkUiCorePanel
     /// <summary>How many columns beyond those with cells get their lines in advance: recording them for every column that comes costs more.</summary>
     private const int LinesAhead = 8;
 
-    private readonly List<SkUiCoreLabel> _cells = []; // of the columns from _first
-    private readonly Stack<SkUiCoreLabel> _spare = new();
+    private readonly List<SkUiDataGridCellLabel> _cells = []; // of the columns from _first
+    private readonly Stack<SkUiDataGridCellLabel> _spare = new();
     private SkUiDataGridLayout Columns => row.ColumnLayout;
     private int _first;
     private (int First, int End) _lines; // the columns whose lines are drawn
@@ -488,18 +576,18 @@ internal sealed class SkUiDataGridCells(SkUiDataGridRowBase row) : SkUiCorePanel
         EndUpdating();
     }
 
-    internal static SkUiCoreLabel CreateCell()
+    internal static SkUiDataGridCellLabel CreateCell(SkUiDataGridRowBase row)
     {
-        var cell = new SkUiCoreLabel();
+        var cell = new SkUiDataGridCellLabel(row);
         cell.SetLineBreakMode(LineBreakMode.TailTruncation).SetMaxLines(1).SetVerticalTextAlignment(TextAlignment.Center);
         return cell;
     }
 
-    private SkUiCoreLabel Take(int column)
+    private SkUiDataGridCellLabel Take(int column)
     {
         if (!_spare.TryPop(out var cell))
         {
-            cell = CreateCell();
+            cell = CreateCell(row);
             Add(cell);
         }
         cell.SetIsVisible(true);
@@ -507,17 +595,19 @@ internal sealed class SkUiDataGridCells(SkUiDataGridRowBase row) : SkUiCorePanel
         return cell;
     }
 
-    private void Show(SkUiCoreLabel cell, int column, bool configure)
+    private void Show(SkUiDataGridCellLabel cell, int column, bool configure)
     {
         var source = Columns.Columns[column];
+        cell.Column = source;
         if (configure)
             row.Configure(cell, source);
         row.Show(cell, source);
     }
 
-    private void Release(SkUiCoreLabel cell)
+    private void Release(SkUiDataGridCellLabel cell)
     {
         cell.SetIsVisible(false);
+        cell.Column = null; // it can leave the grid
         _spare.Push(cell);
     }
 

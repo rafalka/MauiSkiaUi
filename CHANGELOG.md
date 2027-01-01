@@ -17,6 +17,11 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 
 - **Keys for controls of your own:** `KeyDown` on every view and Core node tells a hardware key while it, or one inside it, has keyboard focus, and `Handled` keeps the key from the control and everything around it.
   - A control of your own takes keyboard focus by overriding `TakesKeyboardFocus` and handles keys in `OnKeyDown`; `OnKeyboardFocusChanged`, `ShowsFocusRing`, `RevalidateFocus()` and `IsRightToLeft` are there for it too. All of them were internal before. A control of yours with a member of the same name gets a compiler warning (CS0108 or CS0114): rename it, or override.
+- **Rows of cells for screen readers:** a control of your own that is a row of a table sets `SkUiSemanticsInfo.IsCellRow` in `OnPopulateSemantics`; what is in it is then read one by one from the leading side to the trailing one, whatever the order it is drawn in. `SkUiStrings.SortedAscendingText` and `SortedDescendingText` are the words for a sorted column's header.
+
+### Fixes
+
+- Screen readers no longer find an element of which less than a hundredth of a DIP shows, as a scroll link's rounding can leave of one just outside its viewport.
 
 ## 1.23.0
 
