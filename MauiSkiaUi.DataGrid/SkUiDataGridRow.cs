@@ -16,6 +16,7 @@ internal abstract class SkUiDataGridRowBase : SkUiCorePanel
     private readonly SkUiScrollEffect _clip;
     private (double Width, double MaximumOffset, bool IsRightToLeft)? _linked; // what the links are set up for
     private int _version = -1;
+    private int _widthVersion = -1;
 
     protected SkUiDataGridRowBase(SkUiDataGridLayout layout, SkUiScrollView scroller)
     {
@@ -48,6 +49,12 @@ internal abstract class SkUiDataGridRowBase : SkUiCorePanel
             UpdateLinks(links.ScrollingWidth, links.MaximumOffset, links.IsRightToLeft);
         }
         StartUpdating();
+        if (_widthVersion != ColumnLayout.WidthVersion)
+        {
+            _widthVersion = ColumnLayout.WidthVersion;
+            _scrolling.InvalidateMeasure();
+            _frozen.InvalidateMeasure();
+        }
         _frozen.Update(0, ColumnLayout.FrozenCount, reconfigure, rebind);
         _scrolling.Update(ColumnLayout.First, ColumnLayout.End, reconfigure, rebind);
         EndUpdating();
@@ -143,6 +150,8 @@ internal sealed class SkUiDataGridHeader : SkUiDataGridRowBase
 {
     private readonly SkUiScrollEffect _follow;
     private readonly SkUiScrollEffect _bounce;
+    private SkUiCoreLabel? _headerProbe;
+    private SkUiCoreLabel? _cellProbe;
 
     public SkUiDataGridHeader(SkUiDataGridLayout layout, SkUiScrollView scroller) : base(layout, scroller)
     {
@@ -158,6 +167,30 @@ internal sealed class SkUiDataGridHeader : SkUiDataGridRowBase
 
     public override string GetText(SkUiDataGridColumn column) => column.Header ?? string.Empty;
 
+    /// <summary>Measures what a column as wide as its content needs for its header and some items, without cells for them.</summary>
+    public void MeasureContentWidth(SkUiDataGridColumn column, IEnumerable<object?> items)
+    {
+        if (_headerProbe is null || _cellProbe is null)
+        {
+            // In the tree, where they measure with the grid's look, in a group that is never shown.
+            var probes = new ProbeGroup();
+            probes.SetIsVisible(false);
+            probes.Add(_headerProbe = SkUiDataGridCells.CreateCell());
+            probes.Add(_cellProbe = SkUiDataGridCells.CreateCell());
+            Add(probes);
+        }
+        Configure(_headerProbe, column);
+        Take(_headerProbe, GetText(column));
+        foreach (var item in items)
+            Take(_cellProbe, column.GetText(item));
+
+        void Take(SkUiCoreLabel probe, string text)
+        {
+            probe.SetText(text);
+            column.TakeContentWidth(probe.Measure(double.PositiveInfinity, double.PositiveInfinity).Width);
+        }
+    }
+
     protected override void UpdateLinks(double width, double maximumOffset, bool isRightToLeft)
     {
         base.UpdateLinks(width, maximumOffset, isRightToLeft);
@@ -167,6 +200,13 @@ internal sealed class SkUiDataGridHeader : SkUiDataGridRowBase
         _follow.SetOutput(width, -width);
         _bounce.SetInput(isRightToLeft ? start : -width, isRightToLeft ? start + width : 0);
         _bounce.SetOutput(isRightToLeft ? 0 : width, isRightToLeft ? -width : 0);
+    }
+
+    private sealed class ProbeGroup : SkUiCorePanel
+    {
+        protected override Size MeasureContent(double widthConstraint, double heightConstraint) => Size.Zero;
+
+        protected override void ArrangeContent(Size size) { }
     }
 }
 
@@ -220,12 +260,18 @@ internal sealed class SkUiDataGridCells(SkUiDataGridRowBase row) : SkUiCorePanel
         EndUpdating();
     }
 
+    internal static SkUiCoreLabel CreateCell()
+    {
+        var cell = new SkUiCoreLabel();
+        cell.SetPadding(CellPadding).SetLineBreakMode(LineBreakMode.TailTruncation).SetMaxLines(1).SetVerticalTextAlignment(TextAlignment.Center);
+        return cell;
+    }
+
     private SkUiCoreLabel Take(int column)
     {
         if (!_spare.TryPop(out var cell))
         {
-            cell = new SkUiCoreLabel();
-            cell.SetPadding(CellPadding).SetLineBreakMode(LineBreakMode.TailTruncation).SetMaxLines(1).SetVerticalTextAlignment(TextAlignment.Center);
+            cell = CreateCell();
             Add(cell);
         }
         cell.SetIsVisible(true);
@@ -250,7 +296,18 @@ internal sealed class SkUiDataGridCells(SkUiDataGridRowBase row) : SkUiCorePanel
     protected override Size MeasureContent(double widthConstraint, double heightConstraint)
     {
         for (var index = 0; index < _cells.Count; index++)
-            _cells[index].Measure(Columns.WidthOf(_first + index), heightConstraint);
+        {
+            var column = _first + index;
+            var width = Columns.WidthOf(column);
+            if (Columns.IsSizedByContent(column))
+            {
+                var content = _cells[index].Measure(double.PositiveInfinity, heightConstraint).Width;
+                Columns.ReportContent(column, content);
+                if (content <= width)
+                    continue;
+            }
+            _cells[index].Measure(width, heightConstraint);
+        }
         return Size.Zero; // the row gives the size
     }
 

@@ -9,10 +9,15 @@ public sealed class DataGridDemoPage : ComponentDemoPage
 {
     private const int RowCount = 10_000;
     private const double DefaultHeight = 44;
+    private const string ColumnWidths = "Column widths";
+    private const string Fixed = "Fixed";
+    private const string Auto = "Auto";
+    private const string Star = "Star, 90 or more";
     private static readonly string[] Customers = ["Alpine Outfitters", "Blue Harbor", "City Bikes", "Delta Foods", "Evergreen Garden", "Fabrikam"];
 
     private readonly SkUiDataGrid _grid;
     private readonly List<Order> _orders = CreateOrders(RowCount);
+    private string _widths = Fixed;
 
     public DataGridDemoPage() : base(nameof(SkUiDataGrid), new SkUiDataGrid(), widthRange: (160, 1200, 340), heightRange: (160, 900, 420), height: PreviewHeight.Fill)
     {
@@ -24,6 +29,7 @@ public sealed class DataGridDemoPage : ComponentDemoPage
         _grid.FrozenColumnCount = 1;
 
         Choice(nameof(SkUiDataGrid.Columns), ["4", "20", "60"], "20", ShowColumns, () => _grid.Columns.Count.ToString());
+        Choice(ColumnWidths, [Fixed, Auto, Star], Fixed, value => { _widths = value; ShowColumns(_grid.Columns.Count.ToString()); }, () => _widths);
         Number(nameof(SkUiDataGrid.FrozenColumnCount), 0, 3, 1, value => _grid.FrozenColumnCount = (int)value, () => _grid.FrozenColumnCount, whole: true);
         Number(nameof(SkUiDataGrid.RowHeight), 24, 80, DefaultHeight, value => _grid.RowHeight = value, () => _grid.RowHeight);
         Number(nameof(SkUiDataGrid.HeaderHeight), 24, 80, DefaultHeight, value => _grid.HeaderHeight = value, () => _grid.HeaderHeight);
@@ -53,6 +59,13 @@ public sealed class DataGridDemoPage : ComponentDemoPage
             {
                 Header = $"Month {month}", Width = 90, Value = item => ((Order)item).Number * month % 997, Format = "N0", HorizontalTextAlignment = TextAlignment.End
             });
+        }
+        if (_widths == Fixed)
+            return;
+        foreach (var column in _grid.Columns)
+        {
+            column.Width = _widths == Auto ? GridLength.Auto : GridLength.Star;
+            column.MinimumWidth = _widths == Auto ? 20 : 90;
         }
     }
 

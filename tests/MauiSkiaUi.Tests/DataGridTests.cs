@@ -74,7 +74,7 @@ public sealed class DataGridTests : IDisposable
         }
     }
 
-    private static double MaximumOffset(SkUiDataGrid grid) => grid.Scroller.ContentSize.Width - grid.Scroller.ViewportSize.Width;
+    private static double MaximumOffset(SkUiDataGrid grid) => Math.Max(0, grid.Scroller.ContentSize.Width - grid.Scroller.ViewportSize.Width);
 
     [Fact]
     public void OnlyColumnsNearTheViewportHaveCells()
@@ -95,13 +95,15 @@ public sealed class DataGridTests : IDisposable
     }
 
     [Theory]
-    [InlineData(0)]
-    [InlineData(2)]
-    public void EveryCellShowsItsItemWhileScrollingBothWays(int frozen)
+    [InlineData(0, false)]
+    [InlineData(2, false)]
+    [InlineData(0, true)]
+    [InlineData(2, true)]
+    public void EveryCellShowsItsItemWhileScrollingBothWays(int frozen, bool auto)
     {
         var grid = Create(columns: 15, frozen: frozen);
         for (var column = 0; column < 15; column++)
-            grid.Columns[column].Width = 40 + column * 23 % 170;
+            grid.Columns[column].Width = auto && column % 3 != 0 ? GridLength.Auto : 40d + column * 23 % 170;
         using var surface = Show(grid);
         var random = new Random(7);
         double x = 0, y = 0;
@@ -113,6 +115,7 @@ public sealed class DataGridTests : IDisposable
             y = Math.Clamp(y + random.Next(-100, 200) * (far ? 50 : 1), 0, 40_000);
             grid.Scroller.ScrollTo(x, y);
             surface.Frame();
+            x = auto ? grid.Scroller.ScrollX : x; // a column that grew before the viewport moved the offset along
             AssertShows(grid, x, (IReadOnlyList<Order>)grid.ItemsSource!);
         }
     }
@@ -209,7 +212,7 @@ public sealed class DataGridTests : IDisposable
             surface.Frame();
             Assert.Equal(1_000, grid.Scroller.ScrollY);
             Assert.Equal(grid.Columns.Where(static column => column.IsVisible), grid.ColumnLayout.Columns);
-            Assert.Equal(grid.Columns.Where(static column => column.IsVisible).Sum(static column => column.Width), grid.ColumnLayout.TotalWidth);
+            Assert.Equal(grid.Columns.Where(static column => column.IsVisible).Sum(static column => column.Width.Value), grid.ColumnLayout.TotalWidth);
             Assert.Equal(grid.FrozenColumnCount, grid.ColumnLayout.FrozenCount);
             Assert.Equal(grid.ColumnLayout.TotalWidth, grid.Scroller.ContentSize.Width);
             AssertShows(grid, grid.Scroller.ScrollX, orders);
@@ -351,6 +354,260 @@ public sealed class DataGridTests : IDisposable
         Assert.Equal(ShowAt(CreateGrid()), ShowAt(resized));
     }
 
+    // The bundled font has one width for every character, so a text's width is its length's.
+    private static double TextWidth(string text, FontAttributes attributes = FontAttributes.None) => Math.Ceiling(
+        new SkUiCoreLabel().SetText(text).SetFontAttributes(attributes).SetPadding(new Thickness(12, 0)).Measure(double.PositiveInfinity, double.PositiveInfinity).Width);
+
+    private static SkUiDataGridColumn Column(GridLength width, double minimum = 20, double maximum = double.PositiveInfinity) =>
+        new SkUiDataGridColumn().SetHeader("H").SetWidth(width).SetMinimumWidth(minimum).SetMaximumWidth(maximum).SetValue(static item => ((Order)item).Number);
+
+    private static double[] Widths(SkUiDataGrid grid) => [.. grid.Columns.Select(static column => Math.Round(column.ActualWidth, 2))];
+
+    private static SkUiDataGrid CreateSized(params SkUiDataGridColumn[] columns)
+    {
+        var grid = Create(columns: 0, frozen: 0, rows: 100);
+        foreach (var column in columns)
+            grid.AddColumn(column);
+        return grid;
+    }
+
+    public static TheoryData<string, double[]> StarWidths() => new()
+    {
+        { "*", [400] },
+        { "*,3*", [100, 300] },
+        { "100,*,*", [100, 150, 150] },
+        { "100,*,2*", [100, 100, 200] },
+        { "*[250],*,*", [250, 75, 75] }, // one below its minimum: the others share what it leaves
+        { "*[,50],*,*", [50, 175, 175] },
+        { "*[300],*[,20],*", [300, 20, 80] },
+        { "*[,100],*[,100]", [100, 100] }, // nobody takes the rest
+        { "300,*[120],*[80]", [300, 120, 80] }, // wider than the grid
+        { "500,*,*", [500, 20, 20] },
+        { "*[250],*[,150],2*", [250, 50, 100] },
+        { "10,*", [20, 380] },
+        { "900[,80],*", [80, 320] },
+        { "*[90,40],*", [90, 310] }, // the minimum wins
+    };
+
+    private static SkUiDataGridColumn Parse(string text)
+    {
+        var parts = text.TrimEnd(']').Split('[');
+        var limits = (parts.Length > 1 ? parts[1] : "").Split(';');
+        double Limit(int index, double none) => index < limits.Length && limits[index].Length > 0 ? double.Parse(limits[index], CultureInfo.InvariantCulture) : none;
+        return Column((GridLength)System.ComponentModel.TypeDescriptor.GetConverter(typeof(GridLength)).ConvertFromInvariantString(parts[0])!, Limit(0, 20), Limit(1, double.PositiveInfinity));
+    }
+
+    [Theory]
+    [MemberData(nameof(StarWidths))]
+    public void StarColumnsShareWhatTheOthersLeave(string columns, double[] widths)
+    {
+        var specs = System.Text.RegularExpressions.Regex.Replace(columns, @"\[([^\]]*)\]", static match => match.Value.Replace(',', ';')).Split(',');
+        var grid = CreateSized([.. specs.Select(Parse)]);
+        using var surface = Show(grid);
+        Assert.Equal(widths, Widths(grid));
+        Assert.Equal(widths.Sum(), grid.Scroller.ContentSize.Width, 6);
+        AssertShows(grid, 0, (IReadOnlyList<Order>)grid.ItemsSource!);
+    }
+
+    [Fact]
+    public void SharesThatFillTheGridLeaveNothingToScrollBy()
+    {
+        foreach (var count in new[] { 3, 7, 11, 13 })
+        {
+            var grid = CreateSized([.. Enumerable.Range(1, count).Select(static weight => Column(new GridLength(weight * 0.7, GridUnitType.Star), 1))]);
+            using var surface = Show(grid);
+            Assert.Equal(0, MaximumOffset(grid)); // exact: a rounding error would scroll
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void StarColumnsFollowTheGridsWidthAndAnAlwaysVisibleScrollBar(bool rightToLeft)
+    {
+        var grid = CreateSized(Column(100), Column(GridLength.Star), Column(GridLength.Star));
+        grid.FlowDirection = rightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+        using (Show(grid)) { }
+        foreach (var width in new[] { 700, 301, 520 })
+        {
+            using var surface = ShowAt(grid, width);
+            Assert.Equal([100, (width - 100) / 2d, (width - 100) / 2d], Widths(grid));
+            AssertShows(grid, 0, (IReadOnlyList<Order>)grid.ItemsSource!);
+        }
+        grid.Scroller.VerticalScrollBarVisibility = ScrollBarVisibility.Always;
+        using var last = ShowAt(grid, 520);
+        last.Frame();
+        var viewport = grid.Scroller.ViewportSize.Width;
+        Assert.InRange(viewport, 400, 519);
+        Assert.Equal(viewport, grid.ColumnLayout.TotalWidth, 6);
+        Assert.Equal(0, MaximumOffset(grid));
+    }
+
+    private static SkUiTestSurface ShowAt(SkUiDataGrid grid, int width)
+    {
+        ((IView)grid).Measure(width, Height);
+        ((IView)grid).Arrange(new Rect(0, 0, width, Height));
+        var surface = new SkUiTestSurface(grid, width, Height);
+        surface.Frame();
+        return surface;
+    }
+
+    [Fact]
+    public void AnAutoColumnIsAsWideAsItsHeaderOrItsFirstCells()
+    {
+        var grid = CreateSized(
+            Column(GridLength.Auto).SetHeader("A long header").SetValue(static _ => "x"),
+            Column(GridLength.Auto).SetValue(static item => ((Order)item).Number == 4 ? "the widest cell" : "x"),
+            Column(GridLength.Auto, minimum: 200), Column(GridLength.Auto, maximum: 60).SetValue(static _ => "cut off at its maximum"),
+            Column(600), Column(GridLength.Auto).SetValue(static item => ((Order)item).Number == 7 ? "far beyond the viewport" : "x"));
+        using var surface = Show(grid);
+        double[] widths = [TextWidth("A long header", FontAttributes.Bold), TextWidth("the widest cell"), 200, 60, 600, TextWidth("far beyond the viewport")];
+        Assert.Equal(widths, Widths(grid));
+        Assert.Null(Cell(Row(grid, 0)!, 5)); // measured without cells
+        AssertShows(grid, 0, (IReadOnlyList<Order>)grid.ItemsSource!);
+    }
+
+    [Fact]
+    public void AnAutoColumnGrowsWithAWiderTextAndNeverShrinksByItself()
+    {
+        var grid = CreateSized(Column(GridLength.Auto).SetValue(static item => new string('x', ((Order)item).Number == 60 ? 20 : 3)), Column(GridLength.Star));
+        using var surface = Show(grid);
+        var narrow = TextWidth("xxx");
+        Assert.Equal([narrow, 400 - narrow], Widths(grid));
+        grid.Scroller.ScrollTo(0, 60 * grid.RowHeight);
+        surface.Frame();
+        var wide = TextWidth(new string('x', 20));
+        Assert.Equal([wide, 400 - wide], Widths(grid));
+        AssertShows(grid, 0, (IReadOnlyList<Order>)grid.ItemsSource!);
+        grid.Scroller.ScrollTo(0, 0);
+        surface.Frame();
+        Assert.Equal([wide, 400 - wide], Widths(grid));
+
+        // Other items, another value: measured again.
+        grid.ItemsSource = Orders(10);
+        surface.Frame();
+        Assert.Equal([narrow, 400 - narrow], Widths(grid));
+        grid.Columns[0].Value = static _ => "xxxxxx";
+        surface.Frame();
+        Assert.Equal(TextWidth("xxxxxx"), grid.Columns[0].ActualWidth);
+    }
+
+    [Fact]
+    public void AnAutoColumnGrowsWithAChangedItemAndWhenItemsCome()
+    {
+        var orders = new ObservableCollection<Order>();
+        var grid = CreateSized(Column(GridLength.Auto).SetValue(static item => ((Order)item).Total), Column(900), Column(GridLength.Auto).SetValue(static _ => "out of view"));
+        grid.ItemsSource = orders;
+        using var surface = Show(grid);
+        Assert.Equal(TextWidth("H", FontAttributes.Bold), grid.Columns[0].ActualWidth);
+        orders.Add(new Order(1000));
+        surface.Frame();
+        Assert.Equal([TextWidth("1500"), 900, TextWidth("out of view")], Widths(grid));
+        orders[0].Total = 123456789;
+        surface.Frame();
+        Assert.Equal(TextWidth("123456789"), grid.Columns[0].ActualWidth);
+    }
+
+    [Fact]
+    public void NoColumnGrowsWhileTheGridScrolls()
+    {
+        var grid = CreateSized(Column(GridLength.Auto).SetValue(static item => new string('x', ((Order)item).Number > 20 ? 20 : 3)), Column(100));
+        using var surface = Show(grid);
+        var narrow = TextWidth("xxx");
+        var at = new Point(50, 400);
+        grid.Touch(new(97_002, SkUiTouchAction.Pressed, at, TimeSpan.Zero));
+        for (var step = 1; step <= 40; step++)
+        {
+            at.Y -= 20;
+            grid.Touch(new(97_002, SkUiTouchAction.Moved, at, TimeSpan.FromMilliseconds(step * 100)));
+            surface.Frame(step * 100);
+        }
+        Assert.True(grid.Scroller.IsScrolling);
+        Assert.True(grid.Rows.LastVisibleIndex > 20);
+        Assert.Equal(narrow, grid.Columns[0].ActualWidth);
+        grid.Touch(new(97_002, SkUiTouchAction.Released, at, TimeSpan.FromMilliseconds(6000)));
+        for (var frame = 0; frame < 5; frame++)
+            surface.Frame(6000 + frame * 16);
+        Assert.False(grid.Scroller.IsScrolling);
+        Assert.Equal(TextWidth(new string('x', 20)), grid.Columns[0].ActualWidth);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AColumnThatGrowsBeforeTheViewportMovesNothingInIt(bool rightToLeft)
+    {
+        var columns = Enumerable.Range(0, 12).Select(_ => Column(100)).ToArray();
+        var text = "xx";
+        columns[2] = Column(GridLength.Auto).SetValue(_ => text); // beside the viewport: it has cells
+        var grid = CreateSized(columns);
+        grid.FlowDirection = rightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+        using var surface = Show(grid);
+        double Offset() => rightToLeft ? MaximumOffset(grid) - grid.Scroller.ScrollX : grid.Scroller.ScrollX;
+        var start = grid.ColumnLayout.StartOf(4) + 30;
+        grid.Scroller.ScrollTo(rightToLeft ? MaximumOffset(grid) - start : start, 0);
+        surface.Frame();
+        Assert.NotNull(Cell(Row(grid, 0)!, 2));
+        text = "a much wider text";
+        ((List<Order>)grid.ItemsSource!)[0].Total = 1;
+        surface.Frame();
+        Assert.Equal(TextWidth(text), columns[2].ActualWidth);
+        Assert.Equal(grid.ColumnLayout.StartOf(4) + 30, Offset(), 3);
+    }
+
+    [Fact]
+    public void RightToLeftTheOffsetStaysWhenColumnsChange()
+    {
+        var grid = Create(columns: 12, frozen: 1);
+        grid.FlowDirection = FlowDirection.RightToLeft;
+        using var surface = Show(grid);
+        void Check(double offset)
+        {
+            surface.Frame();
+            Assert.Equal(offset, MaximumOffset(grid) - grid.Scroller.ScrollX, 3);
+            AssertShows(grid, offset, (IReadOnlyList<Order>)grid.ItemsSource!);
+        }
+
+        grid.Columns[5].Width = 300;
+        Check(0);
+        grid.Scroller.ScrollTo(MaximumOffset(grid) - 250, 0);
+        grid.Columns[8].Width = 40;
+        Check(250);
+        grid.Columns.RemoveAt(10);
+        Check(250);
+    }
+
+    [Fact]
+    public void WithoutABoundStarColumnsAreAsWideAsTheirContent()
+    {
+        var grid = CreateSized(Column(100), Column(GridLength.Star).SetValue(static _ => "some text"));
+        var page = new SkUiHorizontalStackLayout { Children = { grid } };
+        using var surface = new SkUiTestSurface(page, Width, Height);
+        for (var frame = 0; frame < 3; frame++)
+            surface.Frame();
+        Assert.Equal([100, TextWidth("some text")], Widths(grid));
+        Assert.Equal(100 + TextWidth("some text"), grid.Frame.Width, 3);
+        var passes = surface.RecordedPictures;
+        Assert.False(page.RelayoutPending); // it settles
+        surface.Frame();
+        Assert.Equal(passes, surface.RecordedPictures);
+    }
+
+    [Fact]
+    public void AnEmptyGridScrollsByItsColumnsWidths()
+    {
+        var grid = Create(columns: 3, frozen: 0, rows: 0);
+        using var surface = Show(grid);
+        Assert.Equal(0, MaximumOffset(grid));
+        grid.Columns[1].Width = 700;
+        surface.Frame();
+        Assert.Equal(900, grid.Scroller.ContentSize.Width);
+        grid.Columns[1].IsVisible = false;
+        surface.Frame();
+        Assert.Equal(0, grid.Columns[1].ActualWidth);
+        Assert.Equal(0, MaximumOffset(grid));
+    }
+
     /// <summary>The first and last columns of pixels with something drawn, between two heights.</summary>
     private static (int Left, int Right) Ink(SKBitmap bitmap, int top, int bottom)
     {
@@ -401,6 +658,11 @@ public sealed class DataGridTests : IDisposable
         Assert.Throws<ArgumentOutOfRangeException>(() => grid.SetRowHeight(0));
         Assert.Throws<ArgumentOutOfRangeException>(() => grid.SetHeaderHeight(double.NaN));
         Assert.Throws<ArgumentOutOfRangeException>(() => new SkUiDataGridColumn().SetWidth(double.PositiveInfinity));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new SkUiDataGridColumn().SetWidth(new GridLength(0, GridUnitType.Star)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new SkUiDataGridColumn().SetMinimumWidth(double.NaN));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new SkUiDataGridColumn().SetMinimumWidth(-1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new SkUiDataGridColumn().SetMaximumWidth(double.NaN));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new SkUiDataGridColumn().SetMaximumWidth(0));
         Assert.Throws<ArgumentOutOfRangeException>(() => new SkUiDataGridColumn().SetHorizontalTextAlignment((TextAlignment)9));
     }
 }

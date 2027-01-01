@@ -743,6 +743,10 @@ Sets the app's theme. The icons below use `AppThemeBinding` on `Color`, so they 
 
 How many columns the grid has. Only those near the viewport have cells, so 60 columns scroll as 20 do.
 
+## DataGridDemoPage.Column widths
+
+`SkUiDataGridColumn.Width`: in DIPs, `Auto` or a share (`*`). An auto column is as wide as its header and the first rows, and grows when a wider text was scrolled into view. Shares divide the grid's width, here down to a `MinimumWidth` of 90 (try 4 columns); below that the grid scrolls sideways.
+
 ## ChartDemoPage.Kind
 
 How the three series are drawn: `SkUiChartSeries.Kind`. Bars stand side by side, stacked bars on each other; an area is filled down to zero. A chart can mix the kinds.

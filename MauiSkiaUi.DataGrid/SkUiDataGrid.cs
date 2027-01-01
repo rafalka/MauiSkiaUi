@@ -22,7 +22,7 @@ namespace MauiSkiaUi.DataGrid;
 /// <example>
 /// <code>
 /// &lt;grid:SkUiDataGrid ItemsSource="{Binding Orders}" FrozenColumnCount="1"&gt;
-///     &lt;grid:SkUiDataGridColumn Header="Customer" Binding="{Binding Customer}" Width="160" /&gt;
+///     &lt;grid:SkUiDataGridColumn Header="Customer" Binding="{Binding Customer}" Width="*" MinimumWidth="120" /&gt;
 ///     &lt;grid:SkUiDataGridColumn Header="Total" Binding="{Binding Total}" Format="N2" HorizontalTextAlignment="End" /&gt;
 /// &lt;/grid:SkUiDataGrid&gt;
 /// </code>
@@ -42,6 +42,10 @@ public class SkUiDataGrid : SkUiContentView
 
     private readonly HashSet<SkUiDataGridColumn> _attached = [];
     private bool _columnsChanged = true;
+    private bool _isWidthUnbounded; // where the grid was measured last
+
+    /// <summary>How many items give a column as wide as its content its first width: about what shows at first.</summary>
+    private const int MeasuredItems = 20;
 
     /// <summary>Bindable property for <see cref="ItemsSource"/>.</summary>
     public static readonly BindableProperty ItemsSourceProperty = BindableProperty.Create(nameof(ItemsSource), typeof(IEnumerable), BindableDeclaringType, null,
@@ -112,8 +116,12 @@ public class SkUiDataGrid : SkUiContentView
     private void OnItemsSourceChanged(IEnumerable? source)
     {
         foreach (var column in _attached)
+        {
             column.ForgetItem();
+            column.ForgetContentWidth();
+        }
         Body.Rows.SetSource(source);
+        OnColumnsChanged();
     }
 
     /// <summary>Makes this grid the parent of its columns, so its binding context and resources reach them, and lets go of those that left.</summary>
@@ -126,6 +134,7 @@ public class SkUiDataGrid : SkUiContentView
             _attached.Remove(column);
             column.PropertyChanged -= OnColumnPropertyChanged;
             column.ForgetItem();
+            column.ActualWidth = 0;
             if (ReferenceEquals(column.Parent, this)) // not when another grid took it
                 column.Parent = null;
         }
@@ -150,9 +159,17 @@ public class SkUiDataGrid : SkUiContentView
 
     private void OnColumnPropertyChanged(object? sender, PropertyChangedEventArgs args)
     {
-        if (args.PropertyName is nameof(SkUiDataGridColumn.Header) or nameof(SkUiDataGridColumn.Width) or nameof(SkUiDataGridColumn.IsVisible)
-            or nameof(SkUiDataGridColumn.Format) or nameof(SkUiDataGridColumn.HorizontalTextAlignment) or nameof(SkUiDataGridColumn.Value) or nameof(SkUiDataGridColumn.Binding))
-            OnColumnsChanged();
+        switch (args.PropertyName)
+        {
+            case nameof(SkUiDataGridColumn.Header) or nameof(SkUiDataGridColumn.Format) or nameof(SkUiDataGridColumn.Value) or nameof(SkUiDataGridColumn.Binding):
+                ((SkUiDataGridColumn)sender!).ForgetContentWidth();
+                OnColumnsChanged();
+                break;
+            case nameof(SkUiDataGridColumn.Width) or nameof(SkUiDataGridColumn.MinimumWidth) or nameof(SkUiDataGridColumn.MaximumWidth)
+                or nameof(SkUiDataGridColumn.IsVisible) or nameof(SkUiDataGridColumn.HorizontalTextAlignment):
+                OnColumnsChanged();
+                break;
+        }
     }
 
     /// <summary>
@@ -168,6 +185,7 @@ public class SkUiDataGrid : SkUiContentView
     /// <inheritdoc />
     protected override Size MeasureContent(double widthConstraint, double heightConstraint)
     {
+        _isWidthUnbounded = double.IsPositiveInfinity(widthConstraint);
         UpdateColumns(widthConstraint);
         return base.MeasureContent(widthConstraint, heightConstraint);
     }
@@ -178,16 +196,58 @@ public class SkUiDataGrid : SkUiContentView
         // The width the grid got, where it is not the one it was measured with.
         UpdateColumns(size.Width);
         base.ArrangeContent(size);
-        // Arranging moves the offset too: to the right end at the start of a right-to-left grid, back in from beyond a new end.
+        // Arranging moves the offset too: to the right end at the start of a right-to-left grid, back in from beyond a new end. And it
+        // shows what a scroll bar beside the rows takes.
+        Body.TakeScrollBar(size.Width);
         UpdateColumns(size.Width);
+        Body.RestoreOffset();
+        OnContentGrown();
+    }
+
+    /// <summary>A cell needs a wider column: it gets it when nothing scrolls, so that no column moves under a finger or in a fling.</summary>
+    private void OnContentGrown()
+    {
+        if (Body.Layout.HasGrown && !Body.Scroller.IsScrolling)
+            ((IView)Body.Root).InvalidateMeasure(); // laid out again before the frame
     }
 
     private void UpdateColumns(double width)
     {
-        if (_columnsChanged)
+        var layout = Body.Layout;
+        // Items came to a grid measured without any.
+        if (Body.IsMeasuredEmpty && Body.Rows.ItemCount > 0)
+        {
+            foreach (var column in _attached)
+                column.ForgetContentWidth();
+            Body.IsMeasuredEmpty = false;
+            _columnsChanged = true;
+        }
+        var columnsChanged = _columnsChanged;
+        if (columnsChanged)
         {
             _columnsChanged = false;
-            Body.Layout.SetColumns([.. Columns.Where(static column => column.IsVisible)], FrozenColumnCount);
+            Body.KeepOffset(grows: false);
+            layout.SetColumns([.. Columns.Where(static column => column.IsVisible)], FrozenColumnCount);
+        }
+        var grows = layout.HasGrown && !Body.Scroller.IsScrolling;
+        if (columnsChanged || grows || Body.IsResizing(width, _isWidthUnbounded))
+        {
+            layout.SetSizing(_isWidthUnbounded);
+            for (var column = 0; column < layout.Columns.Length; column++)
+            {
+                if (!layout.IsSizedByContent(column) || !double.IsNaN(layout.Columns[column].ContentWidth))
+                    continue;
+                Body.Header.MeasureContentWidth(layout.Columns[column], Body.Rows.FirstItems(MeasuredItems));
+                Body.IsMeasuredEmpty |= Body.Rows.ItemCount == 0;
+            }
+            if (!columnsChanged)
+                Body.KeepOffset(grows);
+            Body.Resolve(width, _isWidthUnbounded);
+            foreach (var column in Columns)
+                if (!column.IsVisible)
+                    column.ActualWidth = 0;
+            for (var column = 0; column < layout.Columns.Length; column++)
+                layout.Columns[column].ActualWidth = layout.WidthOf(column);
             Body.Scroll(width);
             Body.Update();
         }
@@ -200,11 +260,15 @@ public class SkUiDataGrid : SkUiContentView
     {
         private readonly SkUiDataGrid _grid;
         private double _width;
+        private double _scrollBar;      // what a scroll bar that always shows takes of the width
+        private double _resolvedWidth = double.NaN;
+        private bool _resolvedUnbounded;
+        private (double Offset, double[]? Starts)? _kept; // the offset to restore when the new widths are arranged
 
         public Parts(SkUiDataGrid grid)
         {
             _grid = grid;
-            Layout = new SkUiDataGridLayout();
+            Layout = new SkUiDataGridLayout(grid.OnContentGrown);
             Scroller = new SkUiScrollView { Orientation = ScrollOrientation.Both };
             Rows = new SkUiDataGridRows(grid, Layout, Scroller) { ItemExtent = DefaultRowHeight };
             Scroller.Content = Rows;
@@ -217,6 +281,11 @@ public class SkUiDataGrid : SkUiContentView
                 if (Scroll(_width))
                     Update();
             };
+            Scroller.PropertyChanged += (_, args) =>
+            {
+                if (args.PropertyName == nameof(SkUiScrollView.IsScrolling))
+                    grid.OnContentGrown();
+            };
         }
 
         public SkUiDataGridLayout Layout { get; }
@@ -226,15 +295,57 @@ public class SkUiDataGrid : SkUiContentView
         public SkUiCoreHost HeaderHost { get; }
         public SkUiGrid Root { get; }
 
+        /// <summary>Whether a column as wide as its content was measured while there were no items.</summary>
+        public bool IsMeasuredEmpty { get; set; }
+
+        /// <summary>Whether columns that follow the grid's width need it again.</summary>
+        public bool IsResizing(double width, bool isUnbounded) =>
+            Layout.HasStars && (isUnbounded != _resolvedUnbounded || (!isUnbounded && Math.Abs(width - _scrollBar - _resolvedWidth) >= SkUiDataGridLayout.Tolerance));
+
+        public void Resolve(double width, bool isUnbounded)
+        {
+            _resolvedWidth = width - _scrollBar;
+            _resolvedUnbounded = isUnbounded;
+            var total = Layout.TotalWidth;
+            Layout.Resolve(_resolvedWidth);
+            if (Math.Abs(total - Layout.TotalWidth) >= SkUiDataGridLayout.Tolerance)
+                ((IView)Rows).InvalidateMeasure(); // as wide as the columns, also without a row to say so
+        }
+
+        public void TakeScrollBar(double width) => _scrollBar = Math.Max(0, width - Scroller.ViewportSize.Width);
+
+        /// <summary>
+        /// Remembers the offset from the leading side before the widths change. <paramref name="grows"/>: columns grow by themselves,
+        /// and the first one in view stays where it is.
+        /// </summary>
+        public void KeepOffset(bool grows)
+        {
+            if (Scroller.ViewportSize.Width > 0)
+                _kept ??= (Layout.Offset, grows ? Layout.CopyStarts() : null);
+        }
+
+        /// <summary>Puts the offset back: right to left it is counted from the far end, which moves with the widths.</summary>
+        public void RestoreOffset()
+        {
+            if (_kept is not { } kept)
+                return;
+            _kept = null;
+            if (Scroller.IsScrolling)
+                return; // a motion goes on from where it is
+            var offset = Math.Clamp(kept.Starts is { } starts ? Layout.AnchoredOffset(starts, kept.Offset) : kept.Offset, 0, Layout.MaximumOffset);
+            var physical = Layout.IsRightToLeft ? Layout.MaximumOffset - offset : offset;
+            if (Math.Abs(physical - Scroller.ScrollX) >= SkUiDataGridLayout.Tolerance)
+                Scroller.ScrollTo(physical, Scroller.ScrollY);
+        }
+
         /// <summary>Takes the scroller's offset; returns whether the rows need an update.</summary>
         public bool Scroll(double width)
         {
             _width = width;
             var isRightToLeft = (((IVisualElementController)_grid).EffectiveFlowDirection & EffectiveFlowDirection.RightToLeft) != 0;
-            // What the scroller shows, which a scroll bar beside it makes narrower; before its first layout, the grid's width at the leading side.
-            var isLaidOut = Scroller.ViewportSize.Width > 0;
-            var viewport = isLaidOut ? Math.Min(width, Scroller.ViewportSize.Width) : width;
-            var offset = isLaidOut || !isRightToLeft ? Scroller.ScrollX : Math.Max(0, Layout.TotalWidth - viewport);
+            var viewport = width - _scrollBar;
+            // Before the first layout: at the leading side.
+            var offset = Scroller.ViewportSize.Width > 0 || !isRightToLeft ? Scroller.ScrollX : Math.Max(0, Layout.TotalWidth - viewport);
             return Layout.Scroll(offset, viewport, isRightToLeft);
         }
 

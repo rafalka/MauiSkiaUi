@@ -23,8 +23,21 @@ public class SkUiDataGridColumn : Element
     public static readonly BindableProperty HeaderProperty = BindableProperty.Create(nameof(Header), typeof(string), BindableDeclaringType, null);
 
     /// <summary>Bindable property for <see cref="Width"/>.</summary>
-    public static readonly BindableProperty WidthProperty = BindableProperty.Create(nameof(Width), typeof(double), BindableDeclaringType, 120d,
-        validateValue: static (_, value) => SkUiDataGridBindable.IsSize(value));
+    public static readonly BindableProperty WidthProperty = BindableProperty.Create(nameof(Width), typeof(GridLength), BindableDeclaringType, new GridLength(120),
+        validateValue: static (_, value) => SkUiDataGridBindable.IsColumnWidth(value));
+
+    /// <summary>Bindable property for <see cref="MinimumWidth"/>.</summary>
+    public static readonly BindableProperty MinimumWidthProperty = BindableProperty.Create(nameof(MinimumWidth), typeof(double), BindableDeclaringType, 20d,
+        validateValue: static (_, value) => SkUiDataGridBindable.IsMinimum(value));
+
+    /// <summary>Bindable property for <see cref="MaximumWidth"/>.</summary>
+    public static readonly BindableProperty MaximumWidthProperty = BindableProperty.Create(nameof(MaximumWidth), typeof(double), BindableDeclaringType, double.PositiveInfinity,
+        validateValue: static (_, value) => SkUiDataGridBindable.IsMaximum(value));
+
+    private static readonly BindablePropertyKey ActualWidthPropertyKey = BindableProperty.CreateReadOnly(nameof(ActualWidth), typeof(double), BindableDeclaringType, 0d);
+
+    /// <summary>Bindable property for <see cref="ActualWidth"/>.</summary>
+    public static readonly BindableProperty ActualWidthProperty = ActualWidthPropertyKey.BindableProperty;
 
     /// <summary>Bindable property for <see cref="IsVisible"/>.</summary>
     public static readonly BindableProperty IsVisibleProperty = BindableProperty.Create(nameof(IsVisible), typeof(bool), BindableDeclaringType, true);
@@ -39,8 +52,34 @@ public class SkUiDataGridColumn : Element
     /// <summary>The text of the header cell.</summary>
     public string? Header { get => (string?)GetValue(HeaderProperty); set => SetValue(HeaderProperty, value); }
 
-    /// <summary>The width in DIPs (default 120).</summary>
-    public double Width { get => (double)GetValue(WidthProperty); set => SetValue(WidthProperty, value); }
+    /// <summary>
+    /// The width, between <see cref="MinimumWidth"/> and <see cref="MaximumWidth"/>: DIPs (default 120), <c>Auto</c> or a share such as
+    /// <c>*</c> or <c>2*</c>.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <c>Auto</c> is as wide as the header and the cells of the first rows. A wider text that is scrolled into view later makes the
+    /// column wider, once the scrolling has stopped; it never gets narrower by itself. Other items (<see cref="SkUiDataGrid.ItemsSource"/>)
+    /// or another header, value or format measure it again.
+    /// </para>
+    /// <para>
+    /// Shares divide what the other columns leave of the grid's width. When that is less than their minimum widths, the grid scrolls
+    /// sideways. Where the grid itself may be as wide as it likes (in a horizontal stack), they are as wide as their content.
+    /// </para>
+    /// </remarks>
+    public GridLength Width { get => (GridLength)GetValue(WidthProperty); set => SetValue(WidthProperty, value); }
+
+    /// <summary>The smallest width in DIPs (default 20), whatever <see cref="Width"/> gives. It wins over a smaller <see cref="MaximumWidth"/>.</summary>
+    public double MinimumWidth { get => (double)GetValue(MinimumWidthProperty); set => SetValue(MinimumWidthProperty, value); }
+
+    /// <summary>The largest width in DIPs (default: no limit), whatever <see cref="Width"/> gives. Longer texts end in an ellipsis.</summary>
+    public double MaximumWidth { get => (double)GetValue(MaximumWidthProperty); set => SetValue(MaximumWidthProperty, value); }
+
+    /// <summary>The width the grid gives the column, in DIPs; 0 while it does not show it.</summary>
+    public double ActualWidth { get => (double)GetValue(ActualWidthProperty); internal set => SetValue(ActualWidthPropertyKey, value); }
+
+    /// <summary>The width the header and the cells seen so far need, when the column follows it; <see cref="double.NaN"/>: to be measured.</summary>
+    internal double ContentWidth { get; private set; } = double.NaN;
 
     /// <summary>Whether the grid shows the column. A hidden one does not count for <see cref="SkUiDataGrid.FrozenColumnCount"/>.</summary>
     public bool IsVisible { get => (bool)GetValue(IsVisibleProperty); set => SetValue(IsVisibleProperty, value); }
@@ -70,7 +109,13 @@ public class SkUiDataGridColumn : Element
     public SkUiDataGridColumn SetHeader(string? value) { Header = value; return this; }
 
     /// <summary>Sets <see cref="Width"/>.</summary>
-    public SkUiDataGridColumn SetWidth(double value) { SkUiDataGridBindable.ThrowIfNotSize(value, nameof(value)); Width = value; return this; }
+    public SkUiDataGridColumn SetWidth(GridLength value) { SkUiDataGridBindable.ThrowIfNotColumnWidth(value, nameof(value)); Width = value; return this; }
+
+    /// <summary>Sets <see cref="MinimumWidth"/>.</summary>
+    public SkUiDataGridColumn SetMinimumWidth(double value) { SkUiDataGridBindable.ThrowIfNotMinimum(value, nameof(value)); MinimumWidth = value; return this; }
+
+    /// <summary>Sets <see cref="MaximumWidth"/>.</summary>
+    public SkUiDataGridColumn SetMaximumWidth(double value) { SkUiDataGridBindable.ThrowIfNotMaximum(value, nameof(value)); MaximumWidth = value; return this; }
 
     /// <summary>Sets <see cref="IsVisible"/>.</summary>
     public SkUiDataGridColumn SetIsVisible(bool value) { IsVisible = value; return this; }
@@ -91,6 +136,22 @@ public class SkUiDataGridColumn : Element
 
     /// <summary>Sets <see cref="Binding"/>.</summary>
     public SkUiDataGridColumn SetBinding(BindingBase? value) { Binding = value; return this; }
+
+    /// <summary>A width within the column's limits.</summary>
+    internal double Clamp(double width) => Math.Max(MinimumWidth, Math.Min(MaximumWidth, width));
+
+    /// <summary>Takes the width a header or cell needs, in whole DIPs; returns whether it is the widest so far.</summary>
+    internal bool TakeContentWidth(double width)
+    {
+        width = Math.Ceiling(width - SkUiDataGridLayout.Tolerance);
+        if (width <= ContentWidth) // not for NaN
+            return false;
+        ContentWidth = width;
+        return true;
+    }
+
+    /// <summary>The content is another: its width is measured again.</summary>
+    internal void ForgetContentWidth() => ContentWidth = double.NaN;
 
     /// <summary>The text of this column's cell for <paramref name="item"/>.</summary>
     internal string GetText(object? item)

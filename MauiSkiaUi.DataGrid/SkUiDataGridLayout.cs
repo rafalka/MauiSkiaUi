@@ -1,10 +1,11 @@
 namespace MauiSkiaUi.DataGrid;
 
 /// <summary>
-/// Where the columns are, and which of them have cells: the one place that knows, used by the header and every row. Distances run from
-/// the leading side (the right one in right to left).
+/// How wide the columns are, where they are, and which of them have cells: the one place that knows, used by the header and every
+/// row. Distances run from the leading side (the right one in right to left).
 /// </summary>
-internal sealed class SkUiDataGridLayout
+/// <param name="onGrown">Told when a cell wants its column wider, also outside a layout of the grid: a scroll makes rows by itself.</param>
+internal sealed class SkUiDataGridLayout(Action onGrown)
 {
     /// <summary>
     /// How far beyond the viewport columns have cells already, in DIPs: the render thread scrolls on while the UI thread makes the next
@@ -15,18 +16,31 @@ internal sealed class SkUiDataGridLayout
     /// <summary>How many columns past the margin keep their cells until the next one comes, which takes one of them over.</summary>
     private const int Kept = 2;
 
+    /// <summary>Widths closer than this are one: sums of shares are not exact.</summary>
+    internal const double Tolerance = 0.001;
+
     private double[] _starts = [0];
-    private double _offset;
+    private double[] _widths = []; // the next ones, while they are resolved
+    private bool[] _sizedByContent = [];
     private double _viewport;
 
     /// <summary>The visible columns, in order.</summary>
     public SkUiDataGridColumn[] Columns { get; private set; } = [];
 
-    /// <summary>Changes with everything the cells are made from: columns, their readers and their widths.</summary>
+    /// <summary>Changes with everything the cells are made from: the columns and how they are read.</summary>
     public int Version { get; private set; }
+
+    /// <summary>Changes with the widths.</summary>
+    public int WidthVersion { get; private set; }
 
     /// <summary>How many of <see cref="Columns"/> are frozen.</summary>
     public int FrozenCount { get; private set; }
+
+    /// <summary>Whether a column shares what the others leave of the viewport, so that the widths follow it.</summary>
+    public bool HasStars { get; private set; }
+
+    /// <summary>Whether a cell wants its column wider than it is (<see cref="ReportContent"/>).</summary>
+    public bool HasGrown { get; private set; }
 
     public double FrozenWidth => _starts[FrozenCount];
 
@@ -36,6 +50,9 @@ internal sealed class SkUiDataGridLayout
     public double ScrollingWidth => TotalWidth - FrozenWidth;
 
     public bool IsRightToLeft { get; private set; }
+
+    /// <summary>How far the columns are scrolled from the leading side.</summary>
+    public double Offset { get; private set; }
 
     /// <summary>The scroller's largest horizontal offset, where a right-to-left grid starts.</summary>
     public double MaximumOffset => Math.Max(0, TotalWidth - _viewport);
@@ -50,17 +67,131 @@ internal sealed class SkUiDataGridLayout
 
     public double WidthOf(int column) => _starts[column + 1] - _starts[column];
 
+    /// <summary>Whether the column is as wide as its content.</summary>
+    public bool IsSizedByContent(int column) => _sizedByContent[column];
+
+    /// <summary>Takes other columns, or the same ones read another way. Their widths are to be resolved again.</summary>
     public void SetColumns(SkUiDataGridColumn[] columns, int frozenCount)
     {
         Columns = columns;
         FrozenCount = Math.Min(frozenCount, columns.Length);
+        HasStars = columns.Any(static column => column.Width.IsStar);
         _starts = new double[columns.Length + 1];
-        for (var column = 0; column < columns.Length; column++)
-            _starts[column + 1] = _starts[column] + columns[column].Width;
+        _widths = new double[columns.Length];
+        _sizedByContent = new bool[columns.Length];
         Version++;
-        (First, End) = (FrozenCount, FrozenCount); // what was kept counted other columns
+    }
+
+    /// <summary>Decides which columns are as wide as their content: star ones too where there is no width to share.</summary>
+    public void SetSizing(bool isUnbounded)
+    {
+        for (var column = 0; column < Columns.Length; column++)
+            _sizedByContent[column] = Columns[column].Width is var width && (width.IsAuto || (isUnbounded && width.IsStar));
+    }
+
+    /// <summary>Gives the columns their widths, the star ones from what the others leave of <paramref name="available"/>.</summary>
+    public void Resolve(double available)
+    {
+        HasGrown = false;
+        var viewport = available;
+        var stars = 0;
+        for (var column = 0; column < Columns.Length; column++)
+        {
+            var source = Columns[column];
+            if (source.Width.IsStar && !_sizedByContent[column])
+            {
+                _widths[column] = double.NaN; // not shared out yet
+                stars++;
+            }
+            else
+            {
+                _widths[column] = source.Clamp(_sizedByContent[column] ? source.ContentWidth : source.Width.Value);
+                available -= _widths[column];
+            }
+        }
+        while (stars > 0)
+            ShareOut(ref available, ref stars);
+
+        var changed = false;
+        var start = 0d;
+        for (var column = 0; column < Columns.Length; column++)
+        {
+            changed |= Math.Abs(WidthOf(column) - _widths[column]) >= Tolerance;
+            _widths[column] += start; // the end of the column
+            start = _widths[column];
+        }
+        // Shares that fill the viewport fill it exactly: nothing is left to scroll by.
+        if (HasStars && Math.Abs(start - viewport) < Tolerance)
+            _widths[^1] = viewport;
+        if (changed)
+        {
+            _widths.CopyTo(_starts, 1);
+            WidthVersion++;
+        }
+        (First, End) = (FrozenCount, FrozenCount); // what was kept counted other columns or widths
         UpdateWindow();
     }
+
+    /// <summary>
+    /// One round: the star columns share <paramref name="available"/> by their weights. When that puts some beyond a limit, those
+    /// take it, and the others share the rest in the next round. Of the two limits, the one that changes more
+    /// goes first, so that what it gives or takes counts for the others.
+    /// </summary>
+    private void ShareOut(ref double available, ref int stars)
+    {
+        double weights = 0, below = 0, above = 0;
+        for (var column = 0; column < Columns.Length; column++)
+            if (double.IsNaN(_widths[column]))
+                weights += Columns[column].Width.Value;
+        var unit = Math.Max(0, available) / weights;
+        for (var column = 0; column < Columns.Length; column++)
+        {
+            if (!double.IsNaN(_widths[column]))
+                continue;
+            var share = Columns[column].Width.Value * unit;
+            var change = Columns[column].Clamp(share) - share;
+            below += Math.Max(0, change);
+            above += Math.Max(0, -change);
+        }
+        var limited = below > 0 || above > 0;
+        for (var column = 0; column < Columns.Length; column++)
+        {
+            if (!double.IsNaN(_widths[column]))
+                continue;
+            var share = Columns[column].Width.Value * unit;
+            var width = Columns[column].Clamp(share);
+            if (limited && !(below >= above ? width > share : width < share))
+                continue;
+            _widths[column] = width;
+            stars--;
+            if (limited)
+                available -= width;
+        }
+    }
+
+    /// <summary>Takes the width the content of a cell needs. The column gets it with the next <see cref="Resolve"/>.</summary>
+    public void ReportContent(int column, double width)
+    {
+        var source = Columns[column];
+        if (!source.TakeContentWidth(width))
+            return;
+        if (HasGrown || source.Clamp(source.ContentWidth) <= WidthOf(column) + Tolerance)
+            return;
+        HasGrown = true;
+        onGrown();
+    }
+
+    /// <summary>The offset that keeps the first column in view where it is, after columns before it got other widths.</summary>
+    public double AnchoredOffset(double[] before, double offset)
+    {
+        var column = FrozenCount;
+        while (column < Columns.Length - 1 && before[column + 1] - before[FrozenCount] <= offset)
+            column++;
+        return column >= Columns.Length ? offset : offset + (_starts[column] - FrozenWidth) - (before[column] - before[FrozenCount]);
+    }
+
+    /// <summary>A copy of where the columns start, for <see cref="AnchoredOffset"/>.</summary>
+    public double[] CopyStarts() => [.. _starts];
 
     /// <summary>Takes the scroller's physical offset and the width it shows; returns whether the rows need an update: other columns need cells, or the links another range.</summary>
     public bool Scroll(double scrollX, double viewport, bool isRightToLeft)
@@ -68,7 +199,7 @@ internal sealed class SkUiDataGridLayout
         var range = (MaximumOffset, IsRightToLeft);
         _viewport = double.IsFinite(viewport) ? Math.Max(0, viewport) : TotalWidth;
         IsRightToLeft = isRightToLeft;
-        _offset = isRightToLeft ? MaximumOffset - scrollX : scrollX;
+        Offset = isRightToLeft ? MaximumOffset - scrollX : scrollX;
         return UpdateWindow() | range != (MaximumOffset, IsRightToLeft); // both, always
     }
 
@@ -79,8 +210,8 @@ internal sealed class SkUiDataGridLayout
         // Nothing scrolls into view where the frozen columns take it all.
         if (_viewport > FrozenWidth)
         {
-            first = Math.Max(FrozenCount, ColumnAt(_offset + FrozenWidth - Margin));
-            end = Math.Min(Columns.Length, ColumnAt(_offset + _viewport + Margin) + 1);
+            first = Math.Max(FrozenCount, ColumnAt(Offset + FrozenWidth - Margin));
+            end = Math.Min(Columns.Length, ColumnAt(Offset + _viewport + Margin) + 1);
         }
         // A column coming near is worth updating every row for, one leaving is not.
         if (first >= First && end <= End && End - First <= end - first + Kept)

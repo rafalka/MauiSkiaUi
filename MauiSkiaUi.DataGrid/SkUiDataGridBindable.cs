@@ -14,6 +14,31 @@ internal static class SkUiDataGridBindable
     /// <summary>Whether a value is the size of a column or row.</summary>
     internal static bool IsSize(object? value) => value is double size && double.IsFinite(size) && size > 0;
 
+    /// <summary>Whether a value is a column's width: a size above zero, a share above zero or as wide as the content.</summary>
+    internal static bool IsColumnWidth(object? value) => value is GridLength length && (length.IsAuto || IsSize(length.Value));
+
+    internal static void ThrowIfNotColumnWidth(GridLength value, string name)
+    {
+        if (!IsColumnWidth(value))
+            throw new ArgumentOutOfRangeException(name, value, "The width must be finite and above zero, or Auto.");
+    }
+
+    internal static void ThrowIfNotMinimum(double value, string name)
+    {
+        if (!IsMinimum(value))
+            throw new ArgumentOutOfRangeException(name, value, "The smallest size must be finite and not negative.");
+    }
+
+    internal static bool IsMinimum(object? value) => value is double size && double.IsFinite(size) && size >= 0;
+
+    internal static void ThrowIfNotMaximum(double value, string name)
+    {
+        if (!IsMaximum(value))
+            throw new ArgumentOutOfRangeException(name, value, "The largest size must be above zero; it can be infinite.");
+    }
+
+    internal static bool IsMaximum(object? value) => value is > 0d;
+
     internal static void ThrowIfNotSize(double value, string name)
     {
         if (!IsSize(value))
