@@ -187,6 +187,21 @@ public class MauiGestureRecognizerTests
         Assert.Equal(["parent", "menu Secondary", "parent"], events);
     }
 
+    /// <summary>It is no keyboard or screen reader action, but a right click is its own: an empty one keeps it from what is underneath.</summary>
+    [Fact]
+    public void AnEmptySecondaryButtonTapRecognizerKeepsRightClicksFromItsParent()
+    {
+        var (root, box) = Tree();
+        var events = new List<string>();
+        root.GestureRecognizers.Add(new TapGestureRecognizer { Buttons = ButtonsMask.Primary | ButtonsMask.Secondary, Command = new TestCommand(_ => events.Add("parent")) });
+        box.GestureRecognizers.Add(new TapGestureRecognizer { Buttons = ButtonsMask.Secondary });
+
+        Click(root, new Point(20, 20), 0, SkUiPointerButtons.Secondary);
+        Assert.Empty(events);
+        Click(root, new Point(20, 20), 1000, SkUiPointerButtons.Primary);
+        Assert.Equal(["parent"], events);
+    }
+
     [Fact]
     public void TapRecognizersRequiringMoreThanTwoTapsCountTheSequence()
     {

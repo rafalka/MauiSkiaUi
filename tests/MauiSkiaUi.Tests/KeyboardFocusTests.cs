@@ -129,6 +129,71 @@ public class KeyboardFocusTests
         Assert.Equal(["first focused True", "first unfocused False"], events);
     }
 
+    /// <summary>
+    /// Enter, Space and a screen reader's double tap are a primary tap: a view that only takes right clicks is no tab stop and
+    /// offers no action, and one that takes the primary button too is activated as that button.
+    /// </summary>
+    [Theory]
+    [InlineData(ButtonsMask.Secondary, false)]
+    [InlineData(ButtonsMask.Primary, true)]
+    [InlineData(ButtonsMask.Primary | ButtonsMask.Secondary, true)]
+    public void AMauiTapRecognizerIsActivatedOnlyForThePrimaryButton(ButtonsMask buttons, bool activates)
+    {
+        var box = new SkUiBox { HeightRequest = 40, AutomationId = "Box" };
+        var taps = 0;
+        box.GestureRecognizers.Add(new TapGestureRecognizer { Buttons = buttons, Command = new Command(() => taps++) });
+        var root = Stack(box);
+
+        AssertActivates(root, box, activates);
+        Assert.Equal(activates ? 3 : 0, taps);
+    }
+
+    /// <summary>A right-click recognizer beside others changes nothing for them: a primary single tap activates, a double tap does not.</summary>
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(2, false)]
+    public void ARightClickRecognizerBesideAPrimaryOneLeavesTheActivationToThat(int primaryTaps, bool activates)
+    {
+        var box = new SkUiBox { HeightRequest = 40, AutomationId = "Box" };
+        var log = new List<string>();
+        box.GestureRecognizers.Add(new TapGestureRecognizer { Buttons = ButtonsMask.Secondary, Command = new Command(() => log.Add("menu")) });
+        box.GestureRecognizers.Add(new TapGestureRecognizer { NumberOfTapsRequired = primaryTaps, Command = new Command(() => log.Add("tap")) });
+        var root = Stack(box);
+
+        AssertActivates(root, box, activates);
+        Assert.Equal(activates ? ["tap", "tap", "tap"] : [], log);
+    }
+
+    /// <summary>The view's own tap is activated whatever a right-click recognizer beside it takes, and that one does not run.</summary>
+    [Fact]
+    public void ARightClickRecognizerBesideTheViewsOwnTapLeavesTheActivationToThat()
+    {
+        var box = new SkUiBox { HeightRequest = 40, AutomationId = "Box" };
+        var log = new List<string>();
+        box.GestureRecognizers.Add(new TapGestureRecognizer { Buttons = ButtonsMask.Secondary, Command = new Command(() => log.Add("menu")) });
+        box.Tapped += (_, _) => log.Add("own");
+        var root = Stack(box);
+
+        AssertActivates(root, box, true);
+        Assert.Equal(["own", "own", "own"], log);
+    }
+
+    /// <summary>Checks the tab stop, the semantics action, and that Enter, Space and a screen reader's activation are taken or not.</summary>
+    private static void AssertActivates(SkUiView root, SkUiView view, bool activates)
+    {
+        var focus = root.FocusManager;
+        var node = (ISkUiAccessibleNode)view;
+        Assert.Equal(activates, node.IsKeyboardFocusable);
+        Assert.Equal(activates, focus.GetTabOrder().Contains(view));
+        Assert.Equal(activates, view.Focus());
+        Assert.Equal(activates, focus.KeyDown(SkUiKey.Enter));
+        Assert.Equal(activates, focus.KeyDown(SkUiKey.Space));
+        var info = new SkUiSemanticsInfo();
+        node.GetSemantics(info);
+        Assert.Equal(activates ? SkUiSemanticsActions.Activate : SkUiSemanticsActions.None, info.Actions);
+        Assert.Equal(activates, node.PerformSemanticsAction(SkUiSemanticsActions.Activate));
+    }
+
     [Fact]
     public void CoreNodesTakeFocus()
     {
