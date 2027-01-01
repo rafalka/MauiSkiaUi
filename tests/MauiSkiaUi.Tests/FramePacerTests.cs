@@ -205,19 +205,25 @@ public class FramePacerTests
                 Thread.Sleep(1);
             }
         }, TaskCreationOptions.LongRunning);
-        for (var round = 0; round < 40; round++)
+        try
         {
-            display.Scroller.AnimateScrollTo(0, round % 2 == 0 ? 500 : 0, TimeSpan.FromMilliseconds(3 * Refresh)); // motions that start and end
-            for (var commit = 0; commit < 10; commit++)
+            for (var round = 0; round < 40; round++)
             {
-                display.Box.Color = commit % 2 == 0 ? Colors.Red : Colors.Blue;
-                display.RunUi();
-                Thread.SpinWait(round * 50);
+                display.Scroller.AnimateScrollTo(0, round % 2 == 0 ? 500 : 0, TimeSpan.FromMilliseconds(3 * Refresh)); // motions that start and end
+                for (var commit = 0; commit < 10; commit++)
+                {
+                    display.Box.Color = commit % 2 == 0 ? Colors.Red : Colors.Blue;
+                    display.RunUi();
+                    Thread.SpinWait(round * 50);
+                }
+                Assert.True(SpinWait.SpinUntil(() => !display.HasPendingCommits, TimeSpan.FromSeconds(10)), $"round {round}: a commit was left without a frame");
             }
-            Assert.True(SpinWait.SpinUntil(() => !display.HasPendingCommits, TimeSpan.FromSeconds(10)), $"round {round}: a commit was left without a frame");
         }
-        stop.Cancel();
-        await Task.WhenAll(gl, vsync).WaitAsync(TimeSpan.FromSeconds(10));
+        finally
+        {
+            stop.Cancel(); // a failure too: the threads must end before the display they draw on goes
+            await Task.WhenAll(gl, vsync).WaitAsync(TimeSpan.FromSeconds(10));
+        }
     }
 
     private sealed class Display : IDisposable
