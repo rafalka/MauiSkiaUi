@@ -312,18 +312,19 @@ The DIPs are for a view moving at half the scroll speed; one that moves with the
 
 ### Android: one composite per refresh (1 January 2027)
 
-`SkUiFramePacer` ([RenderingPipeline.md](RenderingPipeline.md#threads-per-surface)) against the 1.23.0 state (`37c871ea`): net10, Release, `-n 4`, two rounds per side, alternating; Galaxy S9 (Android 10) and a T865 tablet (Android 16), both 60 Hz. "Shown" is frames per second from SurfaceFlinger's present times inside the motion, which `motionFps` (composites) does not tell.
+`SkUiFramePacer` ([RenderingPipeline.md](RenderingPipeline.md#threads-per-surface)) against the 1.23.0 state (`37c871ea`): net10, Release, `-n 4`, two rounds per side, alternating; Galaxy S9 (Android 10) and a T865 tablet (Android 16), both 60 Hz. The numbers are the second run, with the final code; the first, before the pacer got its lock and on the tablet's older firmware, showed the same gains. "Shown" is frames per second from SurfaceFlinger's present times inside the motion, which `motionFps` (composites) does not tell.
 
 | Scenario | S9 composites/s · shown/s · alloc KB | T865 composites/s · shown/s · alloc KB |
 | --- | --- | --- |
-| `virtual-fling` | 112 → 62 · 50.6 → 55.2 · 12,058 → 6,224 | 101 → 55 · 44.5 → 52.4 · 10,566 → 5,192 |
-| `virtual-stack-fling` | 92 → 60 · 24.9 → 44.4 · 44,526 → 31,016 | 72 → 54 · 14.9 → 30.2 · 34,756 → 26,658 |
-| `collection-fling` | 73 → 59 · 59.5 → 58.6 · 4,568 → 2,893 | 65 → 54 · 53.3 → 52.6 · 4,245 → 2,486 |
-| `scroll-fling` (no commits) | 59 → 58 · 59.0 → 59.4 · 193 → 190 | 54 → 54 · 52.4 → 52.6 · 177 → 177 |
+| `virtual-fling` | 113 → 60 · 50.9 → 57.8 · 12,341 → 5,616 | 97 → 53 · 42.9 → 49.7 · 9,925 → 4,970 |
+| `virtual-stack-fling` | 94 → 60 · 26.8 → 46.0 · 45,642 → 30,682 | 74 → 51 · 13.9 → 29.6 · 34,311 → 26,156 |
+| `collection-fling` | 71 → 60 · 59.8 → 58.6 · 4,309 → 2,990 | 61 → 52 · 49.8 → 49.7 · 3,835 → 2,675 |
+| `scroll-fling` (few commits) | 60 → 57 · 59.9 → 59.0 · 195 → 185 | 52 → 52 · 48.8 → 50.2 · 170 → 172 |
 
 - **`motionFps` and `motionAvgRenderMs` read "slower", and are not:** the dropped second composites were the cheap ones, so the average of the rest is higher while the render thread's time per second falls.
-- **The tablet shows 52 to 55 frames per second** in every scenario, also in the one without commits, before and after.
-- **`motionMaxRenderMs` of `collection-fling` rose from about 9 to 30 ms.** It is the motion's one minor collection, which both sides have: with less allocated it comes later in the 3 s, takes 40 to 60 ms instead of 35 to 40, and often runs on the render thread, inside a frame. Over 20 s of repeated flings (a temporary scenario) there are half as many: on the S9 5.5 → 2.5 collections and 211 → 74 ms of pauses, on the tablet 4.2 → 2.2 and 139 → 70 ms, with the same frames shown (58.4 → 58.5, 52.5 → 52.2) and 20 % and 9 % less render time.
+- **The tablet composites 51 to 54 frames per second** with the fix, also in `scroll-fling`, which has few commits and did so before.
+- **`motionAvgUiMs`** is flagged slower in one scenario per device, from one to four UI frames in all samples of a side: no finding.
+- **`motionMaxRenderMs` of `collection-fling` rose from about 9 to 30 ms in the first run only** (second: 10 → 11 on the S9, 7 → 7 on the tablet), and the S9 shows about one frame per second less in both. It is the motion's one minor collection, which both sides have: with less allocated it comes later in the 3 s, takes 40 to 60 ms instead of 35 to 40, and can run on the render thread, inside a frame. The baseline's falls into the first 0.3 s, probably mostly before the window "shown" is counted in. Over 20 s (first run) of repeated flings (a temporary scenario) there are half as many: on the S9 5.5 → 2.5 collections and 211 → 74 ms of pauses, on the tablet 4.2 → 2.2 and 139 → 70 ms, with the same frames shown (58.4 → 58.5, 52.5 → 52.2) and 20 % and 9 % less render time.
 
 ## Guidance for agents and reviewers
 
