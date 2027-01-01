@@ -285,7 +285,13 @@ internal sealed class SkUiCompositor : IDisposable
     internal SKMatrix PresentedSurfaceMatrix => _surfaceMatrix;
 
     /// <summary>True while another frame is required (pending commits, running animations, spinning content).</summary>
-    internal bool NeedsFrame => _hasPending || _continuous || Volatile.Read(ref _activeAnimations) > 0;
+    internal bool NeedsFrame => HasPendingCommits || IsMoving;
+
+    /// <summary>True while a commit waits for the next frame.</summary>
+    internal bool HasPendingCommits => _hasPending;
+
+    /// <summary>True while the render thread changes the picture by itself: the next frame differs without a commit.</summary>
+    internal bool IsMoving => _continuous || Volatile.Read(ref _activeAnimations) > 0;
 
     /// <summary>Frames drawn (diagnostics / tests).</summary>
     internal long FrameCount { get; private set; }
@@ -1376,6 +1382,7 @@ internal sealed class SkUiCompositor : IDisposable
             }
             _animations.Clear();
             Volatile.Write(ref _activeAnimations, 0);
+            _continuous = false; // a surface still showing it must not go on drawing every refresh
             if (_root is not null)
                 DisposeSubtree(_root);
             _root = null;

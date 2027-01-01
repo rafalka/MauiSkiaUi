@@ -43,6 +43,12 @@ internal sealed class SkUiGlTextureView : GLTextureView
         }
     }
 
+    /// <summary>
+    /// UI thread, after a commit: gets it drawn, at once or, while a render-thread motion draws every refresh, by the motion's
+    /// next frame (<see cref="SkUiFramePacer"/>).
+    /// </summary>
+    internal void RequestCommitRender() => _renderer.Pacer.OnCommit();
+
     /// <summary>UI thread: raw touches in DIPs; <c>true</c> keeps receiving the gesture.</summary>
     internal Func<SkUiTouchEvent, bool>? TouchHandler { get; set; }
 
@@ -135,9 +141,20 @@ internal sealed class SkUiGlTextureView : GLTextureView
             Modifiers = SkUiPointerDevices.ModifiersFrom(e.MetaState)
         };
 
-    private sealed class Renderer(SkUiGlTextureView owner) : SKGLTextureViewRenderer, GLTextureView.IRenderer
+    private sealed class Renderer : SKGLTextureViewRenderer, GLTextureView.IRenderer
     {
+        private readonly SkUiGlTextureView _owner;
+        private VsyncCallback? _vsync; // created by the first motion, on the GL thread
+
         internal volatile SkUiFrameRenderer? FrameRenderer;
+
+        internal Renderer(SkUiGlTextureView owner)
+        {
+            _owner = owner;
+            Pacer = new SkUiFramePacer(owner.RequestRender, () => SkUiVsync.Post(_vsync ??= new VsyncCallback(this)));
+        }
+
+        internal SkUiFramePacer Pacer { get; }
 
         /// <summary>
         /// The surface was resized (a rotation): the next frame rebuilds the render target on whatever framebuffer is bound.
@@ -202,6 +219,19 @@ internal sealed class SkUiGlTextureView : GLTextureView
                 e.Surface.Canvas.Clear(SKColors.Transparent);
                 return;
             }
+            Pacer.BeginFrame();
+            try
+            {
+                DrawFrame(renderer, e);
+            }
+            finally
+            {
+                Pacer.EndFrame(renderer.Compositor);
+            }
+        }
+
+        private void DrawFrame(SkUiFrameRenderer renderer, SKPaintGLSurfaceEventArgs e)
+        {
             // Requested to run the warm-up (see ScheduleWarmUp); a commit may still have come with it.
             var warmUpTurn = Interlocked.Exchange(ref _warmUpTurn, 0) == 1;
             var target = e.BackendRenderTarget;
@@ -225,8 +255,6 @@ internal sealed class SkUiGlTextureView : GLTextureView
                 if (!_warmUp.IsDone)
                     ScheduleWarmUp(due);
             }
-            if (continuous && Interlocked.Exchange(ref _framePending, 1) == 0)
-                SkUiVsync.Post(_vsync ??= new VsyncCallback(this));
         }
 
         private readonly SkUiGpuWarmUp _warmUp = new();
@@ -242,25 +270,17 @@ internal sealed class SkUiGlTextureView : GLTextureView
             {
                 Interlocked.Exchange(ref _warmUpScheduled, 0);
                 Interlocked.Exchange(ref _warmUpTurn, 1);
-                owner.RequestRender();
+                _owner.RequestRender();
             }
             if (next)
-                owner.Post(Turn);
+                _owner.Post(Turn);
             else
-                owner.PostDelayed(Turn, (long)SkUiGpuWarmUp.IdleDelay.TotalMilliseconds);
-        }
-        private int _framePending;
-        private VsyncCallback? _vsync;
-
-        private void OnVsync()
-        {
-            Interlocked.Exchange(ref _framePending, 0);
-            owner.RequestRender();
+                _owner.PostDelayed(Turn, (long)SkUiGpuWarmUp.IdleDelay.TotalMilliseconds);
         }
 
         private sealed class VsyncCallback(Renderer renderer) : Java.Lang.Object, Choreographer.IFrameCallback
         {
-            public void DoFrame(long frameTimeNanos) => renderer.OnVsync();
+            public void DoFrame(long frameTimeNanos) => renderer.Pacer.OnVsync();
         }
     }
 }

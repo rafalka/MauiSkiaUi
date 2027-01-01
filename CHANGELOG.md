@@ -13,6 +13,10 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 
 ## Unreleased
 
+### Other
+
+- **Less drawing while a list scrolls on Android:** a surface draws one frame per display refresh while a fling or an animated scroll runs. Before, the changes the app made meanwhile (a list bringing in rows) got a second frame in the same refresh, and only one of the two was shown. While something on a surface moves, a spinner too, a change is drawn with the next refresh.
+
 ## 1.23.0
 
 ### New features
