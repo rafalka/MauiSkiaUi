@@ -81,6 +81,7 @@ public class EnumValidationTests
         ["SkUiBadge.FontAttributes"] = "attached: SkUiBadge.SetFontAttributes(view, value); SkUiCoreBadge.SetFontAttributes on Core",
         ["SkUiAvatarView.FontAttributes"] = "set with SetFont(family, size, attributes), as on Core",
         ["SkUiAvatarView.BadgePosition"] = "set with SetBadge(color, position, borderColor), as on Core",
+        ["SkUiDataGridColumn.SortDirection"] = "read-only: it follows SkUiDataGrid.SortDescriptions",
     };
 
     [Fact]

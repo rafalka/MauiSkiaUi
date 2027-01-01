@@ -389,6 +389,7 @@ public sealed class DataGridTests : IDisposable
     private static SkUiDataGrid CreateSized(params SkUiDataGridColumn[] columns)
     {
         var grid = Create(columns: 0, frozen: 0, rows: 100);
+        grid.SortMode = SkUiDataGridSortMode.None; // no room for arrows in the headers
         foreach (var column in columns)
             grid.AddColumn(column);
         return grid;

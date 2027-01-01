@@ -767,6 +767,18 @@ How many columns the grid has. Only those near the viewport have cells, so 60 co
 
 `SkUiDataGridColumn.HeaderGroup`: visible columns next to each other with the same text share a header above theirs. Its text stays in view while its columns scroll by. The order number has none, so its header is as tall as both.
 
+## DataGridDemoPage.SortMode
+
+`SkUiDataGrid.SortMode`: what a tap on a header does. Single sorts by that column alone: up, down, then in the order of the items. Multiple also keeps the columns sorted before. `SortDescriptions` does the same from code. "Add an order" puts one in its place; "Change the totals" moves no row until "Sort and filter again".
+
+## DataGridDemoPage.Filter
+
+`SkUiDataGrid.Filter`: a function that says which items have a row. The list itself stays as it is.
+
+## DataGridDemoPage.CanResizeColumns
+
+`SkUiDataGrid.CanResizeColumns`: the edges of the headers show a grip and can be dragged, between the column's `MinimumWidth` and `MaximumWidth`.
+
 ## DataGridDemoPage.HeaderGroupHeight
 
 `SkUiDataGrid.HeaderGroupHeight`: the height of the headers over groups of columns. Turn on HeaderGroup to see it.

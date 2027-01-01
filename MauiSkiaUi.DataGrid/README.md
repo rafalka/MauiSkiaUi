@@ -59,6 +59,26 @@ Columns next to each other with the same `HeaderGroup` share a header above thei
 <grid:SkUiDataGridColumn Header="City" HeaderGroup="Address" Binding="{Binding City}" />
 ```
 
+## Sorting and filtering
+
+A tap on a header sorts by its column: ascending, descending, then in the order of the items. `SortMode="Multiple"` keeps the columns sorted before, `None` turns it off, and `CanSort="False"` does for one column. `SortDescriptions` is the same from code.
+
+```csharp
+grid.SetSortDescriptions(new(customer), new(total, IsDescending: true));
+grid.Filter = item => ((Order)item).Customer.Contains(search);
+grid.Refresh(); // after `search` or the items changed
+```
+
+Your list keeps its order; only the rows are sorted and filtered, so a row's index (`GetRowItem`, `GetRowIndex`) is not the item's index in the list. New items go to their place. An item whose values change stays where it is until `Refresh()` or the next sort.
+
+Numbers and dates are sorted as such, whatever the `Format`. A column's `SortKey` sorts by another value, its `SortComparer` in another order. A `HeaderTemplate` can show the column's `SortDirection`.
+
+If a server sorts, set `SortsItems="False"`: the headers show and change the sort, and `SortChanged` tells when to load the items in that order. `Sorting` comes before a tap sorts and can cancel it.
+
+## Resizing
+
+With `CanResizeColumns="True"` the edges of the headers can be dragged, between the column's `MinimumWidth` and `MaximumWidth`. The new size is the column's `Width`, so a two-way binding can keep it. `CanResize="False"` leaves a column out.
+
 ## Cells
 
 `CellTapped`, `CellDoubleTapped`, `CellLongPressed` and `CellSecondaryTapped` (the right mouse button) give the cell (`RowIndex`, `Item`, `Column`) and the position in the grid; `CellTappedCommand` gets the cell. A button in a template keeps its own taps. `GetCellAt(point)` and `GetCellBounds(rowIndex, column)` help to place a menu or an editor.

@@ -271,6 +271,8 @@ internal sealed class SkUiDataGridHeader : SkUiDataGridRowBase
     private readonly SkUiScrollView _scroller;
     private SkUiDataGridHeaderGroups? _scrollingGroups;
     private SkUiDataGridHeaderGroups? _frozenGroups;
+    private SkUiDataGridHeaderMarks? _scrollingMarks;
+    private SkUiDataGridHeaderMarks? _frozenMarks;
 
     public SkUiDataGridHeader(SkUiDataGrid grid, SkUiDataGridLayout layout, SkUiDataGridLook look, SkUiScrollView scroller) : base(grid, layout, look, scroller, isHeader: true)
     {
@@ -287,8 +289,46 @@ internal sealed class SkUiDataGridHeader : SkUiDataGridRowBase
 
     internal SkUiCoreLabel? GroupLabelOf(int group) => _frozenGroups?.LabelOf(group) ?? _scrollingGroups?.LabelOf(group);
 
+    /// <summary>The width of the arrow of a sorted column.</summary>
+    internal double ArrowWidth => Math.Round(GridLook.Style.FontSize * 0.6);
+
+    /// <summary>What a header's text leaves free for the arrow.</summary>
+    private double ArrowRoom => ArrowWidth + Math.Round(GridLook.Style.FontSize * 0.4);
+
+    /// <summary>The arrow follows the text, or comes before one at the far side, which then stays in line with the cells.</summary>
+    internal static bool HasArrowFirst(SkUiDataGridColumn column) => column.HorizontalTextAlignment == TextAlignment.End;
+
+    /// <summary>Whether the edge of the column can be dragged.</summary>
+    internal bool CanResize(SkUiDataGridColumn column) => Grid.CanResizeColumns && column.CanResize;
+
+    /// <summary>The column whose edge is being dragged.</summary>
+    internal SkUiDataGridColumn? ResizingColumn
+    {
+        get;
+        set
+        {
+            field = value;
+            UpdateMarks();
+        }
+    }
+
+    /// <summary>Draws the arrows and grips again.</summary>
+    internal void UpdateMarks()
+    {
+        if (_scrollingMarks is null || _frozenMarks is null)
+        {
+            if (!Grid.CanResizeColumns && Grid.SortDescriptions.Count == 0)
+                return;
+            ScrollingCells.SetMarks(_scrollingMarks = new SkUiDataGridHeaderMarks(this, ScrollingCells));
+            FrozenCells.SetMarks(_frozenMarks = new SkUiDataGridHeaderMarks(this, FrozenCells));
+        }
+        _scrollingMarks.InvalidatePaint();
+        _frozenMarks.InvalidatePaint();
+    }
+
     protected override void OnCellsUpdated(bool reconfigure, bool resized)
     {
+        UpdateMarks();
         if (_scrollingGroups is null || _frozenGroups is null)
         {
             if (ColumnLayout.Groups.Length == 0)
@@ -320,7 +360,13 @@ internal sealed class SkUiDataGridHeader : SkUiDataGridRowBase
         cell.SetFontAttributes(GridLook.Style.HeaderFontAttributes).SetTextColor(GridLook.HeaderTextColor);
     }
 
-    public override void Show(SkUiCoreLabel cell, SkUiDataGridColumn column) => cell.SetText(column.HeaderTemplate is null ? column.Header ?? string.Empty : string.Empty);
+    public override void Show(SkUiCoreLabel cell, SkUiDataGridColumn column)
+    {
+        var padding = GridLook.Style.CellPadding; // mirrored in right to left
+        if (column.SortDirection != SkUiDataGridSortDirection.None)
+            padding += HasArrowFirst(column) ? new Thickness(ArrowRoom, 0, 0, 0) : new Thickness(0, 0, ArrowRoom, 0);
+        cell.SetPadding(padding).SetText(column.HeaderTemplate is null ? column.Header ?? string.Empty : string.Empty);
+    }
 
     /// <summary>Measures what a column as wide as its content needs for its header and some items, without cells for them.</summary>
     public void MeasureContentWidth(SkUiDataGridColumn column, IEnumerable<object?> items)
@@ -336,7 +382,8 @@ internal sealed class SkUiDataGridHeader : SkUiDataGridRowBase
         }
         Configure(_headerProbe, column);
         Show(_headerProbe, column);
-        Take(_headerProbe);
+        // With room for an arrow, so that sorting does not make the column wider.
+        Take(_headerProbe, Grid.IsSortable(column) && column is { HeaderTemplate: null, SortDirection: SkUiDataGridSortDirection.None } ? ArrowRoom : 0);
         if (column.CellTemplate is not null)
             return; // its views say how wide they are when they are measured, before the first frame
         base.Configure(_cellProbe, column);
@@ -346,7 +393,7 @@ internal sealed class SkUiDataGridHeader : SkUiDataGridRowBase
             Take(_cellProbe);
         }
 
-        void Take(SkUiCoreLabel probe) => column.TakeContentWidth(probe.Measure(double.PositiveInfinity, double.PositiveInfinity).Width);
+        void Take(SkUiCoreLabel probe, double more = 0) => column.TakeContentWidth(probe.Measure(double.PositiveInfinity, double.PositiveInfinity).Width + more);
     }
 
     private sealed class ProbeGroup : SkUiCorePanel
@@ -370,9 +417,16 @@ internal sealed class SkUiDataGridCells(SkUiDataGridRowBase row) : SkUiCorePanel
     private (int First, int End) _lines; // the columns whose lines are drawn
     private bool _isRightToLeft;
     private SkUiDataGridHeaderGroups? _groups;
+    private SkUiDataGridHeaderMarks? _marks;
 
     /// <summary>Adds the headers over groups of columns, which move with these cells.</summary>
     public void SetGroups(SkUiDataGridHeaderGroups groups) => Add(_groups = groups);
+
+    /// <summary>Adds what the header draws over these cells.</summary>
+    public void SetMarks(SkUiDataGridHeaderMarks marks) => Add(_marks = marks);
+
+    /// <summary>The first column that has a cell.</summary>
+    internal int First => _first;
 
     /// <summary>The label of a column's cell, or <c>null</c> when it has none now.</summary>
     internal SkUiCoreLabel? CellOf(int column) => column >= _first && column < _first + _cells.Count ? _cells[column - _first] : null;
@@ -470,6 +524,7 @@ internal sealed class SkUiDataGridCells(SkUiDataGridRowBase row) : SkUiCorePanel
     protected override Size MeasureContent(double widthConstraint, double heightConstraint)
     {
         _groups?.Measure(widthConstraint, heightConstraint);
+        _marks?.Measure(widthConstraint, heightConstraint);
         for (var index = 0; index < _cells.Count; index++)
         {
             var column = _first + index;
@@ -496,6 +551,10 @@ internal sealed class SkUiDataGridCells(SkUiDataGridRowBase row) : SkUiCorePanel
             _cells[index].Arrange(new Rect(StartOf(_first + index), top, CellWidth(_first + index), Math.Max(0, height - top)));
         }
         _groups?.Arrange(new Rect(0, 0, size.Width, ((SkUiDataGridHeader)row).GroupHeight));
+        if (_marks is null)
+            return;
+        _marks.Arrange(new Rect(Point.Zero, size));
+        _marks.InvalidatePaint(); // they are beside the texts
     }
 
     private double CellWidth(int column) => Math.Max(0, Columns.WidthOf(column) - Columns.LineOf(column));

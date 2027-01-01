@@ -44,6 +44,7 @@ public partial class SkUiDataGrid : SkUiContentView
 
     private readonly HashSet<SkUiDataGridColumn> _attached = [];
     private bool _columnsChanged = true;
+    private bool _widthsChanged; // only those: the cells stay as they are
     private bool _isWidthUnbounded; // where the grid was measured last
     private SkUiColorScheme? _scheme;  // the scheme it draws with, listened to for token changes
 
@@ -87,6 +88,7 @@ public partial class SkUiDataGrid : SkUiContentView
         Content = Body.Root;
         SkUiColorScheme.CurrentChanged += OnSchemeChanged; // weak: the scheme does not keep a grid alive
         ListenToScheme();
+        UpdateHeaderGestures();
     }
 
     /// <summary>The columns, in order. Changes show at once; the scroll offset stays.</summary>
@@ -134,12 +136,15 @@ public partial class SkUiDataGrid : SkUiContentView
         }
     }
 
-    /// <summary>Reads the values and styles of all items again, for items that do not say when they change.</summary>
+    /// <summary>
+    /// Filters and sorts the items again and reads their values and styles: for a list or items that do not say when they change, and to
+    /// put items that did in their place.
+    /// </summary>
     public void Refresh()
     {
         ForgetContentWidths();
         OnColumnsChanged();
-        Body.Rows.RebindRows();
+        Body.Rows.Refresh();
     }
 
     /// <summary>Sets <see cref="ItemsSource"/>.</summary>
@@ -242,6 +247,7 @@ public partial class SkUiDataGrid : SkUiContentView
             _attached.Remove(column);
             column.PropertyChanged -= OnColumnPropertyChanged;
             column.ActualWidth = 0;
+            RemoveSort(column);
             if (ReferenceEquals(column.Parent, this)) // not when another grid took it
                 column.Parent = null;
         }
@@ -270,11 +276,24 @@ public partial class SkUiDataGrid : SkUiContentView
         {
             case nameof(SkUiDataGridColumn.Header) or nameof(SkUiDataGridColumn.Format) or nameof(SkUiDataGridColumn.Value) or nameof(SkUiDataGridColumn.Binding)
                 or nameof(SkUiDataGridColumn.CellStyle) or nameof(SkUiDataGridColumn.CellTemplate) or nameof(SkUiDataGridColumn.HeaderTemplate):
+                if (args.PropertyName is nameof(SkUiDataGridColumn.Value) or nameof(SkUiDataGridColumn.Binding))
+                    OnSortKeysChanged((SkUiDataGridColumn)sender!);
+                goto case nameof(SkUiDataGridColumn.CanSort);
+            case nameof(SkUiDataGridColumn.CanSort):
                 ((SkUiDataGridColumn)sender!).ForgetContentWidth();
                 OnColumnsChanged();
                 break;
-            case nameof(SkUiDataGridColumn.HeaderGroup) or nameof(SkUiDataGridColumn.Width) or nameof(SkUiDataGridColumn.MinimumWidth) or nameof(SkUiDataGridColumn.MaximumWidth)
-                or nameof(SkUiDataGridColumn.IsVisible) or nameof(SkUiDataGridColumn.HorizontalTextAlignment):
+            case nameof(SkUiDataGridColumn.SortKey) or nameof(SkUiDataGridColumn.SortComparer):
+                OnSortKeysChanged((SkUiDataGridColumn)sender!);
+                break;
+            case nameof(SkUiDataGridColumn.CanResize):
+                Body.Header.UpdateMarks();
+                break;
+            case nameof(SkUiDataGridColumn.Width) or nameof(SkUiDataGridColumn.MinimumWidth) or nameof(SkUiDataGridColumn.MaximumWidth):
+                _widthsChanged = true;
+                ((IView)Body.Root).InvalidateMeasure();
+                break;
+            case nameof(SkUiDataGridColumn.HeaderGroup) or nameof(SkUiDataGridColumn.IsVisible) or nameof(SkUiDataGridColumn.HorizontalTextAlignment):
                 OnColumnsChanged();
                 break;
         }
@@ -331,11 +350,13 @@ public partial class SkUiDataGrid : SkUiContentView
             Body.IsMeasuredEmpty = false;
             _columnsChanged = true;
         }
-        var columnsChanged = _columnsChanged;
+        var columnsChanged = _columnsChanged || _widthsChanged;
         if (columnsChanged)
+            Body.KeepOffset(grows: false);
+        _widthsChanged = false;
+        if (_columnsChanged)
         {
             _columnsChanged = false;
-            Body.KeepOffset(grows: false);
             layout.SetColumns([.. Columns.Where(static column => column.IsVisible)], FrozenColumnCount, Body.Look.VerticalLine, GridStyle.GridLineThickness);
         }
         var grows = layout.HasGrown && !Body.Scroller.IsScrolling;

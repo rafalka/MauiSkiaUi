@@ -140,7 +140,7 @@ public partial class SkUiDataGrid
     {
         _scrollRequest?.Waiting?.TrySetCanceled();
         _scrollRequest = null;
-        if (!_columnsChanged && Body.IsLaidOut)
+        if (!_columnsChanged && !_widthsChanged && Body.IsLaidOut)
             return Body.Scroll(request);
         _scrollRequest = request with { Waiting = new TaskCompletionSource() };
         ((IView)Body.Root).InvalidateMeasure();

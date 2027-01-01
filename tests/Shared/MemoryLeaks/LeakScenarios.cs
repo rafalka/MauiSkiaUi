@@ -52,7 +52,7 @@ public static class LeakScenarios
         new("ScrollFling", Scrolling, "Vertical list with a nested carousel: drags, flings, an animated scroll; closed mid-fling.", () => new ScrollRun()),
         new("ScrollEffectsAttached", Scrolling, "A list with scroll-linked effects on both layers: a collapsing header outside it (x:Reference style), a parallax picture, a fading title, a sticky header and footer and a floating button hidden by scroll-direction reveals (one shared), Core nodes following a SkUi* list; dragged, flung both ways, a reveal shown and hidden; closed mid-fling.", () => new ScrollEffectsRun()),
         new("VirtualListScrolled", Scrolling, "SkUiVirtualScrollView bound to a long-lived collection (items of different heights, recycled template views): dragged, flung, scrolled to an index, items inserted and removed and the item template replaced while shown; closed mid-fling.", () => new VirtualListRun()),
-        new("DataGridScrolled", Scrolling, "SkUiDataGrid over a long-lived collection, a column with a long-lived binding, two frozen columns, cells and a header from templates (buttons with a long-lived command), row and cell styles, headers over groups of columns, a long-lived command for cell taps and a long-lived color scheme: a cell tapped, dragged and flung both ways so rows, cells and their views recycle, items inserted and removed, columns added, hidden and removed, the style, the groups and a template changed while shown, scrolled to a cell; closed mid-fling.", () => new DataGridRun()),
+        new("DataGridScrolled", Scrolling, "SkUiDataGrid over a long-lived collection, a column with a long-lived binding, two frozen columns, cells and a header from templates (buttons with a long-lived command), row and cell styles, headers over groups of columns, a long-lived command for cell taps and a long-lived color scheme, sorted, filtered and with columns that can be resized: a cell tapped, dragged and flung both ways so rows, cells and their views recycle, items inserted and removed, columns added, hidden and removed, the style, the groups and a template changed while shown, scrolled to a cell; closed mid-fling.", () => new DataGridRun()),
         new("VirtualHorizontalListScrolled", Scrolling, "SkUiVirtualScrollView laid out horizontally over a long-lived collection, with widths from QueryItemSize and a prefetch distance in DIPs: dragged and flung sideways, scrolled to an index, items inserted and removed, switched to vertical and back while shown; closed mid-fling.", () => new VirtualHorizontalListRun()),
         new("CollectionViewUsed", Scrolling, "SkUiCollectionView bound to a long-lived collection, with long-lived selection, item-tap and refresh commands, a sticky header and an empty view: items tapped to select and deselect, flung, scrolled to an item, pulled to refresh, the selected item removed, the collection emptied and refilled; closed mid-fling.", () => new CollectionViewRun()),
         new("CollectionViewReordered", Scrolling, "SkUiCollectionView over a long-lived collection with CanReorderItems, as a list and as a grid of two columns: items held and dragged to new places (rows and cells moving aside, the lifted copy scaled and shadowed), the selected item moved, an item held near the list's end so it scrolls, a drag cancelled by a change of the collection, an item moved by a screen-reader action; closed with an item lifted.", () => new CollectionViewReorderRun()),
@@ -2507,6 +2507,10 @@ public static class LeakScenarios
                 .AddColumn(context.Track(new DataGrid.SkUiDataGridColumn().SetHeader("Length").SetWidth(60).SetBinding(Length)));
             for (var number = 1; number < 30; number++)
                 _grid.AddColumn(context.Track(Column(number).SetHeaderGroup($"Group {number / 4}")));
+            _grid.SetCanResizeColumns(true).SetFilter(static item => !((string)item).EndsWith("13", StringComparison.Ordinal))
+                .SetSortDescriptions(new DataGrid.SkUiDataGridSortDescription(_grid.Columns[1], true));
+            _grid.Sorting += static (_, _) => { };
+            _grid.SortChanged += static (_, _) => { };
             _grid.CellLongPressed += static (_, _) => { };
             _grid.CellSecondaryTapped += static (_, _) => { };
             _grid.Columns[1].SetCellTemplate(CreateTemplate(context)).SetHeaderTemplate(new DataTemplate(() => context.Track(Text("Header"), "header view")));
@@ -2533,7 +2537,8 @@ public static class LeakScenarios
             await context.WaitAsync(200);
             LeakItems.Shared.Insert(0, "Inserted");
             LeakItems.Shared.RemoveAt(3);
-            _grid!.Columns[3].IsVisible = false;
+            _grid!.SetSortDescriptions(new(_grid.Columns[3], true), new(_grid.Columns[1])); // column 3 goes below
+            _grid.Columns[3].IsVisible = false;
             _grid.Columns.RemoveAt(4); // tracked: nothing keeps it
             _grid.AddColumn(Column(30));
             _grid.Columns[1].CellTemplate = CreateTemplate(context); // tracked: the other template's views go

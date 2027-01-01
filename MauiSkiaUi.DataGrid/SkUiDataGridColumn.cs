@@ -58,6 +58,18 @@ public class SkUiDataGridColumn : Element
     /// <summary>Bindable property for <see cref="HeaderTemplate"/>.</summary>
     public static readonly BindableProperty HeaderTemplateProperty = BindableProperty.Create(nameof(HeaderTemplate), typeof(DataTemplate), BindableDeclaringType, null);
 
+    /// <summary>Bindable property for <see cref="CanSort"/>.</summary>
+    public static readonly BindableProperty CanSortProperty = BindableProperty.Create(nameof(CanSort), typeof(bool), BindableDeclaringType, true);
+
+    /// <summary>Bindable property for <see cref="CanResize"/>.</summary>
+    public static readonly BindableProperty CanResizeProperty = BindableProperty.Create(nameof(CanResize), typeof(bool), BindableDeclaringType, true);
+
+    private static readonly BindablePropertyKey SortDirectionPropertyKey = BindableProperty.CreateReadOnly(nameof(SortDirection), typeof(SkUiDataGridSortDirection), BindableDeclaringType, SkUiDataGridSortDirection.None,
+        validateValue: static (_, value) => value is SkUiDataGridSortDirection direction && Enum.IsDefined(direction));
+
+    /// <summary>Bindable property for <see cref="SortDirection"/>.</summary>
+    public static readonly BindableProperty SortDirectionProperty = SortDirectionPropertyKey.BindableProperty;
+
     /// <summary>The text of the header cell.</summary>
     public string? Header { get => (string?)GetValue(HeaderProperty); set => SetValue(HeaderProperty, value); }
 
@@ -129,6 +141,39 @@ public class SkUiDataGridColumn : Element
     /// </summary>
     public Func<object, SkUiDataGridCellStyle?>? CellStyle { get; set => SetReader(ref field, value); }
 
+    /// <summary>Whether a tap on the header sorts by this column (default <c>true</c>), as <see cref="SkUiDataGrid.SortMode"/> says.</summary>
+    public bool CanSort { get => (bool)GetValue(CanSortProperty); set => SetValue(CanSortProperty, value); }
+
+    /// <summary>How the rows are sorted by this column (<see cref="SkUiDataGrid.SortDescriptions"/>). The header shows it by an arrow; a <see cref="HeaderTemplate"/> can bind to it.</summary>
+    public SkUiDataGridSortDirection SortDirection { get => (SkUiDataGridSortDirection)GetValue(SortDirectionProperty); internal set => SetValue(SortDirectionPropertyKey, value); }
+
+    /// <summary>
+    /// Reads what the rows are sorted by from an item, where that is not the cell's value: a date behind a text, say. <c>null</c>: the
+    /// value, without its <see cref="Format"/>, so numbers and dates are sorted as such.
+    /// </summary>
+    public Func<object, object?>? SortKey { get; set => SetReader(ref field, value); }
+
+    /// <summary>
+    /// Compares the keys; <c>null</c>: nothing comes first, numbers and dates go by value and texts in the current culture. It gets
+    /// <c>null</c> for an item without a value.
+    /// </summary>
+    public IComparer<object?>? SortComparer { get; set => SetReader(ref field, value); }
+
+    /// <summary>Whether the user can drag the edge of the header (default <c>true</c>), with <see cref="SkUiDataGrid.CanResizeColumns"/>.</summary>
+    public bool CanResize { get => (bool)GetValue(CanResizeProperty); set => SetValue(CanResizeProperty, value); }
+
+    /// <summary>Sets <see cref="CanSort"/>.</summary>
+    public SkUiDataGridColumn SetCanSort(bool value) { CanSort = value; return this; }
+
+    /// <summary>Sets <see cref="SortKey"/>.</summary>
+    public SkUiDataGridColumn SetSortKey(Func<object, object?>? value) { SortKey = value; return this; }
+
+    /// <summary>Sets <see cref="SortComparer"/>.</summary>
+    public SkUiDataGridColumn SetSortComparer(IComparer<object?>? value) { SortComparer = value; return this; }
+
+    /// <summary>Sets <see cref="CanResize"/>.</summary>
+    public SkUiDataGridColumn SetCanResize(bool value) { CanResize = value; return this; }
+
     /// <summary>Sets <see cref="Header"/>.</summary>
     public SkUiDataGridColumn SetHeader(string? value) { Header = value; return this; }
 
@@ -194,15 +239,21 @@ public class SkUiDataGridColumn : Element
     {
         if (item is null)
             return string.Empty;
-        var value = Value is { } read ? read(item) : Binding is { } binding ? (_probe ??= new SkUiDataGridProbe()).Read(binding, item) : item;
-        return value switch
+        return ReadValue(item) switch
         {
             null => string.Empty,
             string text => text,
             IFormattable formattable => formattable.ToString(Format, CultureInfo.CurrentCulture),
-            _ => value.ToString() ?? string.Empty
+            var value => value.ToString() ?? string.Empty
         };
     }
+
+    private object? ReadValue(object item) => Value is { } read ? read(item) : Binding is { } binding ? (_probe ??= new SkUiDataGridProbe()).Read(binding, item) : item;
+
+    /// <summary>What an item is sorted by.</summary>
+    internal object? GetSortKey(object item) => SortKey is { } read ? read(item) : ReadValue(item);
+
+    internal int CompareKeys(object? first, object? second) => SortComparer?.Compare(first, second) ?? SkUiDataGridKeys.Compare(first, second);
 
     private void SetReader<T>(ref T? storage, T? value, [System.Runtime.CompilerServices.CallerMemberName] string? name = null) where T : class
     {

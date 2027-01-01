@@ -1,10 +1,11 @@
+using System.Collections.ObjectModel;
 using System.ComponentModel;
 using MauiSkiaUi;
 using MauiSkiaUi.DataGrid;
 
 namespace MauiSkiaUiDemo;
 
-/// <summary><see cref="SkUiDataGrid"/>: 10,000 orders in up to 60 columns, frozen columns, headers over groups of columns, lines, styles from the data, templates, taps on cells, scrolling to one, columns changed while shown, a grid as tall as its rows on a page, right to left.</summary>
+/// <summary><see cref="SkUiDataGrid"/>: 10,000 orders in up to 60 columns, frozen columns, headers over groups of columns, lines, styles from the data, templates, sorting, filters, columns resized by dragging, taps on cells, scrolling to one, columns changed while shown, a grid as tall as its rows on a page, right to left.</summary>
 public sealed class DataGridDemoPage : ComponentDemoPage
 {
     private const int RowCount = 10_000;
@@ -18,16 +19,20 @@ public sealed class DataGridDemoPage : ComponentDemoPage
     private const int TargetRow = 4999;
     private const int PageRowCount = 60;
     private const decimal HighTotal = 900;
+    private const string AllOrders = "All";
+    private const string FabrikamOrders = "Fabrikam";
+    private const string HighTotals = "Totals of 900 and more";
     private static readonly SkUiDataGridCellStyle HighTotalStyle = new() { BackgroundColor = Color.FromArgb("#FFE3E0"), TextColor = Color.FromArgb("#B3261E"), FontAttributes = FontAttributes.Bold };
     private static readonly SkUiDataGridCellStyle FabrikamStyle = new() { BackgroundColor = Color.FromArgb("#E3F1FF") };
     private static readonly string[] Customers = ["Alpine Outfitters", "Blue Harbor", "City Bikes", "Delta Foods", "Evergreen Garden", "Fabrikam"];
 
     private readonly SkUiDataGrid _grid;
-    private readonly List<Order> _orders = CreateOrders(RowCount);
+    private readonly ObservableCollection<Order> _orders = new(CreateOrders(RowCount));
     private string _widths = Fixed;
     private bool _hasDataStyles;
     private bool _hasTemplates;
     private bool _hasGroups;
+    private string _filter = AllOrders;
 
     public DataGridDemoPage() : base(nameof(SkUiDataGrid), new SkUiDataGrid(), widthRange: (160, 1200, 340), heightRange: (160, 900, 420), height: PreviewHeight.Fill)
     {
@@ -46,16 +51,23 @@ public sealed class DataGridDemoPage : ComponentDemoPage
         Toggle(DataStyles, false, value => { _hasDataStyles = value; ApplyDataStyles(); }, () => _hasDataStyles);
         Toggle(Templates, false, value => { _hasTemplates = value; ApplyTemplates(); }, () => _hasTemplates);
         Toggle(nameof(SkUiDataGridColumn.HeaderGroup), false, value => { _hasGroups = value; ApplyGroups(); }, () => _hasGroups);
+        Choice(nameof(SkUiDataGrid.SortMode), Enum.GetValues<SkUiDataGridSortMode>(), SkUiDataGridSortMode.Single, value => _grid.SortMode = value, () => _grid.SortMode);
+        Choice(nameof(SkUiDataGrid.Filter), [AllOrders, FabrikamOrders, HighTotals], AllOrders, ApplyFilter, () => _filter);
+        Toggle(nameof(SkUiDataGrid.CanResizeColumns), false, value => _grid.CanResizeColumns = value, () => _grid.CanResizeColumns);
         Number(nameof(SkUiDataGrid.FrozenColumnCount), 0, 3, 1, value => _grid.FrozenColumnCount = (int)value, () => _grid.FrozenColumnCount, whole: true);
         Number(nameof(SkUiDataGrid.RowHeight), 24, 80, DefaultHeight, value => _grid.RowHeight = value, () => _grid.RowHeight);
         Number(nameof(SkUiDataGrid.HeaderHeight), 24, 80, DefaultHeight, value => _grid.HeaderHeight = value, () => _grid.HeaderHeight);
         Number(nameof(SkUiDataGrid.HeaderGroupHeight), 20, 60, 32, value => _grid.HeaderGroupHeight = value, () => _grid.HeaderGroupHeight);
-        ActionButton("Scroll to order 5,000, last column", () => _ = _grid.ScrollToAsync(TargetRow, _grid.Columns[^1], ScrollToPosition.Center));
+        ActionButton("Scroll to order 5,000, last column", ScrollToTarget);
         ActionButton("Back to the first cell", () => _ = _grid.ScrollToAsync(0, _grid.Columns[_grid.FrozenColumnCount]));
         ActionButton("Show a grid on a page", () => _ = Navigation.PushAsync(CreatePage()));
         ActionButton("Change the totals", ChangeTotals);
+        ActionButton("Add an order", AddOrder);
+        ActionButton("Sort and filter again", _grid.Refresh);
         ActionButton("Hide or show the second column", () => _grid.Columns[1].IsVisible = !_grid.Columns[1].IsVisible);
 
+        _grid.SortChanged += (_, _) => Feedback(_grid.SortDescriptions.Count == 0 ? "Not sorted"
+            : $"Sorted by {string.Join(", ", _grid.SortDescriptions.Select(static sort => $"{sort.Column.Header} {(sort.IsDescending ? "down" : "up")}"))}");
         _grid.CellTapped += (_, args) => Say("Tapped", args);
         _grid.CellLongPressed += (_, args) => Say("Held", args);
         _grid.CellSecondaryTapped += (_, args) => Say("Right-clicked", args);
@@ -159,6 +171,37 @@ public sealed class DataGridDemoPage : ComponentDemoPage
                 Padding = new Thickness(12, 0), VerticalOptions = LayoutOptions.Center, Children = { title, new SkUiLabel { Text = "since 2026", FontSize = 11, Opacity = 0.6 } }
             };
         }) : null;
+    }
+
+    private void ApplyFilter(string filter)
+    {
+        _filter = filter;
+        _grid.Filter = filter switch
+        {
+            FabrikamOrders => static item => ((Order)item).Customer == "Fabrikam",
+            HighTotals => static item => ((Order)item).Total >= HighTotal,
+            _ => null
+        };
+        Feedback($"{_grid.RowCount:N0} of {_orders.Count:N0} orders");
+    }
+
+    private void ScrollToTarget()
+    {
+        var row = _grid.GetRowIndex(_orders[TargetRow]);
+        if (row < 0)
+            Feedback("The filter hides order 5,000");
+        else
+            _ = _grid.ScrollToAsync(row, _grid.Columns[^1], ScrollToPosition.Center);
+    }
+
+    private void AddOrder()
+    {
+        var order = new Order(_orders.Count + 1);
+        _orders.Add(order);
+        var row = _grid.GetRowIndex(order);
+        Feedback(row < 0 ? $"Order {order.Number} is filtered out" : $"Order {order.Number} came in as row {row + 1:N0}");
+        if (row >= 0)
+            _ = _grid.ScrollToAsync(row);
     }
 
     private void ChangeTotals()

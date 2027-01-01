@@ -158,7 +158,7 @@ public sealed class DataGridStyleTests : IDisposable
                     items.RemoveRange(from, count);
                     items.InsertRange(to, moved);
                     for (var index = 0; index < 6; index++)
-                        Assert.Equal(items.IndexOf(index), SkUiDataGridRows.IndexAfterMove(index, from, count, to));
+                        Assert.Equal(items.IndexOf(index), SkUiDataGridItems.IndexAfterMove(index, from, count, to));
                 }
     }
 

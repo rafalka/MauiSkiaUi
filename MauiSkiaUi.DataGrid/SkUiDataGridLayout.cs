@@ -98,7 +98,6 @@ internal sealed class SkUiDataGridLayout(Action onGrown)
         foreach (var group in Groups)
             if (FrozenCount > group.First && FrozenCount < group.End)
                 FrozenCount = group.End; // one header cannot both stay and scroll
-        HasStars = columns.Any(static column => column.Width.IsStar);
         _starts = new double[columns.Length + 1];
         _widths = new double[columns.Length];
         _sizedByContent = new bool[columns.Length];
@@ -123,8 +122,17 @@ internal sealed class SkUiDataGridLayout(Action onGrown)
     /// <summary>Decides which columns are as wide as their content: star ones too where there is no width to share.</summary>
     public void SetSizing(bool isUnbounded)
     {
+        HasStars = false;
         for (var column = 0; column < Columns.Length; column++)
-            _sizedByContent[column] = Columns[column].Width is var width && (width.IsAuto || (isUnbounded && width.IsStar));
+        {
+            var width = Columns[column].Width;
+            HasStars |= width.IsStar;
+            var isSizedByContent = width.IsAuto || (isUnbounded && width.IsStar);
+            if (_sizedByContent[column] == isSizedByContent)
+                continue;
+            _sizedByContent[column] = isSizedByContent;
+            WidthVersion++; // its cells are measured another way, whatever its width
+        }
     }
 
     /// <summary>Gives the columns their widths, the star ones from what the others leave of <paramref name="available"/>.</summary>
@@ -267,6 +275,25 @@ internal sealed class SkUiDataGridLayout(Action onGrown)
         if (distance >= FrozenWidth)
             distance += Offset;
         return distance < TotalWidth ? ColumnAt(distance) : -1;
+    }
+
+    /// <summary>
+    /// The column whose far edge shows nearest to a distance from the left side of the rows, within <paramref name="reach"/>; -1: none.
+    /// Of two at one place the later one, which a drag can make wide again.
+    /// </summary>
+    public int EdgeAt(double x, double reach, Func<SkUiDataGridColumn, bool> canDrag)
+    {
+        var distance = IsRightToLeft ? _viewport - x : x;
+        var nearest = -1;
+        for (var column = 0; column < End; column = column == FrozenCount - 1 ? Math.Max(First, FrozenCount) : column + 1)
+        {
+            var edge = StartOf(column + 1) - (column < FrozenCount ? 0 : Offset);
+            if ((column >= FrozenCount && edge <= FrozenWidth) || Math.Abs(edge - distance) > reach || !canDrag(Columns[column]))
+                continue;
+            nearest = column;
+            reach = Math.Abs(edge - distance);
+        }
+        return nearest;
     }
 
     /// <summary>Where a column is now, from the left side of the rows.</summary>
