@@ -13,6 +13,8 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 
 ## Unreleased
 
+## 1.23.0
+
 ### New features
 
 - **Charts (preview):** a new package, `SkiaUi.Maui.Charts`, with [`SkUiChart` and `SkUiCoreChart`](docs/controls/SkUiChart.md): line, area, bar and stacked bar series with number, date or category axes, a legend and a tooltip. A point is chosen by tap, touch and hold (which can go on as a drag), keyboard or screen reader (`SelectedPoint`, `PointSelected`), and new values are animated. An axis takes a step, texts and an angle for its labels and reference lines for goals and limits (`SkUiChartReferenceLine`); a series takes a color per item (`PointColor`). Data comes from `ItemsSource` with functions or bindings, and 10,000 points a line are fine. [`SkUiSparkline` and `SkUiCoreSparkline`](docs/controls/SkUiSparkline.md) are small lines, areas or bars for the rows of a list, [`SkUiDonutChart` and `SkUiCoreDonutChart`](docs/controls/SkUiDonutChart.md) a ring or pie for the parts of a whole. The package's API can still change in 1.24.
