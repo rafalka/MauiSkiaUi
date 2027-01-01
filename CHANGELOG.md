@@ -15,7 +15,7 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 
 ### Fixes
 
-- **Right-click recognizers and the keyboard:** a drawn view whose only tap recognizer takes the secondary button (`TapGestureRecognizer` with `Buttons="Secondary"`) is no longer a tab stop, and screen readers no longer offer to activate it: neither Enter / Space nor a screen reader's double tap is a right click, so nothing happened. Right clicks work as before, and a recognizer that takes the primary button too is still activated.
+- **Right-click recognizers and the keyboard:** a drawn view whose only tap recognizer takes the secondary button (`TapGestureRecognizer` with `Buttons="Secondary"`) is no longer a tab stop, and screen readers no longer offer to activate it: neither Enter / Space nor a screen reader's double tap is a right click, so nothing happened. Right clicks work as before, and a recognizer that takes the primary button too is still activated. Changing the `Buttons` or `NumberOfTapsRequired` of a recognizer updates both at once.
 
 ### Other
 

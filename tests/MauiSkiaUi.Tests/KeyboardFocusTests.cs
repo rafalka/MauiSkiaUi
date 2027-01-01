@@ -178,6 +178,67 @@ public class KeyboardFocusTests
         Assert.Equal(["own", "own", "own"], log);
     }
 
+    /// <summary>A recognizer changed in place draws nothing anew: the element screen readers have, and the focus, follow it all the same.</summary>
+    [Theory]
+    [InlineData(nameof(TapGestureRecognizer.Buttons))]
+    [InlineData(nameof(TapGestureRecognizer.NumberOfTapsRequired))]
+    public void AChangedMauiTapRecognizerChangesTheActionAndTheFocus(string property)
+    {
+        var recognizer = new TapGestureRecognizer();
+        var box = new SkUiBox { HeightRequest = 40, AutomationId = "Box", GestureRecognizers = { recognizer } };
+        var root = Stack(box);
+        var owner = new SkUiSemanticsOwner(root);
+        Assert.True(Activates());
+
+        SetActivates(recognizer, false);
+        Assert.False(Activates());
+        SetActivates(recognizer, true);
+        Assert.True(Activates());
+
+        // One added later is followed too, one taken out no longer.
+        var other = new TapGestureRecognizer();
+        box.GestureRecognizers.Add(other);
+        SetActivates(recognizer, false);
+        Assert.True(Activates());
+        box.GestureRecognizers.Remove(recognizer);
+        SetActivates(other, false);
+        Assert.False(Activates());
+
+        bool Activates() => owner.Tree.Flatten().Any(node => ReferenceEquals(node.Source, box) && node.Actions.HasFlag(SkUiSemanticsActions.Activate));
+
+        void SetActivates(TapGestureRecognizer tap, bool activates)
+        {
+            if (property == nameof(TapGestureRecognizer.Buttons))
+                tap.Buttons = activates ? ButtonsMask.Primary : ButtonsMask.Secondary;
+            else
+                tap.NumberOfTapsRequired = activates ? 1 : 2;
+        }
+    }
+
+    /// <summary>Also without a screen reader: a focused view that only takes right clicks now loses the focus at once.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AFocusedViewLosesTheFocusWithItsPrimaryTap(bool addedLater)
+    {
+        var recognizer = new TapGestureRecognizer();
+        var box = new SkUiBox { HeightRequest = 40, GestureRecognizers = { recognizer } };
+        var root = Stack(box);
+        Assert.True(box.Focus());
+        if (addedLater)
+        {
+            var first = recognizer;
+            recognizer = new TapGestureRecognizer();
+            box.GestureRecognizers.Add(recognizer);
+            box.GestureRecognizers.Remove(first);
+        }
+        Assert.True(box.IsFocused);
+
+        recognizer.Buttons = ButtonsMask.Secondary;
+        Assert.False(box.IsFocused);
+        Assert.Null(root.FocusManager.Focused);
+    }
+
     /// <summary>Checks the tab stop, the semantics action, and that Enter, Space and a screen reader's activation are taken or not.</summary>
     private static void AssertActivates(SkUiView root, SkUiView view, bool activates)
     {

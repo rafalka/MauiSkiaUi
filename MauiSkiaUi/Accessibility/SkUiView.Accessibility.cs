@@ -196,6 +196,7 @@ public partial class SkUiView : ISkUiAccessibleNode
             return;
         }
         info.IsEnabled = IsVisualStateEnabled;
+        WatchMauiTaps();
         if (WantsActivation)
             info.Actions |= SkUiSemanticsActions.Activate;
         if (_gestures?.WantsLongPress == true)
@@ -252,6 +253,8 @@ public partial class SkUiView : ISkUiAccessibleNode
 
     void ISkUiAccessibleNode.SetKeyboardFocus(bool focused, bool ringVisible)
     {
+        if (focused)
+            WatchMauiTaps();
         if (IsFocused != focused)
         {
             var before = SkUiFocusManager.FocusedAround(this);
