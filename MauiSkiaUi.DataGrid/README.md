@@ -142,3 +142,5 @@ await grid.ScrollToAsync(grid.GetRowIndex(order), totalColumn, ScrollToPosition.
 ## Size
 
 Only the rows and columns near the viewport have cells, so the size of the table does not matter. Lists that are `INotifyCollectionChanged` and items that are `INotifyPropertyChanged` are followed.
+
+More: [SkUiDataGrid](https://github.com/rafalka/MauiSkiaUi/blob/master/docs/controls/SkUiDataGrid.md).

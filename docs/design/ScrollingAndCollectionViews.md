@@ -301,6 +301,18 @@ Two owners share one helper, `SkUiPullToRefresh`: the indicator (the public Core
 | **Input** | `IsSwipeEnabled` is the controller's `IsUserScrollEnabled` (drags and the wheel); the keyboard and screen readers step item by item (page by page with `ItemsPerSnapPoint`) through the controller's `Stepper` (`ISkUiScrollStepper`). |
 | **Engine** | Where the items go is the internal `SkUiCarouselEngine` (1.17), which has no view types: the slot geometry, the copies, the kept place and the pending offset, snap offsets, the item at the snap point, the slot window and the whole cycles to move back by, on logical offsets passed in; it reads looping, orientation and right to left live from its host (`ISkUiCarouselEngineHost`). The panel realizes, recycles and places the views, drives the scroller and links the effects. `SkUiCoreCarouselView` (1.17 C5) uses the same engine with a Core panel of its own (cells wrapping factory nodes, recycled per key; the same effect links); `SkUiTabView` (1.17 S7) uses it for its panes: a pane host that creates a pane when its slot first comes into view (`VisibleSlots`, no prefetch) and keeps it laid out at its slot; disabled tabs are left out of the snap offsets, so a single swipe passes them. The strip of headers is laid out by `SkUiSegmentedEngine`, and its indicator is placed by piecewise scroll-linked channels from the pane scroller (D8). `SkUiCoreTabView` (1.17 S8) shares both: the strip (layout, drawing, taps, keys, semantics, the indicator's links) is `SkUiTabStripModel`, and each layer has a pane host of its own on the engine. |
 
+## Data grid
+
+`SkUiDataGrid` ([SkUiDataGrid.md](../controls/SkUiDataGrid.md), package `SkiaUi.Maui.DataGrid`) is a header over a `SkUiScrollView` that scrolls both ways, with the virtual stack's rows in it. It uses only SkiaUi's public and protected API.
+
+| Topic | How |
+| --- | --- |
+| **Columns** | One layout object holds the order, the widths and the horizontal offset for the header and every row. A row has text nodes (Core labels) for the columns near the viewport only; they are reused for other columns as the grid scrolls sideways |
+| **Staying in place** | [Scroll-linked effects](#scroll-linked-effects): the header follows the horizontal offset, the frozen cells stay by a translation, and the scrolling cells are clipped where the frozen ones end. Nothing is recorded again for it |
+| **Templates** | Cells with a `CellTemplate` are views in a layer over the row's texts, recycled per template |
+| **Sorting and filtering** | A table from rows to items beside the app's list, which is never changed. Without a sort and a filter there is no table |
+| **On a page** | A grid as tall as its rows realizes those the scroller around it shows, as the virtual stack does |
+
 ## Open items
 
 - The thumb does not shrink during a bounce (iOS shrinks it); a held press on the track pages once (desktop scroll bars repeat).

@@ -178,7 +178,8 @@ public sealed class DataGridDemoPage : ComponentDemoPage
             avatar.SetBinding(SkUiAvatarView.TextProperty, static (Order order) => order.Initials);
             var name = new SkUiLabel { FontSize = 14, VerticalOptions = LayoutOptions.Center, LineBreakMode = LineBreakMode.TailTruncation };
             name.SetBinding(SkUiLabel.TextProperty, static (Order order) => order.Customer);
-            return new SkUiHorizontalStackLayout { Spacing = 8, Padding = new Thickness(8, 0), Children = { avatar, name } };
+            Grid.SetColumn(name, 1);
+            return new SkUiGrid { ColumnDefinitions = [new(GridLength.Auto), new(GridLength.Star)], ColumnSpacing = 8, Padding = new Thickness(8, 0), Children = { avatar, name } };
         }) : null;
         _grid.Columns[1].HeaderTemplate = _hasTemplates ? new DataTemplate(static () =>
         {

@@ -15,10 +15,15 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 
 ### New features
 
+- **Data grid (preview):** a new package, `SkiaUi.Maui.DataGrid`, with [`SkUiDataGrid`](docs/controls/SkUiDataGrid.md): a row per item and a column per value, scrolled both ways, with a header and leading columns that stay. Only the rows and columns near the viewport have cells, so 10,000 rows of 60 columns are fine. The package's API can still change in 1.25.
+  - **Columns** read their values by binding or function, with a format, and are as wide as you say, as their content or as the room allows. They can be dragged wider (`CanResizeColumns`), share a header over a group of them (`HeaderGroup`) and show drawn views in place of texts (`CellTemplate`, `HeaderTemplate`).
+  - **Rows** are sorted by a tap on a header, by one column or several, and filtered by a function; your list keeps its order. `LoadMoreMode` loads more at the end, and an `EmptyView` shows while there are none.
+  - **Selection** of one or several rows by tap, or as in desktop apps with Ctrl, Shift and the keys (`IsExtendedSelectionEnabled`). Cells tell of taps, two taps, long presses and right clicks.
+  - **Colors** of rows and cells come from the data (`RowStyle`, `CellStyle`), the rest from the color scheme or `GridStyle`.
+  - **Keyboard and screen readers:** the arrows move from cell to cell, and a cell is read with its column's name.
 - **Keys for controls of your own:** `KeyDown` on every view and Core node tells a hardware key while it, or one inside it, has keyboard focus, and `Handled` keeps the key from the control and everything around it.
   - A control of your own takes keyboard focus by overriding `TakesKeyboardFocus` and handles keys in `OnKeyDown`; `OnKeyboardFocusChanged`, `ShowsFocusRing`, `RevalidateFocus()` and `IsRightToLeft` are there for it too. All of them were internal before. A control of yours with a member of the same name gets a compiler warning (CS0108 or CS0114): rename it, or override.
 - **Rows of cells for screen readers:** a control of your own that is a row of a table sets `SkUiSemanticsInfo.IsCellRow` in `OnPopulateSemantics`; what is in it is then read one by one from the leading side to the trailing one, whatever the order it is drawn in. `SkUiStrings.SortedAscendingText` and `SortedDescendingText` are the words for a sorted column's header.
-
 - **Load-more rows of your own lists:** a list derived from `SkUiVirtualVerticalStackLayoutBase` can make the view of its load-more row itself (`CreateLoadMoreView`) and ask for more items from it (`RequestLoadMore`).
 
 ### Fixes
