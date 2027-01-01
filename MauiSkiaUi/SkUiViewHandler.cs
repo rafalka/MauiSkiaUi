@@ -1085,7 +1085,7 @@ public sealed class SkUiViewHandler : ViewHandler<SkUiView, PlatformView>
     private void RequestRender()
     {
 #if ANDROID
-        if (_gpu is not null) { _gpu.RequestRender(); return; }
+        if (_gpu is not null) { _gpu.RequestCommitRender(); return; }
 #elif IOS || MACCATALYST
         if (_gpu is not null) { _gpu.Surface.RequestRender(); return; }
 #endif

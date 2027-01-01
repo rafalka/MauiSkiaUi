@@ -31,6 +31,10 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 - **Load more with an event only:** a manual "Load more" button also shows when the `LoadingMore` handler is added after `LoadMoreMode` is set, as XAML does with attributes in that order. Before, it came only with the next change, or with a `LoadMoreCommand`. In the collection view, the virtual stacks and the virtual scroll view.
 - Screen readers no longer find an element of which less than a hundredth of a DIP shows, as a scroll link's rounding can leave of one just outside its viewport.
 
+### Other
+
+- **Smoother virtualized lists on Android:** a surface draws one frame per display refresh while a fling or an animated scroll runs. Before, the changes the app made meanwhile (a list bringing in rows) got a second frame in the same refresh, and only one of the two was shown. On a Galaxy S9 a fling of a virtual list shows 58 frames per second instead of 51, one of a virtual stack layout 46 instead of 27, with about half and a third less allocated. While something on a surface moves, a spinner too, a change is drawn with the next refresh.
+
 ## 1.23.0
 
 ### New features
