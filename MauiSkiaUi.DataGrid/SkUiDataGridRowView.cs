@@ -184,8 +184,8 @@ internal sealed class SkUiDataGridViews(SkUiDataGrid grid, SkUiDataGridRowBase r
         foreach (var slot in _slots)
         {
             if (layout.IsSizedByContent(slot.Index))
-                layout.ReportContent(slot.Index, ((IView)slot.View).Measure(double.PositiveInfinity, CellHeight).Width);
-            ((IView)slot.View).Measure(CellWidth(slot.Index), CellHeight);
+                layout.ReportContent(slot.Index, ((IView)slot.View).Measure(double.PositiveInfinity, CellHeight(slot.Index)).Width);
+            ((IView)slot.View).Measure(CellWidth(slot.Index), CellHeight(slot.Index));
         }
         return Size.Zero; // the row gives the size
     }
@@ -194,10 +194,10 @@ internal sealed class SkUiDataGridViews(SkUiDataGrid grid, SkUiDataGridRowBase r
     {
         var layout = row.ColumnLayout;
         foreach (var slot in _slots)
-            ((IView)slot.View).Arrange(new Rect(layout.StartOf(slot.Index) - (slot.Index < layout.FrozenCount ? 0 : layout.FrozenWidth), 0, CellWidth(slot.Index), CellHeight));
+            ((IView)slot.View).Arrange(new Rect(layout.StartOf(slot.Index) - (slot.Index < layout.FrozenCount ? 0 : layout.FrozenWidth), row.TopOf(slot.Index), CellWidth(slot.Index), CellHeight(slot.Index)));
     }
 
     private double CellWidth(int column) => Math.Max(0, row.ColumnLayout.WidthOf(column) - row.ColumnLayout.LineOf(column));
 
-    private double CellHeight => Math.Max(0, row.RowHeight - row.GridLook.HorizontalLine);
+    private double CellHeight(int column) => Math.Max(0, row.RowHeight - row.TopOf(column) - row.GridLook.HorizontalLine);
 }

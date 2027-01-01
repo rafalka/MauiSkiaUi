@@ -15,6 +15,10 @@ internal sealed class SkUiDataGridRows(SkUiDataGrid grid, SkUiDataGridLayout lay
     /// <summary>The rows that show an item, or wait beside the viewport to show one.</summary>
     internal IReadOnlyCollection<SkUiDataGridRow> BoundRows => _bound;
 
+    internal object? ItemAt(int index) => _items[index];
+
+    internal int IndexOf(object? item) => _items.IndexOf(item);
+
     /// <summary>The first items, whose cells give columns as wide as their content their first width.</summary>
     internal IEnumerable<object?> FirstItems(int count) => _items.Cast<object?>().Take(count);
 

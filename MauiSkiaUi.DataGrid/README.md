@@ -6,7 +6,7 @@ A drawn data grid for [SkiaUi.Maui](https://www.nuget.org/packages/SkiaUi.Maui/)
 
 ## Use
 
-`SkUiDataGrid` is a view like any other `SkUi*` control. It scrolls by itself, so give it a height (a star row, a `HeightRequest`).
+`SkUiDataGrid` is a view like any other `SkUi*` control. With a height (a star row, a `HeightRequest`) it scrolls by itself, both ways. On a page in an `SkUiScrollView`, or with `VerticalOptions="Start"`, it is as tall as its rows.
 
 ```xml
 <grid:SkUiDataGrid xmlns:grid="clr-namespace:MauiSkiaUi.DataGrid;assembly=MauiSkiaUi.DataGrid"
@@ -50,6 +50,22 @@ A column with a `CellTemplate` shows a drawn view (`SkUi*`) bound to the item, o
         </DataTemplate>
     </grid:SkUiDataGridColumn.CellTemplate>
 </grid:SkUiDataGridColumn>
+```
+
+Columns next to each other with the same `HeaderGroup` share a header above theirs (`HeaderGroupHeight`).
+
+```xml
+<grid:SkUiDataGridColumn Header="Street" HeaderGroup="Address" Binding="{Binding Street}" />
+<grid:SkUiDataGridColumn Header="City" HeaderGroup="Address" Binding="{Binding City}" />
+```
+
+## Cells
+
+`CellTapped`, `CellDoubleTapped`, `CellLongPressed` and `CellSecondaryTapped` (the right mouse button) give the cell (`RowIndex`, `Item`, `Column`) and the position in the grid; `CellTappedCommand` gets the cell. A button in a template keeps its own taps. `GetCellAt(point)` and `GetCellBounds(rowIndex, column)` help to place a menu or an editor.
+
+```csharp
+grid.CellTapped += (_, args) => Open((Order)args.Cell.Item!);
+await grid.ScrollToAsync(grid.GetRowIndex(order), totalColumn, ScrollToPosition.Center);
 ```
 
 ## Size

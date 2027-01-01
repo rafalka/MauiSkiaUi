@@ -22,6 +22,9 @@ public class SkUiDataGridColumn : Element
     /// <summary>Bindable property for <see cref="Header"/>.</summary>
     public static readonly BindableProperty HeaderProperty = BindableProperty.Create(nameof(Header), typeof(string), BindableDeclaringType, null);
 
+    /// <summary>Bindable property for <see cref="HeaderGroup"/>.</summary>
+    public static readonly BindableProperty HeaderGroupProperty = BindableProperty.Create(nameof(HeaderGroup), typeof(string), BindableDeclaringType, null);
+
     /// <summary>Bindable property for <see cref="Width"/>.</summary>
     public static readonly BindableProperty WidthProperty = BindableProperty.Create(nameof(Width), typeof(GridLength), BindableDeclaringType, new GridLength(120),
         validateValue: static (_, value) => SkUiDataGridBindable.IsColumnWidth(value));
@@ -57,6 +60,13 @@ public class SkUiDataGridColumn : Element
 
     /// <summary>The text of the header cell.</summary>
     public string? Header { get => (string?)GetValue(HeaderProperty); set => SetValue(HeaderProperty, value); }
+
+    /// <summary>
+    /// The text of a header over this column's and its neighbors': visible columns next to each other with the same text share one, which
+    /// stays in view while they scroll by. <c>null</c>: none, and the column's own header is as tall as both. A group is frozen as a whole
+    /// (<see cref="SkUiDataGrid.FrozenColumnCount"/>).
+    /// </summary>
+    public string? HeaderGroup { get => (string?)GetValue(HeaderGroupProperty); set => SetValue(HeaderGroupProperty, value); }
 
     /// <summary>
     /// The width, between <see cref="MinimumWidth"/> and <see cref="MaximumWidth"/>: DIPs (default 120), <c>Auto</c> or a share such as
@@ -121,6 +131,9 @@ public class SkUiDataGridColumn : Element
 
     /// <summary>Sets <see cref="Header"/>.</summary>
     public SkUiDataGridColumn SetHeader(string? value) { Header = value; return this; }
+
+    /// <summary>Sets <see cref="HeaderGroup"/>.</summary>
+    public SkUiDataGridColumn SetHeaderGroup(string? value) { HeaderGroup = value; return this; }
 
     /// <summary>Sets <see cref="Width"/>.</summary>
     public SkUiDataGridColumn SetWidth(GridLength value) { SkUiDataGridBindable.ThrowIfNotColumnWidth(value, nameof(value)); Width = value; return this; }

@@ -18,7 +18,7 @@ internal sealed class SkUiDataGridLinks(SkUiScrollView scroller, bool isHeader)
     public SkUiScrollEffect Frozen { get; } = Link(SkUiScrollEffectProperty.TranslationX, scroller);
 
     /// <summary>A link to the horizontal offset. It moves exactly with the content, so reduced motion keeps it.</summary>
-    private static SkUiScrollEffect Link(SkUiScrollEffectProperty property, SkUiScrollView scroller) =>
+    internal static SkUiScrollEffect Link(SkUiScrollEffectProperty property, SkUiScrollView scroller) =>
         new() { Property = property, Orientation = ScrollOrientation.Horizontal, Source = scroller, ReducedMotion = SkUiScrollEffectReducedMotion.Run };
 
     /// <summary>

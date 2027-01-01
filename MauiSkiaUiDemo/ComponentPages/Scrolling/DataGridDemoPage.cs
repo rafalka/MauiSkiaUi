@@ -4,7 +4,7 @@ using MauiSkiaUi.DataGrid;
 
 namespace MauiSkiaUiDemo;
 
-/// <summary><see cref="SkUiDataGrid"/>: 10,000 orders in up to 60 columns, frozen columns, lines, styles from the data, templates, columns changed while shown, right to left.</summary>
+/// <summary><see cref="SkUiDataGrid"/>: 10,000 orders in up to 60 columns, frozen columns, headers over groups of columns, lines, styles from the data, templates, taps on cells, scrolling to one, columns changed while shown, a grid as tall as its rows on a page, right to left.</summary>
 public sealed class DataGridDemoPage : ComponentDemoPage
 {
     private const int RowCount = 10_000;
@@ -15,6 +15,8 @@ public sealed class DataGridDemoPage : ComponentDemoPage
     private const string Star = "Star, 90 or more";
     private const string DataStyles = "Styles from the data";
     private const string Templates = "Templates";
+    private const int TargetRow = 4999;
+    private const int PageRowCount = 60;
     private const decimal HighTotal = 900;
     private static readonly SkUiDataGridCellStyle HighTotalStyle = new() { BackgroundColor = Color.FromArgb("#FFE3E0"), TextColor = Color.FromArgb("#B3261E"), FontAttributes = FontAttributes.Bold };
     private static readonly SkUiDataGridCellStyle FabrikamStyle = new() { BackgroundColor = Color.FromArgb("#E3F1FF") };
@@ -25,6 +27,7 @@ public sealed class DataGridDemoPage : ComponentDemoPage
     private string _widths = Fixed;
     private bool _hasDataStyles;
     private bool _hasTemplates;
+    private bool _hasGroups;
 
     public DataGridDemoPage() : base(nameof(SkUiDataGrid), new SkUiDataGrid(), widthRange: (160, 1200, 340), heightRange: (160, 900, 420), height: PreviewHeight.Fill)
     {
@@ -42,11 +45,50 @@ public sealed class DataGridDemoPage : ComponentDemoPage
         Toggle(nameof(SkUiDataGridStyle.ShowsAlternateRows), false, value => _grid.GridStyle = _grid.GridStyle with { ShowsAlternateRows = value }, () => _grid.GridStyle.ShowsAlternateRows);
         Toggle(DataStyles, false, value => { _hasDataStyles = value; ApplyDataStyles(); }, () => _hasDataStyles);
         Toggle(Templates, false, value => { _hasTemplates = value; ApplyTemplates(); }, () => _hasTemplates);
+        Toggle(nameof(SkUiDataGridColumn.HeaderGroup), false, value => { _hasGroups = value; ApplyGroups(); }, () => _hasGroups);
         Number(nameof(SkUiDataGrid.FrozenColumnCount), 0, 3, 1, value => _grid.FrozenColumnCount = (int)value, () => _grid.FrozenColumnCount, whole: true);
         Number(nameof(SkUiDataGrid.RowHeight), 24, 80, DefaultHeight, value => _grid.RowHeight = value, () => _grid.RowHeight);
         Number(nameof(SkUiDataGrid.HeaderHeight), 24, 80, DefaultHeight, value => _grid.HeaderHeight = value, () => _grid.HeaderHeight);
+        Number(nameof(SkUiDataGrid.HeaderGroupHeight), 20, 60, 32, value => _grid.HeaderGroupHeight = value, () => _grid.HeaderGroupHeight);
+        ActionButton("Scroll to order 5,000, last column", () => _ = _grid.ScrollToAsync(TargetRow, _grid.Columns[^1], ScrollToPosition.Center));
+        ActionButton("Back to the first cell", () => _ = _grid.ScrollToAsync(0, _grid.Columns[_grid.FrozenColumnCount]));
+        ActionButton("Show a grid on a page", () => _ = Navigation.PushAsync(CreatePage()));
         ActionButton("Change the totals", ChangeTotals);
         ActionButton("Hide or show the second column", () => _grid.Columns[1].IsVisible = !_grid.Columns[1].IsVisible);
+
+        _grid.CellTapped += (_, args) => Say("Tapped", args);
+        _grid.CellLongPressed += (_, args) => Say("Held", args);
+        _grid.CellSecondaryTapped += (_, args) => Say("Right-clicked", args);
+    }
+
+    private void Say(string what, SkUiDataGridCellEventArgs args) =>
+        Feedback($"{what}: {args.Cell.Column.Header} of order {((Order)args.Cell.Item!).Number}, at {args.Position.X:F0}, {args.Position.Y:F0}");
+
+    /// <summary>A grid without a height of its own, as tall as its rows, between texts: the page scrolls them all.</summary>
+    private static ContentPage CreatePage()
+    {
+        var grid = AddOrderColumns(new SkUiDataGrid { ItemsSource = CreateOrders(PageRowCount), FrozenColumnCount = 1 });
+        for (var month = 1; month <= 6; month++)
+            grid.AddColumn(CreateMonth(month));
+        var status = new SkUiLabel { Text = "Tap a cell to bring the last row into view.", TextColor = Ink };
+        grid.CellTapped += (_, args) =>
+        {
+            status.Text = $"Tapped order {((Order)args.Cell.Item!).Number}";
+            _ = grid.ScrollToAsync(PageRowCount - 1, rowPosition: ScrollToPosition.Center);
+        };
+        return new ContentPage
+        {
+            Title = "A grid on a page", BackgroundColor = Colors.White,
+            Content = new SkUiScrollView
+            {
+                AutomationId = "GridPage",
+                Content = new SkUiVerticalStackLayout
+                {
+                    Padding = 16, Spacing = 16,
+                    Children = { status, grid, new SkUiLabel { Text = "Below the grid.", TextColor = Ink } }
+                }
+            }
+        };
     }
 
     /// <summary>A small grid for the gallery's card.</summary>
@@ -65,15 +107,10 @@ public sealed class DataGridDemoPage : ComponentDemoPage
         _grid.Columns.Clear();
         AddOrderColumns(_grid);
         for (var column = _grid.Columns.Count; column < int.Parse(count); column++)
-        {
-            var month = column - 3;
-            _grid.AddColumn(new SkUiDataGridColumn
-            {
-                Header = $"Month {month}", Width = 90, Value = item => ((Order)item).Number * month % 997, Format = "N0", HorizontalTextAlignment = TextAlignment.End
-            });
-        }
+            _grid.AddColumn(CreateMonth(column - 3));
         ApplyDataStyles();
         ApplyTemplates();
+        ApplyGroups();
         if (_widths == Fixed)
             return;
         foreach (var column in _grid.Columns)
@@ -81,6 +118,18 @@ public sealed class DataGridDemoPage : ComponentDemoPage
             column.Width = _widths == Auto ? GridLength.Auto : GridLength.Star;
             column.MinimumWidth = _widths == Auto ? 20 : 90;
         }
+    }
+
+    private static SkUiDataGridColumn CreateMonth(int month) => new()
+    {
+        Header = $"Month {month}", Width = 100, Value = item => ((Order)item).Number * month % 997, Format = "N0", HorizontalTextAlignment = TextAlignment.End
+    };
+
+    /// <summary>A header over the order's own columns, without its number, and one over the months of each year.</summary>
+    private void ApplyGroups()
+    {
+        for (var column = 1; column < _grid.Columns.Count; column++)
+            _grid.Columns[column].HeaderGroup = !_hasGroups ? null : column < 4 ? "Order details" : $"Year {2026 + (column - 4) / 12}";
     }
 
     /// <summary>Rows of one customer have a color of their own, high totals another one over it.</summary>

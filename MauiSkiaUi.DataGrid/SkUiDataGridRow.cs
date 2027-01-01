@@ -48,6 +48,9 @@ internal abstract class SkUiDataGridRowBase : SkUiCorePanel
     /// <summary>The height of the row, known before it is arranged.</summary>
     internal abstract double RowHeight { get; }
 
+    /// <summary>Where a column's cell begins: lower in the header under a group's.</summary>
+    internal virtual double TopOf(int column) => 0;
+
     /// <summary>The template a column has for this row's cell, or <c>null</c>: a text.</summary>
     public abstract DataTemplate? GetTemplate(SkUiDataGridColumn column);
 
@@ -110,9 +113,13 @@ internal abstract class SkUiDataGridRowBase : SkUiCorePanel
         }
         _frozen.Update(0, ColumnLayout.FrozenCount, reconfigure, rebind);
         _scrolling.Update(ColumnLayout.First, ColumnLayout.End, reconfigure, rebind);
+        OnCellsUpdated(reconfigure, resized);
         EndUpdating();
         View?.Update(reconfigure, rebind, resized);
     }
+
+    /// <summary>The cells follow the columns.</summary>
+    protected virtual void OnCellsUpdated(bool reconfigure, bool resized) { }
 
     /// <summary>What is behind the cells now.</summary>
     protected abstract Color? GetFill();
@@ -261,11 +268,45 @@ internal sealed class SkUiDataGridHeader : SkUiDataGridRowBase
 {
     private SkUiCoreLabel? _headerProbe;
     private SkUiCoreLabel? _cellProbe;
+    private readonly SkUiScrollView _scroller;
+    private SkUiDataGridHeaderGroups? _scrollingGroups;
+    private SkUiDataGridHeaderGroups? _frozenGroups;
 
-    public SkUiDataGridHeader(SkUiDataGrid grid, SkUiDataGridLayout layout, SkUiDataGridLook look, SkUiScrollView scroller) : base(grid, layout, look, scroller, isHeader: true) =>
+    public SkUiDataGridHeader(SkUiDataGrid grid, SkUiDataGridLayout layout, SkUiDataGridLook look, SkUiScrollView scroller) : base(grid, layout, look, scroller, isHeader: true)
+    {
+        _scroller = scroller;
         SetClipToBounds(true);
+    }
 
-    internal override double RowHeight => Grid.HeaderHeight;
+    internal override double RowHeight => Grid.HeaderHeight + GroupHeight;
+
+    /// <summary>The height of the groups' headers; 0 without any.</summary>
+    internal double GroupHeight => ColumnLayout.Groups.Length > 0 ? Grid.HeaderGroupHeight : 0;
+
+    internal override double TopOf(int column) => ColumnLayout.Columns[column].HeaderGroup is null ? 0 : GroupHeight;
+
+    internal SkUiCoreLabel? GroupLabelOf(int group) => _frozenGroups?.LabelOf(group) ?? _scrollingGroups?.LabelOf(group);
+
+    protected override void OnCellsUpdated(bool reconfigure, bool resized)
+    {
+        if (_scrollingGroups is null || _frozenGroups is null)
+        {
+            if (ColumnLayout.Groups.Length == 0)
+                return;
+            ScrollingCells.SetGroups(_scrollingGroups = new SkUiDataGridHeaderGroups(this, _scroller));
+            FrozenCells.SetGroups(_frozenGroups = new SkUiDataGridHeaderGroups(this, _scroller));
+            reconfigure = true;
+        }
+        _frozenGroups.Update(0, ColumnLayout.FrozenCount, reconfigure, resized);
+        _scrollingGroups.Update(ColumnLayout.First, ColumnLayout.End, reconfigure, resized);
+    }
+
+    /// <summary>Gives a group's label the header's look.</summary>
+    internal void ConfigureGroup(SkUiCoreLabel label)
+    {
+        var style = GridLook.Style;
+        label.SetFontFamily(style.FontFamily).SetFontSize(style.FontSize).SetPadding(style.CellPadding).SetFontAttributes(style.HeaderFontAttributes).SetTextColor(GridLook.HeaderTextColor);
+    }
 
     public override DataTemplate? GetTemplate(SkUiDataGridColumn column) => column.HeaderTemplate;
 
@@ -328,6 +369,10 @@ internal sealed class SkUiDataGridCells(SkUiDataGridRowBase row) : SkUiCorePanel
     private int _first;
     private (int First, int End) _lines; // the columns whose lines are drawn
     private bool _isRightToLeft;
+    private SkUiDataGridHeaderGroups? _groups;
+
+    /// <summary>Adds the headers over groups of columns, which move with these cells.</summary>
+    public void SetGroups(SkUiDataGridHeaderGroups groups) => Add(_groups = groups);
 
     /// <summary>The label of a column's cell, or <c>null</c> when it has none now.</summary>
     internal SkUiCoreLabel? CellOf(int column) => column >= _first && column < _first + _cells.Count ? _cells[column - _first] : null;
@@ -424,6 +469,7 @@ internal sealed class SkUiDataGridCells(SkUiDataGridRowBase row) : SkUiCorePanel
 
     protected override Size MeasureContent(double widthConstraint, double heightConstraint)
     {
+        _groups?.Measure(widthConstraint, heightConstraint);
         for (var index = 0; index < _cells.Count; index++)
         {
             var column = _first + index;
@@ -445,7 +491,11 @@ internal sealed class SkUiDataGridCells(SkUiDataGridRowBase row) : SkUiCorePanel
         // The cells leave the lines free: their own backgrounds would cover them.
         var height = Math.Max(0, size.Height - row.GridLook.HorizontalLine);
         for (var index = 0; index < _cells.Count; index++)
-            _cells[index].Arrange(new Rect(StartOf(_first + index), 0, CellWidth(_first + index), height));
+        {
+            var top = row.TopOf(_first + index);
+            _cells[index].Arrange(new Rect(StartOf(_first + index), top, CellWidth(_first + index), Math.Max(0, height - top)));
+        }
+        _groups?.Arrange(new Rect(0, 0, size.Width, ((SkUiDataGridHeader)row).GroupHeight));
     }
 
     private double CellWidth(int column) => Math.Max(0, Columns.WidthOf(column) - Columns.LineOf(column));
@@ -478,7 +528,8 @@ internal sealed class SkUiDataGridCells(SkUiDataGridRowBase row) : SkUiCorePanel
             var end = StartOf(column) + Columns.WidthOf(column);
             // Places are mirrored in right to left, what a node draws is not.
             var left = Columns.IsRightToLeft ? Frame.Width - end : end - thickness;
-            canvas.DrawRect((float)left, 0, (float)thickness, (float)(Frame.Height - look.HorizontalLine), paint);
+            var top = row.TopOf(column);
+            canvas.DrawRect((float)left, (float)top, (float)thickness, (float)(Frame.Height - look.HorizontalLine - top), paint);
         }
     }
 

@@ -26,6 +26,12 @@ internal sealed class SkUiDataGridLayout(Action onGrown)
     private double _line;
     private double _frozenLine;
 
+    /// <summary>Neighboring columns with one header over theirs: from <paramref name="First"/> to before <paramref name="End"/>.</summary>
+    public readonly record struct HeaderGroup(string Text, int First, int End);
+
+    /// <summary>The groups of the visible columns, in order.</summary>
+    public HeaderGroup[] Groups { get; private set; } = [];
+
     /// <summary>The visible columns, in order.</summary>
     public SkUiDataGridColumn[] Columns { get; private set; } = [];
 
@@ -87,12 +93,31 @@ internal sealed class SkUiDataGridLayout(Action onGrown)
         _line = line;
         _frozenLine = frozenLine;
         Columns = columns;
+        Groups = FindGroups(columns);
         FrozenCount = Math.Min(frozenCount, columns.Length);
+        foreach (var group in Groups)
+            if (FrozenCount > group.First && FrozenCount < group.End)
+                FrozenCount = group.End; // one header cannot both stay and scroll
         HasStars = columns.Any(static column => column.Width.IsStar);
         _starts = new double[columns.Length + 1];
         _widths = new double[columns.Length];
         _sizedByContent = new bool[columns.Length];
         Version++;
+    }
+
+    private static HeaderGroup[] FindGroups(SkUiDataGridColumn[] columns)
+    {
+        var groups = new List<HeaderGroup>();
+        for (var column = 0; column < columns.Length; column++)
+        {
+            if (columns[column].HeaderGroup is not { } text)
+                continue;
+            if (groups.Count > 0 && groups[^1] is var last && last.End == column && last.Text == text)
+                groups[^1] = last with { End = column + 1 };
+            else
+                groups.Add(new HeaderGroup(text, column, column + 1));
+        }
+        return [.. groups];
     }
 
     /// <summary>Decides which columns are as wide as their content: star ones too where there is no width to share.</summary>
@@ -231,6 +256,24 @@ internal sealed class SkUiDataGridLayout(Action onGrown)
             return false;
         (First, End) = (first, end);
         return true;
+    }
+
+    /// <summary>The column that shows at a distance from the left side of the rows; -1: none.</summary>
+    public int ColumnAtPoint(double x)
+    {
+        if (x < 0 || x >= _viewport)
+            return -1;
+        var distance = IsRightToLeft ? _viewport - x : x;
+        if (distance >= FrozenWidth)
+            distance += Offset;
+        return distance < TotalWidth ? ColumnAt(distance) : -1;
+    }
+
+    /// <summary>Where a column is now, from the left side of the rows.</summary>
+    public double LeftOf(int column)
+    {
+        var start = StartOf(column) - (column < FrozenCount ? 0 : Offset);
+        return IsRightToLeft ? _viewport - start - WidthOf(column) : start;
     }
 
     /// <summary>The column at a distance from the leading side; the first or last one beyond them.</summary>

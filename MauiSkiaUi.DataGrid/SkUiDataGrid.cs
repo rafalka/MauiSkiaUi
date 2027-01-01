@@ -13,7 +13,9 @@ namespace MauiSkiaUi.DataGrid;
 /// </summary>
 /// <remarks>
 /// <para>
-/// It scrolls by itself, both ways: give it a height (a star row, a <see cref="VisualElement.HeightRequest"/>). An
+/// It scrolls by itself, both ways, where it has a height: in a star row, or with a <see cref="VisualElement.HeightRequest"/>. Where it may
+/// be as tall as it likes, on a page in a <see cref="SkUiScrollView"/> or with <see cref="View.VerticalOptions"/> <c>Start</c>, it is as tall
+/// as its rows; the page then scrolls them, header included, and still only the rows on screen exist. An
 /// <see cref="INotifyCollectionChanged"/> list is followed, and so are items that are <see cref="INotifyPropertyChanged"/>, both without
 /// being kept alive or keeping the grid alive. Change a followed list on the UI thread.
 /// </para>
@@ -27,13 +29,14 @@ namespace MauiSkiaUi.DataGrid;
 /// </code>
 /// </example>
 [ContentProperty(nameof(Columns))]
-public class SkUiDataGrid : SkUiContentView
+public partial class SkUiDataGrid : SkUiContentView
 {
     /// <summary>The declaring type of this class's bindable properties (see <see cref="SkUiDataGridBindable.DeclaringTypeMembers"/>).</summary>
     [DynamicallyAccessedMembers(SkUiDataGridBindable.DeclaringTypeMembers)]
     private static Type BindableDeclaringType => typeof(SkUiDataGrid);
 
     private const double DefaultRowHeight = 44;
+    private const double DefaultHeaderGroupHeight = 32;
 
     // Created on first use: an implicit style applies inside the base constructor, before the constructor body.
     private Parts? _parts;
@@ -66,12 +69,11 @@ public class SkUiDataGrid : SkUiContentView
 
     /// <summary>Bindable property for <see cref="HeaderHeight"/>.</summary>
     public static readonly BindableProperty HeaderHeightProperty = BindableProperty.Create(nameof(HeaderHeight), typeof(double), BindableDeclaringType, DefaultRowHeight,
-        validateValue: static (_, value) => SkUiDataGridBindable.IsSize(value),
-        propertyChanged: static (view, _, value) =>
-        {
-            ((SkUiDataGrid)view).Body.HeaderHost.HeightRequest = (double)value;
-            ((SkUiDataGrid)view).OnColumnsChanged();
-        });
+        validateValue: static (_, value) => SkUiDataGridBindable.IsSize(value), propertyChanged: static (view, _, _) => ((SkUiDataGrid)view).OnColumnsChanged());
+
+    /// <summary>Bindable property for <see cref="HeaderGroupHeight"/>.</summary>
+    public static readonly BindableProperty HeaderGroupHeightProperty = BindableProperty.Create(nameof(HeaderGroupHeight), typeof(double), BindableDeclaringType, DefaultHeaderGroupHeight,
+        validateValue: static (_, value) => SkUiDataGridBindable.IsSize(value), propertyChanged: static (view, _, _) => ((SkUiDataGrid)view).OnColumnsChanged());
 
     /// <summary>Bindable property for <see cref="GridStyle"/>.</summary>
     public static readonly BindableProperty GridStyleProperty = BindableProperty.Create(nameof(GridStyle), typeof(SkUiDataGridStyle), BindableDeclaringType, SkUiDataGridStyle.Default,
@@ -93,7 +95,10 @@ public class SkUiDataGrid : SkUiContentView
     /// <summary>The items, one per row.</summary>
     public IEnumerable? ItemsSource { get => (IEnumerable?)GetValue(ItemsSourceProperty); set => SetValue(ItemsSourceProperty, value); }
 
-    /// <summary>How many of the visible columns, from the leading side, stay in place while the others scroll (default 0). Keep them narrower than the grid.</summary>
+    /// <summary>
+    /// How many of the visible columns, from the leading side, stay in place while the others scroll (default 0). Keep them narrower than
+    /// the grid. When it ends within a <see cref="SkUiDataGridColumn.HeaderGroup"/>, the rest of the group stays too.
+    /// </summary>
     public int FrozenColumnCount { get => (int)GetValue(FrozenColumnCountProperty); set => SetValue(FrozenColumnCountProperty, value); }
 
     /// <summary>The height of every row in DIPs (default 44). Longer texts end in an ellipsis.</summary>
@@ -101,6 +106,9 @@ public class SkUiDataGrid : SkUiContentView
 
     /// <summary>The height of the header in DIPs (default 44).</summary>
     public double HeaderHeight { get => (double)GetValue(HeaderHeightProperty); set => SetValue(HeaderHeightProperty, value); }
+
+    /// <summary>The height of the headers over groups of columns in DIPs (default 32), above <see cref="HeaderHeight"/>; nothing while no column has a <see cref="SkUiDataGridColumn.HeaderGroup"/>.</summary>
+    public double HeaderGroupHeight { get => (double)GetValue(HeaderGroupHeightProperty); set => SetValue(HeaderGroupHeightProperty, value); }
 
     /// <summary>How the grid is drawn: fonts, colors, lines. What depends on an item is in <see cref="RowStyle"/> and <see cref="SkUiDataGridColumn.CellStyle"/>.</summary>
     public SkUiDataGridStyle GridStyle { get => (SkUiDataGridStyle)GetValue(GridStyleProperty); set => SetValue(GridStyleProperty, value); }
@@ -153,6 +161,9 @@ public class SkUiDataGrid : SkUiContentView
 
     /// <summary>Sets <see cref="HeaderHeight"/>.</summary>
     public SkUiDataGrid SetHeaderHeight(double value) { SkUiDataGridBindable.ThrowIfNotSize(value, nameof(value)); HeaderHeight = value; return this; }
+
+    /// <summary>Sets <see cref="HeaderGroupHeight"/>.</summary>
+    public SkUiDataGrid SetHeaderGroupHeight(double value) { SkUiDataGridBindable.ThrowIfNotSize(value, nameof(value)); HeaderGroupHeight = value; return this; }
 
     /// <summary>Sets <see cref="GridStyle"/>.</summary>
     public SkUiDataGrid SetGridStyle(SkUiDataGridStyle value)
@@ -262,7 +273,7 @@ public class SkUiDataGrid : SkUiContentView
                 ((SkUiDataGridColumn)sender!).ForgetContentWidth();
                 OnColumnsChanged();
                 break;
-            case nameof(SkUiDataGridColumn.Width) or nameof(SkUiDataGridColumn.MinimumWidth) or nameof(SkUiDataGridColumn.MaximumWidth)
+            case nameof(SkUiDataGridColumn.HeaderGroup) or nameof(SkUiDataGridColumn.Width) or nameof(SkUiDataGridColumn.MinimumWidth) or nameof(SkUiDataGridColumn.MaximumWidth)
                 or nameof(SkUiDataGridColumn.IsVisible) or nameof(SkUiDataGridColumn.HorizontalTextAlignment):
                 OnColumnsChanged();
                 break;
@@ -276,6 +287,7 @@ public class SkUiDataGrid : SkUiContentView
     private void OnColumnsChanged()
     {
         _columnsChanged = true;
+        Body.HeaderHost.HeightRequest = HeaderHeight + (Columns?.Any(static column => column is { IsVisible: true, HeaderGroup: not null }) == true ? HeaderGroupHeight : 0); // no columns yet in the base constructor
         ((IView)Body.Root).InvalidateMeasure();
     }
 
@@ -298,6 +310,7 @@ public class SkUiDataGrid : SkUiContentView
         Body.TakeScrollBar(size.Width);
         UpdateColumns(size.Width);
         Body.RestoreOffset();
+        RunScrollRequest();
         OnContentGrown();
     }
 
@@ -352,7 +365,7 @@ public class SkUiDataGrid : SkUiContentView
     }
 
     /// <summary>What the grid is made of.</summary>
-    private sealed class Parts
+    private sealed partial class Parts
     {
         private readonly SkUiDataGrid _grid;
         private double _width;

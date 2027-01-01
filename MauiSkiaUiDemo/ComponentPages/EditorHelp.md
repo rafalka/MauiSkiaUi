@@ -763,6 +763,14 @@ How many columns the grid has. Only those near the viewport have cells, so 60 co
 
 `SkUiDataGridColumn.CellTemplate` and `HeaderTemplate`: drawn views in place of the texts. Here the customers have their initials beside them and the header has two lines.
 
+## DataGridDemoPage.HeaderGroup
+
+`SkUiDataGridColumn.HeaderGroup`: visible columns next to each other with the same text share a header above theirs. Its text stays in view while its columns scroll by. The order number has none, so its header is as tall as both.
+
+## DataGridDemoPage.HeaderGroupHeight
+
+`SkUiDataGrid.HeaderGroupHeight`: the height of the headers over groups of columns. Turn on HeaderGroup to see it.
+
 ## ChartDemoPage.Kind
 
 How the three series are drawn: `SkUiChartSeries.Kind`. Bars stand side by side, stacked bars on each other; an area is filled down to zero. A chart can mix the kinds.
