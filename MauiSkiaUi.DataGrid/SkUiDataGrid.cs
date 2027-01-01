@@ -193,6 +193,7 @@ public partial class SkUiDataGrid : SkUiContentView
         ForgetContentWidths();
         Body.Rows.SetSource(source);
         OnColumnsChanged();
+        CheckEnd();
     }
 
     private void ForgetContentWidths()
@@ -268,6 +269,7 @@ public partial class SkUiDataGrid : SkUiContentView
         base.OnBindingContextChanged();
         foreach (var column in _attached)
             SetInheritedBindingContext(column, BindingContext);
+        ReselectEmptyView();
     }
 
     private void OnColumnPropertyChanged(object? sender, PropertyChangedEventArgs args)
@@ -333,6 +335,7 @@ public partial class SkUiDataGrid : SkUiContentView
         RunScrollRequest();
         UpdateRing(); // the viewport can be another one
         OnContentGrown();
+        LoadAtEnd();
     }
 
     /// <summary>A cell needs a wider column: it gets it when nothing scrolls, so that no column moves under a finger or in a fling.</summary>
@@ -404,11 +407,12 @@ public partial class SkUiDataGrid : SkUiContentView
             Look = new SkUiDataGridLook(grid.EffectiveColorScheme);
             Scroller = new SkUiScrollView { Orientation = ScrollOrientation.Both };
             Rows = new SkUiDataGridRows(grid, Layout, Look, Scroller) { ItemExtent = DefaultRowHeight };
-            Scroller.Content = Rows;
+            Scroller.Content = Content = new SkUiDataGridContent(Rows, Layout, Scroller);
             Header = new SkUiDataGridHeader(grid, Layout, Look, Scroller);
             HeaderHost = new SkUiDataGridRowView(grid, Header, Scroller) { HeightRequest = DefaultRowHeight };
             Root = new SkUiGrid { RowDefinitions = [new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Star)], Children = { HeaderHost, Scroller } };
             Grid.SetRow(Scroller, 1);
+            FollowLoadMore();
             Scroller.Scrolled += (_, _) =>
             {
                 if (Scroll(_width))
@@ -425,6 +429,7 @@ public partial class SkUiDataGrid : SkUiContentView
         public SkUiDataGridLook Look { get; }
         public SkUiScrollView Scroller { get; }
         public SkUiDataGridRows Rows { get; }
+        public SkUiDataGridContent Content { get; }
         public SkUiDataGridHeader Header { get; }
         public SkUiDataGridRowView HeaderHost { get; }
         public SkUiGrid Root { get; }
@@ -480,13 +485,18 @@ public partial class SkUiDataGrid : SkUiContentView
             var viewport = width - _scrollBar;
             // Before the first layout: at the leading side.
             var offset = Scroller.ViewportSize.Width > 0 || !isRightToLeft ? Scroller.ScrollX : Math.Max(0, Layout.TotalWidth - viewport);
-            return Layout.Scroll(offset, viewport, isRightToLeft);
+            var before = Layout.Viewport;
+            var needsUpdate = Layout.Scroll(offset, viewport, isRightToLeft);
+            if (Math.Abs(before - Layout.Viewport) >= SkUiDataGridLayout.Tolerance)
+                Content.OnViewportChanged();
+            return needsUpdate;
         }
 
         public void Update()
         {
             Header.Update(rebind: false);
             Rows.UpdateRows();
+            Content.UpdateLinks();
             _grid.UpdateRing();
         }
     }

@@ -52,6 +52,9 @@ internal sealed class SkUiDataGridItems(ISkUiDataGridItemsHost host)
     /// <summary>The app's items, those without a row included.</summary>
     public IEnumerable Source => _source;
 
+    /// <summary>How many items the app has, those without a row included.</summary>
+    public int SourceCount => _source.Count;
+
     /// <summary>Whether an item is one of the app's, with a row or without.</summary>
     public bool Has(object item) => _source.Contains(item);
 

@@ -91,6 +91,21 @@ With `IsExtendedSelectionEnabled="True"`, `Multiple` works as in desktop apps: a
 
 `SelectionChanging` comes before a change by the user and can cancel it; `SelectionChanged` and `SelectionChangedCommand` tell of every change. `SelectedRowColor` and `SelectedTextColor` of the `GridStyle` are the look.
 
+## Loading more
+
+With a `LoadMoreMode` the grid asks for more items at its end: `Manual` shows a "Load more" button after the last row, `Auto` asks when the last row shows (and while there are too few to fill the grid), `AutoOnUserScroll` once the user has scrolled. It sets `IsLoadMoreActive`, which shows a spinner, raises `LoadingMore` and runs the `LoadMoreCommand`. Add the items to the list of `ItemsSource` and set `IsLoadMoreActive` back to `false`.
+
+```xml
+<grid:SkUiDataGrid ItemsSource="{Binding Orders}" LoadMoreMode="Auto"
+                   LoadMoreCommand="{Binding LoadMore}" IsLoadMoreActive="{Binding IsLoading}" />
+```
+
+There is nothing more to load while the command cannot execute. `LoadMoreTemplate` replaces the button and the spinner. Sorting and filtering know only the items that are loaded: where that is not enough, let the server do both (`SortsItems="False"`). With a `Filter`, `Auto` loads on until rows that pass it fill the grid or nothing more can load.
+
+## Empty view
+
+`EmptyView` or `EmptyViewTemplate` shows in place of the rows while there are none, because there are no items or the filter hides them all. It waits while more items are loading. In XAML a text is enough: `EmptyView="No orders"`.
+
 ## Keyboard
 
 The grid is one tab stop, with the focus ring on its `CurrentCell`.

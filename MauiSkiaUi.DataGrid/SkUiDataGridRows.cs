@@ -34,15 +34,29 @@ internal sealed class SkUiDataGridRows(SkUiDataGrid grid, SkUiDataGridLayout lay
     /// <summary>The app's items, those without a row included.</summary>
     internal IEnumerable SourceItems => Items.Source;
 
+    internal int SourceCount => Items.SourceCount;
+
     /// <summary>Whether an item is one of the app's, with a row or without.</summary>
     internal bool HasItem(object item) => Items.Has(item);
 
     /// <summary>The first items, whose cells give columns as wide as their content their first width.</summary>
     internal IEnumerable<object?> FirstItems(int count) => Enumerable.Range(0, Math.Min(count, Items.Count)).Select(index => Items[index]);
 
+    /// <summary>The height of the rows that were laid out last; an offset can be told from an index when it is that of the rows there are now.</summary>
+    internal double LaidOutHeight { get; private set; } = double.NaN;
+
+    /// <summary>Whether the last row shows, or there is none.</summary>
+    internal bool IsEndShown => ItemCount == 0 || LastVisibleIndex == ItemCount - 1;
+
+    /// <summary>Asks for more items, as the row after the last one does.</summary>
+    internal void LoadMore() => RequestLoadMore();
+
+    protected override ISkUiView CreateLoadMoreView() => grid.CreateLoadMoreView();
+
     public void SetSource(IEnumerable? source)
     {
         _source = source;
+        ForgetLoadMoreUserScroll();
         (_listener ??= new CollectionListener(this)).Listen(source as INotifyCollectionChanged);
         Reset();
         grid.OnItemsChanged(removed: null, isReset: true);
@@ -192,6 +206,12 @@ internal sealed class SkUiDataGridRows(SkUiDataGrid grid, SkUiDataGridLayout lay
     {
         var size = base.MeasureContent(widthConstraint, heightConstraint);
         return new Size(Math.Max(size.Width, layout.TotalWidth), size.Height);
+    }
+
+    protected override void ArrangeContent(Size size)
+    {
+        LaidOutHeight = ItemCount * ItemExtent;
+        base.ArrangeContent(size);
     }
 
     /// <summary>Follows a collection that may outlive the grid, without keeping the grid alive.</summary>

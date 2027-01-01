@@ -773,7 +773,7 @@ How many columns the grid has. Only those near the viewport have cells, so 60 co
 
 ## DataGridDemoPage.Filter
 
-`SkUiDataGrid.Filter`: a function that says which items have a row. The list itself stays as it is.
+`SkUiDataGrid.Filter`: a function that says which items have a row. The list itself stays as it is. With "No order" the grid shows its `EmptyView`.
 
 ## DataGridDemoPage.SelectionMode
 
@@ -782,6 +782,10 @@ How many columns the grid has. Only those near the viewport have cells, so 60 co
 ## DataGridDemoPage.IsExtendedSelectionEnabled
 
 `SkUiDataGrid.IsExtendedSelectionEnabled`, with `SelectionMode` Multiple: a click selects only its row, Ctrl+click (Command on a Mac) adds one and Shift+click the rows up to it. Shift with the arrows takes rows along, Ctrl+A selects all. A finger still adds and removes.
+
+## DataGridDemoPage.LoadMoreMode
+
+`SkUiDataGrid.LoadMoreMode`: whether the grid loads more orders after the last row ("Scroll to the last row"): with a button (Manual), by itself (Auto), or by itself once you have scrolled (AutoOnUserScroll). Here each time brings 500 after a second, four times.
 
 ## DataGridDemoPage.CanResizeColumns
 

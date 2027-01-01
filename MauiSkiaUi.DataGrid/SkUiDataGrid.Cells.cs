@@ -256,7 +256,7 @@ public partial class SkUiDataGrid
         public Point RowsOrigin => new(Root.Frame.X + Scroller.Frame.X, Root.Frame.Y + Scroller.Frame.Y);
 
         /// <summary>Whether the scroller knows the rows there are now, so that an offset can be told from an index.</summary>
-        public bool IsLaidOut => Scroller.ViewportSize.Width > 0 && Math.Abs(Scroller.ContentSize.Height - RowsHeight) < SkUiDataGridLayout.Tolerance;
+        public bool IsLaidOut => Scroller.ViewportSize.Width > 0 && Math.Abs(Rows.LaidOutHeight - RowsHeight) < SkUiDataGridLayout.Tolerance;
 
         private double RowsHeight => Rows.ItemCount * _grid.RowHeight;
 
@@ -267,8 +267,9 @@ public partial class SkUiDataGrid
             if (request.Row is { } row && row < Rows.ItemCount) // items can have gone while the request waited
             {
                 var viewport = Scroller.ViewportSize.Height;
-                if (RowsHeight > viewport + SkUiDataGridLayout.Tolerance)
-                    y = Math.Clamp(OffsetFor(row * _grid.RowHeight, _grid.RowHeight, y, viewport, request.RowPosition), 0, RowsHeight - viewport);
+                var content = Scroller.ContentSize.Height; // the rows, and the one to load more
+                if (content > viewport + SkUiDataGridLayout.Tolerance)
+                    y = Math.Clamp(OffsetFor(row * _grid.RowHeight, _grid.RowHeight, y, viewport, request.RowPosition), 0, content - viewport);
                 else if (FindScrollerAround() is { } scroller)
                     around = ScrollAround(scroller, row, request);
             }

@@ -27,6 +27,9 @@ internal interface ISkUiLoadMoreOwner
     /// <summary>Attaches the load-more row the first time it shows (the list places and lays it out).</summary>
     void AdoptLoadMoreRow(SkUiView row);
 
+    /// <summary>The row's content where the list makes it itself, instead of the template or the default; it takes its own taps.</summary>
+    ISkUiView? CreateLoadMoreContent() => null;
+
     /// <summary>The row was shown, hidden or moved to the other end, or the mode or position changed: anchoring, a new layout.</summary>
     void OnLoadMoreRowChanged();
 }
@@ -78,8 +81,11 @@ internal sealed class SkUiLoadMore(ISkUiLoadMoreOwner owner, string ownerName)
     /// <summary>Whether more can load: the command can execute (without a command, when someone listens to <c>LoadingMore</c>).</summary>
     private bool CanLoadMore => Command is { } command ? command.CanExecute(Parameter) : owner.HasLoadingMoreHandlers;
 
+    /// <summary>The row's content is the list's own (<see cref="ISkUiLoadMoreOwner.CreateLoadMoreContent"/>).</summary>
+    private bool _isContentOwn;
+
     /// <summary>The row takes taps: manual mode, not loading.</summary>
-    public bool Tappable => Mode == SkUiLoadMoreMode.Manual && !IsActive;
+    public bool Tappable => Mode == SkUiLoadMoreMode.Manual && !IsActive && !_isContentOwn;
 
     public void SetMode(SkUiLoadMoreMode value)
     {
@@ -139,6 +145,9 @@ internal sealed class SkUiLoadMore(ISkUiLoadMoreOwner owner, string ownerName)
         owner.RequestLoadMoreCheck();
     }
 
+    /// <summary>The first listener of <c>LoadingMore</c> came or the last one went: without a command, the manual row shows by it.</summary>
+    public void OnHandlersChanged() => UpdateRow();
+
     /// <summary>Asks for more items now (the row's tap, or the end reached): <c>IsLoadMoreActive</c>, the event, the command.</summary>
     public void Run()
     {
@@ -192,7 +201,11 @@ internal sealed class SkUiLoadMore(ISkUiLoadMoreOwner owner, string ownerName)
             }
             var row = Row;
             if (row.Content is null)
-                row.Content = Template is { } template ? CreateFromTemplate(template) : new SkUiLoadMoreDefaultView(this);
+            {
+                var own = owner.CreateLoadMoreContent();
+                _isContentOwn = own is not null;
+                row.Content = own ?? (Template is { } template ? CreateFromTemplate(template) : new SkUiLoadMoreDefaultView(this));
+            }
             (row.Content as SkUiLoadMoreDefaultView)?.Show(manual: Mode == SkUiLoadMoreMode.Manual, IsActive);
             if (row.IsVisible != visible)
                 row.IsVisible = visible;

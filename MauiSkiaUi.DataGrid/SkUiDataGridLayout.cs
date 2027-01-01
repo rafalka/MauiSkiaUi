@@ -59,6 +59,9 @@ internal sealed class SkUiDataGridLayout(Action onGrown)
 
     public bool IsRightToLeft { get; private set; }
 
+    /// <summary>The width the rows show in.</summary>
+    public double Viewport => _viewport;
+
     /// <summary>How far the columns are scrolled from the leading side.</summary>
     public double Offset { get; private set; }
 

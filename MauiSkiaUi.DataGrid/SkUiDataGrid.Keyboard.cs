@@ -261,7 +261,11 @@ public partial class SkUiDataGrid
     }
 
     /// <summary>The rows are in another order, or others show.</summary>
-    internal void OnRowsChanged() => OnCurrentChanged();
+    internal void OnRowsChanged()
+    {
+        UpdateEmptyView();
+        OnCurrentChanged();
+    }
 
     /// <summary>The app's items changed.</summary>
     internal void OnItemsChanged(IList? removed, bool isReset)
@@ -270,6 +274,7 @@ public partial class SkUiDataGrid
             foreach (var place in Places)
                 place.OnReset(RowCount);
         DropRemovedItems(removed, isReset);
+        UpdateEmptyView();
         OnCurrentChanged();
     }
 
@@ -309,7 +314,7 @@ public partial class SkUiDataGrid
             get
             {
                 var height = Scroller.ViewportSize.Height;
-                if (RowsHeight <= height + SkUiDataGridLayout.Tolerance && FindScrollerAround() is { } scroller)
+                if (Scroller.ContentSize.Height <= height + SkUiDataGridLayout.Tolerance && FindScrollerAround() is { } scroller)
                     height = Math.Min(height, scroller.ViewportSize.Height);
                 return Math.Max(1, (int)Math.Floor(height / _grid.RowHeight + SkUiDataGridLayout.Tolerance));
             }

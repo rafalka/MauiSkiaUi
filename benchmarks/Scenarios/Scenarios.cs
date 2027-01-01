@@ -18,6 +18,10 @@ public static class Scenarios
         new MarkdownAppend(),
         new CoreChart10K(),
         new SkUiSparklines(),
+        new SkUiDataGrids(20),
+        new SkUiDataGrids(40),
+        new DataGridFling(isSideways: false),
+        new DataGridFling(isSideways: true),
         new SkUiLabels(),
         new CoreButtons(),
         new SkUiButtons(),
@@ -1414,15 +1418,21 @@ internal static class DeviceChecks
         step(count++);
         var timer = root.Dispatcher.CreateTimer();
         timer.Interval = interval;
-        timer.Tick += (_, _) => step(count++);
+        timer.Tick += OnTick;
         timer.Start();
-        return new Repeating(timer);
+        return new Repeating(timer, OnTick);
+
+        void OnTick(object? sender, EventArgs args) => step(count++);
     }
 
-    /// <summary>Stops the timer at once: a timer that ran until its next tick would keep the scenario's root alive past its iteration.</summary>
-    private sealed class Repeating(IDispatcherTimer timer) : IDisposable
+    /// <summary>Stops the timer and lets go of the step at once: until its next tick, a stopped timer on iOS would keep the scenario's root alive past its iteration.</summary>
+    private sealed class Repeating(IDispatcherTimer timer, EventHandler tick) : IDisposable
     {
-        public void Dispose() => timer.Stop();
+        public void Dispose()
+        {
+            timer.Stop();
+            timer.Tick -= tick;
+        }
     }
 }
 

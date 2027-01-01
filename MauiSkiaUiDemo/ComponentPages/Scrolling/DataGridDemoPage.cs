@@ -5,7 +5,7 @@ using MauiSkiaUi.DataGrid;
 
 namespace MauiSkiaUiDemo;
 
-/// <summary><see cref="SkUiDataGrid"/>: 10,000 orders in up to 60 columns, frozen columns, headers over groups of columns, lines, styles from the data, templates, sorting, filters, columns resized by dragging, taps on cells, scrolling to one, rows selected by taps and keys, columns changed while shown, a grid as tall as its rows on a page, right to left.</summary>
+/// <summary><see cref="SkUiDataGrid"/>: 10,000 orders in up to 60 columns, frozen columns, headers over groups of columns, lines, styles from the data, templates, sorting, filters, columns resized by dragging, taps on cells, scrolling to one, rows selected by taps and keys, more orders loaded at the end, an empty view, columns changed while shown, a grid as tall as its rows on a page, right to left.</summary>
 public sealed class DataGridDemoPage : ComponentDemoPage
 {
     private const int RowCount = 10_000;
@@ -22,12 +22,17 @@ public sealed class DataGridDemoPage : ComponentDemoPage
     private const string AllOrders = "All";
     private const string FabrikamOrders = "Fabrikam";
     private const string HighTotals = "Totals of 900 and more";
+    private const string NoOrders = "No order";
+    private const int LoadedCount = 500; // at a time
+    private const int MaximumCount = RowCount + 4 * LoadedCount;
+    private static readonly TimeSpan LoadTime = TimeSpan.FromSeconds(1);
     private static readonly SkUiDataGridCellStyle HighTotalStyle = new() { BackgroundColor = Color.FromArgb("#FFE3E0"), TextColor = Color.FromArgb("#B3261E"), FontAttributes = FontAttributes.Bold };
     private static readonly SkUiDataGridCellStyle FabrikamStyle = new() { BackgroundColor = Color.FromArgb("#E3F1FF") };
     private static readonly string[] Customers = ["Alpine Outfitters", "Blue Harbor", "City Bikes", "Delta Foods", "Evergreen Garden", "Fabrikam"];
 
     private readonly SkUiDataGrid _grid;
     private readonly ObservableCollection<Order> _orders = new(CreateOrders(RowCount));
+    private readonly Command _loadMore;
     private string _widths = Fixed;
     private bool _hasDataStyles;
     private bool _hasTemplates;
@@ -42,6 +47,8 @@ public sealed class DataGridDemoPage : ComponentDemoPage
         _grid.ItemsSource = _orders;
         ShowColumns("20");
         _grid.FrozenColumnCount = 1;
+        _grid.EmptyView = new SkUiLabel { Text = "No orders match the filter.", TextColor = Ink, HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center };
+        _grid.LoadMoreCommand = _loadMore = new Command(() => _ = LoadMoreAsync(), () => _orders.Count < MaximumCount);
 
         Choice(nameof(SkUiDataGrid.Columns), ["4", "20", "60"], "20", ShowColumns, () => _grid.Columns.Count.ToString());
         Choice(ColumnWidths, [Fixed, Auto, Star], Fixed, value => { _widths = value; ShowColumns(_grid.Columns.Count.ToString()); }, () => _widths);
@@ -52,15 +59,17 @@ public sealed class DataGridDemoPage : ComponentDemoPage
         Toggle(Templates, false, value => { _hasTemplates = value; ApplyTemplates(); }, () => _hasTemplates);
         Toggle(nameof(SkUiDataGridColumn.HeaderGroup), false, value => { _hasGroups = value; ApplyGroups(); }, () => _hasGroups);
         Choice(nameof(SkUiDataGrid.SortMode), Enum.GetValues<SkUiDataGridSortMode>(), SkUiDataGridSortMode.Single, value => _grid.SortMode = value, () => _grid.SortMode);
-        Choice(nameof(SkUiDataGrid.Filter), [AllOrders, FabrikamOrders, HighTotals], AllOrders, ApplyFilter, () => _filter);
+        Choice(nameof(SkUiDataGrid.Filter), [AllOrders, FabrikamOrders, HighTotals, NoOrders], AllOrders, ApplyFilter, () => _filter);
         Choice(nameof(SkUiDataGrid.SelectionMode), Enum.GetValues<SkUiSelectionMode>(), SkUiSelectionMode.None, value => _grid.SelectionMode = value, () => _grid.SelectionMode);
         Toggle(nameof(SkUiDataGrid.IsExtendedSelectionEnabled), false, value => _grid.IsExtendedSelectionEnabled = value, () => _grid.IsExtendedSelectionEnabled);
+        Choice(nameof(SkUiDataGrid.LoadMoreMode), Enum.GetValues<SkUiLoadMoreMode>(), SkUiLoadMoreMode.None, value => _grid.LoadMoreMode = value, () => _grid.LoadMoreMode);
         Toggle(nameof(SkUiDataGrid.CanResizeColumns), false, value => _grid.CanResizeColumns = value, () => _grid.CanResizeColumns);
         Number(nameof(SkUiDataGrid.FrozenColumnCount), 0, 3, 1, value => _grid.FrozenColumnCount = (int)value, () => _grid.FrozenColumnCount, whole: true);
         Number(nameof(SkUiDataGrid.RowHeight), 24, 80, DefaultHeight, value => _grid.RowHeight = value, () => _grid.RowHeight);
         Number(nameof(SkUiDataGrid.HeaderHeight), 24, 80, DefaultHeight, value => _grid.HeaderHeight = value, () => _grid.HeaderHeight);
         Number(nameof(SkUiDataGrid.HeaderGroupHeight), 20, 60, 32, value => _grid.HeaderGroupHeight = value, () => _grid.HeaderGroupHeight);
         ActionButton("Scroll to order 5,000, last column", ScrollToTarget);
+        ActionButton("Scroll to the last row", () => _ = _grid.RowCount == 0 ? Task.CompletedTask : _grid.ScrollToAsync(_grid.RowCount - 1));
         ActionButton("Back to the first cell", () => _ = _grid.ScrollToAsync(0, _grid.Columns[_grid.FrozenColumnCount]));
         ActionButton("Select all", _grid.SelectAll);
         ActionButton("Clear the selection", _grid.ClearSelection);
@@ -189,6 +198,7 @@ public sealed class DataGridDemoPage : ComponentDemoPage
         {
             FabrikamOrders => static item => ((Order)item).Customer == "Fabrikam",
             HighTotals => static item => ((Order)item).Total >= HighTotal,
+            NoOrders => static _ => false,
             _ => null
         };
         Feedback($"{_grid.RowCount:N0} of {_orders.Count:N0} orders");
@@ -211,6 +221,17 @@ public sealed class DataGridDemoPage : ComponentDemoPage
         Feedback(row < 0 ? $"Order {order.Number} is filtered out" : $"Order {order.Number} came in as row {row + 1:N0}");
         if (row >= 0)
             _ = _grid.ScrollToAsync(row);
+    }
+
+    /// <summary>As from a server, which has no more after a few times.</summary>
+    private async Task LoadMoreAsync()
+    {
+        await Task.Delay(LoadTime);
+        for (var index = 0; index < LoadedCount; index++)
+            _orders.Add(new Order(_orders.Count + 1));
+        _grid.IsLoadMoreActive = false;
+        _loadMore.ChangeCanExecute();
+        Feedback($"{_orders.Count:N0} orders{(_orders.Count < MaximumCount ? "" : ", no more to load")}");
     }
 
     private void ChangeTotals()

@@ -52,7 +52,7 @@ public static class LeakScenarios
         new("ScrollFling", Scrolling, "Vertical list with a nested carousel: drags, flings, an animated scroll; closed mid-fling.", () => new ScrollRun()),
         new("ScrollEffectsAttached", Scrolling, "A list with scroll-linked effects on both layers: a collapsing header outside it (x:Reference style), a parallax picture, a fading title, a sticky header and footer and a floating button hidden by scroll-direction reveals (one shared), Core nodes following a SkUi* list; dragged, flung both ways, a reveal shown and hidden; closed mid-fling.", () => new ScrollEffectsRun()),
         new("VirtualListScrolled", Scrolling, "SkUiVirtualScrollView bound to a long-lived collection (items of different heights, recycled template views): dragged, flung, scrolled to an index, items inserted and removed and the item template replaced while shown; closed mid-fling.", () => new VirtualListRun()),
-        new("DataGridScrolled", Scrolling, "SkUiDataGrid over a long-lived collection, a column with a long-lived binding, two frozen columns, cells and a header from templates (buttons with a long-lived command), row and cell styles, headers over groups of columns, a long-lived command for cell taps and for the selection, a long-lived list of selected items and a long-lived color scheme, sorted, filtered and with columns that can be resized: a cell tapped, dragged and flung both ways so rows, cells and their views recycle, items inserted and removed, columns added, hidden and removed, the style, the groups and a template changed while shown, scrolled to a cell; rows selected by a tap and by keys, with the focus ring shown; closed mid-fling.", () => new DataGridRun()),
+        new("DataGridScrolled", Scrolling, "SkUiDataGrid over a long-lived collection, a column with a long-lived binding, two frozen columns, cells and a header from templates (buttons with a long-lived command), row and cell styles, headers over groups of columns, a long-lived command for cell taps and for the selection, a long-lived list of selected items and a long-lived color scheme, sorted, filtered and with columns that can be resized: a cell tapped, dragged and flung both ways so rows, cells and their views recycle, items inserted and removed, columns added, hidden and removed, the style, the groups and a template changed while shown, scrolled to a cell; rows selected by a tap and by keys, with the focus ring shown; more loaded by a long-lived command with the grid's own button and with a view from a template, and filtered empty and back, with an empty view from a template and one that is set; closed mid-fling.", () => new DataGridRun()),
         new("VirtualHorizontalListScrolled", Scrolling, "SkUiVirtualScrollView laid out horizontally over a long-lived collection, with widths from QueryItemSize and a prefetch distance in DIPs: dragged and flung sideways, scrolled to an index, items inserted and removed, switched to vertical and back while shown; closed mid-fling.", () => new VirtualHorizontalListRun()),
         new("CollectionViewUsed", Scrolling, "SkUiCollectionView bound to a long-lived collection, with long-lived selection, item-tap and refresh commands, a sticky header and an empty view: items tapped to select and deselect, flung, scrolled to an item, pulled to refresh, the selected item removed, the collection emptied and refilled; closed mid-fling.", () => new CollectionViewRun()),
         new("CollectionViewReordered", Scrolling, "SkUiCollectionView over a long-lived collection with CanReorderItems, as a list and as a grid of two columns: items held and dragged to new places (rows and cells moving aside, the lifted copy scaled and shadowed), the selected item moved, an item held near the list's end so it scrolls, a drag cancelled by a change of the collection, an item moved by a screen-reader action; closed with an item lifted.", () => new CollectionViewReorderRun()),
@@ -2514,6 +2514,9 @@ public static class LeakScenarios
             _grid.SetSelectionMode(SkUiSelectionMode.Multiple).SetIsExtendedSelectionEnabled(true).SetSelectedItems(Selected).SetSelectionChangedCommand(LeakCommands.Shared);
             _grid.SelectionChanging += static (_, _) => { };
             _grid.CurrentCellChanged += static (_, _) => { };
+            _grid.SetLoadMoreMode(SkUiLoadMoreMode.Manual).SetLoadMoreCommand(LeakCommands.Shared)
+                .SetEmptyViewTemplate(new DataTemplate(() => context.Track(Text("Empty"), "created empty view")));
+            _grid.LoadingMore += static (_, _) => { };
             _grid.Sorting += static (_, _) => { };
             _grid.SortChanged += static (_, _) => { };
             _grid.CellLongPressed += static (_, _) => { };
@@ -2555,6 +2558,21 @@ public static class LeakScenarios
             Selected.Add(LeakItems.Shared[1]);
             _ = _grid.ScrollToAsync(100, _grid.Columns[15]); // waits for the layout of these changes
             Scheme.DefaultForeground = Scheme.DefaultForeground == Colors.Navy ? Colors.Black : Colors.Navy;
+            await context.SettleAsync();
+            _ = _grid.ScrollToAsync(_grid.RowCount - 1, rowPosition: ScrollToPosition.Start, animated: false); // the button shows
+            await context.SettleAsync();
+            _grid.IsLoadMoreActive = true; // a spinner
+            await context.WaitAsync(50);
+            LeakItems.Shared.Add("Loaded");
+            _grid.IsLoadMoreActive = false;
+            _grid.LoadMoreTemplate = new DataTemplate(() => context.Track(Text("More"), "load-more view"));
+            var filter = _grid.Filter;
+            _grid.Filter = static _ => false;
+            await context.SettleAsync();
+            _grid.EmptyView = context.Track(Text("Nothing"), "empty view");
+            await context.SettleAsync();
+            _grid.EmptyView = null; // tracked: nothing keeps it
+            _grid.Filter = filter;
             await context.SettleAsync();
             await context.DragAsync(_grid, -200, -300, durationMs: 60); // closes mid-fling
         }

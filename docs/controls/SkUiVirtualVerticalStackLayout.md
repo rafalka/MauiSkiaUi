@@ -202,6 +202,8 @@ The subclass answers per item index, and reports the items:
 | `ResetItems(count, hasMoreItems)` | protected | The items were replaced (also the first time): every view released, sizes forgotten |
 | `InsertItems`, `RemoveItems`, `ReplaceItems`, `MoveItems` | protected | Incremental changes: only the items they touch are realized or released; what shows stays in place |
 | `HasMoreItems` | protected | An endless list: while `true`, the layout asks `CreateItemView` for item `ItemCount` near the end (`null` ends it); set it again when more may follow |
+| `CreateLoadMoreView()` | virtual (`null`) | The view of the load-more row, for a list that lays it out itself (since 1.24); it takes its own taps. `null`: `LoadMoreTemplate`, or the button and spinner |
+| `RequestLoadMore()` | protected | Asks for more items now, as a tap on the load-more row (since 1.24) |
 | `TakeRecycledView(key)`, `ClearRecycledViews()` | protected | A recycled view for a new item of an endless list; drop the pool when keys stop creating the same views |
 
 ```csharp
