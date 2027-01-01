@@ -33,6 +33,7 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 
 ### Other
 
+- **Scrolling that brings in a lot at once is smoother on Android:** the UI thread hears of a scroll position before its frame is drawn, not after, so its work for it (new rows or cells) no longer runs ahead of showing that frame. A data grid of 40 columns flung sideways shows 52 frames per second instead of 45 on a Galaxy S9 and 48 instead of 41 on a low-end tablet; lists whose work fits beside the drawing stay as they were.
 - **Smoother virtualized lists on Android:** a surface draws one frame per display refresh while a fling or an animated scroll runs. Before, the changes the app made meanwhile (a list bringing in rows) got a second frame in the same refresh, and only one of the two was shown. On a Galaxy S9 a fling of a virtual list shows 58 frames per second instead of 51, one of a virtual stack layout 46 instead of 27, with about half and a third less allocated. While something on a surface moves, a spinner too, a change is drawn with the next refresh.
 
 ## 1.23.0

@@ -312,6 +312,24 @@ The DIPs are for a view moving at half the scroll speed; one that moves with the
 - **Allocations** grow by a constant 70 to 80 KB per scenario (under 2 %) in scenarios that set none of the new options.
 - The pointer path has no headless scenario; press scale frame times are on the [verification backlog](Roadmap.md#verification-backlog).
 
+### Android: scroll reports before the drawing (1 January 2027)
+
+A frame's reports are posted before it is drawn instead of after ([RenderingPipeline.md](RenderingPipeline.md#animation-tiers)). Old, new, new, old on a Galaxy S9 (Android 10, flight mode) and a T865 tablet (Android 16), both 60 Hz; net10, Release; one warm-up and three measured runs per launch, medians of six. Frames shown per second, as below.
+
+| Scenario | S9 | T865 |
+| --- | --- | --- |
+| `skui-datagrid-fling-sideways` | 44.5 → 52.0 | 40.5 → 48.3 |
+| `skui-datagrid-fling` | 56.1 → 57.0 | 43.5 → 45.7 |
+| `virtual-stack-fling` | 51.6 → 52.3 | 39.5 → 38.5 |
+| `collection-fling` | 58.4 → 58.2 | 49.3 → 49.4 |
+| `virtual-fling` | 57.3 → 57.3 | 49.8 → 49.2 |
+| `scroll-fling` | 59.0 → 58.6 | 50.2 → 49.5 |
+
+- **Only the sideways grid is a clear gain;** the others are within their runs' spread (2 to 6 frames per second).
+- **`motionFps` does not show any of this:** the same number of frames is composited, fewer of them are lost on the way to the screen.
+- **`motionMaxRenderMs` of the grid's fling down rose** (10 → 42 ms on the S9, 19 → 61 on the T865): one slow frame per run, now that the UI thread works, and allocates, while the render thread draws. Not looked into further.
+- **Compare launches of the same age:** the tablet guarantees a new app a processor speed for about 36 s. When that ends, the same sideways fling falls from 39 to 33 frames per second.
+
 ### Android: one composite per refresh (1 January 2027)
 
 `SkUiFramePacer` ([RenderingPipeline.md](RenderingPipeline.md#threads-per-surface)) against the 1.23.0 state (`37c871ea`): net10, Release, `-n 4`, two rounds per side, alternating; Galaxy S9 (Android 10) and a T865 tablet (Android 16), both 60 Hz. The numbers are the second run, with the final code; the first, before the pacer got its lock and on the tablet's older firmware, showed the same gains. "Shown" is frames per second from SurfaceFlinger's present times inside the motion, which `motionFps` (composites) does not tell.

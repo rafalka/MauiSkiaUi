@@ -473,7 +473,10 @@ internal sealed class SkUiCompositor : IDisposable
             ApplyPending();
 #endif
             _now = now;
-            var reports = TickAnimations(now);
+            // Before drawing: what the UI thread does with a scroll report (a list brings in rows) runs beside the drawing, not after
+            // it, where on Android it would stand in the way of showing the frame (the UI thread puts a texture view's frames on screen).
+            if (TickAnimations(now) is { } reports)
+                _postToUi(reports.Deliver);
 #if SKUI_DIAGNOSTICS
             trace?.Animated();
 #endif
@@ -511,13 +514,13 @@ internal sealed class SkUiCompositor : IDisposable
             _continuous = _spinning || _animations.Count > 0 || _rasterizePending;
             if (_endedReveals.Count > 0)
             {
-                reports ??= RentReports();
+                // Known only now: a reveal's move is evaluated while it is drawn.
+                var ended = RentReports();
                 foreach (var reveal in _endedReveals)
-                    reports.AddMoveEnded(reveal);
+                    ended.AddMoveEnded(reveal);
                 _endedReveals.Clear();
+                _postToUi(ended.Deliver);
             }
-            if (reports is not null)
-                _postToUi(reports.Deliver);
             return NeedsFrame;
         }
     }
