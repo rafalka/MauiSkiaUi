@@ -26,10 +26,10 @@ public partial class SkUiCollectionView : ISkUiKeyHandler, ISkUiItemFocusTarget
     private bool _hadFocus;
 
     /// <summary>A list takes keyboard focus while it is interactive: items take taps, or groups expand and collapse.</summary>
-    internal override bool TakesKeyboardFocus => WantsItemTaps || HeaderStops;
+    protected internal override bool TakesKeyboardFocus => WantsItemTaps || HeaderStops;
 
     /// <summary>The ring is drawn on the current item's container (on the list itself only while it has nothing to stop on).</summary>
-    internal override bool ShowsFocusRing => false;
+    protected internal override bool ShowsFocusRing => false;
 
     /// <summary>Whether group headers are stops of the arrow keys (they expand and collapse their group).</summary>
     private bool HeaderStops => AllowGroupExpandCollapse && Model.HasGroupHeaders;
@@ -43,7 +43,8 @@ public partial class SkUiCollectionView : ISkUiKeyHandler, ISkUiItemFocusTarget
     /// <summary>The container drawing the focus ring, or <c>null</c> (tests).</summary>
     internal SkUiView? FocusRingHost => _ringHost;
 
-    private protected override void OnKeyboardFocusChanged(bool focused, bool ringVisible)
+    /// <summary>Draws the ring on the current item instead of the list.</summary>
+    protected override void OnKeyboardFocusChanged(bool focused, bool ringVisible)
     {
         var arriving = focused && !_hadFocus;
         _hadFocus = focused;

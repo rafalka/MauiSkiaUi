@@ -13,6 +13,11 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 
 ## Unreleased
 
+### New features
+
+- **Keys for controls of your own:** `KeyDown` on every view and Core node tells a hardware key while it, or one inside it, has keyboard focus, and `Handled` keeps the key from the control and everything around it.
+  - A control of your own takes keyboard focus by overriding `TakesKeyboardFocus` and handles keys in `OnKeyDown`; `OnKeyboardFocusChanged`, `ShowsFocusRing`, `RevalidateFocus()` and `IsRightToLeft` are there for it too. All of them were internal before. A control of yours with a member of the same name gets a compiler warning (CS0108 or CS0114): rename it, or override.
+
 ## 1.23.0
 
 ### New features

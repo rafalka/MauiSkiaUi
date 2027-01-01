@@ -1288,14 +1288,14 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement,
 
     /// <inheritdoc />
     /// <remarks>Also a label whose text has a link drawn: each link is a Tab stop (<see cref="ISkUiPartFocus"/>).</remarks>
-    internal override bool TakesKeyboardFocus => base.TakesKeyboardFocus || (ReportsLinks && HasLinks && LinkFocus.HasLinkStops());
+    protected internal override bool TakesKeyboardFocus => base.TakesKeyboardFocus || (ReportsLinks && HasLinks && LinkFocus.HasLinkStops());
 
     /// <inheritdoc />
     /// <remarks>Not while a link has focus: its own ring is drawn around it.</remarks>
-    internal override bool ShowsFocusRing => _linkFocus is not { FocusedId: not 0 };
+    protected internal override bool ShowsFocusRing => _linkFocus is not { FocusedId: not 0 };
 
     /// <inheritdoc />
-    private protected override void OnKeyboardFocusChanged(bool focused, bool ringVisible)
+    protected override void OnKeyboardFocusChanged(bool focused, bool ringVisible)
     {
         base.OnKeyboardFocusChanged(focused, ringVisible);
         if (ReportsLinks && (focused || _linkFocus is not null))

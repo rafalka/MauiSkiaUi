@@ -678,7 +678,7 @@ public class SkUiIndicatorView : SkUiView, ISkUiKeyHandler, ISkUiPadded
     }
 
     /// <inheritdoc />
-    internal override bool TakesKeyboardFocus => true;
+    protected internal override bool TakesKeyboardFocus => true;
 
     /// <summary>Counts the items of <see cref="ItemsSource"/> into <see cref="Count"/>, listening to its changes without the source keeping the view alive.</summary>
     /// <remarks>While a carousel is linked, it sets the count; the source is counted again when it unlinks.</remarks>

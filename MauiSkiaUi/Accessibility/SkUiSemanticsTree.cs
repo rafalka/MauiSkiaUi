@@ -38,6 +38,9 @@ internal interface ISkUiAccessibleNode : ISkUiRenderable
 
     /// <summary>Applies a focus change from the surface's focus manager: the focused state and whether the ring shows.</summary>
     void SetKeyboardFocus(bool focused, bool ringVisible);
+
+    /// <summary>A key went down while the node or one inside it had keyboard focus: the app's handlers.</summary>
+    void RaiseKeyDown(SkUiKeyEventArgs args);
 }
 
 /// <summary>

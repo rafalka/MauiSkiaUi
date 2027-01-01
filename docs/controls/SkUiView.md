@@ -68,6 +68,8 @@ node.Tapped += (_, _) => { /* opt-in tap */ };
 | `Tag` / `SetTag` | Any object the app keeps with the view (an id, a model). Plain CLR property, not bindable; SkiaUi never reads it |
 | `Focus()` / `Unfocus()` / `IsFocused` / `Focused` / `Unfocused` | MAUI's keyboard focus, on drawn views too (see below) |
 | `IsTabStop` / `TabIndex` | Tab order within the surface (SkiaUi's own: MAUI 10 has none) |
+| `KeyDown` / `OnKeyDown` | A hardware key while the view or one inside it has keyboard focus (see [Keys](#keys-and-controls-of-your-own)) |
+| `TakesKeyboardFocus` / `RevalidateFocus()` / `OnKeyboardFocusChanged` / `ShowsFocusRing` / `IsRightToLeft` | Keyboard focus of own controls (protected, see the same section) |
 | `SetSemanticFocus()` | Moves the screen reader to the view (MAUI's `SetSemanticFocus` needs a native view) |
 | `ToolTipProperties.Text` | MAUI's tooltip: the surface shows it while a mouse or trackpad pointer rests on the view, on Mac Catalyst, iPad with a pointer and Windows (none on phones, as MAUI); a view without one shows its nearest drawn ancestor's ([EventMechanism.md](../design/EventMechanism.md#tooltips)) |
 | `IsAccessibilityEnabled` | `false`: the subtree is hidden from screen readers and keyboard focus (on a surface root: no platform bridge). App-wide: `SkUiAccessibility.IsEnabled` |
@@ -186,9 +188,53 @@ Drawn views are read by TalkBack, VoiceOver and Narrator, take keyboard focus, a
 - **Keyboard focus.** MAUI's `Focus()`, `Unfocus()`, `IsFocused`, `Focused` / `Unfocused` and the `Focused` / `Unfocused` visual states work on drawn views. Interactive views take focus (buttons, image buttons, toggles, sliders, views with a tap handler) while visible and enabled; `Focus()` on a label returns `false`; on a surface root that is not focusable itself (a layout) it focuses the first focusable view. Tab / Shift+Tab move by `TabIndex`, then tree order (`IsTabStop="False"` leaves a view out) and on to native controls at either end; Space / Enter activate the focused view, arrows adjust a slider, move inside a radio group (one tab stop, [SkUiRadioButton.md](SkUiRadioButton.md)) or scroll, Page Up / Down and Home / End scroll. The look draws a focus ring around the focused view while the keyboard is in use (`SkUiLook.DrawFocusRing`, [ControlLook.md](../design/ControlLook.md#focus-ring)); a pointer press hides it. Focusing a view scrolls it into view.
 - **Text size.** Labels, buttons, radio button text, spans, HTML text and font images follow the system text size (Android font scale, iOS / Mac Catalyst Dynamic Type, Windows text scaling) unless `FontAutoScalingEnabled="False"`, as in MAUI. `SkUiLook.FontScale` is an app-wide prescale of all drawn text (also with auto scaling off): the drawn size is font size × `FontScale` × the system scale (for text that auto scales).
 - **Switching it off:** `IsAccessibilityEnabled="False"` hides a view's subtree from screen readers and keyboard focus; on a surface root, the surface is read as one native view (its own `SemanticProperties` apply to it, as to any MAUI view). For decorative or self-described surfaces (charts, game canvases). `SkUiAccessibility.IsEnabled = false` does it app-wide (kiosks, games). Unused, accessibility costs next to nothing; text scaling stays either way.
-- **Own controls** describe themselves by overriding `OnPopulateSemantics(SkUiSemanticsInfo)` (role, text, value, check state, range, actions; call the base first) and `OnSemanticsAction` / `OnSemanticsSetValue`; `info.AddCustomAction("Pin")` offers a named action and returns the index `OnSemanticsCustomAction` gets. Call `InvalidateSemantics()` when something they read changes without a redraw. Their keyboard focus follows their tap handler.
+- **Own controls** describe themselves by overriding `OnPopulateSemantics(SkUiSemanticsInfo)` (role, text, value, check state, range, actions; call the base first) and `OnSemanticsAction` / `OnSemanticsSetValue`; `info.AddCustomAction("Pin")` offers a named action and returns the index `OnSemanticsCustomAction` gets. Call `InvalidateSemantics()` when something they read changes without a redraw. They take keyboard focus when they have a tap handler, or as they say themselves ([below](#keys-and-controls-of-your-own)).
 - **Reaching a surface with Tab** follows each platform's rule for buttons: always on Windows and Android; on Mac Catalyst only with System Settings › Keyboard › Keyboard navigation on (otherwise macOS tabs between text fields only), on iPad with a hardware keyboard. A click focuses the drawn control on Windows only (as WinUI); on Apple and Android pointer input does not move keyboard focus. Once a drawn control has focus (`Focus()`), Tab, Space / Enter and arrows work everywhere.
 - Not yet: links inside HTML / span text as separate elements.
+
+### Keys and controls of your own
+
+`KeyDown` is raised on the focused view, then on each view around it, until a handler sets `args.Handled`. At each view the app's handlers come first, then what the control itself does with the key. What nobody used does what it always did: Tab moves the focus, Space and Enter activate, arrows and Page Up / Down scroll. So a page can have shortcuts on its root, and an app can take a key from a control:
+
+```csharp
+page.KeyDown += (_, args) =>
+{
+    if (args is { Key: SkUiKey.Character, Character: 's' or 'S' } && (args.Modifiers & (SkUiKeyModifiers.Control | SkUiKeyModifiers.Command)) != 0)
+    {
+        Save();
+        args.Handled = true;
+    }
+};
+```
+
+A control of your own takes focus with one override, and handles keys in `OnKeyDown`. It is the same on a Core node (`SkUiCoreNode`):
+
+```csharp
+public sealed class Board : SkUiView
+{
+    protected override bool TakesKeyboardFocus => true;
+
+    protected override void OnKeyDown(SkUiKeyEventArgs args)
+    {
+        base.OnKeyDown(args); // raises KeyDown: an app's handler may take the key
+        if (args.Handled || args.Key is not (SkUiKey.Left or SkUiKey.Right))
+            return;
+        args.Handled = Move(forward: args.Key == SkUiKey.Right != IsRightToLeft); // false at the end: the key goes on
+        InvalidatePaint();
+    }
+}
+```
+
+- **Focus:** the control is a tab stop while it is visible and enabled. When `TakesKeyboardFocus` changes, call `RevalidateFocus()`. Tap to focus is yours: call `Focus()` in `OnTapped` (on Windows a press does it already).
+- **Ring:** the look draws it around the control. To show the focus yourself, return `false` from `ShowsFocusRing` and draw from `OnKeyboardFocusChanged(focused, ringVisible)`.
+- **Enter and Space** tap a control that has a tap handler, in its middle, unless `OnKeyDown` takes them.
+- **A handler that moves the focus** has used the key, also without `Handled`.
+- **Without a focused view** the surface's root gets the keys, when the platform sends them to the surface at all: usually it does not. A page behind an open modal sheet gets none.
+- **Text fields:** typing raises nothing (characters, Space, Enter: use `TextChanged` and `Completed`). Arrows, Backspace, Escape, Tab and shortcuts with Control or Command do.
+- **Characters:** compare letters ignoring case. Windows reports letters and digits only, in upper case; with Control or Command, letters come in lower case on every platform.
+- **Not reported:** keys going up, function keys, keys while a native view has the focus, and all keys where accessibility is switched off (`SkUiAccessibility.IsEnabled`; a focused text field's still are). Apple platforms report a held key once.
+
+The demo's page "keys for own controls" has such a control on each layer.
 
 ## Related
 

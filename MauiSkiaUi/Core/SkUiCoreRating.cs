@@ -212,5 +212,5 @@ public class SkUiCoreRating : SkUiCoreNode, ISkUiKeyHandler
     }
 
     /// <inheritdoc />
-    internal override bool TakesKeyboardFocus => !_isReadOnly;
+    protected internal override bool TakesKeyboardFocus => !_isReadOnly;
 }

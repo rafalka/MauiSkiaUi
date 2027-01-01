@@ -578,8 +578,8 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
 
     internal SkUiView? SkiaParent => Parent as SkUiView;
 
-    /// <summary>Effective (inherited or explicit) right-to-left flow direction.</summary>
-    internal bool IsRightToLeft =>
+    /// <summary>Whether the view is laid out right to left (its own <c>FlowDirection</c>, or the one it inherits): Left is forward then.</summary>
+    protected internal bool IsRightToLeft =>
         // A mask test, not HasFlag: HasFlag boxes the enum where the JIT does not optimize it (Debug), on a per-frame path.
         (((IVisualElementController)this).EffectiveFlowDirection & EffectiveFlowDirection.RightToLeft) != 0;
 

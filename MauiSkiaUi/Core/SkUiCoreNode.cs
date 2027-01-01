@@ -203,8 +203,8 @@ public partial class SkUiCoreNode : ISkUiCoreNode, INotifyPropertyChanged, ISkUi
         return this;
     }
 
-    /// <summary>Effective right-to-left layout direction (own, inherited, or from the host).</summary>
-    internal bool IsRightToLeft => InheritedDirection() == SkUiTextDirection.RightToLeft;
+    /// <summary>Whether the node is laid out right to left (its own <c>FlowDirection</c>, or the one it inherits): Left is forward then.</summary>
+    protected internal bool IsRightToLeft => InheritedDirection() == SkUiTextDirection.RightToLeft;
 
     /// <summary>Effective direction: explicit LTR / RTL on this node or an ancestor (or the host), else <c>Auto</c>.</summary>
     internal SkUiTextDirection InheritedDirection()

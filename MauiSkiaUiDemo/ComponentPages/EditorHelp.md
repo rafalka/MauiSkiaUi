@@ -957,6 +957,18 @@ Whether `SkUiCoreTabView.HeaderFactory` makes a header node of the app's for eve
 from the tab's `CurrentTextColor` through `PropertyChanged`. Off: the look draws the headers. Turning it on again calls the
 factory again for each tab.
 
+## KeyboardDemoPage.TakesKeyboardFocus
+
+Both boards are controls of the demo's own, one on each layer. They override `TakesKeyboardFocus`, so Tab stops at them, and `OnKeyDown`: the arrows, Home and End move the marked cell and Space or Enter sets a dot. Off: they lose the focus and are no stops any more. At an edge they leave the key, which the layout around them gets; R there puts both back.
+
+## KeyboardDemoPage.Handled
+
+`SkUiKeyEventArgs.Handled`: the app's `KeyDown` handler comes before what a control does with a key. Here it takes the down arrow from the first board.
+
+## KeyboardDemoPage.Right to left
+
+Turns the boards: the left arrow then moves forward (`IsRightToLeft`).
+
 ## BadgesDemoPage.Count
 
 The inbox buttons' count on both layers (`SkUiBadge.Text` and `SkUiCoreBadge.Text`), shown as text: `0` removes the badge

@@ -247,6 +247,10 @@ Released 1 January 2027.
 
 Checked: charts on an iOS simulator, an Android emulator (also with TalkBack), physical devices, Windows and Mac Catalyst (drags; the rest there drawn in software); radio buttons and expanders on a Galaxy S9 and a Galaxy S25 with TalkBack and an iPad with VoiceOver; choosing from and closing a picker's popup on the S9 with TalkBack; VoiceOver's outline of a link on several lines on an iPad. What is still open for charts, popups, screen readers and the leftovers is on the [verification backlog](#verification-backlog), under 1.23.
 
+### 1.24.0 (in development)
+
+- **Keys for own controls:** `KeyDown` on both layers, and the hooks a control of an app's own needs to take keyboard focus ([SkUiView.md](../controls/SkUiView.md#keys-and-controls-of-your-own)).
+
 ## Backlog (1.x)
 
 Taken up when a real app needs it, roughly in this order within each area. Items name the control or mechanism; their designs are in the linked docs.

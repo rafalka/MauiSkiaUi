@@ -635,10 +635,10 @@ public abstract class SkUiCoreInputView : SkUiCoreNode, ISkUiFontElement, ISkUiF
     internal override bool OnSemanticsPartAction(int part, SkUiSemanticsActions action) => Model.PerformSemanticsPartAction(part, action);
 
     /// <inheritdoc />
-    internal override bool TakesKeyboardFocus => true;
+    protected internal override bool TakesKeyboardFocus => true;
 
     /// <inheritdoc />
-    internal override bool ShowsFocusRing => false;
+    protected internal override bool ShowsFocusRing => false;
 
     /// <summary>Sees keys before the field does (an autocomplete moves its list's highlight with Up / Down); <c>true</c>: used.</summary>
     internal SkUiKeyPreview? KeyPreview { get; set; }
