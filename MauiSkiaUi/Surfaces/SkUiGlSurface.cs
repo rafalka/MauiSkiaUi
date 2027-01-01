@@ -214,19 +214,18 @@ internal sealed class SkUiGlTextureView : GLTextureView
 
         protected override void OnPaintSurface(SKPaintGLSurfaceEventArgs e)
         {
-            if (FrameRenderer is not { } renderer)
-            {
-                e.Surface.Canvas.Clear(SKColors.Transparent);
-                return;
-            }
             Pacer.BeginFrame();
+            var renderer = FrameRenderer;
             try
             {
-                DrawFrame(renderer, e);
+                if (renderer is null)
+                    e.Surface.Canvas.Clear(SKColors.Transparent);
+                else
+                    DrawFrame(renderer, e);
             }
             finally
             {
-                Pacer.EndFrame(renderer.Compositor);
+                Pacer.EndFrame(renderer?.Compositor);
             }
         }
 
@@ -270,7 +269,7 @@ internal sealed class SkUiGlTextureView : GLTextureView
             {
                 Interlocked.Exchange(ref _warmUpScheduled, 0);
                 Interlocked.Exchange(ref _warmUpTurn, 1);
-                _owner.RequestRender();
+                Pacer.RequestFrame();
             }
             if (next)
                 _owner.Post(Turn);

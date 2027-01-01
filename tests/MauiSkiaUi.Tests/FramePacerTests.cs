@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using MauiSkiaUi.Rendering;
 using SkiaSharp;
 using Xunit;
@@ -125,12 +126,108 @@ public class FramePacerTests
         Assert.False(display.Requested);
     }
 
+    [Fact]
+    public void A_commit_after_the_surface_took_the_request_goes_into_that_frame()
+    {
+        using var display = new Display();
+        display.Settle();
+        display.Scroller.AnimateScrollTo(0, 500, Motion);
+        display.RunUi();
+        display.DrawRequested();
+        var before = display.Frames;
+        display.Vsync();
+        display.BeforeBeginFrame = () =>
+        {
+            display.Box.Color = Colors.Green; // neither a vsync is posted nor a frame being drawn
+            display.RunUi();
+        };
+        Assert.True(display.DrawOne());
+        Assert.Equal(SKColors.Green, display.BoxPixel);
+        Assert.False(display.Requested);
+        Assert.Equal(before + 1, display.Frames);
+    }
+
+    [Fact]
+    public async Task No_frame_starts_between_the_decision_to_request_one_and_the_request()
+    {
+        SkUiFramePacer pacer = null!;
+        Task? begin = null;
+        var startedFirst = false;
+        pacer = new SkUiFramePacer(() =>
+        {
+            begin = Task.Run(() => pacer.BeginFrame());
+            startedFirst = SpinWait.SpinUntil(() => begin.IsCompleted, TimeSpan.FromMilliseconds(100));
+        }, () => { });
+        pacer.OnCommit();
+        Assert.False(startedFirst);
+        await begin!.WaitAsync(TimeSpan.FromSeconds(10));
+    }
+
+    [Fact]
+    public void A_frame_of_a_surface_without_a_renderer_leaves_no_request_open()
+    {
+        var requests = 0;
+        var pacer = new SkUiFramePacer(() => requests++, () => { });
+        pacer.OnCommit();
+        pacer.BeginFrame();
+        pacer.EndFrame(null);
+        pacer.OnCommit();
+        Assert.Equal(2, requests);
+    }
+
+    [Fact]
+    public void A_warm_up_turn_gets_a_frame_while_one_is_drawn()
+    {
+        var requests = 0;
+        var pacer = new SkUiFramePacer(() => requests++, () => { });
+        pacer.BeginFrame();
+        pacer.RequestFrame();
+        Assert.Equal(1, requests);
+    }
+
+    [Fact]
+    public async Task Commits_racing_with_frames_on_other_threads_are_all_shown()
+    {
+        using var display = new Display();
+        display.Settle();
+        using var stop = new CancellationTokenSource();
+        var gl = Task.Factory.StartNew(() =>
+        {
+            while (!stop.IsCancellationRequested)
+                if (!display.DrawOne())
+                    Thread.Yield();
+        }, TaskCreationOptions.LongRunning);
+        var vsync = Task.Factory.StartNew(() =>
+        {
+            while (!stop.IsCancellationRequested)
+            {
+                display.Vsync();
+                Thread.Sleep(1);
+            }
+        }, TaskCreationOptions.LongRunning);
+        for (var round = 0; round < 40; round++)
+        {
+            display.Scroller.AnimateScrollTo(0, round % 2 == 0 ? 500 : 0, TimeSpan.FromMilliseconds(3 * Refresh)); // motions that start and end
+            for (var commit = 0; commit < 10; commit++)
+            {
+                display.Box.Color = commit % 2 == 0 ? Colors.Red : Colors.Blue;
+                display.RunUi();
+                Thread.SpinWait(round * 50);
+            }
+            Assert.True(SpinWait.SpinUntil(() => !display.HasPendingCommits, TimeSpan.FromSeconds(10)), $"round {round}: a commit was left without a frame");
+        }
+        stop.Cancel();
+        await Task.WhenAll(gl, vsync).WaitAsync(TimeSpan.FromSeconds(10));
+    }
+
     private sealed class Display : IDisposable
     {
-        private readonly Queue<Action> _ui = new();
+        private readonly ConcurrentQueue<Action> _ui = new();
         private readonly SKBitmap _bitmap = new(100, 100);
         private readonly SKCanvas _canvas;
         private readonly SkUiFramePacer _pacer;
+        private bool _requested;
+        private bool _vsyncPosted;
 
         public Display()
         {
@@ -153,10 +250,12 @@ public class FramePacerTests
         public SkUiBox Box { get; }
         public SkUiFrameRenderer Renderer { get; }
         public double Now { get; set; }
-        public bool Requested { get; set; }
-        public bool VsyncPosted { get; private set; }
+        public bool Requested { get => Volatile.Read(ref _requested); set => Volatile.Write(ref _requested, value); }
+        public bool VsyncPosted { get => Volatile.Read(ref _vsyncPosted); private set => Volatile.Write(ref _vsyncPosted, value); }
         public int VsyncsAsked { get; private set; }
         public int Frames { get; private set; }
+        /// <summary>Runs once, when the GL thread has taken the request and the frame has not started.</summary>
+        public Action? BeforeBeginFrame { get; set; }
         public Action? BeforeEndFrame { get; set; }
         public bool LastFrameDrewCommits { get; private set; }
         public bool HasPendingCommits => Renderer.Compositor.HasPendingCommits;
@@ -164,8 +263,8 @@ public class FramePacerTests
 
         public void RunUi()
         {
-            while (_ui.Count > 0)
-                _ui.Dequeue()();
+            while (_ui.TryDequeue(out var action))
+                action();
         }
 
         /// <summary>GL thread: one frame, if one is requested. The request is taken before the frame is drawn, as GLTextureView does.</summary>
@@ -174,6 +273,9 @@ public class FramePacerTests
             if (!Requested)
                 return false;
             Requested = false;
+            var taken = BeforeBeginFrame;
+            BeforeBeginFrame = null;
+            taken?.Invoke();
             _pacer.BeginFrame();
             Renderer.Render(_canvas, _bitmap.Info, TimeSpan.FromMilliseconds(Now));
             LastFrameDrewCommits = Renderer.Compositor.DrewCommits;
