@@ -27,7 +27,7 @@
 		<Authors>Rafal Kukla</Authors>
 		<Company>Rafal Kukla</Company>
 		<Copyright>Copyright © Rafal Kukla</Copyright>
-		<Description>A drawn data grid for SkiaUi.Maui: virtualized rows and columns, a header that stays and frozen leading columns.</Description>
+		<Description>A drawn data grid for SkiaUi.Maui: virtualized rows and columns, a header that stays, frozen leading columns, sorting, filtering, column resizing, row selection with keys and screen readers, load more and an empty view.</Description>
 		<PackageTags>maui;skiasharp;skia;ui;datagrid;grid;table</PackageTags>
 		<PackageProjectUrl>https://github.com/rafalka/MauiSkiaUi</PackageProjectUrl>
 		<RepositoryUrl>https://github.com/rafalka/MauiSkiaUi</RepositoryUrl>
