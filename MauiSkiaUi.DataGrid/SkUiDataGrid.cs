@@ -3,7 +3,6 @@ using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
-using MauiSkiaUi.Core;
 
 namespace MauiSkiaUi.DataGrid;
 
@@ -43,6 +42,7 @@ public class SkUiDataGrid : SkUiContentView
     private readonly HashSet<SkUiDataGridColumn> _attached = [];
     private bool _columnsChanged = true;
     private bool _isWidthUnbounded; // where the grid was measured last
+    private SkUiColorScheme? _scheme;  // the scheme it draws with, listened to for token changes
 
     /// <summary>How many items give a column as wide as its content its first width: about what shows at first.</summary>
     private const int MeasuredItems = 20;
@@ -58,12 +58,24 @@ public class SkUiDataGrid : SkUiContentView
     /// <summary>Bindable property for <see cref="RowHeight"/>.</summary>
     public static readonly BindableProperty RowHeightProperty = BindableProperty.Create(nameof(RowHeight), typeof(double), BindableDeclaringType, DefaultRowHeight,
         validateValue: static (_, value) => SkUiDataGridBindable.IsSize(value),
-        propertyChanged: static (view, _, value) => ((SkUiDataGrid)view).Body.Rows.ItemExtent = (double)value);
+        propertyChanged: static (view, _, value) =>
+        {
+            ((SkUiDataGrid)view).Body.Rows.ItemExtent = (double)value;
+            ((SkUiDataGrid)view).OnColumnsChanged(); // views from templates are measured for it
+        });
 
     /// <summary>Bindable property for <see cref="HeaderHeight"/>.</summary>
     public static readonly BindableProperty HeaderHeightProperty = BindableProperty.Create(nameof(HeaderHeight), typeof(double), BindableDeclaringType, DefaultRowHeight,
         validateValue: static (_, value) => SkUiDataGridBindable.IsSize(value),
-        propertyChanged: static (view, _, value) => ((SkUiDataGrid)view).Body.HeaderHost.HeightRequest = (double)value);
+        propertyChanged: static (view, _, value) =>
+        {
+            ((SkUiDataGrid)view).Body.HeaderHost.HeightRequest = (double)value;
+            ((SkUiDataGrid)view).OnColumnsChanged();
+        });
+
+    /// <summary>Bindable property for <see cref="GridStyle"/>.</summary>
+    public static readonly BindableProperty GridStyleProperty = BindableProperty.Create(nameof(GridStyle), typeof(SkUiDataGridStyle), BindableDeclaringType, SkUiDataGridStyle.Default,
+        validateValue: static (_, value) => value is SkUiDataGridStyle style && style.FindInvalidValue() is null, propertyChanged: static (view, _, _) => ((SkUiDataGrid)view).OnStyleChanged());
 
     /// <summary>Creates a grid without columns.</summary>
     public SkUiDataGrid()
@@ -71,6 +83,8 @@ public class SkUiDataGrid : SkUiContentView
         Columns = new ObservableCollection<SkUiDataGridColumn>();
         ((INotifyCollectionChanged)Columns).CollectionChanged += (_, _) => AttachColumns();
         Content = Body.Root;
+        SkUiColorScheme.CurrentChanged += OnSchemeChanged; // weak: the scheme does not keep a grid alive
+        ListenToScheme();
     }
 
     /// <summary>The columns, in order. Changes show at once; the scroll offset stays.</summary>
@@ -87,6 +101,38 @@ public class SkUiDataGrid : SkUiContentView
 
     /// <summary>The height of the header in DIPs (default 44).</summary>
     public double HeaderHeight { get => (double)GetValue(HeaderHeightProperty); set => SetValue(HeaderHeightProperty, value); }
+
+    /// <summary>How the grid is drawn: fonts, colors, lines. What depends on an item is in <see cref="RowStyle"/> and <see cref="SkUiDataGridColumn.CellStyle"/>.</summary>
+    public SkUiDataGridStyle GridStyle { get => (SkUiDataGridStyle)GetValue(GridStyleProperty); set => SetValue(GridStyleProperty, value); }
+
+    /// <summary>
+    /// The style of a row, from its item; <c>null</c>: as the others. Asked when a row shows an item and when the item says it changed
+    /// (<see cref="INotifyPropertyChanged"/>); call <see cref="Refresh"/> when anything else it reads changes. Keep it fast, as it runs while
+    /// scrolling.
+    /// </summary>
+    public Func<object, SkUiDataGridCellStyle?>? RowStyle
+    {
+        get;
+        set
+        {
+            if (ReferenceEquals(field, value))
+                return;
+            OnPropertyChanging();
+            field = value;
+            OnPropertyChanged();
+            ForgetContentWidths(); // bold is wider
+            OnColumnsChanged();
+            Body.Rows.RebindRows();
+        }
+    }
+
+    /// <summary>Reads the values and styles of all items again, for items that do not say when they change.</summary>
+    public void Refresh()
+    {
+        ForgetContentWidths();
+        OnColumnsChanged();
+        Body.Rows.RebindRows();
+    }
 
     /// <summary>Sets <see cref="ItemsSource"/>.</summary>
     public SkUiDataGrid SetItemsSource(IEnumerable? value) { ItemsSource = value; return this; }
@@ -108,6 +154,19 @@ public class SkUiDataGrid : SkUiContentView
     /// <summary>Sets <see cref="HeaderHeight"/>.</summary>
     public SkUiDataGrid SetHeaderHeight(double value) { SkUiDataGridBindable.ThrowIfNotSize(value, nameof(value)); HeaderHeight = value; return this; }
 
+    /// <summary>Sets <see cref="GridStyle"/>.</summary>
+    public SkUiDataGrid SetGridStyle(SkUiDataGridStyle value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        if (value.FindInvalidValue() is { } name)
+            throw new ArgumentException($"The style's {name} cannot be drawn with.", nameof(value));
+        GridStyle = value;
+        return this;
+    }
+
+    /// <summary>Sets <see cref="RowStyle"/>.</summary>
+    public SkUiDataGrid SetRowStyle(Func<object, SkUiDataGridCellStyle?>? value) { RowStyle = value; return this; }
+
     internal SkUiScrollView Scroller => Body.Scroller;
     internal SkUiDataGridRows Rows => Body.Rows;
     internal SkUiDataGridHeader Header => Body.Header;
@@ -115,13 +174,51 @@ public class SkUiDataGrid : SkUiContentView
 
     private void OnItemsSourceChanged(IEnumerable? source)
     {
-        foreach (var column in _attached)
-        {
-            column.ForgetItem();
-            column.ForgetContentWidth();
-        }
+        ForgetContentWidths();
         Body.Rows.SetSource(source);
         OnColumnsChanged();
+    }
+
+    private void ForgetContentWidths()
+    {
+        foreach (var column in _attached)
+            column.ForgetContentWidth();
+    }
+
+    private void OnStyleChanged()
+    {
+        Body.Look.Update(GridStyle, EffectiveColorScheme);
+        ForgetContentWidths(); // for its font and padding
+        OnColumnsChanged();
+    }
+
+    /// <inheritdoc />
+    protected override void OnEffectiveLookChanged()
+    {
+        base.OnEffectiveLookChanged();
+        OnSchemeChanged(this, EventArgs.Empty);
+    }
+
+    private void OnSchemeChanged(object? sender, EventArgs e)
+    {
+        if (ReferenceEquals(_scheme, EffectiveColorScheme))
+            return;
+        ListenToScheme();
+        OnSchemeTokensChanged(sender, e);
+    }
+
+    private void OnSchemeTokensChanged(object? sender, EventArgs e)
+    {
+        Body.Look.Update(GridStyle, EffectiveColorScheme);
+        OnColumnsChanged();
+    }
+
+    private void ListenToScheme()
+    {
+        if (_scheme is not null)
+            _scheme.Changed -= OnSchemeTokensChanged;
+        _scheme = EffectiveColorScheme; // a subtree's own scheme, else the app's
+        _scheme.Changed += OnSchemeTokensChanged; // weak, as CurrentChanged
     }
 
     /// <summary>Makes this grid the parent of its columns, so its binding context and resources reach them, and lets go of those that left.</summary>
@@ -133,7 +230,6 @@ public class SkUiDataGrid : SkUiContentView
                 continue;
             _attached.Remove(column);
             column.PropertyChanged -= OnColumnPropertyChanged;
-            column.ForgetItem();
             column.ActualWidth = 0;
             if (ReferenceEquals(column.Parent, this)) // not when another grid took it
                 column.Parent = null;
@@ -161,7 +257,8 @@ public class SkUiDataGrid : SkUiContentView
     {
         switch (args.PropertyName)
         {
-            case nameof(SkUiDataGridColumn.Header) or nameof(SkUiDataGridColumn.Format) or nameof(SkUiDataGridColumn.Value) or nameof(SkUiDataGridColumn.Binding):
+            case nameof(SkUiDataGridColumn.Header) or nameof(SkUiDataGridColumn.Format) or nameof(SkUiDataGridColumn.Value) or nameof(SkUiDataGridColumn.Binding)
+                or nameof(SkUiDataGridColumn.CellStyle) or nameof(SkUiDataGridColumn.CellTemplate) or nameof(SkUiDataGridColumn.HeaderTemplate):
                 ((SkUiDataGridColumn)sender!).ForgetContentWidth();
                 OnColumnsChanged();
                 break;
@@ -217,8 +314,7 @@ public class SkUiDataGrid : SkUiContentView
         // Items came to a grid measured without any.
         if (Body.IsMeasuredEmpty && Body.Rows.ItemCount > 0)
         {
-            foreach (var column in _attached)
-                column.ForgetContentWidth();
+            ForgetContentWidths();
             Body.IsMeasuredEmpty = false;
             _columnsChanged = true;
         }
@@ -227,7 +323,7 @@ public class SkUiDataGrid : SkUiContentView
         {
             _columnsChanged = false;
             Body.KeepOffset(grows: false);
-            layout.SetColumns([.. Columns.Where(static column => column.IsVisible)], FrozenColumnCount);
+            layout.SetColumns([.. Columns.Where(static column => column.IsVisible)], FrozenColumnCount, Body.Look.VerticalLine, GridStyle.GridLineThickness);
         }
         var grows = layout.HasGrown && !Body.Scroller.IsScrolling;
         if (columnsChanged || grows || Body.IsResizing(width, _isWidthUnbounded))
@@ -269,11 +365,12 @@ public class SkUiDataGrid : SkUiContentView
         {
             _grid = grid;
             Layout = new SkUiDataGridLayout(grid.OnContentGrown);
+            Look = new SkUiDataGridLook(grid.EffectiveColorScheme);
             Scroller = new SkUiScrollView { Orientation = ScrollOrientation.Both };
-            Rows = new SkUiDataGridRows(grid, Layout, Scroller) { ItemExtent = DefaultRowHeight };
+            Rows = new SkUiDataGridRows(grid, Layout, Look, Scroller) { ItemExtent = DefaultRowHeight };
             Scroller.Content = Rows;
-            Header = new SkUiDataGridHeader(Layout, Scroller);
-            HeaderHost = new SkUiCoreHost { HeightRequest = DefaultRowHeight }.SetContent(Header);
+            Header = new SkUiDataGridHeader(grid, Layout, Look, Scroller);
+            HeaderHost = new SkUiDataGridRowView(grid, Header, Scroller) { HeightRequest = DefaultRowHeight };
             Root = new SkUiGrid { RowDefinitions = [new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Star)], Children = { HeaderHost, Scroller } };
             Grid.SetRow(Scroller, 1);
             Scroller.Scrolled += (_, _) =>
@@ -289,10 +386,11 @@ public class SkUiDataGrid : SkUiContentView
         }
 
         public SkUiDataGridLayout Layout { get; }
+        public SkUiDataGridLook Look { get; }
         public SkUiScrollView Scroller { get; }
         public SkUiDataGridRows Rows { get; }
         public SkUiDataGridHeader Header { get; }
-        public SkUiCoreHost HeaderHost { get; }
+        public SkUiDataGridRowView HeaderHost { get; }
         public SkUiGrid Root { get; }
 
         /// <summary>Whether a column as wide as its content was measured while there were no items.</summary>

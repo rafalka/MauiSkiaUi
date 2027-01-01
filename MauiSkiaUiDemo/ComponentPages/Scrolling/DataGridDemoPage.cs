@@ -4,7 +4,7 @@ using MauiSkiaUi.DataGrid;
 
 namespace MauiSkiaUiDemo;
 
-/// <summary><see cref="SkUiDataGrid"/>: 10,000 orders in up to 60 columns, frozen columns, columns changed while shown, right to left.</summary>
+/// <summary><see cref="SkUiDataGrid"/>: 10,000 orders in up to 60 columns, frozen columns, lines, styles from the data, templates, columns changed while shown, right to left.</summary>
 public sealed class DataGridDemoPage : ComponentDemoPage
 {
     private const int RowCount = 10_000;
@@ -13,11 +13,18 @@ public sealed class DataGridDemoPage : ComponentDemoPage
     private const string Fixed = "Fixed";
     private const string Auto = "Auto";
     private const string Star = "Star, 90 or more";
+    private const string DataStyles = "Styles from the data";
+    private const string Templates = "Templates";
+    private const decimal HighTotal = 900;
+    private static readonly SkUiDataGridCellStyle HighTotalStyle = new() { BackgroundColor = Color.FromArgb("#FFE3E0"), TextColor = Color.FromArgb("#B3261E"), FontAttributes = FontAttributes.Bold };
+    private static readonly SkUiDataGridCellStyle FabrikamStyle = new() { BackgroundColor = Color.FromArgb("#E3F1FF") };
     private static readonly string[] Customers = ["Alpine Outfitters", "Blue Harbor", "City Bikes", "Delta Foods", "Evergreen Garden", "Fabrikam"];
 
     private readonly SkUiDataGrid _grid;
     private readonly List<Order> _orders = CreateOrders(RowCount);
     private string _widths = Fixed;
+    private bool _hasDataStyles;
+    private bool _hasTemplates;
 
     public DataGridDemoPage() : base(nameof(SkUiDataGrid), new SkUiDataGrid(), widthRange: (160, 1200, 340), heightRange: (160, 900, 420), height: PreviewHeight.Fill)
     {
@@ -30,6 +37,11 @@ public sealed class DataGridDemoPage : ComponentDemoPage
 
         Choice(nameof(SkUiDataGrid.Columns), ["4", "20", "60"], "20", ShowColumns, () => _grid.Columns.Count.ToString());
         Choice(ColumnWidths, [Fixed, Auto, Star], Fixed, value => { _widths = value; ShowColumns(_grid.Columns.Count.ToString()); }, () => _widths);
+        Choice(nameof(SkUiDataGridStyle.GridLines), Enum.GetValues<SkUiDataGridLines>(), SkUiDataGridLines.Horizontal,
+            value => _grid.GridStyle = _grid.GridStyle with { GridLines = value }, () => _grid.GridStyle.GridLines);
+        Toggle(nameof(SkUiDataGridStyle.ShowsAlternateRows), false, value => _grid.GridStyle = _grid.GridStyle with { ShowsAlternateRows = value }, () => _grid.GridStyle.ShowsAlternateRows);
+        Toggle(DataStyles, false, value => { _hasDataStyles = value; ApplyDataStyles(); }, () => _hasDataStyles);
+        Toggle(Templates, false, value => { _hasTemplates = value; ApplyTemplates(); }, () => _hasTemplates);
         Number(nameof(SkUiDataGrid.FrozenColumnCount), 0, 3, 1, value => _grid.FrozenColumnCount = (int)value, () => _grid.FrozenColumnCount, whole: true);
         Number(nameof(SkUiDataGrid.RowHeight), 24, 80, DefaultHeight, value => _grid.RowHeight = value, () => _grid.RowHeight);
         Number(nameof(SkUiDataGrid.HeaderHeight), 24, 80, DefaultHeight, value => _grid.HeaderHeight = value, () => _grid.HeaderHeight);
@@ -60,6 +72,8 @@ public sealed class DataGridDemoPage : ComponentDemoPage
                 Header = $"Month {month}", Width = 90, Value = item => ((Order)item).Number * month % 997, Format = "N0", HorizontalTextAlignment = TextAlignment.End
             });
         }
+        ApplyDataStyles();
+        ApplyTemplates();
         if (_widths == Fixed)
             return;
         foreach (var column in _grid.Columns)
@@ -69,18 +83,48 @@ public sealed class DataGridDemoPage : ComponentDemoPage
         }
     }
 
+    /// <summary>Rows of one customer have a color of their own, high totals another one over it.</summary>
+    private void ApplyDataStyles()
+    {
+        _grid.RowStyle = _hasDataStyles ? static item => ((Order)item).Customer == "Fabrikam" ? FabrikamStyle : null : null;
+        _grid.Columns[3].CellStyle = _hasDataStyles ? static item => ((Order)item).Total >= HighTotal ? HighTotalStyle : null : null;
+    }
+
+    /// <summary>The customers with their initials, and a header with two lines.</summary>
+    private void ApplyTemplates()
+    {
+        _grid.Columns[1].CellTemplate = _hasTemplates ? new DataTemplate(static () =>
+        {
+            var avatar = new SkUiAvatarView { WidthRequest = 28, HeightRequest = 28, FontSize = 11, VerticalOptions = LayoutOptions.Center };
+            avatar.SetBinding(SkUiAvatarView.TextProperty, static (Order order) => order.Initials);
+            var name = new SkUiLabel { FontSize = 14, VerticalOptions = LayoutOptions.Center, LineBreakMode = LineBreakMode.TailTruncation };
+            name.SetBinding(SkUiLabel.TextProperty, static (Order order) => order.Customer);
+            return new SkUiHorizontalStackLayout { Spacing = 8, Padding = new Thickness(8, 0), Children = { avatar, name } };
+        }) : null;
+        _grid.Columns[1].HeaderTemplate = _hasTemplates ? new DataTemplate(static () =>
+        {
+            var title = new SkUiLabel { FontSize = 14, FontAttributes = FontAttributes.Bold };
+            title.SetBinding(SkUiLabel.TextProperty, static (SkUiDataGridColumn column) => column.Header);
+            return new SkUiVerticalStackLayout
+            {
+                Padding = new Thickness(12, 0), VerticalOptions = LayoutOptions.Center, Children = { title, new SkUiLabel { Text = "since 2026", FontSize = 11, Opacity = 0.6 } }
+            };
+        }) : null;
+    }
+
     private void ChangeTotals()
     {
         foreach (var order in _orders)
             order.Total += 1;
     }
 
-    private sealed class Order(int number) : INotifyPropertyChanged
+    internal sealed class Order(int number) : INotifyPropertyChanged
     {
         private static readonly PropertyChangedEventArgs TotalChanged = new(nameof(Total));
 
         public int Number { get; } = number;
         public string Customer { get; } = Customers[number % Customers.Length];
+        public string Initials { get; } = string.Concat(Customers[number % Customers.Length].Split(' ').Select(static word => word[0]));
         public DateTime Date { get; } = new DateTime(2026, 1, 1).AddDays(number % 365);
         public decimal Total
         {

@@ -23,6 +23,8 @@ internal sealed class SkUiDataGridLayout(Action onGrown)
     private double[] _widths = []; // the next ones, while they are resolved
     private bool[] _sizedByContent = [];
     private double _viewport;
+    private double _line;
+    private double _frozenLine;
 
     /// <summary>The visible columns, in order.</summary>
     public SkUiDataGridColumn[] Columns { get; private set; } = [];
@@ -70,9 +72,20 @@ internal sealed class SkUiDataGridLayout(Action onGrown)
     /// <summary>Whether the column is as wide as its content.</summary>
     public bool IsSizedByContent(int column) => _sizedByContent[column];
 
-    /// <summary>Takes other columns, or the same ones read another way. Their widths are to be resolved again.</summary>
-    public void SetColumns(SkUiDataGridColumn[] columns, int frozenCount)
+    /// <summary>What a column gives of its width to the line after it: there is one after the last frozen column whatever the others have.</summary>
+    public double LineOf(int column) => HasFrozenLine && column == FrozenCount - 1 ? _frozenLine : _line;
+
+    /// <summary>Whether a line shows where the frozen columns cut the others off.</summary>
+    public bool HasFrozenLine => FrozenCount > 0 && FrozenCount < Columns.Length;
+
+    /// <summary>
+    /// Takes other columns, or the same ones read another way, and the thickness of the lines after a column and after the last frozen
+    /// one. The widths are to be resolved again.
+    /// </summary>
+    public void SetColumns(SkUiDataGridColumn[] columns, int frozenCount, double line, double frozenLine)
     {
+        _line = line;
+        _frozenLine = frozenLine;
         Columns = columns;
         FrozenCount = Math.Min(frozenCount, columns.Length);
         HasStars = columns.Any(static column => column.Width.IsStar);
@@ -105,7 +118,7 @@ internal sealed class SkUiDataGridLayout(Action onGrown)
             }
             else
             {
-                _widths[column] = source.Clamp(_sizedByContent[column] ? source.ContentWidth : source.Width.Value);
+                _widths[column] = source.Clamp(_sizedByContent[column] ? source.ContentWidth + LineOf(column) : source.Width.Value);
                 available -= _widths[column];
             }
         }
@@ -169,13 +182,13 @@ internal sealed class SkUiDataGridLayout(Action onGrown)
         }
     }
 
-    /// <summary>Takes the width the content of a cell needs. The column gets it with the next <see cref="Resolve"/>.</summary>
+    /// <summary>Takes the width the content of a cell needs, without the line after it. The column gets it with the next <see cref="Resolve"/>.</summary>
     public void ReportContent(int column, double width)
     {
         var source = Columns[column];
         if (!source.TakeContentWidth(width))
             return;
-        if (HasGrown || source.Clamp(source.ContentWidth) <= WidthOf(column) + Tolerance)
+        if (HasGrown || source.Clamp(source.ContentWidth + LineOf(column)) <= WidthOf(column) + Tolerance)
             return;
         HasGrown = true;
         onGrown();

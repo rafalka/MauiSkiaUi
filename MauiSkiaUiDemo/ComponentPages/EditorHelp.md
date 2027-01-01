@@ -747,6 +747,22 @@ How many columns the grid has. Only those near the viewport have cells, so 60 co
 
 `SkUiDataGridColumn.Width`: in DIPs, `Auto` or a share (`*`). An auto column is as wide as its header and the first rows, and grows when a wider text was scrolled into view. Shares divide the grid's width, here down to a `MinimumWidth` of 90 (try 4 columns); below that the grid scrolls sideways.
 
+## DataGridDemoPage.GridLines
+
+`SkUiDataGridStyle.GridLines`: which lines are drawn between the cells. The stronger line after the frozen columns is always there; it shows where the others are cut off.
+
+## DataGridDemoPage.ShowsAlternateRows
+
+`SkUiDataGridStyle.ShowsAlternateRows`: every second row has a faint color behind it, from the color scheme unless `AlternateRowColor` is set.
+
+## DataGridDemoPage.Styles from the data
+
+`SkUiDataGrid.RowStyle` and `SkUiDataGridColumn.CellStyle`: functions that give a row or a cell its colors and font from the item. Here the rows of Fabrikam are blue and totals of 900 and more are red. "Change the totals" moves some over the limit.
+
+## DataGridDemoPage.Templates
+
+`SkUiDataGridColumn.CellTemplate` and `HeaderTemplate`: drawn views in place of the texts. Here the customers have their initials beside them and the header has two lines.
+
 ## ChartDemoPage.Kind
 
 How the three series are drawn: `SkUiChartSeries.Kind`. Bars stand side by side, stacked bars on each other; an area is filled down to zero. A chart can mix the kinds.

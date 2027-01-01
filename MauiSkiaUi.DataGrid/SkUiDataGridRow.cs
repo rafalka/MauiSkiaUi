@@ -1,76 +1,140 @@
 using System.ComponentModel;
 using MauiSkiaUi.Core;
+using SkiaSharp;
 
 namespace MauiSkiaUi.DataGrid;
 
 /// <summary>
-/// A row of cells: the scrolling ones, and the frozen ones in a group of their own that a scroll link keeps in place. A second link cuts
-/// the scrolling cells off where the frozen ones begin, so nothing has to cover them. Both run on the render thread: scrolling sideways
+/// A row of cells: the scrolling ones, and the frozen ones in a group of their own (<see cref="SkUiDataGridLinks"/>). Scrolling sideways
 /// records nothing but the cells of columns that come near.
 /// </summary>
 internal abstract class SkUiDataGridRowBase : SkUiCorePanel
 {
-    internal SkUiDataGridLayout ColumnLayout { get; }
     private readonly SkUiDataGridCells _scrolling;
     private readonly SkUiDataGridCells _frozen;
-    private readonly SkUiScrollEffect _clip;
-    private (double Width, double MaximumOffset, bool IsRightToLeft)? _linked; // what the links are set up for
+    private readonly SkUiDataGridLinks _links;
+    private Color? _fill;
+    private (Color Color, double Thickness) _line = (Colors.Transparent, 0);
     private int _version = -1;
     private int _widthVersion = -1;
+    private bool _isUpdating;
+    private bool _changedWhileUpdating;
 
-    protected SkUiDataGridRowBase(SkUiDataGridLayout layout, SkUiScrollView scroller)
+    protected SkUiDataGridRowBase(SkUiDataGrid grid, SkUiDataGridLayout layout, SkUiDataGridLook look, SkUiScrollView scroller, bool isHeader)
     {
+        Grid = grid;
         ColumnLayout = layout;
+        GridLook = look;
         _scrolling = new SkUiDataGridCells(this);
         _frozen = new SkUiDataGridCells(this);
         Add(_scrolling);
         Add(_frozen);
-        _clip = Link(SkUiScrollEffectProperty.ClipWidth, scroller).SetClipEdge(SkUiClipEdge.End);
-        _scrolling.AddScrollEffect(_clip);
+        _links = new SkUiDataGridLinks(scroller, isHeader);
+        _scrolling.AddScrollEffect(_links.Clip);
+        if (_links.Follow is { } follow)
+            _scrolling.AddScrollEffect(follow);
+        _frozen.AddScrollEffect(_links.Frozen);
     }
 
+    protected SkUiDataGrid Grid { get; }
+    internal SkUiDataGridLayout ColumnLayout { get; }
+    internal SkUiDataGridLook GridLook { get; }
     internal SkUiDataGridCells ScrollingCells => _scrolling;
     internal SkUiDataGridCells FrozenCells => _frozen;
 
-    /// <summary>A link to the horizontal offset. It moves exactly with the content, so reduced motion keeps it.</summary>
-    protected static SkUiScrollEffect Link(SkUiScrollEffectProperty property, SkUiScrollView scroller) =>
-        new() { Property = property, Orientation = ScrollOrientation.Horizontal, Source = scroller, ReducedMotion = SkUiScrollEffectReducedMotion.Run };
+    /// <summary>The view this row is in, which has the views of columns with a template.</summary>
+    internal SkUiDataGridRowView? View { get; set; }
+
+    /// <summary>The height of the row, known before it is arranged.</summary>
+    internal abstract double RowHeight { get; }
+
+    /// <summary>The template a column has for this row's cell, or <c>null</c>: a text.</summary>
+    public abstract DataTemplate? GetTemplate(SkUiDataGridColumn column);
+
+    /// <summary>What a template's view binds to.</summary>
+    public abstract object? GetContext(SkUiDataGridColumn column);
+
+    /// <summary>What is drawn behind the cells, or <c>null</c>.</summary>
+    internal Color? Fill => _fill;
 
     /// <summary>Gives the columns near the viewport their cells, and the links the scroller's range; <paramref name="rebind"/>: reads the texts of the others again too.</summary>
+    /// <remarks>
+    /// A two-way binding of a template's view writes to the item while it is bound, and the item says it changed: the row finishes first,
+    /// then reads once more.
+    /// </remarks>
     public void Update(bool rebind)
     {
+        if (_isUpdating)
+        {
+            _changedWhileUpdating = true;
+            return;
+        }
+        _isUpdating = true;
+        try
+        {
+            UpdateCells(rebind);
+            if (_changedWhileUpdating)
+                UpdateCells(rebind: true);
+        }
+        finally
+        {
+            _isUpdating = false;
+            _changedWhileUpdating = false;
+        }
+    }
+
+    /// <summary>The item is about to be read again.</summary>
+    protected virtual void OnRebinding() { }
+
+    private void UpdateCells(bool rebind)
+    {
+        if (rebind)
+            OnRebinding();
         var reconfigure = _version != ColumnLayout.Version;
         _version = ColumnLayout.Version;
-        // Not when arranged: a narrower viewport changes the links of a row whose own size stays.
-        var links = (ColumnLayout.ScrollingWidth, ColumnLayout.MaximumOffset, ColumnLayout.IsRightToLeft);
-        if (_linked != links)
-        {
-            _linked = links;
-            UpdateLinks(links.ScrollingWidth, links.MaximumOffset, links.IsRightToLeft);
-        }
+        _links.Update(ColumnLayout);
         StartUpdating();
-        if (_widthVersion != ColumnLayout.WidthVersion)
+        if (reconfigure || rebind)
+            UpdateFill();
+        if (reconfigure && _line != (GridLook.GridLineColor, GridLook.HorizontalLine))
+        {
+            _line = (GridLook.GridLineColor, GridLook.HorizontalLine);
+            InvalidatePaint();
+        }
+        var resized = reconfigure || _widthVersion != ColumnLayout.WidthVersion;
+        if (resized)
         {
             _widthVersion = ColumnLayout.WidthVersion;
-            _scrolling.InvalidateMeasure();
-            _frozen.InvalidateMeasure();
+            _scrolling.OnWidthsChanged();
+            _frozen.OnWidthsChanged();
         }
         _frozen.Update(0, ColumnLayout.FrozenCount, reconfigure, rebind);
         _scrolling.Update(ColumnLayout.First, ColumnLayout.End, reconfigure, rebind);
         EndUpdating();
+        View?.Update(reconfigure, rebind, resized);
     }
 
-    /// <summary>Sets up the links for the columns' widths and the direction. Distances from the leading side, as offsets of the scroller.</summary>
-    protected virtual void UpdateLinks(double width, double maximumOffset, bool isRightToLeft)
+    /// <summary>What is behind the cells now.</summary>
+    protected abstract Color? GetFill();
+
+    protected void UpdateFill()
     {
-        // Cut off by as much as was scrolled: all of it at the start, none left when every scrolling column went by.
-        _clip.SetInput(isRightToLeft ? maximumOffset - width : 0, isRightToLeft ? maximumOffset : width);
-        _clip.SetOutput(isRightToLeft ? 0 : width, isRightToLeft ? width : 0);
+        var fill = GetFill();
+        if (Equals(fill, _fill))
+            return;
+        _fill = fill;
+        InvalidatePaint();
     }
 
-    public abstract void Configure(SkUiCoreLabel cell, SkUiDataGridColumn column);
+    /// <summary>Gives a cell its column's settings.</summary>
+    public virtual void Configure(SkUiCoreLabel cell, SkUiDataGridColumn column)
+    {
+        var style = GridLook.Style;
+        cell.SetFontFamily(style.FontFamily).SetFontSize(style.FontSize).SetPadding(style.CellPadding).SetHorizontalTextAlignment(column.HorizontalTextAlignment);
+    }
 
-    public abstract string GetText(SkUiDataGridColumn column);
+    /// <summary>Gives a cell the text of its column, and what depends on the item.</summary>
+    public abstract void Show(SkUiCoreLabel cell, SkUiDataGridColumn column);
 
     protected override Size MeasureContent(double widthConstraint, double heightConstraint)
     {
@@ -84,32 +148,74 @@ internal abstract class SkUiDataGridRowBase : SkUiCorePanel
         _scrolling.Arrange(new Rect(ColumnLayout.FrozenWidth, 0, ColumnLayout.ScrollingWidth, size.Height));
         _frozen.Arrange(new Rect(0, 0, ColumnLayout.FrozenWidth, size.Height));
     }
+
+    /// <summary>The row's color and the line below it, as wide as the row: beyond the last column too.</summary>
+    protected override void OnPaintContent(SKCanvas canvas)
+    {
+        base.OnPaintContent(canvas);
+        if (_fill is null && _line.Thickness <= 0)
+            return;
+        var size = Frame.Size;
+        using var paint = CreatePaint();
+        if (_fill is not null)
+        {
+            paint.Color = ToSkColor(_fill);
+            canvas.DrawRect(0, 0, (float)size.Width, (float)size.Height, paint);
+        }
+        if (_line.Thickness > 0)
+        {
+            paint.Color = ToSkColor(_line.Color);
+            canvas.DrawRect(0, (float)(size.Height - _line.Thickness), (float)size.Width, (float)_line.Thickness, paint);
+        }
+    }
+
+    /// <summary>A paint for edges on whole pixels, wherever they fall: neighbors leave no seam, and lines are equally strong.</summary>
+    internal static SKPaint CreatePaint() => new() { IsAntialias = false };
 }
 
 /// <summary>A row of an item. Recycled: it shows another item when its own has scrolled away.</summary>
 internal sealed class SkUiDataGridRow : SkUiDataGridRowBase
 {
-    private readonly SkUiDataGrid _grid;
-    private readonly SkUiScrollEffect _pin;
     private readonly SkUiWeakListener<SkUiDataGridRow> _listener;
+    private SkUiDataGridCellStyle? _style;
     private object? _item;
+    private int _index;
 
-    public SkUiDataGridRow(SkUiDataGrid grid, SkUiDataGridLayout layout, SkUiScrollView scroller) : base(layout, scroller)
-    {
-        _grid = grid;
-        _pin = Link(SkUiScrollEffectProperty.TranslationX, scroller);
-        FrozenCells.AddScrollEffect(_pin);
+    public SkUiDataGridRow(SkUiDataGrid grid, SkUiDataGridLayout layout, SkUiDataGridLook look, SkUiScrollView scroller) : base(grid, layout, look, scroller, isHeader: false) =>
         _listener = new SkUiWeakListener<SkUiDataGridRow>(this, static (row, change) => row.OnItemChanged(change));
-    }
 
     public object? Item => _item;
+    internal override double RowHeight => Grid.RowHeight;
 
-    public void Bind(object? item)
+    public override DataTemplate? GetTemplate(SkUiDataGridColumn column) => column.CellTemplate;
+
+    public override object? GetContext(SkUiDataGridColumn column) => _item;
+
+    /// <summary>The place of the item in the rows. Every second row can have another color.</summary>
+    public int Index
+    {
+        get => _index;
+        set
+        {
+            if (_index == value)
+                return;
+            _index = value;
+            UpdateFill();
+        }
+    }
+
+    public void Bind(object? item, int index)
     {
         _item = item;
+        _index = index;
         _listener.Listen(item as INotifyPropertyChanged);
-        Update(rebind: true);
+        Rebind();
     }
+
+    /// <summary>Reads the item again.</summary>
+    public void Rebind() => Update(rebind: true);
+
+    protected override void OnRebinding() => _style = _item is null ? null : Grid.RowStyle?.Invoke(_item);
 
     /// <summary>The row waits for another item: it keeps its texts, not the item.</summary>
     public void Unbind()
@@ -118,15 +224,20 @@ internal sealed class SkUiDataGridRow : SkUiDataGridRowBase
         _listener.Listen(null);
     }
 
-    public override void Configure(SkUiCoreLabel cell, SkUiDataGridColumn column) => cell.SetHorizontalTextAlignment(column.HorizontalTextAlignment);
+    protected override Color? GetFill() => _style?.BackgroundColor ?? (_index % 2 == 1 ? GridLook.AlternateRowColor : null);
 
-    public override string GetText(SkUiDataGridColumn column) => column.GetText(_item);
+    public override void Show(SkUiCoreLabel cell, SkUiDataGridColumn column) => Show(cell, column, _item, _style, GridLook);
 
-    protected override void UpdateLinks(double width, double maximumOffset, bool isRightToLeft)
+    /// <summary>Gives a cell the text and the style of an item, with what its row's style says where its own says nothing.</summary>
+    internal static void Show(SkUiCoreLabel cell, SkUiDataGridColumn column, object? item, SkUiDataGridCellStyle? rowStyle, SkUiDataGridLook look)
     {
-        base.UpdateLinks(width, maximumOffset, isRightToLeft);
-        _pin.SetInput(isRightToLeft ? maximumOffset - width : 0, isRightToLeft ? maximumOffset : width);
-        _pin.SetOutput(isRightToLeft ? -width : 0, isRightToLeft ? 0 : width);
+        var style = item is null ? null : column.CellStyle?.Invoke(item);
+        cell.SetFontAttributes(style?.FontAttributes ?? rowStyle?.FontAttributes ?? FontAttributes.None).SetTextColor(style?.TextColor ?? rowStyle?.TextColor ?? look.TextColor);
+        if (style?.BackgroundColor is { } background)
+            cell.SetBackground(background);
+        else
+            cell.SetBackground((Paint?)null);
+        cell.SetText(column.CellTemplate is null ? column.GetText(item) : string.Empty); // under a template's view: the cell's background
     }
 
     /// <summary>An item changed: on the thread that changed it.</summary>
@@ -134,13 +245,13 @@ internal sealed class SkUiDataGridRow : SkUiDataGridRowBase
     {
         if (change.Kind != SkUiChangeKind.Property)
             return;
-        if (!_grid.Dispatcher.IsDispatchRequired)
-            Update(rebind: true);
+        if (!Grid.Dispatcher.IsDispatchRequired)
+            Rebind();
         else
-            _grid.Dispatcher.Dispatch(() =>
+            Grid.Dispatcher.Dispatch(() =>
             {
                 if (ReferenceEquals(change.Sender, _item)) // still its row
-                    Update(rebind: true);
+                    Rebind();
             });
     }
 }
@@ -148,24 +259,27 @@ internal sealed class SkUiDataGridRow : SkUiDataGridRowBase
 /// <summary>The header, outside the scroller: its scrolling cells follow the offset, the frozen ones stay.</summary>
 internal sealed class SkUiDataGridHeader : SkUiDataGridRowBase
 {
-    private readonly SkUiScrollEffect _follow;
-    private readonly SkUiScrollEffect _bounce;
     private SkUiCoreLabel? _headerProbe;
     private SkUiCoreLabel? _cellProbe;
 
-    public SkUiDataGridHeader(SkUiDataGridLayout layout, SkUiScrollView scroller) : base(layout, scroller)
-    {
+    public SkUiDataGridHeader(SkUiDataGrid grid, SkUiDataGridLayout layout, SkUiDataGridLook look, SkUiScrollView scroller) : base(grid, layout, look, scroller, isHeader: true) =>
         SetClipToBounds(true);
-        _follow = Link(SkUiScrollEffectProperty.TranslationX, scroller);
-        ScrollingCells.AddScrollEffect(_follow);
-        _bounce = Link(SkUiScrollEffectProperty.TranslationX, scroller);
-        FrozenCells.AddScrollEffect(_bounce);
+
+    internal override double RowHeight => Grid.HeaderHeight;
+
+    public override DataTemplate? GetTemplate(SkUiDataGridColumn column) => column.HeaderTemplate;
+
+    public override object? GetContext(SkUiDataGridColumn column) => column;
+
+    protected override Color? GetFill() => GridLook.Style.HeaderBackgroundColor;
+
+    public override void Configure(SkUiCoreLabel cell, SkUiDataGridColumn column)
+    {
+        base.Configure(cell, column);
+        cell.SetFontAttributes(GridLook.Style.HeaderFontAttributes).SetTextColor(GridLook.HeaderTextColor);
     }
 
-    public override void Configure(SkUiCoreLabel cell, SkUiDataGridColumn column) =>
-        cell.SetFontAttributes(FontAttributes.Bold).SetHorizontalTextAlignment(column.HorizontalTextAlignment);
-
-    public override string GetText(SkUiDataGridColumn column) => column.Header ?? string.Empty;
+    public override void Show(SkUiCoreLabel cell, SkUiDataGridColumn column) => cell.SetText(column.HeaderTemplate is null ? column.Header ?? string.Empty : string.Empty);
 
     /// <summary>Measures what a column as wide as its content needs for its header and some items, without cells for them.</summary>
     public void MeasureContentWidth(SkUiDataGridColumn column, IEnumerable<object?> items)
@@ -180,26 +294,18 @@ internal sealed class SkUiDataGridHeader : SkUiDataGridRowBase
             Add(probes);
         }
         Configure(_headerProbe, column);
-        Take(_headerProbe, GetText(column));
+        Show(_headerProbe, column);
+        Take(_headerProbe);
+        if (column.CellTemplate is not null)
+            return; // its views say how wide they are when they are measured, before the first frame
+        base.Configure(_cellProbe, column);
         foreach (var item in items)
-            Take(_cellProbe, column.GetText(item));
-
-        void Take(SkUiCoreLabel probe, string text)
         {
-            probe.SetText(text);
-            column.TakeContentWidth(probe.Measure(double.PositiveInfinity, double.PositiveInfinity).Width);
+            SkUiDataGridRow.Show(_cellProbe, column, item, item is null ? null : Grid.RowStyle?.Invoke(item), GridLook);
+            Take(_cellProbe);
         }
-    }
 
-    protected override void UpdateLinks(double width, double maximumOffset, bool isRightToLeft)
-    {
-        base.UpdateLinks(width, maximumOffset, isRightToLeft);
-        // Against the offset, also where the rows are pulled past their start; there the frozen cells go along, as the rows' do.
-        var start = isRightToLeft ? maximumOffset : 0;
-        _follow.SetInput(start - width, start + width);
-        _follow.SetOutput(width, -width);
-        _bounce.SetInput(isRightToLeft ? start : -width, isRightToLeft ? start + width : 0);
-        _bounce.SetOutput(isRightToLeft ? 0 : width, isRightToLeft ? -width : 0);
+        void Take(SkUiCoreLabel probe) => column.TakeContentWidth(probe.Measure(double.PositiveInfinity, double.PositiveInfinity).Width);
     }
 
     private sealed class ProbeGroup : SkUiCorePanel
@@ -210,20 +316,32 @@ internal sealed class SkUiDataGridHeader : SkUiDataGridRowBase
     }
 }
 
-/// <summary>The cells of some neighboring columns of a row. A column that goes gives its label to one that comes.</summary>
+/// <summary>The cells of some neighboring columns of a row, and the lines after them. A column that goes gives its label to one that comes.</summary>
 internal sealed class SkUiDataGridCells(SkUiDataGridRowBase row) : SkUiCorePanel
 {
-    private static readonly Thickness CellPadding = new(12, 0);
+    /// <summary>How many columns beyond those with cells get their lines in advance: recording them for every column that comes costs more.</summary>
+    private const int LinesAhead = 8;
+
     private readonly List<SkUiCoreLabel> _cells = []; // of the columns from _first
     private readonly Stack<SkUiCoreLabel> _spare = new();
     private SkUiDataGridLayout Columns => row.ColumnLayout;
     private int _first;
+    private (int First, int End) _lines; // the columns whose lines are drawn
+    private bool _isRightToLeft;
 
     /// <summary>The label of a column's cell, or <c>null</c> when it has none now.</summary>
     internal SkUiCoreLabel? CellOf(int column) => column >= _first && column < _first + _cells.Count ? _cells[column - _first] : null;
 
     /// <summary>How many columns have a cell.</summary>
     internal int Count => _cells.Count;
+
+    /// <summary>The columns got other widths or lines.</summary>
+    public void OnWidthsChanged()
+    {
+        _lines = default;
+        InvalidateMeasure();
+        InvalidatePaint();
+    }
 
     /// <summary>
     /// Has cells for the columns from <paramref name="first"/> to before <paramref name="end"/>. Cells that stay take their column's
@@ -257,13 +375,24 @@ internal sealed class SkUiDataGridCells(SkUiDataGridRowBase row) : SkUiCorePanel
             _cells.Insert(0, Take(--_first));
         while (_first + _cells.Count < end)
             _cells.Add(Take(_first + _cells.Count));
+        if (_isRightToLeft != Columns.IsRightToLeft)
+        {
+            _isRightToLeft = Columns.IsRightToLeft;
+            InvalidatePaint(); // the lines are on the other side
+        }
+        if (row.GridLook.VerticalLine > 0 && first < end && (first < _lines.First || end > _lines.End))
+        {
+            var isFrozen = first < Columns.FrozenCount;
+            _lines = (Math.Max(isFrozen ? 0 : Columns.FrozenCount, first - LinesAhead), Math.Min(isFrozen ? Columns.FrozenCount : Columns.Columns.Length, end + LinesAhead));
+            InvalidatePaint();
+        }
         EndUpdating();
     }
 
     internal static SkUiCoreLabel CreateCell()
     {
         var cell = new SkUiCoreLabel();
-        cell.SetPadding(CellPadding).SetLineBreakMode(LineBreakMode.TailTruncation).SetMaxLines(1).SetVerticalTextAlignment(TextAlignment.Center);
+        cell.SetLineBreakMode(LineBreakMode.TailTruncation).SetMaxLines(1).SetVerticalTextAlignment(TextAlignment.Center);
         return cell;
     }
 
@@ -284,7 +413,7 @@ internal sealed class SkUiDataGridCells(SkUiDataGridRowBase row) : SkUiCorePanel
         var source = Columns.Columns[column];
         if (configure)
             row.Configure(cell, source);
-        cell.SetText(row.GetText(source));
+        row.Show(cell, source);
     }
 
     private void Release(SkUiCoreLabel cell)
@@ -298,7 +427,7 @@ internal sealed class SkUiDataGridCells(SkUiDataGridRowBase row) : SkUiCorePanel
         for (var index = 0; index < _cells.Count; index++)
         {
             var column = _first + index;
-            var width = Columns.WidthOf(column);
+            var width = CellWidth(column);
             if (Columns.IsSizedByContent(column))
             {
                 var content = _cells[index].Measure(double.PositiveInfinity, heightConstraint).Width;
@@ -313,11 +442,45 @@ internal sealed class SkUiDataGridCells(SkUiDataGridRowBase row) : SkUiCorePanel
 
     protected override void ArrangeContent(Size size)
     {
-        if (_cells.Count == 0)
-            return;
-        // The frozen group starts at the first column, the scrolling one after the frozen columns.
-        var origin = _first < Columns.FrozenCount ? 0 : Columns.FrozenWidth;
+        // The cells leave the lines free: their own backgrounds would cover them.
+        var height = Math.Max(0, size.Height - row.GridLook.HorizontalLine);
         for (var index = 0; index < _cells.Count; index++)
-            _cells[index].Arrange(new Rect(Columns.StartOf(_first + index) - origin, 0, Columns.WidthOf(_first + index), size.Height));
+            _cells[index].Arrange(new Rect(StartOf(_first + index), 0, CellWidth(_first + index), height));
     }
+
+    private double CellWidth(int column) => Math.Max(0, Columns.WidthOf(column) - Columns.LineOf(column));
+
+    /// <summary>Where a column starts in its group: the frozen group starts at the first column, the scrolling one after the frozen columns.</summary>
+    private double StartOf(int column) => Columns.StartOf(column) - (column < Columns.FrozenCount ? 0 : Columns.FrozenWidth);
+
+    /// <summary>The lines after the columns, above the line below the row.</summary>
+    protected override void OnPaintContent(SKCanvas canvas)
+    {
+        base.OnPaintContent(canvas);
+        var look = row.GridLook;
+        var isFrozenGroup = ReferenceEquals(this, row.FrozenCells);
+        var hasFrozenLine = isFrozenGroup && Columns.HasFrozenLine && look.Style.GridLineThickness > 0;
+        if (_lines.End <= _lines.First && !hasFrozenLine)
+            return;
+        using var paint = CreatePaint();
+        paint.Color = ToSkColor(look.GridLineColor);
+        for (var column = _lines.First; column < _lines.End; column++)
+            if (!hasFrozenLine || column != Columns.FrozenCount - 1)
+                DrawLine(column);
+        if (!hasFrozenLine)
+            return;
+        paint.Color = ToSkColor(look.FrozenLineColor);
+        DrawLine(Columns.FrozenCount - 1);
+
+        void DrawLine(int column)
+        {
+            var thickness = Columns.LineOf(column);
+            var end = StartOf(column) + Columns.WidthOf(column);
+            // Places are mirrored in right to left, what a node draws is not.
+            var left = Columns.IsRightToLeft ? Frame.Width - end : end - thickness;
+            canvas.DrawRect((float)left, 0, (float)thickness, (float)(Frame.Height - look.HorizontalLine), paint);
+        }
+    }
+
+    private static SKPaint CreatePaint() => SkUiDataGridRowBase.CreatePaint();
 }

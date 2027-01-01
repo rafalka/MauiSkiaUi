@@ -49,6 +49,12 @@ public class SkUiDataGridColumn : Element
     public static readonly BindableProperty HorizontalTextAlignmentProperty = BindableProperty.Create(nameof(HorizontalTextAlignment), typeof(TextAlignment),
         BindableDeclaringType, TextAlignment.Start, validateValue: static (_, value) => value is TextAlignment alignment && Enum.IsDefined(alignment));
 
+    /// <summary>Bindable property for <see cref="CellTemplate"/>.</summary>
+    public static readonly BindableProperty CellTemplateProperty = BindableProperty.Create(nameof(CellTemplate), typeof(DataTemplate), BindableDeclaringType, null);
+
+    /// <summary>Bindable property for <see cref="HeaderTemplate"/>.</summary>
+    public static readonly BindableProperty HeaderTemplateProperty = BindableProperty.Create(nameof(HeaderTemplate), typeof(DataTemplate), BindableDeclaringType, null);
+
     /// <summary>The text of the header cell.</summary>
     public string? Header { get => (string?)GetValue(HeaderProperty); set => SetValue(HeaderProperty, value); }
 
@@ -94,16 +100,24 @@ public class SkUiDataGridColumn : Element
     public Func<object, object?>? Value { get; set => SetReader(ref field, value); }
 
     /// <summary>The binding that gives the value of a cell, evaluated on the row's item, e.g. <c>{Binding Name}</c>.</summary>
-    public BindingBase? Binding
-    {
-        get;
-        set
-        {
-            _probe?.Release(); // it has the old binding
-            _probe = null;
-            SetReader(ref field, value);
-        }
-    }
+    public BindingBase? Binding { get; set => SetReader(ref field, value); }
+
+    /// <summary>
+    /// Creates what the cells show instead of a text: a drawn (<c>SkUi*</c>) view, bound to the row's item, that fills the cell and is cut
+    /// off at its edges, unless it sets <see cref="SkUiView.ClipToBounds"/> itself. Views are reused for other items while scrolling. It
+    /// can be a <see cref="DataTemplateSelector"/>; one that selects nothing leaves the cell empty. Texts are faster: use a template for
+    /// what a text cannot show.
+    /// </summary>
+    public DataTemplate? CellTemplate { get => (DataTemplate?)GetValue(CellTemplateProperty); set => SetValue(CellTemplateProperty, value); }
+
+    /// <summary>Creates what the header cell shows instead of <see cref="Header"/>: a drawn (<c>SkUi*</c>) view, bound to this column.</summary>
+    public DataTemplate? HeaderTemplate { get => (DataTemplate?)GetValue(HeaderTemplateProperty); set => SetValue(HeaderTemplateProperty, value); }
+
+    /// <summary>
+    /// The style of a cell, from the row's item; <c>null</c>: as the row. Asked when the cell shows an item and when the item says it
+    /// changed; call <see cref="SkUiDataGrid.Refresh"/> when anything else it reads changes. Keep it fast, as it runs while scrolling.
+    /// </summary>
+    public Func<object, SkUiDataGridCellStyle?>? CellStyle { get; set => SetReader(ref field, value); }
 
     /// <summary>Sets <see cref="Header"/>.</summary>
     public SkUiDataGridColumn SetHeader(string? value) { Header = value; return this; }
@@ -137,6 +151,15 @@ public class SkUiDataGridColumn : Element
     /// <summary>Sets <see cref="Binding"/>.</summary>
     public SkUiDataGridColumn SetBinding(BindingBase? value) { Binding = value; return this; }
 
+    /// <summary>Sets <see cref="CellTemplate"/>.</summary>
+    public SkUiDataGridColumn SetCellTemplate(DataTemplate? value) { CellTemplate = value; return this; }
+
+    /// <summary>Sets <see cref="HeaderTemplate"/>.</summary>
+    public SkUiDataGridColumn SetHeaderTemplate(DataTemplate? value) { HeaderTemplate = value; return this; }
+
+    /// <summary>Sets <see cref="CellStyle"/>.</summary>
+    public SkUiDataGridColumn SetCellStyle(Func<object, SkUiDataGridCellStyle?>? value) { CellStyle = value; return this; }
+
     /// <summary>A width within the column's limits.</summary>
     internal double Clamp(double width) => Math.Max(MinimumWidth, Math.Min(MaximumWidth, width));
 
@@ -158,7 +181,7 @@ public class SkUiDataGridColumn : Element
     {
         if (item is null)
             return string.Empty;
-        var value = Value is { } read ? read(item) : Binding is { } binding ? (_probe ??= new SkUiDataGridProbe(binding)).Read(item) : item;
+        var value = Value is { } read ? read(item) : Binding is { } binding ? (_probe ??= new SkUiDataGridProbe()).Read(binding, item) : item;
         return value switch
         {
             null => string.Empty,
@@ -167,9 +190,6 @@ public class SkUiDataGridColumn : Element
             _ => value.ToString() ?? string.Empty
         };
     }
-
-    /// <summary>Lets go of the item read last.</summary>
-    internal void ForgetItem() => _probe?.Forget();
 
     private void SetReader<T>(ref T? storage, T? value, [System.Runtime.CompilerServices.CallerMemberName] string? name = null) where T : class
     {
@@ -180,27 +200,27 @@ public class SkUiDataGridColumn : Element
     }
 }
 
-/// <summary>Evaluates a column's binding for one item at a time, its binding context.</summary>
+/// <summary>
+/// Evaluates a column's binding for one item at a time, its binding context. The binding is applied only while it is read, as
+/// <see cref="SkUiDisplayBinding"/> does: several columns and grids can share one, such as one in app resources, which MAUI otherwise
+/// refuses, and the last item is not kept alive.
+/// </summary>
 internal sealed class SkUiDataGridProbe : BindableObject
 {
     private static readonly BindableProperty ValueProperty = BindableProperty.CreateAttached("CellValue", typeof(object), typeof(SkUiDataGridProbe), null);
 
-    public SkUiDataGridProbe(BindingBase binding) => SetBinding(ValueProperty, binding);
-
-    public object? Read(object item)
+    public object? Read(BindingBase binding, object item)
     {
-        // The same item again is read again: it changed, and not every item says so to the binding first.
-        if (ReferenceEquals(BindingContext, item))
-            BindingContext = null;
         BindingContext = item;
-        return GetValue(ValueProperty);
-    }
-
-    public void Forget() => BindingContext = null;
-
-    public void Release()
-    {
-        RemoveBinding(ValueProperty);
-        BindingContext = null;
+        try
+        {
+            SetBinding(ValueProperty, binding);
+            return GetValue(ValueProperty);
+        }
+        finally
+        {
+            RemoveBinding(ValueProperty);
+            BindingContext = null;
+        }
     }
 }

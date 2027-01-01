@@ -52,7 +52,7 @@ public static class LeakScenarios
         new("ScrollFling", Scrolling, "Vertical list with a nested carousel: drags, flings, an animated scroll; closed mid-fling.", () => new ScrollRun()),
         new("ScrollEffectsAttached", Scrolling, "A list with scroll-linked effects on both layers: a collapsing header outside it (x:Reference style), a parallax picture, a fading title, a sticky header and footer and a floating button hidden by scroll-direction reveals (one shared), Core nodes following a SkUi* list; dragged, flung both ways, a reveal shown and hidden; closed mid-fling.", () => new ScrollEffectsRun()),
         new("VirtualListScrolled", Scrolling, "SkUiVirtualScrollView bound to a long-lived collection (items of different heights, recycled template views): dragged, flung, scrolled to an index, items inserted and removed and the item template replaced while shown; closed mid-fling.", () => new VirtualListRun()),
-        new("DataGridScrolled", Scrolling, "SkUiDataGrid over a long-lived collection, a column with a long-lived binding, two frozen columns: dragged and flung both ways so rows and cells recycle, items inserted and removed, columns added, hidden and removed while shown; closed mid-fling.", () => new DataGridRun()),
+        new("DataGridScrolled", Scrolling, "SkUiDataGrid over a long-lived collection, a column with a long-lived binding, two frozen columns, cells and a header from templates (buttons with a long-lived command), row and cell styles and a long-lived color scheme: dragged and flung both ways so rows, cells and their views recycle, items inserted and removed, columns added, hidden and removed, the style and a template changed while shown; closed mid-fling.", () => new DataGridRun()),
         new("VirtualHorizontalListScrolled", Scrolling, "SkUiVirtualScrollView laid out horizontally over a long-lived collection, with widths from QueryItemSize and a prefetch distance in DIPs: dragged and flung sideways, scrolled to an index, items inserted and removed, switched to vertical and back while shown; closed mid-fling.", () => new VirtualHorizontalListRun()),
         new("CollectionViewUsed", Scrolling, "SkUiCollectionView bound to a long-lived collection, with long-lived selection, item-tap and refresh commands, a sticky header and an empty view: items tapped to select and deselect, flung, scrolled to an item, pulled to refresh, the selected item removed, the collection emptied and refilled; closed mid-fling.", () => new CollectionViewRun()),
         new("CollectionViewReordered", Scrolling, "SkUiCollectionView over a long-lived collection with CanReorderItems, as a list and as a grid of two columns: items held and dragged to new places (rows and cells moving aside, the lifted copy scaled and shadowed), the selected item moved, an item held near the list's end so it scrolls, a drag cancelled by a change of the collection, an item moved by a screen-reader action; closed with an item lifted.", () => new CollectionViewReorderRun()),
@@ -2489,6 +2489,8 @@ public static class LeakScenarios
     private sealed class DataGridRun : LeakScenarioRun
     {
         private static readonly Binding Length = new(nameof(string.Length)); // as one in app resources
+        private static readonly SkUiColorScheme Scheme = new();
+        private static readonly DataGrid.SkUiDataGridCellStyle Marked = new() { BackgroundColor = Colors.LightYellow, FontAttributes = FontAttributes.Bold };
         private DataGrid.SkUiDataGrid? _grid;
 
         private static DataGrid.SkUiDataGridColumn Column(int number) =>
@@ -2499,12 +2501,25 @@ public static class LeakScenarios
             LeakItems.Shared.Clear();
             for (var index = 0; index < 500; index++)
                 LeakItems.Shared.Add($"Item {index}");
-            _grid = new DataGrid.SkUiDataGrid { ItemsSource = LeakItems.Shared, FrozenColumnCount = 2 }
+            _grid = new DataGrid.SkUiDataGrid { ItemsSource = LeakItems.Shared, FrozenColumnCount = 2, ColorScheme = Scheme }
+                .SetGridStyle(DataGrid.SkUiDataGridStyle.Default with { ShowsAlternateRows = true, GridLines = DataGrid.SkUiDataGridLines.Both })
+                .SetRowStyle(static item => ((string)item).EndsWith('7') ? Marked : null)
                 .AddColumn(context.Track(new DataGrid.SkUiDataGridColumn().SetHeader("Length").SetWidth(60).SetBinding(Length)));
             for (var number = 1; number < 30; number++)
                 _grid.AddColumn(context.Track(Column(number)));
+            _grid.Columns[1].SetCellTemplate(CreateTemplate(context)).SetHeaderTemplate(new DataTemplate(() => context.Track(Text("Header"), "header view")));
+            foreach (var number in new[] { 5, 9, 20 })
+                _grid.Columns[number].SetCellTemplate(CreateTemplate(context));
             return Root(_grid);
         }
+
+        private static DataTemplate CreateTemplate(LeakScenarioContext context) =>
+            new(() =>
+            {
+                var button = context.Track(new SkUiButton { Command = LeakCommands.Shared }, "cell view");
+                button.SetBinding(SkUiButton.TextProperty, Binding.SelfPath);
+                return button;
+            });
 
         public override async Task InteractAsync(LeakScenarioContext context)
         {
@@ -2518,6 +2533,9 @@ public static class LeakScenarios
             _grid!.Columns[3].IsVisible = false;
             _grid.Columns.RemoveAt(4); // tracked: nothing keeps it
             _grid.AddColumn(Column(30));
+            _grid.Columns[1].CellTemplate = CreateTemplate(context); // tracked: the other template's views go
+            _grid.GridStyle = DataGrid.SkUiDataGridStyle.Default with { FontSize = 12 };
+            Scheme.DefaultForeground = Scheme.DefaultForeground == Colors.Navy ? Colors.Black : Colors.Navy;
             await context.SettleAsync();
             await context.DragAsync(_grid, -200, -300, durationMs: 60); // closes mid-fling
         }

@@ -68,8 +68,8 @@ public sealed class DataGridTests : IDisposable
                 Assert.Equal(layout.Columns[column].GetText(orders[index]), cell.Text);
                 Assert.True(cell.IsVisible);
                 Assert.Equal(header.Frame.X, cell.Frame.X);
-                Assert.Equal(layout.WidthOf(column), cell.Frame.Width);
-                Assert.Equal(grid.RowHeight, cell.Frame.Height);
+                Assert.Equal(layout.WidthOf(column) - layout.LineOf(column), cell.Frame.Width, 0.001);
+                Assert.Equal(grid.RowHeight - 1, cell.Frame.Height); // a line below it
             }
         }
     }
@@ -296,6 +296,29 @@ public sealed class DataGridTests : IDisposable
         Assert.Equal(3d.ToString("N2", CultureInfo.CurrentCulture), Cell(Row(grid, 3)!, 0)!.Text);
     }
 
+    private sealed record Customer(string? Name);
+
+    private sealed record Sale(Customer? Customer);
+
+    [Fact]
+    public void OneBindingServesSeveralColumnsAndGrids()
+    {
+        var binding = new Binding("Customer.Name"); // as one in app resources
+        SkUiDataGrid CreateGrid()
+        {
+            var grid = Create(columns: 0, frozen: 0, rows: 0);
+            grid.AddColumn(new SkUiDataGridColumn().SetBinding(binding)).AddColumn(new SkUiDataGridColumn().SetBinding(binding));
+            return grid.SetItemsSource(new[] { new Sale(new Customer("Ann")), new Sale(null), new Sale(new Customer("Bo")), new Sale(new Customer(null)) });
+        }
+
+        var (first, second) = (CreateGrid(), CreateGrid());
+        using var surface = Show(first);
+        using var other = Show(second);
+        foreach (var grid in new[] { first, second })
+            for (var column = 0; column < 2; column++)
+                Assert.Equal(["Ann", "", "Bo", ""], Enumerable.Range(0, 4).Select(row => Cell(Row(grid, row)!, column)!.Text)); // nothing stays from the item before
+    }
+
     [Fact]
     public void AnItemChangedOnAnotherThreadIsShownByTheUiThread()
     {
@@ -356,7 +379,7 @@ public sealed class DataGridTests : IDisposable
 
     // The bundled font has one width for every character, so a text's width is its length's.
     private static double TextWidth(string text, FontAttributes attributes = FontAttributes.None) => Math.Ceiling(
-        new SkUiCoreLabel().SetText(text).SetFontAttributes(attributes).SetPadding(new Thickness(12, 0)).Measure(double.PositiveInfinity, double.PositiveInfinity).Width);
+        new SkUiCoreLabel().SetText(text).SetFontSize(SkUiDataGridStyle.Default.FontSize).SetFontAttributes(attributes).SetPadding(new Thickness(12, 0)).Measure(double.PositiveInfinity, double.PositiveInfinity).Width);
 
     private static SkUiDataGridColumn Column(GridLength width, double minimum = 20, double maximum = double.PositiveInfinity) =>
         new SkUiDataGridColumn().SetHeader("H").SetWidth(width).SetMinimumWidth(minimum).SetMaximumWidth(maximum).SetValue(static item => ((Order)item).Number);

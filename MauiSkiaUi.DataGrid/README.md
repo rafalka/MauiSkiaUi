@@ -24,4 +24,34 @@ var grid = new SkUiDataGrid().SetFrozenColumnCount(1).SetItemsSource(orders)
 
 A column's `Width` is in DIPs, `Auto` (its header and the cells seen so far) or a share of the room that is left (`*`, `2*`), between its `MinimumWidth` and `MaximumWidth`. `ActualWidth` is the result.
 
+## Look
+
+`GridStyle` holds fonts, colors, lines and alternate rows. What is not set comes from the grid's `SkUiColorScheme`.
+
+```csharp
+grid.GridStyle = SkUiDataGridStyle.Default with { GridLines = SkUiDataGridLines.Both, ShowsAlternateRows = true };
+```
+
+`RowStyle` and a column's `CellStyle` are functions from the item to a style. Keep the styles in fields: the functions run while the grid scrolls. They run again when an item raises `PropertyChanged`; call `Refresh()` when something else they read changes.
+
+```csharp
+static readonly SkUiDataGridCellStyle Late = new() { BackgroundColor = Colors.MistyRose, FontAttributes = FontAttributes.Bold };
+
+grid.RowStyle = item => ((Order)item).IsLate ? Late : null;
+```
+
+A column with a `CellTemplate` shows a drawn view (`SkUi*`) bound to the item, one with a `HeaderTemplate` a view bound to the column. Texts scroll faster, so use templates for what a text cannot show.
+
+```xml
+<grid:SkUiDataGridColumn Header="Paid">
+    <grid:SkUiDataGridColumn.CellTemplate>
+        <DataTemplate x:DataType="local:Order">
+            <skui:SkUiCheckBox IsChecked="{Binding IsPaid}" HorizontalOptions="Center" />
+        </DataTemplate>
+    </grid:SkUiDataGridColumn.CellTemplate>
+</grid:SkUiDataGridColumn>
+```
+
+## Size
+
 Only the rows and columns near the viewport have cells, so the size of the table does not matter. Lists that are `INotifyCollectionChanged` and items that are `INotifyPropertyChanged` are followed.
