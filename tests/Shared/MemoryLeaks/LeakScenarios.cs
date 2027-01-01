@@ -52,6 +52,7 @@ public static class LeakScenarios
         new("ScrollFling", Scrolling, "Vertical list with a nested carousel: drags, flings, an animated scroll; closed mid-fling.", () => new ScrollRun()),
         new("ScrollEffectsAttached", Scrolling, "A list with scroll-linked effects on both layers: a collapsing header outside it (x:Reference style), a parallax picture, a fading title, a sticky header and footer and a floating button hidden by scroll-direction reveals (one shared), Core nodes following a SkUi* list; dragged, flung both ways, a reveal shown and hidden; closed mid-fling.", () => new ScrollEffectsRun()),
         new("VirtualListScrolled", Scrolling, "SkUiVirtualScrollView bound to a long-lived collection (items of different heights, recycled template views): dragged, flung, scrolled to an index, items inserted and removed and the item template replaced while shown; closed mid-fling.", () => new VirtualListRun()),
+        new("DataGridScrolled", Scrolling, "SkUiDataGrid over a long-lived collection, a column with a long-lived binding, two frozen columns: dragged and flung both ways so rows and cells recycle, items inserted and removed, columns added, hidden and removed while shown; closed mid-fling.", () => new DataGridRun()),
         new("VirtualHorizontalListScrolled", Scrolling, "SkUiVirtualScrollView laid out horizontally over a long-lived collection, with widths from QueryItemSize and a prefetch distance in DIPs: dragged and flung sideways, scrolled to an index, items inserted and removed, switched to vertical and back while shown; closed mid-fling.", () => new VirtualHorizontalListRun()),
         new("CollectionViewUsed", Scrolling, "SkUiCollectionView bound to a long-lived collection, with long-lived selection, item-tap and refresh commands, a sticky header and an empty view: items tapped to select and deselect, flung, scrolled to an item, pulled to refresh, the selected item removed, the collection emptied and refilled; closed mid-fling.", () => new CollectionViewRun()),
         new("CollectionViewReordered", Scrolling, "SkUiCollectionView over a long-lived collection with CanReorderItems, as a list and as a grid of two columns: items held and dragged to new places (rows and cells moving aside, the lifted copy scaled and shadowed), the selected item moved, an item held near the list's end so it scrolls, a drag cancelled by a change of the collection, an item moved by a screen-reader action; closed with an item lifted.", () => new CollectionViewReorderRun()),
@@ -2483,6 +2484,43 @@ public static class LeakScenarios
 
         public override string? CheckInteraction() =>
             _scrolls > 0 && _carouselScrolls > 0 ? null : $"List scrolled {_scrolls} times, carousel {_carouselScrolls} times.";
+    }
+
+    private sealed class DataGridRun : LeakScenarioRun
+    {
+        private static readonly Binding Length = new(nameof(string.Length)); // as one in app resources
+        private DataGrid.SkUiDataGrid? _grid;
+
+        private static DataGrid.SkUiDataGridColumn Column(int number) =>
+            new DataGrid.SkUiDataGridColumn().SetHeader($"Column {number}").SetWidth(80).SetValue(item => $"{item} {number}");
+
+        public override View Build(LeakScenarioContext context)
+        {
+            LeakItems.Shared.Clear();
+            for (var index = 0; index < 500; index++)
+                LeakItems.Shared.Add($"Item {index}");
+            _grid = new DataGrid.SkUiDataGrid { ItemsSource = LeakItems.Shared, FrozenColumnCount = 2 }
+                .AddColumn(context.Track(new DataGrid.SkUiDataGridColumn().SetHeader("Length").SetWidth(60).SetBinding(Length)));
+            for (var number = 1; number < 30; number++)
+                _grid.AddColumn(context.Track(Column(number)));
+            return Root(_grid);
+        }
+
+        public override async Task InteractAsync(LeakScenarioContext context)
+        {
+            await context.DragAsync(_grid!, -300, 0, durationMs: 400);
+            await context.DragAsync(_grid!, -300, 0, durationMs: 80); // fling sideways
+            await context.WaitAsync(200);
+            await context.DragAsync(_grid!, 0, -300, durationMs: 80); // and down
+            await context.WaitAsync(200);
+            LeakItems.Shared.Insert(0, "Inserted");
+            LeakItems.Shared.RemoveAt(3);
+            _grid!.Columns[3].IsVisible = false;
+            _grid.Columns.RemoveAt(4); // tracked: nothing keeps it
+            _grid.AddColumn(Column(30));
+            await context.SettleAsync();
+            await context.DragAsync(_grid, -200, -300, durationMs: 60); // closes mid-fling
+        }
     }
 
     private sealed class VirtualListRun : LeakScenarioRun

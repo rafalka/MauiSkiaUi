@@ -739,6 +739,10 @@ Sets the app's theme. The icons below use `AppThemeBinding` on `Color`, so they 
 
 `Color="{AppThemeBinding Light=Black, Dark=White}"` on a tile whose background follows the theme too.
 
+## DataGridDemoPage.Columns
+
+How many columns the grid has. Only those near the viewport have cells, so 60 columns scroll as 20 do.
+
 ## ChartDemoPage.Kind
 
 How the three series are drawn: `SkUiChartSeries.Kind`. Bars stand side by side, stacked bars on each other; an area is filled down to zero. A chart can mix the kinds.

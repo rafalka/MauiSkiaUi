@@ -162,6 +162,8 @@ public static class ComponentDemos
             () => new ScrollEffectsDemoPage(), Key: "ScrollEffects", Scenario: "scroll-linked effects: collapsing, parallax, hide on scroll"),
         new(typeof(SkUiMauiContentView), typeof(OverlayScrollingDemoPage), ComponentDemo.SkUiOnlyCounterpart, ComponentCategory.ScrollingAndCollections,
             () => new OverlayScrollingDemoPage(), Key: "OverlaysInScrollView", Scenario: "native overlays in a ScrollView"),
+        new(typeof(MauiSkiaUi.DataGrid.SkUiDataGrid), typeof(DataGridDemoPage), ComponentDemo.SkUiOnlyCounterpart, ComponentCategory.ScrollingAndCollections, () => new DataGridDemoPage(),
+            ChangedIn: "1.24", Changes: "New package SkiaUi.Maui.DataGrid (preview): a table that creates cells only for the rows and columns near the viewport, with a header that stays and frozen leading columns."),
         new(typeof(SkUiCollectionView), typeof(CollectionViewDemoPage), nameof(CollectionView), ComponentCategory.ScrollingAndCollections,
             () => new CollectionViewDemoPage(), Scenario: "main features vs MAUI",
             ChangedIn: "1.22", Changes: "ItemPressEffectColor (B8): the pressed item in a color of your own (turn ShowsItemPressEffect on). RefreshEdge (B9): pulled at the bottom too, where the new orders then arrive (turn Load more off)."),
