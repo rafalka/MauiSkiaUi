@@ -30,6 +30,7 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 
 - **Load more with an event only:** a manual "Load more" button also shows when the `LoadingMore` handler is added after `LoadMoreMode` is set, as XAML does with attributes in that order. Before, it came only with the next change, or with a `LoadMoreCommand`. In the collection view, the virtual stacks and the virtual scroll view.
 - Screen readers no longer find an element of which less than a hundredth of a DIP shows, as a scroll link's rounding can leave of one just outside its viewport.
+- **Right-click recognizers and the keyboard:** a drawn view whose only tap recognizer takes the secondary button (`TapGestureRecognizer` with `Buttons="Secondary"`) is no longer a tab stop, and screen readers no longer offer to activate it: neither Enter / Space nor a screen reader's double tap is a right click, so nothing happened. Right clicks work as before, and a recognizer that takes the primary button too is still activated. Changing the `Buttons` or `NumberOfTapsRequired` of a recognizer updates both at once.
 
 ### Other
 

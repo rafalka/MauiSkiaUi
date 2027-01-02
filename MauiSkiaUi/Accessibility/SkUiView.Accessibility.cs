@@ -106,7 +106,7 @@ public partial class SkUiView : ISkUiAccessibleNode
         var center = new Point(Width / 2, Height / 2);
         switch (action)
         {
-            case SkUiSemanticsActions.Activate when WantsSingleTap:
+            case SkUiSemanticsActions.Activate when WantsActivation:
                 OnTapped(new SkUiTappedEventArgs(center));
                 return true;
             case SkUiSemanticsActions.LongPress when _gestures?.WantsLongPress == true:
@@ -154,9 +154,9 @@ public partial class SkUiView : ISkUiAccessibleNode
 
     /// <summary>
     /// Whether the view takes keyboard focus (Tab, <c>Focus()</c>) while it is visible, enabled and a tab stop; the base: when it reacts to
-    /// taps. A control of your own with keys returns <c>true</c>. When the answer changes, call <see cref="RevalidateFocus"/>.
+    /// taps, other than right clicks. A control of your own with keys returns <c>true</c>. When the answer changes, call <see cref="RevalidateFocus"/>.
     /// </summary>
-    protected internal virtual bool TakesKeyboardFocus => WantsSingleTap;
+    protected internal virtual bool TakesKeyboardFocus => WantsActivation;
 
     /// <summary>Whether the look's focus ring is drawn while the view has keyboard focus from the keyboard (a popup's list shows its own highlight instead).</summary>
     protected internal virtual bool ShowsFocusRing => true;
@@ -215,7 +215,8 @@ public partial class SkUiView : ISkUiAccessibleNode
             return;
         }
         info.IsEnabled = IsVisualStateEnabled;
-        if (WantsSingleTap)
+        WatchMauiTaps();
+        if (WantsActivation)
             info.Actions |= SkUiSemanticsActions.Activate;
         if (_gestures?.WantsLongPress == true)
             info.Actions |= SkUiSemanticsActions.LongPress;
@@ -271,6 +272,8 @@ public partial class SkUiView : ISkUiAccessibleNode
 
     void ISkUiAccessibleNode.SetKeyboardFocus(bool focused, bool ringVisible)
     {
+        if (focused)
+            WatchMauiTaps();
         if (IsFocused != focused)
         {
             var before = SkUiFocusManager.FocusedAround(this);

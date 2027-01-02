@@ -21,6 +21,18 @@ internal static class SkUiMauiTaps
         return false;
     }
 
+    /// <summary>
+    /// Whether <paramref name="recognizers"/> has a tap recognizer that a single tap of the primary button runs: what the
+    /// keyboard and screen readers do in place of a tap.
+    /// </summary>
+    internal static bool HasPrimaryTap(IList<IGestureRecognizer> recognizers)
+    {
+        for (var index = 0; index < recognizers.Count; index++)
+            if (IsBridged(recognizers[index], 1) && (((TapGestureRecognizer)recognizers[index]).Buttons & ButtonsMask.Primary) != 0)
+                return true;
+        return false;
+    }
+
     private static bool IsBridged(IGestureRecognizer recognizer, int taps) => IsBridged(recognizer) && ((TapGestureRecognizer)recognizer).NumberOfTapsRequired == taps;
 
     private static bool IsBridged(IGestureRecognizer recognizer) =>
