@@ -1054,7 +1054,7 @@ public partial class SkUiCoreNode : ISkUiCoreNode, INotifyPropertyChanged, ISkUi
 
     ISkUiRenderable? ISkUiRenderable.RenderParent => (ISkUiRenderable?)(_parent as SkUiCoreNode) ?? HostOwner;
 
-    private SkUiTreeLookCache _treeLook;
+    private SkUiTreeLookCache _treeLook = new();
 
     SkUiLook? ISkUiRenderable.TreeLook => _treeLook.Get(this);
 
@@ -1063,7 +1063,7 @@ public partial class SkUiCoreNode : ISkUiCoreNode, INotifyPropertyChanged, ISkUi
     /// <summary>The theme changed; see <see cref="SkUiView.ThemeChanged"/>.</summary>
     internal void ThemeChanged(bool follows)
     {
-        _treeLook.ThemeTold();
+        _treeLook.Told();
         if (follows)
             InvalidateMeasure();
     }
@@ -1876,7 +1876,7 @@ public partial class SkUiCoreNode : ISkUiCoreNode, INotifyPropertyChanged, ISkUi
     /// <summary>The look or color scheme changed: forget the cached measure and re-record (no per-node propagation).</summary>
     internal void MarkLookChanged()
     {
-        _treeLook.ThemeTold();
+        _treeLook.Told();
         ForgetLookDefaults();
         _badge?.State.Invalidate();
         _measureDirty = true;

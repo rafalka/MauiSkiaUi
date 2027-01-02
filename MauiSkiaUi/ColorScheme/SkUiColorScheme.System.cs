@@ -80,12 +80,6 @@ public partial class SkUiColorScheme
     internal static bool TreesFollowTheme => _treesFollowTheme;
 
     /// <summary>
-    /// Which theme change the trees that follow the theme are at (<see cref="SkUiLook.TreeLookVersion"/> as it changed): a node last
-    /// told of another one has nodes below that may still show the old theme (<see cref="SkUiTreeLookCache.CatchUpWithTheme"/>).
-    /// </summary>
-    internal static int TreeThemeVersion { get; private set; }
-
-    /// <summary>
     /// The scheme a tree draws with whose root sets <paramref name="scheme"/> and draws with <paramref name="treeLook"/>
     /// (<c>null</c>: the app's look): the theme's of a <see cref="SkUiThemeColorScheme"/>, any other as it is.
     /// </summary>
@@ -176,7 +170,7 @@ public partial class SkUiColorScheme
         if (_treesFollowTheme)
         {
             SkUiLook.TreeChanged(); // first: what redraws below resolves the new theme's schemes
-            TreeThemeVersion = SkUiLook.TreeLookVersion;
+            SkUiLook.AppChanged(); // trees no surface shows catch up when they come back
         }
         var current = _current;
         if (_followSystemTheme)
