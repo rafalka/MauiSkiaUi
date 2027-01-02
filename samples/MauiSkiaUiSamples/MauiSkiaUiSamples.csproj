@@ -71,6 +71,8 @@
     <ProjectReference Include="../../MauiSkiaUi.CommunityToolkit/MauiSkiaUi.CommunityToolkit.csproj" />
     <!-- SkiaUi.Maui.Charts: the sales dashboard example. -->
     <ProjectReference Include="../../MauiSkiaUi.Charts/MauiSkiaUi.Charts.csproj" />
+    <!-- SkiaUi.Maui.DataGrid: the inventory example. -->
+    <ProjectReference Include="../../MauiSkiaUi.DataGrid/MauiSkiaUi.DataGrid.csproj" />
     <!-- SkiaUi.Maui.Markdown and its formulas: the Markdown example. -->
     <ProjectReference Include="../../MauiSkiaUi.Markdown.Math/MauiSkiaUi.Markdown.Math.csproj" />
   </ItemGroup>

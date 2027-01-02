@@ -173,4 +173,4 @@ Editing in cells (open an editor from `CellTapped`, or put a drawn field in a `C
 
 ## Related
 
-[`SkUiCollectionView`](SkUiCollectionView.md) · [`SkUiGridSplitter`](SkUiGridSplitter.md) · [Package README](../../MauiSkiaUi.DataGrid/README.md) · Gallery: `DataGridDemoPage`
+[`SkUiCollectionView`](SkUiCollectionView.md) · [`SkUiGridSplitter`](SkUiGridSplitter.md) · [Package README](../../MauiSkiaUi.DataGrid/README.md) · Gallery: `DataGridDemoPage` · Samples app: *Inventory (data grid)* (`samples/MauiSkiaUiSamples/Samples/Controls/Inventory/`: XAML over a view model, cell templates, columns in groups, filters)

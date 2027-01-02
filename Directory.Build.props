@@ -37,6 +37,8 @@
     <!-- The full version, suffix included, for what reads it at run time (the demo's "New in" release): the Apple SDKs replace
          $(Version) with $(ApplicationDisplayVersion) in every project, the library too, so it would lose "-Prerelease…". -->
     <InformationalVersion>$(Version)</InformationalVersion>
+    <!-- One product name in the file properties of every assembly: the code signing of the Windows apps asks for it (docs/CodeSigning.md). -->
+    <Product>SkiaUi</Product>
     <!-- Android versionCode / iOS CFBundleVersion (integer); bump when shipping store builds. -->
     <ApplicationVersion>1</ApplicationVersion>
   </PropertyGroup>
