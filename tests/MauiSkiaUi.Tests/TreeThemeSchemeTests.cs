@@ -423,7 +423,7 @@ public sealed class TreeThemeSchemeTests : IDisposable
 
         theme.Switch(isDark: false); // a whole surface that was disconnected: its handler asks
         changes = Changes() - 1; // the live one's
-        root.CatchUpWithTheme();
+        root.CatchUpWithLook();
         Assert.True(Changes() > changes);
 
         int Changes() => core ? coreProbe.LookChanges : probe.LookChanges;
@@ -461,11 +461,11 @@ public sealed class TreeThemeSchemeTests : IDisposable
         Assert.Same(Dark, core ? coreProbe.EffectiveColorScheme : probe.EffectiveColorScheme);
         var changes = Changes();
         if (wholeSurface)
-            root.CatchUpWithTheme(); // its handler connects
+            root.CatchUpWithLook(); // its handler connects
         else
             root.Content = page;
         Assert.Equal(changes + 1, Changes());
-        root.CatchUpWithTheme();
+        root.CatchUpWithLook();
         Assert.Equal(changes + 1, Changes()); // once
 
         int Changes() => core ? coreProbe.LookChanges : probe.LookChanges;
@@ -482,7 +482,7 @@ public sealed class TreeThemeSchemeTests : IDisposable
         Assert.Same(Light, probe.EffectiveColorScheme);
         theme.Switch(isDark: true);
         var changes = probe.LookChanges;
-        root.CatchUpWithTheme(); // its handler connects
+        root.CatchUpWithLook(); // its handler connects
         Assert.Equal(changes + 1, probe.LookChanges);
     }
 
