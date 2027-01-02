@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text.RegularExpressions;
 using Xunit;
 
 namespace MauiSkiaUi.Tests;
@@ -701,9 +702,15 @@ public class CheckXamlTests
         return Execute(new[] { Script("skiaui-migrate", "check_xaml.py"), "--root", project }.Concat(options).Append(project));
     }
 
-    private static (int ExitCode, string Output) Execute(IEnumerable<string> arguments)
+    private static (int ExitCode, string Output) Execute(IEnumerable<string> arguments, string pythonEncoding = "utf-8")
     {
-        var start = new ProcessStartInfo("python3") { RedirectStandardOutput = true, RedirectStandardError = true };
+        var start = new ProcessStartInfo("python3")
+        {
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            StandardOutputEncoding = System.Text.Encoding.UTF8, // the default on Windows is the console's code page
+        };
+        start.Environment["PYTHONIOENCODING"] = pythonEncoding;
         foreach (var argument in arguments)
             start.ArgumentList.Add(argument);
         using var process = Process.Start(start)!;
@@ -765,7 +772,8 @@ public class CheckXamlTests
                 </ContentPage>
                 """);
             var (_, output) = Run(project.FullName);
-            Assert.Equal(["10", "15", "22"], output.Split('\n').Where(static line => line.Contains("error:")).Select(static line => line.Split(':')[1]));
+            // Not a split at the colons: a Windows path has one after its drive letter.
+            Assert.Equal(["10", "15", "22"], Regex.Matches(output, @":(\d+): error:").Select(static match => match.Groups[1].Value));
         }
         finally
         {
@@ -789,7 +797,8 @@ public class CheckXamlTests
                   </VerticalStackLayout>
                 </ContentPage>
                 """);
-            var (exitCode, output) = Execute([Script("skiaui-audit", "audit_maui_app.py"), project.FullName]);
+            // The report is UTF-8 also where Python's default is a code page without its arrows (Windows before Python 3.15).
+            var (exitCode, output) = Execute([Script("skiaui-audit", "audit_maui_app.py"), project.FullName], pythonEncoding: "cp1252");
             Assert.Equal(0, exitCode);
             Assert.Contains("| Vendor.DataGrid: VendorDataGrid | 1 | SkUiDataGrid (package SkiaUi.Maui.DataGrid", output);
             Assert.Contains("| Vendor.Pad: SignaturePad | 1 | — |", output);
