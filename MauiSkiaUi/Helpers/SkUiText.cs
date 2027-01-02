@@ -150,6 +150,7 @@ public static class SkUiTextOptions
             if (rendering == _defaultRendering)
                 return;
             _defaultRendering = rendering;
+            SkUiLook.AppChanged();
             _changed.Raise(null, EventArgs.Empty);
         }
     }
