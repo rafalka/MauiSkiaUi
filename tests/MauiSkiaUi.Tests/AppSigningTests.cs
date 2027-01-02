@@ -12,6 +12,9 @@ public class AppSigningTests : IDisposable
 {
     private const string KeystoreSecret = "ANDROID_KEYSTORE_BASE64";
 
+    /// <summary>Never the real one: should the real gh run in place of the stand-in, it has no secrets to overwrite.</summary>
+    private const string Repository = "skiaui-tests.invalid/none";
+
     private static readonly string Root = FindRoot();
 
     private readonly DirectoryInfo _folder = Directory.CreateTempSubdirectory("skiaui-signing-");
@@ -22,25 +25,25 @@ public class AppSigningTests : IDisposable
     }
 
     [Theory]
-    [InlineData("v1.24.0", "", "org", "test-signing", "true", "release-signing")] // a test certificate never gets into a release
-    [InlineData("v1.24.0", "", "org", "", "true", "release-signing")]
-    [InlineData("", "true", "org", "test-signing", "true", "test-signing")]
-    [InlineData("", "false", "org", "", "false", "release-signing")]
-    [InlineData("v1.24.0", "", "", "", "false", "release-signing")]
-    public void AReleaseIsSignedWithTheReleaseCertificate(string tag, string signWindows, string organization, string policy, string signed, string usedPolicy)
+    [InlineData("v1.24.0", "", "org", "true", "release-signing")]
+    [InlineData("v1.24.0", "true", "org", "true", "release-signing")]
+    [InlineData("", "true", "org", "true", "test-signing")]
+    [InlineData("", "false", "org", "false", "test-signing")]
+    [InlineData("v1.24.0", "", "", "false", "release-signing")]
+    public void OnlyReleasesAreSignedWithTheReleaseCertificate(string tag, string signWindows, string organization, string signed, string policy)
     {
-        var (exitCode, output, outputs) = Select(tag, signWindows, organization, policy, "Release");
+        var (exitCode, output, outputs) = Select(tag, signWindows, organization, "Release");
 
         Assert.True(exitCode == 0, output);
         Assert.Contains($"sign-windows={signed}\n", outputs);
-        Assert.Contains($"signing-policy={usedPolicy}\n", outputs);
+        Assert.Contains($"signing-policy={policy}\n", outputs);
     }
 
     [Fact]
     public void DebugBuildsAreNotSigned()
     {
-        Assert.NotEqual(0, Select("", "true", "org", "", "Debug").ExitCode);
-        Assert.Equal(0, Select("", "false", "org", "", "Debug").ExitCode);
+        Assert.NotEqual(0, Select("", "true", "org", "Debug").ExitCode);
+        Assert.Equal(0, Select("", "false", "org", "Debug").ExitCode);
     }
 
     /// <summary>The approval of the Windows apps can take hours: what attaches the other apps must not need it.</summary>
@@ -74,7 +77,7 @@ public class AppSigningTests : IDisposable
         Assert.True(exitCode == 0, output);
         var set = File.ReadAllText(Path.Combine(_folder.FullName, "gh.log"));
         foreach (var name in new[] { KeystoreSecret, "ANDROID_KEYSTORE_PASSWORD", "ANDROID_KEY_ALIAS", "ANDROID_KEY_PASSWORD" })
-            Assert.Contains($"secret set {name} ", set);
+            Assert.Contains($"secret set {name} -R {Repository}\n", set);
     }
 
     [Fact]
@@ -89,7 +92,7 @@ public class AppSigningTests : IDisposable
 
     private string KeyFolder => Path.Combine(_folder.FullName, "key");
 
-    private (int ExitCode, string Output, string Outputs) Select(string tag, string signWindows, string organization, string policy, string configuration)
+    private (int ExitCode, string Output, string Outputs) Select(string tag, string signWindows, string organization, string configuration)
     {
         var script = Path.Combine(_folder.FullName, "select.sh");
         File.WriteAllText(script, RunScript(Workflow(), "Select apps and platforms"));
@@ -98,7 +101,7 @@ public class AppSigningTests : IDisposable
         var (exitCode, output) = Bash([script], new()
         {
             ["EVENT"] = "workflow_dispatch", ["APP"] = "demo", ["PLATFORMS"] = "windows", ["RELEASE_TAG"] = tag, ["SIGN_WINDOWS"] = signWindows,
-            ["SIGNPATH_ORGANIZATION_ID"] = organization, ["SIGNPATH_SIGNING_POLICY"] = policy, ["CONFIG"] = configuration, ["GITHUB_OUTPUT"] = Slashes(outputs),
+            ["SIGNPATH_ORGANIZATION_ID"] = organization, ["CONFIG"] = configuration, ["GITHUB_OUTPUT"] = Slashes(outputs),
         });
         return (exitCode, output, File.ReadAllText(outputs));
     }
@@ -108,9 +111,11 @@ public class AppSigningTests : IDisposable
         var tools = _folder.CreateSubdirectory("tools").FullName;
         WriteTool(tools, "gh", "if [[ \"$2\" == list ]]; then echo \"$FAKE_SECRETS\"; else cat > /dev/null; echo \"$*\" >> \"$FAKE_LOG\"; fi");
         WriteTool(tools, "keytool", keytool);
-        return Bash([Path.Combine(Root, "scripts", "android_signing_key.sh"), "-o", Slashes(KeyFolder), .. options ?? []], new()
+        return Bash([Path.Combine(Root, "scripts", "android_signing_key.sh"), "-o", Slashes(KeyFolder), "-R", Repository, .. options ?? []], new()
         {
             ["FAKE_SECRETS"] = secrets, ["FAKE_LOG"] = Slashes(Path.Combine(_folder.FullName, "gh.log")),
+            // Git Bash puts ~/bin before PATH, and the script's default folder is in the home folder.
+            ["HOME"] = Slashes(_folder.FullName),
             ["PATH"] = tools + Path.PathSeparator + Environment.GetEnvironmentVariable("PATH"),
         });
     }

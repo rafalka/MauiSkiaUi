@@ -64,7 +64,7 @@ Why SignPath: Windows trusts a signature only from a public certificate authorit
    gh variable set SIGNPATH_ORGANIZATION_ID -R rafalka/MauiSkiaUi --body <organization id>
    ```
 
-5. Try it without a release: set the variable `SIGNPATH_SIGNING_POLICY` to `test-signing` (a test certificate), run **Demo publish** with platform `windows` and **sign_windows** on, then delete the variable. The default policy is `release-signing`, and a release always uses it. In SignPath, allow the branches releases are started from (`devel`, `master`): a release's run belongs to its branch, though it builds the tag.
+5. Try it without a release: run **Demo publish** with platform `windows` and **sign_windows** on. Without a release tag it uses the signing policy `test-signing`, whose certificate no PC trusts; a release uses `release-signing`. In SignPath, allow the branches releases are started from (`devel`, `master`): a release's run belongs to its branch, though it builds the tag.
 6. Link this page as "Code signing policy" on the release page too, and update the status above and the [README](../README.md)'s **Prebuilt apps**.
 
 From then on, each release's **Sign Windows** jobs wait up to five hours for you to approve their requests on signpath.io, one per app. The other apps don't wait. Until you do, the release has no Windows apps, never unsigned ones; if the time runs out, re-run the failed jobs.

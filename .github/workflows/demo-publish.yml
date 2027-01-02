@@ -47,7 +47,7 @@ on:
         type: string
         default: ""
       sign_windows:
-        description: Sign the Windows apps (SignPath) without a release tag too, to try the signing (Release only)
+        description: Sign the Windows apps (SignPath) without a release tag too, to try the signing with a test certificate (Release only)
         required: false
         type: boolean
         default: false
@@ -96,7 +96,6 @@ jobs:
           RELEASE_TAG: ${{ inputs.release_tag }}
           SIGN_WINDOWS: ${{ inputs.sign_windows }}
           SIGNPATH_ORGANIZATION_ID: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
-          SIGNPATH_SIGNING_POLICY: ${{ vars.SIGNPATH_SIGNING_POLICY }}
           CONFIG: ${{ inputs.configuration }}
         shell: bash
         run: |
@@ -135,8 +134,8 @@ jobs:
           if [[ "$sign" == "true" && "$CONFIG" == "Debug" ]]; then
             echo "Only Release builds of the Windows apps can be signed." >&2; exit 1
           fi
-          # The variable is for trying the signing with a test certificate; a release never gets one.
-          policy="${SIGNPATH_SIGNING_POLICY:-release-signing}"
+          # The real certificate is for releases only, and a release never gets the test one.
+          policy=test-signing
           if [[ -n "$RELEASE_TAG" ]]; then policy=release-signing; fi
           echo "sign-windows=$sign" >> "$GITHUB_OUTPUT"
           echo "signing-policy=$policy" >> "$GITHUB_OUTPUT"
