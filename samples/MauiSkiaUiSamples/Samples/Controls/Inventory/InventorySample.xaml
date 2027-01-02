@@ -1,0 +1,189 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!--
+  A stock list on SkUiDataGrid, bound to a view model (InventoryModel.cs):
+  - columns read their values by compiled bindings (x:DataType on each Binding: the item's type, not the page's);
+  - cell templates: the product with its article number, a level bar, a status pill colored by triggers, an order button;
+  - a header template shared by the columns shows the sort and, while the column is filtered, a funnel. A tap on a header sorts
+    (the grid does that); holding it opens the column's popup (ColumnMenu.xaml) to sort, filter or clear both;
+  - grouping: columns next to each other with the same HeaderGroup share a header above theirs, and the chips hide or show
+    a whole group (IsVisible of its columns, bound to the view model);
+  - selection: SelectedItems is a list of the view model; the bar below the grid orders what is selected.
+-->
+<samples:SamplePage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+                    xmlns:sk="clr-namespace:MauiSkiaUi;assembly=MauiSkiaUi"
+                    xmlns:grid="clr-namespace:MauiSkiaUi.DataGrid;assembly=MauiSkiaUi.DataGrid"
+                    xmlns:samples="clr-namespace:MauiSkiaUiSamples"
+                    xmlns:local="clr-namespace:MauiSkiaUiSamples.Samples.Controls.Inventory"
+                    x:Class="MauiSkiaUiSamples.Samples.Controls.Inventory.InventorySample"
+                    x:DataType="local:InventoryModel">
+
+    <samples:SamplePage.Resources>
+        <!-- Bound to the column. It takes only the long press, so a tap still reaches the grid, which sorts. -->
+        <DataTemplate x:Key="FilterHeader" x:DataType="local:FilterColumn">
+            <sk:SkUiGrid ColumnDefinitions="*,Auto,Auto" Padding="12,0" LongPressed="OnHeaderLongPressed">
+                <sk:SkUiLabel Text="{Binding Header}" HorizontalTextAlignment="{Binding HorizontalTextAlignment}" FontSize="14" FontAttributes="Bold"
+                              TextColor="{x:Static samples:SampleColors.Caption}" VerticalOptions="Center" LineBreakMode="TailTruncation" />
+                <sk:SkUiPath Grid.Column="1" Data="M 0,5 L 8,5 L 4,0 Z" Fill="{x:Static samples:SampleColors.Accent}" StrokeThickness="0"
+                             WidthRequest="8" HeightRequest="5" Margin="5,0,0,0" VerticalOptions="Center" IsVisible="False">
+                    <sk:SkUiPath.Triggers>
+                        <DataTrigger TargetType="sk:SkUiPath" Binding="{Binding SortDirection}" Value="{x:Static grid:SkUiDataGridSortDirection.Ascending}">
+                            <Setter Property="IsVisible" Value="True" />
+                        </DataTrigger>
+                        <DataTrigger TargetType="sk:SkUiPath" Binding="{Binding SortDirection}" Value="{x:Static grid:SkUiDataGridSortDirection.Descending}">
+                            <Setter Property="IsVisible" Value="True" />
+                            <Setter Property="Rotation" Value="180" />
+                        </DataTrigger>
+                    </sk:SkUiPath.Triggers>
+                </sk:SkUiPath>
+                <sk:SkUiPath Grid.Column="2" Data="M 0,0 L 12,0 L 7.5,6 L 7.5,12 L 4.5,10 L 4.5,6 Z" Fill="{x:Static samples:SampleColors.Accent}"
+                             StrokeThickness="0" WidthRequest="12" HeightRequest="12" Margin="5,0,0,0" VerticalOptions="Center"
+                             IsVisible="{Binding Filter.IsActive, FallbackValue=False}" SemanticProperties.Description="Filtered" />
+            </sk:SkUiGrid>
+        </DataTemplate>
+    </samples:SamplePage.Resources>
+
+    <sk:SkUiGrid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="6">
+
+        <!-- The groups of columns that show. -->
+        <sk:SkUiHorizontalStackLayout Spacing="6" Padding="12,0">
+            <sk:SkUiLabel Text="Columns" FontSize="13" TextColor="{x:Static samples:SampleColors.Caption}" VerticalOptions="Center" />
+            <sk:SkUiChip Text="Details" Kind="Filter" FontSize="13" IsSelected="{Binding ShowsDetails}" />
+            <sk:SkUiChip Text="Stock" Kind="Filter" FontSize="13" IsSelected="{Binding ShowsStock}" />
+            <sk:SkUiChip Text="Prices" Kind="Filter" FontSize="13" IsSelected="{Binding ShowsPrices}" />
+        </sk:SkUiHorizontalStackLayout>
+
+        <!-- How many products pass the filters. -->
+        <sk:SkUiGrid Grid.Row="1" ColumnDefinitions="*,Auto" Padding="12,0,4,0" HeightRequest="32">
+            <sk:SkUiLabel Text="{Binding CountText}" FontSize="13" TextColor="{x:Static samples:SampleColors.Caption}" VerticalOptions="Center" />
+            <sk:SkUiButton Grid.Column="1" Text="Clear all filters" IsVisible="{Binding HasFilters}" Command="{Binding ClearFiltersCommand}"
+                           FontSize="13" Padding="8,0" HeightRequest="32" BackgroundColor="Transparent" TextColor="{x:Static samples:SampleColors.Accent}" />
+        </sk:SkUiGrid>
+
+        <!-- In a star row the grid has a height: it scrolls by itself, and its header stays. -->
+        <grid:SkUiDataGrid x:Name="ProductGrid" Grid.Row="2" ItemsSource="{Binding Products}"
+                           FrozenColumnCount="1" RowHeight="52" HeaderHeight="40" HeaderGroupHeight="28"
+                           SelectionMode="Multiple" IsExtendedSelectionEnabled="True" SelectedItems="{Binding Selected}"
+                           CellTapped="OnCellTapped" HeaderTapped="OnHeaderTapped"
+                           GridStyle="{x:Static local:InventoryStyles.Grid}"
+                           BackgroundColor="{x:Static samples:SampleColors.Surface}"
+                           SemanticProperties.Description="Products">
+
+            <!-- The template draws the cell; Binding is what the column sorts by, and what is read when the keys move to the cell. -->
+            <local:FilterColumn Header="Product" Width="180"
+                                Binding="{Binding Name, x:DataType=local:Product}"
+                                Filter="{Binding NameFilter}" HeaderTemplate="{StaticResource FilterHeader}">
+                <local:FilterColumn.CellTemplate>
+                    <DataTemplate x:DataType="local:Product">
+                        <sk:SkUiVerticalStackLayout Padding="12,0,8,0" Spacing="1" VerticalOptions="Center">
+                            <sk:SkUiLabel Text="{Binding Name}" FontSize="14" FontAttributes="Bold" LineBreakMode="TailTruncation"
+                                          TextColor="{x:Static samples:SampleColors.Ink}" />
+                            <sk:SkUiLabel Text="{Binding Sku}" FontSize="12" TextColor="{x:Static samples:SampleColors.Caption}" />
+                        </sk:SkUiVerticalStackLayout>
+                    </DataTemplate>
+                </local:FilterColumn.CellTemplate>
+            </local:FilterColumn>
+
+            <!-- IsVisible and Filter bind to the page's view model; Binding, to the row's item. -->
+            <local:FilterColumn HeaderGroup="Details" Header="Category" Width="124"
+                                IsVisible="{Binding ShowsDetails}" Binding="{Binding Category, x:DataType=local:Product}"
+                                Filter="{Binding CategoryFilter}" HeaderTemplate="{StaticResource FilterHeader}" />
+            <local:FilterColumn HeaderGroup="Details" Header="Supplier" Width="148"
+                                IsVisible="{Binding ShowsDetails}" Binding="{Binding Supplier, x:DataType=local:Product}"
+                                Filter="{Binding SupplierFilter}" HeaderTemplate="{StaticResource FilterHeader}" />
+
+            <local:FilterColumn HeaderGroup="Stock" Header="Units" Width="100" HorizontalTextAlignment="End"
+                                IsVisible="{Binding ShowsStock}" Binding="{Binding InStock, x:DataType=local:Product}" Format="N0"
+                                Filter="{Binding UnitsFilter}" HeaderTemplate="{StaticResource FilterHeader}" />
+            <local:FilterColumn HeaderGroup="Stock" Header="Level" Width="112"
+                                IsVisible="{Binding ShowsStock}" Binding="{Binding Level, x:DataType=local:Product}" Format="0'%'"
+                                Filter="{Binding LevelFilter}" HeaderTemplate="{StaticResource FilterHeader}">
+                <local:FilterColumn.CellTemplate>
+                    <DataTemplate x:DataType="local:Product">
+                        <sk:SkUiProgressBar Progress="{Binding LevelShare}" Margin="12,0" VerticalOptions="Center"
+                                            ProgressColor="{x:Static samples:SampleColors.Accent}"
+                                            SemanticProperties.Description="{Binding Level, StringFormat='{0}%'}" />
+                    </DataTemplate>
+                </local:FilterColumn.CellTemplate>
+            </local:FilterColumn>
+            <local:FilterColumn HeaderGroup="Stock" Header="Status" Width="132"
+                                IsVisible="{Binding ShowsStock}" Binding="{Binding StatusText, x:DataType=local:Product}"
+                                Filter="{Binding StatusFilter}" HeaderTemplate="{StaticResource FilterHeader}">
+                <local:FilterColumn.CellTemplate>
+                    <DataTemplate x:DataType="local:Product">
+                        <sk:SkUiBorder Margin="12,0" Padding="10,3" CornerRadius="11" StrokeThickness="0" BackgroundColor="#DDF3E4"
+                                       HorizontalOptions="Start" VerticalOptions="Center">
+                            <sk:SkUiBorder.Triggers>
+                                <DataTrigger TargetType="sk:SkUiBorder" Binding="{Binding Status}" Value="{x:Static local:StockStatus.Low}">
+                                    <Setter Property="BackgroundColor" Value="#FFF0CC" />
+                                </DataTrigger>
+                                <DataTrigger TargetType="sk:SkUiBorder" Binding="{Binding Status}" Value="{x:Static local:StockStatus.Out}">
+                                    <Setter Property="BackgroundColor" Value="#FFE0DD" />
+                                </DataTrigger>
+                            </sk:SkUiBorder.Triggers>
+                            <sk:SkUiLabel Text="{Binding StatusText}" FontSize="12" FontAttributes="Bold" TextColor="#1B6B3A">
+                                <sk:SkUiLabel.Triggers>
+                                    <DataTrigger TargetType="sk:SkUiLabel" Binding="{Binding Status}" Value="{x:Static local:StockStatus.Low}">
+                                        <Setter Property="TextColor" Value="#7A4F00" />
+                                    </DataTrigger>
+                                    <DataTrigger TargetType="sk:SkUiLabel" Binding="{Binding Status}" Value="{x:Static local:StockStatus.Out}">
+                                        <Setter Property="TextColor" Value="#B3261E" />
+                                    </DataTrigger>
+                                </sk:SkUiLabel.Triggers>
+                            </sk:SkUiLabel>
+                        </sk:SkUiBorder>
+                    </DataTemplate>
+                </local:FilterColumn.CellTemplate>
+            </local:FilterColumn>
+
+            <!-- Texts only, the fastest cells. A low margin is colored by a function of the item. -->
+            <local:FilterColumn HeaderGroup="Prices" Header="Cost" Width="104" HorizontalTextAlignment="End"
+                                IsVisible="{Binding ShowsPrices}" Binding="{Binding Cost, x:DataType=local:Product}" Format="N2"
+                                Filter="{Binding CostFilter}" HeaderTemplate="{StaticResource FilterHeader}" />
+            <local:FilterColumn HeaderGroup="Prices" Header="Price" Width="104" HorizontalTextAlignment="End"
+                                IsVisible="{Binding ShowsPrices}" Binding="{Binding Price, x:DataType=local:Product}" Format="N2"
+                                Filter="{Binding PriceFilter}" HeaderTemplate="{StaticResource FilterHeader}" />
+            <local:FilterColumn HeaderGroup="Prices" Header="Margin" Width="112" HorizontalTextAlignment="End"
+                                IsVisible="{Binding ShowsPrices}" Binding="{Binding Margin, x:DataType=local:Product}" Format="0'%'"
+                                Filter="{Binding MarginFilter}" HeaderTemplate="{StaticResource FilterHeader}" CellStyle="{x:Static local:InventoryStyles.Margin}" />
+
+            <!-- The button keeps its own taps; its command is the page's view model's, its parameter the row's item. -->
+            <local:FilterColumn HeaderGroup="Order" Header="Ordered" Width="112" HorizontalTextAlignment="End"
+                                Binding="{Binding Ordered, x:DataType=local:Product}" Format="#"
+                                Filter="{Binding OrderedFilter}" HeaderTemplate="{StaticResource FilterHeader}" />
+            <grid:SkUiDataGridColumn HeaderGroup="Order" Header="Add" Width="112" CanSort="False">
+                <grid:SkUiDataGridColumn.CellTemplate>
+                    <DataTemplate x:DataType="local:Product">
+                        <sk:SkUiButton Text="Order 1" IsEnabled="{Binding CanOrder}" FontSize="13" Padding="12,0" HeightRequest="32" Margin="12,0"
+                                       HorizontalOptions="Start" VerticalOptions="Center"
+                                       BackgroundColor="{x:Static samples:SampleColors.Accent}" DisabledFillColor="#B4C2C6" TextColor="White"
+                                       Command="{Binding OrderCommand, Source={RelativeSource AncestorType={x:Type local:InventoryModel}}, x:DataType=local:InventoryModel}"
+                                       CommandParameter="{Binding}" />
+                    </DataTemplate>
+                </grid:SkUiDataGridColumn.CellTemplate>
+            </grid:SkUiDataGridColumn>
+
+            <!-- In place of the rows when the filters hide them all. -->
+            <grid:SkUiDataGrid.EmptyView>
+                <sk:SkUiVerticalStackLayout Spacing="10" HorizontalOptions="Center" VerticalOptions="Center">
+                    <sk:SkUiLabel Text="No product matches." FontSize="15" TextColor="{x:Static samples:SampleColors.Caption}" />
+                    <sk:SkUiButton Text="Clear all filters" FontSize="14" Padding="14,8" HorizontalOptions="Center"
+                                   Command="{Binding ClearFiltersCommand}" />
+                </sk:SkUiVerticalStackLayout>
+            </grid:SkUiDataGrid.EmptyView>
+        </grid:SkUiDataGrid>
+
+        <!-- What happened last, and what can be done with the selected rows. -->
+        <sk:SkUiVerticalStackLayout Grid.Row="3" Padding="12,0,12,6" Spacing="4">
+            <sk:SkUiLabel Text="{Binding Message}" FontSize="13" TextColor="{x:Static samples:SampleColors.Ink}" LineBreakMode="TailTruncation" />
+            <sk:SkUiGrid IsVisible="{Binding HasSelection}" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+                <sk:SkUiLabel Text="{Binding SelectionText}" FontSize="13" FontAttributes="Bold" TextColor="{x:Static samples:SampleColors.Ink}"
+                              VerticalOptions="Center" LineBreakMode="TailTruncation" />
+                <sk:SkUiButton Grid.Column="1" Text="Clear" Command="{Binding ClearSelectionCommand}" FontSize="13" Padding="10,0" HeightRequest="32"
+                               BackgroundColor="Transparent" TextColor="{x:Static samples:SampleColors.Accent}" />
+                <sk:SkUiButton Grid.Column="2" Text="Order 1 each" Command="{Binding OrderSelectedCommand}" FontSize="13" Padding="12,0" HeightRequest="32"
+                               BackgroundColor="{x:Static samples:SampleColors.Accent}" DisabledFillColor="#B4C2C6" TextColor="White" />
+            </sk:SkUiGrid>
+        </sk:SkUiVerticalStackLayout>
+    </sk:SkUiGrid>
+</samples:SamplePage>

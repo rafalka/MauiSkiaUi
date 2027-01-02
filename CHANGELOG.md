@@ -38,6 +38,7 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 
 ### Other
 
+- **Samples app: Inventory:** an example with `SkUiDataGrid` in XAML over a view model: a stock list with cell templates (a level bar, a status pill, an order button that is off when nothing is in stock), groups of columns that hide and show together, and rows that are selected and ordered together. A tap on a header sorts; holding it opens a popup, made in the sample, with the column's sort and filter (a list of values or a range), and a filtered column shows a funnel.
 - **Scrolling that brings in a lot at once is smoother on Android:** the UI thread hears of a scroll position before its frame is drawn, not after, so its work for it (new rows or cells) no longer runs ahead of showing that frame. A data grid of 40 columns flung sideways shows 52 frames per second instead of 45 on a Galaxy S9 and 48 instead of 41 on a low-end tablet; lists whose work fits beside the drawing stay as they were.
 - **Cheaper text layout:** a label asks its font for its typeface and metrics once, not several times per text, and texts cut one after the other share the width of their "…".
 - **`SkUiCoreNode.OnChildMeasureInvalidated`** (protected): a container of your own on the Core layer that measures and places a changed child itself, without changing its own size, can return `true`, and nothing around it is laid out again.
