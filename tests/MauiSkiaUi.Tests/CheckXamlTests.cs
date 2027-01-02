@@ -789,11 +789,13 @@ public class CheckXamlTests
         {
             // Half a surrogate pair: Windows keeps it in the name, .NET replaces it with a valid character elsewhere.
             File.WriteAllText(Path.Combine(project.FullName, "Caf\udce9.xaml"), """
-                <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui" />
-                """);
+                <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui">
+                  <Label />
+                </ContentPage>
+                """); // with a view: the report does not name pages without any
             var (exitCode, output) = Execute([Script("skiaui-audit", "audit_maui_app.py"), project.FullName]);
             Assert.Equal(0, exitCode);
-            Assert.Contains("Caf", output);
+            Assert.Contains(OperatingSystem.IsWindows() ? @"Caf\udce9.xaml" : "Caf\uFFFD.xaml", output);
         }
         finally
         {
