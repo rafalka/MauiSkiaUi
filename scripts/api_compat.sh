@@ -2,7 +2,7 @@
 #
 # API compatibility check of the packages released together, with the SDK's package validation (ApiCompat) at pack time:
 #   - nothing public from the baseline release is gone (the 1.x API promise; additions are fine);
-#     MauiSkiaUi.Charts is left out of this while its API is a preview (see its project file),
+#     MauiSkiaUi.Charts and MauiSkiaUi.DataGrid are left out of this while their APIs are previews (see their project files),
 #   - each framework keeps what the older one it is compatible with has (net11.0-ios has all of net10.0-ios's API).
 # Each package is packed with -p:SkUiApiBaseline (Directory.Build.props), which downloads the baseline from nuget.org.
 # A pack holds the TFMs its OS builds (macOS: net10.0 / net11.0, Android, iOS, Mac Catalyst; Windows: the Windows TFMs and
@@ -18,7 +18,7 @@
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-PROJECTS=(MauiSkiaUi MauiSkiaUi.CommunityToolkit MauiSkiaUi.Markdown MauiSkiaUi.Markdown.Math MauiSkiaUi.Charts)
+PROJECTS=(MauiSkiaUi MauiSkiaUi.CommunityToolkit MauiSkiaUi.Markdown MauiSkiaUi.Markdown.Math MauiSkiaUi.Charts MauiSkiaUi.DataGrid)
 BASELINE=""
 NET=""
 ONLY=""
@@ -29,7 +29,7 @@ usage() {
     cat <<'EOF'
 Options:
   -b, --baseline VERSION   released version to compare with (default: newest vX.Y.Z tag)
-  -p, --project NAME       check one project (MauiSkiaUi, MauiSkiaUi.CommunityToolkit, MauiSkiaUi.Markdown, MauiSkiaUi.Markdown.Math, MauiSkiaUi.Charts)
+  -p, --project NAME       check one project (MauiSkiaUi, MauiSkiaUi.CommunityToolkit, MauiSkiaUi.Markdown, MauiSkiaUi.Markdown.Math, MauiSkiaUi.Charts, MauiSkiaUi.DataGrid)
       --net 10|11          limit the pack to one line
   -o, --out DIR            where the packages go (default: artifacts/api-compat)
   -h, --help
@@ -73,4 +73,4 @@ for project in "${PROJECTS[@]}"; do
         exit 1
     fi
 done
-echo "No API differences: nothing removed since $BASELINE, and net11 keeps all of net10's API (MauiSkiaUi.Charts, a preview: only the latter)."
+echo "No API differences: nothing removed since $BASELINE, and net11 keeps all of net10's API (MauiSkiaUi.Charts and MauiSkiaUi.DataGrid, previews: only the latter)."

@@ -359,7 +359,8 @@ public abstract class ComponentDemoPage : ContentPage
             {
                 // Controls without a natural height (empty views, layouts of proportional children) get the old default.
                 var height = natural >= 1 ? Math.Ceiling(natural) : 120;
-                SetNumberInitial(nameof(View.HeightRequest), height, Math.Max(8, Math.Floor(height / 4)), height * 2);
+                // The range holds the natural height, also of a control thinner than 8 (the Windows look's progress bar: 3).
+                SetNumberInitial(nameof(View.HeightRequest), height, Math.Max(Math.Min(8, height), Math.Floor(height / 4)), height * 2);
             }
             if (natural < 1)
                 SetOptionalInitial(nameof(View.HeightRequest), true);

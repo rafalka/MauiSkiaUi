@@ -761,7 +761,7 @@ public sealed class SkUiViewHandler : ViewHandler<SkUiView, PlatformView>
     {
         base.ConnectHandler(platformView);
         SkUiColorScheme.EnsureFollowingSystemTheme(); // the Application may not have existed when FollowSystemTheme or a tree's pair was set
-        VirtualView.CatchUpWithTheme();
+        VirtualView.CatchUpWithLook();
         var focus = VirtualView.FocusManager;
         focus.RequestNativeFocus = RequestNativeFocus;
         focus.ReleaseNativeFocus = ReleaseNativeFocus;
@@ -1138,8 +1138,7 @@ public sealed class SkUiViewHandler : ViewHandler<SkUiView, PlatformView>
             root.Dispatcher.Dispatch(() => OnLookChanged(sender, args));
             return;
         }
-        Rendering.SkUiRenderInvalidation.MarkLookChanged(root);
-        ((IView)root).InvalidateMeasure();
+        root.AppLookChanged();
     }
 
     /// <summary>The theme changed: the trees that follow it (<see cref="SkUiThemeColorScheme"/>) are laid out and drawn again.</summary>

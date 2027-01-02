@@ -21,6 +21,7 @@ public class EnumValidationTests
         typeof(SkUiView).Assembly,
         typeof(Markdown.SkUiMarkdownView).Assembly,
         typeof(Charts.SkUiChart).Assembly,
+        typeof(DataGrid.SkUiDataGrid).Assembly,
         typeof(MauiSkiaUi.CommunityToolkit.SkUiDockLayout).Assembly,
         typeof(Markdown.Math.SkUiMarkdownMath).Assembly,
     ];
@@ -80,6 +81,7 @@ public class EnumValidationTests
         ["SkUiBadge.FontAttributes"] = "attached: SkUiBadge.SetFontAttributes(view, value); SkUiCoreBadge.SetFontAttributes on Core",
         ["SkUiAvatarView.FontAttributes"] = "set with SetFont(family, size, attributes), as on Core",
         ["SkUiAvatarView.BadgePosition"] = "set with SetBadge(color, position, borderColor), as on Core",
+        ["SkUiDataGridColumn.SortDirection"] = "read-only: it follows SkUiDataGrid.SortDescriptions",
     };
 
     [Fact]

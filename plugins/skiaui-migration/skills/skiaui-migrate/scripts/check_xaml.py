@@ -164,7 +164,8 @@ CONTENT_PROPERTIES = {"Content", "Children"}
 SWIPE_ITEMS_PROPERTIES = {"LeftItems", "RightItems", "TopItems", "BottomItems"}
 # Property elements whose values are drawn content too (views, or templates of views).
 DRAWN_VALUE_PROPERTIES = {"ControlTemplate", "ItemTemplate", "EmptyView", "EmptyViewTemplate", "StateViews", "Header",
-                          "ContentTemplate", "AlternateContent", "AlternateContentTemplate"}
+                          "ContentTemplate", "AlternateContent", "AlternateContentTemplate", "HeaderTemplate", "CellTemplate",
+                          "LoadMoreTemplate"}
 # Drawn views that make good surface roots: a region of the page. Any other drawn view directly in MAUI content is a
 # surface of its own.
 REGION_ROOTS = {"SkUiContentView", "SkUiLayout", "SkUiGrid", "SkUiVerticalStackLayout", "SkUiHorizontalStackLayout", "SkUiStackLayout",
@@ -938,6 +939,9 @@ def xaml_files(paths):
 
 
 def main():
+    # Before Python 3.15, redirected output on Windows is in the ANSI code page, which cannot encode every file name.
+    # File names that are not valid Unicode are escaped rather than an error.
+    sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("paths", nargs="+")
     parser.add_argument("--root", default=".", help="project folder indexed for custom controls and styles")

@@ -38,6 +38,7 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
 #endif
     private SkUiGestureSet? _gestures;
     private SkUiMauiGestures? _mauiGestures;
+    private SkUiMauiTapWatch? _mauiTapWatch;
     private SkUiPointerRouter? _router;
     private SkUiTapGestureRecognizer? _tap;
     private bool _mauiGesturesReported;
@@ -50,7 +51,9 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
     /// constructor runs, so property change callbacks can run before a control's constructor body, which must not reset
     /// what they applied. State the callbacks use is therefore ready before any constructor body (field initializers, or
     /// created on first use when it needs the control), and a constructor body that starts a field from a virtual
-    /// default goes through this. Reads the store only when the property is set: an unstyled control adds no entries.
+    /// default goes through this. Reads the store only when the property is set: an unstyled control adds no entries. Also
+    /// for a property with a <c>defaultValueCreator</c> that layout or drawing reads: MAUI stores such a default on its first
+    /// read (about 230 bytes per view) and then reports the property as set.
     /// </summary>
     private protected T StyledOr<T>(BindableProperty property, T defaultValue) => IsSet(property) ? (T)GetValue(property) : defaultValue;
 
@@ -381,7 +384,7 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
     /// <summary>The look or color scheme changed: forget the cached measure and re-record (no per-node propagation).</summary>
     internal void MarkLookChanged()
     {
-        _treeLook.ThemeTold();
+        _treeLook.Told();
         ForgetLookDefaults();
         _badge?.Invalidate();
         _measureDirty = true;
@@ -524,7 +527,7 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
         defaultValueCreator: view => ((SkUiView)view).DefaultClipToBounds);
 
     /// <inheritdoc cref="ClipToBoundsProperty" />
-    public bool ClipToBounds { get => (bool)GetValue(ClipToBoundsProperty); set => SetValue(ClipToBoundsProperty, value); }
+    public bool ClipToBounds { get => StyledOr(ClipToBoundsProperty, DefaultClipToBounds); set => SetValue(ClipToBoundsProperty, value); }
 
     /// <summary>Sets <see cref="ClipToBounds"/> (same as the property setter).</summary>
     public SkUiView SetClipToBounds(bool value) { ClipToBounds = value; return this; }
@@ -578,8 +581,8 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
 
     internal SkUiView? SkiaParent => Parent as SkUiView;
 
-    /// <summary>Effective (inherited or explicit) right-to-left flow direction.</summary>
-    internal bool IsRightToLeft =>
+    /// <summary>Whether the view is laid out right to left (its own <c>FlowDirection</c>, or the one it inherits): Left is forward then.</summary>
+    protected internal bool IsRightToLeft =>
         // A mask test, not HasFlag: HasFlag boxes the enum where the JIT does not optimize it (Debug), on a per-frame path.
         (((IVisualElementController)this).EffectiveFlowDirection & EffectiveFlowDirection.RightToLeft) != 0;
 
@@ -1296,14 +1299,25 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
     /// </summary>
     private protected virtual SkUiView? RenderHost => null;
 
-    private SkUiTreeLookCache _treeLook;
+    private SkUiTreeLookCache _treeLook = new();
 
     SkUiLook? ISkUiRenderable.TreeLook => _treeLook.Get(this);
 
     SkUiColorScheme? ISkUiRenderable.TreeScheme => _treeLook.GetScheme(this);
 
-    /// <summary>This surface root connects: trees in it that follow the theme take a change made while no surface showed them.</summary>
-    internal void CatchUpWithTheme() => _treeLook.CatchUpWithTheme(this);
+    /// <summary>The app's look, color scheme, text size or text options changed: this surface root's tree is measured and drawn again.</summary>
+    internal void AppLookChanged()
+    {
+        SkUiRenderInvalidation.MarkLookChanged(this);
+        ((IView)this).InvalidateMeasure();
+    }
+
+    /// <summary>This surface root connects: it takes the app-wide changes made while no surface showed it (a page navigated away from).</summary>
+    internal void CatchUpWithLook()
+    {
+        if (_treeLook.MissedAppChange)
+            AppLookChanged();
+    }
 
     /// <summary>
     /// The theme changed (<see cref="SkUiRenderInvalidation.MarkThemeChanged"/>). When this view <paramref name="follows"/> it, its
@@ -1311,7 +1325,7 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
     /// </summary>
     internal void ThemeChanged(bool follows)
     {
-        _treeLook.ThemeTold();
+        _treeLook.Told();
         if (follows)
             ((IView)this).InvalidateMeasure();
     }
@@ -2234,6 +2248,26 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
     }
 
     private bool WantsSingleTap => HasOwnSingleTap || HasMauiTaps(1);
+
+    /// <summary>
+    /// Whether the keyboard and screen readers can tap the view: as <see cref="WantsSingleTap"/>, without MAUI recognizers
+    /// that only take the secondary button, as neither Enter / Space nor a reader's double tap is a right click.
+    /// </summary>
+    private bool WantsActivation => HasOwnSingleTap || (GestureRecognizers.Count > 0 && RunsMauiTaps && SkUiMauiTaps.HasPrimaryTap(GestureRecognizers));
+
+    /// <summary>
+    /// Has screen readers and keyboard focus follow <see cref="WantsActivation"/> as the MAUI tap recognizers change, from when
+    /// either depends on it: views without recognizers, and those nobody asked, have no watch.
+    /// </summary>
+    private void WatchMauiTaps()
+    {
+        if (_mauiTapWatch is null && GestureRecognizers.Count > 0 && RunsMauiTaps)
+            _mauiTapWatch = new SkUiMauiTapWatch(GestureRecognizers, () =>
+            {
+                InvalidateSemantics();
+                RevalidateFocus();
+            });
+    }
 
     private bool HasOwnSingleTap => Tapped is not null || HandlesTap || (RunsTappedCommand && (_tappedCommand?.CanExecute(TappedCommandParameter) ?? false));
 

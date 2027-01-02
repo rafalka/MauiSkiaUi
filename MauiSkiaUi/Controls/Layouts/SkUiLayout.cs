@@ -299,12 +299,17 @@ public class SkUiLayout : SkUiView, ILayout, IBindableLayout, ISkUiPadded
 
     private sealed class ChildCollection(SkUiLayout owner) : Collection<ISkUiView>
     {
+        private PropertyChangedEventHandler? _childChanged;
+
+        /// <summary>One handler for all children, made with the first.</summary>
+        private PropertyChangedEventHandler ChildChanged => _childChanged ??= owner.OnChildPropertyChanged;
+
         protected override void InsertItem(int index, ISkUiView item)
         {
             owner.ValidateChild(item);
             base.InsertItem(index, item);
             owner._paintOrder = null;
-            ((Element)item).PropertyChanged += owner.OnChildPropertyChanged;
+            ((Element)item).PropertyChanged += ChildChanged;
             owner.OnChildrenChanged();
             owner.AttachChild(item);
         }
@@ -317,8 +322,8 @@ public class SkUiLayout : SkUiView, ILayout, IBindableLayout, ISkUiPadded
             var previous = this[index];
             base.SetItem(index, item);
             owner._paintOrder = null;
-            ((Element)previous).PropertyChanged -= owner.OnChildPropertyChanged;
-            ((Element)item).PropertyChanged += owner.OnChildPropertyChanged;
+            ((Element)previous).PropertyChanged -= ChildChanged;
+            ((Element)item).PropertyChanged += ChildChanged;
             owner.OnChildrenChanged();
             owner.DetachChild(previous);
             owner.AttachChild(item);
@@ -329,7 +334,7 @@ public class SkUiLayout : SkUiView, ILayout, IBindableLayout, ISkUiPadded
             var previous = this[index];
             base.RemoveItem(index);
             owner._paintOrder = null;
-            ((Element)previous).PropertyChanged -= owner.OnChildPropertyChanged;
+            ((Element)previous).PropertyChanged -= ChildChanged;
             owner.OnChildrenChanged();
             owner.DetachChild(previous);
         }
@@ -342,7 +347,7 @@ public class SkUiLayout : SkUiView, ILayout, IBindableLayout, ISkUiPadded
             owner.OnChildrenChanged();
             foreach (var child in previous)
             {
-                ((Element)child).PropertyChanged -= owner.OnChildPropertyChanged;
+                ((Element)child).PropertyChanged -= ChildChanged;
                 owner.DetachChild(child);
             }
         }

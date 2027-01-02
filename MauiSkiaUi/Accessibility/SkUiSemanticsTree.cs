@@ -38,6 +38,9 @@ internal interface ISkUiAccessibleNode : ISkUiRenderable
 
     /// <summary>Applies a focus change from the surface's focus manager: the focused state and whether the ring shows.</summary>
     void SetKeyboardFocus(bool focused, bool ringVisible);
+
+    /// <summary>A key went down while the node or one inside it had keyboard focus: the app's handlers.</summary>
+    void RaiseKeyDown(SkUiKeyEventArgs args);
 }
 
 /// <summary>
@@ -61,6 +64,8 @@ internal sealed class SkUiSemanticsNode
     public ISkUiAccessibleNode? Source;
     public SkUiSemanticsNode? Parent;
     public readonly List<SkUiSemanticsNode> Children = [];
+    /// <summary>The children in the order they are drawn, where <see cref="Children"/> are read in another one; <c>null</c>: the same.</summary>
+    public List<SkUiSemanticsNode>? DrawnChildren;
     /// <summary>The visible part of the element (clipped by ancestors and scroll viewports), surface DIPs.</summary>
     public Rect Bounds;
     /// <summary>The visible boxes of an element over several lines (<see cref="SkUiSemanticsPart.Lines"/>), surface DIPs: only they are hit; <c>null</c>: all of <see cref="Bounds"/>.</summary>
@@ -323,9 +328,10 @@ internal sealed partial class SkUiSemanticsTree
 
     private static SkUiSemanticsNode? HitTest(SkUiSemanticsNode node, Point point)
     {
-        for (var index = node.Children.Count - 1; index >= 0; index--)
+        var children = node.DrawnChildren ?? node.Children; // what is drawn last is in front
+        for (var index = children.Count - 1; index >= 0; index--)
         {
-            var child = node.Children[index];
+            var child = children[index];
             if (!child.Extent.Contains(point))
                 continue;
             // A child that does not clip may hold elements outside its own bounds.
@@ -512,6 +518,7 @@ internal sealed partial class SkUiSemanticsTree
             var childrenHidden = false;
             string? badge = null; // the element's badge, read after its name and what it merged
             List<SkUiSemanticsNode>? parts = null;
+            var isCellRow = false;
             if (node is ISkUiAccessibleNode accessible)
             {
                 _info.Reset();
@@ -520,6 +527,9 @@ internal sealed partial class SkUiSemanticsTree
                 if (_info.ExcludedWithChildren)
                     return;
                 childrenHidden = _info.ChildrenHidden;
+                isCellRow = _info.IsCellRow;
+                if (isCellRow)
+                    childAbsorber = null;
                 if (_info.LiveRegion != SkUiLiveRegion.None)
                     live = _info.LiveRegion;
                 if (_info.IsNative)
@@ -603,6 +613,7 @@ internal sealed partial class SkUiSemanticsTree
             var childrenToRoot = toRoot.PreConcat(props.ChildrenMatrix);
             // A disabled node (pointers and keys blocked) disables its subtree for screen readers too.
             var childrenEnabled = enabled && node is not ISkUiInputNode { IsInputEnabled: false };
+            var firstElement = element.Children.Count;
             var start = _children.Count;
             node.GetRenderChildren(_children);
             var end = _children.Count;
@@ -626,6 +637,8 @@ internal sealed partial class SkUiSemanticsTree
             {
                 _children.RemoveRange(start, _children.Count - start);
             }
+            if (isCellRow)
+                SortFromLeadingSide(element, firstElement, node is SkUiView { IsRightToLeft: true } or Core.SkUiCoreNode { IsRightToLeft: true });
 
             if (!ReferenceEquals(element, parent) && childAbsorber is { Merged: { Count: > 0 } merged } && ReferenceEquals(childAbsorber.Element, element))
                 element.Label = element.Label is { } own ? own + ", " + string.Join(", ", merged) : string.Join(", ", merged);
@@ -638,6 +651,27 @@ internal sealed partial class SkUiSemanticsTree
             if (parts is not null)
                 foreach (var part in parts)
                     Add(element, part);
+        }
+
+        /// <summary>Puts the elements of a row of cells (<see cref="SkUiSemanticsInfo.IsCellRow"/>), from <paramref name="first"/> on, in the order of their places.</summary>
+        private static void SortFromLeadingSide(SkUiSemanticsNode parent, int first, bool isRightToLeft)
+        {
+            var elements = parent.Children;
+            // An insertion sort: few elements, mostly in order, and those at the same place stay as drawn.
+            for (var index = first + 1; index < elements.Count; index++)
+            {
+                var element = elements[index];
+                var place = index;
+                for (; place > first && IsBefore(element, elements[place - 1]); place--)
+                {
+                    parent.DrawnChildren ??= [.. elements];
+                    elements[place] = elements[place - 1];
+                }
+                elements[place] = element;
+            }
+
+            bool IsBefore(SkUiSemanticsNode element, SkUiSemanticsNode other) =>
+                isRightToLeft ? element.Bounds.Right > other.Bounds.Right : element.Bounds.Left < other.Bounds.Left;
         }
 
         /// <summary>
@@ -794,6 +828,7 @@ internal sealed partial class SkUiSemanticsTree
         {
             node.Parent = parent;
             parent.Children.Add(node);
+            parent.DrawnChildren?.Add(node);
             tree._byId[node.Id] = node;
         }
 
@@ -807,10 +842,13 @@ internal sealed partial class SkUiSemanticsTree
         private static string? WithMessage(string? hint, string? message) =>
             string.IsNullOrWhiteSpace(message) ? hint : string.IsNullOrWhiteSpace(hint) ? message : $"{message.Trim()}, {hint.Trim()}";
 
+        /// <summary>Less than this (DIPs) does not show: a scroll link's rounding leaves slivers of what is just outside.</summary>
+        private const float SmallestShown = 0.01f;
+
         private static SKRect Intersect(SKRect a, SKRect b)
         {
             var result = SKRect.Intersect(a, b);
-            return result.Width <= 0 || result.Height <= 0 ? SKRect.Empty : result;
+            return result.Width < SmallestShown || result.Height < SmallestShown ? SKRect.Empty : result;
         }
     }
 }

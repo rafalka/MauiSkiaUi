@@ -118,6 +118,7 @@ public partial class SkUiColorScheme
             if (ReferenceEquals(_current, value)) return;
             _current = value;
             Version++;
+            SkUiLook.AppChanged();
             _currentChanged.Raise(null, EventArgs.Empty);
         }
     }
@@ -302,6 +303,7 @@ public partial class SkUiColorScheme
         _changed.Raise(this, EventArgs.Empty);
         if (!ReferenceEquals(this, _current) && !_inTree) return;
         Version++;
+        SkUiLook.AppChanged();
         CurrentTokenSet.Raise(null, EventArgs.Empty);
     }
 

@@ -72,7 +72,6 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement,
         _layout = new SkUiTextLayout(this);
         _padding = DefaultPadding;
         _chrome.SetBorderWidth(DefaultBorderWidth);
-        _lookDefaultsFrom = SkUiLook.Current;
     }
 
     /// <summary>Text inset used until <see cref="SetPadding"/> (none; buttons use the look's).</summary>
@@ -84,7 +83,10 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement,
     private bool _paddingExplicit;
     private bool _borderWidthExplicit;
 
-    /// <summary>The look the unset padding and border width were taken from.</summary>
+    /// <summary>
+    /// The look the unset padding and border width were taken from; <c>null</c> until the first measure, which takes them
+    /// again: a derived node's <c>Default*</c> members may need its own constructor body.
+    /// </summary>
     private SkUiLook? _lookDefaultsFrom;
 
     /// <inheritdoc />
@@ -1288,14 +1290,14 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement,
 
     /// <inheritdoc />
     /// <remarks>Also a label whose text has a link drawn: each link is a Tab stop (<see cref="ISkUiPartFocus"/>).</remarks>
-    internal override bool TakesKeyboardFocus => base.TakesKeyboardFocus || (ReportsLinks && HasLinks && LinkFocus.HasLinkStops());
+    protected internal override bool TakesKeyboardFocus => base.TakesKeyboardFocus || (ReportsLinks && HasLinks && LinkFocus.HasLinkStops());
 
     /// <inheritdoc />
     /// <remarks>Not while a link has focus: its own ring is drawn around it.</remarks>
-    internal override bool ShowsFocusRing => _linkFocus is not { FocusedId: not 0 };
+    protected internal override bool ShowsFocusRing => _linkFocus is not { FocusedId: not 0 };
 
     /// <inheritdoc />
-    private protected override void OnKeyboardFocusChanged(bool focused, bool ringVisible)
+    protected override void OnKeyboardFocusChanged(bool focused, bool ringVisible)
     {
         base.OnKeyboardFocusChanged(focused, ringVisible);
         if (ReportsLinks && (focused || _linkFocus is not null))

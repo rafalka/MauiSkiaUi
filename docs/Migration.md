@@ -50,7 +50,7 @@ Checked against .NET MAUI 10.0.130 (`MauiApiParityTests` compares every drawn co
 | BindableLayout | Every `SkUiLayout` (grid, stacks, absolute, flex, wrap, shrink) | Done: MAUI's controller over `IBindableLayout`; templates and empty views must be drawn (a string `EmptyView` throws); no virtualization (use the collection view) |
 | Every view: visual states | MAUI's states per control, `PointerOver` from hover, `Focused` from keyboard focus, state triggers | Done; `Selected` on collection items |
 | Every view: `Shadow`, gradient `Background`, `Clip` | SkUi* + Core | Done (MAUI's `ImageBrush` is internal: an `SkUiImage` behind the content) |
-| Every view: `SemanticProperties`, focus, font scaling | SkUi* + Core | Done: TalkBack, VoiceOver, Narrator; keyboard focus and ring; `FontAutoScalingEnabled`; plus `IsTabStop` / `TabIndex` (gone from MAUI) |
+| Every view: `SemanticProperties`, focus, font scaling | SkUi* + Core | Done: TalkBack, VoiceOver, Narrator; keyboard focus and ring; `FontAutoScalingEnabled`; plus `IsTabStop` / `TabIndex` (gone from MAUI), and `KeyDown` (MAUI has no key events) |
 | Every view: `GestureRecognizers` | Arena gestures (`Tapped`, …) | Done: tap (any count, primary or secondary button), swipe, pan (any number of fingers), pinch and pointer recognizers run on drawn views; drag and drop is reported, not run |
 | CollectionView | `SkUiCollectionView`; `SkUiVirtualScrollView` for plain lists | Done: MAUI's `ItemsLayout` (snap points included), `ItemSizingStrategy`, `ScrollTo`, `ItemsUpdatingScrollMode`, reordering (`CanReorderItems`, `CanMixGroups`, `ReorderCompleted`), templates and selectors, variable sizes, single and multiple selection, `Selected` state, item taps, header / footer (also sticky), empty view, groups (also collapsible, sticky headers), grids, horizontal, load more, `RemainingItemsThreshold`, scroll to index / item / group, pull-to-refresh |
 | SwipeView | `SkUiSwipeView`, MAUI's `SwipeItems` / `SwipeItem`; `SkUiSwipeItemView` for `SwipeItemView` | Done |
@@ -82,7 +82,7 @@ Good first candidates:
 - screens that are slow to open, or where adding views to the page shows up in traces;
 - repeated rows inside a `ScrollView`, and `CollectionView` lists (also grouped, grids, horizontal, with multiple selection): `SkUiCollectionView`, or `SkUiVirtualScrollView` for plain lists (see [Lists](#lists-collectionview)).
 
-Leave for later: screens built around third-party controls (data grids, special charts) that would have to sit on top of the drawn surface. Calendars convert to `SkUiCalendar` (SkiaUi 1.13, [below](#calendars)), line, area and bar charts to `SkUiChart`, donuts to `SkUiDonutChart` (1.23, [below](#charts)).
+Leave for later: screens built around third-party controls (data grids with editing or groups, special charts) that would have to sit on top of the drawn surface. Calendars convert to `SkUiCalendar` (SkiaUi 1.13, [below](#calendars)), line, area and bar charts to `SkUiChart`, donuts to `SkUiDonutChart` (1.23, [below](#charts)), data grids to read, sort and select in to `SkUiDataGrid` (1.24, [below](#data-grids)).
 
 ## Setup
 
@@ -621,7 +621,7 @@ Keep an icon as it is when it works: `FontImageSource` and `MauiImage` work on d
 | Drag and drop, context flyouts | Not planned | Keep native |
 | `ListView`, `TableView`, cells, `Frame` | Obsolete in MAUI; not planned | `SkUiCollectionView` (or `SkUiVirtualScrollView` for plain lists), `SkUiBorder` |
 | Shell, pages, navigation | Out of scope | Stay MAUI |
-| Third-party controls (data grids, signature pads, charts beyond lines, areas, bars and donuts) | Native | Host in `SkUiMauiContentView`, or keep them outside the surface; calendars → [`SkUiCalendar`](#calendars); line, area and (vertical) bar charts, donuts and sparklines → [`SkUiChart`, `SkUiDonutChart`, `SkUiSparkline`](#charts) |
+| Third-party controls (signature pads, data grids that edit or group, charts beyond lines, areas, bars and donuts) | Native | Host in `SkUiMauiContentView`, or keep them outside the surface; calendars → [`SkUiCalendar`](#calendars); line, area and (vertical) bar charts, donuts and sparklines → [`SkUiChart`, `SkUiDonutChart`, `SkUiSparkline`](#charts); other data grids → [`SkUiDataGrid`](#data-grids) |
 
 ## Calendars
 
@@ -654,6 +654,24 @@ MAUI has no chart; apps use a component library's. The package `SkiaUi.Maui.Char
 - A spark chart in a list's row → `SkUiSparkline` with `Values`, `Kind` (`Line`, `Area`, `Bar`) and `ShowsLastPoint`.
 - A donut or pie → `SkUiDonutChart` with `ValueBinding`, `NameBinding` and `ColorBinding` (or functions) and `InnerRadius` (0: a pie). Without labels, legend or an exploded slice.
 - Horizontal bars, radar, financial and gauge charts, a second y axis, labels on points, zooming and panning → not available: keep that chart native in `SkUiMauiContentView`. A few parts of one whole can also be a [`SkUiStackedBar`](controls/SkUiStackedBar.md).
+
+## Data grids
+
+MAUI has no data grid; apps use a component library's. The package `SkiaUi.Maui.DataGrid` (SkiaUi 1.24, a preview whose names can change in 1.25) has [`SkUiDataGrid`](controls/SkUiDataGrid.md), for tables to read, sort, filter and select in. Check first that the screen needs nothing from the last point. The names are SkiaUi's own:
+
+- Columns made from the item's properties by themselves → not available: list each one as a `SkUiDataGridColumn`, directly in the grid.
+- Text, number and date columns, a mapping name or path, a display format → `Binding` (or the function `Value`), `Format`; the header's text → `Header`, a text alignment → `HorizontalTextAlignment`. Check box, image, switch and template columns → `CellTemplate` with a drawn view.
+- A width by the cells or the header → `Width="Auto"`; a fill or star mode → `*`, `2*`; limits → `MinimumWidth`, `MaximumWidth`. `Auto` measures the first rows and what was scrolled into view, not all items.
+- Frozen or pinned columns at the start → `FrozenColumnCount`. Stacked headers, column bands → `HeaderGroup` (one level).
+- Row and header height → `RowHeight`, `HeaderHeight` (one height for all rows). Grid lines, alternate rows, selection and header colors → `GridStyle`. Conditional styles, style selectors, a "query row style" event → `RowStyle`, `CellStyle`.
+- Sorting by a tap → on by default; off → `SortMode="None"` or a column's `CanSort="False"`; several columns → `Multiple`; sort descriptions → `SortDescriptions`; a custom comparer → `SortComparer`. A filter predicate of the view → `Filter`, and `Refresh()` where the old grid refreshed its filter.
+- Column resizing → `CanResizeColumns`.
+- Row selection → `SelectionMode`, `SelectedItem`, `SelectedItems` (items, never row indexes); an extended or Ctrl and Shift mode → `Multiple` with `IsExtendedSelectionEnabled`. Selected by code: the item, not its index.
+- A row, column or cell highlighted under the mouse → `HoverHighlight`, with its colors in `GridStyle`.
+- Cell tapped, double tapped, long pressed and right clicked → `CellTapped`, `CellDoubleTapped`, `CellLongPressed`, `CellSecondaryTapped`; a header tapped → `HeaderTapped`, which has the column. Scrolling to a row, column or cell → `ScrollToAsync`; an item's row → `GetRowIndex`.
+- Loading more → `LoadMoreMode`, `LoadMoreCommand`, `IsLoadMoreActive`. A text or view for no rows → `EmptyView`. Pulling to refresh → an [`SkUiRefreshView`](controls/SkUiRefreshView.md) around the grid.
+- Paging → an `ItemsSource` of one page with your own buttons, or loading more. With a server that sorts → `SortsItems="False"` and `SortChanged`.
+- Editing in cells, groups of rows, summaries, pinned rows, rows of different heights, columns frozen at the end or moved by dragging, a filter menu, cell selection, copying and export → not available: keep that grid native in `SkUiMauiContentView`, or outside the surface. A grid that only edits now and then can open a page or a [sheet](controls/SkUiSheet.md) from `CellTapped`.
 
 ## Platform-specifics
 

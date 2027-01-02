@@ -155,6 +155,13 @@ jobs:
           -p:SkUiPlatforms=ios+maccatalyst
           -p:ContinuousIntegrationBuild=true
 
+      - name: Build SkiaUi.Maui.DataGrid (Apple TFMs)
+        run: >
+          dotnet build MauiSkiaUi.DataGrid/MauiSkiaUi.DataGrid.csproj
+          -c Release
+          -p:SkUiPlatforms=ios+maccatalyst
+          -p:ContinuousIntegrationBuild=true
+
       - name: Build SkiaUi.Maui.CommunityToolkit (Apple TFMs)
         run: >
           dotnet build MauiSkiaUi.CommunityToolkit/MauiSkiaUi.CommunityToolkit.csproj
@@ -307,6 +314,14 @@ jobs:
           -p:TargetFrameworks=${{ env.TFM }}
           -p:ContinuousIntegrationBuild=true
 
+      - name: Build SkiaUi.Maui.DataGrid for Android
+        run: >
+          dotnet build MauiSkiaUi.DataGrid/MauiSkiaUi.DataGrid.csproj
+          -c Release
+          -f ${{ env.TFM }}
+          -p:TargetFrameworks=${{ env.TFM }}
+          -p:ContinuousIntegrationBuild=true
+
       - name: Build Android TFM (newest Xamarin.AndroidX.Core)
         run: >
           dotnet build MauiSkiaUi/MauiSkiaUi.csproj
@@ -341,6 +356,13 @@ jobs:
       - name: Build SkiaUi.Maui.Charts (Windows TFMs)
         run: >
           dotnet build MauiSkiaUi.Charts/MauiSkiaUi.Charts.csproj
+          -c Release
+          -p:SkUiPlatforms=windows
+          -p:ContinuousIntegrationBuild=true
+
+      - name: Build SkiaUi.Maui.DataGrid (Windows TFMs)
+        run: >
+          dotnet build MauiSkiaUi.DataGrid/MauiSkiaUi.DataGrid.csproj
           -c Release
           -p:SkUiPlatforms=windows
           -p:ContinuousIntegrationBuild=true

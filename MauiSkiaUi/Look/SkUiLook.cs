@@ -52,6 +52,19 @@ public partial class SkUiLook
             TreeLookVersion++;
     }
 
+    private static int _appVersion;
+
+    /// <summary>
+    /// Counts the app-wide changes live surfaces are told of to re-measure and redraw: the look, the color scheme or one of its
+    /// tokens, the theme while trees follow it, the text size, the text options. What no surface showed meanwhile compares it: a
+    /// surface root when it connects (<see cref="SkUiView.CatchUpWithLook"/>), any other node when it gets a drawn parent
+    /// (<see cref="SkUiTreeLookCache.ParentChanged"/>).
+    /// </summary>
+    internal static int AppVersion => Volatile.Read(ref _appVersion);
+
+    /// <summary>One of the changes <see cref="AppVersion"/> counts was made: call before raising its event.</summary>
+    internal static void AppChanged() => Interlocked.Increment(ref _appVersion);
+
     /// <summary>The app-wide look, ignoring the scope of the subtree being measured or recorded.</summary>
     internal static SkUiLook App => _current ??= DefaultSkUiLook.Instance;
 
@@ -76,6 +89,7 @@ public partial class SkUiLook
     public static void NotifyChanged()
     {
         TreeChanged(); // trees may draw with the look's own pair of schemes (SkUiThemeColorScheme.Instance)
+        AppChanged();
         _currentChanged.Raise(null, EventArgs.Empty);
     }
 

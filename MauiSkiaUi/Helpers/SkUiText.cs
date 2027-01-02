@@ -150,6 +150,7 @@ public static class SkUiTextOptions
             if (rendering == _defaultRendering)
                 return;
             _defaultRendering = rendering;
+            SkUiLook.AppChanged();
             _changed.Raise(null, EventArgs.Empty);
         }
     }
@@ -284,6 +285,7 @@ internal sealed class SkUiTextLayout : ISkUiTextFitLayout
     private readonly Func<SKTypeface, SKFont> _fontFor;
     // Stock breaking scratch, shared per thread (layout runs on the UI thread and never nests a stock break).
     [ThreadStatic] private static List<LineSpec>? _specs;
+    [ThreadStatic] private static ((SKFont? Font, float Spacing, SkUiTextDirection Direction, SkUiTextRendering Rendering, SkUiFontFeatures? Features, string? Text) Of, double Width) _ellipsis;
     private SKTypeface? _typeface;
     private float _fontSize;
     private FontAttributes _fontAttributes;
@@ -826,6 +828,15 @@ internal sealed class SkUiTextLayout : ISkUiTextFitLayout
     private static bool IsCjk(int cp) =>
         cp is >= 0x2E80 and <= 0x9FFF or >= 0xF900 and <= 0xFAFF or >= 0x20000 and <= 0x3FFFF or >= 0xFF66 and <= 0xFF9D;
 
+    /// <summary>The width of <paramref name="ellipsis"/> in the current style: most texts cut one after the other share it.</summary>
+    private double EllipsisWidth(string ellipsis, SKFont primary)
+    {
+        var of = (primary, _style.TightenedSpacing(_style.CharacterSpacing, _style.FontSize), _style.Direction, _style.Rendering, _style.Features, ellipsis);
+        if (_ellipsis.Of != of)
+            _ellipsis = (of, MeasureUnbroken(ellipsis, primary));
+        return _ellipsis.Width;
+    }
+
     /// <summary>
     /// Ellipsizes <c>paragraph.Text[start..]</c> so its shaped width fits (tail / head / middle). Tail truncation always
     /// ends with the ellipsis, also when the text fits (the last line kept by <c>MaxLines</c>).
@@ -833,7 +844,7 @@ internal sealed class SkUiTextLayout : ISkUiTextFitLayout
     private string Truncate(SkUiShaping.Paragraph paragraph, int start, double width, LineBreakMode mode, string ellipsis, SKFont primary)
     {
         SkUiShaping.EnsureAdvances(paragraph, primary);
-        var ellipsisWidth = MeasureUnbroken(ellipsis, primary);
+        var ellipsisWidth = EllipsisWidth(ellipsis, primary);
         if (ellipsisWidth > width)
             return string.Empty;
         var text = paragraph.Text;

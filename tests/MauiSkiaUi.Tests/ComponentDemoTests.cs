@@ -15,6 +15,7 @@ public class ComponentDemoTests
         // SkUiCoreHost is the Core↔MAUI bridge (Stress / Look / Core demos), not a gallery control.
         var controls = typeof(SkUiView).Assembly.GetTypes().Concat(typeof(Markdown.SkUiMarkdownView).Assembly.GetTypes())
             .Concat(typeof(Charts.SkUiChart).Assembly.GetTypes())
+            .Concat(typeof(DataGrid.SkUiDataGrid).Assembly.GetTypes())
             .Concat(typeof(MauiSkiaUi.CommunityToolkit.SkUiDockLayout).Assembly.GetTypes())
             .Where(type => type.IsPublic && !type.IsAbstract && typeof(SkUiView).IsAssignableFrom(type))
             .Where(type => type != typeof(SkUiCoreHost))
@@ -694,7 +695,7 @@ public class ComponentDemoTests
         static Rect Bounds(SkUiView view) => SkUiDiagnostics.GetRootBounds(view) ?? throw new InvalidOperationException("Not in a drawn tree.");
     }
 
-    private static T Editor<T>(ComponentDemoPage page, string name) where T : SkUiView =>
+    internal static T Editor<T>(ComponentDemoPage page, string name) where T : SkUiView =>
         Descendants(page.Editors).OfType<T>().Single(editor => editor.AutomationId == "Edit" + name);
 
     private static bool ContainsComponent(ComponentDemoPage page, Type type)

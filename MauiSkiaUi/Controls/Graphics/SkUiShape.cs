@@ -47,7 +47,7 @@ public abstract class SkUiShape : SkUiView, IShape, ISkUiShapeOutline
         propertyChanged: (view, _, value) => ((SkUiShape)view).OnStrokeThicknessChanged((double)value));
     /// <summary>Bindable <see cref="StrokeDashArray"/>.</summary>
     public static readonly BindableProperty StrokeDashArrayProperty = BindableProperty.Create(nameof(StrokeDashArray), typeof(DoubleCollection), BindableDeclaringType, null,
-        defaultValueCreator: _ => new DoubleCollection(),
+        defaultValueCreator: view => ((SkUiShape)view).UseDashArray([])!,
         propertyChanged: (view, _, value) => ((SkUiShape)view).OnStrokeDashArrayChanged((DoubleCollection?)value));
     /// <summary>Bindable <see cref="StrokeDashOffset"/>.</summary>
     public static readonly BindableProperty StrokeDashOffsetProperty = BindableProperty.Create(nameof(StrokeDashOffset), typeof(double), BindableDeclaringType, 0d,
@@ -147,7 +147,17 @@ public abstract class SkUiShape : SkUiView, IShape, ISkUiShapeOutline
     }
 
     private void OnStrokeThicknessChanged(double value) { if (_strokeThickness == value) return; _strokeThickness = value; InvalidateMeasureOverride(); }
-    private void OnStrokeDashArrayChanged(DoubleCollection? value) { DashListener.Listen(value); InvalidatePaint(); }
+    private void OnStrokeDashArrayChanged(DoubleCollection? value) { UseDashArray(value); InvalidatePaint(); }
+
+    /// <summary>Draws with <paramref name="value"/> and follows changes inside it: a set array, or the default one made on the first read.</summary>
+    private DoubleCollection? UseDashArray(DoubleCollection? value)
+    {
+        _strokeDashArray = value;
+        DashListener.Listen(value);
+        return value;
+    }
+
+    private DoubleCollection? _strokeDashArray; // null until set or first read
     private void OnStrokeDashOffsetChanged(double value) { _strokeDashOffset = value; InvalidatePaint(); }
     private void OnStrokeLineCapChanged(PenLineCap value) { _strokeLineCap = value; InvalidatePaint(); }
     private void OnStrokeLineJoinChanged(PenLineJoin value) { _strokeLineJoin = value; InvalidatePaint(); }
@@ -225,9 +235,7 @@ public abstract class SkUiShape : SkUiView, IShape, ISkUiShapeOutline
 
     private SkUiStrokeStyle StrokeStyle()
     {
-        var dashArray = StrokeDashArray;
-        DashListener.Listen(dashArray); // the default collection is created on first read
-        var dashes = dashArray is { Count: > 0 } ? SkUiStrokeStyle.DashPattern(dashArray) : null;
+        var dashes = _strokeDashArray is { Count: > 0 } dashArray ? SkUiStrokeStyle.DashPattern(dashArray) : null;
         return new SkUiStrokeStyle(_strokeThickness, dashes, _strokeDashOffset, _strokeLineCap switch
         {
             PenLineCap.Round => LineCap.Round,

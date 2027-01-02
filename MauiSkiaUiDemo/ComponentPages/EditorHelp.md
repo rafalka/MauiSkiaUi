@@ -739,6 +739,62 @@ Sets the app's theme. The icons below use `AppThemeBinding` on `Color`, so they 
 
 `Color="{AppThemeBinding Light=Black, Dark=White}"` on a tile whose background follows the theme too.
 
+## DataGridDemoPage.Columns
+
+How many columns the grid has. Only those near the viewport have cells, so 60 columns scroll as 20 do.
+
+## DataGridDemoPage.Column widths
+
+`SkUiDataGridColumn.Width`: in DIPs, `Auto` or a share (`*`). An auto column is as wide as its header and the first rows, and grows when a wider text was scrolled into view. Shares divide the grid's width, here down to a `MinimumWidth` of 90 (try 4 columns); below that the grid scrolls sideways.
+
+## DataGridDemoPage.GridLines
+
+`SkUiDataGridStyle.GridLines`: which lines are drawn between the cells. The stronger line after the frozen columns is always there; it shows where the others are cut off.
+
+## DataGridDemoPage.ShowsAlternateRows
+
+`SkUiDataGridStyle.ShowsAlternateRows`: every second row has a faint color behind it, from the color scheme unless `AlternateRowColor` is set.
+
+## DataGridDemoPage.Styles from the data
+
+`SkUiDataGrid.RowStyle` and `SkUiDataGridColumn.CellStyle`: functions that give a row or a cell its colors and font from the item. Here the rows of Fabrikam are blue and totals of 900 and more are red. "Change the totals" moves some over the limit.
+
+## DataGridDemoPage.Templates
+
+`SkUiDataGridColumn.CellTemplate` and `HeaderTemplate`: drawn views in place of the texts. Here the customers have their initials beside them and the header has two lines.
+
+## DataGridDemoPage.HeaderGroup
+
+`SkUiDataGridColumn.HeaderGroup`: visible columns next to each other with the same text share a header above theirs. Its text stays in view while its columns scroll by. The order number has none, so its header is as tall as both.
+
+## DataGridDemoPage.SortMode
+
+`SkUiDataGrid.SortMode`: what a tap on a header does. Single sorts by that column alone: up, down, then in the order of the items. Multiple also keeps the columns sorted before. `SortDescriptions` does the same from code. "Add an order" puts one in its place; "Change the totals" moves no row until "Sort and filter again".
+
+## DataGridDemoPage.Filter
+
+`SkUiDataGrid.Filter`: a function that says which items have a row. The list itself stays as it is. With "No order" the grid shows its `EmptyView`.
+
+## DataGridDemoPage.SelectionMode
+
+`SkUiDataGrid.SelectionMode`: whether taps select rows, one or several. An item stays selected when the rows are sorted and while the filter hides it. With a keyboard, Tab goes to the grid, the arrows move the ring from cell to cell, and Space selects the row.
+
+## DataGridDemoPage.IsExtendedSelectionEnabled
+
+`SkUiDataGrid.IsExtendedSelectionEnabled`, with `SelectionMode` Multiple: a click selects only its row, Ctrl+click (Command on a Mac) adds one and Shift+click the rows up to it. Shift with the arrows takes rows along, Ctrl+A selects all. A finger still adds and removes.
+
+## DataGridDemoPage.LoadMoreMode
+
+`SkUiDataGrid.LoadMoreMode`: whether the grid loads more orders after the last row ("Scroll to the last row"): with a button (Manual), by itself (Auto), or by itself once you have scrolled (AutoOnUserScroll). Here each time brings 500 after a second, four times.
+
+## DataGridDemoPage.CanResizeColumns
+
+`SkUiDataGrid.CanResizeColumns`: the edges of the headers show a grip and can be dragged, between the column's `MinimumWidth` and `MaximumWidth`.
+
+## DataGridDemoPage.HeaderGroupHeight
+
+`SkUiDataGrid.HeaderGroupHeight`: the height of the headers over groups of columns. Turn on HeaderGroup to see it.
+
 ## ChartDemoPage.Kind
 
 How the three series are drawn: `SkUiChartSeries.Kind`. Bars stand side by side, stacked bars on each other; an area is filled down to zero. A chart can mix the kinds.
@@ -912,6 +968,18 @@ and screen readers still read the tab's `Header`.
 Whether `SkUiCoreTabView.HeaderFactory` makes a header node of the app's for every tab (1.18): the title over its count, colored
 from the tab's `CurrentTextColor` through `PropertyChanged`. Off: the look draws the headers. Turning it on again calls the
 factory again for each tab.
+
+## KeyboardDemoPage.TakesKeyboardFocus
+
+Both boards are controls of the demo's own, one on each layer. They override `TakesKeyboardFocus`, so Tab stops at them, and `OnKeyDown`: the arrows, Home and End move the marked cell and Space or Enter sets a dot. Off: they lose the focus and are no stops any more. At an edge they leave the key, which the layout around them gets; R there puts both back.
+
+## KeyboardDemoPage.Handled
+
+`SkUiKeyEventArgs.Handled`: the app's `KeyDown` handler comes before what a control does with a key. Here it takes the down arrow from the first board.
+
+## KeyboardDemoPage.Right to left
+
+Turns the boards: the left arrow then moves forward (`IsRightToLeft`).
 
 ## BadgesDemoPage.Count
 

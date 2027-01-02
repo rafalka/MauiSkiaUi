@@ -117,6 +117,8 @@ The catalog lives in [benchmarks/Scenarios/Scenarios.cs](../../benchmarks/Scenar
 | `markdown-append` | The same document; update = a few words appended to the last paragraph, as a stream does. On a baseline without the package, an update replaces the empty content, so its number means nothing |
 | `core-chart-10k` | A `SkUiCoreChart` with three lines of 10,000 points; update = new values for one line; motion = scrolled a little with the whole chart in view, so every frame draws it. On a baseline without the package: an empty host |
 | `skui-sparklines` | 200 rows of a `SkUiLabel` and a `SkUiSparkline` with 30 points; update = new values in every row (re-record, no layout); motion = scrolled to the end. On a baseline without the package: empty boxes |
+| `skui-datagrid-20`, `skui-datagrid-40` | A `SkUiDataGrid` over 10,000 rows and 20 or 40 columns, two of them frozen, a formatted text in every cell; update = scrolled a screen down, so every row on it shows another item. Both cost the same, as only the columns near the viewport have cells. On a baseline without the package: an empty view |
+| `skui-datagrid-fling`, `skui-datagrid-fling-sideways` `[device]` | The same grid with 20 columns flicked down, or with 40 flicked two times to the far columns and two times back, at the fastest speed a finger gives, every 0.5 s for 3 s |
 | `skui-avatars` | 1,000 `SkUiAvatarView` with initials colored by name; update = new names (re-record, no layout). Libraries without the control build a round `SkUiBorder` around an `SkUiLabel`, so a baseline from before C8 compares one drawn node against the composition |
 | `skui-steppers` | 1,000 `SkUiStepper` in a two-column grid; update = toggle `IsEnabled` (every stepper re-records its look-drawn chrome) |
 | `shimmer-page` | 60 placeholder rows of Core bones (180 bones) in one `SkUiCoreShimmer`, wave effect; update = the bones resized (re-layout and re-record of the bones, the effect kept); device motion = the wave (frame stats). Without the shimmer (a baseline from before C9) the same bones stand still, so the comparison is the shimmer's own cost: about +0.4 ms to composite a frame on headless raster (the group layer, the tint and the band), nothing recorded per frame |
@@ -310,6 +312,51 @@ The DIPs are for a view moving at half the scroll speed; one that moves with the
 - **Allocations** grow by a constant 70 to 80 KB per scenario (under 2 %) in scenarios that set none of the new options.
 - The pointer path has no headless scenario; press scale frame times are on the [verification backlog](Roadmap.md#verification-backlog).
 
+### Data grid: what a new column costs (2 January 2027)
+
+A column that comes in gives each of about 30 rows a new cell, in one frame. UI thread, timers in a trial build, 40 columns flung sideways, medians in ms:
+
+| | S9 before | S9 after | T865 before | T865 after |
+| --- | --- | --- | --- | --- |
+| Texts: shaping and lines | 3.4 | 2.5 | 3.2 | 2.4 |
+| Other layout | 3.4 | 0 | 2.7 | 0 |
+| Giving the cells their column and text, placing them | 0.8 | 1.8 | 0.6 | 1.4 |
+| Recording | 3.9 | 4.1 | 2.7 | 3.2 |
+| **Together** | **11.7** | **8.8** | **9.4** | **7.2** |
+
+- **Layout:** each new cell had its row, the list and the page laid out again. Now the row places it itself.
+- **Texts:** `SKFont.Typeface` was read three times per text, through native code and a lock, and every cut text measured "…" again.
+
+Frames shown per second, before, after, after, before, as in the next section (medians of six runs):
+
+| Scenario | S9 | T865 |
+| --- | --- | --- |
+| `skui-datagrid-fling-sideways` | 50.8 → 58.0 | 52.5 → 52.3 |
+| `skui-datagrid-fling` | 56.7 → 57.6 | 48.9 → 50.0 |
+| `virtual-stack-fling` | 51.8 → 52.1 | 40.8 → 39.9 |
+| `collection-fling` | 58.6 → 58.4 | 51.6 → 51.1 |
+
+- **Only the S9's sideways fling is a clear gain.** The T865 composites 53 frames per second in every scenario and already showed nearly all of them sideways.
+- **Left as it is:** recording takes 1.5 to 1.7 ms in frames that record nothing, because each scroll-linked view commits its values with every scroll report (two per row, [ScrollingAndCollectionViews.md](ScrollingAndCollectionViews.md#scroll-linked-effects)).
+
+### Android: scroll reports before the drawing (1 January 2027)
+
+A frame's reports are posted before it is drawn instead of after ([RenderingPipeline.md](RenderingPipeline.md#animation-tiers)). Old, new, new, old on a Galaxy S9 (Android 10, flight mode) and a T865 tablet (Android 16), both 60 Hz; net10, Release; one warm-up and three measured runs per launch, medians of six. Frames shown per second, as below.
+
+| Scenario | S9 | T865 |
+| --- | --- | --- |
+| `skui-datagrid-fling-sideways` | 44.5 → 52.0 | 40.5 → 48.3 |
+| `skui-datagrid-fling` | 56.1 → 57.0 | 43.5 → 45.7 |
+| `virtual-stack-fling` | 51.6 → 52.3 | 39.5 → 38.5 |
+| `collection-fling` | 58.4 → 58.2 | 49.3 → 49.4 |
+| `virtual-fling` | 57.3 → 57.3 | 49.8 → 49.2 |
+| `scroll-fling` | 59.0 → 58.6 | 50.2 → 49.5 |
+
+- **Only the sideways grid is a clear gain;** the others are within their runs' spread (2 to 6 frames per second).
+- **`motionFps` does not show any of this:** the same number of frames is composited, fewer of them are lost on the way to the screen.
+- **`motionMaxRenderMs` of the grid's fling down rose** (10 → 42 ms on the S9, 19 → 61 on the T865): one slow frame per run, now that the UI thread works, and allocates, while the render thread draws. Not looked into further.
+- **Compare launches of the same age:** the tablet guarantees a new app a processor speed for about 36 s. When that ends, the same sideways fling falls from 39 to 33 frames per second.
+
 ### Android: one composite per refresh (1 January 2027)
 
 `SkUiFramePacer` ([RenderingPipeline.md](RenderingPipeline.md#threads-per-surface)) against the 1.23.0 state (`37c871ea`): net10, Release, `-n 4`, two rounds per side, alternating; Galaxy S9 (Android 10) and a T865 tablet (Android 16), both 60 Hz. The numbers are the second run, with the final code; the first, before the pacer got its lock and on the tablet's older firmware, showed the same gains. "Shown" is frames per second from SurfaceFlinger's present times inside the motion, which `motionFps` (composites) does not tell.
@@ -325,6 +372,45 @@ The DIPs are for a view moving at half the scroll speed; one that moves with the
 - **The tablet composites 51 to 54 frames per second** with the fix, also in `scroll-fling`, which has few commits and did so before.
 - **`motionAvgUiMs`** is flagged slower in one scenario per device, from one to four UI frames in all samples of a side: no finding.
 - **`motionMaxRenderMs` of `collection-fling` rose from about 9 to 30 ms in the first run only** (second: 10 → 11 on the S9, 7 → 7 on the tablet), and the S9 shows about one frame per second less in both. It is the motion's one minor collection, which both sides have: with less allocated it comes later in the 3 s, takes 40 to 60 ms instead of 35 to 40, and can run on the render thread, inside a frame. The baseline's falls into the first 0.3 s, probably mostly before the window "shown" is counted in. Over 20 s (first run) of repeated flings (a temporary scenario) there are half as many: on the S9 5.5 → 2.5 collections and 211 → 74 ms of pauses, on the tablet 4.2 → 2.2 and 139 → 70 ms, with the same frames shown (58.4 → 58.5, 52.5 → 52.2) and 20 % and 9 % less render time.
+
+### Memory per view (2 January 2027)
+
+What one drawn view keeps on the managed heap, headless on a Mac (Release, arm64), from a temporary console app: live heap after full collections, as the difference between 500 and 2,000 views of a kind, so what they share cancels out. "New" is constructed only; "drawn" is a child of one `SkUiLayout` (or Core panel), laid out, recorded and composited. Native Skia objects are not counted.
+
+| Bytes per view | .NET 10 new | .NET 10 drawn | .NET 11 new | .NET 11 drawn |
+| --- | --- | --- | --- | --- |
+| `SkUiBox` | 4,368 → 4,304 | 7,481 → 7,097 | 3,856 → 3,800 | 6,185 → 5,913 |
+| `SkUiLayout` | 4,344 → 4,288 | 7,457 → 7,081 | 3,832 → 3,784 | 6,161 → 5,897 |
+| `SkUiCoreHost` | 4,232 → 4,168 | 7,345 → 6,961 | 3,720 → 3,664 | 6,046 → 5,773 |
+| `SkUiLabel` | 6,152 → 5,856 | 8,849 → 8,233 | 5,440 → 5,248 | 7,353 → 6,945 |
+| `SkUiButton` | 6,864 → 6,568 | 10,193 → 9,033 | 5,936 → 5,744 | 8,289 → 7,529 |
+| `SkUiChip` | 7,688 → 7,392 | 10,865 → 9,961 | 6,704 → 6,512 | 9,001 → 8,401 |
+| `SkUiImage` (no source) | 4,965 → 4,344 | 8,849 → 7,777 | 4,341 → 3,840 | 7,392 → 6,544 |
+| `SkUiBorder` with a stroke | 6,659 → 6,603 | 10,135 → 9,020 | 5,731 → 5,683 | 8,337 → 7,419 |
+| `SkUiLine` | 6,136 → 6,080 | 9,289 → 8,225 | 5,224 → 5,176 | 7,481 → 6,641 |
+| `SkUiGrid` | 5,880 → 4,928 | 9,505 → 8,233 | 5,160 → 4,216 | 8,001 → 6,842 |
+| `SkUiGrid` with two columns | 9,024 → 8,520 | 12,033 → 11,209 | 7,856 → 7,360 | 10,081 → 9,369 |
+| `SkUiSwipeView` (no items) | 18,386 → 11,184 | 22,551 → 15,299 | 16,072 → 9,664 | 18,951 → 12,713 |
+| `SkUiSwipeView` with one item on the right | 24,299 → 18,926 | 28,944 → 22,898 | 21,035 → 16,306 | 24,381 → 19,194 |
+| `SkUiCoreBox` | 832 | 1,600 | 832 | 1,600 |
+| `SkUiCoreLabel` | 2,184 | 2,537 | 2,176 | 2,529 |
+| MAUI `BoxView` / `ContentView`, for scale | 3,272 / 4,336 | | 2,984 / 3,624 | |
+
+A drawn `SkUiBox` on .NET 10 (7.0 KB by an object walk, after the change):
+
+| Part | Bytes | Whose |
+| --- | --- | --- |
+| Values in the property store, 10 at about 230 bytes each, and its table | 2,910 | MAUI: `X`, `Y`, `Width`, `Height`, and what it sets on a parented view |
+| Style, gesture, navigation and event objects of the base `View` | 2,040 | MAUI |
+| The view object: MAUI's fields | 640 | MAUI |
+| The view object: `SkUiView`'s and the box's fields | 650 | SkiaUi |
+| `SkUiRenderNode` (render thread) and `SkUiRenderState` (UI thread), each with its copy of the 264-byte `SkUiRenderProps` | 770 | SkiaUi, both layers |
+
+- **A read default is a stored default.** MAUI puts what a `defaultValueCreator` makes into the view's store on the first read, and reports the property as set from then on. Every view paid for `ClipToBounds`, every surface root also for `SafeAreaEdges`, buttons for two more, each outline for an empty dash array. Layout and drawing now read the applied state instead, or go through `StyledOr`; `StoredDefaultTests` checks every control.
+- **Default collections are made on first use:** a swipe view's four `SwipeItems` (MAUI elements, about 1.8 KB each with what the view kept for them), an image's transformations, a grid's rows and columns.
+- **Left alone:** `SkUiView`'s rarely used fields (press, backdrop, semantics) and the two copies of the render props. Moving the fields into an object made on demand would save an estimated 200 bytes, 2 to 3 % of a view, for more complex code. MAUI's own 5.6 KB cannot be avoided by a view; where it counts, use the Core layer.
+- **`GC.GetTotalMemory` read exactly double on .NET 10.0.15** here (10,000 arrays of 1,000 bytes: 2,048 bytes each; .NET 11.0.0: 1,024), so these numbers are `GC.GetGCMemoryInfo(GCKind.Any).HeapSizeBytes`. The headless runner's `SKUIBENCH_RETAINED` still uses `GetTotalMemory`: compare its numbers only with each other, or use `--net 11`.
+- **Timings:** `scripts/bench.sh --baseline HEAD`, all headless scenarios on net10: 57 rows faster, 11 slower, 538 within noise, `allocKB` down by up to 14 % (`skui-buttons`; `skui-chips` 12 %, `skui-images` 9 %, `skui-labels` 5 %) and nowhere up by 5 %. The slower rows were collections landing in another phase, or noise: with `--quiet-gc` none of them is slower (`skui-labels-update` was flagged in one such run, on a busy machine, and read +5 % and −5 % in two longer ones).
 
 ## Guidance for agents and reviewers
 

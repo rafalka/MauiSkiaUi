@@ -42,8 +42,8 @@ public partial class SkUiCollectionView
 
     private void OnClipItemsToBoundsChanged(bool value)
     {
-        _clipItems = value;
-        // Containers made from now on take it as their default; the ones that exist (shown, pooled, fading out) are set.
+        // The containers that exist (shown, pooled, fading out) are set, while their default is still the old value: setting
+        // the default itself is no change, and would not redraw them.
         foreach (var view in ItemsHost.RealizedViews.Concat(ItemsHost.RecycledViews))
             if (view is GridRowPart row)
                 foreach (var cell in row.Cells)
@@ -56,6 +56,7 @@ public partial class SkUiCollectionView
             ghost.View.ClipToBounds = value;
         if (_stickyGroupHeader is { } sticky)
             sticky.ClipToBounds = value;
+        _clipItems = value; // the default of containers made from now on
     }
 
     #region Rows
@@ -310,7 +311,7 @@ public partial class SkUiCollectionView
         protected override bool HandlesTap => owner.WantsItemTaps;
 
         // The list is one tab stop; arrow keys move its current item (SkUiCollectionView.Keyboard).
-        internal override bool TakesKeyboardFocus => false;
+        protected internal override bool TakesKeyboardFocus => false;
 
         protected override bool OnSemanticsCustomAction(int index) => owner.PerformReorderAction(this, index);
 
@@ -470,7 +471,7 @@ public partial class SkUiCollectionView
 
         protected override bool HandlesTap => owner.AllowGroupExpandCollapse && Content is not null;
 
-        internal override bool TakesKeyboardFocus => false; // a stop of the list's arrow keys, not a tab stop
+        protected internal override bool TakesKeyboardFocus => false; // a stop of the list's arrow keys, not a tab stop
 
         protected override void OnTapped(SkUiTappedEventArgs args)
         {

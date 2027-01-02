@@ -48,7 +48,7 @@ internal abstract class SkUiChartPlotNode : SkUiCoreNode
 internal sealed class SkUiChartDirectionNode : SkUiCoreNode
 {
     /// <summary>Whether the parent's layout is right to left. Call it while the parent, which must have a width, arranges.</summary>
-    public bool IsRightToLeft()
+    public bool IsParentRightToLeft()
     {
         Measure(0, 0);
         Arrange(Rect.Zero);

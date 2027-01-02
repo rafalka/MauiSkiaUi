@@ -315,7 +315,7 @@ public class SkUiRangeSlider : SkUiView, ISkUiRangeSliderOwner, ISkUiKeyHandler,
     void ISkUiTabEntry.OnTabEntered(bool forward) => Engine.OnTabEntered(forward);
 
     /// <inheritdoc />
-    private protected override void OnKeyboardFocusChanged(bool focused, bool ringVisible)
+    protected override void OnKeyboardFocusChanged(bool focused, bool ringVisible)
     {
         if (_focusRing == ringVisible) return;
         _focusRing = ringVisible;
@@ -324,7 +324,7 @@ public class SkUiRangeSlider : SkUiView, ISkUiRangeSliderOwner, ISkUiKeyHandler,
 
     /// <inheritdoc />
     /// <remarks>The ring surrounds the thumb the keys move instead.</remarks>
-    internal override bool ShowsFocusRing => false;
+    protected internal override bool ShowsFocusRing => false;
 
     /// <inheritdoc />
     private protected override bool DrawsPartFocusRing => _focusRing;
@@ -350,5 +350,5 @@ public class SkUiRangeSlider : SkUiView, ISkUiRangeSliderOwner, ISkUiKeyHandler,
     internal override bool OnSemanticsPartSetValue(int part, double value) => Engine.SetPartValue(part, value);
 
     /// <inheritdoc />
-    internal override bool TakesKeyboardFocus => true;
+    protected internal override bool TakesKeyboardFocus => true;
 }

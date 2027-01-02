@@ -50,6 +50,8 @@
     <ProjectReference Include="../../MauiSkiaUi.Markdown.Math/MauiSkiaUi.Markdown.Math.csproj" AdditionalProperties="SKUI_ENABLE_DIAGNOSTICS=true" />
     <!-- SkiaUi.Maui.Charts. -->
     <ProjectReference Include="../../MauiSkiaUi.Charts/MauiSkiaUi.Charts.csproj" AdditionalProperties="SKUI_ENABLE_DIAGNOSTICS=true" />
+    <!-- SkiaUi.Maui.DataGrid. -->
+    <ProjectReference Include="../../MauiSkiaUi.DataGrid/MauiSkiaUi.DataGrid.csproj" AdditionalProperties="SKUI_ENABLE_DIAGNOSTICS=true" />
     <!-- SkiaUi.Maui.DevFlow. -->
     <ProjectReference Include="../../MauiSkiaUi.DevFlow/MauiSkiaUi.DevFlow.csproj" AdditionalProperties="SKUI_ENABLE_DIAGNOSTICS=true" />
   </ItemGroup>

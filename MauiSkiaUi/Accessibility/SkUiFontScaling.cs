@@ -120,6 +120,7 @@ public static class SkUiFontScaling
     {
         _systemSizes = new ConcurrentDictionary<double, double>();
         Interlocked.Increment(ref _version);
+        SkUiLook.AppChanged();
         _changed.Raise(null, EventArgs.Empty);
     }
 
