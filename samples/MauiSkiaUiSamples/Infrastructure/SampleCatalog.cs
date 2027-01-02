@@ -2,6 +2,7 @@ using MauiSkiaUiSamples.Samples.Controls;
 using MauiSkiaUiSamples.Samples.Controls.Calendar;
 using MauiSkiaUiSamples.Samples.Controls.Contacts;
 using MauiSkiaUiSamples.Samples.Controls.Dashboard;
+using MauiSkiaUiSamples.Samples.Controls.Inventory;
 using MauiSkiaUiSamples.Samples.Controls.Pickers;
 using MauiSkiaUiSamples.Samples.Controls.TimeClock;
 using MauiSkiaUiSamples.Samples.Core;
@@ -28,6 +29,7 @@ public static class SampleCatalog
         SampleEntry.For<LeaderboardLoadingSample>(),
         SampleEntry.For<StagedLoadingSample>(),
         SampleEntry.For<ContactsSample>(),
+        SampleEntry.For<InventorySample>(),
         SampleEntry.For<SalesDashboardSample>(),
         SampleEntry.For<TripScrollEffectsSample>(),
         SampleEntry.For<TimeClockSample>(),

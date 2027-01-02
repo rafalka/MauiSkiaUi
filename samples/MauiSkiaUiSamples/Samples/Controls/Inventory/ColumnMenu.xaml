@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!--
+  What the popup of a column shows (ColumnMenuModel, ColumnFilters.cs): the sort, and a list of values or a range of numbers.
+  The page shows it in an SkUiSheet: a sheet on a phone, a dialog on wider screens.
+-->
+<sk:SkUiVerticalStackLayout xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+                            xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+                            xmlns:sk="clr-namespace:MauiSkiaUi;assembly=MauiSkiaUi"
+                            xmlns:samples="clr-namespace:MauiSkiaUiSamples"
+                            xmlns:local="clr-namespace:MauiSkiaUiSamples.Samples.Controls.Inventory"
+                            x:Class="MauiSkiaUiSamples.Samples.Controls.Inventory.ColumnMenu"
+                            x:DataType="local:ColumnMenuModel"
+                            Padding="16,4,16,12" Spacing="10">
+
+    <sk:SkUiLabel Text="Sort" FontSize="13" FontAttributes="Bold" TextColor="{x:Static samples:SampleColors.Caption}" />
+    <sk:SkUiSegmentedControl SelectedIndex="{Binding SortIndex}" SelectionColor="{x:Static samples:SampleColors.Accent}"
+                             SemanticProperties.Description="Sort">
+        <sk:SkUiSegment Text="None" />
+        <sk:SkUiSegment Text="Ascending" />
+        <sk:SkUiSegment Text="Descending" />
+    </sk:SkUiSegmentedControl>
+
+    <sk:SkUiLabel Text="Filter" FontSize="13" FontAttributes="Bold" TextColor="{x:Static samples:SampleColors.Caption}" Margin="0,6,0,0" />
+
+    <!-- Texts: the values to show. -->
+    <sk:SkUiVerticalStackLayout IsVisible="{Binding HasValues}" Spacing="6">
+        <sk:SkUiSearchBar Text="{Binding SearchText}" Placeholder="Search values" FontSize="15" />
+        <sk:SkUiHorizontalStackLayout Spacing="4">
+            <sk:SkUiButton Text="Select all" Command="{Binding CheckAllCommand}" FontSize="13" Padding="8,4" HeightRequest="32"
+                           BackgroundColor="Transparent" TextColor="{x:Static samples:SampleColors.Accent}" />
+            <sk:SkUiButton Text="Select none" Command="{Binding CheckNoneCommand}" FontSize="13" Padding="8,4" HeightRequest="32"
+                           BackgroundColor="Transparent" TextColor="{x:Static samples:SampleColors.Accent}" />
+        </sk:SkUiHorizontalStackLayout>
+        <!-- A height of its own, so that the popup keeps its size while the search narrows the list. -->
+        <sk:SkUiCollectionView ItemsSource="{Binding Choices}" HeightRequest="216">
+            <sk:SkUiCollectionView.EmptyView>
+                <sk:SkUiLabel Text="No such value" FontSize="14" TextColor="{x:Static samples:SampleColors.Caption}"
+                              HorizontalTextAlignment="Center" VerticalTextAlignment="Center" />
+            </sk:SkUiCollectionView.EmptyView>
+            <DataTemplate x:DataType="local:FilterChoice">
+                <sk:SkUiGrid ColumnDefinitions="Auto,*" ColumnSpacing="10" Padding="8,0" HeightRequest="40" Tapped="OnChoiceTapped">
+                    <sk:SkUiCheckBox IsChecked="{Binding IsChecked}" Color="{x:Static samples:SampleColors.Accent}" VerticalOptions="Center"
+                                     SemanticProperties.Description="{Binding Text}" />
+                    <sk:SkUiLabel Grid.Column="1" Text="{Binding Text}" FontSize="15" TextColor="{x:Static samples:SampleColors.Ink}"
+                                  VerticalOptions="Center" LineBreakMode="TailTruncation" />
+                </sk:SkUiGrid>
+            </DataTemplate>
+        </sk:SkUiCollectionView>
+    </sk:SkUiVerticalStackLayout>
+
+    <!-- Numbers: a range. The placeholders are the smallest and the largest value. -->
+    <sk:SkUiGrid IsVisible="{Binding HasRange}" ColumnDefinitions="*,*" ColumnSpacing="12" RowDefinitions="Auto,Auto" RowSpacing="4">
+        <sk:SkUiLabel Text="From" FontSize="13" TextColor="{x:Static samples:SampleColors.Ink}" />
+        <sk:SkUiLabel Grid.Column="1" Text="To" FontSize="13" TextColor="{x:Static samples:SampleColors.Ink}" />
+        <sk:SkUiNumericEntry Grid.Row="1" x:TypeArguments="x:Decimal" Value="{Binding From}" Placeholder="{Binding Smallest}" Minimum="0"
+                             ValueChangeMode="OnKeystroke" SemanticProperties.Description="From" />
+        <sk:SkUiNumericEntry Grid.Row="1" Grid.Column="1" x:TypeArguments="x:Decimal" Value="{Binding To}" Placeholder="{Binding Largest}" Minimum="0"
+                             ValueChangeMode="OnKeystroke" SemanticProperties.Description="To" />
+    </sk:SkUiGrid>
+
+    <sk:SkUiGrid ColumnDefinitions="*,*" ColumnSpacing="12" Margin="0,6,0,0">
+        <sk:SkUiButton Text="Clear" Command="{Binding ClearCommand}" FontSize="15" BackgroundColor="Transparent"
+                       BorderColor="{x:Static samples:SampleColors.Border}" BorderWidth="1" TextColor="{x:Static samples:SampleColors.Ink}" />
+        <sk:SkUiButton Grid.Column="1" Text="Apply" Command="{Binding ApplyCommand}" FontSize="15"
+                       BackgroundColor="{x:Static samples:SampleColors.Accent}" DisabledFillColor="#B4C2C6" TextColor="White" />
+    </sk:SkUiGrid>
+</sk:SkUiVerticalStackLayout>
