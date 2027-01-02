@@ -487,6 +487,8 @@ jobs:
     if: needs.prepare.outputs.push == 'true'
     permissions:
       contents: write
+      # For its job that signs the Windows apps: a called workflow can't ask for more than it is given here.
+      actions: read
     uses: ./.github/workflows/demo-publish.yml
     with:
       configuration: Release

@@ -77,10 +77,13 @@ Workflows live under [`.github/workflows/`](.github/workflows/). Shared setup: [
 | --- | --- | --- |
 | `NUGET_USER` | nuget-publish, devflow-package | Your [nuget.org](https://www.nuget.org/) **profile username** (not email) for `NuGet/login` |
 | `RELEASE_DEPLOY_KEY` | nuget-publish (environment `nuget.org`) | Private half of a write deploy key; pushes the release commit and tag (and `master`, for a stable release from `devel`) past the `master` ruleset ([docs/Releasing.md](docs/Releasing.md#setup)) |
-| `ANDROID_KEYSTORE_BASE64` | demo-publish (optional) | Base64-encoded `.jks` / `.keystore` for signed Release APKs |
-| `ANDROID_KEYSTORE_PASSWORD` | demo-publish (optional) | Keystore password |
-| `ANDROID_KEY_ALIAS` | demo-publish (optional) | Key alias |
-| `ANDROID_KEY_PASSWORD` | demo-publish (optional) | Key password |
+| `ANDROID_KEYSTORE_BASE64` | demo-publish (required for a release) | Base64-encoded keystore that signs the APKs; `scripts/android_signing_key.sh` makes it and sets these four ([docs/CodeSigning.md](docs/CodeSigning.md)) |
+| `ANDROID_KEYSTORE_PASSWORD` | demo-publish (with the keystore) | Keystore password |
+| `ANDROID_KEY_ALIAS` | demo-publish (with the keystore) | Key alias |
+| `ANDROID_KEY_PASSWORD` | demo-publish (with the keystore) | Key password |
+| `SIGNPATH_API_TOKEN` | demo-publish (optional) | Submits the Windows apps to SignPath for signing |
+| `SIGNPATH_ORGANIZATION_ID` (variable) | demo-publish (optional) | Turns the signing of the Windows apps on |
+| `SIGNPATH_SIGNING_POLICY` (variable) | demo-publish (optional) | SignPath signing policy; default `release-signing` |
 
 #### nuget.org Trusted Publishing (no long-lived API key)
 
@@ -96,7 +99,7 @@ Workflows live under [`.github/workflows/`](.github/workflows/). Shared setup: [
 
 Docs: [Trusted Publishing](https://learn.microsoft.com/en-us/nuget/nuget-org/trusted-publishing).
 
-Without Android signing secrets, the demo Android job still publishes an APK for sideload testing.
+Without the Android signing secrets, a Demo publish run without a release tag still makes an APK for sideload testing, signed with a debug key.
 
 Demo app icon/splash SVGs intentionally omit SVG `<filter>` elements: MAUI **10.0.101** Resizetizer regresses on filtered SVGs ([dotnet/maui#38319](https://github.com/dotnet/maui/issues/38319)).
 

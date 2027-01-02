@@ -1,10 +1,11 @@
 name: Demo publish
 
 # Builds publishable packages of the demo app (MauiSkiaUiDemo) and/or the samples app (MauiSkiaUiSamples) and
-# uploads them as artifacts. Android APK is produced unsigned/debug-keystore style for sideload testing unless
-# ANDROID_KEYSTORE_* secrets are configured. Mac Catalyst requires a macOS runner and is published as an unsigned
-# .app in a zip (right-click > Open on first launch). Windows is an unsigned, self-contained, trimmed x64 folder in a zip
-# (WindowsAppPublish.targets); every page of it is opened (scripts/page_tour.sh) before it is uploaded.
+# uploads them as artifacts. The Android APK is signed with the key in the ANDROID_* secrets; without them an artifact is
+# signed with a one-off debug key, and a release build fails. Mac Catalyst requires a macOS runner and is published as an
+# unsigned .app in a zip (right-click > Open on first launch). Windows is a self-contained, trimmed x64 folder in a zip
+# (WindowsAppPublish.targets); every page of it is opened (scripts/page_tour.sh) before it is uploaded. For a release its own
+# files are signed by SignPath once the SIGNPATH_ORGANIZATION_ID variable is set. Setup of both: docs/CodeSigning.md.
 #
 # With release_tag set (by hand, or by nuget-publish.yml after each release), the apps are built from that tag and
 # attached to its GitHub release as SkiaUi-Demo-<version>-android-arm64.apk, SkiaUi-Demo-<version>-maccatalyst.zip,
@@ -45,6 +46,11 @@ on:
         required: false
         type: string
         default: ""
+      sign_windows:
+        description: Sign the Windows apps (SignPath) without a release tag too, to try the signing
+        required: false
+        type: boolean
+        default: false
   workflow_call:
     inputs:
       configuration:
@@ -78,6 +84,7 @@ jobs:
       android: ${{ steps.select.outputs.android }}
       maccatalyst: ${{ steps.select.outputs.maccatalyst }}
       windows: ${{ steps.select.outputs.windows }}
+      sign-windows: ${{ steps.select.outputs.sign-windows }}
     steps:
       - name: Select apps and platforms
         id: select
@@ -85,6 +92,9 @@ jobs:
           EVENT: ${{ github.event_name }}
           APP: ${{ inputs.app }}
           PLATFORMS: ${{ inputs.platforms }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          SIGN_WINDOWS: ${{ inputs.sign_windows }}
+          SIGNPATH_ORGANIZATION_ID: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
         shell: bash
         run: |
           set -euo pipefail
@@ -107,6 +117,18 @@ jobs:
           echo "android=$android" >> "$GITHUB_OUTPUT"
           echo "maccatalyst=$maccatalyst" >> "$GITHUB_OUTPUT"
           echo "windows=$windows" >> "$GITHUB_OUTPUT"
+          # Each signing request is approved by hand, so artifacts are signed only when asked for.
+          sign=false
+          if [[ "$windows" != '[]' ]]; then
+            if [[ -n "$SIGNPATH_ORGANIZATION_ID" ]]; then
+              if [[ -n "$RELEASE_TAG" || "$SIGN_WINDOWS" == "true" ]]; then sign=true; fi
+            elif [[ "$SIGN_WINDOWS" == "true" ]]; then
+              echo "sign_windows needs the SIGNPATH_ORGANIZATION_ID variable (docs/CodeSigning.md)." >&2; exit 1
+            elif [[ -n "$RELEASE_TAG" ]]; then
+              echo "::warning::The Windows apps are not signed: SignPath is not set up (docs/CodeSigning.md)."
+            fi
+          fi
+          echo "sign-windows=$sign" >> "$GITHUB_OUTPUT"
 
   android:
     name: Publish Android ${{ matrix.app }}
@@ -137,22 +159,33 @@ jobs:
           # net11.0-android defaults to API 37; net10.0-android (a 1.10.x tag) to API 36.
           packages: platform-tools platforms;android-36 platforms;android-37.0 build-tools;36.0.0 build-tools;37.0.0
 
-      - name: Decode keystore (optional)
+      # A debug key is made anew on each runner: an app signed with one can't be updated, so no release gets it.
+      - name: Decode the signing key
         id: keystore
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
         shell: bash
         run: |
           set -euo pipefail
-          if [[ -z "${ANDROID_KEYSTORE_BASE64:-}" ]]; then
+          if [[ -z "$ANDROID_KEYSTORE_BASE64" ]]; then
+            if [[ -n "$RELEASE_TAG" ]]; then
+              echo "::error::No ANDROID_KEYSTORE_BASE64 secret, so the release's app can't be signed: run scripts/android_signing_key.sh, then re-run this job (docs/CodeSigning.md)."
+              exit 1
+            fi
+            echo "::warning::No ANDROID_KEYSTORE_BASE64 secret: signed with a one-off debug key (docs/CodeSigning.md)."
             echo "signed=false" >> "$GITHUB_OUTPUT"
-            echo "No ANDROID_KEYSTORE_BASE64 secret — publishing unsigned/debug-signed APK."
             exit 0
           fi
-          KEYSTORE_PATH="${{ runner.temp }}/android-keystore.jks"
-          B64="$(printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n\t' | sed 's/ /+/g')"
-          printf '%s' "$B64" | base64 --decode > "$KEYSTORE_PATH"
-          echo "path=$KEYSTORE_PATH" >> "$GITHUB_OUTPUT"
+          for name in ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            [[ -n "${!name}" ]] || { echo "::error::The $name secret is missing (docs/CodeSigning.md)."; exit 1; }
+          done
+          keystore="$RUNNER_TEMP/android-keystore"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n\t ' | base64 --decode > "$keystore"
+          echo "path=$keystore" >> "$GITHUB_OUTPUT"
           echo "signed=true" >> "$GITHUB_OUTPUT"
 
       - name: Publish Android
@@ -187,17 +220,36 @@ jobs:
               -p:AndroidKeyStore=true
               -p:AndroidSigningKeyStore="${{ steps.keystore.outputs.path }}"
               -p:AndroidSigningKeyAlias="$ANDROID_KEY_ALIAS"
-              -p:AndroidSigningKeyPass="$ANDROID_KEY_PASSWORD"
-              -p:AndroidSigningStorePass="$ANDROID_KEYSTORE_PASSWORD"
+              # Read from the environment by the signing tool, so they are in no command line or log.
+              -p:AndroidSigningKeyPass=env:ANDROID_KEY_PASSWORD
+              -p:AndroidSigningStorePass=env:ANDROID_KEYSTORE_PASSWORD
             )
           fi
           dotnet publish "${ARGS[@]}"
           find artifacts/${{ matrix.app }}/android -type f -name '*.apk' -print
-          # A Release build without a keystore is signed with the debug key (*-Signed.apk), which installs.
+          # Signed with the debug key when there is no keystore (*-Signed.apk too), which installs.
           apk="$(find artifacts/${{ matrix.app }}/android -name '*-Signed.apk' | head -1)"
           [[ -n "$apk" ]] || apk="$(find artifacts/${{ matrix.app }}/android -name '*.apk' | head -1)"
           [[ -n "$apk" ]] || { echo "No APK in artifacts/${{ matrix.app }}/android" >&2; exit 1; }
           cp "$apk" "artifacts/${{ matrix.app }}/${{ matrix.app }}-android.apk"
+
+      - name: Check the signature
+        if: steps.keystore.outputs.signed == 'true'
+        env:
+          APK: artifacts/${{ matrix.app }}/${{ matrix.app }}-android.apk
+          KEYSTORE: ${{ steps.keystore.outputs.path }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          apksigner="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner"
+          expected="$(keytool -exportcert -keystore "$KEYSTORE" -alias "$ANDROID_KEY_ALIAS" -storepass:env ANDROID_KEYSTORE_PASSWORD | sha256sum | cut -d' ' -f1)"
+          certs="$("$apksigner" verify --print-certs "$APK")"
+          echo "$certs"
+          actual="$(grep -i 'certificate SHA-256 digest' <<< "$certs" | grep -oE '[0-9a-f]{64}' | sort -u)"
+          [[ "$actual" == "$expected" ]] || { echo "::error::The APK is not signed with the key in the secrets ($expected)."; exit 1; }
+          echo "Android ${{ matrix.app }}: signed, certificate SHA-256 \`$actual\`" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload Android artifacts
         uses: actions/upload-artifact@v7
@@ -277,6 +329,8 @@ jobs:
         include: ${{ fromJSON(needs.prepare.outputs.windows) }}
     runs-on: windows-latest
     timeout-minutes: 60
+    outputs:
+      supported: ${{ steps.source.outputs.supported }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -356,14 +410,110 @@ jobs:
         if: steps.source.outputs.supported == 'true'
         uses: actions/upload-artifact@v7
         with:
-          # Not "-windows": called by nuget-publish.yml, this run also has its nuget-windows artifact.
-          name: ${{ matrix.app }}-windows-x64
+          # Not "-windows": called by nuget-publish.yml, this run also has its nuget-windows artifact. The release takes
+          # "-windows-x64" only, so an app that is to be signed never gets there unsigned.
+          name: ${{ matrix.app }}-windows-x64${{ needs.prepare.outputs.sign-windows == 'true' && '-unsigned' || '' }}
           path: artifacts/${{ matrix.app }}/windows/${{ matrix.app }}-windows.zip
+          if-no-files-found: error
+
+  # SignPath's free signing for open source projects (docs/CodeSigning.md). Only the files built here are signed, as its terms
+  # ask; .NET, MAUI, Skia and the Windows App SDK keep their own signatures. The job waits for someone to approve the request
+  # on signpath.io: when nobody did in time, re-run it and the apps are attached then.
+  sign-windows:
+    name: Sign Windows ${{ matrix.app }}
+    needs: [prepare, windows]
+    if: ${{ !cancelled() && needs.prepare.outputs.sign-windows == 'true' && needs.windows.outputs.supported == 'true' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.prepare.outputs.windows) }}
+    runs-on: windows-latest
+    timeout-minutes: 330
+    permissions:
+      actions: read
+      contents: read
+    env:
+      APP: ${{ matrix.app }}
+      POLICY: ${{ vars.SIGNPATH_SIGNING_POLICY || 'release-signing' }}
+    steps:
+      - name: Download the app
+        uses: actions/download-artifact@v8
+        with:
+          name: ${{ matrix.app }}-windows-x64-unsigned
+          path: incoming
+
+      - name: Collect the files to sign
+        id: collect
+        shell: bash
+        run: |
+          set -euo pipefail
+          7z x -bso0 -bsp0 -oapp "incoming/$APP-windows.zip"
+          mkdir unsigned
+          cp "app/SkiaUi-${APP^}"/MauiSkiaUi*.exe "app/SkiaUi-${APP^}"/MauiSkiaUi*.dll unsigned/
+          ls -la unsigned
+          exe=(unsigned/MauiSkiaUi*.exe)
+          version="$(powershell -NoProfile -Command "(Get-Item '${exe[0]}').VersionInfo.ProductVersion" | tr -d '\r\n')"
+          [[ -n "$version" ]] || { echo "::error::${exe[0]} has no product version."; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the files to sign
+        id: unsigned
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.app }}-windows-to-sign
+          path: unsigned
+          overwrite: true
+          if-no-files-found: error
+
+      - name: Sign (waits for the approval on signpath.io)
+        # v3, pinned: it gets the SignPath token.
+        uses: SignPath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: MauiSkiaUi
+          signing-policy-slug: ${{ env.POLICY }}
+          artifact-configuration-slug: windows-app
+          github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 18000
+          output-artifact-directory: signed
+          parameters: |
+            productVersion: ${{ toJSON(steps.collect.outputs.version) }}
+
+      # Every file that was sent must come back signed: a valid signature, unless a test certificate (trusted nowhere) made it.
+      - name: Check the signatures
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          foreach ($file in Get-ChildItem unsigned -File) {
+            $signed = Join-Path signed $file.Name
+            if (-not (Test-Path $signed)) { throw "$($file.Name) did not come back from SignPath." }
+            $signature = Get-AuthenticodeSignature $signed
+            "$($file.Name): $($signature.Status), $($signature.SignerCertificate.Subject)"
+            if (-not $signature.SignerCertificate -or $signature.Status -eq 'HashMismatch') { throw "$($file.Name) is not signed." }
+            if ($env:POLICY -eq 'release-signing' -and $signature.Status -ne 'Valid') { throw "$($file.Name): $($signature.StatusMessage)" }
+          }
+
+      - name: Put the signed files back
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp signed/MauiSkiaUi* "app/SkiaUi-${APP^}/"
+          (cd app && 7z a -tzip -mx=9 -bso0 -bsp0 "../$APP-windows.zip" "SkiaUi-${APP^}")
+          ls -la "$APP-windows.zip"
+
+      - name: Upload the signed app
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.app }}-windows-x64
+          path: ${{ matrix.app }}-windows.zip
+          overwrite: true
           if-no-files-found: error
 
   release-assets:
     name: Attach apps to ${{ inputs.release_tag }}
-    needs: [android, maccatalyst, windows]
+    needs: [android, maccatalyst, windows, sign-windows]
     # A platform may be skipped (not selected) or fail: attach the apps that were built. The failed job still fails the run.
     if: ${{ !cancelled() && inputs.release_tag != '' }}
     runs-on: ubuntu-24.04
