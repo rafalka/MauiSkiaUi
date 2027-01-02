@@ -39,7 +39,7 @@ public class SkUiCoreMarkdown : SkUiCoreContentView
     private bool _isZoomOpen;
 
     /// <summary>One top-level block: where its source was, and the nodes made from it.</summary>
-    private sealed record Entry(int Start, int Length, List<SkUiCoreNode> Nodes, int BlockCount, int ImageCount);
+    private sealed record Entry(Type Kind, int Start, int Length, List<SkUiCoreNode> Nodes, int BlockCount, int ImageCount);
 
     /// <summary>What a build needs, read on the UI thread: a build on another thread sees nothing that can change.</summary>
     private sealed record BuildRequest(SkUiCoreMarkdown Owner, string Text, SkUiMarkdownBuildSettings Settings, Entry[] Entries, string BuiltText, int BuiltReferences, bool BuiltFootnotes, bool CanReuse);
@@ -434,21 +434,18 @@ public class SkUiCoreMarkdown : SkUiCoreContentView
     {
         var text = request.Text;
         var blocks = new List<Block>(document.Count);
-        var references = 0;
         var hasFootnotes = false;
         foreach (var block in document)
         {
-            if (block is LinkReferenceDefinitionGroup group)
-            {
-                // A reference defined later changes blocks before it, whose source did not change.
-                foreach (var (key, definition) in group.Links)
-                    references ^= HashCode.Combine(key, definition.Url, definition.Title);
-                continue;
-            }
             hasFootnotes |= block is FootnoteGroup;
-            if (block is not BlankLineBlock)
+            if (!SkUiMarkdownBuilder.DrawsNothing(block))
                 blocks.Add(block);
         }
+        // A reference defined later changes blocks before it, whose source did not change. Definitions are blocks wherever they are written, also in lists and quotes: the
+        // document's registry has them all, and the one that counts for each label.
+        var references = 0;
+        foreach (var (key, definition) in document.GetLinkReferenceDefinitions(false).Links)
+            references ^= HashCode.Combine(key, definition.Url, definition.Title);
 
         var reusable = request.CanReuse && references == request.BuiltReferences;
         var old = request.Entries;
@@ -476,7 +473,7 @@ public class SkUiCoreMarkdown : SkUiCoreContentView
         {
             var (blocksBefore, imagesBefore) = (builder.BlockCount, builder.ImageCount);
             var nodes = builder.Build(blocks[index], index == 0);
-            built.Add(new Entry(blocks[index].Span.Start, blocks[index].Span.Length, nodes, builder.BlockCount - blocksBefore, builder.ImageCount - imagesBefore));
+            built.Add(new Entry(blocks[index].GetType(), blocks[index].Span.Start, blocks[index].Span.Length, nodes, builder.BlockCount - blocksBefore, builder.ImageCount - imagesBefore));
         }
 
         var prefixStarts = new int[prefix];
@@ -492,7 +489,8 @@ public class SkUiCoreMarkdown : SkUiCoreContentView
     private static bool SameSource(Entry entry, Block block, string text, string builtText)
     {
         var span = block.Span;
-        if (span.Length != entry.Length || block is FootnoteGroup || span.Start < 0 || span.Start + span.Length > text.Length)
+        // The same source can be another kind of block: --- is text right after a reference definition, and a rule after a blank line.
+        if (span.Length != entry.Length || block.GetType() != entry.Kind || block is FootnoteGroup || span.Start < 0 || span.Start + span.Length > text.Length)
             return false;
         return entry.Start >= 0 && entry.Start + entry.Length <= builtText.Length
             && text.AsSpan(span.Start, span.Length).SequenceEqual(builtText.AsSpan(entry.Start, entry.Length));

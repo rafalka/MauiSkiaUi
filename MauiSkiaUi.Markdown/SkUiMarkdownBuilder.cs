@@ -119,15 +119,18 @@ internal sealed class SkUiMarkdownBuilder
             throw new SkUiMarkdownLimitException("The document has more blocks than MaximumBlocks.");
     }
 
+    /// <summary>Whether a block is only in the source: it does not count as a block, and what comes after it can still be the first one.</summary>
+    internal static bool DrawsNothing(Block block) => block is LinkReferenceDefinitionGroup or LinkReferenceDefinition or BlankLineBlock;
+
     private void AddBlock(Block block, in BlockContext context, List<SkUiCoreNode> output, bool isFirst)
     {
+        if (DrawsNothing(block))
+            return;
         CountBlock();
         if (context.Depth > _style.MaximumBlockDepth)
             throw new SkUiMarkdownLimitException("Blocks nest deeper than MaximumBlockDepth.");
         switch (block)
         {
-            case LinkReferenceDefinitionGroup or LinkReferenceDefinition or BlankLineBlock:
-                break;
             case MathBlock math:
                 output.Add(BuildBlockMath(math, context));
                 break;
@@ -175,8 +178,14 @@ internal sealed class SkUiMarkdownBuilder
 
     private void AddChildren(ContainerBlock container, in BlockContext context, List<SkUiCoreNode> output)
     {
-        for (var index = 0; index < container.Count; index++)
-            AddBlock(container[index], context, output, index == 0);
+        var isFirst = true;
+        foreach (var block in container)
+        {
+            if (DrawsNothing(block))
+                continue;
+            AddBlock(block, context, output, isFirst);
+            isFirst = false;
+        }
     }
 
     /// <summary>A container's blocks as one node.</summary>
@@ -617,7 +626,15 @@ internal sealed class SkUiMarkdownBuilder
     private static SkUiCoreGridLength ContentColumn(in BlockContext context) => context.InTable ? SkUiCoreGridLength.Auto : SkUiCoreGridLength.Star;
 
     private static bool? TaskStateOf(ListItemBlock item) =>
-        item.Count > 0 && item[0] is ParagraphBlock { Inline.FirstChild: TaskList task } ? task.Checked : null;
+        FirstDrawn(item) is ParagraphBlock { Inline.FirstChild: TaskList task } ? task.Checked : null;
+
+    private static Block? FirstDrawn(ContainerBlock container)
+    {
+        foreach (var block in container)
+            if (!DrawsNothing(block))
+                return block;
+        return null;
+    }
 
     private SkUiCoreNode BuildMarker(string text, in BlockContext context, bool isOrdered)
     {
@@ -639,7 +656,7 @@ internal sealed class SkUiMarkdownBuilder
         box.SetWidth(_bodySize * 1.2);
         box.SetHeight(_bodySize * 1.2);
         box.SetInputTransparent(true);
-        if (item[0] is ParagraphBlock { Inline: { } inline })
+        if (FirstDrawn(item) is ParagraphBlock { Inline: { } inline })
             box.SetSemanticDescription(PlainText(inline, 0));
         return box;
     }

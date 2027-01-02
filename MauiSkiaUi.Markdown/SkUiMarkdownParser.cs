@@ -10,8 +10,8 @@ namespace MauiSkiaUi.Markdown;
 /// <summary>Markdown to syntax tree: one shared pipeline, and what decides where and whether a text is parsed.</summary>
 internal static class SkUiMarkdownParser
 {
-    // Parse time grows faster than a block's size when a block is full of delimiters that do not close (`[a](`, `*a **a`): 13 KB of
-    // them take 165 ms on a desktop and 156 KB take 9 s, and a parse cannot be stopped. So a block with more than this shows as plain text.
+    // Parse time grows faster than a block's size when a block is full of delimiters that do not close (`*a **a`, and `[a](` before Markdig 1.8): 13 KB of
+    // them take 140 ms on a desktop, 156 KB of `[a](` took 9 s, and a parse cannot be stopped. So a block with more than this shows as plain text.
     internal const int MaximumDelimitersPerBlock = 4_000;
 
     // Text with more delimiters than this in all parses off the UI thread, however short it is.
@@ -120,8 +120,9 @@ internal static class SkUiMarkdownParser
     }
 
     /// <summary>
-    /// The block pass itself takes time faster than the text's size for reference and footnote definitions and setext underlines: 100,000 definitions, 700 KB, take 12 s on a
-    /// desktop. Documents do not hold thousands of these, so counting lines keeps the pass from starting on such a text. Blocks are not known yet, so lines in code count too.
+    /// A guard for the block pass itself, which cannot be stopped either. Definitions and setext underlines were its slow spot: 100,000 definitions took 12 s on a desktop with
+    /// Markdig 1.6. Since 1.8 only many footnote definitions still take time faster than the text's size (64,000 take 0.6 s). Documents do not hold thousands of these, so
+    /// counting lines keeps the pass from starting on such a text. Blocks are not known yet, so lines in code count too.
     /// </summary>
     private static bool HasManySlowLines(string text)
     {
