@@ -438,7 +438,7 @@ internal sealed class SkUiDataGridHeader : SkUiDataGridRowBase
         cell.SetPadding(padding).SetText(column.HeaderTemplate is null ? column.Header ?? string.Empty : string.Empty);
     }
 
-    /// <summary>A header is read with the one over its columns, and with the sort. One that sorts is a button.</summary>
+    /// <summary>A header is read with the one over its columns, and with the sort. One that sorts, or whose taps the app takes, is a button.</summary>
     public override void Describe(SkUiSemanticsInfo info, SkUiDataGridColumn column)
     {
         info.Role = SkUiSemanticsRole.Text;
@@ -450,19 +450,16 @@ internal sealed class SkUiDataGridHeader : SkUiDataGridRowBase
             SkUiDataGridSortDirection.Descending => SkUiStrings.Current.SortedDescendingText,
             _ => null
         };
-        if (!Grid.IsSortable(column))
+        if (!Grid.TakesHeaderTaps(column))
             return;
         info.Role = SkUiSemanticsRole.Button;
         info.Actions |= SkUiSemanticsActions.Activate;
     }
 
-    public override bool Act(SkUiSemanticsActions action, SkUiDataGridColumn column)
-    {
-        if (action != SkUiSemanticsActions.Activate || !Grid.IsSortable(column))
-            return false;
-        Grid.SortBy(column);
-        return true;
-    }
+    public override bool Act(SkUiSemanticsActions action, SkUiDataGridColumn column) => action == SkUiSemanticsActions.Activate && Grid.TapHeader(column);
+
+    /// <summary>Someone listens to taps, or nobody does any more: screen readers are told.</summary>
+    internal void OnTapsChanged() => InvalidateSemantics();
 
     /// <summary>Measures what a column as wide as its content needs for its header and some items, without cells for them.</summary>
     public void MeasureContentWidth(SkUiDataGridColumn column, IEnumerable<object?> items)

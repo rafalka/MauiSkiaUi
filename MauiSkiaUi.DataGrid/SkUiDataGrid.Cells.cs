@@ -252,6 +252,9 @@ public partial class SkUiDataGrid
 
     private sealed partial class Parts
     {
+        /// <summary>Where the header begins, in the grid's coordinates.</summary>
+        public Point HeaderOrigin => new(Root.Frame.X + HeaderHost.Frame.X, Root.Frame.Y + HeaderHost.Frame.Y);
+
         /// <summary>Where the rows begin, in the grid's coordinates.</summary>
         public Point RowsOrigin => new(Root.Frame.X + Scroller.Frame.X, Root.Frame.Y + Scroller.Frame.Y);
 

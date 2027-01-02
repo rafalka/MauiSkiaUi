@@ -668,7 +668,7 @@ MAUI has no data grid; apps use a component library's. The package `SkiaUi.Maui.
 - Column resizing → `CanResizeColumns`.
 - Row selection → `SelectionMode`, `SelectedItem`, `SelectedItems` (items, never row indexes); an extended or Ctrl and Shift mode → `Multiple` with `IsExtendedSelectionEnabled`. Selected by code: the item, not its index.
 - A row, column or cell highlighted under the mouse → `HoverHighlight`, with its colors in `GridStyle`.
-- Cell tapped, double tapped, long pressed and right clicked → `CellTapped`, `CellDoubleTapped`, `CellLongPressed`, `CellSecondaryTapped`. Scrolling to a row, column or cell → `ScrollToAsync`; an item's row → `GetRowIndex`.
+- Cell tapped, double tapped, long pressed and right clicked → `CellTapped`, `CellDoubleTapped`, `CellLongPressed`, `CellSecondaryTapped`; a header tapped → `HeaderTapped`, which has the column. Scrolling to a row, column or cell → `ScrollToAsync`; an item's row → `GetRowIndex`.
 - Loading more → `LoadMoreMode`, `LoadMoreCommand`, `IsLoadMoreActive`. A text or view for no rows → `EmptyView`. Pulling to refresh → an [`SkUiRefreshView`](controls/SkUiRefreshView.md) around the grid.
 - Paging → an `ItemsSource` of one page with your own buttons, or loading more. With a server that sorts → `SortsItems="False"` and `SortChanged`.
 - Editing in cells, groups of rows, summaries, pinned rows, rows of different heights, columns frozen at the end or moved by dragging, a filter menu, cell selection, copying and export → not available: keep that grid native in `SkUiMauiContentView`, or outside the surface. A grid that only edits now and then can open a page or a [sheet](controls/SkUiSheet.md) from `CellTapped`.

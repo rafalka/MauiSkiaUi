@@ -138,7 +138,7 @@ Give the grid itself a name with `SemanticProperties.Description`.
 
 ## Cells
 
-`CellTapped`, `CellDoubleTapped`, `CellLongPressed` and `CellSecondaryTapped` (the right mouse button) give the cell (`RowIndex`, `Item`, `Column`) and the position in the grid; `CellTappedCommand` gets the cell. A button in a template keeps its own taps. `GetCellAt(point)` and `GetCellBounds(rowIndex, column)` help to place a menu or an editor.
+`CellTapped`, `CellDoubleTapped`, `CellLongPressed` and `CellSecondaryTapped` (the right mouse button) give the cell (`RowIndex`, `Item`, `Column`) and the position in the grid; `CellTappedCommand` gets the cell. `HeaderTapped` and `HeaderTappedCommand` tell of a tap on a column's header, after it has sorted. A button in a template keeps its own taps. `GetCellAt(point)` and `GetCellBounds(rowIndex, column)` help to place a menu or an editor.
 
 ```csharp
 grid.CellTapped += (_, args) => Open((Order)args.Cell.Item!);

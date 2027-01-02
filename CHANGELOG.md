@@ -18,7 +18,7 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 - **Data grid (preview):** a new package, `SkiaUi.Maui.DataGrid`, with [`SkUiDataGrid`](docs/controls/SkUiDataGrid.md): a row per item and a column per value, scrolled both ways, with a header and leading columns that stay. Only the rows and columns near the viewport have cells, so 10,000 rows of 60 columns are fine. The package's API can still change in 1.25.
   - **Columns** read their values by binding or function, with a format, and are as wide as you say, as their content or as the room allows. They can be dragged wider (`CanResizeColumns`), share a header over a group of them (`HeaderGroup`) and show drawn views in place of texts (`CellTemplate`, `HeaderTemplate`).
   - **Rows** are sorted by a tap on a header, by one column or several, and filtered by a function; your list keeps its order. `LoadMoreMode` loads more at the end, and an `EmptyView` shows while there are none.
-  - **Selection** of one or several rows by tap, or as in desktop apps with Ctrl, Shift and the keys (`IsExtendedSelectionEnabled`). Cells tell of taps, two taps, long presses and right clicks.
+  - **Selection** of one or several rows by tap, or as in desktop apps with Ctrl, Shift and the keys (`IsExtendedSelectionEnabled`). Cells tell of taps, two taps, long presses and right clicks, and headers of taps.
   - **Colors** of rows and cells come from the data (`RowStyle`, `CellStyle`), the rest from the color scheme or `GridStyle`.
   - **Under the mouse** the row, the column, the cell or several of them are highlighted (`HoverHighlight`, off by default).
   - **Keyboard and screen readers:** the arrows move from cell to cell, and a cell is read with its column's name.

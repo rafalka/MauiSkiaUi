@@ -103,12 +103,13 @@ grid.HoverHighlight = SkUiDataGridHighlight.Row | SkUiDataGridHighlight.Column; 
 
 The highlights are drawn over the rows, the cell's on top, then the column's. So a move of the mouse draws no row again, whatever the cells show, and the colors (`HoveredRowColor`, `HoveredColumnColor`, `HoveredCellColor`, see [Style](#style)) have to be translucent.
 
-## Cells
+## Cells and headers
 
 | `SkUiDataGrid` | Meaning |
 | --- | --- |
 | `CellTapped`, `CellTappedCommand` | A tap. The command gets the `SkUiDataGridCell` (`RowIndex`, `Item`, `Column`) |
 | `CellDoubleTapped`, `CellLongPressed`, `CellSecondaryTapped` | Two taps, a press and hold, and the right mouse button. The events also have the `Position` in the grid |
+| `HeaderTapped`, `HeaderTappedCommand` | A tap on a column's header, also of a column that does not sort. It comes after the sort, so set `SortMode="None"` or the column's `CanSort="False"` when a tap should do something else. The command gets the column, the event also the `Position`. Not for the header over a group |
 | `GetCellAt(point)`, `GetCellBounds(rowIndex, column)` | For a menu or an editor at a cell |
 | `ScrollToAsync(rowIndex, column, rowPosition, …)`, `ScrollToColumnAsync(column)` | Scrolls to a row, a cell or a column. In a grid as tall as its rows, the page scrolls |
 | `CurrentCell`, `CurrentCellChanged` | The cell the keyboard is on |
@@ -137,7 +138,7 @@ Headers are not reached by keys yet: offer another way to sort where that matter
 
 ## Screen readers
 
-A cell is read with the name of its column ("Total, 120.00") and as selected in a selected row. Each row is read from its first column to its last, frozen or not. A double tap does what a tap does. A header that sorts is a button and says how it sorts ([`SkUiStrings`](../design/Localization.md)). Name the grid with `SemanticProperties.Description`. Moving the current cell with the keys reads it too. A column with a `CellTemplate` and no `Value` or `Binding` is then read by its name only, so give it one.
+A cell is read with the name of its column ("Total, 120.00") and as selected in a selected row. Each row is read from its first column to its last, frozen or not. A double tap does what a tap does. A header that sorts, or whose taps you take, is a button; it says how it sorts ([`SkUiStrings`](../design/Localization.md)). Name the grid with `SemanticProperties.Description`. Moving the current cell with the keys reads it too. A column with a `CellTemplate` and no `Value` or `Binding` is then read by its name only, so give it one.
 
 ## Style
 

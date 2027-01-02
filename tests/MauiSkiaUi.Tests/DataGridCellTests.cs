@@ -623,4 +623,74 @@ public sealed class DataGridCellTests : IDisposable
         });
         Assert.Throws<InvalidOperationException>(views.EndUpdating); // no update is open any more
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AHeaderTellsThatItWasTappedAfterItSorted(bool rightToLeft)
+    {
+        var grid = Create(frozen: 1);
+        grid.FlowDirection = rightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+        grid.Columns[4].CanSort = false;
+        grid.Columns[5].HeaderGroup = "Group";
+        var log = new List<string>();
+        grid.Sorting += (_, args) => args.Cancel = args.Column.Header == "H0";
+        grid.HeaderTapped += (sender, args) =>
+        {
+            Assert.Same(grid, sender);
+            log.Add($"{args.Column.Header} {args.Column.SortDirection} at {args.Position.X:F0} {args.Position.Y:F0}");
+        };
+        grid.HeaderTappedCommand = new Command<SkUiDataGridColumn>(column => log.Add($"command {column.Header}"), static column => column.Header != "H4");
+        grid.CellTapped += (_, _) => log.Add("cell");
+        using var surface = Show(new SkUiContentView { Padding = new Thickness(0, 10, 0, 0), Content = grid }); // places are the grid's
+        ScrollTo(grid, 200, 0); // H0, H3, H4, H5
+        surface.Frame();
+        foreach (var x in new[] { 20, 120, 220, 320 })
+            Tap(surface.Root, new Point(rightToLeft ? Width - x : x, 10 + GroupHeight + 8));
+        Tap(surface.Root, new Point(rightToLeft ? Width - 320 : 320, 15)); // the group's header
+        string At(int x) => $"at {(rightToLeft ? Width - x : x)} {GroupHeight + 8}";
+        Assert.Equal([$"H0 None {At(20)}", "command H0", $"H3 Ascending {At(120)}", "command H3", $"H4 None {At(220)}", $"H5 Ascending {At(320)}", "command H5"], log);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void HeadersTakeTapsOnlyForSomeone(bool byCommand)
+    {
+        var grid = Create().SetSortMode(SkUiDataGridSortMode.None);
+        var (taps, around) = (0, 0);
+        var root = new SkUiContentView { Content = grid };
+        var tap = new SkUiTapGestureRecognizer();
+        tap.Tapped += (_, _) => around++;
+        root.Gestures.Add(tap);
+        using var surface = Show(root);
+        void Count(object? sender, SkUiDataGridHeaderEventArgs args) => taps++;
+        Tap(root, new Point(120, 20));
+        Assert.Equal((0, 1), (taps, around)); // for what is around the grid
+        if (byCommand)
+            grid.SetHeaderTappedCommand(new Command(() => taps++));
+        else
+            grid.HeaderTapped += Count;
+        Tap(root, new Point(120, 20));
+        Assert.Equal((1, 1, SkUiDataGridSortDirection.None), (taps, around, grid.Columns[1].SortDirection));
+        if (byCommand)
+            grid.HeaderTappedCommand = null;
+        else
+            grid.HeaderTapped -= Count;
+        Tap(root, new Point(120, 20));
+        Assert.Equal((1, 2), (taps, around));
+    }
+
+    [Fact]
+    public void AHeaderTellsOfItsTapAlsoWhenSortingRemovedTheColumn()
+    {
+        var grid = Create();
+        var column = grid.Columns[1];
+        var tapped = new List<SkUiDataGridColumn>();
+        grid.Sorting += (_, args) => grid.Columns.Remove(args.Column);
+        grid.HeaderTapped += (_, args) => tapped.Add(args.Column);
+        using var surface = Show(grid);
+        Tap(grid, new Point(120, 20));
+        Assert.Equal([column], tapped);
+    }
 }

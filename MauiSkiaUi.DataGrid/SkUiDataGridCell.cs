@@ -15,3 +15,13 @@ public sealed class SkUiDataGridCellEventArgs(SkUiDataGridCell cell, Point posit
     /// <summary>The place in the grid's coordinates, as <see cref="SkUiDataGrid.GetCellAt"/> takes it: for a menu, say.</summary>
     public Point Position { get; } = position;
 }
+
+/// <summary>What happened to the header of a column, and where.</summary>
+public sealed class SkUiDataGridHeaderEventArgs(SkUiDataGridColumn column, Point position) : EventArgs
+{
+    /// <summary>The column.</summary>
+    public SkUiDataGridColumn Column { get; } = column;
+
+    /// <summary>The place in the grid's coordinates: for a menu, say.</summary>
+    public Point Position { get; } = position;
+}

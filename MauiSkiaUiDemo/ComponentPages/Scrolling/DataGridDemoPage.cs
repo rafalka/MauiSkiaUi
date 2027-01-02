@@ -93,6 +93,11 @@ public sealed class DataGridDemoPage : ComponentDemoPage
             if (_grid.SelectionMode == SkUiSelectionMode.None) // else the selection is told
                 Say("Tapped", args);
         };
+        _grid.HeaderTapped += (_, args) =>
+        {
+            if (_grid.SortMode == SkUiDataGridSortMode.None) // else the sort is told
+                Feedback($"Tapped the header: {args.Column.Header}, at {args.Position.X:F0}, {args.Position.Y:F0}");
+        };
         _grid.CellLongPressed += (_, args) => Say("Held", args);
         _grid.CellSecondaryTapped += (_, args) => Say("Right-clicked", args);
     }

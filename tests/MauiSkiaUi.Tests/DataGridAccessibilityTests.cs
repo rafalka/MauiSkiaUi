@@ -130,4 +130,28 @@ public sealed class DataGridAccessibilityTests : IDisposable
         Assert.True(Read(grid).Single(static node => node.Label == "H1, r0").Source!.PerformSemanticsAction(SkUiSemanticsActions.Activate));
         Assert.Equal(("r0", "Selected"), (grid.SelectedItem, Read(grid).Single(static node => node.Label == "H1, r0").Value));
     }
+
+    [Fact]
+    public void AHeaderIsTapped()
+    {
+        var grid = Create().SetSortMode(SkUiDataGridSortMode.None);
+        grid.Columns[2].HeaderGroup = "Group";
+        var log = new List<string>();
+        using var surface = Show(grid);
+        var owner = new SkUiSemanticsOwner(grid);
+        SkUiSemanticsNode Header() => owner.Tree.Flatten().Single(static node => node.Label == "Group, H2");
+        Assert.Equal((SkUiSemanticsRole.Text, SkUiSemanticsActions.None), (Header().Role, Header().Actions));
+        grid.HeaderTapped += Log; // the reader is told, though nothing else changes
+        Assert.Equal((SkUiSemanticsRole.Button, SkUiSemanticsActions.Activate), (Header().Role, Header().Actions));
+        Assert.True(Header().Source!.PerformSemanticsAction(SkUiSemanticsActions.Activate));
+        Assert.Equal([$"H2 250 {grid.HeaderGroupHeight + HeaderHeight / 2}"], log);
+        grid.SortMode = SkUiDataGridSortMode.Single;
+        grid.Columns[2].CanSort = false;
+        surface.Frame();
+        Assert.Equal(SkUiSemanticsRole.Button, Header().Role);
+        grid.HeaderTapped -= Log;
+        Assert.Equal((SkUiSemanticsRole.Text, SkUiSemanticsActions.None), (Header().Role, Header().Actions));
+
+        void Log(object? sender, SkUiDataGridHeaderEventArgs args) => log.Add($"{args.Column.Header} {args.Position.X} {args.Position.Y}");
+    }
 }
