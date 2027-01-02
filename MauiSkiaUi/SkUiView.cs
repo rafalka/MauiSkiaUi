@@ -1305,6 +1305,23 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
 
     SkUiColorScheme? ISkUiRenderable.TreeScheme => _treeLook.GetScheme(this);
 
+    private int _appLookVersion = SkUiLook.AppVersion; // surface roots: the app-wide look changes the tree was made with or told of
+
+    /// <summary>The app's look, color scheme, text size or text options changed: this surface root's tree is measured and drawn again.</summary>
+    internal void AppLookChanged()
+    {
+        _appLookVersion = SkUiLook.AppVersion;
+        SkUiRenderInvalidation.MarkLookChanged(this);
+        ((IView)this).InvalidateMeasure();
+    }
+
+    /// <summary>This surface root connects: it takes the app-wide changes made while no surface showed it (a page navigated away from).</summary>
+    internal void CatchUpWithLook()
+    {
+        if (_appLookVersion != SkUiLook.AppVersion)
+            AppLookChanged();
+    }
+
     /// <summary>This surface root connects: trees in it that follow the theme take a change made while no surface showed them.</summary>
     internal void CatchUpWithTheme() => _treeLook.CatchUpWithTheme(this);
 
