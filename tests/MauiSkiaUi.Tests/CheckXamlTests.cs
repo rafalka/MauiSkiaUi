@@ -702,18 +702,24 @@ public class CheckXamlTests
         return Execute(new[] { Script("skiaui-migrate", "check_xaml.py"), "--root", project }.Concat(options).Append(project));
     }
 
-    private static (int ExitCode, string Output) Execute(IEnumerable<string> arguments, string pythonEncoding = "utf-8")
+    private static (int ExitCode, string Output) Execute(IEnumerable<string> arguments, string pythonEncoding = "utf-8", string? input = null)
     {
         var start = new ProcessStartInfo("python3")
         {
             RedirectStandardOutput = true,
             RedirectStandardError = true,
+            RedirectStandardInput = input is not null,
             StandardOutputEncoding = System.Text.Encoding.UTF8, // the default on Windows is the console's code page
         };
         start.Environment["PYTHONIOENCODING"] = pythonEncoding;
         foreach (var argument in arguments)
             start.ArgumentList.Add(argument);
         using var process = Process.Start(start)!;
+        if (input is not null)
+        {
+            using var stream = process.StandardInput.BaseStream;
+            stream.Write(System.Text.Encoding.UTF8.GetBytes(input));
+        }
         var output = process.StandardOutput.ReadToEnd();
         process.StandardError.ReadToEnd();
         process.WaitForExit();
@@ -825,6 +831,71 @@ public class CheckXamlTests
             Assert.Contains("| Vendor.DataGrid: VendorDataGrid | 1 | SkUiDataGrid (package SkiaUi.Maui.DataGrid", output);
             Assert.Contains("| Vendor.Pad: SignaturePad | 1 | — |", output);
             Assert.Contains("| SignaturePad ×1 | VendorDataGrid ×1 → SkUiDataGrid, or native |", output); // not a blocker any more
+        }
+        finally
+        {
+            project.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public void TheLookReportIsUtf8WhateverPythonsDefaultIs()
+    {
+        var logs = Directory.CreateTempSubdirectory("skiaui-look");
+        try
+        {
+            var log = Path.Combine(logs.FullName, "windows.log");
+            File.WriteAllText(log, """
+                [SkUiLookComparison] look=A platform=WinUI idiom=Desktop appStyles=True lookColors=True
+                [SkUiLookComparison] Button: native=10x10 skiaui=10x10 same
+                """);
+            // A code page without the table header's delta, as on Windows before Python 3.15.
+            var (exitCode, output) = Execute([Script("skiaui-look", "look_report.py"), log], pythonEncoding: "cp1252");
+            Assert.Equal(0, exitCode);
+            Assert.Contains("| Control | MAUI | SkiaUi | Δ width | Δ height | |", output);
+            Assert.Contains("| Button | 10 × 10 | 10 × 10 | +0.0 | +0.0 |  |", output);
+        }
+        finally
+        {
+            logs.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public void TheLookReportReadsPipedLogsAsUtf8()
+    {
+        // Read in the code page, the look's name is garbled, as on Windows before Python 3.15; the strict one set here even stops at "ā",
+        // whose second byte it does not define, also in a line of another app.
+        const string log = """
+            Another app: ā
+            [SkUiLookComparison] look=Mā platform=WinUI idiom=Desktop appStyles=True lookColors=True
+            [SkUiLookComparison] Button: native=10x10 skiaui=10x10 same
+            """;
+        var (exitCode, output) = Execute([Script("skiaui-look", "look_report.py"), "-"], pythonEncoding: "cp1252", input: log);
+        Assert.Equal(0, exitCode);
+        Assert.Contains("### Mā on WinUI (Desktop)", output);
+        Assert.Contains("1 of 1 rows match.", output);
+    }
+
+    [Fact]
+    public void ReportsErrorsInFilesWhoseNamesPythonsDefaultCannotEncode()
+    {
+        var project = Directory.CreateTempSubdirectory("skiaui-check-xaml");
+        try
+        {
+            var folder = project.CreateSubdirectory("Δ");
+            File.WriteAllText(Path.Combine(folder.FullName, "Page.xaml"), """
+                <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+                             xmlns:sk="clr-namespace:MauiSkiaUi;assembly=MauiSkiaUi">
+                  <sk:SkUiContentView>
+                    <Label />
+                  </sk:SkUiContentView>
+                </ContentPage>
+                """);
+            var (exitCode, output) = Execute(
+                [Script("skiaui-migrate", "check_xaml.py"), "--root", project.FullName, project.FullName], pythonEncoding: "cp1252");
+            Assert.Equal(1, exitCode);
+            Assert.Contains(Path.Combine("Δ", "Page.xaml") + ":4: error:", output);
         }
         finally
         {
