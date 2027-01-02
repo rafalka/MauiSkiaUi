@@ -543,4 +543,80 @@ public sealed class DataGridSortTests : IDisposable
         TapHeader(grid, 20);
         Assert.Equal("Ascending", label!.Text);
     }
+
+    private sealed record Key(object? Value);
+
+    /// <summary>Two of them are the same as doubles, and a third is between by its type: sorted through doubles, each comes before the next.</summary>
+    [Fact]
+    public void NumbersOfSeveralTypesHaveOneOrder()
+    {
+        object[] values = [9007199254740993L, 9007199254740992d, 9007199254740992L, 9007199254740994d];
+        string[] sorted = ["9007199254740992", "9007199254740992", "9007199254740993", "9007199254740994"];
+        foreach (var order in new[] { new[] { 0, 1, 2, 3 }, [0, 2, 1, 3], [1, 0, 2, 3], [1, 2, 0, 3], [2, 0, 1, 3], [2, 1, 0, 3], [3, 0, 1, 2], [0, 3, 1, 2] })
+        {
+            Key[] keys = [.. order.Select(index => new Key(values[index]))];
+            var column = new SkUiDataGridColumn().SetValue(static item => ((Key)item).Value);
+            var source = new ObservableCollection<Key>(keys);
+            var grid = new SkUiDataGrid { ItemsSource = source }.AddColumn(column).SetSortDescriptions(new SkUiDataGridSortDescription(column));
+            Assert.Equal(sorted, Texts(grid));
+            source.Clear();
+            foreach (var key in keys)
+                source.Add(key); // one by one into the others
+            Assert.Equal(sorted, Texts(grid));
+        }
+
+        static string[] Texts(SkUiDataGrid grid) => [.. Rows(grid).Select(static item => string.Format(System.Globalization.CultureInfo.InvariantCulture, "{0:F0}", ((Key)item!).Value))];
+    }
+
+    public static TheoryData<object, object, int> NumberPairs() => new()
+    {
+        { 5, 5d, 0 }, { 0.5, 0.5m, 0 }, { -1.5f, -1.5m, 0 }, { 0d, 0m, 0 }, { -0d, 0, 0 }, { 1e22, 10000000000000000000000m, 0 },
+        { 0.1, 0.1m, 1 }, // a double is not quite a tenth
+        { -0.5, -1, 1 }, { 1e300, decimal.MaxValue, 1 }, { -1e300, decimal.MinValue, -1 }, { double.Epsilon, 0m, 1 }, { -double.Epsilon, 0m, -1 },
+        { double.NaN, int.MinValue, -1 }, { double.NegativeInfinity, decimal.MinValue, -1 }, { double.PositiveInfinity, ulong.MaxValue, 1 },
+        { ulong.MaxValue, long.MaxValue, 1 }, { 1.5f, 1.25, 1 }, { double.NaN, float.NaN, 0 }, { (byte)3, 2.9999999999999999999999999999m, 1 }
+    };
+
+    [Theory]
+    [MemberData(nameof(NumberPairs), DisableDiscoveryEnumeration = true)]
+    public void NumbersCompareByTheirExactValues(object first, object second, int expected) =>
+        Assert.Equal((expected, -expected), (Math.Sign(SkUiDataGridKeys.Compare(first, second)), Math.Sign(SkUiDataGridKeys.Compare(second, first))));
+
+    [Fact]
+    public void AnItemIsFoundInItsOwnRowAmongEqualOnes()
+    {
+        Key[] items = [new("a"), new("b"), new("b"), new("c")];
+        var grid = new SkUiDataGrid { ItemsSource = items }.AddColumn(new SkUiDataGridColumn().SetValue(static item => ((Key)item).Value));
+        Assert.Equal(1, grid.GetRowIndex(items[1]));
+        grid.Filter = item => !ReferenceEquals(item, items[1]);
+        Assert.Equal(1, grid.GetRowIndex(items[2])); // the first equal one is hidden
+        Assert.Equal(1, grid.GetRowIndex(new Key("b")));
+        grid.Filter = static _ => true;
+        Assert.Equal((1, 2), (grid.GetRowIndex(items[1]), grid.GetRowIndex(items[2])));
+        Assert.Equal(-1, grid.GetRowIndex(new Key("d")));
+    }
+
+    [Fact]
+    public void ColumnsOfAnotherGridDoNotSort()
+    {
+        var (grid, other) = (CreateGrid(new List<Order>()), CreateGrid(new List<Order>()));
+        grid.SetSortDescriptions(new SkUiDataGridSortDescription(grid.Columns[0]));
+        Assert.Throws<ArgumentException>(() => grid.SortDescriptions = [new SkUiDataGridSortDescription(grid.Columns[1]), new SkUiDataGridSortDescription(other.Columns[2])]);
+        Assert.Same(grid.Columns[0], Assert.Single(grid.SortDescriptions).Column);
+        Assert.Equal([SkUiDataGridSortDirection.Ascending, SkUiDataGridSortDirection.None], grid.Columns.Take(2).Select(static column => column.SortDirection));
+        Assert.Equal(SkUiDataGridSortDirection.None, other.Columns[2].SortDirection);
+    }
+
+    [Fact]
+    public void AColumnThatTheSortingHandlerRemovesDoesNotSort()
+    {
+        var grid = CreateGrid(new List<Order>());
+        using var surface = Show(grid);
+        var column = grid.Columns[0];
+        grid.Sorting += (_, args) => grid.Columns.Remove(args.Column);
+        TapHeader(grid, 20);
+        Assert.DoesNotContain(column, grid.Columns);
+        Assert.Empty(grid.SortDescriptions);
+        Assert.Equal(SkUiDataGridSortDirection.None, column.SortDirection);
+    }
 }

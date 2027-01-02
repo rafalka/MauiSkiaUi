@@ -38,6 +38,8 @@ DRAWN = {
 TOOLKIT_DRAWN = {"Expander", "AvatarView", "DockLayout", "UniformItemsLayout"}
 NATIVE_ISLAND = {"WebView", "HybridWebView", "BlazorWebView", "Map"}
 NOT_YET = {"ListView", "TableView"}
+# Third-party controls that a drawn control can replace, by what their names contain; whether it does everything the page needs is to check.
+THIRD_PARTY_DRAWN = {"DataGrid": "SkUiDataGrid (package SkiaUi.Maui.DataGrid, SkiaUi 1.24, preview) when it is there to read, sort, filter and select"}
 PAGES = {"ContentPage", "TabbedPage", "FlyoutPage", "NavigationPage", "Shell"}
 GESTURES = {"TapGestureRecognizer", "SwipeGestureRecognizer", "PanGestureRecognizer", "PinchGestureRecognizer",
             "PointerGestureRecognizer", "LongPressGestureRecognizer", "DragGestureRecognizer", "DropGestureRecognizer"}
@@ -170,7 +172,7 @@ class FileInfo:
     @property
     def blockers(self):
         items = [f"{name} ×{count}" for name, count in self.not_yet.most_common()]
-        items += [f"{name} ×{count}" for name, count in self.third_party.most_common()]
+        items += [f"{name} ×{count}" for name, count in self.third_party.most_common() if drawn_replacement(name) is None]
         return items
 
     @property
@@ -180,9 +182,14 @@ class FileInfo:
             items.append(f"TouchBehavior ×{self.touch_behaviors}")
         if self.effects:
             items.append(f"effects ×{self.effects}")
+        items += [f"{name} ×{count} → {drawn_replacement(name).split(' ')[0]}, or native" for name, count in self.third_party.most_common() if drawn_replacement(name)]
         if self.native_islands:
             items.append("native islands: " + ", ".join(f"{name} ×{count}" for name, count in self.native_islands.most_common()))
         return items
+
+
+def drawn_replacement(name):
+    return next((drawn for part, drawn in THIRD_PARTY_DRAWN.items() if part in name), None)
 
 
 NON_VIEW_SUFFIXES = ("Behavior", "Behaviour", "Converter", "Effect", "Selector", "Extension", "Transformation", "Trigger", "Action", "Validator")
@@ -409,10 +416,10 @@ def main():
 
     if third_party:
         out.append("## Third-party controls in XAML\n")
-        out.append("They stay native: host them in SkUiMauiContentView or keep them outside drawn regions.\n")
-        out.append("| Control | Count |\n| --- | ---: |")
+        out.append("Without a drawn replacement they stay native: host them in SkUiMauiContentView or keep them outside drawn regions.\n")
+        out.append("| Control | Count | Drawn replacement |\n| --- | ---: | --- |")
         for name, count in third_party.most_common(args.top):
-            out.append(f"| {name} | {count} |")
+            out.append(f"| {name} | {count} | {drawn_replacement(name.rsplit(': ', 1)[-1]) or '—'} |")
         out.append("")
 
     if custom_usage:

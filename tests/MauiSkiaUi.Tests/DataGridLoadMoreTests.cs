@@ -542,4 +542,35 @@ public sealed class DataGridLoadMoreTests : IDisposable
         var converter = TypeDescriptor.GetProperties(typeof(SkUiDataGrid))[nameof(SkUiDataGrid.EmptyView)]!.Converter;
         Assert.Equal("None", Assert.IsType<SkUiLabel>(converter.ConvertFrom("None")).Text);
     }
+
+    [Theory]
+    [InlineData(SkUiLoadMoreMode.Manual)]
+    [InlineData(SkUiLoadMoreMode.AutoOnUserScroll)]
+    [InlineData(SkUiLoadMoreMode.None)]
+    public void AnotherModeTakesBackWhatAutoWasAboutToLoad(SkUiLoadMoreMode mode)
+    {
+        var loads = 0;
+        var grid = Create(Items(2)).SetLoadMoreMode(SkUiLoadMoreMode.Auto);
+        grid.LoadingMore += (_, _) => loads++;
+        grid.LoadMoreMode = mode;
+        using var surface = Show(grid);
+        surface.Frame();
+        Assert.Equal(0, loads);
+    }
+
+    private sealed class LateSelector(DataTemplate template) : DataTemplateSelector
+    {
+        protected override DataTemplate OnSelectTemplate(object item, BindableObject container) => item is null ? null! : template;
+    }
+
+    [Fact]
+    public void ASelectorCanChooseTheEmptyViewOnceTheContextIsThere()
+    {
+        var grid = Create(Items(0)).SetEmptyViewTemplate(new LateSelector(new DataTemplate(static () => new SkUiLabel { Text = "Empty", FontFamily = SkUiTestHelpers.BundledFontFamily })));
+        using var surface = Show(new SkUiContentView { Content = grid });
+        Assert.Null(PlaceOf(grid, "Empty"));
+        grid.BindingContext = new Model();
+        surface.Frame();
+        Assert.NotNull(PlaceOf(grid, "Empty"));
+    }
 }

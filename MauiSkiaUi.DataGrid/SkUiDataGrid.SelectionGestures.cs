@@ -62,8 +62,18 @@ public partial class SkUiDataGrid
         if (pointer.Device != SkUiPointerDevice.Touch && !IsFocused)
             Focus(); // the keys go on from a click, as in desktop apps
         if (!isWaiting)
-            SelectRow(cell.RowIndex, gesture);
+            SelectCell(cell, gesture);
     }
+
+    /// <summary>Selects the row of a cell after the app's handlers ran, which can change the rows: wherever its item is now. Without a row there is nothing to select.</summary>
+    private void SelectCell(in SkUiDataGridCell cell, SelectionGesture gesture)
+    {
+        if (RowNow(cell.RowIndex, cell.Item) is >= 0 and var row)
+            SelectRow(row, gesture);
+    }
+
+    /// <summary>The row of an item that had <paramref name="row"/>: still that one, also among equal items, else where the item is now, or -1.</summary>
+    private int RowNow(int row, object? item) => row < RowCount && Equals(Body.Rows.ItemAt(row), item) ? row : GetRowIndex(item);
 
     /// <summary>
     /// The click a tap comes from, by its place: two far from each other can wait at once. What the click did can have scrolled the rows;
@@ -82,8 +92,8 @@ public partial class SkUiDataGrid
     {
         if (TakeClick(args.Position) is not { } click)
             return;
-        if (click.IsWaiting && GetRowIndex(click.Cell.Item) is >= 0 and var row)
-            SelectRow(row, click.Gesture);
+        if (click.IsWaiting)
+            SelectCell(click.Cell, click.Gesture);
         if (click.Gesture is SelectionGesture.Tap or SelectionGesture.Only)
             RaiseCellTapped(new SkUiDataGridCellEventArgs(click.Cell, PositionInGrid(args.Position)));
     }
@@ -112,7 +122,7 @@ public partial class SkUiDataGrid
         var cell = new SkUiDataGridCell(row, Body.Rows.ItemAt(row), column); // as it is before the selection's handlers
         var position = CenterOf(cell);
         SetCurrent(row, column);
-        SelectRow(row, SelectionGesture.Tap);
+        SelectCell(cell, SelectionGesture.Tap);
         RaiseCellTapped(new SkUiDataGridCellEventArgs(cell, position));
         return true;
     }
@@ -162,12 +172,12 @@ public partial class SkUiDataGrid
     {
         if (!Anchor.IsSet)
             SetAnchor(row);
-        var range = RowsBetween(Anchor.Row, row);
+        var (range, pastAnchor) = (RowsBetween(Anchor.Row, row), RowsPastAnchor(row)); // before the handlers, which can change the rows
         if (adds)
             range.InsertRange(0, _selection.Except(range).ToArray());
         ChangeSelection(range);
         // Shift with an arrow goes on from here: with what is selected beside the rows past the anchor.
-        (_rangeBase, _rangeResult) = (Toggled(_selection, RowsPastAnchor(row)), _selection);
+        (_rangeBase, _rangeResult) = (Toggled(_selection, pastAnchor), _selection);
     }
 
     /// <summary>A range of the keys: what was selected when it started, with the rows past the anchor up to this one toggled.</summary>

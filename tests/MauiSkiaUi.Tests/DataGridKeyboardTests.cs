@@ -1,3 +1,4 @@
+using MauiSkiaUi.Core;
 using System.Collections.ObjectModel;
 using MauiSkiaUi.DataGrid;
 using Xunit;
@@ -465,5 +466,67 @@ public sealed class DataGridKeyboardTests : IDisposable
         surface.Frame();
         Assert.Equal((true, scrolled), (grid.IsFocused, page.ScrollY));
         Assert.NotNull(grid.SelectedItem);
+    }
+
+    [Fact]
+    public void AKeyThatACellsViewLeavesAtAnEndDoesNotTakeTheFocusFromIt()
+    {
+        var grid = Create(columns: 3);
+        grid.Columns[2].CellTemplate = new DataTemplate(static () => new SkUiButton { Text = "x" });
+        using var surface = Show(grid);
+        Press(grid, SkUiKey.None);
+        var button = ((SkUiDataGridRowView)grid.Rows.GetRealizedView(0)!).ScrollingViews!.ViewOf(2)!;
+        Assert.True(button.Focus());
+        foreach (var key in new[] { SkUiKey.Up, SkUiKey.Right, SkUiKey.Home })
+        {
+            var args = new SkUiKeyEventArgs(key, SkUiKeyModifiers.None, isRepeat: false, '\0');
+            Assert.False(grid.UseKeyFromCell(0, grid.Columns[2], args)); // for what is around the grid
+            Assert.Equal(("none", false, true), (Current(grid), grid.IsFocused, button.IsFocused));
+        }
+        Assert.True(Press(grid, SkUiKey.Left));
+        Assert.Equal(("0 r0 H1", true), (Current(grid), grid.IsFocused));
+    }
+
+    [Fact]
+    public void ACoreTextFieldInACellKeepsItsKeys()
+    {
+        var grid = Create(columns: 3);
+        grid.Columns[2].CellTemplate = new DataTemplate(static () => new SkUiCoreHost().SetContent(new SkUiCoreEntry().SetText("ab")));
+        using var surface = Show(grid);
+        Press(grid, SkUiKey.None);
+        var host = (SkUiCoreHost)((SkUiDataGridRowView)grid.Rows.GetRealizedView(1)!).ScrollingViews!.ViewOf(2)!;
+        var entry = (SkUiCoreEntry)host.Content!;
+        Assert.True(entry.Focus());
+        Press(grid, SkUiKey.Down);
+        Assert.Equal(("none", false), (Current(grid), grid.IsFocused));
+    }
+
+    private sealed record Named(string Name);
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheCurrentCellHasTheItemThatIsThereNow(bool replacesSource)
+    {
+        var items = new List<Named> { new("a"), new("b") };
+        var grid = Create();
+        grid.ItemsSource = items;
+        using var surface = Show(grid);
+        Press(grid, SkUiKey.None);
+        Assert.True(grid.Focus());
+        Press(grid, SkUiKey.Down);
+        Press(grid, SkUiKey.Down);
+        Assert.Same(items[1], grid.CurrentCell!.Value.Item);
+        if (replacesSource)
+        {
+            grid.ItemsSource = items = [new("a"), new("b")]; // equal, but others
+        }
+        else
+        {
+            items[1] = new Named("b");
+            grid.Refresh();
+        }
+        Assert.Equal(1, grid.CurrentCell!.Value.RowIndex);
+        Assert.Same(items[1], grid.CurrentCell!.Value.Item);
     }
 }

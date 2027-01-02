@@ -522,4 +522,105 @@ public sealed class DataGridCellTests : IDisposable
         grid.HeaderGroupHeight = double.NaN; // ignored with a warning
         Assert.Equal(GroupHeight, grid.HeaderGroupHeight);
     }
+
+    [Fact]
+    public async Task WhatWaitsForAScrollDoesNotRunInsideTheNextOne()
+    {
+        var grid = Create();
+        var thread = Environment.CurrentManagedThreadId;
+        var first = grid.ScrollToAsync(5);
+        var (isInNext, ranInNext) = (false, false);
+        var after = first.ContinueWith(_ => ranInNext = Volatile.Read(ref isInNext) && Environment.CurrentManagedThreadId == thread, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+        Volatile.Write(ref isInNext, true);
+        var second = grid.ScrollToAsync(9);
+        Volatile.Write(ref isInNext, false);
+        Assert.True(first.IsCanceled);
+        using (Show(grid))
+            Assert.True(SpinWait.SpinUntil(() => second.IsCompleted, TimeSpan.FromSeconds(10)));
+        await after;
+        Assert.False(ranInNext); // it could scroll too, and the two would mix
+    }
+
+    private sealed class Plain
+    {
+        public string Name { get; set; } = "";
+    }
+
+    private static (SkUiDataGrid Grid, List<SkUiLabel> Views) CreateTemplated(System.Collections.IEnumerable items)
+    {
+        var views = new List<SkUiLabel>();
+        var grid = Create(columns: 10, frozen: 1);
+        foreach (var column in grid.Columns)
+            column.SetValue(static item => ((Plain)item).Name).SetCellTemplate(new DataTemplate(() =>
+            {
+                var label = new SkUiLabel();
+                label.SetBinding(SkUiLabel.TextProperty, nameof(Plain.Name));
+                views.Add(label);
+                return label;
+            }));
+        grid.ItemsSource = items;
+        return (grid, views);
+    }
+
+    private static string? TextAt(SkUiDataGrid grid, int row) => ((SkUiLabel)((SkUiDataGridRowView)grid.Rows.GetRealizedView(row)!).FrozenViews!.ViewOf(0)!).Text;
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RefreshReadsTheItemsOfTemplatesAgain(bool sorts)
+    {
+        var items = new List<Plain> { new() { Name = "a" }, new() { Name = "b" } };
+        var (grid, _) = CreateTemplated(items);
+        if (sorts)
+            grid.SetSortDescriptions(new SkUiDataGridSortDescription(grid.Columns[1]));
+        using var surface = Show(grid);
+        items[0].Name = "x"; // an item without events
+        Assert.Equal("a", TextAt(grid, 0));
+        grid.Refresh();
+        surface.Frame();
+        Assert.Equal(sorts ? ("b", "x") : ("x", "b"), (TextAt(grid, 0), TextAt(grid, 1)));
+    }
+
+    [Fact]
+    public void ViewsOfTemplatesLetGoOfItemsThatAreGone()
+    {
+        var items = new ObservableCollection<Plain>(Enumerable.Range(0, 100).Select(static index => new Plain { Name = $"r{index}" }));
+        var (grid, views) = CreateTemplated(items);
+        using var surface = Show(grid);
+        foreach (var (x, y) in new[] { (0d, 1200d), (500, 1200), (0, 0), (500, 0) }) // views wait for a row, and in a row for a column
+        {
+            ScrollTo(grid, x, y);
+            surface.Frame();
+        }
+        var gone = items.Take(40).ToHashSet<object>();
+        for (var count = gone.Count; count > 0; count--)
+            items.RemoveAt(0);
+        Assert.DoesNotContain(views, view => view.BindingContext is { } item && gone.Contains(item));
+        surface.Frame();
+        Assert.Equal("r40", TextAt(grid, 0));
+        items.Clear();
+        Assert.All(views, static view => Assert.Null(view.BindingContext));
+        grid.ItemsSource = new List<Plain> { new() { Name = "new" } };
+        surface.Frame();
+        Assert.Equal("new", TextAt(grid, 0));
+        grid.ItemsSource = null;
+        Assert.All(views, static view => Assert.Null(view.BindingContext));
+    }
+
+    [Fact]
+    public void AFailingTemplateLeavesTheRowUsable()
+    {
+        var grid = Create(columns: 3);
+        var fails = false;
+        grid.Columns[1].CellTemplate = new DataTemplate(static () => new SkUiLabel { Text = "l" });
+        using var surface = Show(grid);
+        var views = ((SkUiDataGridRowView)grid.Rows.GetRealizedView(0)!).ScrollingViews!;
+        fails = true;
+        Assert.ThrowsAny<Exception>(() =>
+        {
+            grid.Columns[2].CellTemplate = new DataTemplate(() => fails ? throw new NotSupportedException() : new SkUiLabel());
+            surface.Frame();
+        });
+        Assert.Throws<InvalidOperationException>(views.EndUpdating); // no update is open any more
+    }
 }

@@ -142,7 +142,7 @@ public partial class SkUiDataGrid
         _scrollRequest = null;
         if (!_columnsChanged && !_widthsChanged && Body.IsLaidOut)
             return Body.Scroll(request);
-        _scrollRequest = request with { Waiting = new TaskCompletionSource() };
+        _scrollRequest = request with { Waiting = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously) }; // what waits for it can scroll again
         ((IView)Body.Root).InvalidateMeasure();
         return _scrollRequest.Waiting!.Task;
     }

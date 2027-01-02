@@ -340,4 +340,101 @@ public sealed class DataGridSelectionTests : IDisposable
         grid.ClearSelection();
         Assert.Empty(grid.SelectedItems);
     }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void ATapSelectsItsItemWhenTheCurrentCellsHandlerChangesTheRows(bool byScreenReader, bool clears)
+    {
+        var grid = Create(SkUiSelectionMode.Single, rows: 8);
+        var items = (ObservableCollection<string>)grid.ItemsSource!;
+        grid.CellTapped += (_, args) => _log.Add($"tapped {args.Cell.Item}");
+        using var surface = Show(grid);
+        grid.CurrentCellChanged += (_, _) =>
+        {
+            if (clears)
+                items.Clear();
+            else if (items.Count == 8)
+                items.RemoveAt(0);
+        };
+        if (byScreenReader)
+            Assert.True(grid.TapCell(7, grid.Columns[0]));
+        else
+            Tap(grid, 7);
+        Assert.Equal(clears ? ["tapped r7"] : ["- > r7", "tapped r7"], _log);
+        Assert.Equal(clears ? "-" : "r7", Drawn(grid));
+    }
+
+    [Theory]
+    [InlineData(SkUiKey.Down, false, "r2 r3")]
+    [InlineData(SkUiKey.Down, true, "r2")]
+    [InlineData(SkUiKey.Insert, false, "-")]
+    [InlineData(SkUiKey.Insert, true, "-")]
+    public void AKeySelectsItsItemWhenTheCurrentCellsHandlerChangesTheRows(SkUiKey key, bool removesNext, string selected)
+    {
+        var grid = Create(SkUiSelectionMode.Multiple, rows: 4, extended: true);
+        var items = (ObservableCollection<string>)grid.ItemsSource!;
+        using var surface = Show(grid);
+        Click(grid, 2);
+        grid.CurrentCellChanged += (_, _) =>
+        {
+            if (items.Count == 4)
+                items.Remove(removesNext ? "r3" : "r0");
+        };
+        grid.FocusManager.KeyDown(key, key == SkUiKey.Down ? SkUiKeyModifiers.Shift : SkUiKeyModifiers.None);
+        Assert.Equal(selected, List(grid.SelectedItems));
+    }
+
+    [Theory]
+    [InlineData(SkUiKey.Insert)]
+    [InlineData(SkUiKey.Down)]
+    public void AKeyEndsWellWhenTheCurrentCellsHandlerRemovesAllRows(SkUiKey key)
+    {
+        var grid = Create(SkUiSelectionMode.Multiple, rows: 4, extended: true);
+        using var surface = Show(grid);
+        Click(grid, 1);
+        grid.CurrentCellChanged += (_, _) => ((ObservableCollection<string>)grid.ItemsSource!).Clear();
+        grid.FocusManager.KeyDown(key, SkUiKeyModifiers.Shift);
+        Assert.Equal((0, null), (grid.RowCount, grid.CurrentCell));
+        Assert.Empty(grid.SelectedItems);
+    }
+
+    [Fact]
+    public void ARangeIsSelectedOnceWhenItsHandlerChangesTheRows()
+    {
+        var grid = Create(SkUiSelectionMode.Multiple, rows: 8, extended: true);
+        using var surface = Show(grid);
+        Click(grid, 1);
+        grid.SelectionChanged += (_, args) =>
+        {
+            if (args.CurrentSelection.Count == 4)
+                grid.Filter = static item => (string)item is "r0" or "r6";
+        };
+        Click(grid, 4, SkUiKeyModifiers.Shift);
+        Assert.Equal(("r1 r2 r3 r4", 2), (List(grid.SelectedItems), grid.RowCount));
+        grid.SetFilter(null);
+        surface.Frame();
+        Click(grid, 6);
+        Click(grid, 7, SkUiKeyModifiers.Shift);
+        Assert.Equal("r6 r7", List(grid.SelectedItems));
+    }
+
+    [Fact]
+    public void AReadOnlyListOfSelectedItemsIsRejected()
+    {
+        var grid = Create(SkUiSelectionMode.Multiple);
+        var items = grid.SelectedItems;
+        foreach (var list in new IList<object>[] { new object[] { "r1" }, new ReadOnlyCollection<object>(["r1"]) })
+        {
+            Assert.Throws<ArgumentException>(() => grid.SetSelectedItems(list));
+            grid.SelectedItems = list;
+            Assert.Same(items, grid.SelectedItems);
+        }
+        grid.SetSelectedItems(new List<object> { "r1" });
+        using var surface = Show(grid);
+        Tap(grid, 2);
+        Assert.Equal("r1 r2", List(grid.SelectedItems));
+    }
 }

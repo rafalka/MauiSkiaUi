@@ -16,6 +16,7 @@ public partial class SkUiDataGrid
         {
             ((SkUiDataGrid)view).Body.Rows.LoadMoreMode = (SkUiLoadMoreMode)value;
             ((SkUiDataGrid)view).Body.Content.LoadMore?.Update();
+            ((SkUiDataGrid)view)._checksEnd = false; // the mode before asked for it
             ((SkUiDataGrid)view).CheckEnd();
         });
 

@@ -49,7 +49,20 @@ internal sealed class SkUiDataGridRows(SkUiDataGrid grid, SkUiDataGridLayout lay
         ForgetLoadMoreUserScroll();
         (_listener ??= new CollectionListener(this)).Listen(source as INotifyCollectionChanged);
         Reset();
+        ForgetItems();
         grid.OnItemsChanged(removed: null, isReset: true);
+    }
+
+    /// <summary>
+    /// Items may have left the source: the views of templates that wait to show another one let go of theirs. Otherwise they keep it until
+    /// then, as in every list of SkiaUi.Maui: a fling would bind them twice.
+    /// </summary>
+    private void ForgetItems()
+    {
+        foreach (var view in RecycledViews)
+            ((SkUiDataGridRowView)view).ForgetItems();
+        foreach (var row in _bound)
+            row.View?.ForgetItems(keepsCells: true);
     }
 
     /// <summary>Gives the rows the cells of the columns that are near the viewport now.</summary>
@@ -98,8 +111,13 @@ internal sealed class SkUiDataGridRows(SkUiDataGrid grid, SkUiDataGridLayout lay
         if (!_isOwnList)
             Items.SetSource(Copy(_source)); // it has no changes to follow
         else if (!Items.Refresh())
+        {
+            // A list without changes can have another item there.
             foreach (var row in _bound)
-                row.Bind(Items[row.Index], row.Index); // a list without changes can have another item there
+                row.Bind(Items[row.Index], row.Index);
+            ResetPlaces();
+        }
+        ForgetItems();
         grid.OnItemsChanged(removed: null, isReset: true);
     }
 
@@ -117,12 +135,19 @@ internal sealed class SkUiDataGridRows(SkUiDataGrid grid, SkUiDataGridLayout lay
             Items.Apply(change);
         else
             Reset(); // a copy: read again
+        if (change.Action is not (NotifyCollectionChangedAction.Add or NotifyCollectionChangedAction.Move) || !_isOwnList)
+            ForgetItems();
         grid.OnItemsChanged(change.OldItems, isReset: !_isOwnList || change.Action == NotifyCollectionChangedAction.Reset);
     }
 
     void ISkUiDataGridItemsHost.OnRowsReset()
     {
         ResetItems(Items.Count);
+        ResetPlaces();
+    }
+
+    private void ResetPlaces()
+    {
         foreach (var place in grid.Places)
             place.OnReset(Items.Count);
     }

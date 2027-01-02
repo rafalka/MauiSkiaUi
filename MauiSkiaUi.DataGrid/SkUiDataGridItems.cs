@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Specialized;
+using System.Numerics;
 using System.Runtime.InteropServices;
 
 namespace MauiSkiaUi.DataGrid;
@@ -46,8 +47,24 @@ internal sealed class SkUiDataGridItems(ISkUiDataGridItemsHost host)
 
     public object? this[int row] => _rows is null ? _source[row] : _rows[row].Index is >= 0 and var index ? _source[index] : null;
 
-    /// <summary>The row that shows an item, or -1.</summary>
-    public int IndexOf(object? item) => _source.IndexOf(item) is >= 0 and var index ? _rows is null ? index : RowOf(index) : -1;
+    /// <summary>The row that shows an item, or -1. Of equal items, where the filter can hide one of them, the row of this very one, else the first.</summary>
+    public int IndexOf(object? item)
+    {
+        if (_rows is null)
+            return _source.IndexOf(item);
+        var equal = -1;
+        for (var row = 0; row < _rows.Count; row++)
+        {
+            if (_rows[row].Index < 0)
+                continue;
+            var other = _source[_rows[row].Index];
+            if (ReferenceEquals(other, item))
+                return row;
+            if (equal < 0 && Equals(other, item))
+                equal = row;
+        }
+        return equal;
+    }
 
     /// <summary>The app's items, those without a row included.</summary>
     public IEnumerable Source => _source;
@@ -309,7 +326,7 @@ internal static class SkUiDataGridKeys
             return first is IComparable comparable ? comparable.CompareTo(second) : CompareTexts(first, second);
         return (IsNumber(first), IsNumber(second)) switch
         {
-            (true, true) => Convert.ToDouble(first).CompareTo(Convert.ToDouble(second)),
+            (true, true) => CompareNumbers(first, second),
             (true, false) => -1,
             (false, true) => 1,
             // Of two types: one after the other, as there is no order that holds among them all.
@@ -318,6 +335,34 @@ internal static class SkUiDataGridKeys
     }
 
     private static int CompareTexts(object first, object second) => string.Compare(first.ToString(), second.ToString(), StringComparison.CurrentCulture);
+
+    /// <summary>
+    /// Numbers of two types by their exact values: where a conversion rounds, such as a large <c>long</c> to a <c>double</c>, three keys
+    /// could each come before the next one. As everywhere in .NET, not a number comes first.
+    /// </summary>
+    private static int CompareNumbers(object first, object second) => (first is double or float, second is double or float) switch
+    {
+        (true, true) => Convert.ToDouble(first).CompareTo(Convert.ToDouble(second)),
+        (true, false) => CompareNumbers(Convert.ToDouble(first), Convert.ToDecimal(second)),
+        (false, true) => -CompareNumbers(Convert.ToDouble(second), Convert.ToDecimal(first)),
+        _ => Convert.ToDecimal(first).CompareTo(Convert.ToDecimal(second))
+    };
+
+    private static int CompareNumbers(double first, decimal second)
+    {
+        if (!double.IsFinite(first))
+            return double.IsPositiveInfinity(first) ? 1 : -1;
+        // first = mantissa * 2^exponent, second = digits / 10^scale: compared after multiplying both by what they are divided by.
+        const int mantissaBits = 52;
+        var bits = BitConverter.DoubleToInt64Bits(first);
+        var exponent = (int)(bits >> mantissaBits) & 0x7FF;
+        var mantissa = new BigInteger(bits & ((1L << mantissaBits) - 1) | (exponent == 0 ? 0 : 1L << mantissaBits)) * Math.Sign(first);
+        exponent = Math.Max(exponent, 1) - 1023 - mantissaBits;
+        var parts = decimal.GetBits(second);
+        var digits = new BigInteger(new decimal(parts[0], parts[1], parts[2], second < 0, 0));
+        mantissa *= BigInteger.Pow(10, second.Scale);
+        return exponent < 0 ? mantissa.CompareTo(digits << -exponent) : (mantissa << exponent).CompareTo(digits);
+    }
 
     private static bool IsNumber(object key) => Convert.GetTypeCode(key) is >= TypeCode.SByte and <= TypeCode.Decimal;
 }

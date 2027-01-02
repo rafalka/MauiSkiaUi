@@ -70,7 +70,7 @@ public partial class SkUiDataGrid
     /// <summary>The binding context changed: a selector may choose another template for it.</summary>
     private void ReselectEmptyView()
     {
-        if (_createdEmptyView is null || EmptyViewTemplate is not DataTemplateSelector selector || ReferenceEquals(Select(selector), _usedEmptyTemplate))
+        if (EmptyViewTemplate is not DataTemplateSelector selector || (_createdEmptyView is not null && ReferenceEquals(Select(selector), _usedEmptyTemplate)))
             return;
         _createdEmptyView = null;
         UpdateEmptyView();

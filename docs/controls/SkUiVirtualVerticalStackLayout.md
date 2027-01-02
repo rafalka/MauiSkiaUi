@@ -205,6 +205,7 @@ The subclass answers per item index, and reports the items:
 | `CreateLoadMoreView()` | virtual (`null`) | The view of the load-more row, for a list that lays it out itself (since 1.24); it takes its own taps. `null`: `LoadMoreTemplate`, or the button and spinner |
 | `RequestLoadMore()` | protected | Asks for more items now, as a tap on the load-more row (since 1.24) |
 | `TakeRecycledView(key)`, `ClearRecycledViews()` | protected | A recycled view for a new item of an endless list; drop the pool when keys stop creating the same views |
+| `RecycledViews` | protected | The views waiting for reuse, which keep what they showed last: have them let go of items that are gone |
 
 ```csharp
 public sealed class ContactList : SkUiVirtualVerticalStackLayoutBase

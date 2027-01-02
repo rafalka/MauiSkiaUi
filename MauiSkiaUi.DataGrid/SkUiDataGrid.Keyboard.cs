@@ -65,8 +65,8 @@ public partial class SkUiDataGrid
     /// <summary>A key that a focused view in a cell leaves: one that moves goes on from that cell, and the grid has the focus again.</summary>
     internal bool UseKeyFromCell(int row, SkUiDataGridColumn column, SkUiKeyEventArgs args)
     {
-        if (!IsMove(args.Key) || HasModifierToLeave(args))
-            return false;
+        if (!IsMove(args.Key) || HasModifierToLeave(args) || FindDestination(row, column, args) is null)
+            return false; // at an end the focus stays with the view
         SetCurrent(row, column);
         return Focus() && UseKey(args);
     }
@@ -137,47 +137,47 @@ public partial class SkUiDataGrid
         SelectRow(Current.Row, SelectionGesture.Toggle);
         if (Current.IsSet && Current.Row < RowCount - 1) // its handlers can change the rows
         {
+            SetAnchor(Current.Row + 1); // it goes along when a handler changes the rows
             MoveTo(Current.Row + 1, _currentColumn);
-            SetAnchor(Current.Row);
         }
         return true;
     }
 
-    private bool Move(in SkUiDataGridCell cell, SkUiKeyEventArgs args)
+    /// <summary>Where a key that moves goes from a cell; <c>null</c>: nowhere, as at an end.</summary>
+    private (int Row, SkUiDataGridColumn Column)? FindDestination(int from, SkUiDataGridColumn fromColumn, SkUiKeyEventArgs args)
     {
         var columns = Body.Layout.Columns;
-        var column = Array.IndexOf(columns, cell.Column);
+        var column = Array.IndexOf(columns, fromColumn);
         if (args.Key is SkUiKey.Left or SkUiKey.Right)
         {
             var isForward = args.Key == SkUiKey.Right != Body.Layout.IsRightToLeft;
             var next = HasToggleModifier(args.Modifiers) ? isForward ? columns.Length - 1 : 0 : Math.Clamp(column + (isForward ? 1 : -1), 0, columns.Length - 1);
-            if (next == column)
-                return false;
-            MoveTo(cell.RowIndex, columns[next]);
-            return true;
+            return next == column ? null : (from, columns[next]);
         }
         var row = Math.Clamp(args.Key switch
         {
-            SkUiKey.Up => cell.RowIndex - 1,
-            SkUiKey.Down => cell.RowIndex + 1,
+            SkUiKey.Up => from - 1,
+            SkUiKey.Down => from + 1,
             SkUiKey.Home => 0,
             SkUiKey.End => RowCount - 1,
-            SkUiKey.PageUp => cell.RowIndex - Body.RowsPerPage,
-            _ => cell.RowIndex + Body.RowsPerPage
+            SkUiKey.PageUp => from - Body.RowsPerPage,
+            _ => from + Body.RowsPerPage
         }, 0, RowCount - 1);
-        if (row == cell.RowIndex)
+        return row == from ? null : (row, fromColumn);
+    }
+
+    private bool Move(in SkUiDataGridCell cell, SkUiKeyEventArgs args)
+    {
+        if (FindDestination(cell.RowIndex, cell.Column, args) is not var (row, column))
             return false;
-        MoveTo(row, cell.Column);
-        if (!ExtendsSelection)
-            return true;
-        if (!args.Modifiers.HasFlag(SkUiKeyModifiers.Shift))
-        {
-            SetAnchor(row);
-            return true;
-        }
-        if (!Anchor.IsSet)
-            SetAnchor(cell.RowIndex);
-        ExtendRange(row);
+        var extends = ExtendsSelection && row != cell.RowIndex && args.Modifiers.HasFlag(SkUiKeyModifiers.Shift);
+        // The anchor is set first: it goes along when a handler of the move changes the rows.
+        if (extends ? !Anchor.IsSet : ExtendsSelection && row != cell.RowIndex)
+            SetAnchor(extends ? cell.RowIndex : row);
+        var item = Body.Rows.ItemAt(row);
+        MoveTo(row, column);
+        if (extends && RowNow(row, item) is >= 0 and var end)
+            ExtendRange(end);
         return true;
     }
 

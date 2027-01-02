@@ -244,6 +244,8 @@ internal sealed class SkUiDataGridRow : SkUiDataGridRowBase
         _item = item;
         _index = index;
         _listener.Listen(item as INotifyPropertyChanged);
+        if (item is not null and not INotifyPropertyChanged)
+            View?.ForgetItems(item); // bindings to the same object would not read it again
         Rebind();
     }
 

@@ -31,6 +31,7 @@ public partial class SkUiDataGrid
             ((SkUiDataGrid)view).FollowSelectedItems(items);
             return items;
         },
+        validateValue: static (_, value) => value is null or IList<object> { IsReadOnly: false }, // arrays are read-only ones
         coerceValue: static (_, value) => value ?? new ObservableCollection<object>(),
         propertyChanged: static (view, _, value) =>
         {
@@ -67,7 +68,7 @@ public partial class SkUiDataGrid
 
     /// <summary>
     /// The selected items of a multiple selection. Change the list or set one of your own, which is followed when it is an
-    /// <see cref="System.Collections.Specialized.INotifyCollectionChanged"/>; <c>null</c> sets a new empty one. Items stay in it as <see cref="SelectedItem"/> does.
+    /// <see cref="System.Collections.Specialized.INotifyCollectionChanged"/>; <c>null</c> sets a new empty one, and a read-only list, such as an array, is refused. Items stay in it as <see cref="SelectedItem"/> does.
     /// </summary>
     public IList<object> SelectedItems { get => (IList<object>)GetValue(SelectedItemsProperty); set => SetValue(SelectedItemsProperty, value); }
 
@@ -93,7 +94,15 @@ public partial class SkUiDataGrid
     public SkUiDataGrid SetSelectedItem(object? value) { SelectedItem = value; return this; }
 
     /// <summary>Sets <see cref="SelectedItems"/>.</summary>
-    public SkUiDataGrid SetSelectedItems(IList<object> value) { ArgumentNullException.ThrowIfNull(value); SelectedItems = value; return this; }
+    /// <exception cref="ArgumentException">The list is read-only, as an array is.</exception>
+    public SkUiDataGrid SetSelectedItems(IList<object> value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        if (value.IsReadOnly)
+            throw new ArgumentException("The grid writes what the user selects to the list: it cannot be read-only.", nameof(value));
+        SelectedItems = value;
+        return this;
+    }
 
     /// <summary>Sets <see cref="SelectionChangedCommand"/> and its parameter.</summary>
     public SkUiDataGrid SetSelectionChangedCommand(ICommand? value, object? parameter = null) { SelectionChangedCommandParameter = parameter; SelectionChangedCommand = value; return this; }

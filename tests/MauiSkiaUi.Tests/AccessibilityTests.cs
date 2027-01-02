@@ -68,6 +68,25 @@ public class AccessibilityTests
         Assert.Equal("None:group | Text:a | Text:b1 | Text:b2 | Text:c", Describe(Tree(root)));
     }
 
+    [Theory]
+    [InlineData(FlowDirection.LeftToRight)]
+    [InlineData(FlowDirection.RightToLeft)]
+    public void AFingerFindsWhatIsInFrontInARowOfCells(FlowDirection direction)
+    {
+        var root = Stack(new CellRow(("behind", 30), ("front", 0), ("apart", 100)) { HeightRequest = 20 }, new CellRow(("other behind", 30), ("other front", 0)) { HeightRequest = 20 });
+        root.FlowDirection = direction;
+        var tree = Tree(root);
+        Assert.Equal("Text:front | Text:behind | Text:apart | Text:other front | Text:other behind", Describe(tree));
+        foreach (var (front, behind) in new[] { ("front", "behind"), ("other front", "other behind") })
+        {
+            var (first, second) = (BoundsOf(front), BoundsOf(behind));
+            Assert.Equal(front, tree.HitTest(first.Intersect(second).Center)?.Label);
+            Assert.Equal(behind, tree.HitTest(new Point(direction == FlowDirection.LeftToRight ? second.Right - 2 : second.Left + 2, second.Center.Y))?.Label);
+        }
+
+        Rect BoundsOf(string label) => tree.Flatten().Single(node => node.Label == label).Bounds;
+    }
+
     [Fact]
     public void ASliverIsNoElement()
     {

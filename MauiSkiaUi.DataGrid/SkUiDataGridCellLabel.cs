@@ -48,7 +48,7 @@ internal sealed class SkUiDataGridCellHost(SkUiDataGridRowBase row, View view) :
 
     /// <summary>A text field keeps its keys.</summary>
     private static bool HasFocusedField(IVisualTreeElement element) =>
-        element is SkUiInputView { IsFocused: true } || element.GetVisualChildren().Any(HasFocusedField);
+        element is SkUiInputView { IsFocused: true } or SkUiCoreInputView { IsFocused: true } || element.GetVisualChildren().Any(HasFocusedField);
 
     protected override Size MeasureContent(double widthConstraint, double heightConstraint) => ((IView)View).Measure(widthConstraint, heightConstraint);
 

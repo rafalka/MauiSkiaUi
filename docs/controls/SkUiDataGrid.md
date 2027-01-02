@@ -87,7 +87,7 @@ With `CanResizeColumns` (`False` by default) the edges of the headers show a gri
 | `SelectionMode` (`None`) | `Single`, `SingleDeselect` (another tap deselects) or `Multiple` (taps add and remove rows), as in `SkUiCollectionView` |
 | `IsExtendedSelectionEnabled` | With `Multiple`, as in desktop apps: a click selects only its row, Ctrl+click (Command on Apple's) adds or removes one, Shift+click selects the rows up to it. A finger still adds and removes |
 | `SelectedItem` | Two-way |
-| `SelectedItems` | A list: the grid's own, or one of yours, followed when it is `INotifyCollectionChanged` (an `ObservableCollection<object>`) |
+| `SelectedItems` | A list: the grid's own, or one of yours, followed when it is `INotifyCollectionChanged` (an `ObservableCollection<object>`). Not a read-only one, such as an array: the grid writes to it |
 | `SelectAll()`, `ClearSelection()`, `UpdateSelectedItems(items)` | Many rows as one change |
 | `SelectionChanging`, `SelectionChanged`, `SelectionChangedCommand` | Before a change by the user (can be canceled), and after every change |
 

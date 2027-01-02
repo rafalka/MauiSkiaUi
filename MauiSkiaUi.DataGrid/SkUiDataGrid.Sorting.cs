@@ -28,7 +28,7 @@ public partial class SkUiDataGrid
     /// A new item goes to its place. One whose value changes stays where it is until the next sort (<see cref="Refresh"/>). A column that
     /// leaves the grid leaves the list.
     /// </summary>
-    /// <exception cref="ArgumentException">A column is in the list twice, or an entry is <c>null</c>.</exception>
+    /// <exception cref="ArgumentException">A column is in the list twice or is not one of the grid's, or an entry is <c>null</c>.</exception>
     public IReadOnlyList<SkUiDataGridSortDescription> SortDescriptions
     {
         get;
@@ -38,6 +38,8 @@ public partial class SkUiDataGrid
             SkUiDataGridSortDescription[] sorts = [.. value];
             if (sorts.Any(static sort => sort?.Column is null) || sorts.DistinctBy(static sort => sort.Column).Count() != sorts.Length)
                 throw new ArgumentException("Sort by columns, by each once.", nameof(value));
+            foreach (var sort in sorts)
+                ThrowIfNotOwn(sort.Column, nameof(value));
             if (sorts.SequenceEqual(field))
                 return;
             OnPropertyChanging();
@@ -161,7 +163,7 @@ public partial class SkUiDataGrid
         };
         var args = new SkUiDataGridSortingEventArgs(column, direction);
         Sorting?.Invoke(this, args);
-        if (args.Cancel)
+        if (args.Cancel || !_attached.Contains(column)) // a handler can make the columns anew
             return;
         var sort = direction == SkUiDataGridSortDirection.None ? null : new SkUiDataGridSortDescription(column, direction == SkUiDataGridSortDirection.Descending);
         if (SortMode != SkUiDataGridSortMode.Multiple)

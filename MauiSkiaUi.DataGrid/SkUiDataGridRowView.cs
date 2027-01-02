@@ -56,6 +56,13 @@ internal sealed class SkUiDataGridRowView : SkUiLayout
         _scrolling!.Update(layout.First, layout.End, reconfigure, rebind);
     }
 
+    /// <summary>The views of the templates let go of an item, or of all: those of the cells, and always those that wait for a column.</summary>
+    public void ForgetItems(object? item = null, bool keepsCells = false)
+    {
+        _scrolling?.ForgetItems(item, keepsCells);
+        _frozen?.ForgetItems(item, keepsCells);
+    }
+
     /// <summary>The texts and the template's views are in groups by how they scroll; they are read by column.</summary>
     protected override void OnPopulateSemantics(SkUiSemanticsInfo info)
     {
@@ -110,8 +117,20 @@ internal sealed class SkUiDataGridViews(SkUiDataGrid grid, SkUiDataGridRowBase r
     /// <summary>As <see cref="SkUiDataGridCells.Update"/>. A column keeps its view while the template stays, also when the columns around it change.</summary>
     public void Update(int first, int end, bool reconfigure, bool rebind)
     {
-        var layout = row.ColumnLayout;
         StartUpdating();
+        try
+        {
+            UpdateSlots(first, end, reconfigure, rebind);
+        }
+        finally
+        {
+            EndUpdating(); // also when a template of the app's throws
+        }
+    }
+
+    private void UpdateSlots(int first, int end, bool reconfigure, bool rebind)
+    {
+        var layout = row.ColumnLayout;
         for (var index = _slots.Count - 1; index >= 0; index--)
         {
             var slot = _slots[index];
@@ -138,7 +157,19 @@ internal sealed class SkUiDataGridViews(SkUiDataGrid grid, SkUiDataGridRowBase r
                 _slots.Add(Take(column, layout.Columns[column], template));
         if (reconfigure)
             RemoveSpare();
-        EndUpdating();
+    }
+
+    /// <summary>As <see cref="SkUiDataGridRowView.ForgetItems"/>. With an item, only the cells that show it let go of it.</summary>
+    public void ForgetItems(object? item, bool keepsCells)
+    {
+        foreach (var spare in _spare.Values)
+            foreach (var host in spare)
+                host.View.BindingContext = null;
+        if (keepsCells)
+            return;
+        foreach (var slot in _slots)
+            if (item is null || ReferenceEquals(slot.View.BindingContext, item))
+                slot.View.BindingContext = null;
     }
 
     private bool HasSlot(int column)

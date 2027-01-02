@@ -44,9 +44,11 @@ internal sealed class SkUiDataGridPlace(SkUiDataGridRows rows)
     /// <summary>All rows are others, or in another order.</summary>
     public void OnReset(int count)
     {
-        if (!IsSet || (Row < count && Equals(rows.ItemAt(Row), Item)))
+        if (!IsSet)
             return;
-        if (Item is not null && rows.IndexOf(Item) is >= 0 and var row)
+        if (Row < count && Equals(rows.ItemAt(Row), Item))
+            Set(Row); // an equal item can be another object
+        else if (Item is not null && rows.IndexOf(Item) is >= 0 and var row)
             Set(row);
         else
             Clear();
