@@ -18,16 +18,22 @@
   <PropertyGroup Condition="'$(_SkUiWindowsAppPublish)' == 'true' and '$(Configuration)' != 'Debug'">
     <PublishTrimmed>true</PublishTrimmed>
     <TrimMode>partial</TrimMode>
+    <!-- As in the library (MauiSkiaUi/TrimAnalysis.props): read-only collections from collection expressions, flagged in case they are
+         passed to WinRT. The apps pass theirs to SkiaUi and MAUI, which wrap what they show. -->
+    <NoWarn>$(NoWarn);CsWinRT1032</NoWarn>
   </PropertyGroup>
 
   <!--
     WinUI reads MAUI's view models (Shell's NavigationViewItemViewModel, the title bar's) by reflection, which the trimmer
     does not see: without their getters the apps throw "Property Get method was not found" and Shell navigation breaks.
     Touring the published app (scripts/page_tour.sh, its exe option) shows such breaks after a MAUI update.
+    SkiaUi (1 MB more) is kept whole as a safeguard: the demo's (?) help also looks members up on the controls' interfaces
+    (EditorHelp), and the trimmer removes interfaces no code calls, so a text could go missing without an error.
   -->
   <ItemGroup Condition="'$(_SkUiWindowsAppPublish)' == 'true' and '$(PublishTrimmed)' == 'true'">
     <TrimmerRootAssembly Include="Microsoft.Maui" RootMode="All" />
     <TrimmerRootAssembly Include="Microsoft.Maui.Controls" RootMode="All" />
+    <TrimmerRootAssembly Include="MauiSkiaUi" RootMode="All" />
   </ItemGroup>
 
   <!--
