@@ -83,7 +83,7 @@ Workflows live under [`.github/workflows/`](.github/workflows/). Shared setup: [
 | `ANDROID_KEY_PASSWORD` | demo-publish (with the keystore) | Key password |
 | `SIGNPATH_API_TOKEN` | demo-publish (optional) | Submits the Windows apps to SignPath for signing |
 | `SIGNPATH_ORGANIZATION_ID` (variable) | demo-publish (optional) | Turns the signing of the Windows apps on |
-| `SIGNPATH_SIGNING_POLICY` (variable) | demo-publish (optional) | SignPath signing policy; default `release-signing` |
+| `SIGNPATH_SIGNING_POLICY` (variable) | demo-publish (optional) | SignPath signing policy for trying the signing (`test-signing`); default, and always for a release: `release-signing` |
 
 #### nuget.org Trusted Publishing (no long-lived API key)
 

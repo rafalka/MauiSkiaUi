@@ -47,7 +47,7 @@ on:
         type: string
         default: ""
       sign_windows:
-        description: Sign the Windows apps (SignPath) without a release tag too, to try the signing
+        description: Sign the Windows apps (SignPath) without a release tag too, to try the signing (Release only)
         required: false
         type: boolean
         default: false
@@ -85,6 +85,7 @@ jobs:
       maccatalyst: ${{ steps.select.outputs.maccatalyst }}
       windows: ${{ steps.select.outputs.windows }}
       sign-windows: ${{ steps.select.outputs.sign-windows }}
+      signing-policy: ${{ steps.select.outputs.signing-policy }}
     steps:
       - name: Select apps and platforms
         id: select
@@ -95,6 +96,8 @@ jobs:
           RELEASE_TAG: ${{ inputs.release_tag }}
           SIGN_WINDOWS: ${{ inputs.sign_windows }}
           SIGNPATH_ORGANIZATION_ID: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          SIGNPATH_SIGNING_POLICY: ${{ vars.SIGNPATH_SIGNING_POLICY }}
+          CONFIG: ${{ inputs.configuration }}
         shell: bash
         run: |
           set -euo pipefail
@@ -128,7 +131,15 @@ jobs:
               echo "::warning::The Windows apps are not signed: SignPath is not set up (docs/CodeSigning.md)."
             fi
           fi
+          # Debug builds have the DevFlow extension, which has a version of its own: SignPath wants the same one in every file.
+          if [[ "$sign" == "true" && "$CONFIG" == "Debug" ]]; then
+            echo "Only Release builds of the Windows apps can be signed." >&2; exit 1
+          fi
+          # The variable is for trying the signing with a test certificate; a release never gets one.
+          policy="${SIGNPATH_SIGNING_POLICY:-release-signing}"
+          if [[ -n "$RELEASE_TAG" ]]; then policy=release-signing; fi
           echo "sign-windows=$sign" >> "$GITHUB_OUTPUT"
+          echo "signing-policy=$policy" >> "$GITHUB_OUTPUT"
 
   android:
     name: Publish Android ${{ matrix.app }}
@@ -434,7 +445,7 @@ jobs:
       contents: read
     env:
       APP: ${{ matrix.app }}
-      POLICY: ${{ vars.SIGNPATH_SIGNING_POLICY || 'release-signing' }}
+      POLICY: ${{ needs.prepare.outputs.signing-policy }}
     steps:
       - name: Download the app
         uses: actions/download-artifact@v8
@@ -513,8 +524,9 @@ jobs:
 
   release-assets:
     name: Attach apps to ${{ inputs.release_tag }}
-    needs: [android, maccatalyst, windows, sign-windows]
+    needs: [prepare, android, maccatalyst, windows]
     # A platform may be skipped (not selected) or fail: attach the apps that were built. The failed job still fails the run.
+    # Windows apps that are to be signed come later (release-signed-windows): the others don't wait for the approval.
     if: ${{ !cancelled() && inputs.release_tag != '' }}
     runs-on: ubuntu-24.04
     permissions:
@@ -547,6 +559,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.release_tag }}
           REPO: ${{ github.repository }}
+          SIGN_WINDOWS: ${{ needs.prepare.outputs.sign-windows }}
         shell: bash
         run: |
           set -euo pipefail
@@ -567,5 +580,42 @@ jobs:
           done
           ls -la out
           files=(out/*)
-          (( ${#files[@]} )) || { echo "Nothing to attach." >&2; exit 1; }
+          if (( ! ${#files[@]} )); then
+            if [[ "$SIGN_WINDOWS" == "true" ]]; then echo "Nothing to attach before the Windows apps are signed."; exit 0; fi
+            echo "Nothing to attach." >&2; exit 1
+          fi
+          gh release upload "$TAG" "${files[@]}" --clobber -R "$REPO"
+
+  release-signed-windows:
+    name: Attach signed Windows apps to ${{ inputs.release_tag }}
+    needs: [prepare, windows, sign-windows]
+    # One app may fail to build or to be signed: attach the other.
+    if: ${{ !cancelled() && inputs.release_tag != '' && needs.prepare.outputs.sign-windows == 'true' && needs.windows.outputs.supported == 'true' }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download the signed apps
+        uses: actions/download-artifact@v8
+        with:
+          pattern: "*-windows-x64"
+          path: incoming
+          merge-multiple: true
+
+      - name: Upload the signed apps to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag }}
+          REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          shopt -s nullglob
+          for file in incoming/*-windows.zip; do
+            app="$(basename "$file" -windows.zip)"
+            cp "$file" "out/SkiaUi-${app^}-${TAG#v}-windows-x64.zip"
+          done
+          files=(out/*)
+          (( ${#files[@]} )) || { echo "No signed app to attach." >&2; exit 1; }
           gh release upload "$TAG" "${files[@]}" --clobber -R "$REPO"

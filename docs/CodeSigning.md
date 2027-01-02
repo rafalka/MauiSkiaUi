@@ -25,7 +25,7 @@ Once, on your own PC (Git Bash on Windows; needs a JDK's `keytool` and `gh` sign
 scripts/android_signing_key.sh
 ```
 
-It makes a key and a random password in `~/.skiaui-signing` and sets the secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`. **Back up both files:** Android updates an app only with one signed with the same key, and GitHub never shows a secret again. `--upload-only` sets the secrets again from the saved files.
+It makes a key and a random password in `~/.skiaui-signing` and sets the secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`. **Back up both files:** Android updates an app only with one signed with the same key, and GitHub never shows a secret again. `--upload-only` sets the secrets again from the saved files. The script makes no second key while the repository has one; `--replace` does, for a lost key.
 
 Without the secrets, a build for a release fails (run the script, then re-run the failed jobs); a build for artifacts only is signed with a debug key. The workflow checks each APK against the key and writes the certificate's SHA-256 to the run's summary. To check a downloaded one: `apksigner verify --print-certs <file>.apk`.
 
@@ -64,7 +64,7 @@ Why SignPath: Windows trusts a signature only from a public certificate authorit
    gh variable set SIGNPATH_ORGANIZATION_ID -R rafalka/MauiSkiaUi --body <organization id>
    ```
 
-5. Try it without a release: set the variable `SIGNPATH_SIGNING_POLICY` to `test-signing` (a test certificate), run **Demo publish** with platform `windows` and **sign_windows** on, then delete the variable. The default policy is `release-signing`.
+5. Try it without a release: set the variable `SIGNPATH_SIGNING_POLICY` to `test-signing` (a test certificate), run **Demo publish** with platform `windows` and **sign_windows** on, then delete the variable. The default policy is `release-signing`, and a release always uses it. In SignPath, allow the branches releases are started from (`devel`, `master`): a release's run belongs to its branch, though it builds the tag.
 6. Link this page as "Code signing policy" on the release page too, and update the status above and the [README](../README.md)'s **Prebuilt apps**.
 
-From then on, each release's **Sign Windows** jobs wait up to five hours for you to approve their requests on signpath.io, one per app. Until then the release has no Windows apps, never unsigned ones; if the time runs out, re-run the failed jobs.
+From then on, each release's **Sign Windows** jobs wait up to five hours for you to approve their requests on signpath.io, one per app. The other apps don't wait. Until you do, the release has no Windows apps, never unsigned ones; if the time runs out, re-run the failed jobs.
