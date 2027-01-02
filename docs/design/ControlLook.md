@@ -280,7 +280,7 @@ Where a control has a meaningful **intrinsic** or **default** size (Switch, Chec
 2. Else **`SkUiLook.Current`** (app-wide; `UseSkiaUi(options => options.Look = …)`).
 3. Else the built-in **`DefaultSkUiLook`**.
 
-Changing the active look re-measures and redraws every live surface (each standalone root re-marks its drawn tree on `CurrentChanged`). After changing the current look **in place** (sizes, painters, `PressEffect`), call `SkUiLook.NotifyChanged()`.
+Changing the active look re-measures and redraws every live surface (each standalone root re-marks its drawn tree on `CurrentChanged`). After changing the current look **in place** (sizes, painters, `PressEffect`), call `SkUiLook.NotifyChanged()`. A root no surface shows meanwhile (a Shell page navigated away from has its handler disconnected) catches up when its handler connects again: it compares `SkUiLook.AppVersion`, which counts every app-wide change that redraws live surfaces (look, color scheme and its tokens, text size, text options), and redoes its tree only when it missed one.
 
 ## Relationship to layers (FR-9) and color scheme (FR-19)
 
