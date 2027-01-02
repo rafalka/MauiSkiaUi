@@ -153,7 +153,9 @@ public class SkUiLabel : SkUiView, ISkUiFontElement, ISkUiBorderElement, ISkUiPa
     /// <summary>Bindable border color.</summary>
     public static readonly BindableProperty BorderColorProperty = BindableProperty.Create(nameof(BorderColor), typeof(Color), BindableDeclaringType, null, propertyChanged: (view, _, value) => ((SkUiLabel)view).OnBorderColorChanged((Color?)value));
     /// <summary>Bindable border width.</summary>
-    public static readonly BindableProperty BorderWidthProperty = BindableProperty.Create(nameof(BorderWidth), typeof(double), BindableDeclaringType, 0d, defaultValueCreator: view => ((SkUiLabel)view).UnsetBorderWidth, validateValue: SkUiValidate.NonNegative, propertyChanged: (view, _, value) => ((SkUiLabel)view).OnBorderWidthChanged((double)value));
+    public static readonly BindableProperty BorderWidthProperty = BindableProperty.Create(nameof(BorderWidth), typeof(double), BindableDeclaringType, 0d, defaultValueCreator: view => ((SkUiLabel)view).UnsetBorderWidth,
+        validateValue: static (view, value) => SkUiValidate.NonNegative(view, value) && ((SkUiLabel)view).OnSettingBorderWidth((double)value),
+        propertyChanged: static (view, _, _) => ((SkUiLabel)view).InvalidatePaint());
 
     /// <summary>
     /// Starts the applied state from the same defaults the bindable store reports (the <c>Default*</c> members, which
@@ -171,15 +173,17 @@ public class SkUiLabel : SkUiView, ISkUiFontElement, ISkUiBorderElement, ISkUiPa
         // A style that set the default itself raised no change: what it set is read from the store.
         _chrome.SetRadii(IsSet(CornerRadiiProperty) ? CornerRadii : new(IsSet(CornerRadiusProperty) ? CornerRadius : DefaultCornerRadius));
         _chrome.SetBorderColor(StyledOr<Color?>(BorderColorProperty, null));
-        _chrome.SetBorderWidth(StyledOr(BorderWidthProperty, DefaultBorderWidth));
-        _lookDefaultsFrom = SkUiLook.Current;
+        _lookBorderWidth = DefaultBorderWidth;
         _chromeApplied = true;
     }
 
     /// <summary>Whether the constructor body has run: <see cref="_chrome"/> holds what the label draws with (app styles are set before it).</summary>
     private readonly bool _chromeApplied;
 
-    /// <summary>The look the unset padding, corners and border width were taken from.</summary>
+    /// <summary>
+    /// The look the unset padding, corners and border width were taken from; <c>null</c> until the first measure, which takes
+    /// them again: a derived control's <c>Default*</c> members may need its own constructor body, or a property set after it.
+    /// </summary>
     private SkUiLook? _lookDefaultsFrom;
 
     /// <inheritdoc />
@@ -193,14 +197,16 @@ public class SkUiLabel : SkUiView, ISkUiFontElement, ISkUiBorderElement, ISkUiPa
             _padding = DefaultPadding;
         if (!IsSet(CornerRadiiProperty) && !IsSet(CornerRadiusProperty))
             _chrome.SetRadii(new Microsoft.Maui.CornerRadius(DefaultCornerRadius));
-        if (!IsSet(BorderWidthProperty))
-            _chrome.SetBorderWidth(DefaultBorderWidth);
+        _lookBorderWidth = DefaultBorderWidth;
     }
+
+    /// <summary>The look's border width, drawn while <see cref="BorderWidth"/> is not set. Kept up to date while it is: clearing it may raise no change.</summary>
+    private double _lookBorderWidth;
 
     // The defaults the store keeps from a property's first read or set: what the control draws with (its subtree's look), so
     // that setting any other value is a change, the app look's default included. Before the constructor body: the app look's.
     private Microsoft.Maui.CornerRadius UnsetCornerRadii => _chromeApplied ? _chrome.Radii : new(DefaultCornerRadius);
-    private double UnsetBorderWidth => _chromeApplied ? _chrome.BorderWidth : DefaultBorderWidth;
+    private double UnsetBorderWidth => _chromeApplied ? _lookBorderWidth : DefaultBorderWidth;
 
     /// <inheritdoc />
     private protected override void ForgetLookDefaults()
@@ -453,11 +459,12 @@ public class SkUiLabel : SkUiView, ISkUiFontElement, ISkUiBorderElement, ISkUiPa
     /// <summary>The color text is drawn with now: the set one, else <see cref="DefaultTextColor"/>.</summary>
     private Color EffectiveTextColor => _textColor ?? DefaultTextColor;
 
-    /// <summary>The chrome with the default border color of now (a color scheme token), for drawing it.</summary>
+    /// <summary>The chrome with the border width in effect and the default border color of now (a color scheme token), for drawing it.</summary>
     private ref SkUiChromeState DrawnChrome
     {
         get
         {
+            _chrome.SetBorderWidth(AppliedBorderWidth);
             if (!_chrome.HasExplicitBorderColor)
                 _chrome.SetDefaultBorderColor(DefaultBorderColor);
             return ref _chrome;
@@ -600,13 +607,21 @@ public class SkUiLabel : SkUiView, ISkUiFontElement, ISkUiBorderElement, ISkUiPa
     private void OnBorderColorChanged(Color? value) { if (_chrome.SetBorderColor(value)) InvalidatePaint(); }
     /// <summary>Sets border width (same as the property setter).</summary>
     public SkUiLabel SetBorderWidth(double value) { SkUiValidate.ThrowIfNegativeOrNotFinite(value, nameof(value)); BorderWidth = value; return this; }
-    private void OnBorderWidthChanged(double value) { if (_chrome.SetBorderWidth(value)) InvalidatePaint(); }
+    /// <summary>
+    /// Runs for every set, before it: one equal to the default the store kept from an earlier look raises no change, so the
+    /// repaint is asked for here. Only that: the set may lose to a stronger one (a style under a local value).
+    /// </summary>
+    private bool OnSettingBorderWidth(double value)
+    {
+        if (value != AppliedBorderWidth) InvalidatePaint(); // exact: did the value change
+        return true;
+    }
 
     /// <inheritdoc />
     internal override Microsoft.Maui.CornerRadius PressEffectCornerRadii => _chrome.Radii;
 
     /// <summary>The border width in use: the set one, else the look's (<see cref="BorderWidth"/> would store its default, see <see cref="SkUiView.StyledOr{T}"/>).</summary>
-    private protected double AppliedBorderWidth => _chrome.BorderWidth;
+    private protected double AppliedBorderWidth => StyledOr(BorderWidthProperty, _lookBorderWidth);
 
     /// <summary>Whether the label draws rounded chrome instead of the plain rectangular background.</summary>
     private bool HasChrome => SkUiCornerRadii.HasAny(_chrome.Radii) || DrawnChrome.HasBorder;
