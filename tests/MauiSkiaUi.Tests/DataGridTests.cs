@@ -199,6 +199,93 @@ public sealed class DataGridTests : IDisposable
         Assert.Equal(recorded + 1, surface.RecordedPictures);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ANewColumnAndAChangedItemAreLaidOutWithoutTheRestOfThePage(bool rightToLeft)
+    {
+        var grid = Create();
+        grid.FlowDirection = rightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
+        var orders = (List<Order>)grid.ItemsSource!;
+        grid.Columns[1].SetValue(item => ((Order)item).Total).SetFormat("N1");
+        using var surface = Show(grid);
+        var maximum = MaximumOffset(grid);
+        for (var offset = 0; offset < 400; offset += 30)
+        {
+            grid.Scroller.ScrollTo(rightToLeft ? maximum - offset : offset, 0); // makes the labels that go from column to column
+            surface.Frame();
+        }
+        foreach (var offset in new double[] { 510, 610, 1_800, 250 })
+        {
+            grid.Scroller.ScrollTo(rightToLeft ? maximum - offset : offset, 0);
+            Assert.False(grid.RelayoutPending);
+            AssertShows(grid, offset, orders); // before the next frame
+            surface.Frame();
+            AssertShows(grid, offset, orders);
+        }
+        orders[3].Total = 1234.5;
+        Assert.False(grid.RelayoutPending);
+        surface.Frame();
+        AssertShows(grid, 250, orders);
+
+        // Other widths are laid out with the page again.
+        grid.Columns[1].Width = 180;
+        surface.Frame();
+        AssertShows(grid, 250, orders);
+        orders[3].Total = 12345678.5;
+        Assert.False(grid.RelayoutPending);
+        surface.Frame();
+        AssertShows(grid, 250, orders);
+    }
+
+    [Fact]
+    public void ACellThatFailsToReadItsItemLeavesTheRowFollowingItsCells()
+    {
+        var fails = false;
+        var grid = Create();
+        grid.Columns[1].SetValue(item => fails ? throw new InvalidOperationException("No value") : ((Order)item).Total);
+        using var surface = Show(grid);
+        var order = ((List<Order>)grid.ItemsSource!)[3];
+        fails = true;
+        Assert.Throws<InvalidOperationException>(() => order.Total = 7);
+        fails = false;
+        Cell(Row(grid, 3)!, 1)!.SetPadding(new Thickness(30, 0)); // from outside: laid out with the page
+        Assert.True(grid.RelayoutPending);
+    }
+
+    [Theory]
+    [InlineData(1_500, 1_250)]
+    [InlineData(1_250, 1_500)]
+    public void AColumnThatFailsToReadAnItemComesInLater(double from, double to)
+    {
+        var fails = false;
+        var grid = Create();
+        foreach (var column in grid.Columns)
+        {
+            var value = column.Value!;
+            column.SetValue(item => fails ? throw new InvalidOperationException("No value") : value(item));
+        }
+        using var surface = Show(grid);
+        void Scroll(double offset)
+        {
+            grid.Scroller.ScrollTo(offset, 0);
+            surface.Frame();
+        }
+        Scroll(to);
+        Scroll(from);
+        fails = true;
+        Assert.Throws<InvalidOperationException>(() => Scroll(to));
+        fails = false;
+        Scroll(from);
+        Scroll(to);
+        AssertShows(grid, to, (IReadOnlyList<Order>)grid.ItemsSource!);
+        for (var index = 0; index <= grid.Rows.LastVisibleIndex; index++)
+        {
+            var cells = Row(grid, index)!.ScrollingCells;
+            Assert.Equal(cells.Count, cells.Children.Count(static cell => cell.IsVisible)); // none was left behind
+        }
+    }
+
     [Fact]
     public void ColumnsChangeAtRunTime()
     {

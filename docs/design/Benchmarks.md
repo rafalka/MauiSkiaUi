@@ -312,6 +312,33 @@ The DIPs are for a view moving at half the scroll speed; one that moves with the
 - **Allocations** grow by a constant 70 to 80 KB per scenario (under 2 %) in scenarios that set none of the new options.
 - The pointer path has no headless scenario; press scale frame times are on the [verification backlog](Roadmap.md#verification-backlog).
 
+### Data grid: what a new column costs (2 January 2027)
+
+A column that comes in gives each of about 30 rows a new cell, in one frame. UI thread, timers in a trial build, 40 columns flung sideways, medians in ms:
+
+| | S9 before | S9 after | T865 before | T865 after |
+| --- | --- | --- | --- | --- |
+| Texts: shaping and lines | 3.4 | 2.5 | 3.2 | 2.4 |
+| Other layout | 3.4 | 0 | 2.7 | 0 |
+| Giving the cells their column and text, placing them | 0.8 | 1.8 | 0.6 | 1.4 |
+| Recording | 3.9 | 4.1 | 2.7 | 3.2 |
+| **Together** | **11.7** | **8.8** | **9.4** | **7.2** |
+
+- **Layout:** each new cell had its row, the list and the page laid out again. Now the row places it itself.
+- **Texts:** `SKFont.Typeface` was read three times per text, through native code and a lock, and every cut text measured "…" again.
+
+Frames shown per second, before, after, after, before, as in the next section (medians of six runs):
+
+| Scenario | S9 | T865 |
+| --- | --- | --- |
+| `skui-datagrid-fling-sideways` | 50.8 → 58.0 | 52.5 → 52.3 |
+| `skui-datagrid-fling` | 56.7 → 57.6 | 48.9 → 50.0 |
+| `virtual-stack-fling` | 51.8 → 52.1 | 40.8 → 39.9 |
+| `collection-fling` | 58.6 → 58.4 | 51.6 → 51.1 |
+
+- **Only the S9's sideways fling is a clear gain.** The T865 composites 53 frames per second in every scenario and already showed nearly all of them sideways.
+- **Left as it is:** recording takes 1.5 to 1.7 ms in frames that record nothing, because each scroll-linked view commits its values with every scroll report (two per row, [ScrollingAndCollectionViews.md](ScrollingAndCollectionViews.md#scroll-linked-effects)).
+
 ### Android: scroll reports before the drawing (1 January 2027)
 
 A frame's reports are posted before it is drawn instead of after ([RenderingPipeline.md](RenderingPipeline.md#animation-tiers)). Old, new, new, old on a Galaxy S9 (Android 10, flight mode) and a T865 tablet (Android 16), both 60 Hz; net10, Release; one warm-up and three measured runs per launch, medians of six. Frames shown per second, as below.

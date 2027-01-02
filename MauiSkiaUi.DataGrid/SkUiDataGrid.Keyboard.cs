@@ -201,8 +201,10 @@ public partial class SkUiDataGrid
     {
         if (CurrentCell is not { } cell)
             return;
-        var text = DescribeCell(cell.Column, cell.Column.GetText(cell.Item));
-        SkUiAccessibility.Announce(this, IsSelected(cell.Item) ? $"{text}, {SkUiStrings.Current.SelectedStateText}" : text);
+        var text = DescribeCell(cell.Column, cell.Column.HasText ? cell.Column.GetText(cell.Item) : string.Empty);
+        if (IsSelected(cell.Item))
+            text = string.IsNullOrWhiteSpace(text) ? SkUiStrings.Current.SelectedStateText : $"{text}, {SkUiStrings.Current.SelectedStateText}";
+        SkUiAccessibility.Announce(this, text);
     }
 
     /// <summary>A cell as screen readers read it: with the name of its column.</summary>

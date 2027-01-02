@@ -388,6 +388,33 @@ public sealed class DataGridKeyboardTests : IDisposable
     }
 
     [Fact]
+    public void TheCurrentCellIsRead()
+    {
+        var grid = Create(columns: 4);
+        var template = new DataTemplate(static () => new SkUiBox());
+        grid.Columns[1].CellTemplate = template; // with a value, for sorting
+        grid.Columns[2].SetCellTemplate(template).SetValue(null);
+        using var surface = Show(grid);
+        var owner = new SkUiSemanticsOwner(grid);
+        var read = new List<string>();
+        owner.Announcement += (_, text, _) => read.Add(text);
+        grid.Focus();
+        Press(grid, SkUiKey.Down);
+        read.Clear();
+        foreach (var key in new[] { SkUiKey.Right, SkUiKey.Right, SkUiKey.Right })
+            Press(grid, key);
+        var row = grid.CurrentCell!.Value.RowIndex;
+        Assert.Equal([$"H1, r{row}:1", "H2", $"H3, r{row}:3"], read); // not the item's ToString
+
+        grid.Columns[2].Header = null;
+        grid.SetSelectionMode(SkUiSelectionMode.Multiple).SelectedItems.Add(grid.CurrentCell!.Value.Item!);
+        read.Clear();
+        Press(grid, SkUiKey.Left);
+        Press(grid, SkUiKey.Left);
+        Assert.Equal(["Selected", $"H1, r{row}:1, Selected"], read);
+    }
+
+    [Fact]
     public void TheGridIsOneTabStop()
     {
         var grid = Create(columns: 4).SetSelectionMode(SkUiSelectionMode.Multiple).SetCanResizeColumns(true);

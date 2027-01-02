@@ -234,6 +234,9 @@ public class SkUiDataGridColumn : Element
     /// <summary>The content is another: its width is measured again.</summary>
     internal void ForgetContentWidth() => ContentWidth = double.NaN;
 
+    /// <summary>Whether <see cref="GetText"/> says something about the cell: under a template with no value it is only the item's <c>ToString</c>.</summary>
+    internal bool HasText => CellTemplate is null || Value is not null || Binding is not null;
+
     /// <summary>The text of this column's cell for <paramref name="item"/>.</summary>
     internal string GetText(object? item)
     {

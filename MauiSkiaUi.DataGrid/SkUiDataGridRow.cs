@@ -98,27 +98,33 @@ internal abstract class SkUiDataGridRowBase : SkUiCorePanel
         if (rebind)
             OnRebinding();
         var reconfigure = _version != ColumnLayout.Version;
+        var resized = reconfigure || _widthVersion != ColumnLayout.WidthVersion;
         _version = ColumnLayout.Version;
         _links.Update(ColumnLayout);
         StartUpdating();
-        if (reconfigure || rebind)
-            UpdateFill();
-        if (reconfigure && _line != (GridLook.GridLineColor, GridLook.HorizontalLine))
+        try
         {
-            _line = (GridLook.GridLineColor, GridLook.HorizontalLine);
-            InvalidatePaint();
+            if (reconfigure || rebind)
+                UpdateFill();
+            if (reconfigure && _line != (GridLook.GridLineColor, GridLook.HorizontalLine))
+            {
+                _line = (GridLook.GridLineColor, GridLook.HorizontalLine);
+                InvalidatePaint();
+            }
+            if (resized)
+            {
+                _widthVersion = ColumnLayout.WidthVersion;
+                _scrolling.OnWidthsChanged();
+                _frozen.OnWidthsChanged();
+            }
+            _frozen.Update(0, ColumnLayout.FrozenCount, reconfigure, rebind);
+            _scrolling.Update(ColumnLayout.First, ColumnLayout.End, reconfigure, rebind);
+            OnCellsUpdated(reconfigure, resized);
         }
-        var resized = reconfigure || _widthVersion != ColumnLayout.WidthVersion;
-        if (resized)
+        finally
         {
-            _widthVersion = ColumnLayout.WidthVersion;
-            _scrolling.OnWidthsChanged();
-            _frozen.OnWidthsChanged();
+            EndUpdating(); // also when the app cannot read a value
         }
-        _frozen.Update(0, ColumnLayout.FrozenCount, reconfigure, rebind);
-        _scrolling.Update(ColumnLayout.First, ColumnLayout.End, reconfigure, rebind);
-        OnCellsUpdated(reconfigure, resized);
-        EndUpdating();
         View?.Update(reconfigure, rebind, resized);
     }
 
@@ -506,6 +512,15 @@ internal sealed class SkUiDataGridCells(SkUiDataGridRowBase row) : SkUiCorePanel
     private bool _isRightToLeft;
     private SkUiDataGridHeaderGroups? _groups;
     private SkUiDataGridHeaderMarks? _marks;
+    private double _heightConstraint;
+    private bool _isLaidOut;    // with the widths there are now
+    private bool _placesCells;
+
+    /// <summary>
+    /// A cell that gets another text or column while the widths stay is laid out at once (<see cref="Show"/>): it changes nothing around
+    /// it, and laying out every row for a column that comes costs more than its texts.
+    /// </summary>
+    protected override bool OnChildMeasureInvalidated() => _placesCells;
 
     /// <summary>Adds the headers over groups of columns, which move with these cells.</summary>
     public void SetGroups(SkUiDataGridHeaderGroups groups) => Add(_groups = groups);
@@ -526,6 +541,7 @@ internal sealed class SkUiDataGridCells(SkUiDataGridRowBase row) : SkUiCorePanel
     public void OnWidthsChanged()
     {
         _lines = default;
+        _isLaidOut = false;
         InvalidateMeasure();
         InvalidatePaint();
     }
@@ -537,6 +553,21 @@ internal sealed class SkUiDataGridCells(SkUiDataGridRowBase row) : SkUiCorePanel
     public void Update(int first, int end, bool reconfigure, bool rebind)
     {
         StartUpdating();
+        _placesCells = _isLaidOut;
+        try
+        {
+            UpdateCells(first, end, reconfigure, rebind);
+            UpdateLines(first, end);
+        }
+        finally
+        {
+            _placesCells = false;
+            EndUpdating();
+        }
+    }
+
+    private void UpdateCells(int first, int end, bool reconfigure, bool rebind)
+    {
         if (_cells.Count > 0 && (first >= _first + _cells.Count || end <= _first))
         {
             foreach (var cell in _cells)
@@ -559,21 +590,26 @@ internal sealed class SkUiDataGridCells(SkUiDataGridRowBase row) : SkUiCorePanel
             for (var index = 0; index < _cells.Count; index++)
                 Show(_cells[index], _first + index, reconfigure);
         while (_first > first)
-            _cells.Insert(0, Take(--_first));
+        {
+            _cells.Insert(0, Take(_first - 1));
+            _first--; // not before: reading the app's value can fail
+        }
         while (_first + _cells.Count < end)
             _cells.Add(Take(_first + _cells.Count));
+    }
+
+    private void UpdateLines(int first, int end)
+    {
         if (_isRightToLeft != Columns.IsRightToLeft)
         {
             _isRightToLeft = Columns.IsRightToLeft;
             InvalidatePaint(); // the lines are on the other side
         }
-        if (row.GridLook.VerticalLine > 0 && first < end && (first < _lines.First || end > _lines.End))
-        {
-            var isFrozen = first < Columns.FrozenCount;
-            _lines = (Math.Max(isFrozen ? 0 : Columns.FrozenCount, first - LinesAhead), Math.Min(isFrozen ? Columns.FrozenCount : Columns.Columns.Length, end + LinesAhead));
-            InvalidatePaint();
-        }
-        EndUpdating();
+        if (row.GridLook.VerticalLine <= 0 || first >= end || (first >= _lines.First && end <= _lines.End))
+            return;
+        var isFrozen = first < Columns.FrozenCount;
+        _lines = (Math.Max(isFrozen ? 0 : Columns.FrozenCount, first - LinesAhead), Math.Min(isFrozen ? Columns.FrozenCount : Columns.Columns.Length, end + LinesAhead));
+        InvalidatePaint();
     }
 
     internal static SkUiDataGridCellLabel CreateCell(SkUiDataGridRowBase row)
@@ -591,7 +627,15 @@ internal sealed class SkUiDataGridCells(SkUiDataGridRowBase row) : SkUiCorePanel
             Add(cell);
         }
         cell.SetIsVisible(true);
-        Show(cell, column, configure: true);
+        try
+        {
+            Show(cell, column, configure: true);
+        }
+        catch
+        {
+            Release(cell);
+            throw;
+        }
         return cell;
     }
 
@@ -602,6 +646,10 @@ internal sealed class SkUiDataGridCells(SkUiDataGridRowBase row) : SkUiCorePanel
         if (configure)
             row.Configure(cell, source);
         row.Show(cell, source);
+        if (!_placesCells)
+            return;
+        MeasureCell(cell, column, _heightConstraint);
+        ArrangeCell(cell, column, Frame.Height);
     }
 
     private void Release(SkUiDataGridCellLabel cell)
@@ -615,36 +663,42 @@ internal sealed class SkUiDataGridCells(SkUiDataGridRowBase row) : SkUiCorePanel
     {
         _groups?.Measure(widthConstraint, heightConstraint);
         _marks?.Measure(widthConstraint, heightConstraint);
+        _heightConstraint = heightConstraint;
         for (var index = 0; index < _cells.Count; index++)
-        {
-            var column = _first + index;
-            var width = CellWidth(column);
-            if (Columns.IsSizedByContent(column))
-            {
-                var content = _cells[index].Measure(double.PositiveInfinity, heightConstraint).Width;
-                Columns.ReportContent(column, content);
-                if (content <= width)
-                    continue;
-            }
-            _cells[index].Measure(width, heightConstraint);
-        }
+            MeasureCell(_cells[index], _first + index, heightConstraint);
         return Size.Zero; // the row gives the size
+    }
+
+    private void MeasureCell(SkUiDataGridCellLabel cell, int column, double heightConstraint)
+    {
+        var width = CellWidth(column);
+        if (Columns.IsSizedByContent(column))
+        {
+            var content = cell.Measure(double.PositiveInfinity, heightConstraint).Width;
+            Columns.ReportContent(column, content);
+            if (content <= width)
+                return;
+        }
+        cell.Measure(width, heightConstraint);
     }
 
     protected override void ArrangeContent(Size size)
     {
-        // The cells leave the lines free: their own backgrounds would cover them.
-        var height = Math.Max(0, size.Height - row.GridLook.HorizontalLine);
+        _isLaidOut = true;
         for (var index = 0; index < _cells.Count; index++)
-        {
-            var top = row.TopOf(_first + index);
-            _cells[index].Arrange(new Rect(StartOf(_first + index), top, CellWidth(_first + index), Math.Max(0, height - top)));
-        }
+            ArrangeCell(_cells[index], _first + index, size.Height);
         _groups?.Arrange(new Rect(0, 0, size.Width, ((SkUiDataGridHeader)row).GroupHeight));
         if (_marks is null)
             return;
         _marks.Arrange(new Rect(Point.Zero, size));
         _marks.InvalidatePaint(); // they are beside the texts
+    }
+
+    private void ArrangeCell(SkUiDataGridCellLabel cell, int column, double rowHeight)
+    {
+        // The cells leave the lines free: their own backgrounds would cover them.
+        var top = row.TopOf(column);
+        cell.Arrange(new Rect(StartOf(column), top, CellWidth(column), Math.Max(0, rowHeight - row.GridLook.HorizontalLine - top)));
     }
 
     private double CellWidth(int column) => Math.Max(0, Columns.WidthOf(column) - Columns.LineOf(column));

@@ -21,16 +21,6 @@ internal sealed class SkUiDataGridRows(SkUiDataGrid grid, SkUiDataGridLayout lay
 
     internal int IndexOf(object? item) => Items.IndexOf(item);
 
-    /// <summary>The grid takes the focus, also for the taps its rows take for it.</summary>
-    protected override bool TakesKeyboardFocus => false;
-
-    /// <summary>Nor are the rows as a whole something to tap for a screen reader: each cell is.</summary>
-    protected override void OnPopulateSemantics(SkUiSemanticsInfo info)
-    {
-        base.OnPopulateSemantics(info);
-        info.Actions = SkUiSemanticsActions.None;
-    }
-
     /// <summary>The app's items, those without a row included.</summary>
     internal IEnumerable SourceItems => Items.Source;
 

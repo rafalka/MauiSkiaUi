@@ -127,7 +127,7 @@ Headers are not reached by keys yet: offer another way to sort where that matter
 
 ## Screen readers
 
-A cell is read with the name of its column ("Total, 120.00") and as selected in a selected row. Each row is read from its first column to its last, frozen or not. A double tap does what a tap does. A header that sorts is a button and says how it sorts ([`SkUiStrings`](../design/Localization.md)). Name the grid with `SemanticProperties.Description`.
+A cell is read with the name of its column ("Total, 120.00") and as selected in a selected row. Each row is read from its first column to its last, frozen or not. A double tap does what a tap does. A header that sorts is a button and says how it sorts ([`SkUiStrings`](../design/Localization.md)). Name the grid with `SemanticProperties.Description`. Moving the current cell with the keys reads it too. A column with a `CellTemplate` and no `Value` or `Binding` is then read by its name only, so give it one.
 
 ## Style
 

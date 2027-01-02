@@ -860,6 +860,8 @@ public partial class SkUiCoreNode : ISkUiCoreNode, INotifyPropertyChanged, ISkUi
     /// </summary>
     internal void InvalidateMeasureFromChild()
     {
+        if (OnChildMeasureInvalidated())
+            return;
         _measureDirty = true;
         _arrangeDirty = true;
         _layoutPending = true;
@@ -868,6 +870,13 @@ public partial class SkUiCoreNode : ISkUiCoreNode, INotifyPropertyChanged, ISkUi
         if (_updateDepth == 0)
             FlushInvalidation();
     }
+
+    /// <summary>
+    /// A child's measure changed. Return <c>true</c> when this node measures and arranges the child itself, right away: then neither it
+    /// nor what it is in is laid out again. For a container whose own size does not depend on its children, while it gives them other
+    /// content or places; any other time <c>false</c> (default), which lays the tree out before the next frame.
+    /// </summary>
+    protected virtual bool OnChildMeasureInvalidated() => false;
 
     /// <summary>
     /// Whether this node's own picture depends on its children's layout (a table's track backgrounds and separators), so a

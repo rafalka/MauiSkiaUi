@@ -39,7 +39,7 @@ public sealed class DataGridDemoPage : ComponentDemoPage
     private bool _hasGroups;
     private string _filter = AllOrders;
 
-    public DataGridDemoPage() : base(nameof(SkUiDataGrid), new SkUiDataGrid(), widthRange: (160, 1200, 340), heightRange: (160, 900, 420), height: PreviewHeight.Fill)
+    public DataGridDemoPage() : base(nameof(SkUiDataGrid), new SkUiDataGrid(), heightRange: (160, 900, 420), height: PreviewHeight.Fill)
     {
         _grid = (SkUiDataGrid)SkiaControl;
         SemanticProperties.SetDescription(_grid, "Orders");

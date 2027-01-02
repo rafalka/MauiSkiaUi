@@ -307,7 +307,7 @@ Two owners share one helper, `SkUiPullToRefresh`: the indicator (the public Core
 
 | Topic | How |
 | --- | --- |
-| **Columns** | One layout object holds the order, the widths and the horizontal offset for the header and every row. A row has text nodes (Core labels) for the columns near the viewport only; they are reused for other columns as the grid scrolls sideways |
+| **Columns** | One layout object holds the order, the widths and the horizontal offset for the header and every row. A row has text nodes (Core labels) for the columns near the viewport only; they are reused for other columns as the grid scrolls sideways. The widths are known, so a row measures and places a cell that gets another column or text at once (`OnChildMeasureInvalidated`), and no row or page is laid out for it |
 | **Staying in place** | [Scroll-linked effects](#scroll-linked-effects): the header follows the horizontal offset, the frozen cells stay by a translation, and the scrolling cells are clipped where the frozen ones end. Nothing is recorded again for it |
 | **Templates** | Cells with a `CellTemplate` are views in a layer over the row's texts, recycled per template |
 | **Sorting and filtering** | A table from rows to items beside the app's list, which is never changed. Without a sort and a filter there is no table |
