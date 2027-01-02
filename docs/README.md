@@ -21,6 +21,7 @@
 | [CONTRIBUTING](../CONTRIBUTING.md) | Reporting bugs, proposing features, opening pull requests |
 | [Development](../Development.md) | Solution layout, building, CI, adding a control |
 | [Releasing](Releasing.md) | Versions, branches, the changelog and the publish workflow |
+| [Code signing](CodeSigning.md) | How the released demo and samples apps are signed, the code signing policy and the setup |
 | [Architecture](design/Architecture.md) | How SkiaUi works: start here |
 | [Requirements](design/Requirements.md) | Goals, scope, principles, requirement status |
 | [Roadmap](design/Roadmap.md) | What shipped in each release (the latest: 1.21, backdrop blur and the 1.20 follow-ups), the backlog and the open device checks |
