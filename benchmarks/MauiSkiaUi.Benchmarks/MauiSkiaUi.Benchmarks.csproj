@@ -28,5 +28,6 @@
     <!-- By name in the scenarios, and only where it exists: a baseline commit may be older than the package. -->
     <ProjectReference Include="../../MauiSkiaUi.Markdown/MauiSkiaUi.Markdown.csproj" Condition="Exists('../../MauiSkiaUi.Markdown/MauiSkiaUi.Markdown.csproj')" />
     <ProjectReference Include="../../MauiSkiaUi.Charts/MauiSkiaUi.Charts.csproj" Condition="Exists('../../MauiSkiaUi.Charts/MauiSkiaUi.Charts.csproj')" />
+    <ProjectReference Include="../../MauiSkiaUi.DataGrid/MauiSkiaUi.DataGrid.csproj" Condition="Exists('../../MauiSkiaUi.DataGrid/MauiSkiaUi.DataGrid.csproj')" />
   </ItemGroup>
 </Project>

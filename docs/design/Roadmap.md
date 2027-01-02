@@ -247,6 +247,11 @@ Released 1 January 2027.
 
 Checked: charts on an iOS simulator, an Android emulator (also with TalkBack), physical devices, Windows and Mac Catalyst (drags; the rest there drawn in software); radio buttons and expanders on a Galaxy S9 and a Galaxy S25 with TalkBack and an iPad with VoiceOver; choosing from and closing a picker's popup on the S9 with TalkBack; VoiceOver's outline of a link on several lines on an iPad. What is still open for charts, popups, screen readers and the leftovers is on the [verification backlog](#verification-backlog), under 1.23.
 
+### 1.24.0 (in development)
+
+- **Data grid** in a package of its own, `SkiaUi.Maui.DataGrid`, built 1 January 2027: [SkUiDataGrid](../controls/SkUiDataGrid.md) (virtualized rows and columns, a header and leading columns that stay, widths by content or share, header groups, styles from the data, templates, sorting, filters, resizing, row selection, highlights under the mouse, keys and screen readers, loading more, an empty view). A preview until 1.25: its API can still change.
+- **Keys for own controls:** `KeyDown` on both layers, and the hooks a control of an app's own needs to take keyboard focus ([SkUiView.md](../controls/SkUiView.md#keys-and-controls-of-your-own)).
+
 ## Backlog (1.x)
 
 Taken up when a real app needs it, roughly in this order within each area. Items name the control or mechanism; their designs are in the linked docs.
@@ -262,7 +267,7 @@ Taken up when a real app needs it, roughly in this order within each area. Items
   - **Charts** (F4) in an optional `SkiaUi.Maui.Charts` package: sparklines, donuts, line, area and bar series, tooltip, reference lines and point selection on both layers shipped in [1.23](#1230-charts-the-devflow-package-and-screen-readers-shipped), as a preview until 1.24; gauges, pan and zoom later.
   - **Chips** (F5, [1.18](#1180-the-sheet-chips-tab-headers-and-the-time-clock-screen-set-shipped), built), which the pickers' tokens are drawn as since [1.20](#1200-value-inputs-lists-and-the-sheet-finished-shipped); **range slider and rating** (F6, shipped in [1.20](#1200-value-inputs-lists-and-the-sheet-finished-shipped)) and **autocomplete** (F7), shipped in [1.20](#1200-value-inputs-lists-and-the-sheet-finished-shipped).
   - **Lottie** (F8) in an optional `SkiaUi.Maui.Lottie` package on Skottie, drawn by the compositor.
-  - **Data grid** (F9): virtualized rows, frozen header and columns, sorting, column resize; builds on the virtual stack's Core twin and horizontal layout (both shipped in 1.20).
+  - **Data grid** (F9) in an optional `SkiaUi.Maui.DataGrid` package: built for [1.24](#1240-in-development), as a preview until 1.25. Later: groups of rows with summaries, pinned rows, editing in cells, moving columns by dragging, a filter menu, cell and range selection, copying, rows of different heights, sorting by keyboard.
   - **Backdrop blur** (F10): shipped in [1.21](#1210-backdrop-blur-and-the-120-follow-ups-shipped); its spike held 58–60 fps on the Galaxy S9 (the bar was 50).
 - **Badges on any drawn view** ([issue #162](https://github.com/rafalka/MauiSkiaUi/issues/162), design: [Badges.md](Badges.md)). A dot, count or short text, later an icon, set with `SkUiBadge` attached properties on any `SkUiView` or with a `SkUiCoreBadge` on any Core node. It is drawn in a new adornment pass outside the view's clips, so it can stick out past corners. The tab view, chip and avatar keep their badges and later share the drawing. Shipped in [1.19](#1190-and-1191-colors-that-follow-the-system-and-badges-shipped) (phase E: text and dot badges, [SkUiBadge.md](../controls/SkUiBadge.md)); icons, counts and motion in [1.22](#1220-text-fields-badges-popups-and-accessibility-shipped).
 
@@ -343,6 +348,7 @@ The last pass was 1.22's, 22 to 27 December 2026: Mac Catalyst (macOS 26.7) with
 
 - **VoiceOver on an iPhone:** not run. **Narrator:** not run. **Windows:** a real mouse and a touch screen, and the system's own dark mode and text size.
 - **TalkBack on the Galaxy S9, by ear:** links, calendar, picker wheels, range slider, rating, password reveal, chips, running a swipe row's action, Move up / Move down, a sheet's Dismiss. Their nodes were read there and are right, apart from the last three (not seen); TalkBack 17 on an emulator reads the wheels, range slider and rating as expected.
+- **1.24, the data grid:** looked at on an iOS 27.2 simulator, an Android 17 emulator and Mac Catalyst (sorting, scrolling both ways, selecting, templates, header groups); flings measured on a Galaxy S9 and a T865 tablet ([Benchmarks.md](Benchmarks.md)). Open: a finger on the resize grips, a keyboard on a device, VoiceOver and TalkBack, all of Windows.
 - **1.23, by ear:** a radio button's place in its group and an expander's state. Checked on 31 December 2026 on the Galaxy S9 with Samsung's TalkBack, which got both in words of ours (it read only "in list" and no new state before). TalkBack 17.2 on a Galaxy S25 was silent after a double tap on an expander until it got Android 16's event; with it, both are read there, and with VoiceOver on an iPad. Still open: Narrator. The platforms' own objects have them ([Accessibility.md](Accessibility.md#verification)).
 - **iPad:** a trackpad and a hardware keyboard.
 - **1.23, charts:** checked on an iOS simulator and an Android emulator (taps, held drags, keys, turned labels, dark colors, TalkBack), and on Mac Catalyst (drags; the goal line, point colors, turned labels and donuts only in software, as the display was off); by hand on physical devices and Windows (31 December 2026). Still open: VoiceOver, Narrator, the Mac's GPU surface, and swiping a carousel whose pages hold charts.

@@ -15,6 +15,8 @@ internal sealed class SkUiGestureSet(object owner)
     public EventHandler<SkUiSwipedEventArgs>? Swiped;
     public EventHandler<SkUiPanUpdatedEventArgs>? PanUpdated;
     public EventHandler<SkUiPinchUpdatedEventArgs>? PinchUpdated;
+    /// <summary>No gesture, but as rare: kept here, so that other elements have no field for it.</summary>
+    public EventHandler<SkUiKeyEventArgs>? KeyDown;
     // The commands are SkUiView's (Core nodes have only the events). Their parameters stay in the view's bindable store and are
     // read when used, not copied here in a change callback: MAUI raises no change for a value that Equals the old one (issue #114).
     public ICommand? DoubleTappedCommand;

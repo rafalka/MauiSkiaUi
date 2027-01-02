@@ -241,7 +241,7 @@ public class SkUiDragger : SkUiView, ISkUiDraggerOwner, ISkUiKeyHandler
     }
 
     /// <inheritdoc />
-    internal override bool TakesKeyboardFocus => true;
+    protected internal override bool TakesKeyboardFocus => true;
 
     bool ISkUiKeyHandler.OnKeyDown(in SkUiKeyEvent key) => IsEnabled && Model.OnKeyDown(key);
 

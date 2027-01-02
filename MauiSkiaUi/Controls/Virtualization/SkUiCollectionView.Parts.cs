@@ -311,7 +311,7 @@ public partial class SkUiCollectionView
         protected override bool HandlesTap => owner.WantsItemTaps;
 
         // The list is one tab stop; arrow keys move its current item (SkUiCollectionView.Keyboard).
-        internal override bool TakesKeyboardFocus => false;
+        protected internal override bool TakesKeyboardFocus => false;
 
         protected override bool OnSemanticsCustomAction(int index) => owner.PerformReorderAction(this, index);
 
@@ -471,7 +471,7 @@ public partial class SkUiCollectionView
 
         protected override bool HandlesTap => owner.AllowGroupExpandCollapse && Content is not null;
 
-        internal override bool TakesKeyboardFocus => false; // a stop of the list's arrow keys, not a tab stop
+        protected internal override bool TakesKeyboardFocus => false; // a stop of the list's arrow keys, not a tab stop
 
         protected override void OnTapped(SkUiTappedEventArgs args)
         {

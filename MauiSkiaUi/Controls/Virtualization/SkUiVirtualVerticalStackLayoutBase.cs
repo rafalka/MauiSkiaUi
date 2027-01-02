@@ -612,8 +612,8 @@ public abstract partial class SkUiVirtualVerticalStackLayoutBase : SkUiView, ISk
     /// <summary>Indices of the realized items (tests, diagnostics).</summary>
     internal (int First, int Last) RealizedRange => Engine.RealizedRange;
 
-    /// <summary>The views waiting in the recycling pool.</summary>
-    internal IEnumerable<ISkUiView> RecycledViews => Engine.RecycledViews;
+    /// <summary>The recycled views waiting for reuse. They keep what they showed last; a list of your own can have them let go of it, as when its items are replaced.</summary>
+    protected internal IEnumerable<ISkUiView> RecycledViews => Engine.RecycledViews;
 
     /// <summary>Views waiting in the recycling pool (tests, diagnostics).</summary>
     internal int PooledViews => Engine.PooledViews;

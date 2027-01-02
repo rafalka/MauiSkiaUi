@@ -452,11 +452,11 @@ public class SkUiCoreSegmentedControl : SkUiCoreNode, ISkUiFontElement, ISkUiSeg
     internal Rect SegmentBounds(int index) => Model.SegmentBounds(index);
 
     /// <inheritdoc />
-    internal override bool TakesKeyboardFocus => Model.Count > 0;
+    protected internal override bool TakesKeyboardFocus => Model.Count > 0;
 
     /// <inheritdoc />
     /// <remarks>The look draws the focus around the track.</remarks>
-    internal override bool ShowsFocusRing => false;
+    protected internal override bool ShowsFocusRing => false;
 
     bool ISkUiKeyHandler.OnKeyDown(in SkUiKeyEvent key) => Model.OnKeyDown(key);
 

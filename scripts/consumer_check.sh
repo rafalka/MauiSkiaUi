@@ -67,6 +67,7 @@ cat >"$app/ConsumerCheck.csproj" <<EOF
     <PackageReference Include="SkiaUi.Maui.CommunityToolkit" Version="$version" />
     <PackageReference Include="SkiaUi.Maui.Markdown.Math" Version="$version" />
     <PackageReference Include="SkiaUi.Maui.Charts" Version="$version" />
+    <PackageReference Include="SkiaUi.Maui.DataGrid" Version="$version" />
   </ItemGroup>
 </Project>
 EOF
@@ -85,7 +86,7 @@ assets, net, version = sys.argv[1], sys.argv[2], sys.argv[3]
 data = json.load(open(assets))
 (target_name, target), = data["targets"].items()
 failures = []
-for package in ("SkiaUi.Maui", "SkiaUi.Maui.CommunityToolkit", "SkiaUi.Maui.Markdown", "SkiaUi.Maui.Markdown.Math", "SkiaUi.Maui.Charts"):
+for package in ("SkiaUi.Maui", "SkiaUi.Maui.CommunityToolkit", "SkiaUi.Maui.Markdown", "SkiaUi.Maui.Markdown.Math", "SkiaUi.Maui.Charts", "SkiaUi.Maui.DataGrid"):
     entry = target.get(f"{package}/{version}")
     if entry is None:
         failures.append(f"{package} {version} not restored")

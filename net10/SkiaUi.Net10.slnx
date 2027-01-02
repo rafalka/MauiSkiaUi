@@ -16,6 +16,7 @@
   <Project Path="../MauiSkiaUi.Markdown/MauiSkiaUi.Markdown.csproj" />
   <Project Path="../MauiSkiaUi.Markdown.Math/MauiSkiaUi.Markdown.Math.csproj" />
   <Project Path="../MauiSkiaUi.Charts/MauiSkiaUi.Charts.csproj" />
+  <Project Path="../MauiSkiaUi.DataGrid/MauiSkiaUi.DataGrid.csproj" />
   <Project Path="../MauiSkiaUi.DevFlow/MauiSkiaUi.DevFlow.csproj" />
   <Project Path="../MauiSkiaUiDemo/MauiSkiaUiDemo.csproj" />
 </Solution>

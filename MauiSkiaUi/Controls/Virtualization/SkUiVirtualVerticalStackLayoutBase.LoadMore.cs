@@ -79,7 +79,21 @@ public abstract partial class SkUiVirtualVerticalStackLayoutBase : ISkUiLoadMore
     public bool IsLoadMoreActive { get => (bool)GetValue(IsLoadMoreActiveProperty); set => SetValue(IsLoadMoreActiveProperty, value); }
 
     /// <summary>Raised when the layout asks for more items, before <see cref="LoadMoreCommand"/>.</summary>
-    public event EventHandler? LoadingMore;
+    public event EventHandler? LoadingMore
+    {
+        add
+        {
+            _loadingMore += value;
+            _loadMore?.OnHandlersChanged();
+        }
+        remove
+        {
+            _loadingMore -= value;
+            _loadMore?.OnHandlersChanged();
+        }
+    }
+
+    private EventHandler? _loadingMore;
 
     /// <summary>Sets <see cref="LoadMoreMode"/> (same as the property setter).</summary>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="value"/> is not a defined <see cref="SkUiLoadMoreMode"/>.</exception>
@@ -141,6 +155,21 @@ public abstract partial class SkUiVirtualVerticalStackLayoutBase : ISkUiLoadMore
             _loadMore.UserScrolled = false;
     }
 
+    /// <summary>
+    /// Creates what the load-more row shows, for a list of your own that lays it out itself; <c>null</c> (the default):
+    /// <see cref="LoadMoreTemplate"/>, or the "Load more" button and spinner. Such a view takes its own taps and calls
+    /// <see cref="RequestLoadMore"/>, and shows by <see cref="IsLoadMoreActive"/> whether items are loading.
+    /// </summary>
+    protected virtual ISkUiView? CreateLoadMoreView() => null;
+
+    /// <summary>
+    /// Asks for more items now, as a tap on the load-more row does. Nothing happens while they are loading, while nothing more can
+    /// load, or with <see cref="SkUiLoadMoreMode.None"/>.
+    /// </summary>
+    protected void RequestLoadMore() => _loadMore?.Run();
+
+    ISkUiView? ISkUiLoadMoreOwner.CreateLoadMoreContent() => CreateLoadMoreView();
+
     (double Length, double Across, bool AtStart) ISkUiVirtualStackHost<ISkUiView>.MeasureLoadMoreRow(double cross, bool horizontal)
     {
         var atStart = _loadMore?.AtStart == true;
@@ -177,11 +206,11 @@ public abstract partial class SkUiVirtualVerticalStackLayoutBase : ISkUiLoadMore
     bool ISkUiLoadMoreOwner.LoadMoreEndShows =>
         Engine.ItemCount == 0 || (_loadMore?.AtStart == true ? FirstIndexInBand == 0 : LastIndexInBand == Engine.ItemCount - 1);
 
-    bool ISkUiLoadMoreOwner.HasLoadingMoreHandlers => LoadingMore is not null;
+    bool ISkUiLoadMoreOwner.HasLoadingMoreHandlers => _loadingMore is not null;
 
     void ISkUiLoadMoreOwner.WriteLoadMoreActive(bool value) => WriteBack(IsLoadMoreActiveProperty, value);
 
-    void ISkUiLoadMoreOwner.RaiseLoadingMore() => LoadingMore?.Invoke(this, EventArgs.Empty);
+    void ISkUiLoadMoreOwner.RaiseLoadingMore() => _loadingMore?.Invoke(this, EventArgs.Empty);
 
     void ISkUiLoadMoreOwner.AdoptLoadMoreRow(SkUiView row) => AttachChild(row);
 

@@ -97,6 +97,57 @@ public class FramePacerTests
     }
 
     [Fact]
+    public void A_motion_reports_before_its_frame_is_drawn()
+    {
+        using var display = new Display();
+        display.Settle();
+        var moved = 0;
+        display.Scroller.Scrolled += (_, _) => moved++;
+        display.Scroller.AnimateScrollTo(0, 500, Motion);
+        display.RunUi();
+        display.DrawRequested();
+        display.RunUi();
+        var before = moved;
+        var drawn = display.Renderer.Compositor.FrameCount;
+        List<long> posted = [];
+        // Android shows a frame through the UI thread: work posted after the drawing would run ahead of that.
+        display.OnPosted = () => posted.Add(display.Renderer.Compositor.FrameCount);
+        display.Vsync();
+        Assert.True(display.DrawOne());
+        Assert.Equal(drawn + 1, display.Renderer.Compositor.FrameCount);
+        Assert.Equal([drawn], posted);
+        display.OnPosted = null;
+        display.RunUi();
+        Assert.Equal(before + 1, moved);
+    }
+
+    [Fact]
+    public void Commits_the_ui_thread_makes_while_the_frame_they_answer_is_drawn_are_shown_once_per_refresh()
+    {
+        using var display = new Display();
+        display.Settle();
+        display.Scroller.Scrolled += (_, _) => display.Box.Color = display.Box.Color == Colors.Red ? Colors.Blue : Colors.Red;
+        display.Scroller.AnimateScrollTo(0, 500, Motion);
+        display.RunUi();
+        display.DrawRequested();
+        display.OnPosted = display.RunUi; // the UI thread is free: it answers at once, beside the drawing
+        for (var refresh = 0; refresh < 20; refresh++)
+        {
+            var before = display.Frames;
+            display.Vsync();
+            display.DrawRequested();
+            Assert.Equal(before + 1, display.Frames);
+        }
+        display.Now += Motion.TotalMilliseconds; // the next frame is the motion's last, and its report changes the color once more
+        display.NextRefresh();
+        display.NextRefresh();
+        Assert.Equal(500, display.Scroller.ScrollY, 3);
+        Assert.Equal(display.Box.Color == Colors.Red ? SKColors.Red : SKColors.Blue, display.BoxPixel);
+        Assert.False(display.HasPendingCommits);
+        Assert.False(display.VsyncPosted);
+    }
+
+    [Fact]
     public void A_frame_drawn_for_another_reason_does_not_ask_for_a_second_vsync()
     {
         using var display = new Display();
@@ -248,7 +299,7 @@ public class FramePacerTests
                 VsyncPosted = true;
                 VsyncsAsked++;
             });
-            Renderer = new SkUiFrameRenderer(Scroller, _ui.Enqueue, _pacer.OnCommit, static () => { });
+            Renderer = new SkUiFrameRenderer(Scroller, Post, _pacer.OnCommit, static () => { });
             Renderer.RequestFrame();
         }
 
@@ -263,9 +314,17 @@ public class FramePacerTests
         /// <summary>Runs once, when the GL thread has taken the request and the frame has not started.</summary>
         public Action? BeforeBeginFrame { get; set; }
         public Action? BeforeEndFrame { get; set; }
+        /// <summary>Runs whenever something was posted to the UI thread, on the thread that posted it.</summary>
+        public Action? OnPosted { get; set; }
         public bool LastFrameDrewCommits { get; private set; }
         public bool HasPendingCommits => Renderer.Compositor.HasPendingCommits;
         public SKColor BoxPixel => _bitmap.GetPixel(50, 50);
+
+        private void Post(Action action)
+        {
+            _ui.Enqueue(action);
+            OnPosted?.Invoke();
+        }
 
         public void RunUi()
         {

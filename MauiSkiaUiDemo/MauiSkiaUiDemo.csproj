@@ -128,6 +128,7 @@
 		<!-- Drawn pickers show their lists in CommunityToolkit.Maui's popups. -->
 		<ProjectReference Include="..\MauiSkiaUi.CommunityToolkit\MauiSkiaUi.CommunityToolkit.csproj" />
 		<ProjectReference Include="..\MauiSkiaUi.Charts\MauiSkiaUi.Charts.csproj" />
+		<ProjectReference Include="..\MauiSkiaUi.DataGrid\MauiSkiaUi.DataGrid.csproj" />
 		<!-- The Markdown view and its formulas. -->
 		<ProjectReference Include="..\MauiSkiaUi.Markdown.Math\MauiSkiaUi.Markdown.Math.csproj" />
 	</ItemGroup>

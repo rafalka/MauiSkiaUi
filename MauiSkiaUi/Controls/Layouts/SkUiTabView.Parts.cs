@@ -545,7 +545,7 @@ public partial class SkUiTabView
             Model.Tap(args.Position);
         }
 
-        internal override bool TakesKeyboardFocus => Model.TakesInput;
+        protected internal override bool TakesKeyboardFocus => Model.TakesInput;
 
         bool ISkUiKeyHandler.OnKeyDown(in SkUiKeyEvent key) => Model.OnKeyDown(key);
 

@@ -164,7 +164,8 @@ CONTENT_PROPERTIES = {"Content", "Children"}
 SWIPE_ITEMS_PROPERTIES = {"LeftItems", "RightItems", "TopItems", "BottomItems"}
 # Property elements whose values are drawn content too (views, or templates of views).
 DRAWN_VALUE_PROPERTIES = {"ControlTemplate", "ItemTemplate", "EmptyView", "EmptyViewTemplate", "StateViews", "Header",
-                          "ContentTemplate", "AlternateContent", "AlternateContentTemplate"}
+                          "ContentTemplate", "AlternateContent", "AlternateContentTemplate", "HeaderTemplate", "CellTemplate",
+                          "LoadMoreTemplate"}
 # Drawn views that make good surface roots: a region of the page. Any other drawn view directly in MAUI content is a
 # surface of its own.
 REGION_ROOTS = {"SkUiContentView", "SkUiLayout", "SkUiGrid", "SkUiVerticalStackLayout", "SkUiHorizontalStackLayout", "SkUiStackLayout",

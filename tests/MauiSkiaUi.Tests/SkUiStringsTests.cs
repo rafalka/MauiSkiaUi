@@ -30,6 +30,7 @@ public sealed class SkUiStringsTests : IDisposable
         var strings = new SkUiStrings();
 
         Assert.Equal(("OK", "Cancel", "Load more"), (strings.AcceptText, strings.CancelText, strings.LoadMoreText));
+        Assert.Equal(("Sorted ascending", "Sorted descending"), (strings.SortedAscendingText, strings.SortedDescendingText));
         Assert.Equal(("Selected", "Expanded", "Collapsed"), (strings.SelectedStateText, strings.ExpandedStateText, strings.CollapsedStateText));
         Assert.Equal(("Cut", "Copy", "Paste", "Select all"), (strings.CutText, strings.CopyText, strings.PasteText, strings.SelectAllText));
         Assert.Throws<ArgumentNullException>(() => strings.AcceptText = null!);

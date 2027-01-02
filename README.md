@@ -55,7 +55,7 @@ Parity with MAUI is the starting point. What drawn controls add on top of it:
 
 ## Packages
 
-SkiaUi is five NuGet packages, released together with one version and one [changelog](https://github.com/rafalka/MauiSkiaUi/blob/master/CHANGELOG.md), and **SkiaUi.Maui.DevFlow**, a tool for Debug builds with its own versions. Only **SkiaUi.Maui** is required; the others are optional add-ons that depend on it, so an app pays only for what it uses.
+SkiaUi is six NuGet packages, released together with one version and one [changelog](https://github.com/rafalka/MauiSkiaUi/blob/master/CHANGELOG.md), and **SkiaUi.Maui.DevFlow**, a tool for Debug builds with its own versions. Only **SkiaUi.Maui** is required; the others are optional add-ons that depend on it, so an app pays only for what it uses.
 
 | Package | What it provides | Depends on |
 | --- | --- | --- |
@@ -64,6 +64,7 @@ SkiaUi is five NuGet packages, released together with one version and one [chang
 | **[SkiaUi.Maui.Markdown](https://www.nuget.org/packages/SkiaUi.Maui.Markdown/)** | A drawn Markdown view on both layers ([`SkUiMarkdownView`, `SkUiCoreMarkdown`](docs/controls/SkUiMarkdownView.md)): headings, lists, tables, code, quotes, alerts, footnotes and images, the same on every platform and safe with untrusted documents (nothing a document says happens by itself) | SkiaUi.Maui, [Markdig](https://github.com/xoofx/markdig) |
 | **[SkiaUi.Maui.Markdown.Math](https://www.nuget.org/packages/SkiaUi.Maui.Markdown.Math/)** | Formulas for the Markdown view: LaTeX in `$ … $` and `$$ … $$` drawn with [CSharpMath](https://github.com/verybadcat/CSharpMath), each one checked before it is drawn so a hostile formula cannot crash the app | SkiaUi.Maui.Markdown, CSharpMath |
 | **[SkiaUi.Maui.Charts](https://www.nuget.org/packages/SkiaUi.Maui.Charts/)** | Drawn charts on both layers ([`SkUiChart`, `SkUiCoreChart`](docs/controls/SkUiChart.md)): lines, areas and bars with axes, a legend and a tooltip, [donuts](docs/controls/SkUiDonutChart.md) and [sparklines](docs/controls/SkUiSparkline.md). Preview: its API can still change in 1.24 | SkiaUi.Maui |
+| **[SkiaUi.Maui.DataGrid](https://www.nuget.org/packages/SkiaUi.Maui.DataGrid/)** | A drawn data grid ([`SkUiDataGrid`](docs/controls/SkUiDataGrid.md)): a row per item and a column per value, a header and leading columns that stay, sorting, filters, resizable columns, row selection, loading more. Preview: its API can still change in 1.25 | SkiaUi.Maui |
 | **[SkiaUi.Maui.DevFlow](https://www.nuget.org/packages/SkiaUi.Maui.DevFlow/)** | For Debug builds: lets [.NET MAUI DevFlow](https://github.com/dotnet/maui-labs) and AI agents list, tap and drag drawn controls ([DevFlow.md](docs/DevFlow.md)). Its version is the version of the DevFlow agent it is built against | SkiaUi.Maui, Microsoft.Maui.DevFlow.Agent.Core |
 
 The [migration skills](plugins/skiaui-migration/README.md) and the [DevFlow skill](plugins/skiaui-devflow/README.md) for AI coding agents are Claude Code plugins in this repository, not NuGet packages.
@@ -109,6 +110,12 @@ Optional packages, each added the same way:
 
   ```bash
   dotnet add package SkiaUi.Maui.Charts
+  ```
+
+- **Showing tables of data?** Add **SkiaUi.Maui.DataGrid** (preview); it needs no registration ([SkUiDataGrid](docs/controls/SkUiDataGrid.md)):
+
+  ```bash
+  dotnet add package SkiaUi.Maui.DataGrid
   ```
 
 ## Quick start

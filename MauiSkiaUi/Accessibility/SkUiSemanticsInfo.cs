@@ -177,6 +177,13 @@ public sealed class SkUiSemanticsInfo
     public bool IsHorizontal { get; set; }
 
     /// <summary>
+    /// The control is a row of cells, as in a table: the elements inside are read from the leading side to the trailing one, whatever the
+    /// order they are drawn in, and one by one, also where a control around the row has a description. The row itself is no element. Default
+    /// <c>false</c>: in the order they are drawn.
+    /// </summary>
+    public bool IsCellRow { get; set; }
+
+    /// <summary>
     /// Whether the element is expanded: a combo box's list is open, the content under a header shows. <c>null</c> (default): it does not
     /// expand. Except for a combo box and a text field it is read after the name, by the screen reader's own words where the platform has
     /// such a state, else as <see cref="SkUiStrings.ExpandedStateText"/> or <see cref="SkUiStrings.CollapsedStateText"/>: do not add it to
@@ -254,6 +261,7 @@ public sealed class SkUiSemanticsInfo
         IsEnabled = true;
         Actions = WrappingActions = SkUiSemanticsActions.None;
         IsHorizontal = false;
+        IsCellRow = false;
         IsExpanded = null;
         TextField = null;
         Pane = null;

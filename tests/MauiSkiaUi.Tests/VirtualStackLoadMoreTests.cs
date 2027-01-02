@@ -67,6 +67,27 @@ public class VirtualStackLoadMoreTests
 
     private static Rect ItemOnScreen(SkUiVirtualScrollView list, int index) => OnScreen(list, (View)list.GetRealizedView(index)!);
 
+    /// <summary>XAML sets the attributes in order: a handler can come after the mode.</summary>
+    [Fact]
+    public void AHandlerThatComesAfterTheModeShowsTheManualRow()
+    {
+        var stack = new SkUiVirtualVerticalStackLayout { LoadMoreMode = SkUiLoadMoreMode.Manual };
+        Assert.Null(stack.LoadMoreRow); // nothing would load
+        stack.LoadingMore += OnLoading;
+        Assert.True(stack.LoadMoreRow!.IsVisible);
+        stack.LoadingMore -= OnLoading;
+        Assert.False(stack.LoadMoreRow.IsVisible);
+
+        var list = new SkUiCollectionView { LoadMoreMode = SkUiLoadMoreMode.Manual, ItemsSource = Rows(0, 3), ItemTemplate = RowTemplate() };
+        SkUiTestHelpers.Arrange(list, 300, 500);
+        Assert.DoesNotContain(SkUiSemanticsTree.Build(list).Flatten(), static node => node.Label == "Load more");
+        list.LoadingMore += OnLoading;
+        SkUiTestHelpers.Arrange(list, 300, 500);
+        Assert.Contains(SkUiSemanticsTree.Build(list).Flatten(), static node => node.Label == "Load more");
+
+        static void OnLoading(object? sender, EventArgs args) { }
+    }
+
     [Fact]
     public void ManualLoadMoreShowsAButtonRowAfterTheItemsWhileMoreCanLoad()
     {

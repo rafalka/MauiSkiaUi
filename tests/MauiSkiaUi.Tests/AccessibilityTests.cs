@@ -35,6 +35,71 @@ public class AccessibilityTests
     private static string Describe(SkUiSemanticsTree tree) =>
         string.Join(" | ", tree.Flatten().Select(node => $"{node.Role}:{node.Label}"));
 
+    /// <summary>Draws its children in another order than they are read in.</summary>
+    private sealed class CellRow : SkUiAbsoluteLayout
+    {
+        public CellRow(params (string Text, double X)[] cells)
+        {
+            foreach (var (text, x) in cells)
+            {
+                var label = new SkUiLabel { Text = text };
+                AbsoluteLayout.SetLayoutBounds(label, new Rect(x, 0, 40, 20));
+                Children.Add(label);
+            }
+        }
+
+        protected override void OnPopulateSemantics(SkUiSemanticsInfo info)
+        {
+            base.OnPopulateSemantics(info);
+            info.IsCellRow = true;
+        }
+    }
+
+    [Theory]
+    [InlineData(FlowDirection.LeftToRight, "Text:before | Text:a | Text:b1 | Text:b2 | Text:c | Text:after")]
+    [InlineData(FlowDirection.RightToLeft, "Text:before | Text:a | Text:b1 | Text:b2 | Text:c | Text:after")]
+    public void ARowOfCellsIsReadFromItsLeadingSide(FlowDirection direction, string expected)
+    {
+        var root = Stack(new SkUiLabel { Text = "before", HeightRequest = 20, WidthRequest = 50 }, new CellRow(("c", 100), ("a", 0), ("b1", 50), ("b2", 50)) { HeightRequest = 20 },
+            new SkUiLabel { Text = "after", HeightRequest = 20, WidthRequest = 50 });
+        root.FlowDirection = direction;
+        Assert.Equal(expected, Describe(Tree(root)));
+        SemanticProperties.SetDescription(root, "group"); // takes the texts around the row, and not the cells
+        Assert.Equal("None:group | Text:a | Text:b1 | Text:b2 | Text:c", Describe(Tree(root)));
+    }
+
+    [Theory]
+    [InlineData(FlowDirection.LeftToRight)]
+    [InlineData(FlowDirection.RightToLeft)]
+    public void AFingerFindsWhatIsInFrontInARowOfCells(FlowDirection direction)
+    {
+        var root = Stack(new CellRow(("behind", 30), ("front", 0), ("apart", 100)) { HeightRequest = 20 }, new CellRow(("other behind", 30), ("other front", 0)) { HeightRequest = 20 });
+        root.FlowDirection = direction;
+        var tree = Tree(root);
+        Assert.Equal("Text:front | Text:behind | Text:apart | Text:other front | Text:other behind", Describe(tree));
+        foreach (var (front, behind) in new[] { ("front", "behind"), ("other front", "other behind") })
+        {
+            var (first, second) = (BoundsOf(front), BoundsOf(behind));
+            Assert.Equal(front, tree.HitTest(first.Intersect(second).Center)?.Label);
+            Assert.Equal(behind, tree.HitTest(new Point(direction == FlowDirection.LeftToRight ? second.Right - 2 : second.Left + 2, second.Center.Y))?.Label);
+        }
+
+        Rect BoundsOf(string label) => tree.Flatten().Single(node => node.Label == label).Bounds;
+    }
+
+    [Fact]
+    public void ASliverIsNoElement()
+    {
+        var root = new SkUiAbsoluteLayout { ClipToBounds = true };
+        foreach (var (text, x) in new[] { ("sliver", 299.995), ("shown", 299d) })
+        {
+            var label = new SkUiLabel { Text = text };
+            AbsoluteLayout.SetLayoutBounds(label, new Rect(x, 0, 40, 20));
+            root.Children.Add(label);
+        }
+        Assert.Equal("Text:shown", Describe(Tree(root)));
+    }
+
     [Fact]
     public void ControlsAreElementsWithTheirRolesAndText()
     {

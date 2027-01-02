@@ -136,11 +136,30 @@ public partial class SkUiView : ISkUiAccessibleNode
     /// <summary>Rebuilds the surface's semantics tree, for changes of what <see cref="OnPopulateSemantics"/> reads that do not redraw.</summary>
     protected void InvalidateSemantics() => SkUiSemantics.Invalidate(this);
 
-    /// <summary>Whether the view takes keyboard focus when visible, enabled and a tab stop (interactive views do).</summary>
-    internal virtual bool TakesKeyboardFocus => WantsActivation;
+    /// <summary>
+    /// A key of a hardware keyboard went down while the view or one inside it has keyboard focus: innermost first, until a handler sets
+    /// <see cref="SkUiKeyEventArgs.Handled"/>. It comes before what the control itself does with the key, and before Tab moves the focus,
+    /// Space and Enter activate and arrows scroll. Without a focused element the surface's root gets the keys, where the platform sends them.
+    /// Typing into a text field raises nothing (use its text events), and a page behind an open modal sheet gets no keys.
+    /// </summary>
+    public event EventHandler<SkUiKeyEventArgs>? KeyDown { add => GestureSet.KeyDown += value; remove => GestureSet.KeyDown -= value; }
+
+    /// <summary>
+    /// Raises <see cref="KeyDown"/>. A control of your own overrides it to handle keys: call the base first, so an app's handler can take
+    /// the key, and set <see cref="SkUiKeyEventArgs.Handled"/> for those it used. See <see cref="TakesKeyboardFocus"/>.
+    /// </summary>
+    protected virtual void OnKeyDown(SkUiKeyEventArgs args) => _gestures?.KeyDown?.Invoke(this, args);
+
+    void ISkUiAccessibleNode.RaiseKeyDown(SkUiKeyEventArgs args) => OnKeyDown(args);
+
+    /// <summary>
+    /// Whether the view takes keyboard focus (Tab, <c>Focus()</c>) while it is visible, enabled and a tab stop; the base: when it reacts to
+    /// taps, other than right clicks. A control of your own with keys returns <c>true</c>. When the answer changes, call <see cref="RevalidateFocus"/>.
+    /// </summary>
+    protected internal virtual bool TakesKeyboardFocus => WantsActivation;
 
     /// <summary>Whether the look's focus ring is drawn while the view has keyboard focus from the keyboard (a popup's list shows its own highlight instead).</summary>
-    internal virtual bool ShowsFocusRing => true;
+    protected internal virtual bool ShowsFocusRing => true;
 
     /// <summary>Corner radii of the focus ring (default: the press effect's).</summary>
     internal virtual CornerRadius FocusRingCornerRadii => PressEffectCornerRadii;
@@ -238,10 +257,10 @@ public partial class SkUiView : ISkUiAccessibleNode
     bool ISkUiAccessibleNode.IsKeyboardFocusable => IsVisible && IsTabStop && IsVisualStateEnabled && TakesKeyboardFocus;
 
     /// <summary>
-    /// Something the node's focusability depends on changed (a command's <c>CanExecute</c> or parameter): a focused node that
-    /// no longer takes keyboard focus loses it, as a disabled native control does.
+    /// Call it when <see cref="TakesKeyboardFocus"/> may have changed: a focused view that no longer takes keyboard focus loses it, as a
+    /// disabled native control does.
     /// </summary>
-    private protected void RevalidateFocus()
+    protected void RevalidateFocus()
     {
         if (IsFocused)
             SkUiFocusManager.ValidateAll();
@@ -272,7 +291,7 @@ public partial class SkUiView : ISkUiAccessibleNode
     /// The view's keyboard focus, or whether it came from the keyboard (<paramref name="ringVisible"/>), changed; called
     /// before the ring is drawn or hidden. A collection view draws the ring on its current item instead of itself.
     /// </summary>
-    private protected virtual void OnKeyboardFocusChanged(bool focused, bool ringVisible) { }
+    protected virtual void OnKeyboardFocusChanged(bool focused, bool ringVisible) { }
 
     /// <summary>
     /// Draws or hides the look's focus ring over the view, also without keyboard focus: the current item of a focused

@@ -117,6 +117,8 @@ The catalog lives in [benchmarks/Scenarios/Scenarios.cs](../../benchmarks/Scenar
 | `markdown-append` | The same document; update = a few words appended to the last paragraph, as a stream does. On a baseline without the package, an update replaces the empty content, so its number means nothing |
 | `core-chart-10k` | A `SkUiCoreChart` with three lines of 10,000 points; update = new values for one line; motion = scrolled a little with the whole chart in view, so every frame draws it. On a baseline without the package: an empty host |
 | `skui-sparklines` | 200 rows of a `SkUiLabel` and a `SkUiSparkline` with 30 points; update = new values in every row (re-record, no layout); motion = scrolled to the end. On a baseline without the package: empty boxes |
+| `skui-datagrid-20`, `skui-datagrid-40` | A `SkUiDataGrid` over 10,000 rows and 20 or 40 columns, two of them frozen, a formatted text in every cell; update = scrolled a screen down, so every row on it shows another item. Both cost the same, as only the columns near the viewport have cells. On a baseline without the package: an empty view |
+| `skui-datagrid-fling`, `skui-datagrid-fling-sideways` `[device]` | The same grid with 20 columns flicked down, or with 40 flicked two times to the far columns and two times back, at the fastest speed a finger gives, every 0.5 s for 3 s |
 | `skui-avatars` | 1,000 `SkUiAvatarView` with initials colored by name; update = new names (re-record, no layout). Libraries without the control build a round `SkUiBorder` around an `SkUiLabel`, so a baseline from before C8 compares one drawn node against the composition |
 | `skui-steppers` | 1,000 `SkUiStepper` in a two-column grid; update = toggle `IsEnabled` (every stepper re-records its look-drawn chrome) |
 | `shimmer-page` | 60 placeholder rows of Core bones (180 bones) in one `SkUiCoreShimmer`, wave effect; update = the bones resized (re-layout and re-record of the bones, the effect kept); device motion = the wave (frame stats). Without the shimmer (a baseline from before C9) the same bones stand still, so the comparison is the shimmer's own cost: about +0.4 ms to composite a frame on headless raster (the group layer, the tint and the band), nothing recorded per frame |
@@ -309,6 +311,51 @@ The DIPs are for a view moving at half the scroll speed; one that moves with the
 - **44 of 46 rows within noise.** `measure` showed +8.3 % on `skui-labels` and +6.5 % on `mixed-script-labels`; with `--quiet-gc` (`-n 8 -r 3`) both are within noise (+1.0 % and −3.6 %), so it was a collection landing in that phase.
 - **Allocations** grow by a constant 70 to 80 KB per scenario (under 2 %) in scenarios that set none of the new options.
 - The pointer path has no headless scenario; press scale frame times are on the [verification backlog](Roadmap.md#verification-backlog).
+
+### Data grid: what a new column costs (2 January 2027)
+
+A column that comes in gives each of about 30 rows a new cell, in one frame. UI thread, timers in a trial build, 40 columns flung sideways, medians in ms:
+
+| | S9 before | S9 after | T865 before | T865 after |
+| --- | --- | --- | --- | --- |
+| Texts: shaping and lines | 3.4 | 2.5 | 3.2 | 2.4 |
+| Other layout | 3.4 | 0 | 2.7 | 0 |
+| Giving the cells their column and text, placing them | 0.8 | 1.8 | 0.6 | 1.4 |
+| Recording | 3.9 | 4.1 | 2.7 | 3.2 |
+| **Together** | **11.7** | **8.8** | **9.4** | **7.2** |
+
+- **Layout:** each new cell had its row, the list and the page laid out again. Now the row places it itself.
+- **Texts:** `SKFont.Typeface` was read three times per text, through native code and a lock, and every cut text measured "…" again.
+
+Frames shown per second, before, after, after, before, as in the next section (medians of six runs):
+
+| Scenario | S9 | T865 |
+| --- | --- | --- |
+| `skui-datagrid-fling-sideways` | 50.8 → 58.0 | 52.5 → 52.3 |
+| `skui-datagrid-fling` | 56.7 → 57.6 | 48.9 → 50.0 |
+| `virtual-stack-fling` | 51.8 → 52.1 | 40.8 → 39.9 |
+| `collection-fling` | 58.6 → 58.4 | 51.6 → 51.1 |
+
+- **Only the S9's sideways fling is a clear gain.** The T865 composites 53 frames per second in every scenario and already showed nearly all of them sideways.
+- **Left as it is:** recording takes 1.5 to 1.7 ms in frames that record nothing, because each scroll-linked view commits its values with every scroll report (two per row, [ScrollingAndCollectionViews.md](ScrollingAndCollectionViews.md#scroll-linked-effects)).
+
+### Android: scroll reports before the drawing (1 January 2027)
+
+A frame's reports are posted before it is drawn instead of after ([RenderingPipeline.md](RenderingPipeline.md#animation-tiers)). Old, new, new, old on a Galaxy S9 (Android 10, flight mode) and a T865 tablet (Android 16), both 60 Hz; net10, Release; one warm-up and three measured runs per launch, medians of six. Frames shown per second, as below.
+
+| Scenario | S9 | T865 |
+| --- | --- | --- |
+| `skui-datagrid-fling-sideways` | 44.5 → 52.0 | 40.5 → 48.3 |
+| `skui-datagrid-fling` | 56.1 → 57.0 | 43.5 → 45.7 |
+| `virtual-stack-fling` | 51.6 → 52.3 | 39.5 → 38.5 |
+| `collection-fling` | 58.4 → 58.2 | 49.3 → 49.4 |
+| `virtual-fling` | 57.3 → 57.3 | 49.8 → 49.2 |
+| `scroll-fling` | 59.0 → 58.6 | 50.2 → 49.5 |
+
+- **Only the sideways grid is a clear gain;** the others are within their runs' spread (2 to 6 frames per second).
+- **`motionFps` does not show any of this:** the same number of frames is composited, fewer of them are lost on the way to the screen.
+- **`motionMaxRenderMs` of the grid's fling down rose** (10 → 42 ms on the S9, 19 → 61 on the T865): one slow frame per run, now that the UI thread works, and allocates, while the render thread draws. Not looked into further.
+- **Compare launches of the same age:** the tablet guarantees a new app a processor speed for about 36 s. When that ends, the same sideways fling falls from 39 to 33 frames per second.
 
 ### Android: one composite per refresh (1 January 2027)
 
