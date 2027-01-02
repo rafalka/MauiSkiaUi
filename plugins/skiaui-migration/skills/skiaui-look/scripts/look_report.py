@@ -63,9 +63,14 @@ def table(header, rows):
 
 
 def main(paths):
+    # Before Python 3.15, redirected output on Windows is in the ANSI code page, which cannot encode the table header's Δ.
+    # File names that are not valid Unicode are escaped rather than an error.
+    sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
     if not paths:
         print(__doc__.strip(), file=sys.stderr)
         return 2
+    if "-" in paths:
+        sys.stdin.reconfigure(encoding="utf-8", errors="replace")  # as the files below, not in the ANSI code page
     differs = False
     for path in paths:
         with (sys.stdin if path == "-" else open(path, encoding="utf-8", errors="replace")) as stream:

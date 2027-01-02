@@ -939,6 +939,9 @@ def xaml_files(paths):
 
 
 def main():
+    # Before Python 3.15, redirected output on Windows is in the ANSI code page, which cannot encode every file name.
+    # File names that are not valid Unicode are escaped rather than an error.
+    sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("paths", nargs="+")
     parser.add_argument("--root", default=".", help="project folder indexed for custom controls and styles")
