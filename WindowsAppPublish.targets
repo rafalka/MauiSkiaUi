@@ -1,0 +1,49 @@
+<Project>
+  <!--
+    Self-contained Windows publish of the demo and samples apps (demo-publish.yml attaches them to each release): a folder
+    that runs on a PC without .NET and the Windows App SDK. The WebView2 Runtime is not in it: pages with a WebView need the PC's.
+
+      dotnet publish MauiSkiaUiDemo -f net11.0-windows10.0.19041.0 -c Release -p:SelfContained=true -p:EnableProfiling=false -o <folder>
+
+    Imported by the two app projects: these properties must not reach the libraries, so they can't go on the command line
+    (PublishTrimmed and WindowsAppSDKSelfContained fail their builds). -r win-x64 fails too: the library's .pri is then
+    looked for in a win-x64 folder it is not built into. Without it the publish is for this PC's architecture.
+  -->
+  <PropertyGroup Condition="'$(SelfContained)' == 'true' and $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">
+    <_SkUiWindowsAppPublish>true</_SkUiWindowsAppPublish>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+  </PropertyGroup>
+
+  <!-- Trimmed (310 -> 190 MB for the demo), only assemblies marked as trimmable. Not in Debug: DevFlow relies on reflection. -->
+  <PropertyGroup Condition="'$(_SkUiWindowsAppPublish)' == 'true' and '$(Configuration)' != 'Debug'">
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimMode>partial</TrimMode>
+    <!-- As in the library (MauiSkiaUi/TrimAnalysis.props): read-only collections from collection expressions, flagged in case they are
+         passed to WinRT. The apps pass theirs to SkiaUi and MAUI, which wrap what they show. -->
+    <NoWarn>$(NoWarn);CsWinRT1032</NoWarn>
+  </PropertyGroup>
+
+  <!--
+    WinUI reads MAUI's view models (Shell's NavigationViewItemViewModel, the title bar's) by reflection, which the trimmer
+    does not see: without their getters the apps throw "Property Get method was not found" and Shell navigation breaks.
+    Touring the published app (scripts/page_tour.sh, its exe option) shows such breaks after a MAUI update.
+    SkiaUi (1 MB more) is kept whole as a safeguard: the demo's (?) help also looks members up on the controls' interfaces
+    (EditorHelp), and the trimmer removes interfaces no code calls, so a text could go missing without an error.
+  -->
+  <ItemGroup Condition="'$(_SkUiWindowsAppPublish)' == 'true' and '$(PublishTrimmed)' == 'true'">
+    <TrimmerRootAssembly Include="Microsoft.Maui" RootMode="All" />
+    <TrimmerRootAssembly Include="Microsoft.Maui.Controls" RootMode="All" />
+    <TrimmerRootAssembly Include="MauiSkiaUi" RootMode="All" />
+  </ItemGroup>
+
+  <!--
+    Left out: debug symbols (290 MB, most of it SkiaSharp's and ANGLE's), XML documentation (the demo embeds what it shows) and
+    the Windows App SDK's machine learning runtime (40 MB), which the apps don't use.
+  -->
+  <Target Name="_SkUiSlimWindowsAppPublish" AfterTargets="ComputeResolvedFilesToPublishList" Condition="'$(_SkUiWindowsAppPublish)' == 'true' and '$(Configuration)' != 'Debug'">
+    <ItemGroup>
+      <_SkUiUnpublished Include="@(ResolvedFileToPublish)" Condition="'%(Extension)' == '.pdb' or '%(Extension)' == '.xml' or '%(Filename)%(Extension)' == 'onnxruntime.dll' or '%(Filename)%(Extension)' == 'DirectML.dll'" />
+      <ResolvedFileToPublish Remove="@(_SkUiUnpublished)" />
+    </ItemGroup>
+  </Target>
+</Project>

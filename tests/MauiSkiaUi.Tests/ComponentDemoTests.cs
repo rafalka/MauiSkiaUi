@@ -695,7 +695,7 @@ public class ComponentDemoTests
         static Rect Bounds(SkUiView view) => SkUiDiagnostics.GetRootBounds(view) ?? throw new InvalidOperationException("Not in a drawn tree.");
     }
 
-    private static T Editor<T>(ComponentDemoPage page, string name) where T : SkUiView =>
+    internal static T Editor<T>(ComponentDemoPage page, string name) where T : SkUiView =>
         Descendants(page.Editors).OfType<T>().Single(editor => editor.AutomationId == "Edit" + name);
 
     private static bool ContainsComponent(ComponentDemoPage page, Type type)

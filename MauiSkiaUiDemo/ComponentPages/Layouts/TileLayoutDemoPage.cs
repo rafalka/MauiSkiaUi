@@ -83,7 +83,7 @@ public sealed class TileLayoutDemoPage : ComponentDemoPage
             TextColor = Colors.White, FontSize = 22, FontAttributes = FontAttributes.Bold,
             HorizontalOptions = LayoutOptions.Center, VerticalOptions = LayoutOptions.Center
         };
-        count.SetBinding(SkUiLabel.TextProperty, new Binding(nameof(SkUiTileOverflow.HiddenCount), stringFormat: "+{0}"));
+        count.SetBinding(SkUiLabel.TextProperty, Binding.Create(static (SkUiTileOverflow overflow) => overflow.HiddenCount, stringFormat: "+{0}"));
         return new SkUiBorder { StrokeThickness = 0, CornerRadius = 6, Background = Color.FromRgba(0, 0, 0, 0.55), Content = count };
     });
 }

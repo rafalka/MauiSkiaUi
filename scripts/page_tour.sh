@@ -10,6 +10,7 @@
 #   scripts/page_tour.sh -a samples -d 500  # one app, shorter stay on each page
 #   scripts/page_tour.sh --no-build --all   # reuse the last build; list known exceptions too
 #   scripts/page_tour.sh --net 10           # the .NET 10 line (MAUI 10); default net11
+#   scripts/page_tour.sh -a demo --exe out/MauiSkiaUiDemo.exe  # a published app (trimmed: WindowsAppPublish.targets)
 #
 # Pages are opened and scrolled, and the first shown drawn picker on each is opened and closed (its popup: on Windows a
 # Community Toolkit popup). Nothing is tapped, so other popups and dialogs are not covered.
@@ -26,6 +27,7 @@ OUT=""
 TIMEOUT=900
 BUILD=true
 ALL=false
+EXE=""
 
 usage() {
     cat <<'EOF'
@@ -39,6 +41,7 @@ Usage: scripts/page_tour.sh [options]
   --net 10|11      .NET line (default: SKUI_NET, else 11)
   --all            also list the known exceptions (DevFlow's broker, cancellations, ...)
   --no-build       reuse the last build
+  --exe PATH       tour this executable, e.g. a published app, instead of a build (with -a demo or -a samples)
   -h, --help       this help
 EOF
 }
@@ -53,6 +56,7 @@ while [[ $# -gt 0 ]]; do
         --net) NET="$2"; shift 2 ;;
         --all) ALL=true; shift ;;
         --no-build) BUILD=false; shift ;;
+        --exe) EXE="$2"; BUILD=false; shift 2 ;;
         -h|--help) usage; exit 0 ;;
         *) echo "Unknown option: $1" >&2; usage >&2; exit 2 ;;
     esac
@@ -88,7 +92,7 @@ executable() {
 # Known exceptions, not failures. A block (one logged exception with its stack) matching one of these is skipped.
 #   DevFlow's agent (Debug demo and samples) retrying its broker on localhost:19223 (or that address by number) when no broker runs.
 #   Cancellations: image loads of views scrolled away or pages left, timers stopped.
-#   MAUI's packaged-app probe (Package.Current) in an unpackaged app.
+#   MAUI's packaged-app probe (AppInfoUtils, Package.Current) in an unpackaged app; Release builds inline its get_IsPackagedApp.
 #   SkUiColumnsModel.Compose: a Format naming columns not added yet, caught (columns are added one by one).
 summarize() {
     awk -v all="$ALL" '
@@ -97,7 +101,7 @@ summarize() {
             if (block ~ /Microsoft\.Maui\.DevFlow|(localhost|127\.0\.0\.1|\[::1\]):19223/) return "DevFlow broker"
             if (header ~ /(SocketException|WebSocketException): (No connection could be made|Unable to connect)/ && block !~ /MauiSkiaUi/) return "DevFlow broker"
             if (header ~ /(OperationCanceledException|TaskCanceledException)/) return "cancellation"
-            if (block ~ /AppInfoUtils\.get_IsPackagedApp/) return "MAUI packaged-app probe"
+            if (block ~ /Microsoft\.Maui\.ApplicationModel\.AppInfoUtils/) return "MAUI packaged-app probe"
             if (header ~ /FormatException/ && block ~ /SkUiColumnsModel\.Compose/) return "SkUiColumnsModel format (caught)"
             return ""
         }
@@ -144,6 +148,7 @@ summarize() {
 
 IFS=',' read -r -a APP_LIST <<< "$APPS"
 for app in "${APP_LIST[@]}"; do project_dir "$app" > /dev/null; done
+[[ -z "$EXE" || ${#APP_LIST[@]} -eq 1 ]] || { echo "--exe needs one app: -a demo or -a samples" >&2; exit 2; }
 
 if $BUILD; then
     for app in "${APP_LIST[@]}"; do
@@ -157,7 +162,8 @@ fi
 
 status=0
 for app in "${APP_LIST[@]}"; do
-    exe="$(executable "$app")"
+    exe="${EXE:-$(executable "$app")}"
+    [[ "$exe" == */* ]] || exe="./$exe"  # a bare name would be looked up on PATH
     [[ -f "$exe" ]] || { echo "Not built: $exe" >&2; exit 1; }
     echo "Touring $app..."
     code=0
