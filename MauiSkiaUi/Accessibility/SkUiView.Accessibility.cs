@@ -17,7 +17,7 @@ public partial class SkUiView : ISkUiAccessibleNode
         // MAUI hands Focus() / Unfocus() of a view without a native view (and of a surface root, through its handler's
         // focus mapping) to this event; the surface's focus manager decides.
 #pragma warning disable CS0618 // the event is how handler-less views take focus
-        FocusChangeRequested += OnFocusChangeRequested;
+        FocusChangeRequested += static (view, args) => ((SkUiView)view!).OnFocusChangeRequested(args); // static: no delegate per view
 #pragma warning restore CS0618
     }
 
@@ -173,7 +173,7 @@ public partial class SkUiView : ISkUiAccessibleNode
     internal bool IsFocusRingVisible => _focusRingVisible;
 
 #pragma warning disable CS0618 // FocusRequestArgs belongs to the obsolete event
-    private void OnFocusChangeRequested(object? sender, FocusRequestArgs args)
+    private void OnFocusChangeRequested(FocusRequestArgs args)
 #pragma warning restore CS0618
     {
         var manager = SkUiSemantics.RootOf(this)?.FocusManager;

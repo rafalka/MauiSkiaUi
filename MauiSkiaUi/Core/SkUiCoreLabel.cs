@@ -72,7 +72,6 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement,
         _layout = new SkUiTextLayout(this);
         _padding = DefaultPadding;
         _chrome.SetBorderWidth(DefaultBorderWidth);
-        _lookDefaultsFrom = SkUiLook.Current;
     }
 
     /// <summary>Text inset used until <see cref="SetPadding"/> (none; buttons use the look's).</summary>
@@ -84,7 +83,10 @@ public class SkUiCoreLabel : SkUiCoreNode, ISkUiFontElement, ISkUiBorderElement,
     private bool _paddingExplicit;
     private bool _borderWidthExplicit;
 
-    /// <summary>The look the unset padding and border width were taken from.</summary>
+    /// <summary>
+    /// The look the unset padding and border width were taken from; <c>null</c> until the first measure, which takes them
+    /// again: a derived node's <c>Default*</c> members may need its own constructor body.
+    /// </summary>
     private SkUiLook? _lookDefaultsFrom;
 
     /// <inheritdoc />

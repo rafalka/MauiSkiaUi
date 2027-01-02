@@ -53,13 +53,6 @@ public class SkUiImage : SkUiView
         FadesIn = StartsFade
     };
 
-    /// <summary>Creates an image.</summary>
-    public SkUiImage()
-    {
-        // The default list comes from defaultValueCreator, which raises no change: observe it here (XAML adds to it).
-        OnTransformationsChanged(Transformations);
-    }
-
     /// <summary>Bindable MAUI image source.</summary>
     public static readonly BindableProperty SourceProperty = BindableProperty.Create(nameof(Source), typeof(ImageSource), BindableDeclaringType, null,
         propertyChanged: (view, _, value) => ((SkUiImage)view).OnSourceChanged((ImageSource?)value));
@@ -72,7 +65,7 @@ public class SkUiImage : SkUiView
         propertyChanged: (view, _, value) => ((SkUiImage)view).Slot.IsAnimationPlaying = (bool)value);
     /// <summary>Bindable <see cref="Transformations"/>.</summary>
     public static readonly BindableProperty TransformationsProperty = BindableProperty.Create(nameof(Transformations), typeof(IList<ISkUiImageTransformation>), BindableDeclaringType, null,
-        defaultValueCreator: _ => new ObservableCollection<ISkUiImageTransformation>(),
+        defaultValueCreator: view => ((SkUiImage)view).CreateTransformations(),
         propertyChanged: (view, _, value) => ((SkUiImage)view).OnTransformationsChanged((IList<ISkUiImageTransformation>?)value));
     /// <summary>Bindable <see cref="CacheType"/>.</summary>
     public static readonly BindableProperty CacheTypeProperty = BindableProperty.Create(nameof(CacheType), typeof(SkUiImageCacheType), BindableDeclaringType, SkUiImageCacheType.All,
@@ -460,6 +453,14 @@ public class SkUiImage : SkUiView
     {
         _downsampleToViewSize = value;
         Reload();
+    }
+
+    /// <summary>The default list, made on the first read: followed from then on (XAML adds to it), as a set one is.</summary>
+    private ObservableCollection<ISkUiImageTransformation> CreateTransformations()
+    {
+        var list = new ObservableCollection<ISkUiImageTransformation>();
+        TransformationsListener.Listen(list);
+        return list;
     }
 
     private void OnTransformationsChanged(IList<ISkUiImageTransformation>? value)

@@ -339,8 +339,8 @@ public class SkUiButton : SkUiLabel, SkUiButtonImageLayout.IText
     {
         var enabled = IsVisualStateEnabled;
         var fill = ButtonFill(enabled);
-        SkUiLook.Current.DrawButton(canvas, new SkUiButtonPaint(new SKRect(0, 0, (float)Width, (float)Height), CornerRadii,
-            fill.Color, ToSkColor(BorderColor), (float)BorderWidth, _press?.Visual ?? SkUiPressVisual.None, enabled)
+        SkUiLook.Current.DrawButton(canvas, new SkUiButtonPaint(new SKRect(0, 0, (float)Width, (float)Height), PressEffectCornerRadii,
+            fill.Color, ToSkColor(BorderColor), (float)AppliedBorderWidth, _press?.Visual ?? SkUiPressVisual.None, enabled)
         {
             FillPaint = fill.Gradient,
             PressColor = PressColorOf(_press)
@@ -357,7 +357,7 @@ public class SkUiButton : SkUiLabel, SkUiButtonImageLayout.IText
 
     /// <inheritdoc />
     internal override SKPath? CreateShadowOutline(float width, float height) =>
-        ReferenceEquals(PaintBackground, _buttonPainter) ? ChromeShadowOutline(width, height, CornerRadii, ButtonFill(IsVisualStateEnabled).ToPaint()) : null;
+        ReferenceEquals(PaintBackground, _buttonPainter) ? ChromeShadowOutline(width, height, PressEffectCornerRadii, ButtonFill(IsVisualStateEnabled).ToPaint()) : null;
 
     /// <inheritdoc />
     protected override void OnPopulateSemantics(SkUiSemanticsInfo info)

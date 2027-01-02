@@ -16,10 +16,12 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 ### Fixes
 
 - **Right-click recognizers and the keyboard:** a drawn view whose only tap recognizer takes the secondary button (`TapGestureRecognizer` with `Buttons="Secondary"`) is no longer a tab stop, and screen readers no longer offer to activate it: neither Enter / Space nor a screen reader's double tap is a right click, so nothing happened. Right clicks work as before, and a recognizer that takes the primary button too is still activated. Changing the `Buttons` or `NumberOfTapsRequired` of a recognizer updates both at once.
+- **Buttons and a changed look:** an `SkUiButton` or `SkUiChip` that was drawn once kept its corners and border width when the look changed (the app's, or a parent's `Look`). It now takes the new look's, as the Core ones do. Corners and borders the app set stay, and `CornerRadius` set to the app look's default under a parent's `Look` is no longer ignored. Not covered: corners that a visual state, trigger or `ClearValue` set and removed again, and corners or a border width the app read while they were unset, stay as they were then; removing a border width equal to an earlier look's default shows at the button's next repaint.
 
 ### Other
 
 - **Smoother virtualized lists on Android:** a surface draws one frame per display refresh while a fling or an animated scroll runs. Before, the changes the app made meanwhile (a list bringing in rows) got a second frame in the same refresh, and only one of the two was shown. On a Galaxy S9 a fling of a virtual list shows 58 frames per second instead of 51, one of a virtual stack layout 46 instead of 27, with about half and a third less allocated. While something on a surface moves, a spinner too, a change is drawn with the next refresh.
+- **Less memory per drawn view:** `SkUi*` views no longer store default values the app never set. On .NET 10 a drawn box or layout keeps 7.1 KB instead of 7.5, a label 8.2 instead of 8.8, a button 9.0 instead of 10.2, an image 7.8 instead of 8.8, a bordered card 9.0 instead of 10.1, and a swipe view 15 instead of 22.5 (numbers: [Benchmarks.md](docs/design/Benchmarks.md#memory-per-view-2-january-2027)). The swipe view creates a side's `SwipeItems` when the side is set or first read, so an unused side is no longer among its logical children. Core nodes are unchanged.
 
 ## 1.23.0
 
