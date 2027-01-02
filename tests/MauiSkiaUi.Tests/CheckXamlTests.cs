@@ -782,6 +782,26 @@ public class CheckXamlTests
     }
 
     [Fact]
+    public void TheAuditReportsAFileWhoseNameIsNotValidUnicode()
+    {
+        var project = Directory.CreateTempSubdirectory("skiaui-audit");
+        try
+        {
+            // Half a surrogate pair: Windows keeps it in the name, .NET replaces it with a valid character elsewhere.
+            File.WriteAllText(Path.Combine(project.FullName, "Caf\udce9.xaml"), """
+                <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui" />
+                """);
+            var (exitCode, output) = Execute([Script("skiaui-audit", "audit_maui_app.py"), project.FullName]);
+            Assert.Equal(0, exitCode);
+            Assert.Contains("Caf", output);
+        }
+        finally
+        {
+            project.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
     public void TheAuditNamesTheDrawnReplacementOfADataGrid()
     {
         var project = Directory.CreateTempSubdirectory("skiaui-audit");

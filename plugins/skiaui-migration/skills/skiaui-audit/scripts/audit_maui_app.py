@@ -252,7 +252,8 @@ def short_namespace(uri):
 
 def main():
     # Before Python 3.15, redirected output on Windows is in the ANSI code page, which cannot encode the report's arrows.
-    sys.stdout.reconfigure(encoding="utf-8")
+    # File names that are not valid Unicode are escaped rather than an error.
+    sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("app")
     parser.add_argument("--top", type=int, default=25, help="number of pages / views / custom controls to list")
