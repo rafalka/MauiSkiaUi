@@ -11,8 +11,8 @@ public class SkUiGrid : SkUiLayout, IGridLayout
     private static Type BindableDeclaringType => typeof(SkUiGrid);
 
     private readonly GridLayoutManager _manager;
-    private RowDefinitionCollection _rows = new();
-    private ColumnDefinitionCollection _columns = new();
+    private RowDefinitionCollection? _rows; // null until set or first read
+    private ColumnDefinitionCollection? _columns;
     private double _rowSpacing;
     private double _columnSpacing;
     private IGridRowDefinition[]? _rowSnapshot;
@@ -21,13 +21,13 @@ public class SkUiGrid : SkUiLayout, IGridLayout
     /// <summary>Bindable row definitions, including XAML shorthand such as Auto,*.</summary>
     public static readonly BindableProperty RowDefinitionsProperty = BindableProperty.Create(
         nameof(RowDefinitions), typeof(RowDefinitionCollection), BindableDeclaringType, null,
-        defaultValueCreator: view => ((SkUiGrid)view)._rows,
+        defaultValueCreator: view => ((SkUiGrid)view).UseRows(new RowDefinitionCollection()),
         validateValue: SkUiValidate.NotNull,
         propertyChanged: (view, _, value) => ((SkUiGrid)view).OnRowDefinitionsChanged((RowDefinitionCollection)value));
     /// <summary>Bindable column definitions.</summary>
     public static readonly BindableProperty ColumnDefinitionsProperty = BindableProperty.Create(
         nameof(ColumnDefinitions), typeof(ColumnDefinitionCollection), BindableDeclaringType, null,
-        defaultValueCreator: view => ((SkUiGrid)view)._columns,
+        defaultValueCreator: view => ((SkUiGrid)view).UseColumns(new ColumnDefinitionCollection()),
         validateValue: SkUiValidate.NotNull,
         propertyChanged: (view, _, value) => ((SkUiGrid)view).OnColumnDefinitionsChanged((ColumnDefinitionCollection)value));
     /// <summary>Bindable gap between rows.</summary>
@@ -45,8 +45,6 @@ public class SkUiGrid : SkUiLayout, IGridLayout
     public SkUiGrid()
     {
         _manager = new GridLayoutManager(this);
-        _rows.ItemSizeChanged += OnDefinitionsChanged;
-        _columns.ItemSizeChanged += OnDefinitionsChanged;
     }
 
     /// <summary>Rows; an empty collection implies one star row.</summary>
@@ -70,10 +68,18 @@ public class SkUiGrid : SkUiLayout, IGridLayout
 
     private void OnRowDefinitionsChanged(RowDefinitionCollection value)
     {
-        _rows.ItemSizeChanged -= OnDefinitionsChanged;
-        _rows = value;
-        _rows.ItemSizeChanged += OnDefinitionsChanged;
+        UseRows(value);
         OnDefinitionsChanged(this, EventArgs.Empty);
+    }
+
+    /// <summary>Lays out with <paramref name="value"/> and follows its changes: a set collection, or the default one made on the first read.</summary>
+    private RowDefinitionCollection UseRows(RowDefinitionCollection value)
+    {
+        if (_rows is not null)
+            _rows.ItemSizeChanged -= OnDefinitionsChanged;
+        _rows = value;
+        value.ItemSizeChanged += OnDefinitionsChanged;
+        return value;
     }
     /// <summary>Sets columns (same as the property setter).</summary>
     public SkUiGrid SetColumnDefinitions(ColumnDefinitionCollection value)
@@ -85,10 +91,18 @@ public class SkUiGrid : SkUiLayout, IGridLayout
 
     private void OnColumnDefinitionsChanged(ColumnDefinitionCollection value)
     {
-        _columns.ItemSizeChanged -= OnDefinitionsChanged;
-        _columns = value;
-        _columns.ItemSizeChanged += OnDefinitionsChanged;
+        UseColumns(value);
         OnDefinitionsChanged(this, EventArgs.Empty);
+    }
+
+    /// <summary>Lays out with <paramref name="value"/> and follows its changes: a set collection, or the default one made on the first read.</summary>
+    private ColumnDefinitionCollection UseColumns(ColumnDefinitionCollection value)
+    {
+        if (_columns is not null)
+            _columns.ItemSizeChanged -= OnDefinitionsChanged;
+        _columns = value;
+        value.ItemSizeChanged += OnDefinitionsChanged;
+        return value;
     }
     /// <summary>Sets row spacing (same as the property setter).</summary>
     public SkUiGrid SetRowSpacing(double value) { SkUiValidate.ThrowIfNegativeOrNotFinite(value, nameof(value)); RowSpacing = value; return this; }
@@ -97,8 +111,8 @@ public class SkUiGrid : SkUiLayout, IGridLayout
     public SkUiGrid SetColumnSpacing(double value) { SkUiValidate.ThrowIfNegativeOrNotFinite(value, nameof(value)); ColumnSpacing = value; return this; }
     private void OnColumnSpacingChanged(double value) { _columnSpacing = value; InvalidateMeasureOverride(); }
 
-    IReadOnlyList<IGridRowDefinition> IGridLayout.RowDefinitions => _rowSnapshot ??= _rows.Cast<IGridRowDefinition>().ToArray();
-    IReadOnlyList<IGridColumnDefinition> IGridLayout.ColumnDefinitions => _columnSnapshot ??= _columns.Cast<IGridColumnDefinition>().ToArray();
+    IReadOnlyList<IGridRowDefinition> IGridLayout.RowDefinitions => _rowSnapshot ??= _rows?.ToArray<IGridRowDefinition>() ?? [];
+    IReadOnlyList<IGridColumnDefinition> IGridLayout.ColumnDefinitions => _columnSnapshot ??= _columns?.ToArray<IGridColumnDefinition>() ?? [];
     /// <inheritdoc />
     protected override bool AffectsChildLayout(string? propertyName) =>
         propertyName == Grid.RowProperty.PropertyName || propertyName == Grid.ColumnProperty.PropertyName
@@ -164,7 +178,7 @@ public class SkUiGrid : SkUiLayout, IGridLayout
     // a replaced collection give the context back.
     private void UpdateDefinitionBindingContexts()
     {
-        BindableObject[] current = [.. _rows, .. _columns];
+        BindableObject[] current = [.. _rows ?? Enumerable.Empty<RowDefinition>(), .. _columns ?? Enumerable.Empty<ColumnDefinition>()];
         foreach (var previous in _boundDefinitions)
             if (Array.IndexOf(current, previous) < 0)
                 ReleaseBindingContext(previous);

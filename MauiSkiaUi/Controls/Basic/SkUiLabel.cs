@@ -142,18 +142,18 @@ public class SkUiLabel : SkUiView, ISkUiFontElement, ISkUiBorderElement, ISkUiPa
 
     /// <summary>Bindable per-corner radii of the background and border (0: square).</summary>
     public static readonly BindableProperty CornerRadiiProperty = BindableProperty.Create(nameof(CornerRadii), typeof(Microsoft.Maui.CornerRadius), BindableDeclaringType, default(Microsoft.Maui.CornerRadius),
-        defaultValueCreator: view => new Microsoft.Maui.CornerRadius(((SkUiLabel)view).DefaultCornerRadius),
+        defaultValueCreator: view => ((SkUiLabel)view).UnsetCornerRadii,
         validateValue: SkUiValidate.CornerRadii,
         propertyChanged: (view, _, value) => ((SkUiLabel)view).OnCornerRadiiChanged((Microsoft.Maui.CornerRadius)value));
     /// <summary>Bindable uniform corner radius (MAUI Button's <c>int</c> <c>CornerRadius</c>): sets all four <see cref="CornerRadii"/>.</summary>
     public static readonly BindableProperty CornerRadiusProperty = BindableProperty.Create(nameof(CornerRadius), typeof(int), BindableDeclaringType, 0,
-        defaultValueCreator: view => (int)Math.Round(((SkUiLabel)view).DefaultCornerRadius),
+        defaultValueCreator: view => (int)Math.Round(((SkUiLabel)view).UnsetCornerRadii.TopLeft),
         validateValue: SkUiValidate.NonNegative,
         propertyChanged: (view, _, value) => ((SkUiLabel)view).OnCornerRadiusChanged((int)value));
     /// <summary>Bindable border color.</summary>
     public static readonly BindableProperty BorderColorProperty = BindableProperty.Create(nameof(BorderColor), typeof(Color), BindableDeclaringType, null, propertyChanged: (view, _, value) => ((SkUiLabel)view).OnBorderColorChanged((Color?)value));
     /// <summary>Bindable border width.</summary>
-    public static readonly BindableProperty BorderWidthProperty = BindableProperty.Create(nameof(BorderWidth), typeof(double), BindableDeclaringType, 0d, defaultValueCreator: view => ((SkUiLabel)view).DefaultBorderWidth, validateValue: SkUiValidate.NonNegative, propertyChanged: (view, _, value) => ((SkUiLabel)view).OnBorderWidthChanged((double)value));
+    public static readonly BindableProperty BorderWidthProperty = BindableProperty.Create(nameof(BorderWidth), typeof(double), BindableDeclaringType, 0d, defaultValueCreator: view => ((SkUiLabel)view).UnsetBorderWidth, validateValue: SkUiValidate.NonNegative, propertyChanged: (view, _, value) => ((SkUiLabel)view).OnBorderWidthChanged((double)value));
 
     /// <summary>
     /// Starts the applied state from the same defaults the bindable store reports (the <c>Default*</c> members, which
@@ -168,12 +168,16 @@ public class SkUiLabel : SkUiView, ISkUiFontElement, ISkUiBorderElement, ISkUiPa
         _verticalTextAlignment = StyledOr(VerticalTextAlignmentProperty, DefaultTextAlignment);
         _padding = StyledOr(PaddingProperty, DefaultPadding);
         _lineBreakMode = StyledOr(LineBreakModeProperty, DefaultLineBreakMode);
-        if (!IsSet(CornerRadiiProperty) && !IsSet(CornerRadiusProperty))
-            _chrome.SetRadii(new Microsoft.Maui.CornerRadius(DefaultCornerRadius));
+        // A style that set the default itself raised no change: what it set is read from the store.
+        _chrome.SetRadii(IsSet(CornerRadiiProperty) ? CornerRadii : new(IsSet(CornerRadiusProperty) ? CornerRadius : DefaultCornerRadius));
         _chrome.SetBorderColor(StyledOr<Color?>(BorderColorProperty, null));
         _chrome.SetBorderWidth(StyledOr(BorderWidthProperty, DefaultBorderWidth));
         _lookDefaultsFrom = SkUiLook.Current;
+        _chromeApplied = true;
     }
+
+    /// <summary>Whether the constructor body has run: <see cref="_chrome"/> holds what the label draws with (app styles are set before it).</summary>
+    private readonly bool _chromeApplied;
 
     /// <summary>The look the unset padding, corners and border width were taken from.</summary>
     private SkUiLook? _lookDefaultsFrom;
@@ -184,7 +188,7 @@ public class SkUiLabel : SkUiView, ISkUiFontElement, ISkUiBorderElement, ISkUiPa
         var look = SkUiLook.Current;
         if (ReferenceEquals(look, _lookDefaultsFrom)) return;
         _lookDefaultsFrom = look;
-        // Only the applied state: the bindable store keeps reporting the defaults it created (the app look's).
+        // Only the applied state: a default the bindable store made (on a property's first read) stays what it was.
         if (!IsSet(PaddingProperty))
             _padding = DefaultPadding;
         if (!IsSet(CornerRadiiProperty) && !IsSet(CornerRadiusProperty))
@@ -192,6 +196,11 @@ public class SkUiLabel : SkUiView, ISkUiFontElement, ISkUiBorderElement, ISkUiPa
         if (!IsSet(BorderWidthProperty))
             _chrome.SetBorderWidth(DefaultBorderWidth);
     }
+
+    // The defaults the store keeps from a property's first read or set: what the control draws with (its subtree's look), so
+    // that setting any other value is a change, the app look's default included. Before the constructor body: the app look's.
+    private Microsoft.Maui.CornerRadius UnsetCornerRadii => _chromeApplied ? _chrome.Radii : new(DefaultCornerRadius);
+    private double UnsetBorderWidth => _chromeApplied ? _chrome.BorderWidth : DefaultBorderWidth;
 
     /// <inheritdoc />
     private protected override void ForgetLookDefaults()
@@ -344,7 +353,7 @@ public class SkUiLabel : SkUiView, ISkUiFontElement, ISkUiBorderElement, ISkUiPa
     public SkUiLabel SetText(string? value) { Text = value ?? string.Empty; return this; }
     private void OnTextChanged(string? value)
     {
-        if (value is not null) FormattedText = null; // as MAUI: text replaces formatted text
+        if (value is not null && IsSet(FormattedTextProperty)) FormattedText = null; // as MAUI: text replaces formatted text
         value ??= string.Empty;
         if (_text == value) return;
         _text = value;
@@ -568,6 +577,7 @@ public class SkUiLabel : SkUiView, ISkUiFontElement, ISkUiBorderElement, ISkUiPa
     public SkUiLabel SetCornerRadii(Microsoft.Maui.CornerRadius value) { SkUiCornerRadii.Validate(value, nameof(value)); CornerRadii = value; return this; }
     private void OnCornerRadiiChanged(Microsoft.Maui.CornerRadius value)
     {
+        _ = CornerRadius; // its default is the radii drawn until now, so that following the new ones is a change its bindings see
         if (!_chrome.SetRadii(value)) return;
         SyncCornerRadiusProperty();
         InvalidatePaint();
@@ -594,6 +604,9 @@ public class SkUiLabel : SkUiView, ISkUiFontElement, ISkUiBorderElement, ISkUiPa
 
     /// <inheritdoc />
     internal override Microsoft.Maui.CornerRadius PressEffectCornerRadii => _chrome.Radii;
+
+    /// <summary>The border width in use: the set one, else the look's (<see cref="BorderWidth"/> would store its default, see <see cref="SkUiView.StyledOr{T}"/>).</summary>
+    private protected double AppliedBorderWidth => _chrome.BorderWidth;
 
     /// <summary>Whether the label draws rounded chrome instead of the plain rectangular background.</summary>
     private bool HasChrome => SkUiCornerRadii.HasAny(_chrome.Radii) || DrawnChrome.HasBorder;

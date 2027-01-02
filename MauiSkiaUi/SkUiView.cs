@@ -51,7 +51,9 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
     /// constructor runs, so property change callbacks can run before a control's constructor body, which must not reset
     /// what they applied. State the callbacks use is therefore ready before any constructor body (field initializers, or
     /// created on first use when it needs the control), and a constructor body that starts a field from a virtual
-    /// default goes through this. Reads the store only when the property is set: an unstyled control adds no entries.
+    /// default goes through this. Reads the store only when the property is set: an unstyled control adds no entries. Also
+    /// for a property with a <c>defaultValueCreator</c> that layout or drawing reads: MAUI stores such a default on its first
+    /// read (about 230 bytes per view) and then reports the property as set.
     /// </summary>
     private protected T StyledOr<T>(BindableProperty property, T defaultValue) => IsSet(property) ? (T)GetValue(property) : defaultValue;
 
@@ -525,7 +527,7 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
         defaultValueCreator: view => ((SkUiView)view).DefaultClipToBounds);
 
     /// <inheritdoc cref="ClipToBoundsProperty" />
-    public bool ClipToBounds { get => (bool)GetValue(ClipToBoundsProperty); set => SetValue(ClipToBoundsProperty, value); }
+    public bool ClipToBounds { get => StyledOr(ClipToBoundsProperty, DefaultClipToBounds); set => SetValue(ClipToBoundsProperty, value); }
 
     /// <summary>Sets <see cref="ClipToBounds"/> (same as the property setter).</summary>
     public SkUiView SetClipToBounds(bool value) { ClipToBounds = value; return this; }
