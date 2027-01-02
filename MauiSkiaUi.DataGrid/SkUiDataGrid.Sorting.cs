@@ -4,7 +4,6 @@ namespace MauiSkiaUi.DataGrid;
 public partial class SkUiDataGrid
 {
     private static readonly IReadOnlyList<SkUiDataGridSortDescription> Unsorted = [];
-    private SkUiTapGestureRecognizer? _headerTap;
 
     /// <summary>Bindable property for <see cref="SortMode"/>.</summary>
     public static readonly BindableProperty SortModeProperty = BindableProperty.Create(nameof(SortMode), typeof(SkUiDataGridSortMode), BindableDeclaringType, SkUiDataGridSortMode.Single,
@@ -130,29 +129,7 @@ public partial class SkUiDataGrid
             Body.Rows.RefreshItems();
     }
 
-    private void UpdateHeaderGestures()
-    {
-        Needs(_headerTap, SortMode != SkUiDataGridSortMode.None, Body.HeaderHost.Gestures, CreateHeaderTap, out _headerTap);
-        Needs(_resizer, CanResizeColumns, Body.HeaderHost.Gestures, () => new SkUiDataGridColumnResizer(this), out _resizer);
-    }
-
-    private SkUiTapGestureRecognizer CreateHeaderTap()
-    {
-        var tap = new SkUiTapGestureRecognizer();
-        tap.Tapped += (_, args) => OnHeaderTapped(args.Position);
-        return tap;
-    }
-
-    private void OnHeaderTapped(Point position)
-    {
-        var index = Body.Layout.ColumnAtPoint(position.X);
-        if (index < 0 || position.Y < Body.Header.TopOf(index)) // on a group's header
-            return;
-        if (IsSortable(Body.Layout.Columns[index]))
-            SortBy(Body.Layout.Columns[index]);
-    }
-
-    /// <summary>What a tap on the column's header does.</summary>
+    /// <summary>Sorts as a tap on the column's header does: by the next direction.</summary>
     internal void SortBy(SkUiDataGridColumn column)
     {
         var direction = column.SortDirection switch

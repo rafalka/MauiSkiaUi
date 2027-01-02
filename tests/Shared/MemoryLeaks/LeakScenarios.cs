@@ -2520,6 +2520,7 @@ public static class LeakScenarios
             _grid.LoadingMore += static (_, _) => { };
             _grid.Sorting += static (_, _) => { };
             _grid.SortChanged += static (_, _) => { };
+            _grid.SetHeaderTappedCommand(LeakCommands.Shared).HeaderTapped += static (_, _) => { };
             _grid.CellLongPressed += static (_, _) => { };
             _grid.CellSecondaryTapped += static (_, _) => { };
             _grid.Columns[1].SetCellTemplate(CreateTemplate(context)).SetHeaderTemplate(new DataTemplate(() => context.Track(Text("Header"), "header view")));

@@ -252,4 +252,19 @@ public sealed class DataGridResizeTests : IDisposable
         surface.Frame();
         Assert.True(grid.Columns[1].ActualWidth > 250);
     }
+
+    [Fact]
+    public void DraggingAnEdgeIsNoTapOnTheHeader()
+    {
+        var grid = Create();
+        var taps = new List<string?>();
+        grid.HeaderTapped += (_, args) => taps.Add(args.Column.Header);
+        using var surface = Show(grid);
+        var width = grid.Columns[1].ActualWidth;
+        Drag(surface, 200, 40);
+        Assert.NotEqual(width, grid.Columns[1].ActualWidth);
+        Assert.Empty(taps);
+        Drag(surface, 150, 0);
+        Assert.Single(taps);
+    }
 }
