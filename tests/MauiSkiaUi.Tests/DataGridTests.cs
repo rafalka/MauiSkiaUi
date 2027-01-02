@@ -739,7 +739,8 @@ public sealed class DataGridTests : IDisposable
     {
         var grid = Create(columns: 8);
         foreach (var column in grid.Columns)
-            column.SetHeader("000").SetValue(static _ => "000"); // the header is bold in the bundled font's one weight: a pixel wider at most
+            column.SetHeader("000").SetValue(static _ => "000");
+        grid.GridStyle = grid.GridStyle with { HeaderFontAttributes = FontAttributes.None }; // as the rows: how much wider bold is depends on the platform
         grid.FlowDirection = rightToLeft ? FlowDirection.RightToLeft : FlowDirection.LeftToRight;
         grid.Scroller.Overscroll = SkUiOverscrollMode.Bounce;
         using var surface = Show(grid);
@@ -756,8 +757,7 @@ public sealed class DataGridTests : IDisposable
         var pulled = surface.Frame(200);
         Assert.InRange(((ISkUiScrollHost)grid.Scroller).Scroller.OverscrollX * -Math.Sign(pull), 15, 200);
         var (header, rows) = (Ink(pulled, 0, 44), Ink(pulled, 44, Height));
-        Assert.InRange(header.Left - rows.Left, -2, 2);
-        Assert.InRange(header.Right - rows.Right, -2, 2);
+        Assert.Equal(rows, header);
         grid.Touch(new(97_001, SkUiTouchAction.Released, at, TimeSpan.FromMilliseconds(1000)));
     }
 
