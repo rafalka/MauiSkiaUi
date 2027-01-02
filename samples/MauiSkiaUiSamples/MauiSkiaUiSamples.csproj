@@ -74,6 +74,9 @@
     <!-- SkiaUi.Maui.Markdown and its formulas: the Markdown example. -->
     <ProjectReference Include="../../MauiSkiaUi.Markdown.Math/MauiSkiaUi.Markdown.Math.csproj" />
   </ItemGroup>
+  <!-- dotnet publish -p:SelfContained=true on Windows: bundles the Windows App SDK, trimmed. -->
+  <Import Project="../../WindowsAppPublish.targets" />
+
   <!-- SKUI_TOUR=1: opens every page and logs exceptions (scripts/page_tour.sh). -->
   <ItemGroup>
     <Compile Include="../../tests/Shared/PageTour/PageTour.cs" Link="Diagnostics/PageTour.cs" />

@@ -20,6 +20,8 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 ### Other
 
 - **Smoother virtualized lists on Android:** a surface draws one frame per display refresh while a fling or an animated scroll runs. Before, the changes the app made meanwhile (a list bringing in rows) got a second frame in the same refresh, and only one of the two was shown. On a Galaxy S9 a fling of a virtual list shows 58 frames per second instead of 51, one of a virtual stack layout 46 instead of 27, with about half and a third less allocated. While something on a surface moves, a spinner too, a change is drawn with the next refresh.
+- **Demo and samples apps for Windows:** releases have them attached as zips (x64, about 75 MB each). They run without installing .NET or the Windows App SDK.
+- **Demo app:** the component page of `SkUiProgressBar` no longer crashes with the Windows look, whose progress bar is thinner than the shortest height the page offered.
 
 ## 1.23.0
 

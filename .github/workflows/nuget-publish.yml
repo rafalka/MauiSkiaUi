@@ -491,6 +491,6 @@ jobs:
     with:
       configuration: Release
       app: demo-and-samples
-      platforms: android-and-maccatalyst
+      platforms: all
       release_tag: v${{ needs.prepare.outputs.version }}
     secrets: inherit

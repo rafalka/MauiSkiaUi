@@ -3,11 +3,12 @@ name: Demo publish
 # Builds publishable packages of the demo app (MauiSkiaUiDemo) and/or the samples app (MauiSkiaUiSamples) and
 # uploads them as artifacts. Android APK is produced unsigned/debug-keystore style for sideload testing unless
 # ANDROID_KEYSTORE_* secrets are configured. Mac Catalyst requires a macOS runner and is published as an unsigned
-# .app in a zip (right-click > Open on first launch).
+# .app in a zip (right-click > Open on first launch). Windows is an unsigned, self-contained, trimmed x64 folder in a zip
+# (WindowsAppPublish.targets); every page of it is opened (scripts/page_tour.sh) before it is uploaded.
 #
 # With release_tag set (by hand, or by nuget-publish.yml after each release), the apps are built from that tag and
-# attached to its GitHub release as SkiaUi-Demo-<version>-android-arm64.apk, SkiaUi-Demo-<version>-maccatalyst.zip
-# and the same for SkiaUi-Samples.
+# attached to its GitHub release as SkiaUi-Demo-<version>-android-arm64.apk, SkiaUi-Demo-<version>-maccatalyst.zip,
+# SkiaUi-Demo-<version>-windows-x64.zip and the same for SkiaUi-Samples. Releases up to 1.23.0 have no Windows apps.
 
 on:
   workflow_dispatch:
@@ -36,7 +37,8 @@ on:
         options:
           - android
           - maccatalyst
-          - android-and-maccatalyst
+          - windows
+          - all
         default: android
       release_tag:
         description: Release tag (e.g. v1.0.0) to build from and attach the apps to; empty for artifacts only
@@ -53,7 +55,7 @@ on:
         default: demo-and-samples
       platforms:
         type: string
-        default: android-and-maccatalyst
+        default: all
       release_tag:
         type: string
         default: ""
@@ -75,6 +77,7 @@ jobs:
     outputs:
       android: ${{ steps.select.outputs.android }}
       maccatalyst: ${{ steps.select.outputs.maccatalyst }}
+      windows: ${{ steps.select.outputs.windows }}
     steps:
       - name: Select apps and platforms
         id: select
@@ -93,11 +96,17 @@ jobs:
             samples) apps="$samples" ;;
             *) apps="$demo,$samples" ;;
           esac
-          android='[]'; maccatalyst='[]'
-          [[ "$PLATFORMS" == android* ]] && android="[$apps]"
-          [[ "$PLATFORMS" == *maccatalyst ]] && maccatalyst="[$apps]"
+          android='[]'; maccatalyst='[]'; windows='[]'
+          case "$PLATFORMS" in
+            android) android="[$apps]" ;;
+            maccatalyst) maccatalyst="[$apps]" ;;
+            windows) windows="[$apps]" ;;
+            all) android="[$apps]"; maccatalyst="[$apps]"; windows="[$apps]" ;;
+            *) echo "Unknown platforms: $PLATFORMS" >&2; exit 1 ;;
+          esac
           echo "android=$android" >> "$GITHUB_OUTPUT"
           echo "maccatalyst=$maccatalyst" >> "$GITHUB_OUTPUT"
+          echo "windows=$windows" >> "$GITHUB_OUTPUT"
 
   android:
     name: Publish Android ${{ matrix.app }}
@@ -183,15 +192,18 @@ jobs:
             )
           fi
           dotnet publish "${ARGS[@]}"
-          find artifacts/${{ matrix.app }}/android -type f \( -name '*.apk' -o -name '*.aab' \) -print
+          find artifacts/${{ matrix.app }}/android -type f -name '*.apk' -print
+          # A Release build without a keystore is signed with the debug key (*-Signed.apk), which installs.
+          apk="$(find artifacts/${{ matrix.app }}/android -name '*-Signed.apk' | head -1)"
+          [[ -n "$apk" ]] || apk="$(find artifacts/${{ matrix.app }}/android -name '*.apk' | head -1)"
+          [[ -n "$apk" ]] || { echo "No APK in artifacts/${{ matrix.app }}/android" >&2; exit 1; }
+          cp "$apk" "artifacts/${{ matrix.app }}/${{ matrix.app }}-android.apk"
 
       - name: Upload Android artifacts
         uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.app }}-android
-          path: |
-            artifacts/${{ matrix.app }}/android/**/*.apk
-            artifacts/${{ matrix.app }}/android/**/*.aab
+          path: artifacts/${{ matrix.app }}/${{ matrix.app }}-android.apk
           if-no-files-found: error
 
   maccatalyst:
@@ -255,26 +267,130 @@ jobs:
           path: artifacts/${{ matrix.app }}/maccatalyst
           if-no-files-found: error
 
+  windows:
+    name: Publish Windows ${{ matrix.app }}
+    needs: prepare
+    if: needs.prepare.outputs.windows != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.prepare.outputs.windows) }}
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.release_tag }}
+
+      # A tag from before the Windows apps (up to v1.23.0) still gets its other apps attached.
+      - name: Check that the source has the Windows publish
+        id: source
+        shell: bash
+        run: |
+          if [[ -f WindowsAppPublish.targets ]]; then
+            echo "supported=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "supported=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::This version has no Windows app publish (WindowsAppPublish.targets): skipped."
+          fi
+
+      - name: Setup .NET MAUI
+        if: steps.source.outputs.supported == 'true'
+        uses: ./.github/actions/setup-dotnet-maui
+        with:
+          workloads: maui-windows
+          java-version: ""
+
+      - name: Publish Windows
+        if: steps.source.outputs.supported == 'true'
+        env:
+          CONFIG: ${{ github.event_name == 'workflow_dispatch' && inputs.configuration || 'Release' }}
+          APP: ${{ matrix.app }}
+          PROJECT: ${{ matrix.project }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The newest line the project targets (the lists put it first).
+          TFM="$(dotnet msbuild "$PROJECT" -getProperty:TargetFrameworks -p:SkUiPlatforms=windows | tr -d '\r' | tr ';' '\n' | grep -- '-windows' | head -1)"
+          NET="${TFM#net}"; NET="${NET%%.*}"
+          echo "Publishing $TFM"
+          # One folder in the zip, so extracting it does not scatter its files.
+          folder="artifacts/$APP/windows/SkiaUi-${APP^}"
+          # SkUiPlatforms / SkUiNet keep the restore to this one TFM. No -r and no TargetFrameworks override: see
+          # WindowsAppPublish.targets.
+          dotnet publish "$PROJECT" \
+            -f "$TFM" \
+            -c "$CONFIG" \
+            -p:SkUiPlatforms=windows \
+            -p:SkUiNet="$NET" \
+            -p:SelfContained=true \
+            -p:EnableProfiling=false \
+            -p:ContinuousIntegrationBuild=true \
+            -o "$folder"
+          # Before the tour: the app writes WebView2's profile next to itself.
+          (cd "artifacts/$APP/windows" && 7z a -tzip -mx=9 -bso0 -bsp0 "$APP-windows.zip" "SkiaUi-${APP^}")
+          du -sm "$folder"
+          ls -la "artifacts/$APP/windows"
+
+      # Trimming breaks at run time, not in the build: open every page of what is about to be uploaded.
+      - name: Tour every page
+        if: steps.source.outputs.supported == 'true'
+        env:
+          APP: ${{ matrix.app }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          exe=("artifacts/$APP/windows/SkiaUi-${APP^}"/MauiSkiaUi*.exe)
+          scripts/page_tour.sh -a "$APP" --exe "${exe[0]}" -d 100 --timeout 1500 -o "artifacts/$APP/tour"
+
+      - name: Upload the tour's log
+        if: failure() && steps.source.outputs.supported == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.app }}-windows-tour
+          path: artifacts/${{ matrix.app }}/tour
+          if-no-files-found: ignore
+
+      - name: Upload Windows artifacts
+        if: steps.source.outputs.supported == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          # Not "-windows": called by nuget-publish.yml, this run also has its nuget-windows artifact.
+          name: ${{ matrix.app }}-windows-x64
+          path: artifacts/${{ matrix.app }}/windows/${{ matrix.app }}-windows.zip
+          if-no-files-found: error
+
   release-assets:
     name: Attach apps to ${{ inputs.release_tag }}
-    needs: [android, maccatalyst]
-    # One platform may be skipped (not selected); attach when nothing failed.
-    if: ${{ !cancelled() && inputs.release_tag != '' && !contains(needs.*.result, 'failure') }}
+    needs: [android, maccatalyst, windows]
+    # A platform may be skipped (not selected) or fail: attach the apps that were built. The failed job still fails the run.
+    if: ${{ !cancelled() && inputs.release_tag != '' }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
+      # The files carry the app's name: the action makes a folder per artifact only when several match, so the folders can't.
       - name: Download Android apps
         uses: actions/download-artifact@v8
         with:
           pattern: "*-android"
           path: incoming
+          merge-multiple: true
 
       - name: Download Mac Catalyst apps
         uses: actions/download-artifact@v8
         with:
           pattern: "*-maccatalyst"
           path: incoming
+          merge-multiple: true
+
+      - name: Download Windows apps
+        uses: actions/download-artifact@v8
+        with:
+          pattern: "*-windows-x64"
+          path: incoming
+          merge-multiple: true
 
       - name: Upload to the release
         env:
@@ -287,17 +403,17 @@ jobs:
           version="${TAG#v}"
           mkdir -p out
           shopt -s nullglob
-          for dir in incoming/*-android; do
-            app="$(basename "$dir" -android)"
-            # A Release build without a keystore is signed with the debug key (*-Signed.apk), which installs.
-            apk="$(find "$dir" -name '*-Signed.apk' | head -1)"
-            [[ -n "$apk" ]] || apk="$(find "$dir" -name '*.apk' | head -1)"
-            [[ -n "$apk" ]] || { echo "No APK in $dir" >&2; exit 1; }
-            cp "$apk" "out/SkiaUi-${app^}-${version}-android-arm64.apk"
+          for file in incoming/*-android.apk; do
+            app="$(basename "$file" -android.apk)"
+            cp "$file" "out/SkiaUi-${app^}-${version}-android-arm64.apk"
           done
-          for dir in incoming/*-maccatalyst; do
-            app="$(basename "$dir" -maccatalyst)"
-            cp "$dir/${app}-maccatalyst.zip" "out/SkiaUi-${app^}-${version}-maccatalyst.zip"
+          for file in incoming/*-maccatalyst.zip; do
+            app="$(basename "$file" -maccatalyst.zip)"
+            cp "$file" "out/SkiaUi-${app^}-${version}-maccatalyst.zip"
+          done
+          for file in incoming/*-windows.zip; do
+            app="$(basename "$file" -windows.zip)"
+            cp "$file" "out/SkiaUi-${app^}-${version}-windows-x64.zip"
           done
           ls -la out
           files=(out/*)

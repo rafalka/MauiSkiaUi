@@ -196,6 +196,7 @@ Launched normally, the app shows the test page: **Run all**, **Rerun failed**, *
 - **What it logs:** every exception with the page it happened on, also first-chance ones the code catches, because a caught exception can still hide a bug (the accessibility page's overlay sized to -1 threw inside `ConnectHandler`).
 - **When it fails:** the script exits non-zero when an app crashed (also while closing, after the tour) or did not finish, or threw an exception that is not on the script's known list. The known list covers DevFlow's agent retrying its broker, cancellations, MAUI's packaged-app probe and `SkUiColumnsModel`'s caught format.
 - **Options:** `--all` lists the known exceptions too, `-d MS` sets how long each page stays open, and `-a demo|samples` runs one app. Logs go to `artifacts/page-tour/<timestamp>/`.
+- **Published apps:** `-a demo --exe PATH` tours an executable that is already there. [demo-publish.yml](../../.github/workflows/demo-publish.yml) runs it on the Windows apps it attaches to a release: those are trimmed ([WindowsAppPublish.targets](../../WindowsAppPublish.targets)), and what trimming breaks shows only at run time. Before WinUI's reflection on MAUI's view models was accounted for, the trimmed demo stopped at page 44 of 148.
 - **Limits:** pages are opened and scrolled only. Nothing is tapped, so popups, pickers and dialogs are not covered.
 - **Other platforms:** the tour runs on any platform (`SKUI_TOUR=1` in the app's environment) and writes to the console (logcat on Android), but only the Windows run is scripted.
 

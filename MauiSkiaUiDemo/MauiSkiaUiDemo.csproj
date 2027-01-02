@@ -44,9 +44,6 @@
 
 		<!-- To develop, package, and publish an app to the Microsoft Store, see: https://aka.ms/MauiTemplateUnpackaged -->
 		<WindowsPackageType>None</WindowsPackageType>
-		<!-- Self-contained publish (dotnet publish -p:SelfContained=true) also bundles the Windows App SDK runtime, so the
-		     unpackaged demo runs on a machine without it. Set here: the property must not flow to MauiSkiaUi. -->
-		<WindowsAppSDKSelfContained Condition="'$(SelfContained)' == 'true' and $([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">true</WindowsAppSDKSelfContained>
 	</PropertyGroup>
 
 	<!--
@@ -136,6 +133,9 @@
 		<!-- SkiaUi.Maui.DevFlow: the agent's tools for drawn controls (docs/DevFlow.md). -->
 		<ProjectReference Include="..\MauiSkiaUi.DevFlow\MauiSkiaUi.DevFlow.csproj" />
 	</ItemGroup>
+
+	<!-- dotnet publish -p:SelfContained=true on Windows: bundles the Windows App SDK, trimmed. -->
+	<Import Project="../WindowsAppPublish.targets" />
 
 	<!-- The component pages' (?) popups: EditorHelp.md and the XML documentation of SkiaUi and MAUI's controls. -->
 	<Import Project="EditorHelp.targets" />
