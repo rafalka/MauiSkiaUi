@@ -1,7 +1,7 @@
 <Project>
   <!--
     Self-contained Windows publish of the demo and samples apps (demo-publish.yml attaches them to each release): a folder
-    that runs on a PC without .NET and the Windows App SDK.
+    that runs on a PC without .NET and the Windows App SDK. The WebView2 Runtime is not in it: pages with a WebView need the PC's.
 
       dotnet publish MauiSkiaUiDemo -f net11.0-windows10.0.19041.0 -c Release -p:SelfContained=true -p:EnableProfiling=false -o <folder>
 
