@@ -180,10 +180,10 @@ internal sealed class SkUiCalendarPopup : SkUiContentView, ISkUiKeyHandler, ISkU
     }
 
     /// <inheritdoc />
-    internal override bool TakesKeyboardFocus => true;
+    protected internal override bool TakesKeyboardFocus => true;
 
     /// <inheritdoc />
-    internal override bool ShowsFocusRing => false;
+    protected internal override bool ShowsFocusRing => false;
 
     /// <inheritdoc />
     protected override void OnHandlerChanged()

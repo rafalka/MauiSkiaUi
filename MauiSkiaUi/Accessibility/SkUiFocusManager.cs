@@ -2,32 +2,6 @@ using MauiSkiaUi.Rendering;
 
 namespace MauiSkiaUi;
 
-/// <summary>Keys the drawn tree reacts to (from the surface's platform key events).</summary>
-internal enum SkUiKey
-{
-    None,
-    Tab,
-    Enter,
-    Space,
-    Escape,
-    Left,
-    Up,
-    Right,
-    Down,
-    PageUp,
-    PageDown,
-    Home,
-    End,
-    /// <summary>Backspace (Delete on Mac keyboards).</summary>
-    Backspace,
-    /// <summary>The forward Delete key.</summary>
-    Delete,
-    /// <summary>Insert (not on Mac keyboards): toggles a list item's selection and moves on, in an extended selection.</summary>
-    Insert,
-    /// <summary>A character key (a letter, a digit, punctuation): <see cref="SkUiKeyEvent.Character"/> (type-ahead in lists).</summary>
-    Character
-}
-
 /// <summary>Sees a key before a node handles it; <c>true</c>: used.</summary>
 internal delegate bool SkUiKeyPreview(in SkUiKeyEvent key);
 
@@ -699,18 +673,47 @@ internal sealed class SkUiFocusManager(SkUiView root)
     }
 
     /// <summary>
-    /// Offers <paramref name="key"/> to the focused node's key handlers, innermost first (the root's without focus). A modal sheet the user
-    /// is flinging away holds no focus any more, but Escape still closes it, as Back does: it comes first when the focus is not in it.
+    /// Offers <paramref name="key"/> to the focused node and those around it, innermost first (the root without focus): at each the app's
+    /// handlers (<see cref="SkUiView.KeyDown"/>), then what the control does with it. A modal sheet the user is flinging away holds no
+    /// focus any more, but Escape still closes it, as Back does: it comes first when the focus is not in it.
     /// </summary>
     private bool OfferKey(in SkUiKeyEvent key)
     {
         if (root.ModalPane is ISkUiSheetPane { SheetController: { IsFlungAway: true } flung } pane
             && (_focused is null || !ReferenceEquals(LeavingPaneAround(_focused), pane)) && flung.OnKeyDown(key))
             return true;
+        var args = IsTyping(key) ? null : new SkUiKeyEventArgs(key.Key, key.Modifiers, key.IsRepeat, key.Character);
+        var modal = root.FocusPane;
+        var focused = _focused;
         for (ISkUiRenderable? current = _focused ?? Scope; current is not null; current = current.RenderParent)
+        {
+            if (args is not null && current is ISkUiAccessibleNode node)
+            {
+                node.RaiseKeyDown(args);
+                // A handler that moved the focus used the key: it must not go on to what has the focus now (Enter would activate it).
+                if (args.Handled || !ReferenceEquals(_focused, focused))
+                    return true;
+            }
             if (current is ISkUiKeyHandler handler && handler.OnKeyDown(key))
                 return true;
+            // What is behind a modal pane gets no keys: a page's shortcuts do not run under a dialog.
+            if (ReferenceEquals(current, modal))
+                args = null;
+        }
         return false;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="key"/> types into the focused text field: no key event, on any platform. Only some deliver typing as keys
+    /// (Android's hardware keyboards); the others hand it to their input method.
+    /// </summary>
+    private bool IsTyping(in SkUiKeyEvent key)
+    {
+        if (_focused is not ISkUiTextInputNode { WantsTextInput: true } || key.Key is not (SkUiKey.Character or SkUiKey.Space or SkUiKey.Enter))
+            return false;
+        // Control with Alt is AltGr, which types characters.
+        return (key.Modifiers & (SkUiKeyModifiers.Control | SkUiKeyModifiers.Alt)) == (SkUiKeyModifiers.Control | SkUiKeyModifiers.Alt)
+            || (key.Modifiers & (SkUiKeyModifiers.Control | SkUiKeyModifiers.Command)) == 0;
     }
 
     /// <summary>Moves focus to the next / previous node in tab order; <c>false</c> at either end (focus leaves the surface).</summary>

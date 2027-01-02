@@ -79,6 +79,31 @@ public class TextShapingTests
     }
 
     [Fact]
+    public void TextsInTurnsOfOtherFontsAndSpacingsAreLaidOutAsAlone()
+    {
+        const string text = "A text that is much too long for its line";
+        using var _ = SkUiTestHelpers.UseBundledFont();
+        SkUiCoreLabel[] Labels() =>
+        [
+            .. new (int Size, bool Bold, int Spacing)[] { (12, false, 0), (24, false, 0), (12, false, 5), (12, true, 2), (24, true, 5) }.Select(static of =>
+                (SkUiCoreLabel)new SkUiCoreLabel().SetFontFamily(SkUiTestHelpers.BundledFontFamily).SetFontSize(of.Size).SetCharacterSpacing(of.Spacing)
+                    .SetFontAttributes(of.Bold ? FontAttributes.Bold : FontAttributes.None).SetLineBreakMode(LineBreakMode.TailTruncation).SetMaxLines(1))
+        ];
+        static Size Measure(SkUiCoreLabel label, string text, double width)
+        {
+            label.SetText(text);
+            return label.Measure(width, double.PositiveInfinity);
+        }
+
+        // Each alone, after itself; then in turns: what one font or its ellipsis measures never serves another.
+        var alone = Labels().Select(static label => { Measure(label, text + "!", 150); return Measure(label, text, 150); }).ToArray();
+        Assert.Equal(alone.Length, alone.Distinct().Count());
+        for (var round = 0; round < 2; round++)
+            Assert.Equal(alone, Labels().Select(static label => Measure(label, text, 150)).ToArray());
+        Assert.Equal(alone.Reverse(), Labels().Reverse().Select(static label => Measure(label, text, 150)).ToArray());
+    }
+
+    [Fact]
     public void FallbackGlyphsExtendTheLineButNotByTheirFontsLeading()
     {
         // ☆ comes from a fallback font (Hiragino Sans on macOS, whose leading is half its size): the line grows only by

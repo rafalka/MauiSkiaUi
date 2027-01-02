@@ -295,6 +295,35 @@ public class RefreshViewTests
     }
 
     [Fact]
+    public void ADataGridIsPulledByItsRowsAndOnlyAtTheirTop()
+    {
+        using var dispatcher = SkUiTestHelpers.UseTestDispatcher();
+        var log = new List<string>();
+        var grid = new DataGrid.SkUiDataGrid { RowHeight = 40, HeaderHeight = 40, ItemsSource = Enumerable.Range(0, 100).ToList() };
+        for (var column = 0; column < 6; column++)
+            grid.AddColumn(new DataGrid.SkUiDataGridColumn().SetWidth(100).SetValue(static item => item));
+        var refresh = Refresh(grid, log);
+        using var surface = new SkUiTestSurface(refresh, 300, 400);
+        surface.Frame(0);
+
+        Drag(refresh, new Point(150, 80), new Point(150, 380));
+        Assert.True(refresh.IsRefreshing);
+        Assert.Equal(["refreshing", "command "], log);
+        refresh.IsRefreshing = false;
+        for (var frame = 1; frame <= 60; frame++)
+            surface.Frame(frame * 16);
+
+        // Sideways it scrolls the columns, and further down a drag goes back up through the rows.
+        Drag(refresh, new Point(280, 200), new Point(80, 205));
+        Assert.Equal(200, grid.Scroller.ScrollX, 1.0);
+        Assert.False(refresh.IsRefreshing);
+        _ = grid.Scroller.ScrollToAsync(200, 1000, false);
+        Drag(refresh, new Point(150, 80), new Point(150, 380));
+        Assert.Equal(700, grid.Scroller.ScrollY, 1.0);
+        Assert.False(refresh.IsRefreshing);
+    }
+
+    [Fact]
     public void ACollectionViewIsPulledForTheRefreshViewNotForItself()
     {
         var log = new List<string>();

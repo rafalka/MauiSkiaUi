@@ -13,13 +13,34 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
 
 ## Unreleased
 
+### New features
+
+- **Data grid (preview):** a new package, `SkiaUi.Maui.DataGrid`, with [`SkUiDataGrid`](docs/controls/SkUiDataGrid.md): a row per item and a column per value, scrolled both ways, with a header and leading columns that stay. Only the rows and columns near the viewport have cells, so 10,000 rows of 60 columns are fine. The package's API can still change in 1.25.
+  - **Columns** read their values by binding or function, with a format, and are as wide as you say, as their content or as the room allows. They can be dragged wider (`CanResizeColumns`), share a header over a group of them (`HeaderGroup`) and show drawn views in place of texts (`CellTemplate`, `HeaderTemplate`).
+  - **Rows** are sorted by a tap on a header, by one column or several, and filtered by a function; your list keeps its order. `LoadMoreMode` loads more at the end, and an `EmptyView` shows while there are none.
+  - **Selection** of one or several rows by tap, or as in desktop apps with Ctrl, Shift and the keys (`IsExtendedSelectionEnabled`). Cells tell of taps, two taps, long presses and right clicks.
+  - **Colors** of rows and cells come from the data (`RowStyle`, `CellStyle`), the rest from the color scheme or `GridStyle`.
+  - **Under the mouse** the row, the column, the cell or several of them are highlighted (`HoverHighlight`, off by default).
+  - **Keyboard and screen readers:** the arrows move from cell to cell, and a cell is read with its column's name.
+- **Keys for controls of your own:** `KeyDown` on every view and Core node tells a hardware key while it, or one inside it, has keyboard focus, and `Handled` keeps the key from the control and everything around it.
+  - A control of your own takes keyboard focus by overriding `TakesKeyboardFocus` and handles keys in `OnKeyDown`; `OnKeyboardFocusChanged`, `ShowsFocusRing`, `RevalidateFocus()` and `IsRightToLeft` are there for it too. All of them were internal before. A control of yours with a member of the same name gets a compiler warning (CS0108 or CS0114): rename it, or override.
+- **Rows of cells for screen readers:** a control of your own that is a row of a table sets `SkUiSemanticsInfo.IsCellRow` in `OnPopulateSemantics`; what is in it is then read one by one from the leading side to the trailing one, whatever the order it is drawn in. `SkUiStrings.SortedAscendingText` and `SortedDescendingText` are the words for a sorted column's header.
+- **Load-more rows of your own lists:** a list derived from `SkUiVirtualVerticalStackLayoutBase` can make the view of its load-more row itself (`CreateLoadMoreView`) and ask for more items from it (`RequestLoadMore`). `RecycledViews` gives it the views that wait for reuse, to let go of items that are gone.
+
 ### Fixes
 
+- **Load more with an event only:** a manual "Load more" button also shows when the `LoadingMore` handler is added after `LoadMoreMode` is set, as XAML does with attributes in that order. Before, it came only with the next change, or with a `LoadMoreCommand`. In the collection view, the virtual stacks and the virtual scroll view.
+- Screen readers no longer find an element of which less than a hundredth of a DIP shows, as a scroll link's rounding can leave of one just outside its viewport.
 - **Right-click recognizers and the keyboard:** a drawn view whose only tap recognizer takes the secondary button (`TapGestureRecognizer` with `Buttons="Secondary"`) is no longer a tab stop, and screen readers no longer offer to activate it: neither Enter / Space nor a screen reader's double tap is a right click, so nothing happened. Right clicks work as before, and a recognizer that takes the primary button too is still activated. Changing the `Buttons` or `NumberOfTapsRequired` of a recognizer updates both at once.
+- **Buttons and a changed look:** an `SkUiButton` or `SkUiChip` that was drawn once kept its corners and border width when the look changed (the app's, or a parent's `Look`). It now takes the new look's, as the Core ones do. Corners and borders the app set stay, and `CornerRadius` set to the app look's default under a parent's `Look` is no longer ignored. Not covered: corners that a visual state, trigger or `ClearValue` set and removed again, and corners or a border width the app read while they were unset, stay as they were then; removing a border width equal to an earlier look's default shows at the button's next repaint.
 
 ### Other
 
+- **Scrolling that brings in a lot at once is smoother on Android:** the UI thread hears of a scroll position before its frame is drawn, not after, so its work for it (new rows or cells) no longer runs ahead of showing that frame. A data grid of 40 columns flung sideways shows 52 frames per second instead of 45 on a Galaxy S9 and 48 instead of 41 on a low-end tablet; lists whose work fits beside the drawing stay as they were.
+- **Cheaper text layout:** a label asks its font for its typeface and metrics once, not several times per text, and texts cut one after the other share the width of their "…".
+- **`SkUiCoreNode.OnChildMeasureInvalidated`** (protected): a container of your own on the Core layer that measures and places a changed child itself, without changing its own size, can return `true`, and nothing around it is laid out again.
 - **Smoother virtualized lists on Android:** a surface draws one frame per display refresh while a fling or an animated scroll runs. Before, the changes the app made meanwhile (a list bringing in rows) got a second frame in the same refresh, and only one of the two was shown. On a Galaxy S9 a fling of a virtual list shows 58 frames per second instead of 51, one of a virtual stack layout 46 instead of 27, with about half and a third less allocated. While something on a surface moves, a spinner too, a change is drawn with the next refresh.
+- **Less memory per drawn view:** `SkUi*` views no longer store default values the app never set. On .NET 10 a drawn box or layout keeps 7.1 KB instead of 7.5, a label 8.2 instead of 8.8, a button 9.0 instead of 10.2, an image 7.8 instead of 8.8, a bordered card 9.0 instead of 10.1, and a swipe view 15 instead of 22.5 (numbers: [Benchmarks.md](docs/design/Benchmarks.md#memory-per-view-2-january-2027)). The swipe view creates a side's `SwipeItems` when the side is set or first read, so an unused side is no longer among its logical children. Core nodes are unchanged.
 - **Demo and samples apps for Windows:** releases have them attached as zips (x64, about 75 MB each). They run without installing .NET or the Windows App SDK.
 - **Demo app:** the component page of `SkUiProgressBar` no longer crashes with the Windows look, whose progress bar is thinner than the shortest height the page offered.
 

@@ -85,6 +85,7 @@ public partial class SkUiSwipeView : SkUiView, ISkUiPadded
     private readonly ContentPart _contentPart;
     private readonly SkUiTween _motion; // the distance shown while settling
     private readonly SkUiWeakListener<SkUiSwipeView>[] _itemsListeners = new SkUiWeakListener<SkUiSwipeView>[4];
+    private readonly SwipeItems?[] _items = new SwipeItems?[4]; // null until the side is set or its collection first read
     private readonly ItemsPart?[] _parts = new ItemsPart?[4];
     private SwipeGesture? _gesture;
     private SkUiTapGestureRecognizer? _closeTap;
@@ -165,7 +166,7 @@ public partial class SkUiSwipeView : SkUiView, ISkUiPadded
             return true;
         },
         propertyChanged: (bindable, oldValue, newValue) => ((SkUiSwipeView)bindable).OnItemsChanged(side, (SwipeItems?)oldValue, (SwipeItems?)newValue),
-        defaultValueCreator: _ => new SwipeItems());
+        defaultValueCreator: view => ((SkUiSwipeView)view).CreateItems(side));
 
     /// <summary>Creates a closed swipe view (GPU-backed when it is a surface of its own, as content views are).</summary>
     public SkUiSwipeView()
@@ -175,8 +176,6 @@ public partial class SkUiSwipeView : SkUiView, ISkUiPadded
         _motion = new SkUiTween(new MotionHost(this));
         _contentPart = new ContentPart();
         AttachChild(_contentPart);
-        foreach (var side in Sides)
-            OnItemsChanged(side, null, GetItems(side)); // the default collections are created, not set
     }
 
     // As MAUI's platform views: items and the moved content stay inside.
@@ -402,13 +401,16 @@ public partial class SkUiSwipeView : SkUiView, ISkUiPadded
     /// <summary>Whether the open or close animation runs (tests).</summary>
     internal bool IsSettling => _motion.IsRunning;
 
-    private SwipeItems GetItems(OpenSwipeItem side) => side switch
+    /// <summary>A side's items, or <c>null</c> for a side nothing has used: most rows use one or two, and a collection is a MAUI element of about 2 KB.</summary>
+    private SwipeItems? GetItems(OpenSwipeItem side) => _items[(int)side];
+
+    /// <summary>A side's default collection, made on its first read and then used like a set one.</summary>
+    private SwipeItems CreateItems(OpenSwipeItem side)
     {
-        OpenSwipeItem.LeftItems => LeftItems,
-        OpenSwipeItem.RightItems => RightItems,
-        OpenSwipeItem.TopItems => TopItems,
-        _ => BottomItems
-    };
+        var items = new SwipeItems();
+        OnItemsChanged(side, null, items);
+        return items;
+    }
 
     private static bool IsHorizontal(OpenSwipeItem side) => side is OpenSwipeItem.LeftItems or OpenSwipeItem.RightItems;
 
@@ -436,7 +438,7 @@ public partial class SkUiSwipeView : SkUiView, ISkUiPadded
     private bool HasVisibleItems(OpenSwipeItem side)
     {
         var items = GetItems(side);
-        for (var index = 0; index < items.Count; index++) // checked on every press: no enumerator
+        for (var index = 0; index < items?.Count; index++) // checked on every press: no enumerator
             if (IsItemVisible(items[index]))
                 return true;
         return false;
@@ -474,6 +476,7 @@ public partial class SkUiSwipeView : SkUiView, ISkUiPadded
     private void OnItemsChanged(OpenSwipeItem side, SwipeItems? oldValue, SwipeItems? newValue)
     {
         var index = (int)side;
+        _items[index] = newValue;
         if (oldValue is not null)
         {
             _parts[index]?.Populate(null);
@@ -502,7 +505,7 @@ public partial class SkUiSwipeView : SkUiView, ISkUiPadded
     {
         if (change.Kind == SkUiChangeKind.Collection)
         {
-            var items = GetItems(side);
+            var items = GetItems(side)!; // it changed
             ValidateItems(items);
             _parts[(int)side]?.Populate(items);
         }
@@ -783,13 +786,17 @@ public partial class SkUiSwipeView : SkUiView, ISkUiPadded
         // Each visible, enabled item is an action of the row, so a screen reader reaches it without the gesture.
         _semanticsItems?.Clear();
         foreach (var side in Sides)
-            foreach (var item in GetItems(side))
+        {
+            if (GetItems(side) is not { } items)
+                continue;
+            foreach (var item in items)
             {
                 if (!IsItemVisible(item) || !IsItemEnabled(item) || ActionLabel(item) is not { } label)
                     continue;
                 (_semanticsItems ??= []).Add(item);
                 info.AddCustomAction(label);
             }
+        }
     }
 
     /// <summary>
@@ -802,7 +809,7 @@ public partial class SkUiSwipeView : SkUiView, ISkUiPadded
         foreach (var side in Sides)
         {
             var items = GetItems(side);
-            for (var index = 0; index < items.Count; index++) // no enumerator
+            for (var index = 0; index < items?.Count; index++) // no enumerator
             {
                 var item = items[index];
                 ListenTo(item, ref count);

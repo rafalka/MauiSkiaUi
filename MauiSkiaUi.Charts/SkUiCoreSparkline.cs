@@ -132,7 +132,7 @@ public class SkUiCoreSparkline : SkUiCorePanel
         var plot = new Size(size.Width - 2 * _inset, size.Height - 2 * _inset);
         _plot.Measure(plot.Width, plot.Height);
         _plot.Arrange(new Rect(new Point(_inset, _inset), plot));
-        _plot.SetIsMirrored(_direction.IsRightToLeft());
+        _plot.SetIsMirrored(_direction.IsParentRightToLeft());
     }
 
     private void InvalidatePlot()

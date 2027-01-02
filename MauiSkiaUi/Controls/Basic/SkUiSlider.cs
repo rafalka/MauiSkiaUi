@@ -327,5 +327,5 @@ public class SkUiSlider : SkUiView
     }
 
     /// <inheritdoc />
-    internal override bool TakesKeyboardFocus => true;
+    protected internal override bool TakesKeyboardFocus => true;
 }

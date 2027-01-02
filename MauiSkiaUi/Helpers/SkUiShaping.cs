@@ -23,7 +23,21 @@ internal static partial class SkUiShaping
     [ThreadStatic] private static Buffer? _buffer;
     [ThreadStatic] private static List<Run>? _pieces;
     [ThreadStatic] private static List<byte>? _pieceLevels;
+    [ThreadStatic] private static FontFacts? _facts;
     private static readonly ConcurrentDictionary<SKTypeface, byte[]> Coverage = new();
+
+    /// <summary>
+    /// What SkiaSharp asks native code for each time (the typeface also under a lock): most texts in a row have one font. Fonts that
+    /// draw text do not change (<see cref="SkUiTextResources.Font"/>).
+    /// </summary>
+    private sealed record FontFacts(SKFont Font, SKTypeface Typeface, SKFontMetrics Metrics, float Spacing)
+    {
+        /// <summary>The upper half of the line gap, as <see cref="SkUiShaping.HalfLineGap"/>.</summary>
+        public float HalfLineGap { get; } = Math.Max(0, Spacing - (Metrics.Descent - Metrics.Ascent)) / 2;
+    }
+
+    private static FontFacts FactsOf(SKFont font) =>
+        _facts is { } facts && ReferenceEquals(facts.Font, font) ? facts : _facts = new FontFacts(font, font.Typeface, font.Metrics, font.Spacing);
 
     /// <summary>One shaped run of a paragraph in logical order.</summary>
     internal sealed class Run
@@ -167,13 +181,14 @@ internal static partial class SkUiShaping
     /// </summary>
     internal static Paragraph? TryShapePlain(string text, SKFont font, SkUiTextDirection direction, float spacing = 0, Feature[]? features = null)
     {
-        if (!IsPlain(text, font, direction) || Shaper(font.Typeface) is null)
+        var typeface = FactsOf(font).Typeface;
+        if (!IsPlain(text, typeface, direction) || Shaper(typeface) is null)
             return null;
         // Advances only when breaking or truncating needs them (EnsureAdvances), as the simple path.
         var paragraph = new Paragraph { Text = text, Spacing = spacing, IsPlain = true };
         if (text.Length == 0)
             return paragraph;
-        var run = new Run { Start = 0, Length = text.Length, Script = Script.Latin, Typeface = font.Typeface };
+        var run = new Run { Start = 0, Length = text.Length, Script = Script.Latin, Typeface = typeface };
         paragraph.Runs.Add(run);
         ShapeRun(text, 0, text.Length, run, font, spacing, features);
         paragraph.Width = run.Width;
@@ -181,11 +196,10 @@ internal static partial class SkUiShaping
     }
 
     /// <summary>Whether <paramref name="text"/> takes the simple or plain path: simple characters the font covers, left to right.</summary>
-    private static bool IsPlain(string text, SKFont font, SkUiTextDirection direction)
+    private static bool IsPlain(string text, SKTypeface typeface, SkUiTextDirection direction)
     {
         if (direction == SkUiTextDirection.RightToLeft)
             return false;
-        var typeface = font.Typeface;
         var coverage = CoverageOf(typeface);
         foreach (var c in text)
             if (!IsSimpleChar(c) || !Covers(typeface, coverage, c))
@@ -537,9 +551,10 @@ internal static partial class SkUiShaping
     internal static Line BuildLine(Paragraph paragraph, int start, int end, SKFont primary, Func<SKTypeface, SKFont> fonts, float? justifyWidth = null, CaretEdges? edges = null)
     {
         var line = new Line { BaseLevel = paragraph.BaseLevel };
-        var metrics = primary.Metrics;
-        line.Ascent = -metrics.Ascent + HalfLineGap(primary);
-        line.Height = primary.Spacing;
+        var facts = FactsOf(primary);
+        var metrics = facts.Metrics;
+        line.Ascent = -metrics.Ascent + facts.HalfLineGap;
+        line.Height = facts.Spacing;
         var fontTop = -metrics.Top; // the tallest font's top above the baseline
         // Font padding counts from the glyphs' ascent, not the line gap's half above it (as styled text and text fields).
         var glyphAscent = -metrics.Ascent;
@@ -600,7 +615,7 @@ internal static partial class SkUiShaping
         {
             var piece = pieces[index];
             var font = fonts(piece.Typeface);
-            if (!ReferenceEquals(piece.Typeface, primary.Typeface))
+            if (!ReferenceEquals(piece.Typeface, facts.Typeface))
             {
                 // A fallback font's glyphs extend the line above and below the baseline, without its leading.
                 var fallback = font.Metrics;

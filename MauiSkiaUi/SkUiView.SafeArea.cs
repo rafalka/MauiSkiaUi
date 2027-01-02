@@ -160,7 +160,7 @@ public partial class SkUiView
         focus.RevealFocusedField();
     }
 
-    private SafeAreaEdges SafeAreaEdgesValue => (SafeAreaEdges)GetValue(SafeAreaEdgesShared);
+    private SafeAreaEdges SafeAreaEdgesValue => StyledOr(SafeAreaEdgesShared, DefaultSafeAreaEdges);
 
     /// <summary>
     /// A surface root is arranged to <paramref name="frame"/> by its native parent: takes the safe area insets of the window

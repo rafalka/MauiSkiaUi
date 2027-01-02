@@ -518,7 +518,7 @@ internal sealed class SkUiChartArea : SkUiCorePanel
     private void Place(Layout layout)
     {
         // An empty box at the left edge: a right-to-left layout puts it at the right one.
-        _isMirrored = _direction.IsRightToLeft();
+        _isMirrored = _direction.IsParentRightToLeft();
         foreach (var placed in layout.Items)
         {
             placed.Node.SetRotation(_isMirrored ? -placed.Angle : placed.Angle);

@@ -8,7 +8,9 @@ public partial class SkUiCollectionView : ISkUiLoadMoreOwner
     private bool _correctingForLoadMoreRow;
 
     /// <summary>The load-more engine (created on first use: callbacks can run before the constructor).</summary>
-    private SkUiLoadMore LoadMore => field ??= new SkUiLoadMore(this, nameof(SkUiCollectionView));
+    private SkUiLoadMore? _loadMore;
+
+    private SkUiLoadMore LoadMore => _loadMore ??= new SkUiLoadMore(this, nameof(SkUiCollectionView));
 
     /// <summary>Bindable property for <see cref="LoadMoreMode"/>.</summary>
     public static readonly BindableProperty LoadMoreModeProperty = BindableProperty.Create(nameof(LoadMoreMode), typeof(SkUiLoadMoreMode), BindableDeclaringType, SkUiLoadMoreMode.None,
@@ -94,7 +96,21 @@ public partial class SkUiCollectionView : ISkUiLoadMoreOwner
     public bool IsLoadMoreActive { get => (bool)GetValue(IsLoadMoreActiveProperty); set => SetValue(IsLoadMoreActiveProperty, value); }
 
     /// <summary>Raised when the list asks for more items, before <see cref="LoadMoreCommand"/>.</summary>
-    public event EventHandler? LoadingMore;
+    public event EventHandler? LoadingMore
+    {
+        add
+        {
+            _loadingMore += value;
+            _loadMore?.OnHandlersChanged();
+        }
+        remove
+        {
+            _loadingMore -= value;
+            _loadMore?.OnHandlersChanged();
+        }
+    }
+
+    private EventHandler? _loadingMore;
 
     /// <summary>The load-more row, once created (tests).</summary>
     internal SkUiView? LoadMoreRow => LoadMore.Row;
@@ -116,11 +132,11 @@ public partial class SkUiCollectionView : ISkUiLoadMoreOwner
         }
     }
 
-    bool ISkUiLoadMoreOwner.HasLoadingMoreHandlers => LoadingMore is not null;
+    bool ISkUiLoadMoreOwner.HasLoadingMoreHandlers => _loadingMore is not null;
 
     void ISkUiLoadMoreOwner.WriteLoadMoreActive(bool value) => WriteBack(IsLoadMoreActiveProperty, value);
 
-    void ISkUiLoadMoreOwner.RaiseLoadingMore() => LoadingMore?.Invoke(this, EventArgs.Empty);
+    void ISkUiLoadMoreOwner.RaiseLoadingMore() => _loadingMore?.Invoke(this, EventArgs.Empty);
 
     void ISkUiLoadMoreOwner.RequestLoadMoreCheck() => LoadMore.Check();
 

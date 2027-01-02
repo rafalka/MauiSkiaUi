@@ -698,8 +698,13 @@ public class CheckXamlTests
 
     private static (int ExitCode, string Output) Run(string project, params string[] options)
     {
+        return Execute(new[] { Script("skiaui-migrate", "check_xaml.py"), "--root", project }.Concat(options).Append(project));
+    }
+
+    private static (int ExitCode, string Output) Execute(IEnumerable<string> arguments)
+    {
         var start = new ProcessStartInfo("python3") { RedirectStandardOutput = true, RedirectStandardError = true };
-        foreach (var argument in new[] { Script(), "--root", project }.Concat(options).Append(project))
+        foreach (var argument in arguments)
             start.ArgumentList.Add(argument);
         using var process = Process.Start(start)!;
         var output = process.StandardOutput.ReadToEnd();
@@ -708,14 +713,91 @@ public class CheckXamlTests
         return (process.ExitCode, output);
     }
 
-    private static string Script()
+    private static string Script(string skill, string name)
     {
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
         {
-            var script = Path.Combine(directory.FullName, "plugins", "skiaui-migration", "skills", "skiaui-migrate", "scripts", "check_xaml.py");
+            var script = Path.Combine(directory.FullName, "plugins", "skiaui-migration", "skills", skill, "scripts", name);
             if (File.Exists(script))
                 return script;
         }
-        throw new FileNotFoundException("check_xaml.py not found above the test output folder.");
+        throw new FileNotFoundException($"{name} not found above the test output folder.");
+    }
+
+    [Fact]
+    public void ReportsNativeViewsInTheTemplatesOfADataGrid()
+    {
+        var project = Directory.CreateTempSubdirectory("skiaui-check-xaml");
+        try
+        {
+            File.WriteAllText(Path.Combine(project.FullName, "Page.xaml"), """
+                <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+                             xmlns:sk="clr-namespace:MauiSkiaUi;assembly=MauiSkiaUi"
+                             xmlns:grid="clr-namespace:MauiSkiaUi.DataGrid;assembly=MauiSkiaUi.DataGrid">
+                  <sk:SkUiContentView>
+                    <grid:SkUiDataGrid>
+                      <grid:SkUiDataGrid.Columns>
+                        <grid:SkUiDataGridColumn>
+                          <grid:SkUiDataGridColumn.CellTemplate>
+                            <DataTemplate>
+                              <Label />
+                            </DataTemplate>
+                          </grid:SkUiDataGridColumn.CellTemplate>
+                          <grid:SkUiDataGridColumn.HeaderTemplate>
+                            <DataTemplate>
+                              <Button />
+                            </DataTemplate>
+                          </grid:SkUiDataGridColumn.HeaderTemplate>
+                        </grid:SkUiDataGridColumn>
+                      </grid:SkUiDataGrid.Columns>
+                      <grid:SkUiDataGrid.LoadMoreTemplate>
+                        <DataTemplate>
+                          <Image />
+                        </DataTemplate>
+                      </grid:SkUiDataGrid.LoadMoreTemplate>
+                      <grid:SkUiDataGrid.EmptyViewTemplate>
+                        <DataTemplate>
+                          <sk:SkUiLabel />
+                        </DataTemplate>
+                      </grid:SkUiDataGrid.EmptyViewTemplate>
+                    </grid:SkUiDataGrid>
+                  </sk:SkUiContentView>
+                </ContentPage>
+                """);
+            var (_, output) = Run(project.FullName);
+            Assert.Equal(["10", "15", "22"], output.Split('\n').Where(static line => line.Contains("error:")).Select(static line => line.Split(':')[1]));
+        }
+        finally
+        {
+            project.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public void TheAuditNamesTheDrawnReplacementOfADataGrid()
+    {
+        var project = Directory.CreateTempSubdirectory("skiaui-audit");
+        try
+        {
+            File.WriteAllText(Path.Combine(project.FullName, "Page.xaml"), """
+                <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+                             xmlns:grid="clr-namespace:Vendor.DataGrid;assembly=Vendor.DataGrid"
+                             xmlns:pad="clr-namespace:Vendor.Pad;assembly=Vendor.Pad">
+                  <VerticalStackLayout>
+                    <grid:VendorDataGrid />
+                    <pad:SignaturePad />
+                  </VerticalStackLayout>
+                </ContentPage>
+                """);
+            var (exitCode, output) = Execute([Script("skiaui-audit", "audit_maui_app.py"), project.FullName]);
+            Assert.Equal(0, exitCode);
+            Assert.Contains("| Vendor.DataGrid: VendorDataGrid | 1 | SkUiDataGrid (package SkiaUi.Maui.DataGrid", output);
+            Assert.Contains("| Vendor.Pad: SignaturePad | 1 | — |", output);
+            Assert.Contains("| SignaturePad ×1 | VendorDataGrid ×1 → SkUiDataGrid, or native |", output); // not a blocker any more
+        }
+        finally
+        {
+            project.Delete(recursive: true);
+        }
     }
 }

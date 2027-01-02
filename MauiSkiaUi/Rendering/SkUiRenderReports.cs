@@ -8,9 +8,10 @@ namespace MauiSkiaUi.Rendering;
 internal readonly record struct SkUiRenderReport(float X, float Y, float OverscrollX = 0, float OverscrollY = 0);
 
 /// <summary>
-/// The UI-thread feedback of one rendered frame: animation reports and completions, in order. Filled on the render thread,
-/// posted to the UI thread as one delegate that is created once, delivered there and pooled again
-/// (<see cref="SkUiCompositor"/>), so a frame of a running motion allocates nothing (NFR-2).
+/// The UI-thread feedback of one rendered frame: animation reports and completions, in order, posted before the frame is drawn
+/// (reveals whose move ended in it: a batch of their own after it). Filled on the render thread, posted to the UI thread as one
+/// delegate that is created once, delivered there and pooled again (<see cref="SkUiCompositor"/>), so a frame of a running motion
+/// allocates nothing (NFR-2).
 /// </summary>
 internal sealed class SkUiRenderReports
 {

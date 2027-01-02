@@ -233,10 +233,10 @@ public abstract class SkUiCoreStepperBase : SkUiCoreNode, ISkUiFontElement, ISkU
     }
 
     /// <inheritdoc />
-    internal override bool TakesKeyboardFocus => true;
+    protected internal override bool TakesKeyboardFocus => true;
 
     /// <inheritdoc />
-    internal override bool ShowsFocusRing => false;
+    protected internal override bool ShowsFocusRing => false;
 
     bool ISkUiKeyHandler.OnKeyDown(in SkUiKeyEvent key) => Model.OnKeyDown(key);
 

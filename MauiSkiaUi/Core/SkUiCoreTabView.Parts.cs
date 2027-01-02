@@ -509,7 +509,7 @@ public partial class SkUiCoreTabView
 
         internal override void OnIntrinsicTap(SkUiTappedEventArgs args) => Model.Tap(args.Position);
 
-        internal override bool TakesKeyboardFocus => Model.TakesInput;
+        protected internal override bool TakesKeyboardFocus => Model.TakesInput;
 
         bool ISkUiKeyHandler.OnKeyDown(in SkUiKeyEvent key) => Model.OnKeyDown(key);
 

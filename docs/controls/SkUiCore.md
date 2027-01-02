@@ -356,6 +356,7 @@ save.Focus();
 | `SemanticDescription` / `SemanticHint` / `SemanticHeadingLevel` | MAUI's `SemanticProperties`: the name (replaces the node's text), what is read after it, a heading level |
 | `IsInAccessibleTree` (`bool?`) / `ExcludedWithChildren` | MAUI's `AutomationProperties`: force the node in or out (children still read), or hide the whole subtree |
 | `Focus()` / `Unfocus()` / `IsFocused` / `Focused` / `Unfocused` | Keyboard focus; interactive nodes (buttons, toggles, sliders, nodes with a `Tapped` handler or a `TappedCommand` that can execute) take it while enabled |
+| `KeyDown` / `OnKeyDown`, `TakesKeyboardFocus`, `RevalidateFocus()`, `OnKeyboardFocusChanged`, `ShowsFocusRing`, `IsRightToLeft` | Keys, and keyboard focus of own nodes: as on SkUi* views ([SkUiView.md](SkUiView.md#keys-and-controls-of-your-own)) |
 | `IsTabStop` / `TabIndex` | Tab order within the surface, shared with the SkUi* views around the host |
 | `AccessibilityActions` / `SetAccessibilityActions` | Named screen reader actions, `SkUiCoreAccessibilityAction`s (`SkUiAccessibility.CustomActions` on SkUi* views, [SkUiView.md](SkUiView.md#accessibility-and-keyboard)): `card.SetAccessibilityActions([new("Archive", Archive)])` |
 | `SetSemanticFocus()` | Moves the screen reader to the node |

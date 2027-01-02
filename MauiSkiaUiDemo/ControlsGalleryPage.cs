@@ -283,6 +283,7 @@ public sealed class ControlsGalleryPage : ContentPage
         {
             ItemsSource = Words, ItemTemplate = new DataTemplate(() => new ItemLabel()), SelectionMode = SkUiSelectionMode.Single
         }, 240, 120),
+        _ when type == typeof(MauiSkiaUi.DataGrid.SkUiDataGrid) => Framed(DataGridDemoPage.CreateSample(), 240, 120),
         _ when type == typeof(SkUiRefreshView) => Framed(RefreshSample(), 240, 120),
         _ when type == typeof(SkUiCarouselView) => CarouselSample(),
         _ when type == typeof(SkUiIndicatorView) => new SkUiIndicatorView { Count = 5, Position = 1 },

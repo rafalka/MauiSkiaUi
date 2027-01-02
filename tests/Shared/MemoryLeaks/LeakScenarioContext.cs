@@ -108,6 +108,14 @@ public sealed class LeakScenarioContext(Func<TimeSpan, Task> wait, bool isDevice
         await SettleAsync();
     }
 
+    /// <summary>A mouse moves over the middle of an element, and stays there.</summary>
+    public async Task HoverAsync(object element)
+    {
+        var (root, center) = Locate(element);
+        Touch(root, ++_nextPointer, SkUiTouchAction.HoverMoved, center, Now());
+        await SettleAsync();
+    }
+
     /// <summary>Two taps within the double-tap timeout.</summary>
     public async Task DoubleTapAsync(object element)
     {
