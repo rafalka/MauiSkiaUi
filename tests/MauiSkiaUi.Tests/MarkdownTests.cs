@@ -757,6 +757,66 @@ public class MarkdownTests
         Assert.Equal("x:y", target);
     }
 
+    [Theory]
+    [InlineData("[a][r]\n\n> b\n>\n> [r]: x:y")]
+    [InlineData("[a][r]\n\n- b\n\n  [r]: x:y")]
+    [InlineData("[a][r] b[^1]\n\n[^1]: note\n\n    [r]: x:y")]
+    public void AReferenceDefinedInAnotherBlockChangesTheBlocksBeforeIt(string text)
+    {
+        using var _ = SkUiTestHelpers.UseBundledFont();
+        var view = View(text.Replace("x:y", "x:old", StringComparison.Ordinal));
+        view.SetText(text);
+        string? target = null;
+        view.LinkTapped += (_, args) => target = args.Href;
+        SpanWith(view, "a").RaiseTapped(new SkUiTappedEventArgs(default));
+        Assert.Equal("x:y", target);
+    }
+
+    [Fact]
+    public void AnAppendKeepsTheBlocksAroundADefinition()
+    {
+        using var _ = SkUiTestHelpers.UseBundledFont();
+        var view = View("a\n\n[r]: x:y\n\nb");
+        var labels = Nodes<SkUiCoreLabel>(view).ToArray();
+        view.SetText("a\n\n[r]: x:y\n\nb\n\nc");
+        var after = Nodes<SkUiCoreLabel>(view).ToArray();
+        Assert.Equal(3, after.Length);
+        Assert.Same(labels[0], after[0]);
+        Assert.Same(labels[1], after[1]);
+    }
+
+    // A definition draws nothing, so what comes after it is the first block.
+    [Theory]
+    [InlineData("[r]: x:y\n\n# A")]
+    [InlineData("> [r]: x:y\n>\n> # A\n>\n> b")]
+    [InlineData("- [r]: x:y\n\n  # A")]
+    [InlineData("::: x\n[r]: x:y\n\n# A\n:::")]
+    public void AHeadingAfterADefinitionIsStillFirst(string text)
+    {
+        using var _ = SkUiTestHelpers.UseBundledFont();
+        var heading = Nodes<SkUiCoreLabel>(View(text)).Single(label => label.Spans.Any(span => span.Text == "A"));
+        Assert.Equal(0, heading.Margin.Top);
+    }
+
+    [Fact]
+    public void ATaskAfterADefinitionKeepsItsBox()
+    {
+        using var _ = SkUiTestHelpers.UseBundledFont();
+        var box = Assert.Single(Nodes<SkUiCoreCheckBox>(View("- [r]: x:y\n\n  [x] done")));
+        Assert.True(box.IsChecked);
+        Assert.Equal("done", box.SemanticDescription?.Trim());
+    }
+
+    [Fact]
+    public void DefinitionsDoNotCountAsBlocks()
+    {
+        using var _ = SkUiTestHelpers.UseBundledFont();
+        var definitions = string.Concat(Enumerable.Range(0, 10).Select(index => $"[{index}]: x:y\n"));
+        var view = new SkUiCoreMarkdown().SetMarkdownStyle(Style with { MaximumBlocks = 3 }).SetText(definitions + "\na\n\n> " + definitions.Replace("\n", "\n> ", StringComparison.Ordinal) + "\n> b");
+        Assert.False(view.IsPlainText);
+        Assert.Equal("a\nb", AllText(view));
+    }
+
     [Fact]
     public void AFootnoteMovedByAnEarlierOneIsRenumbered()
     {

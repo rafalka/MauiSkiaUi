@@ -434,21 +434,18 @@ public class SkUiCoreMarkdown : SkUiCoreContentView
     {
         var text = request.Text;
         var blocks = new List<Block>(document.Count);
-        var references = 0;
         var hasFootnotes = false;
         foreach (var block in document)
         {
-            if (block is LinkReferenceDefinitionGroup group)
-            {
-                // A reference defined later changes blocks before it, whose source did not change.
-                foreach (var (key, definition) in group.Links)
-                    references ^= HashCode.Combine(key, definition.Url, definition.Title);
-                continue;
-            }
             hasFootnotes |= block is FootnoteGroup;
-            if (block is not BlankLineBlock)
+            if (!SkUiMarkdownBuilder.DrawsNothing(block))
                 blocks.Add(block);
         }
+        // A reference defined later changes blocks before it, whose source did not change. Definitions are blocks wherever they are written, also in lists and quotes: the
+        // document's registry has them all, and the one that counts for each label.
+        var references = 0;
+        foreach (var (key, definition) in document.GetLinkReferenceDefinitions(false).Links)
+            references ^= HashCode.Combine(key, definition.Url, definition.Title);
 
         var reusable = request.CanReuse && references == request.BuiltReferences;
         var old = request.Entries;
