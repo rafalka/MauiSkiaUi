@@ -785,6 +785,18 @@ public class MarkdownTests
         Assert.Same(labels[1], after[1]);
     }
 
+    // The same source can be another kind of block: right after a definition, --- is text.
+    [Theory]
+    [InlineData("[r]: x:y\n\n---\n\ntext", "[r]: x:y\n---\n\ntext", "---\ntext")]
+    [InlineData("[r]: x:y\n---\n\ntext", "[r]: x:y\n\n---\n\ntext", "text")]
+    public void ABlockThatBecomesAnotherKindIsBuiltAgain(string before, string after, string shown)
+    {
+        using var _ = SkUiTestHelpers.UseBundledFont();
+        var view = View(before);
+        view.SetText(after);
+        Assert.Equal(shown, AllText(view));
+    }
+
     // A definition draws nothing, so what comes after it is the first block.
     [Theory]
     [InlineData("[r]: x:y\n\n# A")]
