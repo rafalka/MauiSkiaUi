@@ -166,7 +166,7 @@ public static class ComponentDemos
         new(typeof(SkUiMauiContentView), typeof(OverlayScrollingDemoPage), ComponentDemo.SkUiOnlyCounterpart, ComponentCategory.ScrollingAndCollections,
             () => new OverlayScrollingDemoPage(), Key: "OverlaysInScrollView", Scenario: "native overlays in a ScrollView"),
         new(typeof(MauiSkiaUi.DataGrid.SkUiDataGrid), typeof(DataGridDemoPage), ComponentDemo.SkUiOnlyCounterpart, ComponentCategory.ScrollingAndCollections, () => new DataGridDemoPage(),
-            ChangedIn: "1.24", Changes: "New package SkiaUi.Maui.DataGrid (preview): a table of 10,000 orders in up to 60 columns that scrolls both ways, with a header and leading columns that stay. Columns sized by their content or the room, headers over groups of them, sorting, filters, resizing, colors from the data, rows selected by taps and keys, more orders loaded at the end."),
+            ChangedIn: "1.24", Changes: "New package SkiaUi.Maui.DataGrid (preview): a table of 10,000 orders in up to 60 columns that scrolls both ways, with a header and leading columns that stay. Columns sized by their content or the room, headers over groups of them, sorting, filters, resizing, colors from the data, rows selected by taps and keys, highlights under the mouse, more orders loaded at the end."),
         new(typeof(SkUiCollectionView), typeof(CollectionViewDemoPage), nameof(CollectionView), ComponentCategory.ScrollingAndCollections,
             () => new CollectionViewDemoPage(), Scenario: "main features vs MAUI",
             ChangedIn: "1.22", Changes: "ItemPressEffectColor (B8): the pressed item in a color of your own (turn ShowsItemPressEffect on). RefreshEdge (B9): pulled at the bottom too, where the new orders then arrive (turn Load more off)."),

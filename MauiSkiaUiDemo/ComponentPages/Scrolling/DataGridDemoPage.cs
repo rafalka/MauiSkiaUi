@@ -5,7 +5,7 @@ using MauiSkiaUi.DataGrid;
 
 namespace MauiSkiaUiDemo;
 
-/// <summary><see cref="SkUiDataGrid"/>: 10,000 orders in up to 60 columns, frozen columns, headers over groups of columns, lines, styles from the data, templates, sorting, filters, columns resized by dragging, taps on cells, scrolling to one, rows selected by taps and keys, more orders loaded at the end, an empty view, columns changed while shown, a grid as tall as its rows on a page, right to left.</summary>
+/// <summary><see cref="SkUiDataGrid"/>: 10,000 orders in up to 60 columns, frozen columns, headers over groups of columns, lines, styles from the data, templates, sorting, filters, columns resized by dragging, taps on cells, scrolling to one, rows selected by taps and keys, highlights under the mouse, more orders loaded at the end, an empty view, columns changed while shown, a grid as tall as its rows on a page, right to left.</summary>
 public sealed class DataGridDemoPage : ComponentDemoPage
 {
     private const int RowCount = 10_000;
@@ -23,6 +23,11 @@ public sealed class DataGridDemoPage : ComponentDemoPage
     private const string FabrikamOrders = "Fabrikam";
     private const string HighTotals = "Totals of 900 and more";
     private const string NoOrders = "No order";
+    private const string NoHighlight = "None";
+    private const string HighlightRow = "Row";
+    private const string HighlightColumn = "Column";
+    private const string HighlightCell = "Cell";
+    private const string HighlightAll = "All three";
     private const int LoadedCount = 500; // at a time
     private const int MaximumCount = RowCount + 4 * LoadedCount;
     private static readonly TimeSpan LoadTime = TimeSpan.FromSeconds(1);
@@ -62,6 +67,7 @@ public sealed class DataGridDemoPage : ComponentDemoPage
         Choice(nameof(SkUiDataGrid.Filter), [AllOrders, FabrikamOrders, HighTotals, NoOrders], AllOrders, ApplyFilter, () => _filter);
         Choice(nameof(SkUiDataGrid.SelectionMode), Enum.GetValues<SkUiSelectionMode>(), SkUiSelectionMode.None, value => _grid.SelectionMode = value, () => _grid.SelectionMode);
         Toggle(nameof(SkUiDataGrid.IsExtendedSelectionEnabled), false, value => _grid.IsExtendedSelectionEnabled = value, () => _grid.IsExtendedSelectionEnabled);
+        Choice(nameof(SkUiDataGrid.HoverHighlight), [NoHighlight, HighlightRow, HighlightColumn, HighlightCell, HighlightAll], NoHighlight, value => _grid.HoverHighlight = HighlightOf(value), () => NameOf(_grid.HoverHighlight));
         Choice(nameof(SkUiDataGrid.LoadMoreMode), Enum.GetValues<SkUiLoadMoreMode>(), SkUiLoadMoreMode.None, value => _grid.LoadMoreMode = value, () => _grid.LoadMoreMode);
         Toggle(nameof(SkUiDataGrid.CanResizeColumns), false, value => _grid.CanResizeColumns = value, () => _grid.CanResizeColumns);
         Number(nameof(SkUiDataGrid.FrozenColumnCount), 0, 3, 1, value => _grid.FrozenColumnCount = (int)value, () => _grid.FrozenColumnCount, whole: true);
@@ -90,6 +96,24 @@ public sealed class DataGridDemoPage : ComponentDemoPage
         _grid.CellLongPressed += (_, args) => Say("Held", args);
         _grid.CellSecondaryTapped += (_, args) => Say("Right-clicked", args);
     }
+
+    private static SkUiDataGridHighlight HighlightOf(string name) => name switch
+    {
+        HighlightRow => SkUiDataGridHighlight.Row,
+        HighlightColumn => SkUiDataGridHighlight.Column,
+        HighlightCell => SkUiDataGridHighlight.Cell,
+        HighlightAll => SkUiDataGridHighlight.Row | SkUiDataGridHighlight.Column | SkUiDataGridHighlight.Cell,
+        _ => SkUiDataGridHighlight.None
+    };
+
+    private static string NameOf(SkUiDataGridHighlight highlight) => highlight switch
+    {
+        SkUiDataGridHighlight.None => NoHighlight,
+        SkUiDataGridHighlight.Row => HighlightRow,
+        SkUiDataGridHighlight.Column => HighlightColumn,
+        SkUiDataGridHighlight.Cell => HighlightCell,
+        _ => HighlightAll
+    };
 
     private void Say(string what, SkUiDataGridCellEventArgs args) =>
         Feedback($"{what}: {args.Cell.Column.Header} of order {((Order)args.Cell.Item!).Number}, at {args.Position.X:F0}, {args.Position.Y:F0}");

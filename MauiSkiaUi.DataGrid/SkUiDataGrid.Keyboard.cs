@@ -267,6 +267,7 @@ public partial class SkUiDataGrid
     {
         UpdateEmptyView();
         OnCurrentChanged();
+        UpdateHover();
     }
 
     /// <summary>The app's items changed.</summary>
@@ -278,6 +279,7 @@ public partial class SkUiDataGrid
         DropRemovedItems(removed, isReset);
         UpdateEmptyView();
         OnCurrentChanged();
+        UpdateHover();
     }
 
     /// <summary>Puts the ring around the current cell, or around the rows while there is none to go to.</summary>
@@ -300,12 +302,8 @@ public partial class SkUiDataGrid
         {
             get
             {
-                if (_ring is not null)
-                    return _ring;
-                _ring = new SkUiDataGridRing(_grid, Layout, Look, Scroller);
-                var host = new SkUiCoreHost { InputTransparent = true }.SetContent(_ring);
-                Grid.SetRow(host, 1);
-                Root.Children.Add(host);
+                if (_ring is null)
+                    AddOverlay(_ring = new SkUiDataGridRing(_grid, Layout, Look, Scroller), Root.Children.Count);
                 return _ring;
             }
         }

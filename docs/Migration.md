@@ -667,6 +667,7 @@ MAUI has no data grid; apps use a component library's. The package `SkiaUi.Maui.
 - Sorting by a tap → on by default; off → `SortMode="None"` or a column's `CanSort="False"`; several columns → `Multiple`; sort descriptions → `SortDescriptions`; a custom comparer → `SortComparer`. A filter predicate of the view → `Filter`, and `Refresh()` where the old grid refreshed its filter.
 - Column resizing → `CanResizeColumns`.
 - Row selection → `SelectionMode`, `SelectedItem`, `SelectedItems` (items, never row indexes); an extended or Ctrl and Shift mode → `Multiple` with `IsExtendedSelectionEnabled`. Selected by code: the item, not its index.
+- A row, column or cell highlighted under the mouse → `HoverHighlight`, with its colors in `GridStyle`.
 - Cell tapped, double tapped, long pressed and right clicked → `CellTapped`, `CellDoubleTapped`, `CellLongPressed`, `CellSecondaryTapped`. Scrolling to a row, column or cell → `ScrollToAsync`; an item's row → `GetRowIndex`.
 - Loading more → `LoadMoreMode`, `LoadMoreCommand`, `IsLoadMoreActive`. A text or view for no rows → `EmptyView`. Pulling to refresh → an [`SkUiRefreshView`](controls/SkUiRefreshView.md) around the grid.
 - Paging → an `ItemsSource` of one page with your own buttons, or loading more. With a server that sorts → `SortsItems="False"` and `SortChanged`.

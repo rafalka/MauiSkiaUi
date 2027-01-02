@@ -334,6 +334,7 @@ public partial class SkUiDataGrid : SkUiContentView
         Body.RestoreOffset();
         RunScrollRequest();
         UpdateRing(); // the viewport can be another one
+        UpdateHover();
         OnContentGrown();
         LoadAtEnd();
     }
@@ -417,6 +418,7 @@ public partial class SkUiDataGrid : SkUiContentView
             {
                 if (Scroll(_width))
                     Update();
+                grid.UpdateHover(); // another cell is under the pointer
             };
             Scroller.PropertyChanged += (_, args) =>
             {

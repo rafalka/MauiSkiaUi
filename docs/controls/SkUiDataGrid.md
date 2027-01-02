@@ -93,6 +93,16 @@ With `CanResizeColumns` (`False` by default) the edges of the headers show a gri
 
 The item is selected, not the row: sorting keeps it, and so does a filter that hides it. An item that leaves `ItemsSource` is no longer selected.
 
+## Highlights under the mouse
+
+`HoverHighlight` (`None` by default) highlights what a mouse, a trackpad's pointer or a hovering pen is over: the `Row`, the `Column`, the `Cell`, or several of them. Rows that the grid scrolls under a still mouse are highlighted too; when the page around it scrolls, the highlights follow with the next move of the mouse. A finger highlights nothing.
+
+```csharp
+grid.HoverHighlight = SkUiDataGridHighlight.Row | SkUiDataGridHighlight.Column; // in XAML "Row, Column"
+```
+
+The highlights are drawn over the rows, the cell's on top, then the column's. So a move of the mouse draws no row again, whatever the cells show, and the colors (`HoveredRowColor`, `HoveredColumnColor`, `HoveredCellColor`, see [Style](#style)) have to be translucent.
+
 ## Cells
 
 | `SkUiDataGrid` | Meaning |
@@ -141,6 +151,7 @@ A cell is read with the name of its column ("Total, 120.00") and as selected in 
 | `FrozenLineColor` | The line after the frozen columns, always drawn; a transparent color hides it |
 | `ShowsAlternateRows`, `AlternateRowColor` | A color behind every second row |
 | `SelectedRowColor`, `SelectedTextColor` | A selected row |
+| `HoveredRowColor`, `HoveredColumnColor`, `HoveredCellColor` | Drawn over what is [under the mouse](#highlights-under-the-mouse): use translucent colors |
 
 `RowStyle` and a column's `CellStyle` are functions from the item to a `SkUiDataGridCellStyle` (`BackgroundColor`, `TextColor`, `FontAttributes`) or `null`. A cell's style goes over its row's. Keep the styles in fields, as the functions run while the grid scrolls. They run again when the item raises `PropertyChanged`; call `Refresh()` when something else they read changes.
 

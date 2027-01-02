@@ -40,6 +40,12 @@ static readonly SkUiDataGridCellStyle Late = new() { BackgroundColor = Colors.Mi
 grid.RowStyle = item => ((Order)item).IsLate ? Late : null;
 ```
 
+`HoverHighlight` (`None` by default) highlights the `Row`, the `Column` or the `Cell` under the mouse, or several of them; `HoveredRowColor`, `HoveredColumnColor` and `HoveredCellColor` of the `GridStyle` are drawn over them, so use translucent colors.
+
+```csharp
+grid.HoverHighlight = SkUiDataGridHighlight.Row | SkUiDataGridHighlight.Column;
+```
+
 A column with a `CellTemplate` shows a drawn view (`SkUi*`) bound to the item, one with a `HeaderTemplate` a view bound to the column. Texts scroll faster, so use templates for what a text cannot show.
 
 ```xml

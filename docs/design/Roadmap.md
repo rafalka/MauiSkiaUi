@@ -249,7 +249,7 @@ Checked: charts on an iOS simulator, an Android emulator (also with TalkBack), p
 
 ### 1.24.0 (in development)
 
-- **Data grid** in a package of its own, `SkiaUi.Maui.DataGrid`, built 1 January 2027: [SkUiDataGrid](../controls/SkUiDataGrid.md) (virtualized rows and columns, a header and leading columns that stay, widths by content or share, header groups, styles from the data, templates, sorting, filters, resizing, row selection, keys and screen readers, loading more, an empty view). A preview until 1.25: its API can still change.
+- **Data grid** in a package of its own, `SkiaUi.Maui.DataGrid`, built 1 January 2027: [SkUiDataGrid](../controls/SkUiDataGrid.md) (virtualized rows and columns, a header and leading columns that stay, widths by content or share, header groups, styles from the data, templates, sorting, filters, resizing, row selection, highlights under the mouse, keys and screen readers, loading more, an empty view). A preview until 1.25: its API can still change.
 - **Keys for own controls:** `KeyDown` on both layers, and the hooks a control of an app's own needs to take keyboard focus ([SkUiView.md](../controls/SkUiView.md#keys-and-controls-of-your-own)).
 
 ## Backlog (1.x)

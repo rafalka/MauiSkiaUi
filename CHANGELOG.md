@@ -20,6 +20,7 @@ Publishing (the NuGet publish workflow, [docs/Releasing.md](docs/Releasing.md)) 
   - **Rows** are sorted by a tap on a header, by one column or several, and filtered by a function; your list keeps its order. `LoadMoreMode` loads more at the end, and an `EmptyView` shows while there are none.
   - **Selection** of one or several rows by tap, or as in desktop apps with Ctrl, Shift and the keys (`IsExtendedSelectionEnabled`). Cells tell of taps, two taps, long presses and right clicks.
   - **Colors** of rows and cells come from the data (`RowStyle`, `CellStyle`), the rest from the color scheme or `GridStyle`.
+  - **Under the mouse** the row, the column, the cell or several of them are highlighted (`HoverHighlight`, off by default).
   - **Keyboard and screen readers:** the arrows move from cell to cell, and a cell is read with its column's name.
 - **Keys for controls of your own:** `KeyDown` on every view and Core node tells a hardware key while it, or one inside it, has keyboard focus, and `Handled` keeps the key from the control and everything around it.
   - A control of your own takes keyboard focus by overriding `TakesKeyboardFocus` and handles keys in `OnKeyDown`; `OnKeyboardFocusChanged`, `ShowsFocusRing`, `RevalidateFocus()` and `IsRightToLeft` are there for it too. All of them were internal before. A control of yours with a member of the same name gets a compiler warning (CS0108 or CS0114): rename it, or override.

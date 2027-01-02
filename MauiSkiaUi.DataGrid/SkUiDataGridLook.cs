@@ -10,6 +10,9 @@ internal sealed class SkUiDataGridLook
     public Color HeaderTextColor { get; private set; } = Colors.Black;
     public Color? AlternateRowColor { get; private set; }
     public Color SelectedRowColor { get; private set; } = Colors.Transparent;
+    public Color HoveredRowColor { get; private set; } = Colors.Transparent;
+    public Color HoveredColumnColor { get; private set; } = Colors.Transparent;
+    public Color HoveredCellColor { get; private set; } = Colors.Transparent;
     public Color GridLineColor { get; private set; } = Colors.Transparent;
     public Color FrozenLineColor { get; private set; } = Colors.Transparent;
 
@@ -26,6 +29,9 @@ internal sealed class SkUiDataGridLook
         HeaderTextColor = style.GetHeaderTextColor(scheme);
         AlternateRowColor = style.GetAlternateRowColor(scheme);
         SelectedRowColor = style.GetSelectedRowColor(scheme);
+        HoveredRowColor = style.GetHoveredRowColor(scheme);
+        HoveredColumnColor = style.GetHoveredColumnColor(scheme);
+        HoveredCellColor = style.GetHoveredCellColor(scheme);
         GridLineColor = style.GetGridLineColor(scheme);
         FrozenLineColor = style.GetFrozenLineColor(scheme);
     }

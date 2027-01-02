@@ -99,7 +99,7 @@ public sealed partial class DataGridXamlTests : IDisposable
     public void TextsMakeWidthsModesAndAnEmptyView()
     {
         var grid = Load("""
-            <grid:SkUiDataGrid ItemsSource="{x:Null}" EmptyView="No orders" SortMode="Multiple" LoadMoreMode="Manual" SelectionMode="Multiple">
+            <grid:SkUiDataGrid ItemsSource="{x:Null}" EmptyView="No orders" SortMode="Multiple" LoadMoreMode="Manual" SelectionMode="Multiple" HoverHighlight="Row, Column">
                 <grid:SkUiDataGridColumn Header="Customer" Width="Auto" />
                 <grid:SkUiDataGridColumn Header="City" Width="2*" MaximumWidth="200" CanSort="False" />
             </grid:SkUiDataGrid>
@@ -107,6 +107,7 @@ public sealed partial class DataGridXamlTests : IDisposable
         using var _ = surface;
         Assert.Equal((GridLength.Auto, new GridLength(2, GridUnitType.Star)), (grid.Columns[0].Width, grid.Columns[1].Width));
         Assert.Equal((SkUiDataGridSortMode.Multiple, SkUiLoadMoreMode.Manual, SkUiSelectionMode.Multiple), (grid.SortMode, grid.LoadMoreMode, grid.SelectionMode));
+        Assert.Equal(SkUiDataGridHighlight.Row | SkUiDataGridHighlight.Column, grid.HoverHighlight);
         Assert.Equal("No orders", Assert.IsType<SkUiLabel>(grid.EmptyView).Text);
         Assert.Equal(200, grid.Columns[1].ActualWidth);
     }

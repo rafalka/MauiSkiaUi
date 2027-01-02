@@ -2514,6 +2514,7 @@ public static class LeakScenarios
             _grid.SetSelectionMode(SkUiSelectionMode.Multiple).SetIsExtendedSelectionEnabled(true).SetSelectedItems(Selected).SetSelectionChangedCommand(LeakCommands.Shared);
             _grid.SelectionChanging += static (_, _) => { };
             _grid.CurrentCellChanged += static (_, _) => { };
+            _grid.SetHoverHighlight(DataGrid.SkUiDataGridHighlight.Row | DataGrid.SkUiDataGridHighlight.Column | DataGrid.SkUiDataGridHighlight.Cell);
             _grid.SetLoadMoreMode(SkUiLoadMoreMode.Manual).SetLoadMoreCommand(LeakCommands.Shared)
                 .SetEmptyViewTemplate(new DataTemplate(() => context.Track(Text("Empty"), "created empty view")));
             _grid.LoadingMore += static (_, _) => { };
@@ -2538,6 +2539,7 @@ public static class LeakScenarios
         public override async Task InteractAsync(LeakScenarioContext context)
         {
             await context.TapAsync(_grid!);
+            await context.HoverAsync(_grid!);
             await context.DragAsync(_grid!, -300, 0, durationMs: 400);
             await context.DragAsync(_grid!, -300, 0, durationMs: 80); // fling sideways
             await context.WaitAsync(200);

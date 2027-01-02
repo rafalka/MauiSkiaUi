@@ -28,6 +28,7 @@ public sealed record SkUiDataGridStyle
     private const float FrozenLineOpacity = 0.35f;
     private const float AlternateRowOpacity = 0.04f;
     private const float SelectedRowOpacity = 0.12f;
+    private const float HoverOpacity = 0.06f; // the row, the column and the cell each add it
 
     /// <summary>The default style: horizontal lines, colors from the scheme.</summary>
     public static SkUiDataGridStyle Default { get; } = new();
@@ -68,6 +69,18 @@ public sealed record SkUiDataGridStyle
     /// </summary>
     public Color? SelectedTextColor { get; init; }
 
+    /// <summary>
+    /// What is drawn over the row under the mouse with <see cref="SkUiDataGrid.HoverHighlight"/>; <c>null</c>: a hint of the scheme's
+    /// foreground. It goes over the texts too, so use a translucent color.
+    /// </summary>
+    public Color? HoveredRowColor { get; init; }
+
+    /// <summary>As <see cref="HoveredRowColor"/>, over the column under the mouse.</summary>
+    public Color? HoveredColumnColor { get; init; }
+
+    /// <summary>As <see cref="HoveredRowColor"/>, over the cell under the mouse, and over the highlights of its row and column.</summary>
+    public Color? HoveredCellColor { get; init; }
+
     /// <summary>Which lines are drawn (default: the horizontal ones).</summary>
     public SkUiDataGridLines GridLines { get; init; } = SkUiDataGridLines.Horizontal;
 
@@ -107,6 +120,12 @@ public sealed record SkUiDataGridStyle
         ShowsAlternateRows ? AlternateRowColor ?? scheme.DefaultForeground.MultiplyAlpha(AlternateRowOpacity) : null;
 
     internal Color GetSelectedRowColor(SkUiColorScheme scheme) => SelectedRowColor ?? scheme.Accent.MultiplyAlpha(SelectedRowOpacity);
+
+    internal Color GetHoveredRowColor(SkUiColorScheme scheme) => HoveredRowColor ?? scheme.DefaultForeground.MultiplyAlpha(HoverOpacity);
+
+    internal Color GetHoveredColumnColor(SkUiColorScheme scheme) => HoveredColumnColor ?? scheme.DefaultForeground.MultiplyAlpha(HoverOpacity);
+
+    internal Color GetHoveredCellColor(SkUiColorScheme scheme) => HoveredCellColor ?? scheme.DefaultForeground.MultiplyAlpha(HoverOpacity);
 
     internal Color GetGridLineColor(SkUiColorScheme scheme) => GridLineColor ?? scheme.DefaultForeground.MultiplyAlpha(GridLineOpacity);
 
