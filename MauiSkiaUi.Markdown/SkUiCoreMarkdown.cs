@@ -473,7 +473,7 @@ public class SkUiCoreMarkdown : SkUiCoreContentView
         {
             var (blocksBefore, imagesBefore) = (builder.BlockCount, builder.ImageCount);
             var nodes = builder.Build(blocks[index], index == 0);
-            built.Add(new Entry(blocks[index].GetType(), blocks[index].Span.Start, blocks[index].Span.Length, nodes, builder.BlockCount - blocksBefore, builder.ImageCount - imagesBefore));
+            built.Add(new Entry(blocks[index].GetType(), blocks[index].Span.Start, SourceLength(blocks[index], text), nodes, builder.BlockCount - blocksBefore, builder.ImageCount - imagesBefore));
         }
 
         var prefixStarts = new int[prefix];
@@ -488,12 +488,38 @@ public class SkUiCoreMarkdown : SkUiCoreContentView
 
     private static bool SameSource(Entry entry, Block block, string text, string builtText)
     {
-        var span = block.Span;
         // The same source can be another kind of block: --- is text right after a reference definition, and a rule after a blank line.
-        if (span.Length != entry.Length || block.GetType() != entry.Kind || block is FootnoteGroup || span.Start < 0 || span.Start + span.Length > text.Length)
+        if (block.GetType() != entry.Kind || block is FootnoteGroup)
+            return false;
+        var start = block.Span.Start;
+        var length = SourceLength(block, text);
+        if (length != entry.Length || start < 0 || start + length > text.Length)
             return false;
         return entry.Start >= 0 && entry.Start + entry.Length <= builtText.Length
-            && text.AsSpan(span.Start, span.Length).SequenceEqual(builtText.AsSpan(entry.Start, entry.Length));
+            && text.AsSpan(start, length).SequenceEqual(builtText.AsSpan(entry.Start, entry.Length));
+    }
+
+    /// <summary>
+    /// How much source a block was read from, from its span's start. Markdig's span of a fenced block (code, a formula) without its closing fence ends in its first line, and so
+    /// does that of a container (<c>:::</c>, a definition list) such a block is last in: text streamed into it would not change the span.
+    /// </summary>
+    private static int SourceLength(Block block, string text)
+    {
+        var end = block.Span.End + 1;
+        // What is last in a block is what can reach past its span.
+        for (var last = block; last is not null; last = (last as ContainerBlock)?.LastChild)
+        {
+            end = Math.Max(end, last.Span.End + 1);
+            if (last is not IFencedBlock { ClosingFencedCharCount: 0 })
+                continue;
+            // Up to the end of its last line; without lines, of the line that opens it, which holds the language or the title.
+            var lastLine = last is LeafBlock { Lines: { Count: > 0 } lines } ? lines.Lines[lines.Count - 1].Position : last.Span.Start;
+            if (lastLine < 0 || lastLine >= text.Length)
+                continue;
+            var lineLength = text.AsSpan(lastLine).IndexOfAny('\r', '\n');
+            end = Math.Max(end, lineLength < 0 ? text.Length : lastLine + lineLength);
+        }
+        return end - block.Span.Start;
     }
 
     /// <summary>The UI thread's part: what a build made goes into the tree. Everything of it is measured and recorded from here on.</summary>

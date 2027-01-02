@@ -730,6 +730,73 @@ public class MarkdownTests
         Assert.Equal("second and more", AllTextOf(after[2]));
     }
 
+    // Markdig's span of a fenced block without its closing fence ends in its first line, whatever the block holds.
+    [Theory]
+    [InlineData("a\n\n```cs\nvar a = 1;", "a\n\n```cs\nvar a = 1;\nvar b = 2;", "a\ncs:var a = 1;\nvar b = 2;")]
+    [InlineData("a\r\n\r\n```cs\r\nvar a = 1;", "a\r\n\r\n```cs\r\nvar a = 1;\r\nvar b = 2;", "a\ncs:var a = 1;\nvar b = 2;")]
+    [InlineData("```cs\na", "```cs\nab", "cs:ab")]
+    [InlineData("```cs\n\ta", "```cs\n\tab", "cs:\tab")]
+    [InlineData("```c", "```cs", "cs:")]
+    [InlineData("~~~\na", "~~~\na\nb", ":a\nb")]
+    [InlineData("$$\nx", "$$\nx + y", ":x + y")]
+    [InlineData("::: x\n```\na", "::: x\n```\na\nb", "x\n:a\nb")]
+    [InlineData("::: x\n\n$$\na", "::: x\n\n$$\na\nb", "x\n:a\nb")]
+    [InlineData("::: n", "::: note", "note")]
+    [InlineData("- ```\n  a", "- ```\n  a\n  b", "•\n:a\nb")]
+    [InlineData("> ```\n> a", "> ```\n> a\n> b", ":a\nb")]
+    [InlineData("> ::: x\n> ```\n> a", "> ::: x\n> ```\n> a\n> b", "x\n:a\nb")]
+    [InlineData("T\n:   ```\n    a", "T\n:   ```\n    a\n    b", "T\n:a\nb")]
+    [InlineData("T\n:   ```\n    a\n\nend", "T\n:   ```\n    b\n\nend", "T\n:b\n\nend")] // never closed, and not last in the document
+    public void ABlockWithoutItsClosingFenceShowsWhatIsAddedToIt(string before, string after, string shown)
+    {
+        using var _ = SkUiTestHelpers.UseBundledFont();
+        var view = new SkUiCoreMarkdown().SetMarkdownStyle(Style with { ShowCodeCopyButton = false })
+            .SetCodeHighlighter((code, language) => [new SkUiCoreSpan(language + ":" + code)]).SetText(before);
+        Assert.NotEqual(shown, AllText(view));
+        view.SetText(after);
+        Assert.Equal(shown, AllText(view).Replace("\r\n", "\n", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("\n")]
+    [InlineData("\r\n")]
+    public void AStreamedDocumentShowsWhatANewOneDoes(string newLine)
+    {
+        using var _ = SkUiTestHelpers.UseBundledFont();
+        var text = "# A\n\n```cs\nvar a;\n\n\tb();\n```\n\n- x\n\n  ```js\n  c\n\n  d\n  ```\n- y\n\n> q\n> ~~~\n> e\n\n$$\nf\n\ng\n$$\n\nT\n:   ```\n    h\n    i\n\n::: note more\nj\n\n```\nk\nl\n```\n:::\n\nend\n\n::: z\n$$\nm\nn"
+            .Replace("\n", newLine, StringComparison.Ordinal);
+        var streamed = new SkUiCoreMarkdown().SetMarkdownStyle(Style);
+        for (var length = 1; length <= text.Length; length++)
+        {
+            streamed.SetText(text[..length]);
+            Assert.Equal(AllText(View(text[..length])), AllText(streamed));
+        }
+    }
+
+    [Fact]
+    public void AnAppendToAnOpenBlockKeepsTheBlocksBeforeIt()
+    {
+        using var _ = SkUiTestHelpers.UseBundledFont();
+        var view = View("a\n\n```\nb\n```\n\n```\nc");
+        var labels = Nodes<SkUiCoreLabel>(view).ToArray();
+        view.SetText("a\n\n```\nb\n```\n\n```\nc\nd");
+        var after = Nodes<SkUiCoreLabel>(view).ToArray();
+        Assert.Equal("a\nb\nc\nd", string.Join("\n", after.Select(AllTextOf).Where(text => text != Style.CodeCopyButtonText)));
+        Assert.Same(labels[0], after[0]);
+        Assert.Same(labels[1], after[1]);
+    }
+
+    // How far a long line of code is scrolled is in its nodes.
+    [Fact]
+    public void ABlockWithoutItsClosingFenceIsKeptWhileItDoesNotChange()
+    {
+        using var _ = SkUiTestHelpers.UseBundledFont();
+        var view = View("a\n\n```\nb");
+        var code = Nodes<SkUiCoreLabel>(view).ElementAt(1);
+        view.SetText("changed\n\n```\nb");
+        Assert.Same(code, Nodes<SkUiCoreLabel>(view).ElementAt(1));
+    }
+
     [Fact]
     public void AnEditInTheMiddleKeepsTheBlocksAroundIt()
     {
