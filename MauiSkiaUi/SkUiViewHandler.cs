@@ -762,7 +762,6 @@ public sealed class SkUiViewHandler : ViewHandler<SkUiView, PlatformView>
         base.ConnectHandler(platformView);
         SkUiColorScheme.EnsureFollowingSystemTheme(); // the Application may not have existed when FollowSystemTheme or a tree's pair was set
         VirtualView.CatchUpWithLook();
-        VirtualView.CatchUpWithTheme();
         var focus = VirtualView.FocusManager;
         focus.RequestNativeFocus = RequestNativeFocus;
         focus.ReleaseNativeFocus = ReleaseNativeFocus;

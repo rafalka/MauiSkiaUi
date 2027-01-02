@@ -56,7 +56,9 @@ public partial class SkUiLook
 
     /// <summary>
     /// Counts the app-wide changes live surfaces are told of to re-measure and redraw: the look, the color scheme or one of its
-    /// tokens, the text size, the text options. A surface root compares it when it connects (<see cref="SkUiView.CatchUpWithLook"/>).
+    /// tokens, the theme while trees follow it, the text size, the text options. What no surface showed meanwhile compares it: a
+    /// surface root when it connects (<see cref="SkUiView.CatchUpWithLook"/>), any other node when it gets a drawn parent
+    /// (<see cref="SkUiTreeLookCache.ParentChanged"/>).
     /// </summary>
     internal static int AppVersion => Volatile.Read(ref _appVersion);
 

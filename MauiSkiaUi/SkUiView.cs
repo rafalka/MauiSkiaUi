@@ -384,7 +384,7 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
     /// <summary>The look or color scheme changed: forget the cached measure and re-record (no per-node propagation).</summary>
     internal void MarkLookChanged()
     {
-        _treeLook.ThemeTold();
+        _treeLook.Told();
         ForgetLookDefaults();
         _badge?.Invalidate();
         _measureDirty = true;
@@ -1299,18 +1299,15 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
     /// </summary>
     private protected virtual SkUiView? RenderHost => null;
 
-    private SkUiTreeLookCache _treeLook;
+    private SkUiTreeLookCache _treeLook = new();
 
     SkUiLook? ISkUiRenderable.TreeLook => _treeLook.Get(this);
 
     SkUiColorScheme? ISkUiRenderable.TreeScheme => _treeLook.GetScheme(this);
 
-    private int _appLookVersion = SkUiLook.AppVersion; // surface roots: the app-wide look changes the tree was made with or told of
-
     /// <summary>The app's look, color scheme, text size or text options changed: this surface root's tree is measured and drawn again.</summary>
     internal void AppLookChanged()
     {
-        _appLookVersion = SkUiLook.AppVersion;
         SkUiRenderInvalidation.MarkLookChanged(this);
         ((IView)this).InvalidateMeasure();
     }
@@ -1318,12 +1315,9 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
     /// <summary>This surface root connects: it takes the app-wide changes made while no surface showed it (a page navigated away from).</summary>
     internal void CatchUpWithLook()
     {
-        if (_appLookVersion != SkUiLook.AppVersion)
+        if (_treeLook.MissedAppChange)
             AppLookChanged();
     }
-
-    /// <summary>This surface root connects: trees in it that follow the theme take a change made while no surface showed them.</summary>
-    internal void CatchUpWithTheme() => _treeLook.CatchUpWithTheme(this);
 
     /// <summary>
     /// The theme changed (<see cref="SkUiRenderInvalidation.MarkThemeChanged"/>). When this view <paramref name="follows"/> it, its
@@ -1331,7 +1325,7 @@ public partial class SkUiView : View, ISkUiView, ISkUiRenderable, ISkUiGestureEl
     /// </summary>
     internal void ThemeChanged(bool follows)
     {
-        _treeLook.ThemeTold();
+        _treeLook.Told();
         if (follows)
             ((IView)this).InvalidateMeasure();
     }
